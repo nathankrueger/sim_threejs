@@ -1,0 +1,75 @@
+# Cabinet inventory — counted from the photos only
+
+Every item cites the photo it's visible in. Items marked **?** are not certain from the photos and are not to be built until the user confirms them.
+
+## Passenger side (kitchen), rear → front
+| # | Item | Type | Count | Evidence |
+|---|---|---|---|---|
+| 1 | Rear-corner wardrobe | hinged doors (pair, vertical bar pulls meeting in the middle) | 2 doors | 3068, 3071, 3092 |
+| 2 | Cubby below the wardrobe (near the floor, next to the battery disconnect) | small hinged door | 1 door | 3069, 3070, 3122 |
+| 3 | Pantry column (between wardrobe and fridge) | upper hinged door | 1 door | 3108, 3092 |
+| 4 | Pantry column | drawers | 3 drawers | 3108, 3092, 3068 |
+| 5 | Below the fridge | drawer | 1 drawer | 6518 |
+| 6 | Below the oven | drawer | 1 drawer | 5576 |
+| 7 | Sink base | drawer over a pair of doors | 1 drawer + 2 doors | 6178, 5576, 2338 |
+| 8 | Forward base column (bed end) | drawer only (**no door below** — user: "this is fake") | 1 drawer | 6178, 3107 |
+| 9 | Kitchen uppers | lift-up doors: microwave cabinet, middle storage, small one over the Furrion hood | 3 doors | 3091, 6178 |
+
+Above the fridge: none visible; the fridge runs up to the soffit (5576, 3108).
+
+## Driver side, rear → front
+| # | Item | Type | Count | Evidence |
+|---|---|---|---|---|
+| 10 | Wet bath | **sliding** door with a full-length mirror (a door, not a cabinet) | — | 3093, 3094 |
+| 11 | Medicine cabinet (in the bath) | mirrored hinged door, 3 shelves | 1 door | 3075 |
+| 12 | Tall narrow pantry between the bath and the rear bench | hinged door, wire spice baskets inside | 1 door | 3072, 3094 |
+| 13 | Rear dinette bench | drawer on the aisle face | 1 drawer | 2818, 3104 |
+| 14 | Front dinette bench | seat lifts (water heater tank and plumbing inside) — **confirmed: the only bench that lifts** | 1 lid | 3115–3117 |
+| 15 | Front dinette bench, aisle face | breaker/converter panel cover (access door) | 1 access door | 3106 |
+| 16 | Dinette uppers | lift-up doors | 2 doors | 3077, 3109, 2340 |
+
+The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065). Nothing is above the entry door except the switch plate (3067).
+
+## Cabover
+| # | Item | Type | Count | Evidence |
+|---|---|---|---|---|
+| 17 | Driver-side ledge under the window | lift-up lids | 2 lids | 3079, 3083 |
+| 18 | Passenger-side ledge under the window | lift-up lids | 2 lids — **confirmed symmetric with the driver side** | 3089, 3088, 3080 |
+| 19 | Small cubby under the TV (passenger front) — **confirmed; no closet on this side** | drop-front door | 1 door | 3080, 3089 |
+| 20 | Closet beside the bed (driver side, inside the bed opening) | hinged door | 1 door | 3081, 3085 |
+| 21 | Bed step | drawer | 1 drawer | 2796 |
+| — | Over the bed | nothing | 0 | 3085 |
+
+## Totals
+- **Cabinet doors: 15.**
+  - 2 wardrobe
+  - 1 cubby
+  - 1 pantry
+  - 2 sink
+  - 3 kitchen uppers
+  - 1 medicine cabinet
+  - 1 spice pantry
+  - 2 dinette uppers
+  - 1 TV cabinet
+  - 1 cabover closet
+- **Drawers: 9.**
+  - 3 pantry
+  - 1 under the fridge
+  - 1 under the oven
+  - 1 sink base
+  - 1 rear bench
+  - 1 bed step
+- **Lift lids: 5.**
+  - 4 cabover ledge
+  - 1 front bench seat
+- **Total openable storage: 29.**
+- Not counted above:
+  - appliance doors: freezer, fridge, oven, microwave;
+  - the bath slide door;
+  - the breaker panel cover.
+
+## Confirmed by the user
+- Passenger cabover ledge has 2 lids, symmetric with the driver side.
+- Only the front bench seat (the water heater bench) lifts; the rear bench does not.
+- No closet on the passenger side of the bed opening. That's where the TV is, with a small cubby underneath it.
+- The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).

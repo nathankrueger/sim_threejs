@@ -1,0 +1,91 @@
+// F-350 DRW crew-cab dimensions (meters, world frame). Everything visible in
+// the side silhouette comes from TRUCK in layout.js, which the coordinator
+// traced from Ford's orthographic line drawing (IMG_5419): profileSide (bumper →
+// hood → windshield → roof → cab back), door shut lines, sloped beltline,
+// arches, grille, lamps and bumper heights. Wheel/track/overhangs are Ford spec.
+import { TRUCK } from '../layout.js';
+
+const P = TRUCK.profileSide;
+const ws = TRUCK.windshieldBase, wt = TRUCK.windshieldTop;
+
+/** Interpolate y along a polyline of [x, y] points (any x order). */
+function polyY(pts, x) {
+  const a = [...pts].sort((p, q) => p[0] - q[0]);
+  if (x <= a[0][0]) return a[0][1];
+  if (x >= a[a.length - 1][0]) return a[a.length - 1][1];
+  for (let i = 1; i < a.length; i++) if (x <= a[i][0]) { const t = (x - a[i - 1][0]) / (a[i][0] - a[i - 1][0]); return a[i - 1][1] + (a[i][1] - a[i - 1][1]) * t; }
+  return a[a.length - 1][1];
+}
+const iHoodLead = P.findIndex((p) => p[0] === TRUCK.hoodLeadX);
+const iCowl = P.findIndex((p) => p[0] === ws.x);
+const iWsTop = P.findIndex((p) => p[0] === wt.x);
+/** Hood centerline height (leading edge → cowl), from the traced silhouette. */
+export const hoodLine = P.slice(iHoodLead, iCowl + 1);
+/** Roof centerline (windshield top → cab back corner). */
+export const roofLine = P.slice(iWsTop, P.length - 1);
+export const hoodTopY = (x) => polyY(hoodLine, x);
+export const roofTopY = (x) => polyY(roofLine, x);
+const beltF = TRUCK.beltlineY.front, beltR = TRUCK.beltlineY.rear;
+
+export const D = {
+  ...TRUCK,
+  wheelY: TRUCK.tire.radius,
+  frontArch: { a: TRUCK.frontArch.radius, top: TRUCK.frontArch.topY },
+  rearArch: { a: 0.53, top: 1.06 },
+  // ---- front clip
+  bumperFrontX: 5.44, bumperBackX: 5.27, bumperTopY: TRUCK.frontBumper.topY, bumperChromeBotY: 0.55, bumperBotY: 0.46,
+  grilleX: TRUCK.grille.x - 0.004, grilleHalfW: 0.615, grilleTop: TRUCK.grille.topY, grilleBot: TRUCK.grille.bottomY,
+  headlightInnerZ: 0.625, headlightOuterZ: 0.985, headlightTop: TRUCK.headlamp.topY, headlightBot: TRUCK.headlamp.bottomY,
+  hoodRearX: ws.x + 0.03, hoodRearY: hoodTopY(ws.x + 0.03), hoodLeadX: TRUCK.hoodLeadX, hoodFrontY: TRUCK.hoodFrontY, hoodHalfW: 0.83,
+  fenderHalfW: 1.005, fenderRearX: TRUCK.frontDoorX + 0.004,   // 4 mm shut line to the front door
+  // ---- cab
+  cabHalfW: 1.0, rockerY: TRUCK.rockerY, doorBotY: TRUCK.rockerY + 0.028,
+  beltF, beltR, beltY: (beltF + beltR) / 2,      // beltY = pivot height for the leaned-in glass
+  sideGlassTopY: TRUCK.sideGlassTopY, roofRailY: TRUCK.sideGlassTopY + 0.03, roofRailHalfW: 0.872, roofHalfW: 0.8,
+  frontDoor: [TRUCK.bPillarX + 0.002, TRUCK.frontDoorX],   // [rear edge, leading edge]; one 4 mm shut line at the B-pillar
+  rearDoor: [TRUCK.rearDoorX, TRUCK.bPillarX - 0.002],
+  rearGlassRearX: 1.72,                                    // rear-door window trailing edge (drawing)
+  cabBackX: TRUCK.cabBackX,
+  windshield: { bx: ws.x, by: ws.y, tx: wt.x, ty: wt.y, bw: 0.83, tw: 0.78 },
+  tumble: 0.17,
+  // ---- bed
+  bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.155, bedBotY: 0.6,
+  flareX: [-0.99, 1.07], flareTopY: 1.29,
+  rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.815, botY: 0.53 }, // Ford: rear overhang 52.0"
+  // ---- running boards / frame
+  boardX: [TRUCK.rearDoorX + 0.04, TRUCK.frontDoorX - 0.1],
+  frameHalfW: 0.475, frameTopY: 0.74, frameBotY: 0.52,
+  hx: TRUCK.seats.driver.x,
+  eye: TRUCK.seats.driverEye,
+};
+const ssd = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * Belt line (bottom of the side glass / top of the door skins) at x. Rear door:
+ * rises from the B-pillar toward the rear glass. Front door: level, then the
+ * Super Duty S-dip (~12 cm, centred ~0.69 m ahead of the B-pillar — photo 6810)
+ * down to the mirror sail.
+ */
+export function beltAt(x) {
+  const bp = TRUCK.bPillarX, gx = D.rearGlassRearX;
+  if (x <= bp) return beltR + (beltF - beltR) * Math.min(1, Math.max(0, (x - gx) / (bp - gx)));
+  return beltF - 0.012 * (x - bp) / (TRUCK.frontDoorX - bp) - 0.112 * ssd(3.17, 3.38, x);
+}
+
+/**
+ * Body-side cross-section (outward offset from cabHalfW, m) at height y, shared by
+ * the front fenders, all four door skins and the cab quarters so the creases run
+ * unbroken: tuck-under toward the rocker, a crisp lower crease (yL), a slightly
+ * waisted door face, the crisp Super Duty shoulder crease at handle height (yS)
+ * and tumblehome above it, leaning in toward the glass.
+ */
+export const SIDE = { yL: 0.80, yS: 1.255 };
+export function sideS(y) {
+  const { yL, yS } = SIDE;
+  if (y <= yL) { const d = yL - y; return -0.11 * d - 0.30 * d * d; }
+  if (y >= yS) { const d = y - yS; return 0.007 - 0.12 * d - 0.15 * d * d; }
+  const h = yS - yL, t = (y - yL) / h, t2 = t * t, t3 = t2 * t;   // cubic Hermite, slopes -0.05 → +0.06
+  return (t3 - 2 * t2 + t) * (-0.05 * h) + (-2 * t3 + 3 * t2) * 0.007 + (t3 - t2) * (0.06 * h);
+}
+/** Greenhouse (DLO) plane: every door frame, glass, B/C-pillar and A-pillar edge lies on it. */
+export const GH = { z0: -0.040 };                   // outward offset at the belt pivot (D.beltY)
+export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble);

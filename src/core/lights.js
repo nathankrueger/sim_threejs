@@ -1,0 +1,92 @@
+// Switchable light fixtures. IMPORTANT: real THREE lights are created once and
+// never added/removed or hidden — "off" is intensity 0 — so toggling never
+// triggers a shader recompile. Lens meshes get their own emissive material so
+// each fixture glows independently (bloom picks up the emissive).
+import * as THREE from 'three';
+import { registerInteractable, changed } from './interact.js';
+import { emissiveMat } from './materials.js';
+
+const fixtures = new Map();
+let realLightCount = 0;
+const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
+
+/**
+ * Create a switchable light.
+ * @param {object} o
+ *  id, label, group          registry info (group defaults to 'Lights')
+ *  parent                    Object3D to attach the light to
+ *  position [x,y,z]          light position in parent space
+ *  kind 'point'|'spot'|'none' — 'none' = emissive-only (marker lamps)
+ *  color, intensity, distance, decay, angle, penumbra, target [x,y,z] (spot)
+ *  lenses                    Mesh[] whose material becomes this fixture's emissive lens
+ *  lensColor, lensGlow       emissive color & intensity when on
+ *  clickTargets              Object3D[] clickable to toggle (defaults to lenses)
+ *  register                  false to skip HUD/click registration (e.g. brake lights driven by code)
+ *  on                        initial state
+ *  castShadow                (spot only, use sparingly)
+ */
+export function createLight(o) {
+  const {
+    id, label = id, group = 'Lights', parent, position = [0, 0, 0], kind = 'point',
+    color = 0xfff1dc, intensity = 3, distance = 6, decay = 2, angle = Math.PI / 3, penumbra = 0.6,
+    target = null, lenses = [], lensColor = color, lensGlow = 2.5, clickTargets = null,
+    register = true, on = false, castShadow = false, lensBase = null,
+  } = o;
+  let light = null;
+  if (kind !== 'none') {
+    if (realLightCount >= MAX_REAL_LIGHTS) console.warn(`[lights] budget exceeded creating ${id}; making it emissive-only`);
+    else {
+      realLightCount++;
+      if (kind === 'spot') {
+        light = new THREE.SpotLight(color, 0, distance, angle, penumbra, decay);
+        const t = new THREE.Object3D();
+        t.position.set(...(target || [position[0], position[1] - 1, position[2]]));
+        parent.add(t);
+        light.target = t;
+        if (castShadow) { light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0004; }
+      } else {
+        light = new THREE.PointLight(color, 0, distance, decay);
+      }
+      light.position.set(...position);
+      light.userData.fixtureId = id;
+      parent.add(light);
+    }
+  }
+  const lensMat = emissiveMat(lensColor, { base: lensBase ?? 0xf4f2ec });
+  for (const l of lenses) l.material = lensMat;
+
+  const fx = {
+    id, label, light, lensMat, on: false, intensity, lensGlow, dim: 1,
+    set(v) {
+      const was = this.on;
+      this.on = !!v;
+      const k = this.on ? this.dim : 0;
+      if (this.light) this.light.intensity = this.intensity * k;
+      this.lensMat.emissiveIntensity = this.lensGlow * k;
+      if (was !== this.on) changed(); // only notify the UI on real state changes
+      return this;
+    },
+    toggle() { return this.set(!this.on); },
+    setDim(d) { this.dim = d; return this.set(this.on); },
+  };
+  fixtures.set(id, fx);
+  fx.set(on);
+
+  const targets = clickTargets || lenses;
+  if (register && targets.length) {
+    registerInteractable(targets, {
+      id, label, group,
+      action: () => fx.toggle(),
+      state: () => (fx.on ? 'On' : 'Off'),
+      verb: () => (fx.on ? 'Turn off' : 'Turn on'),
+    });
+  }
+  return fx;
+}
+
+export function getLight(id) { return fixtures.get(id); }
+export function allLights() { return [...fixtures.values()]; }
+export function setAllLights(prefix, on) {
+  for (const f of fixtures.values()) if (f.id.startsWith(prefix)) f.set(on);
+}
+export function realLightsUsed() { return realLightCount; }

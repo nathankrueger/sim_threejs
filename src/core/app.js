@@ -1,0 +1,570 @@
+// App core: renderer, scene, sky/sun/time-of-day, environment lighting,
+// post-processing, camera modes (orbit / walk / seat), picking and the main loop.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { tickActuators } from './anim.js';
+import { Picker, activate, changed, flash, getInteractable } from './interact.js';
+import { tickSystems } from './systems.js';
+import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
+import { buildScenery } from './scenery.js';
+import { CAMPER, TRUCK, VIEWS } from '../layout.js';
+
+const _v = new THREE.Vector3();
+
+export class App {
+  constructor(container) {
+    this.container = container;
+    this.timer = new THREE.Timer();
+    this.updaters = [];
+    this.colliders = [];
+    this.mode = 'orbit';
+    // touch devices default to the 'mobile' preset (lower resolution, no AO/bloom/mirrors, 2k HDR)
+    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    this.quality = new URLSearchParams(location.search).get('q') || (this.isTouch ? 'mobile' : 'high');
+    this.lite = this.quality === 'low' || this.quality === 'mobile';
+    this.time = 0; // seconds since start
+    // Cross-module device bus: modules publish control APIs here by agreed id
+    // (see docs/ARCHITECTURE.md "Device bus"). Always call with optional chaining.
+    this.devices = {};
+    // Truck → camper lighting harness (7-pin): truck writes, camper reads.
+    this.vehicleLights = { running: false, brake: false, left: false, right: false, reverse: false, hazard: false };
+    this.timeOfDay = 0.62; // 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
+
+    // ---------- renderer ----------
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
+    // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.25 }[this.quality] ?? 1.5);
+    this._pr = this._prMax;
+    r.setPixelRatio(this._pr);
+    r.setSize(container.clientWidth, container.clientHeight);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.0;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    // the rig is static most of the time: re-render the sun shadow map only when something moves
+    // (actuators, time of day) or every 0.5 s, instead of every frame (it draws ~1,400 casters)
+    r.shadowMap.autoUpdate = false;
+    r.shadowMap.needsUpdate = true;
+    this._shadowClock = 0;
+    container.appendChild(r.domElement);
+
+    // ---------- scene / camera ----------
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0xb9c6d2, 0.0035);
+    this._fog = this.scene.fog;
+    this.camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.07, 4000); // near 7 cm: depth precision vs z-fighting
+    this.camera.position.set(...VIEWS.exterior.pos);
+    this.root = new THREE.Group(); // rig root (truck + camper) — physics will move this later
+    this.root.name = 'rig';
+    this.scene.add(this.root);
+
+    this._initSky();
+    this._initPost();
+    this._initControls();
+    this.picker = new Picker(this);
+    this._initPointer();
+    this.scenery = buildScenery(this);
+
+    window.addEventListener('resize', () => this.resize());
+    this.setTimeOfDay(this.timeOfDay);
+  }
+
+  // ======================================================================
+  // Sky, sun, environment map
+  // ======================================================================
+  _initSky() {
+    const sky = (this.sky = new Sky());
+    sky.scale.setScalar(3000);
+    const u = sky.material.uniforms;
+    u.turbidity.value = 3.2; u.rayleigh.value = 1.4; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+    this.scene.add(sky);
+
+    this.sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
+    this.sun.castShadow = true;
+    const s = this.sun.shadow;
+    const sm = this.quality === 'low' ? 1024 : this.quality === 'mobile' ? 2048 : 4096;
+    s.mapSize.set(sm, sm);
+    s.camera.left = -9; s.camera.right = 9; s.camera.top = 9; s.camera.bottom = -9;
+    s.camera.near = 1; s.camera.far = 60;
+    s.bias = -0.00025; s.normalBias = 0.025; s.radius = 3;
+    this.scene.add(this.sun, this.sun.target);
+    this.sun.target.position.set(0.5, 1.5, 0);
+
+    this.moon = new THREE.DirectionalLight(0x9db4ff, 0);
+    this.moon.position.set(-20, 30, 15);
+    this.scene.add(this.moon);
+    this.hemi = new THREE.HemisphereLight(0xc9dcf2, 0x4a4234, 0.35);
+    this.scene.add(this.hemi);
+
+    // env map from the sky (regenerated when time of day changes)
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envScene = new THREE.Scene();
+    this.envSky = new Sky(); this.envSky.scale.setScalar(1000);
+    Object.assign(this.envSky.material.uniforms, {});
+    this.envScene.add(this.envSky);
+    // add a ground-colored hemisphere below horizon so reflections aren't sky-blue underneath
+    const gnd = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3b3a2e, side: THREE.BackSide }));
+    this.envGround = gnd;
+    this.envScene.add(gnd);
+    this.envRT = null;
+
+    // stars
+    const starGeo = new THREE.BufferGeometry();
+    const pts = [];
+    for (let i = 0; i < 2500; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.95);
+      pts.push(Math.sin(ph) * Math.cos(th) * 1500, Math.cos(ph) * 1500, Math.sin(ph) * Math.sin(th) * 1500);
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.scene.add(this.stars);
+  }
+
+  /** 0..1 day fraction. Drives sun position, colors, exposure, env map. */
+  setTimeOfDay(f) {
+    this.timeOfDay = f;
+    this._shadowDirty = true;
+    const elev = Math.sin((f - 0.25) * Math.PI * 2) * 62; // degrees; peaks ~62° at noon
+    const azim = 300 + (f - 0.6) * 220;                    // sweeps across; afternoon sun lights the rear/passenger side
+    this.sunElevation = THREE.MathUtils.degToRad(elev);
+    const phi = THREE.MathUtils.degToRad(90 - elev), theta = THREE.MathUtils.degToRad(azim);
+    const dir = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+    this.sky.material.uniforms.sunPosition.value.copy(dir);
+    this.envSky.material.uniforms.sunPosition.value.copy(dir);
+    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) this.envSky.material.uniforms[k].value = this.sky.material.uniforms[k].value;
+
+    const day = THREE.MathUtils.smoothstep(elev, -6, 10);      // 0 night → 1 day
+    const golden = 1 - THREE.MathUtils.smoothstep(elev, 4, 28); // warm low sun
+    this.sun.position.copy(dir).multiplyScalar(30).add(this.sun.target.position);
+    this.sun.intensity = 3.4 * THREE.MathUtils.smoothstep(elev, -2, 12);
+    this.sun.color.setRGB(1, 0.93 - golden * 0.25, 0.85 - golden * 0.45);
+    this.hemi.intensity = 0.06 + day * 0.42;
+    this.hemi.color.setRGB(0.55 + day * 0.25, 0.62 + day * 0.24, 0.75 + day * 0.2);
+    this.moon.intensity = (1 - day) * 0.22;
+    this.stars.material.opacity = (1 - day) * 0.9;
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.5, 0.5, day) * (this.exposureScale ?? 1);
+    this._fog.color.setRGB(0.04 + day * 0.68, 0.05 + day * 0.73, 0.08 + day * 0.76);
+    this._fog.density = 0.0028 + (1 - day) * 0.004;
+    this.envGround.material.color.setRGB(0.05 + day * 0.18, 0.05 + day * 0.17, 0.04 + day * 0.13);
+    this.scene.environmentIntensity = 0.05 + day * 0.32;
+    this._envDirty = true;
+    this.isNight = day < 0.35;
+    for (const f of this._todListeners || []) f(this);
+  }
+  onTimeOfDay(fn) { (this._todListeners ||= []).push(fn); }
+
+  _refreshEnv() {
+    if (!this._envDirty) return;
+    if (this._photoLocksEnv) { this._envDirty = false; return; } // photographic HDRI owns the environment
+    this._envDirty = false;
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000);
+    if (this.envRT) this.envRT.dispose();
+    this.envRT = rt;
+    this.scene.environment = rt.texture;
+  }
+
+  // ======================================================================
+  // Post-processing
+  // ======================================================================
+  _initPost() {
+    const { renderer, scene, camera } = this;
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
+    // drawing the whole scene a second time for its own depth/normal buffer
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.lite ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h) });
+    const comp = (this.composer = new EffectComposer(renderer, rt));
+    comp.setPixelRatio(this._pr);
+    comp.addPass(new RenderPass(scene, camera));
+    // Sanitize: one NaN pixel (degenerate normal) or an Inf (a sun glint overflowing half-float)
+    // gets smeared over the whole screen by the bloom blur and the screen goes black. Bit-level
+    // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
+    comp.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+        float fixv(float x) { uint b = floatBitsToUint(x);
+          if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) != 0u || (b & 0x80000000u) != 0u) ? 0.0 : 3.0e4;
+          return clamp(x, 0.0, 3.0e4); }
+        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(fixv(c.r), fixv(c.g), fixv(c.b), 1.0); }`,
+    }));
+    const P = new URLSearchParams(location.search);
+    if (!this.lite && !P.has('noao')) {
+      this.gtao = new GTAOPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture });
+      this.gtao.output = GTAOPass.OUTPUT.Default;
+      this.gtao.blendIntensity = 0.85;
+      this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
+      this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      comp.addPass(this.gtao);
+    }
+    this.outline = new OutlinePass(new THREE.Vector2(w, h), scene, camera);
+    this.outline.edgeStrength = 3.2; this.outline.edgeGlow = 0.2; this.outline.edgeThickness = 1.2;
+    this.outline.visibleEdgeColor.set(0x7fd4ff); this.outline.hiddenEdgeColor.set(0x1d4f66);
+    comp.addPass(this.outline);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.2, 0.35, 2.4);
+    if (!P.has('nobloom') && this.quality !== 'mobile') comp.addPass(this.bloom);
+    comp.addPass(new OutputPass());
+  }
+
+  // ======================================================================
+  // Camera modes
+  // ======================================================================
+  _initControls() {
+    const c = (this.orbit = new OrbitControls(this.camera, this.renderer.domElement));
+    c.target.set(...VIEWS.exterior.target);
+    c.enableDamping = true; c.dampingFactor = 0.08;
+    c.minDistance = 0.4; c.maxDistance = 60;
+    c.maxPolarAngle = Math.PI * 0.495;
+    c.update();
+
+    // walk / seat look state
+    this.walk = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), keys: {}, eye: 1.62, radius: 0.18, grounded: true, vy: 0 };
+    const keys = this.walk.keys;
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      keys[e.code] = true;
+      if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
+      if (e.code === 'KeyV') this.toggleWalk();
+      if (e.code === 'KeyF') this.toggleTruckSeat();
+      if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.renderer.domElement; this._onLock?.(this.locked); });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      this.walk.yaw -= e.movementX * 0.0022;
+      this.walk.pitch = THREE.MathUtils.clamp(this.walk.pitch - e.movementY * 0.0022, -1.45, 1.45);
+    });
+  }
+
+  /** Switch camera mode: 'orbit' | 'walk' | 'seat'. */
+  setMode(mode, { pos, target } = {}) {
+    this.mode = mode;
+    this.orbit.enabled = mode === 'orbit';
+    if (pos) this.camera.position.set(...pos);
+    if (mode === 'orbit') {
+      if (target) this.orbit.target.set(...target);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      const t = target ? new THREE.Vector3(...target) : this.camera.position.clone().add(new THREE.Vector3(1, 0, 0));
+      const d = t.sub(this.camera.position).normalize();
+      this.walk.yaw = Math.atan2(-d.x, -d.z);
+      this.walk.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
+      this.walk.vy = 0;
+      if (mode === 'walk') this.walk.feet = this.camera.position.y - this.walk.eye;
+    }
+    this._onMode?.(mode);
+  }
+
+  setView(name) {
+    const v = VIEWS[name];
+    if (!v) return;
+    this.setMode(v.mode, { pos: v.pos, target: v.target });
+    if (v.mode === 'orbit') { this.camera.position.set(...v.pos); this.orbit.target.set(...v.target); this.orbit.update(); }
+  }
+
+  requestLock() { if (this.isTouch) return; this.renderer.domElement.requestPointerLock?.(); }   // touch: drag-to-look instead
+
+  // ---------------- getting in/out of the truck ----------------
+  _truckDoors() {
+    const T = TRUCK, zf = T.bodyHalfWidthFront + 0.05;
+    const fx = (T.frontDoorX + T.bPillarX) / 2, rx = (T.bPillarX + T.rearDoorX) / 2;
+    return [
+      { seat: 'driver', door: 'truck.door.fl', x: fx, z: -zf }, { seat: 'passenger', door: 'truck.door.fr', x: fx, z: zf },
+      { seat: 'driver', door: 'truck.door.rl', x: rx, z: -zf }, { seat: 'passenger', door: 'truck.door.rr', x: rx, z: zf },
+    ];
+  }
+  _nearestTruckDoor(maxDist = 1.8) {
+    const p = this.camera.position;
+    let best = null, bd = maxDist;
+    for (const d of this._truckDoors()) { const dist = Math.hypot(p.x - d.x, p.z - d.z); if (dist < bd) { bd = dist; best = d; } }
+    return best;
+  }
+  _cycleDoor(id) {
+    const e = getInteractable(id);
+    if (!e) return;
+    const st = String(e.state?.() || '').toLowerCase();
+    if (st.startsWith('closed')) { activate(id); setTimeout(() => { if (String(e.state?.() || '').toLowerCase().startsWith('open')) activate(id); }, 1400); }
+  }
+  /** F: walk up to a truck door and get in; F again to get out on that side. */
+  toggleTruckSeat() {
+    if (this.mode === 'seat' && this._seat) {
+      const side = this._seat === 'passenger' ? 1 : -1;
+      this._cycleDoor(side > 0 ? 'truck.door.fr' : 'truck.door.fl');
+      const x = (TRUCK.frontDoorX + TRUCK.bPillarX) / 2;
+      const pos = [x, this.walk.eye, side * (TRUCK.bodyHalfWidthFront + 0.75)];
+      this._seat = null;
+      this.setMode('walk', { pos, target: [x - 3, 1.4, pos[2] + side * 0.5] });
+      this.walk.feet = 0;
+      return;
+    }
+    if (this.mode !== 'walk') { flash('Press 🚶 Walk (V) first, then walk up to a truck door and press F.'); return; }
+    const d = this._nearestTruckDoor();
+    if (!d) { flash('Walk up to one of the truck doors, then press F to get in.'); return; }
+    this._cycleDoor(d.door);
+    const v = VIEWS[d.seat === 'driver' ? 'driverSeat' : 'passengerSeat'];
+    this._seat = d.seat;
+    setTimeout(() => this.setMode('seat', { pos: v.pos, target: v.target }), 350);
+  }
+
+  /** Toggle free walking: drops you on the ground (or camper floor) where the camera is. */
+  toggleWalk() {
+    const eye = this.walk.eye;
+    const rig = new THREE.Vector3(0.6, 0, 0);
+    if (this.mode === 'walk') {
+      const p = this.camera.position;
+      this.setMode('orbit', { pos: [p.x, Math.max(p.y, 1.8), p.z], target: [rig.x, 1.6, rig.z] });
+      this.orbit.target.set(rig.x, 1.6, rig.z); this.orbit.update();
+      return;
+    }
+    const p = this.camera.position.clone();
+    const I = CAMPER.interior;
+    const inCamper = p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight && p.y > CAMPER.floorY && p.y < CAMPER.ceilingY;
+    let pos;
+    if (inCamper) pos = [p.x, CAMPER.floorY + eye, p.z];
+    else {
+      const flat = new THREE.Vector3(p.x - rig.x, 0, p.z - rig.z);
+      let d = flat.length();
+      if (d < 4.5) d = 4.5; if (d > 12) d = 9;
+      flat.setLength(d).add(rig);
+      pos = [flat.x, eye, flat.z];
+    }
+    this.setMode('walk', { pos, target: [rig.x, 1.5, rig.z] });
+    this.walk.feet = pos[1] - eye;
+    this.requestLock();
+  }
+
+  /** Register a collider box (world space unless `local` object given). */
+  addCollider(box3, { walkable = true, solid = true, enabled = null, object = null, name = '' } = {}) {
+    this.colliders.push({ box: box3, walkable, solid, enabled, object, name, world: new THREE.Box3() });
+  }
+
+  /** Floors under the whole camper interior and truck cab, under the builders' own
+   *  walkable boxes: a gap in those (e.g. the dinette footwell) must never drop the
+   *  walker through the camper floor into the truck bed. Rig-local, so they follow the rig. */
+  _ensureSafetyFloors() {
+    if (this._safetyFloors) return;
+    this._safetyFloors = true;
+    const I = CAMPER.interior;
+    this.addCollider(new THREE.Box3(new THREE.Vector3(I.xRear, CAMPER.floorY - 0.06, I.zLeft), new THREE.Vector3(I.xFront, CAMPER.floorY, I.zRight)),
+      { walkable: true, solid: false, object: this.root, name: 'camperFloorSafety' });
+  }
+
+  _colliderBox(c) {
+    if (c.object) { c.world.copy(c.box).applyMatrix4(c.object.matrixWorld); return c.world; }
+    return c.box;
+  }
+
+  _updateWalk(dt) {
+    const w = this.walk, cam = this.camera;
+    const look = new THREE.Euler(w.pitch, w.yaw, 0, 'YXZ');
+    cam.quaternion.setFromEuler(look);
+    if (this.mode !== 'walk') return;
+    const k = w.keys;
+    const run = k.ShiftLeft || k.ShiftRight ? 6.0 : 3.0; // m/s (walk 3, run 6)
+    const fwd = new THREE.Vector3(-Math.sin(w.yaw), 0, -Math.cos(w.yaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const move = new THREE.Vector3();
+    if (k.KeyW || k.ArrowUp) move.add(fwd);
+    if (k.KeyS || k.ArrowDown) move.sub(fwd);
+    if (k.KeyD || k.ArrowRight) move.add(right);
+    if (k.KeyA || k.ArrowLeft) move.sub(right);
+    if (move.lengthSq() > 0) move.normalize();
+    if (w.joy) { // on-screen joystick (touch): analog, full deflection = walking pace, pushed past the rim = run
+      move.addScaledVector(fwd, -w.joy.y).addScaledVector(right, w.joy.x);
+      if (move.length() > 1) move.normalize();
+    }
+    move.multiplyScalar((w.joy?.run ? 6.0 : run) * dt);
+
+    const feet = w.feet ?? cam.position.y - w.eye;
+    const pos = new THREE.Vector3(cam.position.x + move.x, feet, cam.position.z + move.z);
+    const stepUp = 0.36;
+    // horizontal collision: push out of solid boxes overlapping our body
+    for (let iter = 0; iter < 2; iter++) {
+      for (const c of this.colliders) {
+        if (!c.solid || (c.enabled && !c.enabled())) continue;
+        const b = this._colliderBox(c);
+        if (b.max.y <= pos.y + stepUp || b.min.y >= pos.y + w.eye + 0.1) continue;
+        const cx = THREE.MathUtils.clamp(pos.x, b.min.x, b.max.x), cz = THREE.MathUtils.clamp(pos.z, b.min.z, b.max.z);
+        const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
+        if (d2 < w.radius * w.radius) {
+          if (d2 > 1e-8) { const d = Math.sqrt(d2), p = (w.radius - d) / d; pos.x += dx * p; pos.z += dz * p; }
+          else { // center inside box: push along smallest axis
+            const pxm = pos.x - b.min.x, pxM = b.max.x - pos.x, pzm = pos.z - b.min.z, pzM = b.max.z - pos.z;
+            const m = Math.min(pxm, pxM, pzm, pzM);
+            if (m === pxm) pos.x = b.min.x - w.radius; else if (m === pxM) pos.x = b.max.x + w.radius; else if (m === pzm) pos.z = b.min.z - w.radius; else pos.z = b.max.z + w.radius;
+          }
+        }
+      }
+    }
+    // ground: highest walkable top under us within step height
+    this._ensureSafetyFloors();
+    const groundAt = (x, z) => {
+      let g = 0;
+      for (const c of this.colliders) {
+        if (!c.walkable || (c.enabled && !c.enabled())) continue;
+        const b = this._colliderBox(c);
+        if (x < b.min.x - 0.02 || x > b.max.x + 0.02 || z < b.min.z - 0.02 || z > b.max.z + 0.02) continue;
+        if (b.max.y <= pos.y + stepUp && b.max.y > g) g = b.max.y;
+      }
+      return g;
+    };
+    let ground = groundAt(pos.x, pos.z);
+    // indoors, never walk off a ledge (a missing floor collider must not drop you into the truck bed)
+    if (feet - ground > 0.45 && this._listenerZone() !== 'outside') {
+      const px = cam.position.x, pz = cam.position.z, g0 = groundAt(px, pz);
+      if (feet - g0 <= 0.45) { pos.x = px; pos.z = pz; ground = g0; }
+    }
+    // gravity / step smoothing
+    if (pos.y > ground + 0.01) { w.vy -= 9.8 * dt; pos.y = Math.max(ground, pos.y + w.vy * dt); }
+    else { w.vy = 0; pos.y += (ground - pos.y) * Math.min(1, dt * 14); }
+    if (k.Space && Math.abs(pos.y - ground) < 0.02) w.vy = 3.2;
+    w.feet = pos.y;
+    cam.position.set(pos.x, pos.y + w.eye, pos.z);
+  }
+
+  // ======================================================================
+  // Pointer / picking
+  // ======================================================================
+  _initPointer() {
+    const el = this.renderer.domElement;
+    let down = null;
+    let drag = null;
+    el.addEventListener('pointerdown', (e) => {
+      down = [e.clientX, e.clientY]; resumeAudio();
+      drag = (this.mode !== 'orbit' && !this.locked && e.button === 0) ? [e.clientX, e.clientY] : null;
+      if (e.pointerType === 'touch') { // taps never move the pointer first: aim the picker at the finger
+        const rect = el.getBoundingClientRect();
+        this._tap = [((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1];
+      }
+    });
+    window.addEventListener('pointerup', () => { drag = null; });
+    el.addEventListener('pointermove', (e) => {
+      if (this.locked) return;
+      if (e.pointerType === 'touch' && !drag) return;   // no hover on touch screens
+      if (drag && (e.buttons & 1)) { // drag-to-look (walk / seat) without capturing the mouse
+        const k = e.pointerType === 'touch' ? 0.0065 : 0.0042;
+        this.walk.yaw -= (e.clientX - drag[0]) * k;
+        this.walk.pitch = THREE.MathUtils.clamp(this.walk.pitch - (e.clientY - drag[1]) * k, -1.45, 1.45);
+        drag = [e.clientX, e.clientY];
+      }
+      const rect = el.getBoundingClientRect();
+      this._mouse = [((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1, e.clientX, e.clientY];
+    });
+    el.addEventListener('pointerleave', () => { this._mouse = null; });
+    el.addEventListener('click', (e) => {
+      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; // was a drag
+      if (this.locked) { this._clickCenter(); return; }
+      const touch = e.pointerType === 'touch' || this.isTouch;
+      if ((this.mode === 'walk' || this.mode === 'seat') && !this.locked && !this._hover && !touch) { this.requestLock(); return; }
+      const rect = el.getBoundingClientRect();
+      const hit = this.picker.pick(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      if (hit) { activate(hit.entry.id); if (touch) this._flashSelect(hit.entry); }
+    });
+  }
+
+  /** touch has no hover: briefly outline what a tap activated */
+  _flashSelect(entry) {
+    this.outline.selectedObjects = entry.targets || [];
+    clearTimeout(this._flashT);
+    this._flashT = setTimeout(() => { if (!this._hover) this.outline.selectedObjects = []; }, 600);
+  }
+
+  _clickCenter() {
+    const hit = this.picker.pick(0, 0);
+    if (hit) activate(hit.entry.id);
+  }
+
+  _updateHover() {
+    // raycasting ~2,700 meshes costs ~15 ms: only re-pick when the pointer or camera moved,
+    // at most 15×/s (and 3×/s when nothing moved, so moving doors still update)
+    const m = this.camera.matrixWorld.elements, key = (this._mouse ? this._mouse[0].toFixed(3) + this._mouse[1].toFixed(3) : '-') + (this.locked ? 'L' : '') + m[12].toFixed(3) + m[13].toFixed(3) + m[14].toFixed(3) + m[8].toFixed(3) + m[9].toFixed(3) + m[10].toFixed(3);
+    const since = this.time - (this._pickT ?? -1);
+    if (since < (key === this._pickKey ? 0.33 : 0.066)) return;
+    this._pickT = this.time; this._pickKey = key;
+    if (this.isTouch && !this.locked && this.mode === 'orbit') { this._mouse = null; }
+    let hit = null;
+    if (this.locked) hit = this.picker.pick(0, 0);
+    else if (this._mouse) hit = this.picker.pick(this._mouse[0], this._mouse[1]);
+    const e = hit ? hit.entry : null;
+    if (e !== this._hover) {
+      this._hover = e;
+      this.outline.selectedObjects = e ? e.targets : [];
+      this._onHover?.(e, hit);
+    }
+    if (e) this._onHoverMove?.(e, this.locked ? null : this._mouse);
+  }
+
+  // ======================================================================
+  // Loop
+  // ======================================================================
+  onUpdate(fn) { this.updaters.push(fn); }
+
+  resize() {
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this._pr);
+    this.renderer.setSize(w, h);
+    this.composer.setPixelRatio(this._pr);
+    this.composer.setSize(w, h);
+  }
+
+  /** Dynamic resolution: drop the pixel ratio when frames are slow, raise it back when there's headroom. */
+  _governRes(dt) {
+    if (navigator.webdriver || this._fixedRes) return;   // screenshots/tests keep a fixed resolution
+    this._ft = this._ft === undefined ? dt : this._ft * 0.95 + dt * 0.05;
+    this._resClock = (this._resClock || 0) + dt;
+    if (this._resClock < 2) return;
+    const min = this.quality === 'mobile' ? 0.5 : 0.65;
+    let pr = this._pr;
+    if (this._ft > 1 / 28 && pr > min) pr = Math.max(min, pr * 0.82);
+    else if (this._ft < 1 / 50 && pr < this._prMax) pr = Math.min(this._prMax, pr * 1.12);
+    if (Math.abs(pr - this._pr) > 0.01) { this._pr = pr; this.resize(); this._resClock = 0; }
+    else this._resClock = 1.5;   // re-check in 0.5 s
+  }
+
+  _listenerZone() {
+    const p = this.camera.position;
+    const I = CAMPER.interior;
+    if (p.x > I.xRear && p.x < CAMPER.noseTipX && Math.abs(p.z) < CAMPER.halfWidth && p.y > CAMPER.floorY && p.y < CAMPER.roofY) return 'camper';
+    if (p.x > TRUCK.cabBackX && p.x < TRUCK.windshieldBase.x && Math.abs(p.z) < TRUCK.bodyHalfWidthFront && p.y > TRUCK.rideHeight.cabFloor && p.y < TRUCK.roofY) return 'cab';
+    return 'outside';
+  }
+
+  start() {
+    const loop = () => {
+      this.timer.update();
+      const dt = Math.min(0.05, this.timer.getDelta());
+      this.time += dt;
+      const moving = tickActuators(dt);
+      this._shadowClock += dt;
+      if (moving || this._shadowDirty || this._shadowClock > 0.5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
+      for (const f of this.updaters) f(dt, this.time);
+      tickSystems(dt, { sunElevation: this.sunElevation });
+      if (this.mode === 'orbit') this.orbit.update(); else this._updateWalk(dt);
+      setListenerZone(this._listenerZone());
+      updateAudio(this.camera);
+      this._updateHover();
+      this._refreshEnv();
+      if (this.gtao) { // GTAO reads the depth of whichever buffer the RenderPass draws into this frame
+        const d = this.composer.readBuffer.depthTexture;
+        if (this.gtao.gtaoMaterial.uniforms.tDepth.value !== d) { this.gtao.depthTexture = d; this.gtao.gtaoMaterial.uniforms.tDepth.value = d; this.gtao.pdMaterial.uniforms.tDepth.value = d; }
+      }
+      this.composer.render(dt);
+      this._governRes(dt);
+      this._frames = (this._frames || 0) + 1;
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+}
+
+export { changed, flash };

@@ -1,0 +1,87 @@
+// Interaction registry: anything clickable registers here. Picking is done by
+// raycasting from the mouse (orbit mode) or the screen-center crosshair (walk
+// mode). Hover shows an outline + tooltip; click calls `action()`. Every
+// interactable also appears in the HUD control list, grouped by `group`, so
+// the whole rig can be operated from the panel too.
+import * as THREE from 'three';
+
+const entries = new Map();      // id -> entry
+const listeners = new Set();    // UI refresh callbacks
+let version = 0;
+
+/**
+ * Register an interactable.
+ * @param {THREE.Object3D|THREE.Object3D[]} targets meshes/groups that are clickable
+ * @param {object} o
+ *   id       unique string (e.g. 'kitchen.burner.front')
+ *   label    human label ('Front burner')
+ *   group    HUD group ('Kitchen', 'Bath', 'Lights', 'Exterior', 'Truck', ...)
+ *   action   () => void           — called on click / panel button
+ *   state    () => string         — short state text ('On', 'Open 50%')
+ *   verb     () => string         — hint for the tooltip ('Open', 'Turn on')
+ *   enabled  () => boolean|string — false/explanation string to block with a reason
+ *   extra    [{label, action}]    — extra panel buttons (e.g. awning In/Out, fan speed)
+ */
+export function registerInteractable(targets, o) {
+  if (!o.id) throw new Error('interactable needs id');
+  const list = Array.isArray(targets) ? targets : [targets];
+  const entry = { group: 'Misc', verb: () => 'Use', state: () => '', enabled: () => true, extra: [], ...o, targets: list };
+  for (const t of list) t.traverse((m) => { m.userData.interactable = entry; });
+  entries.set(o.id, entry);
+  changed();
+  return entry;
+}
+
+export function getInteractable(id) { return entries.get(id); }
+export function allInteractables() { return [...entries.values()]; }
+export function onInteractablesChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export function changed() { version++; for (const f of listeners) f(version); }
+
+/** Activate by id (used by the HUD panel and scripted sequences). */
+export function activate(id, extraIndex = -1) {
+  const e = entries.get(id);
+  if (!e) return false;
+  const ok = e.enabled();
+  if (ok !== true) { flash(typeof ok === 'string' ? ok : 'Not available right now'); return false; }
+  if (extraIndex >= 0) e.extra[extraIndex].action(); else e.action();
+  changed();
+  return true;
+}
+
+let flashFn = () => {};
+export function setFlashHandler(fn) { flashFn = fn; }
+export function flash(msg) { flashFn(msg); }
+
+/** Picker bound to a renderer/camera. Created by app.js. */
+export class Picker {
+  constructor(app) {
+    this.app = app;
+    this.ray = new THREE.Raycaster();
+    this.ray.far = 30;
+    this.mouse = new THREE.Vector2();
+    this.hover = null;
+    this.hoverEntry = null;
+    this.pointerInside = false;
+  }
+  pick(ndcX, ndcY) {
+    const { camera, scene } = this.app;
+    this.mouse.set(ndcX, ndcY);
+    this.ray.setFromCamera(this.mouse, camera);
+    this.ray.far = this.app.mode === 'walk' || this.app.mode === 'seat' ? 2.6 : 40;
+    const hits = this.ray.intersectObject(scene, true);
+    for (const h of hits) {
+      if (!h.object.visible) continue;
+      if (h.object.userData.noPick) continue;
+      if (isHidden(h.object)) continue;
+      if (h.object.material && h.object.material.transparent && h.object.material.opacity < 0.3 && !h.object.userData.interactable) continue;
+      const e = h.object.userData.interactable;
+      return e ? { entry: e, object: h.object, point: h.point, distance: h.distance } : null; // first opaque hit wins
+    }
+    return null;
+  }
+}
+
+function isHidden(o) {
+  for (let p = o; p; p = p.parent) if (!p.visible) return true;
+  return false;
+}

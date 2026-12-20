@@ -1,0 +1,209 @@
+// Named PBR material library. Materials are created lazily and SHARED — never
+// mutate a shared material for per-object state (e.g. a light glowing); call
+// `mat(name).clone()` or `emissiveMat()` for that.
+//
+// Texture scale: textures are authored to be applied with `uvScale` meters per
+// tile — use geom.js `boxUV(...)`/`worldUV` helpers so wood grain etc. stay a
+// consistent physical size.
+import * as THREE from 'three';
+import * as T from './textures.js';
+
+const lib = new Map();
+
+function setRepeat(set, rx, ry) {
+  const out = {};
+  for (const k of ['map', 'normalMap', 'roughnessMap']) {
+    if (!set[k]) continue;
+    out[k] = set[k].clone();
+    out[k].repeat.set(rx, ry);
+    out[k].needsUpdate = true;
+  }
+  return out;
+}
+
+const defs = {
+  // ---------------- camper exterior ----------------
+  gelcoat: () => {
+    const s = T.gelcoat();
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xf3f1ea, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08,
+      normalMap: s.normalMap, normalScale: new THREE.Vector2(0.15, 0.15),
+    });
+  },
+  gelcoatUnderside: () => new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6 }),
+  trimAluminum: () => new THREE.MeshStandardMaterial({ color: 0xd8d8d4, metalness: 0.9, roughness: 0.32 }),
+  vinylInsertWhite: () => new THREE.MeshStandardMaterial({ color: 0xf0efe8, roughness: 0.45 }),
+  hatchPlastic: () => new THREE.MeshStandardMaterial({ color: 0xe9e7df, roughness: 0.45 }),
+  decalBlack: () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35 }),
+  decalCharcoal: () => new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.4 }),
+  windowFrameBlack: () => new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.55 }),
+  windowFrameCream: () => new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5 }),
+  // Dometic acrylic double-pane: dark tint, glossy, slightly see-through
+  acrylicTinted: () => new THREE.MeshPhysicalMaterial({
+    color: 0x2a2c2e, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.55,
+    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.4, depthWrite: false,
+  }),
+  glassClear: () => new THREE.MeshPhysicalMaterial({
+    color: 0xdde6ea, roughness: 0.02, transparent: true, opacity: 0.18, envMapIntensity: 1.5, depthWrite: false,
+  }),
+  glassBlack: () => new THREE.MeshPhysicalMaterial({ color: 0x050607, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 }),
+  smokedLid: () => new THREE.MeshPhysicalMaterial({ color: 0x1a1a1c, roughness: 0.08, transparent: true, opacity: 0.72, clearcoat: 1, depthWrite: false }),
+  screenMesh: () => new THREE.MeshStandardMaterial({ color: 0x1e1e1e, roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+  awningFabric: () => new THREE.MeshStandardMaterial({ color: 0x8d9094, roughness: 0.85, side: THREE.DoubleSide }),
+  solarCell: () => new THREE.MeshPhysicalMaterial({ color: 0x0c1830, metalness: 0.2, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  redLens: () => new THREE.MeshPhysicalMaterial({ color: 0x8a0a0a, roughness: 0.15, transmission: 0, clearcoat: 1 }),
+  amberLens: () => new THREE.MeshPhysicalMaterial({ color: 0xc46a00, roughness: 0.15, clearcoat: 1 }),
+  clearLens: () => new THREE.MeshPhysicalMaterial({ color: 0xe8edf0, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }),
+  rubberBlack: () => new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.92 }),
+  plasticBlack: () => new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.5 }),
+  plasticBlackGloss: () => new THREE.MeshPhysicalMaterial({ color: 0x0d0d0d, roughness: 0.18, clearcoat: 0.8 }),
+  plasticWhite: () => new THREE.MeshStandardMaterial({ color: 0xeceae4, roughness: 0.4 }),
+  plasticGrey: () => new THREE.MeshStandardMaterial({ color: 0x8a8c8f, roughness: 0.45 }),
+  powderWhite: () => new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.38 }),
+  stepTread: () => new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.95 }),
+
+  // ---------------- metals ----------------
+  chrome: () => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.05, envMapIntensity: 1.3 }),
+  polishedAluminum: () => new THREE.MeshStandardMaterial({ color: 0xe9ebee, metalness: 1, roughness: 0.12, envMapIntensity: 1.2 }),
+  stainless: () => {
+    const s = T.brushedSteel();
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xd6d8da, metalness: 1, roughness: 0.3, roughnessMap: s.roughnessMap,
+      anisotropy: 0.6, envMapIntensity: 1.1,
+    });
+  },
+  stainlessDark: () => new THREE.MeshStandardMaterial({ color: 0x9da0a3, metalness: 1, roughness: 0.35 }),
+  satinNickel: () => new THREE.MeshStandardMaterial({ color: 0xbfbcb6, metalness: 1, roughness: 0.28 }),
+  oilRubbedBronze: () => new THREE.MeshStandardMaterial({ color: 0x2c2724, metalness: 0.8, roughness: 0.42 }),
+  castIron: () => new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.4, roughness: 0.62 }),
+  steelGalv: () => new THREE.MeshStandardMaterial({ color: 0x9a9c9e, metalness: 0.8, roughness: 0.5 }),
+  brass: () => new THREE.MeshStandardMaterial({ color: 0xc09a4a, metalness: 1, roughness: 0.3 }),
+  copper: () => new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: 1, roughness: 0.35 }),
+
+  // ---------------- camper interior ----------------
+  greystokes: () => {
+    const s = T.greystokesOak();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 });
+  },
+  greystokesDark: () => {
+    const s = T.greystokesOak();
+    return new THREE.MeshStandardMaterial({ color: 0x9a8f85, map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.35, 0.35) });
+  },
+  counterMontanaDusk: () => {
+    const s = T.montanaDusk();
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 });
+  },
+  wallpaper: () => {
+    const s = T.wallpaper();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.88 });
+  },
+  ceilingFelt: () => {
+    const s = T.ceilingFelt();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.96 });
+  },
+  leatherBlack: () => {
+    const s = T.leatherette('black', '#1c1c1d');
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x444444) });
+  },
+  leatherSteelGrey: () => {
+    const s = T.leatherette('steelgrey', '#585b5f');
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x777777) });
+  },
+  vinylPlank: () => {
+    const s = T.vinylPlank();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.4, 0.4) });
+  },
+  carpet: () => {
+    const s = T.carpet();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8) });
+  },
+  mosaic: () => {
+    const s = T.mosaic();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalness: 0.35 });
+  },
+  fiberglassBath: () => new THREE.MeshPhysicalMaterial({ color: 0xf6f5f1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  porcelain: () => new THREE.MeshPhysicalMaterial({ color: 0xfbfbf9, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }),
+  mirror: () => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.0, envMapIntensity: 1.6 }),
+  mattress: () => new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.95 }),
+  beddingStripe: () => new THREE.MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.95 }),
+  curtainBlack: () => new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.95, side: THREE.DoubleSide }),
+  blindPleated: () => new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.9, side: THREE.DoubleSide }),
+  blindPleatedAlu: () => new THREE.MeshStandardMaterial({ color: 0xc8c8c4, metalness: 0.5, roughness: 0.5, side: THREE.DoubleSide }),
+  waterBlue: () => new THREE.MeshPhysicalMaterial({ color: 0xbcd7e6, roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false, envMapIntensity: 1.5 }),
+
+  // ---------------- truck ----------------
+  // 2025 F-350 very dark navy metallic (looks like Ford "Antimatter Blue")
+  truckPaint: () => new THREE.MeshPhysicalMaterial({
+    color: 0x0a1222, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.025,
+    envMapIntensity: 1.25, sheen: 0.0,
+  }),
+  truckBlackTrim: () => new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.55 }),
+  truckBlackGloss: () => new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.15, clearcoat: 1 }),
+  tireRubber: () => {
+    const s = T.tireTread();
+    return new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9, normalMap: s.normalMap, normalScale: new THREE.Vector2(1.2, 1.2) });
+  },
+  tireSidewall: () => new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.82 }),
+  leatherTan: () => {
+    const s = T.leatherette('tan', '#b58c5f');
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
+  },
+  leatherTanPerforated: () => {
+    const s = T.leatherette('tanperf', '#b58c5f', { perforated: true });
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
+  },
+  leatherTruckBlack: () => {
+    const s = T.leatherette('truckblack', '#1a1a1b');
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1) });
+  },
+  dashBlack: () => new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.78 }),
+  dashTan: () => new THREE.MeshStandardMaterial({ color: 0xb79367, roughness: 0.7 }),
+  dashTrimMetal: () => new THREE.MeshStandardMaterial({ color: 0x5a5c60, metalness: 0.85, roughness: 0.35 }),
+  headliner: () => new THREE.MeshStandardMaterial({ color: 0x2b2a29, roughness: 0.95 }),
+  floorMat: () => new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }),
+
+  // ---------------- environment ----------------
+  ground: () => {
+    const s = T.ground();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: 0.96, normalScale: new THREE.Vector2(1, 1) });
+  },
+  grass: () => {
+    const s = T.grass();
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: 0.95 });
+  },
+};
+
+/** Get a shared material by name. */
+export function mat(name) {
+  if (!lib.has(name)) {
+    const f = defs[name];
+    if (!f) throw new Error(`Unknown material "${name}"`);
+    const m = f();
+    m.name = name;
+    lib.set(name, m);
+  }
+  return lib.get(name);
+}
+
+/** A material with its own textures repeated rx × ry (for big surfaces). */
+export function matTiled(name, rx, ry) {
+  const key = `${name}@${rx}x${ry}`;
+  if (lib.has(key)) return lib.get(key);
+  const base = mat(name);
+  const m = base.clone();
+  for (const k of ['map', 'normalMap', 'roughnessMap']) {
+    if (base[k]) { m[k] = base[k].clone(); m[k].repeat.set(rx, ry); m[k].needsUpdate = true; }
+  }
+  m.name = key;
+  lib.set(key, m);
+  return m;
+}
+
+/** A fresh emissive material for a light lens/fixture that can glow independently. */
+export function emissiveMat(color = 0xfff4e0, { base = 0xf2f0ea, roughness = 0.35, transparent = false, opacity = 1 } = {}) {
+  return new THREE.MeshStandardMaterial({
+    color: base, roughness, emissive: new THREE.Color(color), emissiveIntensity: 0, transparent, opacity,
+  });
+}
+
+export { setRepeat };

@@ -1,0 +1,168 @@
+// HUD: view switcher, time of day, sound, grouped control list, tooltip,
+// crosshair, toasts and a live systems readout.
+import { allInteractables, onInteractablesChanged, activate, setFlashHandler } from '../core/interact.js';
+import { sys, onSystems, level } from '../core/systems.js';
+import { setAudioEnabled, isAudioEnabled, resumeAudio } from '../core/audio.js';
+import { VIEWS } from '../layout.js';
+import { buildTouch } from './touch.js';
+
+const GROUP_ORDER = ['Truck', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
+
+export function buildHUD(app) {
+  const root = document.createElement('div');
+  root.id = 'hud';
+  root.innerHTML = `
+    <div class="bar top">
+      <div class="title"><b>Northern Lite 10-2EXCD LE</b><span>Wet Bath · 2025 F-350 DRW Lariat 6.7L HO</span><span class="stamp">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></div>
+      <div class="views"></div>
+      <div class="tod"><label>☀︎ <input type="range" min="0" max="1" step="0.001" value="${app.timeOfDay}"></label><span class="todlbl"></span></div>
+      <button class="walkbtn" title="Walk around (V)">🚶 Walk</button>
+      <button class="snd" title="Sound">🔊</button>
+      <button class="help" title="Help">?</button>
+    </div>
+    <div class="panel controls">
+      <div class="phead"><b>Controls</b><input class="search" placeholder="Search… (e.g. burner, light)"><button class="collapse">–</button></div>
+      <div class="plist"></div>
+    </div>
+    <div class="panel systems">
+      <div class="phead"><b>Systems</b></div>
+      <div class="sysgrid"></div>
+    </div>
+    <div class="tip hidden"></div>
+    <div class="cross hidden">+</div>
+    <div class="toasts"></div>
+    <div class="helpbox hidden">
+      <h3>How to use</h3>
+      <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom. Hover anything — outlined items are interactive — click to use.</p>
+      <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b> (or <b>V</b>), click to capture the mouse, <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. <b>Esc</b> releases the mouse; <b>V</b> again returns to orbit.</p>
+      <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
+      <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> opens Controls, <b>▤</b> Systems.</p>
+      <p>Every control is also in the <b>Controls</b> panel (right), grouped by area.</p>
+      <button class="closehelp">Got it</button>
+    </div>`;
+  document.body.appendChild(root);
+
+  // Views
+  const views = root.querySelector('.views');
+  for (const [k, v] of Object.entries(VIEWS)) {
+    const b = document.createElement('button');
+    b.textContent = v.label; b.onclick = () => { resumeAudio(); app.setView(k); };
+    views.appendChild(b);
+  }
+
+  // Time of day
+  const tod = root.querySelector('.tod input'), todl = root.querySelector('.todlbl');
+  const fmt = (f) => { const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  todl.textContent = fmt(app.timeOfDay);
+  tod.oninput = () => { app.setTimeOfDay(parseFloat(tod.value)); todl.textContent = fmt(app.timeOfDay); };
+
+  // Walk toggle
+  const walkBtn = root.querySelector('.walkbtn');
+  walkBtn.onclick = () => { resumeAudio(); app.toggleWalk(); };
+  const syncWalk = () => { walkBtn.textContent = app.mode === 'walk' ? '🛰 Orbit' : '🚶 Walk'; };
+
+  // Sound
+  const snd = root.querySelector('.snd');
+  snd.onclick = () => { resumeAudio(); setAudioEnabled(!isAudioEnabled()); snd.textContent = isAudioEnabled() ? '🔊' : '🔇'; };
+
+  // Help
+  const helpbox = root.querySelector('.helpbox');
+  root.querySelector('.help').onclick = () => helpbox.classList.toggle('hidden');
+  root.querySelector('.closehelp').onclick = () => helpbox.classList.add('hidden');
+  if (!localStorage.getItem('helpSeen')) { helpbox.classList.remove('hidden'); localStorage.setItem('helpSeen', '1'); }
+
+  // Controls list
+  const plist = root.querySelector('.plist'), search = root.querySelector('.search');
+  const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
+  root.querySelector('.collapse').onclick = () => root.querySelector('.controls').classList.toggle('min');
+  let pending = false;
+  const render = () => {
+    pending = false;
+    const q = search.value.trim().toLowerCase();
+    const groups = new Map();
+    for (const e of allInteractables()) {
+      if (q && !(`${e.label} ${e.group} ${e.id}`.toLowerCase().includes(q))) continue;
+      if (!groups.has(e.group)) groups.set(e.group, []);
+      groups.get(e.group).push(e);
+    }
+    const names = [...groups.keys()].sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    const html = [];
+    for (const g of names) {
+      const open = q || openGroups.has(g);
+      html.push(`<div class="grp ${open ? 'open' : ''}" data-g="${g}"><div class="gh">${g} <span>${groups.get(g).length}</span></div><div class="gb">`);
+      if (open) for (const e of groups.get(g)) {
+        const st = safe(e.state), en = safe(e.enabled);
+        html.push(`<div class="row"><span class="lbl">${e.label}</span><span class="st">${st}</span>` +
+          `<button data-id="${e.id}" class="${en === true ? '' : 'dis'}" title="${en === true ? '' : String(en)}">${safe(e.verb) || 'Use'}</button>` +
+          (e.extra || []).map((x, i) => `<button data-id="${e.id}" data-x="${i}" class="x">${x.label}</button>`).join('') + `</div>`);
+      }
+      html.push('</div></div>');
+    }
+    const out = html.join('');
+    if (out !== lastHTML) { lastHTML = out; plist.innerHTML = out; } // never churn the DOM needlessly
+  };
+  let lastHTML = '', lastRender = 0;
+  // Throttled: modules may signal changes every frame (blinkers, rpm); rebuilding the
+  // list that often would swallow clicks, so render at most ~4×/s.
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    const wait = Math.max(0, 250 - (performance.now() - lastRender));
+    setTimeout(() => { lastRender = performance.now(); render(); }, wait); // independent of 3D frame rate
+  };
+  // pointerdown (not click) so a re-render between press and release can't eat the action
+  plist.onpointerdown = (ev) => {
+    if (ev.button !== 0) return;
+    const gh = ev.target.closest('.gh');
+    if (gh) { const g = gh.parentElement.dataset.g; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); localStorage.setItem('openGroups', JSON.stringify([...openGroups])); schedule(); return; }
+    const b = ev.target.closest('button[data-id]');
+    if (b) { resumeAudio(); activate(b.dataset.id, b.dataset.x != null ? +b.dataset.x : -1); schedule(); }
+  };
+  search.oninput = schedule;
+  onInteractablesChanged(schedule);
+  setInterval(schedule, 700); // states that change over time (temps, levels)
+  schedule();
+
+  // Systems readout
+  const grid = root.querySelector('.sysgrid');
+  const bar = (name, frac, txt, cls = '') => `<div class="sb ${cls}"><span>${name}</span><i style="--f:${Math.round(frac * 100)}%"></i><em>${txt}</em></div>`;
+  onSystems(() => {
+    grid.innerHTML =
+      bar('Fresh', level('fresh'), `${sys.fresh.toFixed(1)} gal`) +
+      bar('Grey', level('grey'), `${sys.grey.toFixed(1)} gal`, 'warn') +
+      bar('Black', level('black'), `${sys.black.toFixed(1)} gal`, 'warn') +
+      bar('Battery', sys.battery.soc, `${Math.round(sys.battery.soc * 100)}% ${sys.battery.volts.toFixed(1)}V ${sys.battery.amps >= 0 ? '+' : ''}${sys.battery.amps.toFixed(1)}A`) +
+      bar('Propane', (sys.propane.a + sys.propane.b) / 2, `A ${Math.round(sys.propane.a * 100)}% · B ${Math.round(sys.propane.b * 100)}%`) +
+      `<div class="kv"><span>Water heater</span><em>${Math.round(sys.waterHeater.tempF)}°F ${sys.waterHeater.burning ? '🔥' : ''}</em></div>` +
+      `<div class="kv"><span>Cabin</span><em>${Math.round(sys.cabinF)}°F ${sys.acRunning ? '❄︎' : ''}${sys.furnaceRunning ? '♨︎' : ''}</em></div>` +
+      `<div class="kv"><span>Pump</span><em>${sys.pumpOn ? (sys.pumpRunning ? 'running' : 'on') : 'off'}</em></div>`;
+  });
+
+  // Tooltip + crosshair
+  const tip = root.querySelector('.tip'), cross = root.querySelector('.cross');
+  app._onHover = (e) => {
+    if (!e) { tip.classList.add('hidden'); return; }
+    const en = safe(e.enabled);
+    tip.innerHTML = `<b>${e.label}</b>${safe(e.state) ? ` <span>${safe(e.state)}</span>` : ''}<div>${en === true ? `Click${app.locked ? ' / E' : ''}: ${safe(e.verb)}` : `⚠ ${en}`}</div>`;
+    tip.classList.remove('hidden');
+  };
+  app._onHoverMove = (e, mouse) => {
+    if (mouse) { tip.style.left = mouse[2] + 18 + 'px'; tip.style.top = mouse[3] + 14 + 'px'; tip.classList.remove('center'); }
+    else tip.classList.add('center');
+  };
+  app._onLock = (locked) => cross.classList.toggle('hidden', !locked);
+  app._onMode = (mode) => { cross.classList.toggle('hidden', !(app.locked && mode !== 'orbit')); syncWalk(); };
+
+  // Toasts
+  const toasts = root.querySelector('.toasts');
+  setFlashHandler((msg) => {
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    toasts.appendChild(t);
+    setTimeout(() => t.classList.add('out'), 2600);
+    setTimeout(() => t.remove(), 3200);
+  });
+  if (app.isTouch) buildTouch(app, root);
+  return root;
+}
+
+function safe(f) { try { return typeof f === 'function' ? f() : f; } catch (e) { return ''; } }

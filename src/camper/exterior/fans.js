@@ -1,0 +1,169 @@
+// Roof fans: main living-area fan (rain-sensor model, smoked lid that lifts
+// when switched on, 3 speeds) and the bath fan (black lid), independent.
+// Each has exterior flange + lid + blades and an interior ceiling garnish
+// with screen and controls.
+import * as THREE from 'three';
+import { CAMPER, OPENINGS } from '../../layout.js';
+import { mat } from '../../core/materials.js';
+import { rbox, frameGeometry } from '../../core/geom.js';
+import { Actuator, Smoother, ease } from '../../core/anim.js';
+import { registerInteractable, flash } from '../../core/interact.js';
+import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
+import { setLoad, has12V } from '../../core/systems.js';
+import { addCut, labelPlane } from './util.js';
+import { roofYAt } from './shell.js';
+
+const C = CAMPER;
+
+function blades(n = 10, r = 0.15, color = 0xdedfe0) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.45, side: THREE.DoubleSide });
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.85, r * 0.32), m);
+    b.position.set(r * 0.52, 0, 0);
+    const holder = new THREE.Group();
+    b.rotation.x = 0.55; // pitch
+    holder.add(b); holder.rotation.y = (i / n) * Math.PI * 2;
+    g.add(holder);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 20), new THREE.MeshStandardMaterial({ color: 0x2a2a2a }));
+  g.add(hub);
+  return g;
+}
+
+function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe0, manualLid = false }) {
+  const s = spec.size; // opening 14"
+  const x = spec.x, z = spec.z;
+  const yRoof = roofYAt(x);
+  addCut('fan.' + id, [x, (yRoof + C.ceilingY) / 2, z], [s / 2, (yRoof - C.ceilingY) / 2 + 0.08, s / 2], 0.02, 1);
+  const root = new THREE.Group(); root.name = 'fan.' + id;
+  group.add(root);
+  // exterior flange + throat
+  const flange = new THREE.Mesh(frameGeometry(s + 0.17, s + 0.17, 0.09, 0.025, { r: 0.05, rIn: 0.01 }), mat('plasticWhite'));
+  flange.rotation.x = -Math.PI / 2; flange.position.set(x, yRoof + 0.009, z); flange.name = 'fanFlange.' + id; root.add(flange);
+  const throat = new THREE.Mesh(frameGeometry(s + 0.02, s + 0.02, 0.012, 0.07, { r: 0.012, rIn: 0.004 }), mat('plasticWhite'));
+  throat.rotation.x = -Math.PI / 2; throat.position.set(x, yRoof + 0.035, z); root.add(throat);
+  // screen inside throat (bug screen)
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(s, s), mat('screenMesh'));
+  scr.rotation.x = -Math.PI / 2; scr.position.set(x, C.ceilingY + 0.012, z); root.add(scr);
+  // blades
+  const fan = blades(10, s * 0.43, color);
+  fan.position.set(x, yRoof - 0.03, z); root.add(fan);
+  // lid hinged at the front edge (+x)
+  const hinge = new THREE.Group(); hinge.position.set(x + s / 2 + 0.03, yRoof + 0.075, z); root.add(hinge);
+  const lidGeo = new THREE.BoxGeometry(s + 0.08, 0.018, s + 0.08);
+  const lid = new THREE.Mesh(lidGeo, lidMat);
+  lid.position.set(-(s / 2 + 0.03), 0.009, 0); lid.castShadow = true; lid.renderOrder = 2;
+  hinge.add(lid);
+  const lidRim = new THREE.Mesh(frameGeometry(s + 0.09, s + 0.09, 0.02, 0.03, { r: 0.02, rIn: 0.01 }), mat('plasticWhite'));
+  lidRim.rotation.x = -Math.PI / 2; lidRim.position.set(-(s / 2 + 0.03), -0.003, 0); hinge.add(lidRim);
+  if (smoked) { // rain sensor pad on the flange (front)
+    const rs = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 16), new THREE.MeshStandardMaterial({ color: 0x2a2a2a }));
+    rs.position.set(x + s / 2 + 0.06, yRoof + 0.026, z + s / 2 - 0.02); root.add(rs);
+  }
+  // lift arm
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), mat('plasticGrey'));
+  root.add(arm);
+  // interior garnish: square white trim with a round fan housing (MaxxFan / bath fan, photos 3067, 3073)
+  const gw = s + 0.14;
+  const garnShape = new THREE.Shape([new THREE.Vector2(-gw / 2, -gw / 2), new THREE.Vector2(gw / 2, -gw / 2), new THREE.Vector2(gw / 2, gw / 2), new THREE.Vector2(-gw / 2, gw / 2)]);
+  garnShape.holes.push(new THREE.Path().absarc(0, 0, s * 0.46, 0, Math.PI * 2, true));
+  const garnGeo = new THREE.ExtrudeGeometry(garnShape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.012, bevelSegments: 3, curveSegments: 40 });
+  garnGeo.rotateX(Math.PI / 2);
+  const garn = new THREE.Mesh(garnGeo, mat('plasticWhite'));
+  garn.position.set(x, C.ceilingY - 0.009, z); garn.name = 'fanGarnish.' + id; root.add(garn);
+  const ringM = new THREE.Mesh(new THREE.TorusGeometry(s * 0.46, 0.008, 8, 48), smoked ? mat('plasticWhite') : mat('plasticBlack'));
+  ringM.rotation.x = Math.PI / 2; ringM.position.set(x, C.ceilingY - 0.03, z); root.add(ringM);
+  // round grille (MaxxFan: translucent amber-lit grille; bath: black)
+  const grilleMat = smoked
+    ? new THREE.MeshStandardMaterial({ color: 0xe8dfc4, roughness: 0.6, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })
+    : new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false });
+  const grille = new THREE.Mesh(new THREE.CircleGeometry(s * 0.455, 40), grilleMat);
+  grille.rotation.x = Math.PI / 2; grille.position.set(x, C.ceilingY - 0.025, z); grille.renderOrder = 3; root.add(grille);
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(s * 0.9, 0.004, 0.006), smoked ? mat('plasticWhite') : mat('plasticBlack')); sp.rotation.y = (i / 8) * Math.PI; sp.position.set(x, C.ceilingY - 0.033, z); root.add(sp); }
+  const panel = rbox(0.07, 0.012, 0.07, mat('plasticWhite'), { r: 0.006 });
+  panel.position.set(x - gw / 2 + 0.05, C.ceilingY - 0.03, z + gw / 2 - 0.05); root.add(panel);
+  const keys = labelPlane(0.16, 0.035, (g, W, H) => {
+    g.fillStyle = '#eeeeea'; g.fillRect(0, 0, W, H);
+    const labels = smoked ? ['ON/OFF', '▲', '▼', 'LID', 'IN/OUT'] : ['ON/OFF', 'SPEED'];
+    labels.forEach((t, i) => { const bw = W / labels.length; g.fillStyle = '#cfcfca'; g.fillRect(i * bw + 3, 4, bw - 6, H - 8); g.fillStyle = '#333'; g.font = `bold ${H * 0.28}px Arial`; g.textAlign = 'center'; g.fillText(t, i * bw + bw / 2, H * 0.62); });
+  }, { pxPerM: 3000 });
+  keys.scale.set(0.4, 1.6, 1);
+  keys.rotation.x = Math.PI / 2; keys.position.set(x - gw / 2 + 0.05, C.ceilingY - 0.0365, z + gw / 2 - 0.05); root.add(keys);
+  // state
+  let on = false, speed = 2, reverse = false;
+  const rpm = new Smoother(0, 1.4);
+  const lidAct = new Actuator({
+    duration: smoked ? 4.5 : 2.5, ease: ease.inOut,
+    apply: (t) => {
+      hinge.rotation.z = -t * 0.95;
+      const lidBack = new THREE.Vector3(-(s + 0.06), 0, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), hinge.rotation.z).add(hinge.position);
+      const base = new THREE.Vector3(x - s / 2 + 0.04, yRoof + 0.035, z + s / 2 - 0.04);
+      arm.position.set((base.x + lidBack.x) / 2 + 0.06, (base.y + lidBack.y) / 2, base.z);
+      arm.scale.y = Math.max(0.05, base.distanceTo(lidBack) / 0.2 * 0.6);
+      arm.rotation.z = 0.6 * t;
+      arm.visible = t > 0.02;
+    },
+  });
+  const whoosh = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1400 }, { type: 'peaking', frequency: 420, Q: 0.8, gain: 5 }], gain: 0.5, object: fan, zone: 'camper', refDistance: 1 });
+  const motor = toneLoop({ type: 'triangle', frequency: 90, gain: 0.04, filter: { type: 'lowpass', frequency: 600 }, object: fan, zone: 'camper' });
+  const lidMotor = toneLoop({ type: 'sawtooth', frequency: 240, gain: 0.03, filter: { type: 'bandpass', frequency: 1100, Q: 2 }, object: fan, zone: 'any' });
+  app.onUpdate((dt) => {
+    const powered = has12V();
+    rpm.target = on && powered && (manualLid || lidAct.raw > 0.6) ? [0, 0.45, 0.75, 1][speed] : 0;
+    if (crank) crank.rotation.y = lidAct.raw * Math.PI * 2 * 6;
+    const r = rpm.tick(dt);
+    fan.rotation.y += (reverse ? -1 : 1) * r * dt * 38;
+    whoosh.setLevel(r * r * 1.1);
+    motor.setLevel(r); motor.setFreq(60 + r * 90);
+    lidMotor.setLevel(lidAct.moving && !manualLid ? 1 : 0, 0.05);
+    setLoad('fan.' + id, on ? [0, 1.2, 2.4, 3.6][speed] : 0);
+  });
+  // manual-lid crank knob on the garnish (bath fan) — only the MaxxFan lid is motorized
+  let crank = null;
+  if (manualLid) {
+    crank = new THREE.Group(); crank.position.set(x + gw / 2 - 0.05, C.ceilingY - 0.035, z - gw / 2 + 0.05); root.add(crank);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.02, 16), mat('plasticBlack')); crank.add(hub);
+    const carm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), mat('plasticBlack')); carm.position.set(0.022, -0.012, 0); crank.add(carm);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.022, 10), mat('plasticBlack')); knob.position.set(0.042, -0.026, 0); crank.add(knob);
+  }
+  const api = {
+    toggle: () => {
+      if (!has12V()) { flash('No 12V power'); return; }
+      on = !on; playSfx(manualLid ? 'switch' : 'beep', garn, { zone: 'camper' });
+      if (manualLid) { if (on && lidAct.target < 0.5) flash('Bath fan running — crank the lid open for airflow'); return; }
+      if (on) lidAct.open(); else setTimeout(() => { if (!on) lidAct.close(); }, 600);
+    },
+    setSpeed: (v) => { speed = Math.max(0, Math.min(3, v)); if (speed === 0) { on = false; if (!manualLid) lidAct.close(); } else if (!on) { on = true; if (!manualLid) lidAct.open(); } },
+    setLid: (open) => lidAct.set(open ? 1 : 0),
+    reverse: () => { reverse = !reverse; },
+    state: () => (on ? `On · speed ${speed}${reverse ? ' · exhaust' : ' · intake'}` : 'Off') + (lidAct.target > 0.5 ? ' · lid open' : ''),
+    isOn: () => on,
+  };
+  app.devices['fan.' + id] = api;
+  registerInteractable([garn, panel, keys, lid, lidRim, flange, grille, ringM], {
+    id: 'fan.' + id, label, group: 'Roof',
+    action: api.toggle, state: api.state, verb: () => (on ? 'Turn off' : 'Turn on'),
+    extra: smoked
+      ? [{ label: 'Speed 1', action: () => api.setSpeed(1) }, { label: '2', action: () => api.setSpeed(2) }, { label: '3', action: () => api.setSpeed(3) }, { label: 'Lid', action: () => lidAct.toggle() }, { label: 'In/Out', action: api.reverse }]
+      : [{ label: 'Speed', action: () => api.setSpeed((speed % 3) + 1) }],
+  });
+  if (manualLid) {
+    registerInteractable(crank.children, {
+      id: 'fan.' + id + '.lid', label: label + ' — lid crank', group: 'Roof',
+      action: () => { playSfx('drawer', garn, { zone: 'camper', volume: 0.35 }); lidAct.toggle(); },
+      state: () => (lidAct.moving ? 'Cranking…' : lidAct.target > 0.5 ? 'Lid open' : 'Lid closed'),
+      verb: () => (lidAct.target > 0.5 ? 'Crank closed' : 'Crank open'),
+    });
+    lidAct.duration = 3.2;
+  }
+  return api;
+}
+
+export function buildFans(app, group) {
+  const R = OPENINGS.roof;
+  return {
+    main: buildFan(app, group, R.mainFan, { id: 'main', label: 'MaxxFan (main roof fan, rain sensor)', lidMat: mat('smokedLid'), smoked: true }),
+    bath: buildFan(app, group, R.bathFan, { id: 'bath', label: 'Bathroom roof fan', lidMat: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.3 }), smoked: false, color: 0x161616, manualLid: true }),
+  };
+}

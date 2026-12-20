@@ -1,0 +1,159 @@
+# Feature map — photos → features → how each is modeled
+
+Source material: 55 photos in `_assets/` plus `2025-Northern-Lite-Brochure-OCT-4.pdf`.
+Photo names below drop the `IMG_` prefix (e.g. `5576` = `_assets/IMG_5576.jpeg`).
+
+
+## 0. Updates from the second photo set (IMG_3057–3129, 4465, 5419)
+Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
+- **Stove:**
+  - 2 rear burners + 1 front-center burner.
+  - Knobs, left to right: igniter, 3 burners, oven temp.
+  - The front glass pane covers the front burner and folds back first, then both panes stand up (3098–3100).
+- **Microwave:** a Contoure in the left kitchen upper. All kitchen uppers and dinette uppers are lift-up doors on struts (3091, 3109).
+- **Radio:** a Furrion stereo with CD, BT, AM/FM, USB/HDMI and Zones 1/2/3 (4465).
+- **Wall controls:**
+  - **Bath wall:**
+    - Northern Lite clock
+    - MaxxAir fan remote — the main fan is a **MaxxFan**
+    - **KIB Micro-Monitor** — tanks + battery + the **water-pump rocker**
+    - **Coleman-Mach** thermostat
+  - **Door wall:**
+    - Go Power! 30 A solar controller
+    - Carefree awning control — side awning: power + extend/retract
+    - Awning IN/OUT — rear awning
+    - Awning Lights SIDE/REAR
+    - Cubby door
+    - Battery disconnect
+- **Dinette:** the table rides a wall rail with a folding leg; bed conversion is shown in 3102–3104.
+- **Front bench:**
+  - aisle face: furnace grille + breaker/converter panel (3104–3106);
+  - inside: water heater tank + plumbing (3115–3117).
+- **Entry door:**
+  - the screen door is on the inside of the main door;
+  - its slide panel exposes the main door's paddle latch + red lock (3123–3127).
+- **Compartment hinges:**
+  - water heater door hinges at the bottom;
+  - fridge access and under-stairs hatches hinge at the top;
+  - the under-stairs box is a **slide-out tray** (3058–3059);
+  - the plumbing bay has an interior light (3064).
+- **Driver-side fittings, front → rear:** furnace double-mesh vent, **30 A shore inlet** (this is the "plug access"), city water, **square fresh-fill hatch** (3060).
+- **Privacy drape:** an accordion-pleated cream curtain across the bed opening (3119–3121).
+- **Cabover:** nightstand boxes with lift-up lids, gooseneck reading lights, curved black valances over the windows, closet beside the bed.
+- **Wet bath:** foot-pedal toilet, corner sink, hand shower with clips, mirrored 3-shelf medicine cabinet, black square fan + tall dome light, full-length mirror on the outside of the bath door (3073–3075, 3093).
+- **Truck dimensions** (Ford sheet, 5419): 52.0" rear overhang, 69.1" front track, 74.7" dual-center width, 95.9" over the tires.
+
+## 1. What the rig is
+
+| | Identified as | Evidence |
+|---|---|---|
+| Camper | **Northern Lite 10-2EXCD LE Wet Bath** (Limited Edition), sold by RV Center Montana, Belgrade MT | rear decal "10-2EXCD LE WETBATH / KELOWNA BC" (1370, 5813), "Limited Edition" oval badge (1370, 1957) |
+| Camper specs (brochure) | 217" long (drawing 5421), 98" wide, 131" floor, 6'8" headroom, 36 gal fresh / 40 gal grey / 18 gal black, 6 gal water heater, 2×20 lb propane, ~3510 lb dry, dinette bed 40×75, face-to-face table 30×38, 60×80 queen | p.3, p.6, drawings 5420/5421 |
+| Camper finishes | **Greystokes** grey-brown oak cabinets, **Montana Dusk** speckled counter, black + steel-grey leatherette dinette, grey textured wallpaper, fabric ceiling with padded roof-rib covers, grey wood-look vinyl floor + removable carpet runner, black/silver mosaic backsplash | 2338, 2340, 2818, 5576, 6178 |
+| Truck | **2025 Ford F-350 Super Duty DRW Crew Cab Lariat 4×4, 6.7L High Output Power Stroke**, FX4, 8 ft long box | your note, badges 5484/0230, FX4 decal 6810 |
+| Truck finishes | very dark navy metallic paint, chrome bumpers, polished-aluminum dually wheels + chrome hub covers, Michelin LTX tires, power-deploy running boards, power telescoping tow mirrors, 5 amber cab-roof clearance lights, black + tan two-tone perforated leather, black upper dash / tan lower, "SUPER DUTY" dash trim bar | 6810, 9575, 7811, 6271, 5488, 7874, 7875 |
+| Truck tech | 12" digital cluster ("Diesel Measurements": boost, engine brake, exhaust filter, DEF; gear readout PRNDM 1–10), 12" SYNC screen (CarPlay), head-up display, column shifter, push-button start, 4-knob dual-zone climate, 400 W AC outlet, wireless charger, B&O door speakers | 0111, 1524, 1527, 7664, 5490, 7875 |
+| Mounting | Torklift frame tie-downs + spring FastGun turnbuckles, 4 HappiJac electric jacks with remote | 0232, 6070, 5911, 2340 |
+
+### Which side is which
+I worked this out from the photos: when the truck faces **right** in a photo, you're looking at its **passenger** side.
+- **Passenger (curb) side:** side awning, kitchen, fridge vent, propane, battery, generator cubby, 2 exterior speakers. Photos 1370, 1518, 1957, 2824, 5546, 9458.
+- **Driver side:** dinette exit window, water heater, utilities, plumbing bay. Photos 5421, 5683, 8489.
+- **Rear wall:** ladder on the driver side, entry door just right of center. Photos 5813, 5597, 5911.
+
+## 2. Floor plan (10-2EX wet bath, face-to-face dinette — brochure p.4)
+
+Rear (door) on the left, cab (front) on the right:
+
+```
+ DRIVER  | wet bath | rear bench | table | front bench | closet + cabover storage |
+         |----------------------- aisle -------------------|    queen bed (80" across)  |  nightstands / nose
+ PASSNGR | closet | fridge | range | sink | counter | TV arm | closet + storage    |
+```
+Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, dinette on the right, fridge + pantry beside the rear entry door, wet-bath wall (clock, jack remote, fan remote, thermostat) facing the dinette.
+
+## 3. Your list → what the photos show → how it's built
+
+| # | Feature you asked for | Where / photos | What I see | How it's modeled & interacts |
+|---|---|---|---|---|
+| 1 | **TV on double-jointed arm** | front end of kitchen, beside bed — 2796, 2802, 6178 | ~24" Jensen LED TV on an articulating wall arm | wall bracket → arm 1 → elbow → arm 2 → tilt/swivel head; animated stow ↔ swing out to face bed or dinette; TV power on/off (screen glows) |
+| 2 | **Stove — each burner on/off** | kitchen — 2817, 7879, 6178, 5576 | Furrion 3-burner range + oven, **5 metallic knobs with LED rings** (blue decorative, **red = gas on**): **leftmost = igniter** (spark symbol, confirmed by you), middle three = burners, **rightmost = oven temp**; cast-iron one-piece grate, Furrion burner caps, blue flame | real sequence: turn a burner/oven knob → gas flows (red ring, hiss, no flame) → twist the spring-return igniter → sparks → blue flame; gas left flowing unlit trips the LP detector alarm; drop-down oven door + light; Furrion range hood fan + light |
+| 3 | **Glass top folds upright first** | 6178 (closed), 2817 (upright), 7879 (warning label) | 2-piece glass cover; hinge strip in the middle; label "raise cover into full open position before using burners" | front pane folds back onto rear pane, then both rotate up against the backsplash; **burners refuse to light unless the cover is fully up** (same as the real warning) |
+| 4 | **Every cabinet opens** | 2338, 2340, 2796, 5576, 5603, 6178, 6518, 2818 | kitchen uppers (2 doors + over-hood), dinette uppers, kitchen drawers + under-sink doors, pantry doors beside fridge, rear closet, drawer under fridge, drawer under oven, dinette bench drawer, bed-step drawer, cabover side cabinets | every door hinges and every drawer slides on its own; Greystokes oak with dark bar pulls |
+| 5 | **Heater / AC on/off** | thermostat on bath wall (2340), ceiling AC (5576, 2802), roof AC (5614, 6251) | Dometic rooftop AC + ceiling assembly; 20k BTU furnace; wall thermostat | thermostat modes Off / Cool / Heat / Fan; AC louvers + compressor/fan sound; furnace blower + warm floor register |
+| 6 | **Faucet on/off** | kitchen — 2338, 6178 | chrome pull-down gooseneck, deep stainless sink with black cutting-board cover | lever → water stream; hot only if water heater is hot; flow needs pump on and fresh water; drains to grey tank |
+| 7 | **Water heater on/off** | switch panel in the kitchen cabinet face (6178): **GAS ON / RESET / ELECTRIC ON** + "turn hot water heater off before driving"; exterior louvered door, driver front (8489, 5421) | Suburban-style 6 gal gas/electric | gas and electric switches separately; burner sound/flicker behind exterior door; water temperature rises over time |
+| 8 | **Water pump on/off** | pump in plumbing bay (2701 — SHURflo-style) | 12 V diaphragm pump | switch on monitor panel; pump chatters when a tap opens |
+| 9 | **Tank / battery levels** | monitor panel near door (5603) | wall-mounted LCD monitor panel | fresh / grey / black / battery % shown on press; levels change as you use water, flush, shower |
+| 10 | **Radio on/off** | wall stereo above counter at bed end (6178) | black wall-mount stereo with round control pad; 2 exterior speakers on passenger side (1370) | power, volume, source; synthesized radio audio from interior and exterior speakers |
+| 11 | **Fridge + freezer separately** | 6518, 5576 | tall black 2-door 6.3 cu ft 2-way (freezer over fridge), doors hinge on the door-side, interior light, glass shelves, crisper bins; drawer below | each door opens independently; interior light on when open |
+| 12 | **Roof fans — main + bath separately** | roof 5614: main fan with smoked lid at rear center; black square bath vent over the wet-bath corner | LE "fan with rain sensor + remote" (remote on bath wall, 2340) | lid opens, blades spin up, 3 speeds, sound; independent controls |
+| 13 | **Door + screen door independent** | rear wall 5813, inside 5603 | outward-opening door hinged on passenger edge, top + bottom windows with goose decal; full screen door with crossbar and **slide-open access panel** | main door alone, screen door alone, or latched together; slide panel opens; grab handle |
+| 14 | **Windows: top screen / bottom insulating shade, latch together, swing out** | kitchen (6178), dinette EXIT (1488, 2340), 2 cabover side windows (5421, 1370) | Dometic S4-style hinged windows, lever latches, friction stays, integrated cassette | sash unlatches and swings out; flyscreen pulls down from top, pleated shade pulls up from bottom, clip together anywhere (e.g. half and half) |
+| 15 | **Toilet flushable** | wet bath (brochure p.10 — no photo of yours yet) | porcelain RV toilet with foot pedal | half-press adds water, full press flushes (swirl + valve), black tank rises |
+| 16 | **Shower runnable** | wet bath | hand-held shower on wall bar, curtain, floor drain | water particles, steam if hot, curtain slides; grey tank rises |
+| 17 | **Bathroom sink** | wet bath | small corner sink + faucet | lever on/off |
+| 18 | **Medicine cabinet** | wet bath (brochure: std on 10-2) | mirrored door | opens on hinge |
+| 19 | **Dinette → bed** | 2340, 2818, 8408, 1488 | face-to-face benches, black/steel-grey leatherette backs and seats, table on pedestal | animated sequence: back cushions lift off → table drops to bench height → backs lay in the gap → 40×75 bed |
+| 20 | **Skylight over bed** | 8408 (inside, open), 2772, 5614, 6251 (outside) | Dometic Midi Heki-style (crank, opens to ~60°) | crank lid open/close; blackout blind and flyscreen slide **left↔right**, clip together for half and half |
+| 21 | **Exterior compartments** | see list below | | every door opens; each has its real contents |
+| 22 | **Side + rear power awnings** (your addition) | side: 1370, 5546, 2824; rear extended: 8330; rear fabric from inside: 5603 | 10'5" power side awning (passenger), 7' power rear awning; **SIDE / REAR** awning switch panel by the door (5603) | animated extend/retract: roller unrolls, arms unfold, fabric pitch, motor whine; LED strip light |
+| 23 | **Turbodiesel sound** (your addition) | — | 6.7L HO Power Stroke (500 hp / 1200 lb-ft, 10R140) | synthesized: V8 firing pulse train, injector clatter at idle, turbo spool whistle, exhaust drone vs load, exhaust brake |
+
+### Exterior compartments (item 21) — exact locations
+| Compartment | Location | Photos | Contents |
+|---|---|---|---|
+| Propane closet | passenger side, front, tall vented door beside front jack | 5965, 1370, 7811 | sliding tray, 2× 20 lb Manchester cylinders, 2-stage auto-changeover regulator, pigtails |
+| Battery closet | passenger side, rear, small hatch above a red marker light | 5662, 1370 | grey/blue LiFePO4 battery, bus bars, fuse, cables |
+| Fridge access door | passenger side, middle, large louvered door with lock | 1370, 6070, 9458 | fridge back: burner box, coils, flue |
+| Generator cubby | passenger side, rear lower section, big door with lock | 1370, 6070, brochure p.7 | Honda EU2200i (it's on the ground in 8330) |
+| Plumbing / valve closet | driver side, rear lower section, tall door with 2 latches | 8489, 5421 → inside: 2701 | 3" black-tank gate valve (T-handle), grey valve, SHURflo pump, PEX manifold, your custom PCB labelled **AB01-7** |
+| Water heater cover | driver side, front, louvered door | 8489, 5421 | Suburban 6 gal heater face, burner window, electric element |
+| Plug access | driver side, square hatch with a pyramid lid | 8489, 5421 | shore-power cord / plug |
+| Under-stairs long box | rear wall base, behind the folding step | 5813 | long horizontal hatch (sewer hose, chocks) |
+
+Also on the driver side (8489): fresh-water fill (chrome locking cap), city-water inlet, round furnace exhaust/intake vents, sewer outlet under the rear corner (5911).
+
+## 4. Lights — modeled individually with their own switches (more than 10 in the camper)
+**Interior:**
+- 3–4 ceiling pancake lights in the aisle (5576, 2802)
+- kitchen under-cabinet double dome (2338, 6178)
+- dinette under-cabinet double dome over the window (2340, 1488)
+- dinette swivel reading light (5576)
+- 2 bed reading lights (8408)
+- range-hood light
+- oven light
+- fridge light
+- bath light
+- entry/step light
+
+**Exterior:**
+- rear porch light (5813)
+- passenger-side porch/awning light (1370)
+- awning LED strips
+- 5 amber cabover marker lights (2772, 8450)
+- 3 red rear clearance lights
+- corner and side markers
+- oval LED tail lights (5813)
+
+**Truck:**
+- headlights and DRL
+- 5 cab-roof clearance lights
+- turn signals
+- mirror lamps and puddle lights
+- tail, brake and reverse lights
+- interior ambient, dome and map lights
+
+## 5. Extras I noticed and will include
+- **Camper jacks and stairs:** 4 HappiJac jacks (extend/retract). Rear patio bumper with folding steps plus the removable 3rd step (5813, 5911). Ladder and grab handle.
+- **Roof:** 3 × 200 W solar panels, Razor TV antenna dome, fridge roof vent, plumbing vent caps (5614, 6251).
+- **Camper details:**
+  - cab-thru window under the bed with black curtain (2796, 8450)
+  - backup camera above the door
+  - decals: NORTHERN Lite nose lettering, swooshes, goose, LE badge, "6 Year Structural Warranty"
+- **Wall controls by the door (5603):** monitor panel, light switch panel, awning SIDE/REAR switch, red battery disconnect, fire extinguisher. Clock/weather station, jack remote, fan remote and thermostat on the bath wall (2340).
+- **Truck controls:** power running boards deploy when a door opens. Mirrors telescope. Push-button start brings up the cluster and screen.
+
+## 6. Gaps — photos that would sharpen the model
+Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered by the second photo set (see section 0).
+6. Inside of the propane / generator / under-stairs compartments.

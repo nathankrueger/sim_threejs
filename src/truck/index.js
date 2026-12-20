@@ -1,0 +1,73 @@
+// 2025 Ford F-350 Super Duty DRW Crew Cab Lariat 4x4 — 6.7L HO Power Stroke.
+// Orchestrates exterior, chassis, wheels, interior, lighting, controls and the
+// diesel engine sound. Everything is parented under app.root (the rig).
+import * as THREE from 'three';
+import { buildFront } from './body-front.js';
+import { buildCab, updateGlassClips } from './body-cab.js';
+import { buildBed } from './body-bed.js';
+import { buildWheels } from './wheels.js';
+import { buildChassis } from './chassis.js';
+import { buildEngineBay } from './engine-bay.js';
+import { buildInterior } from './interior.js';
+import { buildLighting } from './lighting.js';
+import { buildControls } from './controls.js';
+import { D } from './dims.js';
+import { VIEWS } from '../layout.js';
+
+export function buildTruck(app) {
+  app.renderer.localClippingEnabled = true; // power-window glass is clipped at the beltline
+  // Seat views: pitch ~14° down so the cluster shows through the wheel and the hood is in view.
+  // (Runtime override of layout VIEWS — the coordinator owns layout.js.)
+  const e = D.eye;
+  if (VIEWS.driverSeat) VIEWS.driverSeat.target = [e.x + 3.4, e.y - 0.85, e.z];
+  if (VIEWS.passengerSeat) VIEWS.passengerSeat.target = [e.x + 3.0, e.y - 0.7, 0.1];
+  const g = new THREE.Group(); g.name = 'truck';
+  app.root.add(g);
+
+  const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
+  const front = buildFront(sub('frontClip'));
+  const cab = buildCab(sub('cab'), { badgePS: front.badgePS });
+  const bed = buildBed(sub('bed'));
+  const wheels = buildWheels(g);
+  const chassis = buildChassis(g);
+  const engineBay = buildEngineBay(g, front);
+  const interior = buildInterior(app, g, { cab });
+  const parts = { front, cab, bed, wheels, chassis, engineBay, interior };
+  parts.dashAnchor = interior.dashAnchor;
+  const lighting = buildLighting(app, g, parts);
+  const controls = buildControls(app, g, { ...parts, lighting });
+  parts.doorsOpen = controls.doorsOpen;
+
+  // Walk-mode colliders: cab, front clip, bed (+ walkable running boards)
+  const box = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));
+  app.addCollider(box([D.cabBackX, 0, -D.cabHalfW], [D.windshield.bx, D.roofY, D.cabHalfW]), { walkable: false, object: app.root, name: 'truck.cab' });
+  app.addCollider(box([D.windshield.bx, 0, -1.0], [D.bumperFrontX, 1.42, 1.0]), { walkable: false, object: app.root, name: 'truck.front' });
+  app.addCollider(box([D.rearBumper.backX, 0, -D.flareHalfW], [D.cabBackX, D.bed.railY, D.flareHalfW]), { walkable: false, object: app.root, name: 'truck.bed' });
+  for (const s of [1, -1]) {
+    app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 1.0 : -1.14], [D.boardX[1], 0.46, s > 0 ? 1.14 : -1.0]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
+  }
+
+  // Name every part group and any unnamed mesh (diagnostics: z-fight / seam reports)
+  let n = 0;
+  g.traverse((o) => {
+    if (!o.isMesh || o.name) return;
+    let p = o.parent; while (p && !p.name) p = p.parent;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    o.name = `${p?.name || 'truck'}.${(o.geometry?.type || 'mesh').replace('Geometry', '')}${mat?.name ? '.' + mat.name : ''}#${n++}`;
+  });
+
+  // Transparent glass/HUD must not occlude in override passes (GTAO normals, outline masks)
+  g.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.transparent) return;
+    o.onBeforeRender = (r, scene, cam, geo) => { if (scene.overrideMaterial) { o.userData._dr = geo.drawRange.count; geo.setDrawRange(0, 0); } };
+    o.onAfterRender = (r, scene, cam, geo) => { if (o.userData._dr !== undefined) { geo.setDrawRange(0, o.userData._dr); o.userData._dr = undefined; } };
+  });
+
+  app.onUpdate((dt, t) => {
+    updateGlassClips(cab);
+    lighting.update(dt);
+    controls.update(dt, t);
+    interior.update?.(dt, t);
+  });
+  return { group: g, parts, controls, lighting };
+}

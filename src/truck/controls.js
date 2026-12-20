@@ -1,0 +1,292 @@
+// Truck controls + engine model. Registers every interactable (HUD groups
+// 'Truck' and 'Truck Lights'), drives actuators, runs the 6.7L engine state
+// machine (off → acc → cranking → running → stopping) and feeds the diesel
+// synth. Publishes app.devices.truck.
+import * as THREE from 'three';
+import { Actuator, ease } from '../core/anim.js';
+import { registerInteractable, flash } from '../core/interact.js';
+import { createLight } from '../core/lights.js';
+import { playSfx, resumeAudio } from '../core/audio.js';
+import { DieselSound } from '../audio/diesel.js';
+import { D } from './dims.js';
+
+export function buildControls(app, root, parts) {
+  const { cab, front, bed, chassis, interior, lighting, engineBay } = parts;
+  const G = 'Truck', GL = 'Truck Lights';
+  const act = {};
+
+  // ------------------------------------------------------- running boards
+  const boardAct = {};
+  for (const side of ['left', 'right']) {
+    const b = chassis.boards[side];
+    boardAct[side] = new Actuator({ duration: 0.9, ease: ease.inOut, apply: (t) => b.pose(t) });
+  }
+  // Ford power running boards: ONE shared state for both sides. Auto: both deploy
+  // when ANY of the four doors opens and retract together ~3 s after the last closes.
+  let boardMode = 'auto'; // auto | out | in
+  let boardsWant = 0, retractIn = 0;
+  const boardsValue = () => Math.max(boardAct.left.value, boardAct.right.value);
+  const setMode = (m) => { boardMode = m; syncBoards(); };
+  registerInteractable([chassis.boards.left.board, chassis.boards.right.board], {
+    id: 'truck.boards', label: 'Power running boards', group: G,
+    action: () => setMode(boardMode === 'out' ? 'auto' : 'out'),
+    state: () => `${boardMode === 'auto' ? 'Auto' : boardMode === 'out' ? 'Deployed' : 'Stowed'} (${boardsValue() > 0.5 ? 'out' : 'in'})`,
+    verb: () => (boardMode === 'out' ? 'Set to auto' : 'Deploy'),
+    extra: [{ label: 'Auto', action: () => setMode('auto') }, { label: 'Out', action: () => setMode('out') }, { label: 'In', action: () => setMode('in') }],
+  });
+
+  // ---------------------------------------------------------------- doors
+  const doorNames = { fl: 'Driver door', fr: 'Passenger door', rl: 'Rear left door', rr: 'Rear right door' };
+  for (const [k, d] of Object.entries(cab.doors)) {
+    const max = d.front ? 1.15 : 1.22;
+    act['door.' + k] = new Actuator({
+      duration: 1.1, ease: ease.out,
+      apply: (t) => { d.hinge.rotation.y = d.side * max * t; },
+      onStart: (tgt) => playSfx(tgt > 0.5 ? 'latch' : 'whoosh', d.handle, { zone: 'any' }),
+      onArrive: (tgt) => { if (tgt < 0.5) playSfx('thunk', d.handle, { zone: 'any', volume: 1.2 }); syncBoards(); },
+    });
+    registerInteractable(d.door, {
+      id: 'truck.door.' + k, label: doorNames[k], group: G,
+      action: () => { act['door.' + k].toggle(); syncBoards(); },
+      state: () => (act['door.' + k].isOpen ? 'Open' : 'Closed'),
+      verb: () => (act['door.' + k].isOpen ? 'Close' : 'Open'),
+    });
+  }
+  const doorOpen = (k) => act['door.' + k].isOpen || act['door.' + k].value > 0.02;
+  const anyDoorOpen = () => Object.keys(cab.doors).some(doorOpen);
+  function syncBoards() {
+    let want = boardMode === 'out' ? 1 : boardMode === 'in' ? 0 : anyDoorOpen() ? 1 : boardsWant;
+    if (boardMode === 'auto' && !anyDoorOpen() && boardsWant === 1 && retractIn <= 0) retractIn = 3;   // retract after a pause
+    if (boardMode !== 'auto' || anyDoorOpen()) retractIn = 0;
+    boardsWant = want;
+    for (const side of ['left', 'right']) boardAct[side].set(want);
+  }
+
+  // ------------------------------------------------------- power windows
+  const winNames = { fl: 'Driver window', fr: 'Passenger window', rl: 'Rear left window', rr: 'Rear right window' };
+  for (const [k, d] of Object.entries(cab.doors)) {
+    const travel = d.H - 0.05;
+    act['win.' + k] = new Actuator({ duration: 3.2, ease: ease.linear, apply: (t) => { d.glass.position.y = -t * travel; } });
+    registerInteractable(d.windowSwitch, {
+      id: 'truck.window.' + k, label: winNames[k], group: G,
+      action: () => { if (!ignitionOn() && !accessoryDelay()) { flash('Windows need the ignition on (push START once without the brake).'); return; } playSfx('switch', d.windowSwitch, { zone: 'cab' }); act['win.' + k].toggle(); },
+      state: () => (act['win.' + k].value < 0.02 ? 'Up' : act['win.' + k].value > 0.98 ? 'Down' : `${Math.round(act['win.' + k].value * 100)}% down`),
+      verb: () => (act['win.' + k].isOpen ? 'Raise' : 'Lower'),
+    });
+  }
+
+  // ---------------------------------------------------------- tow mirrors
+  for (const k of ['fl', 'fr']) {
+    const m = cab.mirrors[k];
+    const tele = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { m.tele.position.z = t * 0.085; } });
+    const fold = new Actuator({ duration: 2.4, ease: ease.inOut, apply: (t) => { m.fold.rotation.y = -t * 1.25; } });
+    act['mirror.tele.' + k] = tele; act['mirror.fold.' + k] = fold;
+    registerInteractable(m.head, {
+      id: 'truck.mirror.' + k, label: (k === 'fl' ? 'Driver' : 'Passenger') + ' tow mirror', group: G,
+      action: () => { playSfx('switch', m.head, { zone: 'any' }); tele.toggle(); },
+      state: () => `${fold.isOpen ? 'Folded' : 'Open'} · ${tele.isOpen ? 'Extended' : 'In'}`,
+      verb: () => (tele.isOpen ? 'Retract' : 'Telescope out'),
+      extra: [{ label: 'Fold', action: () => fold.toggle() }],
+    });
+  }
+
+  // ----------------------------------------------------------------- hood
+  act.hood = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { front.hoodPivot.rotation.z = t * 0.98; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', front.hood, { zone: 'any', volume: 1.4 }); } });
+  registerInteractable(front.hood, {
+    id: 'truck.hood', label: 'Hood (6.7L Power Stroke)', group: G,
+    action: () => act.hood.toggle(), state: () => (act.hood.isOpen ? 'Open' : 'Closed'), verb: () => (act.hood.isOpen ? 'Close' : 'Open'),
+  });
+  // -------------------------------------------------------------- fuel door
+  act.fuel = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { bed.fuelDoor.rotation.y = -t * 1.3; } });
+  registerInteractable(bed.fuelPanel, {
+    id: 'truck.fuelDoor', label: 'Fuel door', group: G,
+    action: () => { playSfx('click', bed.fuelPanel, { zone: 'any' }); act.fuel.toggle(); }, state: () => (act.fuel.isOpen ? 'Open' : 'Closed'), verb: () => (act.fuel.isOpen ? 'Close' : 'Open'),
+  });
+  // --------------------------------------------------- rear sliding window
+  const slider = cab.rearPanes[1];
+  act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.012 * Math.min(1, t * 8); } });
+  registerInteractable(slider, { id: 'truck.rearSlider', label: 'Power rear slider', group: G, action: () => act.slider.toggle(), state: () => (act.slider.isOpen ? 'Open' : 'Closed'), verb: () => (act.slider.isOpen ? 'Close' : 'Open') });
+
+  // --------------------------------------------------- console, visors, glovebox
+  act.console = new Actuator({ duration: 0.8, ease: ease.out, apply: (t) => { interior.consoleLid.rotation.z = t * 1.7; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', interior.consoleLid, { zone: 'cab', volume: 0.6 }); } });
+  registerInteractable(interior.consoleLid, { id: 'truck.console', label: 'Center console lid', group: G, action: () => act.console.toggle(), state: () => (act.console.isOpen ? 'Open' : 'Closed'), verb: () => (act.console.isOpen ? 'Close' : 'Open') });
+  interior.visors.forEach((v, i) => {
+    const a = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { v.rotation.z = t * 1.45; } });
+    registerInteractable(v, { id: 'truck.visor.' + (i ? 'right' : 'left'), label: (i ? 'Passenger' : 'Driver') + ' sun visor', group: G, action: () => a.toggle(), state: () => (a.isOpen ? 'Down' : 'Up'), verb: () => (a.isOpen ? 'Flip up' : 'Flip down') });
+  });
+  if (interior.glovebox) {
+    act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = -t * 1.05; } });
+    registerInteractable(interior.glovebox, { id: 'truck.glovebox', label: 'Glovebox', group: G, action: () => act.glove.toggle(), state: () => (act.glove.isOpen ? 'Open' : 'Closed'), verb: () => (act.glove.isOpen ? 'Close' : 'Open') });
+  }
+
+  // ---------------------------------------------------------------- engine
+  const diesel = new DieselSound({ bay: engineBayAnchor(root), exhaust: chassis.tailpipe });
+  const E = {
+    state: 'off', rpm: 0, throttle: 0, thrTarget: 0, boost: 0, load: 0, gear: 'P', t: 0, catchT: 0,
+    brakeEB: 0, lastThr: 0, accSince: -99, currentGear: 1, ebEnabled: true,
+  };
+  const ignitionOn = () => E.state !== 'off';
+  const accessoryDelay = () => false;
+  const running = () => E.state === 'running';
+  function start() {
+    resumeAudio();
+    if (E.state === 'running' || E.state === 'cranking') return stop();
+    if (E.gear !== 'P' && E.gear !== 'N') { flash('Shift to P or N to start the engine.'); return; }
+    E.state = 'cranking'; E.t = 0;
+    playSfx('chime', interior.dashAnchor, { zone: 'cab', volume: 0.6 });
+    diesel.ensure();
+  }
+  function stop() {
+    if (E.state === 'off' || E.state === 'acc') { E.state = 'off'; return; }
+    E.state = 'stopping'; E.t = 0; E.thrTarget = 0;
+  }
+  function setGear(g) {
+    if (!ignitionOn()) { flash('Turn the ignition on first (ENGINE START/STOP).'); return; }
+    if (E.gear === g) return;
+    E.gear = g; playSfx('click', interior.controls.shifter, { zone: 'cab', volume: 0.8 });
+  }
+  app.devices.truck = {
+    start, stop,
+    isRunning: running,
+    ignitionOn,
+    rpm: () => E.rpm,
+    gear: () => E.gear,
+    currentGear: () => E.currentGear,
+    throttle: () => E.throttle,
+    speed: () => 0,
+    boost: () => E.boost * 33,
+    engineBrake: () => E.brakeEB * 100,
+    setThrottle: (v) => { E.thrTarget = Math.max(0, Math.min(1, v)); },
+    setGear,
+  };
+
+  registerInteractable(interior.controls.start, {
+    id: 'truck.start', label: 'ENGINE START/STOP', group: G,
+    action: start,
+    state: () => ({ off: 'Off', acc: 'Ignition on', cranking: 'Cranking…', running: `Running ${Math.round(E.rpm)} rpm`, stopping: 'Shutting down' }[E.state]),
+    verb: () => (running() ? 'Stop engine' : 'Start engine'),
+    extra: [
+      { label: 'Rev', action: () => rev() },
+      { label: 'Ign only', action: () => { if (E.state === 'off') E.state = 'acc'; else if (E.state === 'acc') E.state = 'off'; } },
+    ],
+  });
+  function rev(amount = 0.85, hold = 0.55) {
+    if (!running()) { flash('Start the engine first.'); return; }
+    E.thrTarget = amount; clearTimeout(E._revT);
+    E._revT = setTimeout(() => { E.thrTarget = 0; }, hold * 1000);
+  }
+  registerInteractable(interior.controls.shifter, {
+    id: 'truck.shifter', label: 'Column shifter', group: G,
+    action: () => { const order = ['P', 'R', 'N', 'D']; setGear(order[(order.indexOf(E.gear) + 1) % 4]); },
+    state: () => E.gear, verb: () => 'Shift',
+    extra: ['P', 'R', 'N', 'D'].map((g) => ({ label: g, action: () => setGear(g) })),
+  });
+  registerInteractable(interior.controls.exhaustBrake, {
+    id: 'truck.exhaustBrake', label: 'Exhaust brake', group: G,
+    action: () => { E.ebEnabled = !E.ebEnabled; playSfx('switch', interior.controls.exhaustBrake, { zone: 'cab' }); },
+    state: () => (E.ebEnabled ? 'On' : 'Off'), verb: () => (E.ebEnabled ? 'Turn off' : 'Turn on'),
+  });
+  // hold R in the driver seat to rev
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && app.mode === 'seat' && running()) E.thrTarget = 0.9; });
+  window.addEventListener('keyup', (e) => { if (e.code === 'KeyR') E.thrTarget = 0; });
+
+  // ---------------------------------------------------------------- lights
+  const hlLabel = { off: 'Off', parking: 'Parking', on: 'Headlights', auto: 'Auto' };
+  registerInteractable(interior.controls.headlightKnob, {
+    id: 'truck.headlights', label: 'Headlight switch', group: GL,
+    action: () => { lighting.cycleHeadlights(); playSfx('switch', interior.controls.headlightKnob, { zone: 'cab' }); },
+    state: () => hlLabel[lighting.st.headlights], verb: () => 'Turn',
+    extra: ['off', 'parking', 'on', 'auto'].map((m) => ({ label: hlLabel[m], action: () => lighting.setHeadlights(m) })),
+  });
+  registerInteractable(interior.controls.turnStalk, {
+    id: 'truck.turnStalk', label: 'Turn signal / high-beam stalk', group: GL,
+    action: () => { lighting.setTurn(lighting.st.turn === 'left' ? 'right' : lighting.st.turn === 'right' ? null : 'left'); },
+    state: () => `${lighting.st.turn ? lighting.st.turn + ' signal' : 'Off'}${lighting.st.high ? ' · HIGH' : ''}`, verb: () => 'Signal',
+    extra: [{ label: 'Left', action: () => lighting.setTurn('left') }, { label: 'Right', action: () => lighting.setTurn('right') }, { label: 'High beams', action: () => lighting.toggleHigh() }],
+  });
+  registerInteractable(interior.controls.hazard, {
+    id: 'truck.hazard', label: 'Hazard flashers', group: GL,
+    action: () => lighting.toggleHazard(), state: () => (lighting.st.hazard ? 'Flashing' : 'Off'), verb: () => (lighting.st.hazard ? 'Turn off' : 'Turn on'),
+  });
+  registerInteractable(interior.controls.fogBtn, {
+    id: 'truck.fog', label: 'Fog lamps', group: GL,
+    action: () => { if (!['on', 'auto'].includes(lighting.st.headlights)) flash('Fog lamps work with the headlights on.'); lighting.toggleFog(); }, state: () => (lighting.st.fog ? 'On' : 'Off'), verb: () => 'Toggle',
+  });
+  registerInteractable(interior.controls.cargoBtn, {
+    id: 'truck.cargoLamp', label: 'Cargo lamp', group: GL,
+    action: () => { lighting.toggleCargo(); playSfx('switch', interior.controls.cargoBtn, { zone: 'cab' }); },
+    state: () => (lighting.st.cargo ? 'On' : 'Off'), verb: () => (lighting.st.cargo ? 'Turn off' : 'Turn on'),
+  });
+  const dome = createLight({ id: 'truck.dome', label: 'Dome light', group: GL, parent: root, kind: 'point', position: [1.95, D.roofRailY - 0.06, 0], intensity: 1.6, distance: 3, color: 0xfff1dc, lenses: [interior.lamps.dome], lensGlow: 4 });
+  const map = createLight({ id: 'truck.mapLights', label: 'Map lights', group: GL, parent: root, kind: 'point', position: [2.6, D.roofRailY - 0.08, 0], intensity: 1.2, distance: 2.2, color: 0xfff1dc, lenses: [interior.lamps.mapL, interior.lamps.mapR], lensGlow: 5 });
+  // courtesy: dome on when any door opens
+  let domeAuto = false;
+  registerInteractable(interior.syncScreen, { id: 'truck.sync', label: 'SYNC screen (tap to change page)', group: G, action: () => { if (!ignitionOn()) { flash('Screen is off — ignition is off.'); return; } interior.screens.nextPage(); playSfx('beep', interior.syncScreen, { zone: 'cab', volume: 0.4 }); }, state: () => (ignitionOn() ? 'On' : 'Off'), verb: () => 'Next page' });
+
+  // ----------------------------------------------------------------- loop
+  function update(dt) {
+    E.t += dt;
+    // throttle smoothing (pedal)
+    E.throttle += (E.thrTarget - E.throttle) * (1 - Math.exp(-dt * (E.thrTarget > E.throttle ? 7 : 5)));
+    // exhaust brake / pfft on big throttle lift
+    if (E.lastThr > 0.45 && E.thrTarget < 0.05 && E.rpm > 1500 && running()) { diesel.pfft(Math.min(1, E.rpm / 3000)); E.brakeEB = E.ebEnabled ? 1 : 0; }
+    E.lastThr = E.thrTarget;
+    if (E.rpm < 1000 || E.throttle > 0.1) E.brakeEB *= Math.exp(-dt * 6);
+
+    switch (E.state) {
+      case 'off': case 'acc': E.rpm *= Math.exp(-dt * 6); break;
+      case 'cranking':
+        E.rpm = 190 + 25 * Math.sin(E.t * 9) + 30 * Math.min(1, E.t * 3);
+        if (E.t > 1.25) { E.state = 'running'; E.catchT = 0; E.rpm = 520; }
+        break;
+      case 'running': {
+        E.catchT += dt;
+        const inGear = E.gear === 'D' || E.gear === 'R';
+        const idle = 690 + Math.sin(E.t * 2.1) * 6 + Math.sin(E.t * 0.7) * 4;
+        const flare = E.catchT < 2.0 ? 480 * Math.exp(-E.catchT * 2.2) * Math.min(1, E.catchT * 6) : 0;
+        const max = inGear ? 1850 : 3200; // stall speed against the brakes in gear
+        const target = idle + flare + E.throttle * (max - 690);
+        const up = target > E.rpm;
+        E.rpm += (target - E.rpm) * (1 - Math.exp(-dt * (up ? 3.2 : 2.0 + E.brakeEB * 2)));
+        break;
+      }
+      case 'stopping':
+        E.rpm *= Math.exp(-dt * 2.6);
+        if (E.rpm < 40) { E.rpm = 0; E.state = 'off'; }
+        break;
+    }
+    const boostTarget = running() ? Math.pow(E.throttle, 0.8) * Math.min(1, Math.max(0, (E.rpm - 850) / 1900)) : 0;
+    E.boost += (boostTarget - E.boost) * (1 - Math.exp(-dt * (boostTarget > E.boost ? 1.1 : 1.8)));
+    E.load += ((running() ? E.throttle : 0) - E.load) * (1 - Math.exp(-dt * 6));
+    diesel.set({ rpm: E.rpm, load: E.load, boost: E.boost, crank: E.state === 'cranking' ? 1 : 0, running: running() ? 1 : 0, brake: E.brakeEB });
+
+    // visuals: radiator fan, gas pedal, start-button backlight, engine shake
+    if (engineBay?.fan) engineBay.fan.rotation.x += (E.rpm / 60) * Math.PI * 2 * dt * 0.7;
+    if (interior.gasPedal) interior.gasPedal.rotation.z = 0.45 - E.throttle * 0.25;
+    if (interior.startCapMat) interior.startCapMat.emissiveIntensity = ignitionOn() ? 1.4 : 0.15;
+    if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? 2 : 0;
+    const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
+    front.hoodPivot.position.y = front.hoodRestY + shake;
+    // running boards: delayed retract once every door is shut
+    if (retractIn > 0) {
+      retractIn -= dt;
+      if (retractIn <= 0) { retractIn = 0; if (boardMode === 'auto' && !anyDoorOpen()) { boardsWant = 0; for (const side of ['left', 'right']) boardAct[side].set(0); } }
+    }
+    // courtesy dome light
+    const anyDoor = anyDoorOpen();
+    if (anyDoor && !dome.on) { dome.set(true); domeAuto = true; }
+    if (!anyDoor && domeAuto) { dome.set(false); domeAuto = false; }
+  }
+
+  return {
+    update,
+    doorsOpen: () => doorOpen('fl') || doorOpen('fr'),
+    boardsOut: (s) => boardAct[s > 0 ? 'right' : 'left'].value > 0.8,   // both sides move together
+    setBoardMode(m) { boardMode = m; syncBoards(); },
+    engine: E, diesel,
+  };
+}
+
+function engineBayAnchor(root) {
+  const o = new THREE.Object3D(); o.position.set(4.3, 1.2, 0); root.add(o); return o;
+}

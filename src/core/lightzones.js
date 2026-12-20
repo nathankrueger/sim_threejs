@@ -1,0 +1,302 @@
+// Light zones + interior reflection probes.
+//
+// 1) Light zones: a cheap substitute for point-light shadows. Interior lamps
+//    don't cast shadows, so without this their light passes straight through
+//    the camper/cab walls and lights exterior trim as rows of bright dots.
+//    Every point/spot light and every lit fragment is classified into a zone
+//    (0 outside, 1 camper interior, 2 truck cab); a light only lights
+//    fragments in its own zone.
+// 2) Interior probes: indoors, glossy surfaces (oven glass, faucet, counters,
+//    TV) used to reflect the outdoor forest photo, and all indoor ambient light
+//    came from the open sky as if there were no walls. Each interior zone gets
+//    its own cube-map probe captured from inside (one face per frame,
+//    re-captured when lights/time change), sampled with box-projected
+//    parallax. Indoors, that probe replaces the outdoor environment for
+//    both specular reflections and diffuse ambient. Repeated captures add
+//    light bounces, so turning a lamp on lights the room indirectly as well.
+// 3) Eye adaptation: when the camera is inside, exposure follows the
+//    probe's measured brightness, as a phone camera's would.
+//
+// Zoning uses the camera-independent world position (from viewMatrix), so it
+// is correct in every render pass: mirrors, probe faces and the main view.
+// ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
+import * as THREE from 'three';
+import { CAMPER, TRUCK } from '../layout.js';
+import { mirrorState } from './mirrors.js';
+
+const PROBE_SIZE = 256;
+const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
+
+const shared = {
+  lzWorldToRig: { value: new THREE.Matrix4() },
+  lzBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  lzBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
+  lzEnvA: { value: null },
+  lzEnvB: { value: null },
+  lzEnvOn: { value: new THREE.Vector2(0, 0) },
+  lzProbePos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  lzParMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  lzParMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  lzParSplitX: { value: 0 },
+  lzEnvIntensity: { value: 1 },
+};
+
+const GLSL = /* glsl */`
+uniform mat4 lzWorldToRig;
+uniform vec3 lzBoxMin[ 3 ];
+uniform vec3 lzBoxMax[ 3 ];
+uniform vec4 lzPlanes[ 3 ];
+int lzFragZone = 0;
+vec3 lzFragWorld = vec3( 0.0 );
+vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
+bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
+int lzZoneW( vec3 w ) {
+  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
+  if ( lzIn( p, 0 ) ) return 1;                                   // camper, below the cabover
+  if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
+       && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
+       && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
+  if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
+  return 0;
+}
+int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
+#ifdef USE_ENVMAP
+uniform samplerCube lzEnvA;
+uniform samplerCube lzEnvB;
+uniform vec2 lzEnvOn;
+uniform vec3 lzProbePos[ 2 ];
+uniform vec3 lzParMin[ 3 ];
+uniform vec3 lzParMax[ 3 ];
+uniform float lzParSplitX;
+uniform float lzEnvIntensity;
+bool lzUseProbe() { return ( lzFragZone == 1 && lzEnvOn.x > 0.5 ) || ( lzFragZone == 2 && lzEnvOn.y > 0.5 ); }
+vec3 lzBoxHit( vec3 bmin, vec3 bmax, vec3 d ) {
+  vec3 p = lzFragWorld;
+  d = max( abs( d ), vec3( 1e-4 ) ) * ( step( 0.0, d ) * 2.0 - 1.0 );   // never divide by zero (NaN)
+  vec3 tf = max( ( bmax - p ) / d, ( bmin - p ) / d );
+  float t = max( min( min( tf.x, tf.y ), tf.z ), 0.0 );
+  return p + d * t;
+}
+vec3 lzProbe( vec3 d, float lod, bool parallax ) {
+  if ( lzFragZone == 1 ) {
+    if ( parallax ) {
+      vec3 h = lzFragWorld.x < lzParSplitX ? lzBoxHit( lzParMin[ 0 ], lzParMax[ 0 ], d ) : lzBoxHit( lzParMin[ 1 ], lzParMax[ 1 ], d );
+      d = h - lzProbePos[ 0 ];
+    }
+    return textureLod( lzEnvA, d, lod ).rgb * lzEnvIntensity;
+  }
+  if ( parallax ) d = lzBoxHit( lzParMin[ 2 ], lzParMax[ 2 ], d ) - lzProbePos[ 1 ];
+  return textureLod( lzEnvB, d, lod ).rgb * lzEnvIntensity;
+}
+#endif
+`;
+
+let chunks = null;
+function patchChunks() {
+  let lf = THREE.ShaderChunk.lights_fragment_begin;
+  const anchor = 'vec3 geometryPosition = - vViewPosition;';
+  if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );');
+  lf = lf.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+    'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tif ( lzZone( pointLight.position ) != lzFragZone ) directLight.color = vec3( 0.0 );');
+  lf = lf.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );',
+    'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( lzZone( spotLight.position ) != lzFragZone ) directLight.color = vec3( 0.0 );');
+  // skip the BRDF for lights that contribute nothing here (switched off, out of range, other zone):
+  // with ~30 lamps in the rig, nearly all are off at any moment, so this removes most of the per-pixel lighting cost
+  const re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  lf = lf.split(re).join('if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) ' + re);
+
+  let ep = THREE.ShaderChunk.envmap_physical_pars_fragment;
+  const irr = 'vec3 worldNormal = transformNormalByInverseViewMatrix( normal, viewMatrix );';
+  const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
+  if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
+  ep = ep.replace(irr, irr + `\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
+  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); return lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true ); }`);
+  return { lf, ep };
+}
+
+function patchMaterial(m) {
+  if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
+  m.userData.lzPatched = true;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev.call(m, shader, renderer);
+    for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + GLSL)
+      .replace('#include <lights_fragment_begin>', chunks.lf)
+      .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
+  };
+  const prevKey = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => 'lz3|' + (prevKey ? prevKey() : '');
+  m.needsUpdate = true;
+}
+
+/** line through a and b (x,y) as a half-plane n·p < d that contains q */
+function halfPlane(a, b, q) {
+  const n = new THREE.Vector3(-(b[1] - a[1]), b[0] - a[0], 0).normalize();
+  let d = n.x * a[0] + n.y * a[1];
+  if (n.x * q[0] + n.y * q[1] > d) { n.negate(); d = -d; }
+  return new THREE.Vector4(n.x, n.y, 0, d);
+}
+
+export function installLightZones(app, { probes = true } = {}) {
+  chunks ||= patchChunks();
+  const I = CAMPER.interior, N = CAMPER.noseProfile, C = CAMPER;
+  // ---- zone boxes, rig-local (they follow the rig when it drives later)
+  shared.lzBoxMin.value[0].set(I.xRear - 0.01, C.floorY - 0.12, I.zLeft - 0.012);
+  shared.lzBoxMax.value[0].set(I.xFront + 0.012, C.ceilingY + 0.03, I.zRight + 0.012);
+  shared.lzBoxMin.value[1].set(I.xFront - 0.02, C.caboverUndersideY + 0.022, I.zLeft - 0.012);
+  shared.lzBoxMax.value[1].set(N.tip.x, C.ceilingY + 0.03, I.zRight + 0.012);
+  const q = [2.0, 2.6];
+  shared.lzPlanes.value[0].copy(halfPlane([N.roofMeet.x, C.ceilingY + 0.03], [N.upperFront.x, N.upperFront.y - 0.046], q)); // sloped roof
+  shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
+  shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
+  const zc = TRUCK.bodyHalfWidthFront - 0.03;
+  shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
+  shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
+
+  const sweep = () => app.scene.traverse((o) => {
+    const mm = o.material; if (!mm) return;
+    if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
+  });
+  sweep();
+  let frame = 0;
+  app.onUpdate(() => {
+    // the rig hangs directly off the scene, so its local matrix is its world matrix
+    // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
+    app.root.updateMatrix();
+    shared.lzWorldToRig.value.copy(app.root.matrix).invert();
+    if (++frame % 90 === 0) sweep(); // materials created later (clones, dynamic parts)
+  });
+  if (probes) app.probes = installProbes(app);
+}
+
+// =====================================================================================
+// Interior probes
+function installProbes(app) {
+  const r = app.renderer;
+  const I = CAMPER.interior, C = CAMPER, T = TRUCK;
+  const toW = (x, y, z) => app.root.localToWorld(new THREE.Vector3(x, y, z));
+  const aabbW = (mn, mx) => { const b = new THREE.Box3().setFromPoints([toW(...mn), toW(...mx)]); return [b.min, b.max]; };
+  const pmrem = new THREE.PMREMGenerator(r);
+  const probes = [
+    { zone: 1, local: [(I.xRear + I.xFront) / 2, C.floorY + 1.25, 0.17], uni: 'lzEnvA', on: 'x' },
+    { zone: 2, local: [(T.cabBackX + T.seats.driverEye.x) / 2 + 0.15, T.seats.driverEye.y - 0.12, 0], uni: 'lzEnvB', on: 'y' },
+  ];
+  for (const p of probes) {
+    p.rt = new THREE.WebGLCubeRenderTarget(PROBE_SIZE, { type: THREE.HalfFloatType, generateMipmaps: false });
+    p.cam = new THREE.CubeCamera(0.03, 400, p.rt);
+    p.pmremRT = null; p.face = -1; p.todo = 0; p.lum = 0;
+  }
+  const placeBoxes = () => {
+    probes[0].pos = toW(...probes[0].local); probes[1].pos = toW(...probes[1].local);
+    shared.lzProbePos.value[0].copy(probes[0].pos); shared.lzProbePos.value[1].copy(probes[1].pos);
+    let b = aabbW([I.xRear, C.floorY, I.zLeft], [I.xFront, C.ceilingY, I.zRight]);
+    shared.lzParMin.value[0].copy(b[0]); shared.lzParMax.value[0].copy(b[1]);
+    b = aabbW([I.xRear, C.floorY, I.zLeft], [C.noseProfile.tip.x - 0.08, C.ceilingY, I.zRight]);
+    shared.lzParMin.value[1].copy(b[0]); shared.lzParMax.value[1].copy(b[1]);
+    b = aabbW([T.cabBackX + 0.05, T.rideHeight.cabFloor, -0.95], [T.windshieldBase.x - 0.15, T.roofY - 0.06, 0.95]);
+    shared.lzParMin.value[2].copy(b[0]); shared.lzParMax.value[2].copy(b[1]);
+    shared.lzParSplitX.value = toW(I.xFront, 0, 0).x;
+  };
+  placeBoxes();
+
+  // ---- brightness meter: average luminance of a cube map (1×1 float readback)
+  const meterRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType });
+  const meterMat = new THREE.ShaderMaterial({
+    uniforms: { env: { value: null }, lod: { value: LZ_MAX_LOD } },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform samplerCube env; uniform float lod;
+      void main(){ vec3 s = vec3(0.0);
+        for (int i = 0; i < 26; i++) { int a = i / 9, b = (i / 3) % 3, c = i % 3;
+          vec3 d = vec3(float(a) - 1.0, float(b) - 1.0, float(c) - 1.0); if (i >= 13) d = vec3(float((i+1)/9) - 1.0, float(((i+1)/3)%3) - 1.0, float((i+1)%3) - 1.0);
+          s += textureLod(env, normalize(d), lod).rgb; }
+        gl_FragColor = vec4(vec3(dot(s / 26.0, vec3(0.2126, 0.7152, 0.0722))), 1.0); }`,
+    depthTest: false, depthWrite: false,
+  });
+  const meterScene = new THREE.Scene();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), meterMat); quad.frustumCulled = false; meterScene.add(quad);
+  const meterCam = new THREE.Camera();
+  const px = new Float32Array(4);
+  const measure = (tex, lod = LZ_MAX_LOD) => {
+    if (!tex) return 0;
+    meterMat.uniforms.env.value = tex; meterMat.uniforms.lod.value = lod;
+    const prev = r.getRenderTarget();
+    r.setRenderTarget(meterRT); r.render(meterScene, meterCam);
+    r.readRenderTargetPixels(meterRT, 0, 0, 1, 1, px);
+    r.setRenderTarget(prev);
+    return px[0];
+  };
+
+  // ---- capture: one cube face per frame; the 7th step filters it into a PMREM
+  const step = (p) => {
+    const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
+    const ac = r.autoClear, sm = r.shadowMap.autoUpdate;
+    mirrorState.frozen = true;
+    try {
+      if (p.face < 6) {
+        if (p.face === 0) {
+          p.cam.position.copy(p.pos); p.cam.updateMatrixWorld(true);
+          if (p.cam.coordinateSystem !== r.coordinateSystem) { p.cam.coordinateSystem = r.coordinateSystem; p.cam.updateCoordinateSystem(); }
+        }
+        r.autoClear = true; r.shadowMap.autoUpdate = false;
+        r.setRenderTarget(p.rt, p.face);
+        r.render(app.scene, p.cam.children[p.face]);
+        p.face++;
+      } else {
+        p.pmremRT = pmrem.fromCubemap(p.rt.texture, p.pmremRT);
+        shared[p.uni].value = p.pmremRT.texture;
+        shared.lzEnvOn.value[p.on] = 1;
+        p.lum = measure(p.pmremRT.texture);
+        p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
+      }
+    } finally {
+      r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm;
+      mirrorState.frozen = false;
+    }
+  };
+
+  // ---- when to re-capture: lights switched, time of day, photo env, and a slow refresh
+  const lights = [];
+  const relist = () => { lights.length = 0; app.scene.traverse((o) => { if (o.isPointLight || o.isSpotLight || o.isRectAreaLight) lights.push(o); }); };
+  relist();
+  let sig = '', clock = 0, relistClock = 0;
+  const signature = () => {
+    let s = `${app.timeOfDay.toFixed(3)}|${app.scene.environment?.uuid}|`;
+    for (const l of lights) s += l.visible && l.intensity > 0 ? (l.intensity * 10 | 0) + ',' : '0,';
+    return s;
+  };
+  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); };
+  markAll(4);                    // 4 passes at start: outdoor-lit first guess, then 3 bounces from it
+
+  let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null;
+  app.onUpdate((dt) => {
+    clock += dt; relistClock += dt;
+    if (relistClock > 3) { relistClock = 0; relist(); }
+    if (clock > 0.25) {
+      clock = 0;
+      const s = signature();
+      if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(2); } }
+    }
+    // the probe for the zone the camera is in refreshes every few seconds (doors, shades, curtains)
+    const zone = app._listenerZone?.() ?? 'outside';
+    const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
+    if (zp && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4) { zp.idle = 0; zp.todo = 1; } }
+    // at most one capture step per frame, camera's zone first
+    const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
+    const p = order.find((x) => x.todo > 0 || x.face >= 0);
+    if (p) { if (p.face < 0) p.face = 0; step(p); }
+
+    // ---- eye adaptation
+    if (app.scene.environment && app.scene.environment !== outEnv) { outEnv = app.scene.environment; outLum = measure(outEnv) * app.scene.environmentIntensity; }
+    let target = 1;
+    if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
+    adapt += (target - adapt) * (1 - Math.exp(-dt / 0.6));
+    if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
+    written = base * adapt;
+    r.toneMappingExposure = written;
+  });
+  return { probes, shared, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
+}

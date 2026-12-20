@@ -1,0 +1,101 @@
+# Architecture
+
+Vite + Three.js (r187), plain ES modules, no framework. `npm run dev` → http://localhost:5173.
+Everything is procedural: geometry is built in code, textures are generated on canvases at startup, and all audio is synthesized with Web Audio. There are no binary assets.
+
+## World frame and units
+- Meters. **+X = forward, +Y = up, +Z = passenger (right) side.** Origin = ground under the rear-axle center.
+- **`src/layout.js` is the contract.** Every dimension, zone, opening and compartment position lives there. Build against it, and never hard-code a position that layout.js already defines.
+  - `xr(inches)` = x measured forward from the camper's rear inner wall, in inches.
+- Everything that belongs to the rig is parented under `app.root`. Phase 2 physics will move that group, so attach rig objects there, never to `app.scene`.
+
+## Module ownership
+| Area | Files | Owns |
+|---|---|---|
+| Core (shared — don't edit casually) | `src/core/*`, `src/ui/*`, `src/layout.js`, `src/main.js` | renderer, sky/time of day, post, camera modes, picking, HUD, materials/textures, lights API, audio engine, systems sim |
+| Truck | `src/truck/**`, `src/audio/diesel.js` | F-350 exterior, interior, wheels, truck lights, engine start + diesel sound, writes `app.vehicleLights` |
+| Camper shell + penetrations | `src/camper/exterior/**` | fiberglass shell (outer gelcoat **and** inner wall/ceiling/floor substrate with openings), decals, every window unit (frame, sash, stays, blind + screen cassette), Heki skylight (incl. interior blinds + crank), both roof fans (lid, blades, interior trim), roof AC (shroud + ceiling assembly), entry door + screen door, cab-thru window, all exterior compartments + contents, awnings, jacks, ladder, bumper/steps, exterior lights, speakers, utility fittings, solar/antenna/vents |
+| Camper interior | `src/camper/interior/**` | floor coverings, cabinets/drawers, kitchen (sink, faucet, range + glass cover, oven, hood), fridge, dinette + bed conversion, cabover bed, wet bath (toilet, shower, sink, medicine cabinet), TV + arm, radio, monitor panel, thermostat, furnace, water-heater switch, wall controls, all interior lights + switches, ceiling soffits/trim |
+
+## Core APIs (import from `src/core/…`)
+- **Materials:** `mat(name)` returns a shared material; `matTiled(name, rx, ry)`; `emissiveMat()`.
+  - Never mutate a shared material for per-object state.
+  - Need a new look? Create a local material in your own module.
+- **Geometry (`geom.js`):** `rbox`, `box`, `boxFromTo`, `extrudeProfile`, `roundedRectShape`, `frameGeometry`, `cylinderBetween`, `tube`, `lathe`, `plane`, `boxProjectUV` (physically-scaled UVs), `mergeGeometries`.
+- **Animation (`anim.js`):** `new Actuator({duration, ease, apply(t), onArrive})` is a 0..1 driver with `.open() .close() .toggle() .set()`. `Smoother` gives first-order lag; `seg(t,a,b)` handles multi-stage sequences.
+- **Interaction (`interact.js`):** `registerInteractable(meshes, {id, label, group, action, state, verb, enabled, extra})`.
+  - `enabled()` can return a string reason, which shows as a warning toast. This is how real interlocks surface (e.g. "Raise the glass cover fully first").
+  - `activate(id)` triggers a control programmatically; `flash(msg)` shows a toast.
+- **Lights (`lights.js`):** `createLight({id, label, group, parent, position, kind: 'point'|'spot'|'none', intensity, distance, lenses, lensColor, lensGlow, clickTargets, register, on})` returns `{set(on), toggle(), on, setDim(d)}`.
+  - Lights are created once and switched by intensity, so toggling never triggers a shader recompile.
+  - **Real-light budget:** truck ≤ 10, camper exterior ≤ 10, camper interior ≤ 20. Use `kind:'none'` (emissive only) for markers and indicator LEDs.
+- **Audio (`audio.js`):**
+  - `noiseLoop({type, filters, gain, object, zone})` and `toneLoop(...)` return `{setLevel}`.
+  - `playSfx('click'|'switch'|'latch'|'thunk'|'drawer'|'igniter'|'whoosh'|'flush'|'beep'|'chime', object, {zone})`.
+  - `zone` is `'camper' | 'cab' | 'outside' | 'any'`. Sounds in a zone other than the listener's are muffled.
+- **Systems (`systems.js`):** the `sys` state object holds tanks, pump, water heater, battery, propane and thermostat, plus:
+  - `requestWater(id, gpm, {hotFrac, drain})` / `stopWater(id)`
+  - `addToTank`, `setLoad(id, amps)`, `setPropaneDraw(id, btu)`, `dumpTank`
+  - `has12V()`, `has120V()`, `hasPropane()`, `waterTempF()`, `level()`
+- **App:**
+  - Loop: `app.onUpdate((dt, t) => …)`.
+  - Walk collision: `app.addCollider(Box3, {walkable, solid, enabled, object})`. With `object`, the box is in that object's local space and follows it.
+  - `app.isNight`, `app.onTimeOfDay(fn)`.
+  - Shared state: `app.devices` (device bus) and `app.vehicleLights`.
+
+## Rendering services (installed by `main.js` after the parts are built)
+- **Mirrors (`mirrors.js`):** every mesh using `mat('mirror')` gets a planar `Reflector` on its local +Z face, parented to the mesh so it follows doors. Each mirror renders at most once per frame, only within 7 m of the camera. `?nomirror` turns them off.
+- **Light zones + interior probes (`lightzones.js`):** zone 0 is outside, 1 the camper interior, 2 the truck cab.
+  - Point and spot lights only light fragments in their own zone. This substitutes for point-light shadows.
+  - Indoors, IBL (specular and diffuse) comes from a per-zone cube probe with box-projected parallax instead of the outdoor HDR. Probes re-capture one face per frame when lights or time of day change, and every ~4 s for the zone the camera is in.
+  - Exposure adapts when the camera is indoors.
+  - `?nolz` disables zones and probes; `?noprobe` keeps zones but skips the probes.
+  - Status: `__app.probes.status()`.
+- **Walk safety:** a walkable floor at `CAMPER.floorY` under the whole interior. Indoors, the walker never steps off a ledge > 0.45 m.
+- **Photo environment (`photoenv.js`):** HDRI sky and ground plus PBR ground discs (y 0.003 / 0.006). Anything resting on the ground must sit above y 0.006.
+
+## Device bus — cross-module wiring (`app.devices[id]`)
+Publish these from the owning module; call them with optional chaining (`app.devices['fan.main']?.toggle()`).
+
+| id | Owner | API |
+|---|---|---|
+| `fan.main`, `fan.bath` | exterior | `toggle()`, `setSpeed(0..3)`, `setLid(open)`, `state()` |
+| `awning.side`, `awning.rear` | exterior | `extend()`, `retract()`, `stop()`, `toggle()`, `state()` |
+| `jacks` | exterior | `extendAll()`, `retractAll()`, `stop()`, `state()` |
+| `door.entry` | exterior | `isOpen()` |
+| `truck` | truck | `start()`, `stop()`, `isRunning()`, `rpm()` |
+| `tv`, `radio` | interior | `power(on)`, `isOn()` |
+
+**Light ids crossing modules**, controlled with `getLight(id)` from `lights.js`:
+- `ext.porch.rear`, `ext.porch.side`, `ext.awningLed.side`, `ext.awningLed.rear` are owned by the exterior builder. Their wall switches by the door are owned by the interior builder.
+- `ext.markers` is owned by the exterior builder: one fixture driving every camper clearance/marker lens. The truck's headlight switch turns it on together with the truck's running lights.
+
+**Systems coupling (no direct calls needed):**
+- The interior thermostat sets `sys.thermostat`. The roof AC (exterior) reacts to `sys.acRunning`; the furnace (interior) reacts to `sys.furnaceRunning`.
+- The interior water-heater switches set `sys.waterHeater.gas/electric`. The exterior water-heater face shows the burner using `sys.waterHeater.burning`.
+- The interior pump switch sets `sys.pumpOn`. The pump in the plumbing bay (exterior) chatters while `sys.pumpRunning` is true.
+- The exterior modules own these state changes:
+
+  | Fitting | Sets |
+  |---|---|
+  | generator | `sys.generatorRunning` |
+  | shore plug | `sys.shorePower` |
+  | propane valves | `sys.propane.valveA/B` |
+  | dump valves | `dumpTank` |
+  | battery disconnect (inside, by the door) | `sys.batteryDisconnect` |
+
+## HUD groups
+`Truck`, `Truck Lights`, `Entry`, `Kitchen`, `Dinette`, `Bed`, `Bath`, `Windows`, `Climate`, `Water`, `Power`, `Lights`, `Media`, `Roof`, `Awnings`, `Compartments`, `Exterior`, `Jacks`.
+
+## Verification
+`node scripts/shot.mjs <spec>… [--out=shots/x --w --h --qs="only=truck&noao"]` starts Vite and headless Chrome and saves PNGs.
+- **Spec:** `view[:timeOfDay[:id+id]]`, or `cam=x,y,z@tx,ty,tz[:time[:ids]]`.
+- **Output:** saved PNGs plus any console errors.
+
+Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
+
+## Performance rules
+- Merge static geometry that shares a material (`mergeGeometries`).
+- Avoid thousands of tiny meshes.
+- Only the sun casts shadows, plus at most one spot light per module.
+- Canvas textures: ≤ 1024² unless it's a screen.
