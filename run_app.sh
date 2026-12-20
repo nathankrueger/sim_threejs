@@ -45,4 +45,4 @@ fi
 echo "Building…"
 npx vite build --outDir dist --emptyOutDir >/dev/null
 echo "Serving stable build (Ctrl+C to stop): http://localhost:${PORT}/${URLS}"
-exec python3 -m http.server "$PORT" --bind 0.0.0.0 --directory dist
+exec python3 scripts/serve.py "$PORT" dist   # no-cache index.html so a reload always gets the latest build
