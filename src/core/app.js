@@ -69,6 +69,8 @@ export class App {
 
     this._initSky();
     this._initPost();
+    this.zoom = 1;          // >1 zooms in, <1 widens (fisheye past ~100°)
+    this._applyFov();
     this._initControls();
     this.picker = new Picker(this);
     this._initPointer();
@@ -211,6 +213,20 @@ export class App {
     comp.addPass(this.outline);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.2, 0.35, 2.4);
     if (!P.has('nobloom') && this.quality !== 'mobile') comp.addPass(this.bloom);
+    // Fisheye: when zoomed far out (pinch / wheel in walk & seat views) the wide rectilinear
+    // image is re-mapped equidistantly (centre larger, edges compressed) like a GoPro lens
+    this.fisheye = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, strength: { value: 0 }, tanV: { value: 0.5 }, aspect: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float strength, tanV, aspect; varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0; float r = length(vec2(p.x * aspect, p.y)) * tanV;
+          float rc = tanV * sqrt(1.0 + aspect * aspect), thc = atan(rc);
+          float f = r > 1e-5 ? tan(r / rc * thc) / r : thc / rc;
+          gl_FragColor = texture2D(tDiffuse, 0.5 + 0.5 * p * mix(1.0, f, strength)); }`,
+    });
+    this.fisheye.enabled = false;
+    comp.addPass(this.fisheye);
     comp.addPass(new OutputPass());
   }
 
@@ -261,6 +277,8 @@ export class App {
       this.walk.vy = 0;
       if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; }
     }
+    if (mode === 'orbit') this.zoom = 1;   // orbit zooms by dollying; walk/seat zoom is the field of view
+    if (this.zoom !== undefined) this._applyFov();
     this._onMode?.(mode);
   }
 
@@ -475,7 +493,24 @@ export class App {
     const el = this.renderer.domElement;
     let down = null;
     let drag = null;
+    const touches = new Map();   // pointerId -> [x, y] (touch only)
+    let pinch = null, gestured = false;
+    const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    // walk / seat: mouse wheel and two-finger pinch change the field of view (orbit keeps dolly zoom)
+    el.addEventListener('wheel', (e) => { if (this.mode === 'orbit') return; e.preventDefault(); this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+    const lift = (e) => {
+      if (e.pointerType !== 'touch') return;
+      touches.delete(e.pointerId);
+      if (touches.size < 2) pinch = null;
+      if (touches.size === 1) { const [p] = touches.values(); drag = this.mode !== 'orbit' ? [p[0], p[1]] : null; }
+    };
+    el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
     el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        if (touches.size === 0) gestured = false;
+        touches.set(e.pointerId, [e.clientX, e.clientY]);
+        if (touches.size === 2 && this.mode !== 'orbit') { pinch = { d0: spread(), z0: this.zoom }; drag = null; gestured = true; return; }
+      }
       down = [e.clientX, e.clientY]; resumeAudio();
       drag = (this.mode !== 'orbit' && !this.locked && e.button === 0) ? [e.clientX, e.clientY] : null;
       if (e.pointerType === 'touch') { // taps never move the pointer first: aim the picker at the finger
@@ -485,6 +520,10 @@ export class App {
     });
     window.addEventListener('pointerup', () => { drag = null; });
     el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+        touches.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pinch) { const d = spread(); if (pinch.d0 > 10) this.setZoom(pinch.z0 * d / pinch.d0); return; }
+      }
       if (this.locked) return;
       if (e.pointerType === 'touch' && !drag) return;   // no hover on touch screens
       if (drag && (e.buttons & 1)) { // drag-to-look (walk / seat) without capturing the mouse
@@ -499,11 +538,12 @@ export class App {
     el.addEventListener('pointerleave', () => { this._mouse = null; });
     el.addEventListener('click', (e) => {
       if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; // was a drag
+      if (gestured) { gestured = false; return; }                                     // was a pinch
       if (this.locked) { this._clickCenter(); return; }
       const touch = e.pointerType === 'touch' || this.isTouch;
       if ((this.mode === 'walk' || this.mode === 'seat') && !this.locked && !this._hover && !touch) { this.requestLock(); return; }
       const rect = el.getBoundingClientRect();
-      const hit = this.picker.pick(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      const hit = this.picker.pick(...this._unwarp(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1));
       if (hit) { activate(hit.entry.id); if (touch) this._flashSelect(hit.entry); }
     });
   }
@@ -530,7 +570,7 @@ export class App {
     if (this.isTouch && !this.locked && this.mode === 'orbit') { this._mouse = null; }
     let hit = null;
     if (this.locked) hit = this.picker.pick(0, 0);
-    else if (this._mouse) hit = this.picker.pick(this._mouse[0], this._mouse[1]);
+    else if (this._mouse) hit = this.picker.pick(...this._unwarp(this._mouse[0], this._mouse[1]));
     const e = hit ? hit.entry : null;
     if (e !== this._hover) {
       this._hover = e;
@@ -552,6 +592,28 @@ export class App {
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(this._pr);
     this.composer.setSize(w, h);
+    if (this.zoom !== undefined) this._applyFov();
+  }
+
+  /** Field of view: 55° tall on landscape screens; on portrait phones at least ~70° across
+   *  (otherwise you see a narrow slice). `zoom` narrows/widens it; very wide gets the fisheye. */
+  _applyFov() {
+    const a = this.camera.aspect, R = THREE.MathUtils.degToRad, D = THREE.MathUtils.radToDeg;
+    const base = a >= 1 ? R(55) : Math.min(R(105), 2 * Math.atan(Math.tan(R(35)) / a));
+    const v = Math.min(R(150), 2 * Math.atan(Math.tan(base / 2) / this.zoom));
+    this.camera.fov = D(v); this.camera.updateProjectionMatrix();
+    const widest = Math.max(v, 2 * Math.atan(Math.tan(v / 2) * a));
+    const s = this.mode === 'orbit' ? 0 : THREE.MathUtils.smoothstep(D(widest), 100, 145);
+    if (this.fisheye) { const u = this.fisheye.uniforms; u.strength.value = s; u.tanV.value = Math.tan(v / 2); u.aspect.value = a; this.fisheye.enabled = s > 0.001; }
+  }
+  setZoom(z) { this.zoom = THREE.MathUtils.clamp(z, 0.45, 3.5); this._applyFov(); }
+  /** screen NDC -> the NDC the camera rendered there (undoes the fisheye for picking) */
+  _unwarp(x, y) {
+    const u = this.fisheye?.enabled ? this.fisheye.uniforms : null;
+    if (!u) return [x, y];
+    const a = u.aspect.value, tv = u.tanV.value, r = Math.hypot(x * a, y) * tv, rc = tv * Math.hypot(1, a), thc = Math.atan(rc);
+    const f = r > 1e-5 ? Math.tan((r / rc) * thc) / r : thc / rc, k = 1 + (f - 1) * u.strength.value;
+    return [x * k, y * k];
   }
 
   /** Dynamic resolution: drop the pixel ratio when frames are slow, raise it back when there's headroom. */

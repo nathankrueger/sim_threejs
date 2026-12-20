@@ -26,7 +26,37 @@ export function audioCtx() {
   return ctx;
 }
 export function masterOut() { audioCtx(); return master; }
-export function resumeAudio() { const c = audioCtx(); if (c && c.state !== 'running') c.resume(); }
+export function resumeAudio() { unlockAudio(); }
+
+// ---- iOS / mobile unlock -------------------------------------------------------------
+// iOS only lets a gesture's *end* (touchend/click, not touchstart/pointerdown) start audio,
+// mutes Web Audio entirely while the ringer switch is on silent unless the page is in the
+// "playback" audio session, and suspends ("interrupted") the context after a lock/call.
+let unlocked = false;
+function silentWavURL() { // 0.5 s of 8-bit silence
+  const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) b[o + i] = str.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+export function unlockAudio() {
+  const c = audioCtx(); if (!c) return;
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
+  if (c.state !== 'running') c.resume?.().catch?.(() => {});
+  if (unlocked) return;
+  unlocked = true;
+  try { const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0); } catch { /* ignore */ }
+  if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh.*Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? ' Mobile' : ''))) {
+    // pre-17 iOS: a playing (silent) media element switches the page to the playback session
+    const el = document.createElement('audio'); el.src = silentWavURL(); el.loop = true; el.setAttribute('playsinline', '');
+    el.play().catch(() => {});
+  }
+}
+if (typeof window !== 'undefined') {
+  for (const t of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(t, unlockAudio, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume?.().catch?.(() => {}); });
+}
 export function setAudioEnabled(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.05); }
 export function isAudioEnabled() { return enabled; }
 export function setListenerZone(z) { listenerZone = z; }

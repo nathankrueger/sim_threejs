@@ -14,7 +14,8 @@ export function buildHUD(app) {
   root.innerHTML = `
     <div class="bar top">
       <div class="title"><b>Northern Lite 10-2EXCD LE</b><span>Wet Bath · 2025 F-350 DRW Lariat 6.7L HO</span><span class="stamp">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></div>
-      <div class="views"></div>
+      <div class="vwrap"><div class="views"></div></div>
+      <button class="todbtn" title="Time of day">☀︎</button>
       <div class="tod"><label>☀︎ <input type="range" min="0" max="1" step="0.001" value="${app.timeOfDay}"></label><span class="todlbl"></span></div>
       <button class="walkbtn" title="Walk around (V)">🚶 Walk</button>
       <button class="snd" title="Sound">🔊</button>
@@ -32,7 +33,7 @@ export function buildHUD(app) {
     <div class="cross hidden">+</div>
     <div class="toasts"></div>
     <div class="helpbox hidden">
-      <h3>How to use</h3>
+      <h3>How to use <span class="stamp2">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></h3>
       <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom. Hover anything — outlined items are interactive — click to use.</p>
       <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b> (or <b>V</b>), click to capture the mouse, <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. <b>Esc</b> releases the mouse; <b>V</b> again returns to orbit.</p>
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
@@ -49,17 +50,29 @@ export function buildHUD(app) {
     b.textContent = v.label; b.onclick = () => { resumeAudio(); app.setView(k); };
     views.appendChild(b);
   }
+  // one scrolling row; a dark fade marks whichever edge has more buttons off-screen
+  const vwrap = root.querySelector('.vwrap');
+  const fades = () => {
+    vwrap.classList.toggle('fl', views.scrollLeft > 2);
+    vwrap.classList.toggle('fr', views.scrollLeft + views.clientWidth < views.scrollWidth - 2);
+  };
+  views.addEventListener('scroll', fades, { passive: true });
+  views.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { views.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  window.addEventListener('resize', fades);
+  requestAnimationFrame(fades);
 
   // Time of day
   const tod = root.querySelector('.tod input'), todl = root.querySelector('.todlbl');
   const fmt = (f) => { const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
   todl.textContent = fmt(app.timeOfDay);
   tod.oninput = () => { app.setTimeOfDay(parseFloat(tod.value)); todl.textContent = fmt(app.timeOfDay); };
+  root.querySelector('.todbtn').onclick = () => root.querySelector('.tod').classList.toggle('show');   // small screens: slider drops down
 
   // Walk toggle
   const walkBtn = root.querySelector('.walkbtn');
   walkBtn.onclick = () => { resumeAudio(); app.toggleWalk(); };
-  const syncWalk = () => { walkBtn.textContent = app.mode === 'walk' ? '🛰 Orbit' : '🚶 Walk'; };
+  const syncWalk = () => { walkBtn.innerHTML = app.mode === 'walk' ? '🛰<span class="lbl"> Orbit</span>' : '🚶<span class="lbl"> Walk</span>'; };
+  syncWalk();
 
   // Sound
   const snd = root.querySelector('.snd');
