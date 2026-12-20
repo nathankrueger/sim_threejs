@@ -12,10 +12,13 @@ import { buildInterior } from './interior.js';
 import { buildLighting } from './lighting.js';
 import { buildControls } from './controls.js';
 import { D } from './dims.js';
+import { mergeStatic } from './merge.js';
+import { setBrightEnv } from './mats.js';
 import { VIEWS } from '../layout.js';
 
 export function buildTruck(app) {
   app.renderer.localClippingEnabled = true; // power-window glass is clipped at the beltline
+  setBrightEnv(app.renderer);               // neutral sky/snow reflections for chrome + polished wheels
   // Seat views: pitch ~14° down so the cluster shows through the wheel and the hood is in view.
   // (Runtime override of layout VIEWS — the coordinator owns layout.js.)
   const e = D.eye;
@@ -46,6 +49,16 @@ export function buildTruck(app) {
   for (const s of [1, -1]) {
     app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 1.0 : -1.14], [D.boardX[1], 0.46, s > 0 ? 1.14 : -1.0]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
   }
+
+  // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)
+  const dynamic = [front.hoodPivot, bed.fuelDoor, interior.consoleLid, interior.glovebox, interior.gasPedal, interior.wheelPivot, engineBay?.fan, ...(interior.visors || [])];
+  for (const d of Object.values(cab.doors)) dynamic.push(d.hinge, d.glass);
+  for (const m of Object.values(cab.mirrors)) dynamic.push(m.fold, m.tele);
+  for (const b of Object.values(chassis.boards)) dynamic.push(b.board, ...b.links.map((l) => l.link));
+  dynamic.push(...(cab.rearPanes || []));
+  const mergeStats = mergeStatic(g, dynamic);
+  console.info(`[truck] meshes ${mergeStats.before} → ${mergeStats.after} (merged ${mergeStats.absorbed} into ${mergeStats.mergedMeshes})`);
+  g.userData.mergeStats = mergeStats;
 
   // Name every part group and any unnamed mesh (diagnostics: z-fight / seam reports)
   let n = 0;

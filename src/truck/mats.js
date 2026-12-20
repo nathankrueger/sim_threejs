@@ -6,17 +6,64 @@ import { decalTexture } from '../core/textures.js';
 const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
 
+// Neutral bright outdoor environment (sky / snow horizon / grey ground) used only by the
+// truck's chrome and reflectors, so brightwork reads clean silver like photos 9575/6810
+// instead of picking up the warm forest HDRI. Set once from buildTruck (needs the renderer).
+let brightEnv = null;
+export function setBrightEnv(renderer) {
+  if (brightEnv || !renderer) return brightEnv;
+  const scene = new THREE.Scene();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y; float az = atan(vP.z, vP.x);
+      vec3 zen = vec3(0.26,0.33,0.45), sky = vec3(0.58,0.64,0.73), snow = vec3(0.92,0.93,0.95), tree = vec3(0.045,0.05,0.05), gnd = vec3(0.10,0.10,0.11);
+      vec3 c = y > 0.0 ? mix(sky, zen, pow(y, 0.55)) : mix(gnd * 1.6, gnd, smoothstep(0.0, 0.3, -y));
+      // dark treeline / buildings across the horizon (what vertical chrome faces mostly see), broken up around the compass
+      float tl = 0.07 + 0.12 * (0.5 + 0.5 * sin(az * 7.0) * sin(az * 3.0 + 1.3));
+      c = mix(c, tree, step(-0.035, y) * (1.0 - smoothstep(tl - 0.02, tl, y)));
+      c += snow * smoothstep(0.012, 0.0, abs(y + 0.05)) * 0.9;          // narrow bright snow / concrete line below it
+      gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  scene.add(sky);
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 5.6) }));
+  sun.position.set(5, 6, 4); scene.add(sun);
+  const pm = new THREE.PMREMGenerator(renderer);
+  brightEnv = pm.fromScene(scene, 0.02).texture;
+  pm.dispose();
+  for (const k of ['chrome', 'chromeDS', 'reflector', 'alu']) { const m = cache.get(k); if (m) { m.envMap = brightEnv; m.needsUpdate = true; } }
+  return brightEnv;
+}
+
+/** Fine metallic flake in the base coat (world-space hash, fades with distance); clearcoat stays mirror-smooth. */
+function addFlake(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlakeP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlakeP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFlakeP;
+vec3 flakeHash(vec3 c){ return fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453) - 0.5; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 fp = vFlakeP * 1400.0; vec3 fh = flakeHash(floor(fp));
+  float fw = length(fwidth(fp)); float fa = 0.35 * clamp(1.6 - fw, 0.0, 1.0);
+  normal = normalize(normal + fh * fa); }`);
+  };
+  m.customProgramCacheKey = () => 'truckPaintFlake';
+  return m;
+}
+
+
 export const TM = {
   // very dark navy metallic w/ deep clearcoat (Antimatter Blue look)
   // DoubleSide: body shells are single surfaces; closed panels must also block from inside/edge-on
-  paint: () => once('paint', () => new THREE.MeshPhysicalMaterial({ color: 0x0c1834, metalness: 0.5, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0, side: THREE.DoubleSide })),   // very dark navy metallic (Antimatter Blue-like)
+  paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x0d1a3a, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0, side: THREE.DoubleSide }))),   // very dark navy metallic (Antimatter Blue-like)
   // bed side panels sit behind the flare skin where they cross at a grazing angle
-  paintBack: () => once('paintBack', () => { const m = TM.paint().clone(); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
-  chromeDS: () => once('chromeDS', () => { const m = mat('chrome').clone(); m.side = THREE.DoubleSide; return m; }),
+  paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
+  chromeDS: () => once('chromeDS', () => { const m = TM.chrome().clone(); m.side = THREE.DoubleSide; return m; }),
   texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82, side: THREE.DoubleSide })),
   trim: () => mat('truckBlackTrim'),
   gloss: () => mat('truckBlackGloss'),
-  chrome: () => mat('chrome'),
+  chrome: () => once('chrome', () => new THREE.MeshStandardMaterial({ color: 0xf4f6f9, metalness: 1, roughness: 0.045, envMap: brightEnv, envMapIntensity: 1.0 })),   // truck brightwork: neutral silver
   rubber: () => mat('rubberBlack'),
   // textured black plastic (bumper lower, cladding)
   texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82 })),
@@ -33,9 +80,9 @@ export const TM = {
   glassPrivacy: () => once('glassPrivacy', () => new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide })),   // factory privacy glass (rear doors, back glass)
   glassSide: () => once('glassSide', () => new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, metalness: 0.08, transparent: true, opacity: 0.6, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide })),
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
-  reflector: () => once('reflector', () => new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.12 })),
+  reflector: () => once('reflector', () => new THREE.MeshStandardMaterial({ color: 0xe4e7ea, metalness: 1, roughness: 0.1, envMap: brightEnv })),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
-  aluPolished: () => mat('polishedAluminum'),
+  aluPolished: () => once('alu', () => new THREE.MeshStandardMaterial({ color: 0xe9ebee, metalness: 1, roughness: 0.11, envMap: brightEnv, envMapIntensity: 1.1 })),   // polished dually wheels
   tire: () => mat('tireRubber'),
   sidewall: () => once('sidewall', () => {
     const t = michelinSidewall();
@@ -119,9 +166,31 @@ export function fordOvalMat() {
     grd.addColorStop(0, '#2a62c9'); grd.addColorStop(0.5, '#123a8c'); grd.addColorStop(1, '#0b2a6a');
     g.fillStyle = '#d9dde2'; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = grd; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 14, h / 2 - 12, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff'; g.font = 'italic bold 118px "Brush Script MT", "Segoe Script", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('Ford', w / 2, h / 2 + 6);
+    drawFordScript(g, w, h);
   }, { metal: 0.3, rough: 0.2 });
+}
+
+/** "Ford" script drawn as strokes (no font dependency — identical on every platform). */
+export function drawFordScript(g, w, h, color = '#ffffff') {
+  g.save();
+  g.translate(w / 2 - 256, h / 2 - 100);
+  g.transform(1, 0, -0.18, 1, 18, 0);                    // script slant
+  g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round'; g.lineJoin = 'round';
+  const S = (lw, f) => { g.lineWidth = lw; g.beginPath(); f(); g.stroke(); };
+  // F: looped swash top bar, stem with a tail, short crossbar
+  S(15, () => { g.moveTo(178, 92); g.bezierCurveTo(140, 92, 132, 60, 168, 54); g.bezierCurveTo(200, 48, 240, 60, 268, 50); g.bezierCurveTo(280, 46, 288, 50, 282, 58); });
+  S(17, () => { g.moveTo(226, 58); g.bezierCurveTo(222, 92, 214, 128, 196, 146); g.bezierCurveTo(184, 158, 164, 156, 160, 146); });
+  S(13, () => { g.moveTo(206, 104); g.bezierCurveTo(218, 100, 232, 99, 246, 100); });
+  // o
+  S(14, () => { g.ellipse(268, 124, 17, 21, 0.25, 0, Math.PI * 2); });
+  // r: entry, stem, shoulder
+  S(13, () => { g.moveTo(286, 118); g.bezierCurveTo(296, 108, 304, 106, 304, 116); g.lineTo(298, 146); });
+  S(12, () => { g.moveTo(301, 124); g.bezierCurveTo(310, 106, 326, 102, 334, 112); });
+  // d: bowl + tall ascender curling forward at the top, exit stroke
+  S(14, () => { g.ellipse(352, 126, 17, 20, 0.25, 0, Math.PI * 2); });
+  S(15, () => { g.moveTo(372, 146); g.bezierCurveTo(374, 120, 380, 86, 392, 62); g.bezierCurveTo(398, 50, 384, 44, 376, 56); });
+  S(12, () => { g.moveTo(370, 146); g.bezierCurveTo(378, 152, 390, 150, 398, 140); });
+  g.restore();
 }
 
 export function powerstrokeBadgeMat() {
