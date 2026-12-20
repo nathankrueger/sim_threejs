@@ -51,7 +51,15 @@ Everything is procedural: geometry is built in code, textures are generated on c
   - Exposure adapts when the camera is indoors.
   - `?nolz` disables zones and probes; `?noprobe` keeps zones but skips the probes.
   - Status: `__app.probes.status()`.
-- **Walk safety:** a walkable floor at `CAMPER.floorY` under the whole interior. Indoors, the walker never steps off a ledge > 0.45 m.
+- **Walk aids (`app._ensureSafetyFloors`):**
+  - a walkable floor at `CAMPER.floorY` under the whole interior, so indoors you can never drop below the camper floor;
+  - invisible rails along the folding rear stairs while they're deployed;
+  - the cabover platform and mattress are `climb` colliders: walk into the bed edge to climb up (rise up to 1.1 m), walk off the edge to climb down;
+  - eye height follows the headroom (kneeling on the mattress), and movement slows to a crawl there;
+  - the camper side walls and nose are solid.
+  - `addCollider(box, {walkable, solid, climb, enabled, object, name})` returns the collider.
+- **Performance:** shadows re-render only when something moves (`tickActuators` returns the moving count); GTAO reuses the main depth buffer; hover picking is throttled; lights that are off skip the BRDF; `detailcull.js` skips sub-pixel meshes; resolution adapts to frame time (`app._governRes`). Touch devices default to `?q=mobile`.
+- **Sanitize pass:** right after the RenderPass, NaN → 0 and Inf → 30000, so one bad pixel can't black out the screen through bloom.
 - **Photo environment (`photoenv.js`):** HDRI sky and ground plus PBR ground discs (y 0.003 / 0.006). Anything resting on the ground must sit above y 0.006.
 
 ## Device bus — cross-module wiring (`app.devices[id]`)

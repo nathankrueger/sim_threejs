@@ -15,7 +15,7 @@ import { Picker, activate, changed, flash, getInteractable } from './interact.js
 import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
 import { buildScenery } from './scenery.js';
-import { CAMPER, TRUCK, VIEWS } from '../layout.js';
+import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
 
 const _v = new THREE.Vector3();
 
@@ -259,7 +259,7 @@ export class App {
       this.walk.yaw = Math.atan2(-d.x, -d.z);
       this.walk.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
       this.walk.vy = 0;
-      if (mode === 'walk') this.walk.feet = this.camera.position.y - this.walk.eye;
+      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; }
     }
     this._onMode?.(mode);
   }
@@ -343,19 +343,47 @@ export class App {
   }
 
   /** Register a collider box (world space unless `local` object given). */
-  addCollider(box3, { walkable = true, solid = true, enabled = null, object = null, name = '' } = {}) {
-    this.colliders.push({ box: box3, walkable, solid, enabled, object, name, world: new THREE.Box3() });
+  addCollider(box3, { walkable = true, solid = true, enabled = null, object = null, name = '', climb = false } = {}) {
+    const c = { box: box3, walkable, solid, enabled, object, name, climb, world: new THREE.Box3() };
+    this.colliders.push(c);
+    return c;
   }
 
-  /** Floors under the whole camper interior and truck cab, under the builders' own
-   *  walkable boxes: a gap in those (e.g. the dinette footwell) must never drop the
-   *  walker through the camper floor into the truck bed. Rig-local, so they follow the rig. */
+  /** Walk aids, added once (rig-local, so they follow the rig):
+   *  - a floor under the whole camper interior, under the builders' own walkable boxes: a gap in
+   *    those (e.g. the dinette footwell) must never drop the walker into the truck bed;
+   *  - invisible side rails along the folding rear stairs (treads are only ~0.5 m wide: drifting
+   *    sideways with a touch joystick stepped you off them onto the ground);
+   *  - the cabover: platform + mattress you can climb onto ('climb' surfaces), the side walls and
+   *    the nose so you can't crawl out through them. */
   _ensureSafetyFloors() {
     if (this._safetyFloors) return;
     this._safetyFloors = true;
-    const I = CAMPER.interior;
-    this.addCollider(new THREE.Box3(new THREE.Vector3(I.xRear, CAMPER.floorY - 0.06, I.zLeft), new THREE.Vector3(I.xFront, CAMPER.floorY, I.zRight)),
-      { walkable: true, solid: false, object: this.root, name: 'camperFloorSafety' });
+    const I = CAMPER.interior, C = CAMPER, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const add = (min, max, opts) => this.addCollider(new THREE.Box3(V(...min), V(...max)), { object: this.root, ...opts });
+    add([I.xRear, C.floorY - 0.06, I.zLeft], [I.xFront, C.floorY, I.zRight], { walkable: true, solid: false, name: 'camperFloorSafety' });
+    // cabover: bed platform across the full width, mattress on top (ZONES.mattress), both climbable
+    const M = ZONES.mattress, mTop = C.bedPlatformY + M.thickness, noseIn = C.noseProfile.tip.x - 0.12;
+    add([M.x[0], C.caboverUndersideY, I.zLeft], [noseIn, C.bedPlatformY, I.zRight], { walkable: true, solid: true, climb: true, name: 'caboverPlatform' });
+    add([M.x[0], C.bedPlatformY, M.z[0]], [Math.min(M.x[1], noseIn), mTop, M.z[1]], { walkable: true, solid: true, climb: true, name: 'caboverMattress' });
+    // camper side walls (full length) and the cabover nose, so nobody walks/crawls out through them
+    for (const z of [I.zLeft - 0.05, I.zRight]) add([I.xRear, C.floorY, z], [noseIn + 0.1, C.roofY, z + 0.05], { walkable: false, solid: true, name: 'camperSideWall' });
+    add([noseIn, C.caboverUndersideY, I.zLeft], [noseIn + 0.1, C.roofY, I.zRight], { walkable: false, solid: true, name: 'camperNose' });
+    // rails along the folding stairs, derived from the stair tread colliders
+    const dz = OPENINGS.entryDoor.z, inDoor = (b) => { const zc = (b.min.z + b.max.z) / 2; return zc > dz[0] && zc < dz[1]; };
+    const treads = this.colliders.filter((c) => { if (c.name !== 'step' || !c.enabled) return false; const b = this._colliderBox(c); return b.max.y < 1.2 && b.max.z - b.min.z < 0.8 && inDoor(b); });
+    const deck = this.colliders.find((c) => c.name === 'step' && !c.enabled && (this._colliderBox(c).max.z - this._colliderBox(c).min.z) > 1.5);
+    if (treads.length) {
+      const u = new THREE.Box3(); for (const c of treads) u.union(this._colliderBox(c));
+      const x1 = deck ? this._colliderBox(deck).min.x + 0.02 : u.max.x - 0.6, on = () => treads.some((t) => t.enabled());
+      for (const z of [u.min.z - 0.04, u.max.z]) this.addCollider(new THREE.Box3(V(u.min.x - 0.05, 0, z), V(x1, 2.2, z + 0.04)), { walkable: false, solid: true, enabled: on, name: 'stairRail' });
+    }
+  }
+
+  /** ceiling height above (x) inside the camper: flat, sloping down toward the cabover nose */
+  _ceilingAt(x) {
+    const C = CAMPER, N = C.noseProfile, x0 = N.roofMeet.x, x1 = N.upperFront.x - 0.05, y1 = N.upperFront.y - 0.076;
+    return x <= x0 ? C.ceilingY : C.ceilingY + (y1 - C.ceilingY) * Math.min(1, (x - x0) / (x1 - x0));
   }
 
   _colliderBox(c) {
@@ -384,15 +412,19 @@ export class App {
     }
     move.multiplyScalar((w.joy?.run ? 6.0 : run) * dt);
 
+    this._ensureSafetyFloors();
     const feet = w.feet ?? cam.position.y - w.eye;
+    const eyeNow = w.eyeNow ?? w.eye;
+    if (eyeNow < 1.2) move.multiplyScalar(0.45);            // crawling on the cabover mattress
     const pos = new THREE.Vector3(cam.position.x + move.x, feet, cam.position.z + move.z);
-    const stepUp = 0.36;
+    const stepUp = 0.36, climbUp = 1.1;                       // climb: e.g. floor/bed step -> cabover mattress
+    const rise = (c) => (c.climb ? climbUp : stepUp);
     // horizontal collision: push out of solid boxes overlapping our body
     for (let iter = 0; iter < 2; iter++) {
       for (const c of this.colliders) {
         if (!c.solid || (c.enabled && !c.enabled())) continue;
         const b = this._colliderBox(c);
-        if (b.max.y <= pos.y + stepUp || b.min.y >= pos.y + w.eye + 0.1) continue;
+        if (b.max.y <= pos.y + rise(c) || b.min.y >= pos.y + eyeNow + 0.1) continue;
         const cx = THREE.MathUtils.clamp(pos.x, b.min.x, b.max.x), cz = THREE.MathUtils.clamp(pos.z, b.min.z, b.max.z);
         const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
         if (d2 < w.radius * w.radius) {
@@ -405,30 +437,35 @@ export class App {
         }
       }
     }
-    // ground: highest walkable top under us within step height
-    this._ensureSafetyFloors();
+    // ground: highest walkable top under us within step (or climb) height
     const groundAt = (x, z) => {
       let g = 0;
       for (const c of this.colliders) {
         if (!c.walkable || (c.enabled && !c.enabled())) continue;
         const b = this._colliderBox(c);
         if (x < b.min.x - 0.02 || x > b.max.x + 0.02 || z < b.min.z - 0.02 || z > b.max.z + 0.02) continue;
-        if (b.max.y <= pos.y + stepUp && b.max.y > g) g = b.max.y;
+        if (b.max.y <= pos.y + rise(c) && b.max.y > g) g = b.max.y;
       }
       return g;
     };
     let ground = groundAt(pos.x, pos.z);
-    // indoors, never walk off a ledge (a missing floor collider must not drop you into the truck bed)
-    if (feet - ground > 0.45 && this._listenerZone() !== 'outside') {
+    // indoors, never drop below the camper floor (into the truck bed); climbing down off the
+    // cabover onto the floor is fine
+    if (feet - ground > 0.45 && ground < CAMPER.floorY - 0.05 && this._listenerZone() !== 'outside') {
       const px = cam.position.x, pz = cam.position.z, g0 = groundAt(px, pz);
-      if (feet - g0 <= 0.45) { pos.x = px; pos.z = pz; ground = g0; }
+      if (feet - g0 <= 0.45 || g0 >= CAMPER.floorY - 0.05) { pos.x = px; pos.z = pz; ground = g0; }
     }
     // gravity / step smoothing
     if (pos.y > ground + 0.01) { w.vy -= 9.8 * dt; pos.y = Math.max(ground, pos.y + w.vy * dt); }
-    else { w.vy = 0; pos.y += (ground - pos.y) * Math.min(1, dt * 14); }
+    else { w.vy = 0; pos.y += (ground - pos.y) * Math.min(1, dt * (ground - pos.y > 0.4 ? 6 : 14)); }
     if (k.Space && Math.abs(pos.y - ground) < 0.02) w.vy = 3.2;
     w.feet = pos.y;
-    cam.position.set(pos.x, pos.y + w.eye, pos.z);
+    // eye height follows the headroom (kneel/sit under the cabover ceiling)
+    const I = CAMPER.interior;
+    const inside = pos.x > I.xRear && pos.x < CAMPER.noseTipX && Math.abs(pos.z) < I.zRight && pos.y > CAMPER.floorY - 0.1;
+    const eyeTarget = inside ? THREE.MathUtils.clamp(this._ceilingAt(pos.x) - pos.y - 0.12, 0.45, w.eye) : w.eye;
+    w.eyeNow = eyeNow + (eyeTarget - eyeNow) * Math.min(1, dt * 6);
+    cam.position.set(pos.x, pos.y + w.eyeNow, pos.z);
   }
 
   // ======================================================================
