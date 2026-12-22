@@ -59,7 +59,7 @@ export function greystokesOak() {
   // dense grain at the edges and nested arches ("cathedrals") up the middle. Each ring starts with a band of
   // open pores: thousands of short dark dashes along the grain. Grain runs along u; tiles both ways.
   const S = 1024, n = makeNoise(11), n2 = makeNoise(12), n3 = makeNoise(13), R = rng(5);
-  const light = hexToRgb('#978b7a'), mid = hexToRgb('#817564'), dark = hexToRgb('#5d5247');
+  const light = hexToRgb('#948b80'), mid = hexToRgb('#7c7368'), dark = hexToRgb('#59524c');   // less chroma than the photo reads: the tone curve adds it back
   const early = new Float32Array(S * S), pores = new Float32Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S, dv = v - 0.5 + 0.05 * Math.sin(2 * Math.PI * u + 1), mid2 = Math.exp(-((dv / 0.2) ** 2));
@@ -113,7 +113,7 @@ export function wallpaper() {
   stroke(true, dark, 105, 1.1, 2.0, 60, 620, 0.35, 0.95); stroke(false, dark, 105, 1.0, 1.9, 50, 520, 0.35, 0.9);
   stroke(true, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4); stroke(false, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4);
   stroke(true, light, 220, 1, 2.4, 60, 400, 0.2, 0.7); stroke(false, light, 220, 1, 2.4, 60, 400, 0.2, 0.7);
-  const base = hexToRgb('#d6d2c8'), thread = hexToRgb('#57504a');
+  const base = hexToRgb('#d4d2cc'), thread = hexToRgb('#57504a');
   return generateSet('wallpaper', S, S, (u, v, x, y) => {
     const i = y * S + x, over = ((x >> 1) + (y >> 1)) & 1, weave = over ? 1 : 0.86, d = dark[i], l = light[i];
     const t = (0.95 + 0.05 * fbm(n, u, v, { freqX: 5, freqY: 5, octaves: 3 })) * (weave + (1 - weave) * 0.35) + l * 0.05;

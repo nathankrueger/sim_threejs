@@ -48,7 +48,8 @@ Everything is procedural: geometry is built in code, textures are generated on c
 - **Light zones + interior probes (`lightzones.js`):** zone 0 is outside, 1 the camper interior, 2 the truck cab.
   - Point and spot lights only light fragments in their own zone. This substitutes for point-light shadows.
   - Indoors, IBL (specular and diffuse) comes from a per-zone cube probe with box-projected parallax instead of the outdoor HDR. Probes re-capture one face per frame when lights or time of day change, and every ~4 s for the zone the camera is in.
-  - Exposure adapts when the camera is indoors.
+  - Exposure (`lightzones.js` + `viewmeter.js`): the room's typical baked light sets the base; every few frames a 24×16 copy of the HDR picture is read back asynchronously and corrects it, centre-weighted. Outdoors the exposure stays fixed unless the picture is much darker than the surroundings (a doorway filling the view), so nothing jumps at the threshold. `?nometer` disables the picture meter.
+  - Where a side room is lit much brighter than the cabin the probe saw (bath lamp on), reflections blend to the room's own baked light.
   - `?nolz` disables zones and probes; `?noprobe` keeps zones but skips the probes.
   - Status: `__app.probes.status()`.
 - **Walk aids (`app._ensureSafetyFloors`):**
@@ -61,6 +62,15 @@ Everything is procedural: geometry is built in code, textures are generated on c
 - **Performance:** shadows re-render only when something moves (`tickActuators` returns the moving count); GTAO reuses the main depth buffer; hover picking is throttled; lights that are off skip the BRDF; `detailcull.js` skips sub-pixel meshes; resolution adapts to frame time (`app._governRes`). Touch devices default to `?q=mobile`.
 - **Sanitize pass:** right after the RenderPass, NaN → 0 and Inf → 30000, so one bad pixel can't black out the screen through bloom.
 - **Photo environment (`photoenv.js`):** HDRI sky and ground plus PBR ground discs (y 0.003 / 0.006). Anything resting on the ground must sit above y 0.006.
+
+## Baked light (`core/gi.js`, `scripts/gi/`)
+- `npm run bake` path-traces the static rig (C tracer, all cores) into three irradiance volumes: outside, camper, cab. Each light source is its own basis ("day", "sky", every lamp's bounced light), stored as L1 spherical harmonics and summed at runtime with the current lamp levels.
+- Lamps' direct light, the sun and shadows are still real-time; the bake holds only indirect light and sky.
+- Rebake after moving walls, windows, or anything large. Stale light shows up as blown-out or dark patches. The bake opens `bath.door`.
+- `public/gi/` is not in git.
+
+## Walking (`core/walker.js`)
+- Pure physics, no three.js: `stepWalker(state, mx, mz, world, dt, jump)`, sub-stepped to 5 cm. Floors are solid from below, pushes that do not end free are refused, and feet never go below `world.floorAt` in the cabin.
 
 ## Device bus — cross-module wiring (`app.devices[id]`)
 Publish these from the owning module; call them with optional chaining (`app.devices['fan.main']?.toggle()`).
@@ -101,6 +111,15 @@ Publish these from the owning module; call them with optional chaining (`app.dev
 - **Output:** saved PNGs plus any console errors.
 
 Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
+
+### Tests (`npm test`, headless Chrome on the real GPU)
+| Test | Guards against |
+|---|---|
+| `walker`, `walk-rig` | falling through floors, getting stuck, walking through walls (unit tests + fuzzed walks on the real rig) |
+| `picking` | visible controls that cannot be clicked, open or closed |
+| `black-frames` | black flashes while moving, resizing or changing quality |
+| `exposure` | a dark step when walking in through the door |
+| `intrusions` | outside parts poking into the cabin and the reverse |
 
 ## Performance rules
 - Merge static geometry that shares a material (`mergeGeometries`).

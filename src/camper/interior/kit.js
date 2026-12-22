@@ -61,7 +61,7 @@ export function lmat(name) {
     case 'birch': m = new THREE.MeshStandardMaterial({ color: 0xd9c3a0, roughness: 0.7 }); break;
     case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xcfb48a, roughness: 0.75 }); break;
     case 'cabInterior': m = new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 }); break;
-    case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x2b2826, metalness: 0.75, roughness: 0.38 }); break;
+    case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.55 }); break;
     case 'blackMatte': m = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.85 }); break;
     case 'whitePlastic': m = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.4 }); break;
@@ -193,18 +193,24 @@ export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = nu
 
 /** Arched bar pull (oil-rubbed bronze), length along local x, protruding +z. */
 const pullCache = new Map();
-export function pullGeo(len = 0.128) {
+export function pullGeo(len) {
+  // flanged rectangular feet, square legs sweeping into a flattened, gently arched bar (3096, 3079, 2796)
   if (pullCache.has(len)) return pullCache.get(len);
-  const h = 0.028, r = 0.0045;
-  const pts = [
-    new THREE.Vector3(-len / 2 - 0.004, 0, 0), new THREE.Vector3(-len / 2, 0, h * 0.75), new THREE.Vector3(-len / 2 + 0.012, 0, h),
-    new THREE.Vector3(len / 2 - 0.012, 0, h), new THREE.Vector3(len / 2, 0, h * 0.75), new THREE.Vector3(len / 2 + 0.004, 0, 0),
-  ];
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
-  const g = new THREE.TubeGeometry(curve, 28, r, 8, false);
-  // end bosses
-  const boss = new THREE.CylinderGeometry(0.007, 0.0075, 0.006, 12); boss.rotateX(Math.PI / 2);
-  const merged = mergeAt([[g], [boss, [-len / 2 - 0.004, 0, 0.003]], [boss, [len / 2 + 0.004, 0, 0.003]]]);
+  const h = len / 2, H = 0.0250, R = 0.0135, pts = [];
+  pts.push([-h, 0.0015], [-h, 0.0070]); for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; pts.push([-h + R * 1.25 * (1 - Math.cos(a)), H - R + R * Math.sin(a) * 0.86]); }
+  for (const t of [0.42, 0.68, 0.88]) pts.push([-h * (1 - t), H + 0.0026 * Math.sin(t * Math.PI / 2)]); pts.push([0, H + 0.0027]);
+  const all = [...pts, ...pts.slice(0, -1).reverse().map(([x, z]) => [-x, z])], path = new THREE.CatmullRomCurve3(all.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const NS = 64, NR = 20, pos = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3(), sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+  for (let i = 0; i <= NS; i++) {
+    const u = i / NS; path.getPointAt(u, P); path.getTangentAt(u, T);
+    const d = Math.min(u, 1 - u) * path.getLength(), k = THREE.MathUtils.smoothstep(d, 0.002, 0.034), wide = THREE.MathUtils.lerp(0.0088, 0.0052, k), thick = THREE.MathUtils.lerp(0.0056, 0.0036, k);   // half sizes: broad foot, slim bar
+    for (let r = 0; r <= NR; r++) { const a = r / NR * Math.PI * 2, q = sq(Math.cos(a), 0.55) * thick; pos.push(P.x - T.z * q, sq(Math.sin(a), 0.55) * wide, P.z + T.x * q); }
+  }
+  for (let i = 0; i < NS; i++) for (let r = 0; r < NR; r++) { const a = i * (NR + 1) + r, b = a + NR + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const bar = new THREE.BufferGeometry(); bar.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bar.setIndex(idx); bar.computeVertexNormals();
+  { const N = bar.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i <= NS; i++) { const a = i * (NR + 1), b = a + NR; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }
+  bar.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  const merged = mergeAt([[bar, [0, 0, 0]], ...[-1, 1].map((s2) => [boxGeo(0.0135, 0.0205, 0.0024, { r: 0.0008 }), [s2 * h, 0, 0.0012]])]);
   pullCache.set(len, merged);
   return merged;
 }

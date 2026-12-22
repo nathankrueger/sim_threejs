@@ -111,6 +111,7 @@ export async function installGI(app) {
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {
       const k = JSON.stringify(wts[i]); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
+      { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
       v.meter = v.typ.reduce((m, t2, b) => m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * (b < 2 ? 1 : 45), 0);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });
   };
@@ -124,7 +125,8 @@ export async function installGI(app) {
     return 0.2126 * v.acc[i] + 0.7152 * v.acc[i + 4] + 0.0722 * v.acc[i + 8];
   };
   const level = (zone) => vols.find((q) => q.zone === zone)?.meter ?? 0;   // what a camera would meter in that room
-  app.gi = { vols, tex, update, irradianceAt, level };
+  const tint = (zone) => vols.find((q) => q.zone === zone)?.tint ?? [1, 1, 1];
+  app.gi = { vols, tex, update, irradianceAt, level, tint };
   console.info(`[gi] ${vols.map((v) => `${v.name} ${v.dims.join('x')} (${v.bases.length} bases)`).join(', ')}`);
   return app.gi;
 }

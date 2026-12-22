@@ -60,7 +60,7 @@ Files are in `_assets/`. Numbers drop the `IMG_` prefix.
 | **3104, 3105, 3106** | front bench (aisle face) | **furnace louvered grille** + round vent; **Progressive-style breaker/converter panel** behind a hinged black cover (30A main, converter, kitchen/microwave, fridge, water heater, A/C circuits) |
 | **3115–3117** | inside front bench (seat lifted) | 6 gal water heater tank (HOT/COLD), bypass valves, PEX manifold, furnace flex duct, wiring, tank sender box |
 | **3109–3114** | dinette EXIT window | Dometic S4: **gas-strut stays**, **3 red latch levers** (2 corners + center), cassette rail with grey clip handles, screen pulled down (3113) |
-| 3078 | Heki from inside | **half blind / half screen**, crank handle |
+| 3078 | Heki from inside | **half blind / half screen**, white bow handle above the blinds on the lid (lever version, no crank), perforated vents, wide end rails |
 | **3079–3090**, 3085 | cabover | side windows with black curved valances; **gooseneck reading lights**; ceiling dome lights; **nightstand boxes with lift-up lids** (one with a speaker); closet cabinet beside the bed (3081); S4 shade pulled up (3082) |
 | **3084, 3086, 3087, 3089, 3090** | TV arm | large black wall plate on the kitchen-end bulkhead; 2 arm segments + tilt head; stowed vs swung over the bed |
 | **3119–3121** | privacy drape | **cream accordion-pleated** curtain sliding across the wood-framed bed opening; brass latch knob |

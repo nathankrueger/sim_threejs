@@ -138,7 +138,7 @@ function patchChunks() {
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
 					vec3 lzG = giIrradiance( lzFragWorld, reflectVec, 1 ) * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
 					float lzQ = dot( lzG, vec3( 0.333 ) ) / max( lzA, 1e-4 );
-					lzR = mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 1.6, 4.5, lzQ ) );
+					lzR = mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 7.0, 16.0, lzQ ) );
 				}
 				return lzR; }
 			float lzOcc = 1.0;
@@ -169,7 +169,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz9|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz10|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -354,6 +354,11 @@ function installProbes(app) {
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
+    if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
+      const z = app.zoneOf(app.camera.position), [tr, , tb] = z === 1 ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : 0;
+      const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
+      w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e;
+    }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
     r.toneMappingExposure = written;

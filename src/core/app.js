@@ -194,15 +194,18 @@ export class App {
     // Sanitize: one NaN pixel (degenerate normal) or an Inf (a sun glint overflowing half-float)
     // gets smeared over the whole screen by the bloom blur and the screen goes black. Bit-level
     // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
+    // `whiteBalance`: per-channel gain, set by lightzones.js indoors (what a phone camera does under warm bounced light).
+    this.whiteBalance = new THREE.Vector3(1, 1, 1);
     comp.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null } },
+      uniforms: { tDiffuse: { value: null }, wb: { value: this.whiteBalance } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 wb; varying vec2 vUv;
         float fixv(float x) { uint b = floatBitsToUint(x);
           if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) != 0u || (b & 0x80000000u) != 0u) ? 0.0 : 3.0e4;
           return clamp(x, 0.0, 3.0e4); }
-        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(fixv(c.r), fixv(c.g), fixv(c.b), 1.0); }`,
+        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(vec3(fixv(c.r), fixv(c.g), fixv(c.b)) * wb, 1.0); }`,
     }));
+    comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
     const P = new URLSearchParams(location.search);
     if (!this.lite && !P.has('noao')) {
       this.gtao = new GTAOPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture });

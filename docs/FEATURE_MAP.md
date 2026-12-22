@@ -95,7 +95,7 @@ Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, d
 | 17 | **Bathroom sink** | wet bath | small corner sink + faucet | lever on/off |
 | 18 | **Medicine cabinet** | wet bath (brochure: std on 10-2) | mirrored door | opens on hinge |
 | 19 | **Dinette → bed** | 2340, 2818, 8408, 1488 | face-to-face benches, black/steel-grey leatherette backs and seats, table on pedestal | animated sequence: back cushions lift off → table drops to bench height → backs lay in the gap → 40×75 bed |
-| 20 | **Skylight over bed** | 8408 (inside, open), 2772, 5614, 6251 (outside) | Dometic Midi Heki-style (crank, opens to ~60°) | crank lid open/close; blackout blind and flyscreen slide **left↔right**, clip together for half and half |
+| 20 | **Skylight over bed** | 8408 (inside, open), 2772, 5614, 6251 (outside) | Dometic Midi Heki, lever version (bow handle on the lid, no crank) | push the bow up: 15/30/45°; lid open/close; blackout blind and flyscreen slide **left↔right**, clip together for half and half |
 | 21 | **Exterior compartments** | see list below | | every door opens; each has its real contents |
 | 22 | **Side + rear power awnings** (your addition) | side: 1370, 5546, 2824; rear extended: 8330; rear fabric from inside: 5603 | 10'5" power side awning (passenger), 7' power rear awning; **SIDE / REAR** awning switch panel by the door (5603) | animated extend/retract: roller unrolls, arms unfold, fabric pitch, motor whine; LED strip light |
 | 23 | **Turbodiesel sound** (your addition) | — | 6.7L HO Power Stroke (500 hp / 1200 lb-ft, 10R140) | synthesized: V8 firing pulse train, injector clatter at idle, turbo spool whistle, exhaust drone vs load, exhaust brake |
