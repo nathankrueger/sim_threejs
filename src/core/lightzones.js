@@ -343,14 +343,17 @@ function installProbes(app) {
     if (app.scene.environment && app.scene.environment !== outEnv) { outEnv = app.scene.environment; outLum = measure(outEnv) * app.scene.environmentIntensity; }
     let target = 1;
     if (app.gi) { // auto-exposure from the baked light where the camera stands (lamps: ~as much direct as bounced)
-      const z = app.zoneOf(app.camera.position);
-      if (z) target = THREE.MathUtils.clamp((app.exposureK?.[z] ?? (z === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(z) + 0.012, 0.86), 0.6, 26) / Math.max(0.05, base);
-      // …then corrected by what is actually in the picture: a white ceiling by the skylight closes the iris, a dark
-      // corner opens it a little. Only part of the way, so a dim room still looks dim.
-      const seen = app.viewMeter?.value;
-      if (z && seen != null) { viewK = Math.min(1.5, Math.max(0.08, Math.pow(0.20 / Math.max(1e-4, seen * target * base), 0.85))); target *= viewK; } else viewK = 1;
+      // The room's typical level sets the base; the picture itself corrects it (a white ceiling by the skylight closes
+      // the iris, a dark corner opens it a little, so a dim room still looks dim).
+      const z = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = Math.max(0.05, base);
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow(0.20 / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
+      if (z) target = inside(z) / b0;
+      else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
+        const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
+        target = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
+      }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
-    adapt += (target - adapt) * (1 - Math.exp(-dt / 0.6));
+    adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
     r.toneMappingExposure = written;
