@@ -24,6 +24,9 @@ if (await page.evaluate(() => window.__photoReady) !== true) throw new Error('ph
 const dl = page.waitForEvent('download', { timeout: 90000 });
 const meta = await page.evaluate(async () => {
   const app = window.__app, { giVolumes, giZone } = await import('/src/core/gi.js'), { allLights } = await import('/src/core/lights.js'), { cutList } = await import('/src/camper/exterior/util.js');
+  // the windowless bathroom only gets light through its door: bake with it open
+  const { getInteractable, activate } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js');
+  if (/^closed/i.test(String(getInteractable('bath.door')?.state?.()))) { activate('bath.door'); for (let i = 0; i < 300; i++) tickActuators(0.02); }
   app.scene.updateMatrixWorld(true);
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const cv = document.createElement('canvas'); cv.width = cv.height = 16; const g = cv.getContext('2d', { willReadFrequently: true });

@@ -292,8 +292,8 @@ function buildS4(app, group, id, label, spec) {
   return ctl;
 }
 
-/** Cab-thru: open pass-through in the lower front wall with a black rubber
- *  boot that seals against the truck's rear slider (photos 3105, 3107, 8450). */
+/** Front window of the lower box, facing the cab's back glass: a plain fixed pane in a black rubber frame
+ *  (3105, 3107, 8450). There is NO pass-through and no boot between camper and cab (user, 2026-12-22). */
 function buildCabThru(app, group) {
   const s = OPENINGS.windows.cabThru;
   const w = s.z[1] - s.z[0], h = s.y[1] - s.y[0];
@@ -308,17 +308,10 @@ function buildCabThru(app, group) {
   fi.position.z = -WALL_T - 0.013; root.add(fi);
   const fo = new THREE.Mesh(frameGeometry(w + 0.08, h + 0.08, 0.05, 0.02, { r: 0.08, rIn: 0.05 }), rubber);
   fo.position.z = 0.008; root.add(fo);
-  // bellows boot (3 ribs) reaching toward the truck's rear window
-  for (let i = 0; i < 4; i++) {
-    const rib = new THREE.Mesh(frameGeometry(w + 0.05 - (i % 2) * 0.02, h + 0.05 - (i % 2) * 0.02, 0.025, 0.018, { r: 0.07, rIn: 0.05 }), rubber);
-    rib.position.z = 0.025 + i * 0.016; rib.castShadow = true; root.add(rib);
-  }
+  const pane = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(w + 0.03, h + 0.03, 0.055), 10), new THREE.MeshPhysicalMaterial({ name: 'frontWindowGlass', color: 0x20262a, roughness: 0.03, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide }));
+  pane.position.z = -0.004; pane.renderOrder = 2; pane.name = 'frontWindowPane'; root.add(pane);
   const reveal = new THREE.Mesh(frameGeometry(w + 0.01, h + 0.01, 0.006, WALL_T + 0.02, { r: 0.06, rIn: 0.055 }), rubber);
   reveal.position.z = -WALL_T / 2; root.add(reveal);
-  registerInteractable([fi, fo], {
-    id: 'cabThru', label: 'Cab-thru boot', group: 'Windows',
-    action: () => {}, state: () => 'Open to the truck cab', verb: () => 'Look through',
-  });
   return {};
 }
 

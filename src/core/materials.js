@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 
 const lib = new Map();
+/** fine patterns: extra repeats per authored tile (walls are UV-mapped at 0.9 m per tile; the linen's real repeat is 0.35 m) */
+const DENSITY = { wallpaper: 2.57 };
 
 function setRepeat(set, rx, ry) {
   const out = {};
@@ -95,7 +97,7 @@ const defs = {
   },
   wallpaper: () => {
     const s = T.wallpaper();
-    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.88 });
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.86 });
   },
   ceilingFelt: () => {
     const s = T.ceilingFelt();
@@ -191,8 +193,9 @@ export function matTiled(name, rx, ry) {
   if (lib.has(key)) return lib.get(key);
   const base = mat(name);
   const m = base.clone();
+  const d = DENSITY[name] || 1;
   for (const k of ['map', 'normalMap', 'roughnessMap']) {
-    if (base[k]) { m[k] = base[k].clone(); m[k].repeat.set(rx, ry); m[k].needsUpdate = true; }
+    if (base[k]) { m[k] = base[k].clone(); m[k].repeat.set(rx * d, ry * d); m[k].anisotropy = 8; m[k].needsUpdate = true; }
   }
   m.name = key;
   lib.set(key, m);

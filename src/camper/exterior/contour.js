@@ -15,7 +15,7 @@ export const BODY = {
   tumble: 0.0294,           // upper mold lean-in per metre of height
   draft: 0.012,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
-  rRear: 0.115, rNose: 0.105, rRoof: 0.095, rBottom: 0.05, rFront: 0.06,   // edge radii
+  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rFront: 0.06,   // edge radii
   shelfDrop: 0.034, plateau: 0.05,
   rearProud: 0.018,
 };

@@ -248,7 +248,7 @@ export function mergeStatic(root, { dryRun = false } = {}) {
     b.anchor.add(mm);
     const gone = new Set(b.meshes);
     for (const m of b.meshes) m.removeFromParent();
-    if (b.ent) { b.ent.targets = b.ent.targets.filter((t) => !gone.has(t)); b.ent.targets.push(mm); }
+    if (b.ent) { if (b.ent.targets.some((t) => gone.has(t))) { b.ent.targets = b.ent.targets.filter((t) => !gone.has(t)); b.ent.targets.push(mm); } }
     before += b.meshes.length; after++;
   }
   return { merged: before, into: after };

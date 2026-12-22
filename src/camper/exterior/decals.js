@@ -122,7 +122,7 @@ export function buildDecals(app, group) {
   vw.add(raised([...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [capAt[i][0] + x * 0.095 - 0.76, capAt[i][1] + y * 0.095])).concat(map(PATHS.lite, (x, y) => [0.656 + x * 0.095 - 0.76, 2.28 + y * 0.095])), 0.0055));
   group.add(vw);
   group.add(drape('rear', PATHS.modelText, vinylMat(), { cell: 0.5 }));
-  wallDecal(group, 'rear', 0.762, 0.992, 0.2, 0.045, (g, W, H) => {
+  wallDecal(group, 'rear', 0.762, 0.968, 0.15, 0.028, (g, W, H) => {
     g.fillStyle = '#161616'; g.textAlign = 'center'; g.font = `600 ${H * 0.3}px Arial, Helvetica, sans-serif`; g.fillText('rvcentermontana.com', W / 2, H * 0.34);
     g.font = `600 ${H * 0.42}px Arial, Helvetica, sans-serif`; g.fillText('BELGRADE, MT', W / 2, H * 0.88);
   }, { pxPerM: 2600 });

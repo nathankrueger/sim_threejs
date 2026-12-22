@@ -117,7 +117,7 @@ export async function installPhotoEnvironment(app) {
       app.sun.color.setRGB(1, 0.96, 0.9);
       app.hemi.intensity = 0.0;
       app.moon.intensity = 0;
-      app.renderer.toneMappingExposure = 0.62 * (app.exposureScale ?? 1);
+      app.renderer.toneMappingExposure = 0.74 * (app.exposureScale ?? 1);
       app._shadowDirty = true;
       app._photoLocksEnv = true;
     } else {

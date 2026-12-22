@@ -73,7 +73,9 @@ export function buildMicrowave(ctx) {
     id: 'kitchen.microwaveDoor', label: 'Microwave door', group: 'Kitchen',
     action: () => { if (door.target < 0.5 && st.running) { st.running = false; } door.toggle(); },
     state: () => (door.target > 0.5 ? 'Open' : 'Closed'), verb: () => (door.target > 0.5 ? 'Close' : 'Open'),
+    enabled: () => (!ctx.microwaveLid || (ctx.microwaveLid.act.target > 0.5 && ctx.microwaveLid.act.value > 0.8) ? true : 'Open the microwave cabinet first'),
   });
+  ctx.microwaveDoorOut = () => door.target > 0.5 || door.value > 0.02;
   let acc = 0;
   app.onUpdate((dt) => {
     const power = has120V();

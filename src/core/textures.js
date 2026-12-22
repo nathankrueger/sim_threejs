@@ -55,30 +55,30 @@ export function generateSet(name, w, h, fn, { normalStrength = 2, roughness = tr
 // grain with cathedral figure + ray flecks + pores. Grain runs along U.
 // ---------------------------------------------------------------------------
 export function greystokesOak() {
-  const n = makeNoise(11), n2 = makeNoise(12), n3 = makeNoise(13);
-  const light = hexToRgb('#8f8173'), dark = hexToRgb('#4d4339'), grey = hexToRgb('#7e7a74');
-  const R = rng(5);
-  const pores = new Float32Array(1024 * 1024);
-  for (let k = 0; k < 9000; k++) { // short dark pore streaks along the grain
-    const px = Math.floor(R() * 1024), py = Math.floor(R() * 1024), len = 4 + Math.floor(R() * 22);
-    for (let t = 0; t < len; t++) pores[py * 1024 + ((px + t) & 1023)] = 1;
+  // Flat-sawn oak, grey-brown stain (3085, 3108). A board is a slice through tapered growth rings: straight,
+  // dense grain at the edges and nested arches ("cathedrals") up the middle. Each ring starts with a band of
+  // open pores: thousands of short dark dashes along the grain. Grain runs along u; tiles both ways.
+  const S = 1024, n = makeNoise(11), n2 = makeNoise(12), n3 = makeNoise(13), R = rng(5);
+  const light = hexToRgb('#978b7a'), mid = hexToRgb('#817564'), dark = hexToRgb('#5d5247');
+  const early = new Float32Array(S * S), pores = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S, dv = v - 0.5 + 0.05 * Math.sin(2 * Math.PI * u + 1), mid2 = Math.exp(-((dv / 0.2) ** 2));
+    const wob = fbm(n, u, v, { freqX: 2, freqY: 5, octaves: 4 });
+    const phase = 52 * Math.sqrt(dv * dv + 0.004) + (4.2 * Math.sin(2 * Math.PI * u) + 1.4 * Math.sin(4 * Math.PI * u + 2)) * mid2 + wob * 1.7;
+    const f = phase - Math.floor(phase); early[y * S + x] = f < 0.12 ? f / 0.12 : Math.max(0, 1 - (f - 0.12) / 0.55) ** 1.6;   // sharp start, long fade
   }
-  return generateSet('greystokes', 1024, 1024, (u, v, x, y) => {
-    const warp = fbm(n, u, v, { freqX: 2, freqY: 6, octaves: 4 }) * 0.9;
-    const cathedral = fbm(n2, u, v, { freqX: 1, freqY: 3, octaves: 2 }) * 6;
-    const ring = 0.5 + 0.5 * Math.sin((v * 34 + warp * 3 + cathedral) * Math.PI * 2 * 0.5);
-    const fine = 0.5 + 0.5 * Math.sin((v * 260 + warp * 12) * Math.PI);
-    const flake = Math.max(0, fbm(n3, u, v, { freqX: 64, freqY: 8, octaves: 2 })) * 1.4;
-    let t = 0.35 + ring * 0.45 + fine * 0.12 - flake * 0.25;
-    const p = pores[y * 1024 + x];
-    t -= p * 0.45;
-    t = clamp01(t);
-    const g = 0.42; // grey wash amount
-    const r = mix(mix(dark[0], light[0], t), grey[0], g);
-    const gg = mix(mix(dark[1], light[1], t), grey[1], g);
-    const b = mix(mix(dark[2], light[2], t), grey[2], g);
-    return [r, gg, b, 0.6 + ring * 0.25 - p * 0.5, 0.55 + p * 0.3 - ring * 0.08];
-  }, { normalStrength: 3 });
+  for (let k = 0; k < 60000; k++) {
+    const x0 = (R() * S) | 0, y0 = (R() * S) | 0, e = early[y0 * S + x0]; if (R() > 0.22 + e * e * 0.8) continue;
+    const len = 5 + ((R() ** 2) * 34 | 0), a = 0.35 + 0.65 * R();
+    for (let t = 0; t < len; t++) { const m = y0 * S + ((x0 + t) & (S - 1)); pores[m] = Math.max(pores[m], a * Math.min(1, t / 3, (len - t) / 3)); }
+  }
+  return generateSet('greystokes', S, S, (u, v, x, y) => {
+    const i = y * S + x, e = early[i], p = pores[i];
+    const streak = fbm(n2, u, v, { freqX: 3, freqY: 170, octaves: 2 }), cloud = fbm(n3, u, v, { freqX: 2, freqY: 4, octaves: 3 });
+    const t = clamp01(0.60 - e * 0.24 + streak * 0.26 + cloud * 0.24), k = p * 0.46;
+    const c = (q) => { const w = t < 0.5 ? mix(dark[q], mid[q], t * 2) : mix(mid[q], light[q], t * 2 - 1); return w * (1 - k) + dark[q] * 0.62 * k; };
+    return [c(0), c(1), c(2), 0.72 - p * 0.5 - e * 0.05 + streak * 0.08, 0.54 + p * 0.28 + e * 0.04];
+  }, { normalStrength: 1.3 });
 }
 
 /** Montana Dusk laminate counter: warm grey with black/white/umber speckle. */
@@ -102,16 +102,28 @@ export function montanaDusk() {
 
 /** Grey woven-look vinyl wallpaper (Northern Lite interior walls). */
 export function wallpaper() {
-  const n = makeNoise(31), R = rng(32);
-  const base = hexToRgb('#cbc7c0');
-  const rowJit = Array.from({ length: 512 }, () => R());
-  return generateSet('wallpaper', 512, 512, (u, v, x, y) => {
-    const slub = fbm(n, u, v, { freqX: 3, freqY: 48, octaves: 3 });
-    const weftLine = 0.5 + 0.5 * Math.sin(y * Math.PI * 0.9 + rowJit[y] * 2);
-    const warp = 0.5 + 0.5 * Math.sin(x * Math.PI * 0.55);
-    const t = 0.86 + slub * 0.14 + weftLine * 0.06 - warp * 0.03 - (rowJit[y] > 0.93 ? 0.07 : 0);
-    return [base[0] * t, base[1] * t, base[2] * t, 0.4 + weftLine * 0.3 + slub * 0.2, 0.85];
-  }, { normalStrength: 1.6 });
+  // Woven linen-look vinyl (3066): off-white cloth weave crossed by thin dark slub threads of random length,
+  // both ways. One tile = 0.35 m, so 1 mm ≈ 3 px.
+  const S = 1024, n = makeNoise(31), R = rng(32), dark = new Float32Array(S * S), light = new Float32Array(S * S);
+  const stroke = (horizontal, buf, count, w0, w1, l0, l1, a0, a1) => {
+    for (let k = 0; k < count; k++) {
+      const c0 = R() * S, start = R() * S, len = l0 + (l1 - l0) * R() ** 2, w = w0 + (w1 - w0) * R(), a = a0 + (a1 - a0) * R(); let drift = 0;
+      for (let t = 0; t < len; t++) {
+        drift += (R() - 0.5) * 0.06; const ends = Math.min(1, t / 14, (len - t) / 14), wear = 0.55 + 0.45 * Math.sin(t * 0.11 + k) * Math.sin(t * 0.037 + k * 2.1), c = c0 + drift;
+        for (let q = Math.floor(c - w); q <= c + w; q++) { const f = Math.max(0, 1 - Math.abs(q - c) / w) * ends * a * (0.6 + 0.4 * wear); const m = (Math.floor(start + t) % S + S) % S, o = (q % S + S) % S, idx = horizontal ? o * S + m : m * S + o; buf[idx] = Math.max(buf[idx], f); }
+      }
+    }
+  };
+  stroke(true, dark, 105, 1.1, 2.0, 60, 620, 0.35, 0.95); stroke(false, dark, 105, 1.0, 1.9, 50, 520, 0.35, 0.9);
+  stroke(true, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4); stroke(false, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4);
+  stroke(true, light, 220, 1, 2.4, 60, 400, 0.2, 0.7); stroke(false, light, 220, 1, 2.4, 60, 400, 0.2, 0.7);
+  const base = hexToRgb('#d6d2c8'), thread = hexToRgb('#57504a');
+  return generateSet('wallpaper', S, S, (u, v, x, y) => {
+    const i = y * S + x, over = ((x >> 1) + (y >> 1)) & 1, weave = over ? 1 : 0.86, d = dark[i], l = light[i];
+    const t = (0.95 + 0.05 * fbm(n, u, v, { freqX: 5, freqY: 5, octaves: 3 })) * (weave + (1 - weave) * 0.35) + l * 0.05;
+    const c = (k) => (base[k] * t) * (1 - d * 0.78) + thread[k] * d * 0.78;
+    return [c(0), c(1), c(2), 0.45 + (over ? 0.18 : 0) + l * 0.15 + d * 0.22, 0.82 + d * 0.08];
+  }, { normalStrength: 1.1 });
 }
 
 /** Ceiling fabric / padded rib covers: soft warm-grey felt. */

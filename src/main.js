@@ -6,6 +6,7 @@ import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
+import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 
 const params = new URLSearchParams(location.search);
@@ -32,11 +33,12 @@ for (const [name, load, fn] of PARTS) {
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
 try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
+try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); }   // hover ray tests: ~10x faster on merged meshes
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
 if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
 
-const loading = document.getElementById('loading'), say = (t) => { loading.textContent = t; };
+const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; };
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
@@ -52,9 +54,9 @@ if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
 if (params.has('view')) app.setView(params.get('view'));
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
-say('Loading the forest…');
+say('Loading the forest');
 await within(Promise.all([photo, gi]), 20000);
-say('Preparing materials…');
+say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
 app.start();

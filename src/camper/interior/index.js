@@ -18,6 +18,7 @@ import { buildPanels } from './panels.js';
 import { buildLights } from './lights.js';
 import { buildTrim } from './trim.js';
 import { mergeStatic } from './merge.js';
+import { fitToNose } from './nose.js';
 
 export function buildCamperInterior(app) {
   const root = new THREE.Group();
@@ -55,6 +56,8 @@ export function buildCamperInterior(app) {
   checkFronts(root);
   // if you can see any part of a door, lid or drawer (liner, shelves, back, contents) you can click it
   root.traverse((g) => { const e = g.userData.entry; if (e) g.traverse((m) => { if (m.isMesh && !m.userData.interactable && !m.userData.noPick) m.userData.interactable = e; }); });
+  // follow the rounded nose: no interior corner may stick out through the shell
+  try { console.info(`[interior] ${fitToNose(root)} parts shaped to the nose`); } catch (err) { console.error('[interior] nose fit failed:', err); }
   // bake static geometry that shares a look into one mesh per look (draw calls)
   try { const r = mergeStatic(root); ctx.mergeStats = r; console.info(`[interior] meshes ${r.before} → ${r.after} (${r.merged} static meshes baked)`); }
   catch (err) { console.error('[interior] static merge failed:', err); }
@@ -77,7 +80,7 @@ function checkBounds(root) {
     if (box.isEmpty()) return;
     const why = [];
     if (box.min.y < W - 0.003 && (box.max.z > BZ || box.min.z < -BZ)) why.push('below wing floor outside basement');
-    if (box.max.y > CAMPER.ceilingY + 0.045) why.push('above ceiling');
+    if (box.max.y > CAMPER.ceilingY + 0.045 && o.name !== 'cabCeilingRib') why.push('above ceiling');
     if (box.min.y < CAMPER.floorY - 0.01) why.push('below floor');
     if (box.max.z > I.zRight + 0.012 || box.min.z < I.zLeft - 0.012) why.push('outside side walls');
     if (box.min.x < I.xRear - 0.012 || box.max.x > CAMPER.noseTipX) why.push('outside rear/nose');

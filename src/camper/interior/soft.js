@@ -20,8 +20,8 @@ const ridge = (n) => 1 - Math.abs(2 * n - 1);
 /**
  * One upholstered cushion centred at the origin: w (x) across the channels, h (y) thick, len (z) along
  * the channels. Puffed channels run the full length and roll down over both ends; three colour bands
- * divide the length. Returns { bands: [geo, geo, geo], thread: geo } — bands share one continuous
- * surface, `thread` is the stitch line lying in every groove.
+ * divide the length. Returns { bands: [geo, geo, geo] }: they share one continuous
+ * surface.
  */
 export function channelCushion(w, h, len, { channels = 7, bands = [0.36, 0.64], r = 0.032, puff = 0.011, backFlat = true } = {}) {
   const R = Math.min(r, h / 2 - 0.002), hw = w / 2, hh = h / 2, hl = len / 2, pitch = w / channels;
@@ -83,25 +83,7 @@ export function channelCushion(w, h, len, { channels = 7, bands = [0.36, 0.64], 
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs[b], 2));
     off += counts[b]; return g;
   });
-  // stitching: short thread dashes lying in every groove, over the top and down both ends
-  const tp = [], tu = [], q = new THREE.Vector3(), q2 = new THREE.Vector3();
-  for (let c = 1; c < channels; c++) {
-    const x = -hw + c * pitch, path = [];
-    for (let j = 0; j <= 4; j++) path.push([x, lerp(-hh * 0.6, hh, j / 4), -hl]);
-    for (let k = 1; k < 60; k++) path.push([x, hh, lerp(-hl, hl, k / 60)]);
-    for (let j = 4; j >= 0; j--) path.push([x, lerp(-hh * 0.6, hh, j / 4), hl]);
-    for (let k = 0; k < path.length - 1; k++) {
-      shape(...path[k], q); shape(...path[k + 1], q2);
-      const lift = 0.0011, hw2 = 0.0009, end0 = path[k][2] <= -hl, end1 = path[k + 1][2] >= hl;
-      const ox = 0, oy = end0 || end1 ? 0 : lift, oz = end0 ? -lift : end1 ? lift : 0;
-      const a = [q.x - hw2 + ox, q.y + oy, q.z + oz], b = [q.x + hw2 + ox, q.y + oy, q.z + oz], d = [q2.x + hw2 + ox, q2.y + oy, q2.z + oz], e = [q2.x - hw2 + ox, q2.y + oy, q2.z + oz];
-      tp.push(...a, ...d, ...b, ...a, ...e, ...d);
-      const L0 = k * 0.35, L1 = (k + 1) * 0.35; tu.push(0, L0, 1, L1, 1, L0, 0, L0, 0, L1, 1, L1);
-    }
-  }
-  const thread = new THREE.BufferGeometry();
-  thread.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); thread.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2)); thread.computeVertexNormals();
-  return { bands: geos, thread };
+  return { bands: geos };   // no visible stitching: the real cushions show only the soft channels (3085; user)
 }
 
 /** area-weighted normals shared by position (non-indexed input); returns a flat array */
@@ -259,7 +241,7 @@ export function twinDome(L = 0.27, W = 0.114) {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
   };
   const button = mergeAt([
-    [boxGeo(0.02, 0.006, W - 0.012, { r: 0.0028 }), [0, -0.0095, 0]],
+    [boxGeo(0.02, 0.006, W - 0.012, { r: 0.0028 }), [0, -0.0108, 0]],
     [new THREE.CylinderGeometry(0.0078, 0.0088, 0.007, 20), [0, -0.0145, W * 0.24]],
     [new THREE.SphereGeometry(0.0072, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.4, 1), [0, -0.018, W * 0.24]],
   ]);

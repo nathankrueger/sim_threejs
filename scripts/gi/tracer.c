@@ -214,6 +214,7 @@ int main(int argc, char **argv) {
   for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; basisLamp[v] = malloc(4 * (nLamp + 1)); int k = 0; for (int l = 0; l < nLamp; l++) if ((int)lamps[l].vol == v && k < 60) basisLamp[v][k++] = l; nBasis[v] = k + 2; out[v] = calloc(np * nBasis[v] * 12, 4); valid[v] = calloc(np, 1); volStart[v] = total; total += np; } volStart[nVol] = total;
   fprintf(stderr, "bvh: %d tris, %d nodes; %ld probes x %d rays, %d threads\n", n, nNodes, total, RAYS, THREADS);
   pthread_t th[64]; for (long i = 0; i < THREADS; i++) pthread_create(&th[i], 0, worker, (void *)i); for (int i = 0; i < THREADS; i++) pthread_join(th[i], 0);
+  uint8_t **open0 = malloc(nVol * sizeof(void *)); for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; open0[v] = malloc(np); memcpy(open0[v], valid[v], np); }
   FILE *o = fopen(argv[3], "wb");
   for (int v = 0; v < nVol; v++) {
     int nx = vols[v].nx, ny = vols[v].ny, nz = vols[v].nz, nb = nBasis[v], F = nb * 12; size_t np = (size_t)nx * ny * nz; long bad = 0; for (size_t i = 0; i < np; i++) bad += !valid[v][i];
@@ -223,6 +224,13 @@ int main(int argc, char **argv) {
         for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; size_t j = X + (size_t)nx * (Y + (size_t)ny * Z); if (!valid[v][j]) continue; float q = 1.f / (dx * dx + dy * dy + dz * dz); w += q; for (int k = 0; k < F; k++) acc[k] += q * out[v][j * F + k]; }
         if (w > 0) { for (int k = 0; k < F; k++) out[v][i * F + k] = acc[k] / w; nv[i] = 1; filled++; } }
       memcpy(valid[v], nv, np); free(nv); if (!filled) break; }
+    { // one light smoothing pass between open neighbours: removes sampling blotches the eye picks up on flat walls
+      float *sm = malloc(np * F * sizeof(float));
+      for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { size_t i = x + (size_t)nx * (y + (size_t)ny * z); float w = 2; for (int k = 0; k < F; k++) sm[i * F + k] = 2 * out[v][i * F + k];
+        const int D[6][3] = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        for (int d = 0; d < 6; d++) { int X = x + D[d][0], Y = y + D[d][1], Z = z + D[d][2]; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; size_t j = X + (size_t)nx * (Y + (size_t)ny * Z); v3 a = V(vols[v].min.x + x * vols[v].cell, vols[v].min.y + y * vols[v].cell, vols[v].min.z + z * vols[v].cell); float t = vols[v].cell; v3 tint; if (open0[v][i] && open0[v][j] && trace(a, V(D[d][0], D[d][1], D[d][2]), &t, &tint) >= 0) continue; w += 1; for (int k = 0; k < F; k++) sm[i * F + k] += out[v][j * F + k]; }
+        for (int k = 0; k < F; k++) sm[i * F + k] /= w; }
+      free(out[v]); out[v] = sm; }
     uint16_t *hb = malloc(np * 24); for (int b = 0; b < nb; b++) { for (size_t i = 0; i < np; i++) for (int k = 0; k < 12; k++) hb[i * 12 + k] = half(out[v][i * F + b * 12 + k]); fwrite(hb, 24, np, o); } free(hb);
     fprintf(stderr, "volume %d: %dx%dx%d, %d bases, %.0f%% filled from neighbours\n", v, nx, ny, nz, nb, 100.0 * bad / np);
   }

@@ -15,7 +15,7 @@ const D2R = Math.PI / 180;
 const POSES = {
   opening: { a0: 70 * D2R, a1: 78 * D2R, psi: 180 * D2R, tilt: 0, label: 'In the bed opening (facing the aisle)' },   // 3085, 2796, 3086
   stowed:  { a0: 90 * D2R, a1: -90 * D2R, psi: 0, tilt: 0, label: 'Stowed flat against the wall' },
-  bed:     { a0: 35 * D2R, a1: 115 * D2R, psi: 45 * D2R, tilt: -0.08, label: 'Out — angled at bed' },
+  bed:     { a0: 20 * D2R, a1: 70 * D2R, psi: 45 * D2R, tilt: -0.08, label: 'Out — angled at bed' },
   dinette: { a0: 70 * D2R, a1: 128 * D2R, psi: 145 * D2R, tilt: -0.05, label: 'Swung out — facing dinette' },
 };
 
@@ -139,7 +139,7 @@ export function buildTV(ctx) {
     drawChannel(g, w, h, st.ch, t, channels[st.ch]);
     scr.update();
   });
-  return { goPose, power };
+  return { goPose, power, pose: () => poseName };
 }
 
 function drawChannel(g, w, h, ch, t, name) {

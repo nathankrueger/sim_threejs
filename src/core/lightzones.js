@@ -123,7 +123,7 @@ function patchChunks() {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzFragZone == 1 ? 0.4 : lzFragZone == 2 ? 0.6 : 1.0;   // sun through tinted glass\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass\n\t\t#endif');
   // baked GI already contains the sky/hemisphere ambient, with walls in the way
   const am = 'vec3 iblIrradiance = vec3( 0.0 );';
   if (!lf.includes(am)) throw new Error('ambient layout changed');
@@ -140,7 +140,7 @@ function patchChunks() {
 				vec3 gr = giIrradiance( lzFragWorld, reflectVec, lzFragZone );
 				if ( lzFragZone != 0 ) return gr * RECIPROCAL_PI;
 				vec3 fr = PI * textureLod( envMap, envMapRotation * reflectVec, ENVMAP_MAX_LOD ).rgb * envMapIntensity;
-				lzOcc = clamp( 1.1 * dot( gr, vec3( 0.333 ) ) / max( dot( fr, vec3( 0.333 ) ), 1e-4 ), 0.0, 1.0 );
+				lzOcc = smoothstep( 0.02, 0.5, dot( gr, vec3( 0.333 ) ) / max( dot( fr, vec3( 0.333 ) ), 1e-4 ) );   // open surfaces keep full reflections
 			}`);
   { // dim the specular return of getIBLRadiance only (first plain return after its reflectVec transform)
     const at = ep.indexOf('return envMapColor.rgb * envMapIntensity;', ep.indexOf(rad));
@@ -163,7 +163,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz6|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz8|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -198,6 +198,8 @@ export function installLightZones(app, { probes = true } = {}) {
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;
+    // every lit surface takes the sun's shadow: a mesh without the flag is sunlit straight through the walls
+    if (o.isMesh && !o.receiveShadow && (Array.isArray(mm) ? mm[0] : mm)?.isMeshStandardMaterial) o.receiveShadow = true;
     if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
   });
   sweep();
@@ -336,12 +338,14 @@ function installProbes(app) {
     let target = 1;
     if (app.gi) { // auto-exposure from the baked light where the camera stands (lamps: ~as much direct as bounced)
       const z = app.zoneOf(app.camera.position);
-      if (z) target = THREE.MathUtils.clamp(0.95 / Math.pow(app.gi.level(app.camera.position, z) + 0.012, 0.9), 0.5, 14) / Math.max(0.05, base);
+      if (z) target = THREE.MathUtils.clamp((app.exposureK?.[z] ?? (z === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(z) + 0.012, 0.86), 0.6, 26) / Math.max(0.05, base);
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.6));
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
     r.toneMappingExposure = written;
+    // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
+    if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });
   return { probes, shared, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
 }

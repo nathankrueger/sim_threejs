@@ -31,7 +31,6 @@ function cylinder20lb(label = 'MANCHESTER') {
     x.fillStyle = '#c8161d'; x.font = 'bold 34px Arial'; x.fillText('TANK', off + 220, 134);
     x.fillStyle = '#fff'; x.font = 'bold 52px Arial'; x.fillText('Grill', off + 200, 206); x.fillText('Cylinder', off + 150, 262);
     x.fillStyle = '#f2f2f2'; x.fillRect(off + 40, 282, 430, 16); x.fillStyle = '#c8161d'; x.fillRect(off + 40, 298, 430, 6);
-    x.fillStyle = '#f0c020'; x.beginPath(); x.arc(off + 470, 70, 26, 0, Math.PI * 2); x.fill();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, yBody1 - yBody0, 48, 1, true), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 }));
@@ -443,7 +442,7 @@ function plumbing(app, group) {
 function waterHeater(app, group) {
   const s = OC.waterHeater;
   const yMid = (s.y[0] + s.y[1]) / 2; // the box stays under the front bench seat (y 1.925)
-  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.42, r: 0.03, latches: 1, box: { y1: 1.912 - yMid },
+  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.42, r: 0.03, latches: 1, box: { y1: 1.80 - yMid },
     latchPos: [[0.02, (s.y[1] - s.y[0]) / 2 - 0.035]], openAngle: 1.62,
     louvered: { w: 0.1, h: 0.1, n: 5, x: -(s.x[1] - s.x[0]) / 2 + 0.09, y: 0.04 } });
   const w = H.w, h = H.h, T = H.tub;

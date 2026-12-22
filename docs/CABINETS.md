@@ -73,3 +73,9 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Only the front bench seat (the water heater bench) lifts; the rear bench does not.
 - No closet on the passenger side of the bed opening. That's where the TV is, with a small cubby underneath it.
 - The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).
+
+## Spice pantry mechanism (user, 2026-12-22)
+Two steps: (1) the door swings open; (2) a metal rack with 3 levels slides out, like the propane tray. It holds spices, cups and cooking oil. The rack can't slide while the door is shut; the door can't shut while the rack is out.
+
+## Cabover closet, driver side (user, 2026-12-22)
+No shelves: one open space whose floor is down at the bed base, deeper than the bottom of the opening.

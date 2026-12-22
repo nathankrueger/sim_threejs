@@ -33,3 +33,29 @@ test('outside parts stay out of the camper, inside parts stay in', { timeout: 90
   const list = Object.entries(r).sort((a, b) => b[1].n - a[1].n).map(([k, e]) => `${k}: ${e.n} triangles, x ${e.min[0]}..${e.max[0]}  y ${e.min[1]}..${e.max[1]}  z ${e.min[2]}..${e.max[2]}`);
   assert.equal(list.length, 0, `outside parts inside the living space:\n  ${list.slice(0, 40).join('\n  ')}`);
 });
+
+test('no inside part pokes out through the camper shell', { timeout: 90000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge');
+  t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, { CAMPER: C, OPENINGS: O } = await import('/src/layout.js'), { acceleratePicking } = await import('/src/truck/merge.js'), V = app.camera.position.constructor;
+    app.scene.updateMatrixWorld(true);
+    const ext = app.root.getObjectByName('camperExterior'), int = app.root.getObjectByName('camperInterior'), shell = []; ext.traverse((o) => { if (o.isMesh && /camperShell|noseUpper|shell/i.test(o.name) && !/liner|inner/i.test(o.name)) shell.push(o); });
+    acceleratePicking(ext); const ray = app.picker.ray, a = new V(), d = new V(), out = {}, seen = new Set(), n = new V();
+    ray.camera = app.camera;
+    const inOpening = (p) => { const pad = 0.16; for (const w of Object.values(O.windows)) { if (w.wall === 'front' ? p.x > 1.2 && p.x < 1.5 && p.y > w.y[0] - pad && p.y < w.y[1] + pad : p.x > w.x[0] - pad && p.x < w.x[1] + pad && p.y > w.y[0] - pad && p.y < w.y[1] + pad && Math.abs(p.z) > 1.05) return true; } const h = O.roof; for (const k of ['heki', 'mainFan', 'bathFan', 'ac']) { const q = h[k]; if (q && p.y > 3.1 && Math.abs(p.x - q.x) < 0.5 && Math.abs(p.z - q.z) < 0.5) return true; } return p.x < -2.0 && p.z > -0.45 && p.z < 0.6; };
+    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    int.traverse((o) => {
+      if (!o.isMesh || !shown(o) || !o.geometry?.attributes?.position) return; const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 1500)); let bad = 0, worst = 0, at = null;
+      for (let i = 0; i < P.count; i += step) { a.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (a.y < 2.0 || inOpening(a) || (a.x < 2.3 && Math.abs(a.z) < 1.0 && a.y < 3.2)) continue; const k = `${a.x.toFixed(2)},${a.y.toFixed(2)},${a.z.toFixed(2)}`, key = o.uuid + k; if (seen.has(key)) continue; seen.add(key);
+        // from the part toward the middle of the cabin: crossing the shell's OUTER face from outside means the part is out there
+        d.set(Math.min(2.4, Math.max(-1.6, a.x)), Math.min(2.75, Math.max(2.4, a.y)), 0).sub(a); const L = d.length(); d.normalize(); ray.set(a, d); ray.near = 0.002; ray.far = L; let hit = null; for (const m of shell) for (const h of ray.intersectObject(m, false)) { n.copy(h.face.normal).transformDirection(m.matrixWorld); if (n.dot(d) < -0.05 && (!hit || h.distance < hit.distance)) hit = h; }
+        if (hit && hit.distance > 0.006) { bad++; if (hit.distance > worst) { worst = hit.distance; at = k; } } }
+      ray.near = 0; if (bad) { const nm = []; for (let p = o; p && nm.length < 3; p = p.parent) if (p.name) nm.push(p.name); out[`${nm.join(' < ')} (${o.material.name})`] = `${bad} points, up to ${(worst * 1000).toFixed(0)} mm out, at ${at}`; }
+    });
+    return { shell: shell.map((m) => m.name), out };
+  });
+  assert.ok(r.shell.length, 'shell mesh not found');
+  const list = Object.entries(r.out).map(([k, v]) => `${k}: ${v}`);
+  assert.equal(list.length, 0, `inside parts sticking out of the camper (shell: ${r.shell.join(', ')}):\n  ${list.slice(0, 40).join('\n  ')}`);
+});

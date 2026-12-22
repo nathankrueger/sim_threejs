@@ -87,7 +87,7 @@ export function buildKitchenCabinets(ctx) {
   faceFrame(base, rx0, rx1, yKick, rangeBottom, [[rx0 + 0.02, rx1 - 0.02, yKick + 0.02, rangeBottom - 0.015]]);
   carcass(base, rx0 + 0.02, rx1 - 0.02, yKick + 0.02, rangeBottom - 0.015, 0.5);
   slab(base, [rx0, K.F, -0.035], [rx1, yKick, -0.02], lmat('blackMatte'), { cast: false });
-  drawer({ run: base, x0: rx0 + 0.008, x1: rx1 - 0.008, y0: yKick + 0.008, y1: rangeBottom - 0.003, depth: LOW_DEPTH - 0.012, travel: LOW_DEPTH - 0.02, id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
+  drawer({ run: base, x0: rx0 + 0.008, x1: rx1 - 0.008, y0: yKick + 0.008, y1: rangeBottom - 0.003, depth: 0.48, room: LOW_DEPTH - 0.012, id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
   // narrow stile between the range and the partition
   const st = L(...KITCHEN.stripX);
   faceFrame(base, st[0] + 0.002, st[1] - 0.001, yKick, yUnder, []);
@@ -125,12 +125,12 @@ export function buildKitchenCabinets(ctx) {
   pantryGoods(col, px0 + 0.015, px1 - 0.015, pUpperY[0], depth);
   wardrobeStuff(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth);
 
-  drawer({ run: col, x0: fbx0 + 0.008, x1: fbx1 - 0.008, y0: fDrawerY[0] - 0.012, y1: fDrawerY[1] + 0.012, depth: LOW_DEPTH - 0.012, travel: LOW_DEPTH - 0.02, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
+  drawer({ run: col, x0: fbx0 + 0.008, x1: fbx1 - 0.008, y0: fDrawerY[0] - 0.012, y1: fDrawerY[1] + 0.012, depth: 0.48, room: LOW_DEPTH - 0.012, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
   // pantry: upper door hinged on its rear edge (viewer's right) + 3 Baltic-birch drawers
   hingedDoor({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + 0.012, hinge: 'right', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { len: 0.16, vertical: true, x: -(px1 - px0 - 0.05), y: -(pUpperY[1] - pUpperY[0]) / 2 + 0.2 } });
   pDrawers.forEach(([a, b], i) => {
     const low = b <= K.W + 0.01;
-    drawer({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: a - 0.01, y1: b + 0.01, depth: low ? LOW_DEPTH - 0.012 : 0.5, travel: low ? LOW_DEPTH - 0.02 : undefined, id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry', pull: { len: 0.128 } });
+    drawer({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: a - 0.01, y1: b + 0.01, depth: low ? 0.48 : 0.5, room: low ? LOW_DEPTH - 0.012 : undefined, id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry', pull: { len: 0.128 } });
   });
   // wardrobe: double doors meeting in the middle, long vertical bar pulls at the seam (3068, 3071)
   const cw = (qx1 - qx0) / 2;
@@ -164,7 +164,8 @@ export function buildKitchenCabinets(ctx) {
   // papered underside behind the wood front edge; the twin dome light hangs on it (2338)
   slab(up, [ux0 + 0.002, K.upperBot - 0.0145, -uDepth + 0.004], [u2[1] + 0.003, K.upperBot - 0.0122, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   slab(up, [u2[1] + 0.003, K.upperBot, -uDepth + 0.003], [u2[1] + 0.012, hoodTop - 0.012, -0.0195], wood(), { grain: 'y' });   // exposed end beside the hood
-  liftDoor({ run: up, x0: u1[0], x1: u1[1], y0: K.upperBot, y1: K.upperTop, id: 'kitchen.upperMicrowave', label: 'Microwave cabinet (forward upper)', group: G, pull: { len: 0.128, fromBottom: 0.035 } });
+  // the microwave's own door swings through this one's plane, so each waits for the other
+  ctx.microwaveLid = liftDoor({ run: up, x0: u1[0], x1: u1[1], y0: K.upperBot, y1: K.upperTop, id: 'kitchen.upperMicrowave', label: 'Microwave cabinet (forward upper)', group: G, pull: { len: 0.128, fromBottom: 0.035 }, enabled: () => (ctx.microwaveDoorOut?.() ? 'Close the microwave door first' : true) });
   liftDoor({ run: up, x0: u2[0], x1: u2[1], y0: K.upperBot, y1: K.upperTop, id: 'kitchen.upperMid', label: 'Upper cabinet (middle)', group: G });
   liftDoor({ run: up, x0: u3[0], x1: u3[1], y0: hoodTop, y1: K.upperTop, id: 'kitchen.upperHood', label: 'Upper cabinet (over hood)', group: G });
   // end panels: upper at the bulkhead, upper at the fridge column
@@ -195,7 +196,7 @@ function buildCounter(root) {
   const s = new THREE.Shape();
   [[x0, front], [r0, front], [r0, rb], [r1, rb], [r1, front], [x1, front], [x1, back], [x0, back]].forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
   s.closePath();
-  const [sx0, sx1] = KITCHEN.sinkX, [sz0, sz1] = KITCHEN.sinkZ;
+  const [sx0, sx1] = [KITCHEN.sinkX[0] - 0.003, KITCHEN.sinkX[1] + 0.003], [sz0, sz1] = [KITCHEN.sinkZ[0] - 0.003, KITCHEN.sinkZ[1] + 0.003];   // the bowl hangs in it, rim covers the edge
   const hole = new THREE.Path(), r = 0.03;
   hole.moveTo(sx0 + r, -sz0); hole.lineTo(sx1 - r, -sz0); hole.quadraticCurveTo(sx1, -sz0, sx1, -sz0 - r);
   hole.lineTo(sx1, -sz1 + r); hole.quadraticCurveTo(sx1, -sz1, sx1 - r, -sz1); hole.lineTo(sx0 + r, -sz1);
@@ -208,7 +209,7 @@ function buildCounter(root) {
   counter.castShadow = true; counter.receiveShadow = true;
   root.add(counter);
   const line = lmat('birchEdge');
-  for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0012], [b, K.CT + 0.0006, front + 0.0022], line, { cast: false });
+  for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0012], [b, K.CT + 0.0012, front + 0.0022], line, { cast: false });
 }
 
 // mosaic strip: 1" courses of black / grey / brushed tiles along the counter on the partition (2817, 3098)
@@ -286,5 +287,5 @@ function paperTowel(root) {
   }
   const cyl = (r, l, m, seg = 28) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg).rotateZ(Math.PI / 2), m); c.position.set((x0 + x1) / 2, y, z); c.castShadow = c.receiveShadow = true; root.add(c); return c; };
   cyl(0.011, x1 - x0, wood(), 14); cyl(0.056, 0.279, new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.95 }), 40);
-  cyl(0.02, 0.2794, lmat('birchEdge'), 20);
+  cyl(0.02, 0.286, lmat('birchEdge'), 20);
 }

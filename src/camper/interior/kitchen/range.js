@@ -377,9 +377,9 @@ export function buildRange(ctx) {
         const h = f * flick;
         pos.set(b.x + Math.cos(a) * rr, PAN + 0.014, b.z + Math.sin(a) * rr);
         tilt.setFromAxisAngle(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), -0.9 + 0.3 * (1 - f));
-        scl.set(1, h > 0.01 ? 0.5 + h * 0.9 : 0.0001, 1);
+        if (h > 0.01) scl.set(1, 0.5 + h * 0.9, 1); else scl.setScalar(0);          // off = gone (a flattened flame still glowed as a dot)
         m4.compose(pos, tilt, scl); flames.setMatrixAt(i * N + k, m4);
-        scl.set(0.55, h > 0.01 ? 0.25 + h * 0.4 : 0.0001, 0.55);
+        if (h > 0.01) scl.set(0.55, 0.25 + h * 0.4, 0.55); else scl.setScalar(0);
         m4.compose(pos, tilt, scl); cores.setMatrixAt(i * N + k, m4);
       }
       i++;

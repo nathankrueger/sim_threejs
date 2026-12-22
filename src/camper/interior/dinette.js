@@ -22,23 +22,12 @@ export const DINETTE = {
 };
 const BZ = -K.basement;                    // basement wall line (inner face)
 
-// thread dashes for the channel seams (3105)
-let _thread = null;
-function threadMat() {
-  if (_thread) return _thread;
-  const c = document.createElement('canvas'); c.width = 8; c.height = 32; const g = c.getContext('2d');
-  g.clearRect(0, 0, 8, 32); g.fillStyle = '#fff'; g.fillRect(0, 3, 8, 21);
-  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 6);
-  _thread = new THREE.MeshStandardMaterial({ name: 'cushionThread', color: 0x605e63, roughness: 0.8, map: t, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  return _thread;
-}
 /** three-band channel cushion as a group; `turn` rotates the puffed face (about z) from +y */
 export function cushion(parent, w, h, len, { channels, turn = 0 }) {
   const g = new THREE.Group(); g.userData.mergeKids = true;
-  const { bands, thread } = channelCushion(w, h, len, { channels });
+  const { bands } = channelCushion(w, h, len, { channels });
   const M = [mat('leatherBlack'), mat('leatherSteelGrey'), mat('leatherBlack')];
   bands.forEach((b, i) => { b.rotateZ(turn); const m = new THREE.Mesh(b, M[i]); m.castShadow = m.receiveShadow = true; g.add(m); });
-  thread.rotateZ(turn); const t = new THREE.Mesh(thread, threadMat()); t.userData.noPick = true; g.add(t);
   parent.add(g); return g;
 }
 
@@ -81,7 +70,7 @@ export function buildDinette(ctx) {
   const tside = makeRun(root, '-x', Fr.x0);                                                 // local x = world z
   ctx.dinetteSpeakers = [0.064, 0.176].map((dy) => {
     const sp = new THREE.Group(); sp.userData.static = true; sp.position.set(zA - 0.085, deckY + dy, 0.001); tside.add(sp);
-    sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.0475, 0.0055, 10, 44), lmat('black')));
+    sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.0475, 0.0055, 10, 44), lmat('blackMatte')));
     const cone = new THREE.Mesh(new THREE.LatheGeometry([[0.0465, 0.005], [0.023, 0.0024], [0.014, 0.0066], [0, 0.007]].map(([r, z]) => new THREE.Vector2(r, z)), 36).rotateX(Math.PI / 2), lmat('blackMatte')); sp.add(cone);
     return sp;
   });
@@ -182,15 +171,15 @@ export function buildDinette(ctx) {
   slab(root, [tcx - 0.11, deckY, wallZ], [tcx + 0.11, by - 0.16, wallZ + 0.016], lmat('birch'), { grain: 'y' }).name = 'tableBracketBoard';
   root.add(meshBox(0.12, 0.1, 0.006, lmat('blackMatte'), [tcx, deckY + 0.075, wallZ + 0.02]));
   // hinge plate, release bar with black grips, and the single leg down to the platform at the foot of the wall
-  const hz = tz0 + 0.38 - tzc, hy = -TT / 2 - 0.012;
+  const hz = tz0 + 0.31 - tzc, hy = -TT / 2 - 0.012;
   table.add(meshBox(0.11, 0.005, 0.16, cream, [0, -TT / 2 - 0.0026, hz], { cast: false }), meshBox(0.036, 0.022, 0.04, cream, [0, hy - 0.004, hz], { r: 0.003 }));
   const barC = new THREE.CatmullRomCurve3([[-0.03, hy, hz], [-0.032, hy, hz + 0.26], [-0.022, hy, hz + 0.3], [0.022, hy, hz + 0.3], [0.032, hy, hz + 0.26], [0.03, hy, hz]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.15);
   table.add(new THREE.Mesh(new THREE.TubeGeometry(barC, 60, 0.005, 8), cream));
   for (const sx of [-0.03, 0.03]) { const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 14).rotateX(Math.PI / 2), lmat('black')); grip.position.set(sx, hy, hz + 0.235); table.add(grip); }
   const legPivot = new THREE.Group(); legPivot.position.set(0, hy - 0.004, hz); table.add(legPivot);
-  const footW = new THREE.Vector3(tcx, deckY, tz0 + 0.10), hingeW = new THREE.Vector3(tcx, K.tableTop - TT / 2 + hy - 0.004, hz + tzc);
+  const footW = new THREE.Vector3(tcx, deckY, tz0 + 0.075), hingeW = new THREE.Vector3(tcx, K.tableTop - TT / 2 + hy - 0.004, hz + tzc);
   const legLen = hingeW.distanceTo(footW), legAng = Math.atan2(hingeW.z - footW.z, hingeW.y - footW.y);
-  legPivot.add(meshBox(0.03, legLen, 0.014, cream, [0, -legLen / 2, 0], { r: 0.003 }), meshBox(0.036, 0.012, 0.02, lmat('black'), [0, -legLen + 0.006, 0]));
+  legPivot.add(meshBox(0.03, legLen, 0.014, cream, [0, -legLen / 2, 0], { r: 0.003 }), meshBox(0.036, 0.012, 0.02, lmat('black'), [0, -legLen + 0.0048, 0]));
   const tablePose = (y) => table.position.set(tcx, y - TT / 2, tzc);
   tablePose(K.tableTop);
   // cleats on the bench panels carry the table as a bed (3104)

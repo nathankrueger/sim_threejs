@@ -22,7 +22,8 @@ export function giZone(app, p) { return app.zoneOf(p); }   // provided by instal
 
 // Daylight indoors is physically ~1-2 % of outdoors (small, tinted windows). Part of that gap is
 // closed here and the rest by auto-exposure (lightzones.js), like a phone camera would.
-const DAYLIGHT = { 0: 1, 1: 6, 2: 3 };
+const LIFT = { 0: 0.32, 1: 0.45, 2: 0.45 };   // shadow lift per zone, 0 = none (see combine)
+const DAYLIGHT = { 0: 1, 1: 16, 2: 5 };
 
 export const giUniforms = {
   giOn: { value: 0 },
@@ -70,7 +71,9 @@ export async function installGI(app) {
   let off = 0, slab = 0;
   const vols = meta.volumes.map((v) => {
     const np = v.dims[0] * v.dims[1] * v.dims[2], bases = v.bases.map(() => { const h = new Uint16Array(buf, off, np * 12); off += np * 24; const f = new Float32Array(np * 12); for (let i = 0; i < f.length; i++) f[i] = fromHalfFloat(h[i]); return f; });
-    const r = { ...v, np, basesF: bases, slab, weights: null }; slab += v.dims[2] * 3;
+    // typical (geometric-mean) level of each basis, for metering
+    const typ = bases.map((f) => { let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * f[i] + 0.7152 * f[i + 4] + 0.0722 * f[i + 8])); return Math.exp(m / np); });
+    const r = { ...v, np, basesF: bases, typ, meter: 0, slab, weights: null }; slab += v.dims[2] * 3;
     const z = v.zone; giUniforms.giMin.value[z].fromArray(v.min); giUniforms.giInv.value[z] = 1 / v.cell; giUniforms.giDim.value[z].fromArray(v.dims); giUniforms.giSlab.value[z] = r.slab;
     return r;
   });
@@ -79,7 +82,11 @@ export async function installGI(app) {
   const combine = (v, wt) => { // wt: per basis [r,g,b]
     const acc = new Float32Array(v.np * 12);
     v.basesF.forEach((f, b) => { const [r, g, bl] = wt[b]; if (r + g + bl < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } });
-    v.acc = acc; { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.min(3, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8]); v.mean = m / v.np; }
+    // room brightness as a photographer meters it: the typical spot (geometric mean), not the few by the windows
+    v.acc = acc; { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(0.002 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); v.mean = Math.exp(m / v.np); }
+    { // phone-camera look: pull the range in toward the room's typical level (lift dark corners, calm the window side)
+      const p = LIFT[v.zone]; if (p) for (let i = 0; i < acc.length; i += 12) { const e = 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8], k = Math.min(6, Math.max(0.45, Math.pow((e + 0.15 * v.mean + 1e-4) / (v.mean + 1e-4), -p))); for (let j = 0; j < 12; j++) acc[i + j] *= k; }
+    }
     const [nx, ny, nz] = v.dims; let i = 0;
     for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i += 12) for (let c = 0; c < 3; c++) { const o = 4 * (x + W * (y + H * (v.slab + c * nz + z))); for (let k = 0; k < 4; k++) data[o + k] = toHalfFloat(acc[i + c * 4 + k]); }
     tex.needsUpdate = true;
@@ -102,7 +109,10 @@ export async function installGI(app) {
     const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
-    vols.forEach((v, i) => { const k = JSON.stringify(wts[i]); if (k !== v.weights) { v.weights = k; combine(v, wts[i]); } });
+    vols.forEach((v, i) => {
+      const k = JSON.stringify(wts[i]); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
+      v.meter = v.typ.reduce((m, t2, b) => m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * (b < 2 ? 1 : 45), 0);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
+    });
   };
   update(); giUniforms.giOn.value = 1;
   app.onUpdate(update);
@@ -113,8 +123,7 @@ export async function installGI(app) {
     app.root.worldToLocal(lp.copy(p)); const q = [lp.x, lp.y, lp.z].map((c, i) => Math.min(v.dims[i] - 1, Math.max(0, Math.round((c - v.min[i]) / v.cell)))), i = 12 * (q[0] + v.dims[0] * (q[1] + v.dims[1] * q[2]));
     return 0.2126 * v.acc[i] + 0.7152 * v.acc[i + 4] + 0.0722 * v.acc[i + 8];
   };
-  /** light level for auto-exposure: half where the camera is, half the whole room (steadier) */
-  const level = (p, zone) => 0.5 * irradianceAt(p, zone) + 0.5 * (vols.find((q) => q.zone === zone)?.mean ?? 0);
+  const level = (zone) => vols.find((q) => q.zone === zone)?.meter ?? 0;   // what a camera would meter in that room
   app.gi = { vols, tex, update, irradianceAt, level };
   console.info(`[gi] ${vols.map((v) => `${v.name} ${v.dims.join('x')} (${v.bases.length} bases)`).join(', ')}`);
   return app.gi;

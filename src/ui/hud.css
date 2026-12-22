@@ -57,6 +57,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .helpbox p { color: #c7d0d8; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0e12; color: var(--dim); z-index: 20; font-size: 14px; transition: opacity .6s; }
 #loading.done { opacity: 0; pointer-events: none; }
+/* .  ..  ...  — opacity only, so the browser keeps animating it while the page is busy compiling shaders */
+#loading .dots b { font-weight: inherit; font-style: normal; animation: dot1 1.6s step-end infinite; will-change: opacity; }
+#loading .dots b:nth-child(2) { animation-name: dot2; }
+#loading .dots b:nth-child(3) { animation-name: dot3; }
+@keyframes dot1 { 0%, 100% { opacity: 1; } }
+@keyframes dot2 { 0% { opacity: 0; } 33.3%, 100% { opacity: 1; } }
+@keyframes dot3 { 0% { opacity: 0; } 66.6%, 100% { opacity: 1; } }
 #hud .title .stamp { color: #7fd4ff; font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* ---------- touch controls ---------- */

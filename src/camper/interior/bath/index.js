@@ -16,6 +16,7 @@ import { K, lmat, wood, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, 
 import { valance } from '../soft.js';
 import { hangValance } from '../bed.js';
 import { buildToilet } from './toilet.js';
+import { buildSpiceRack } from './spicerack.js';
 
 export const BATH = { x0: K.xR, x1: K.bathX1 - 0.025, z0: K.zL, z1: -0.295, door: [K.bathX1 - 0.66, K.bathX1 - 0.235], doorTop: 3.16, pantry: [K.bathX1 - 0.225, K.bathX1 - 0.002] };   // door parks rearward over the wall toward the entry
 const BZ = -K.basement;
@@ -33,7 +34,7 @@ export function buildBath(ctx) {
     else slab(root, [x0, y0, z0], [x1, y1, z1], m, { tile: 0.9, grain: 'y' });
   };
   const zP = K.dinetteAisleZ;                                          // pantry face = bench aisle face
-  wall2(B.x1 + 0.013, K.bathX1, K.zL, zP - 0.0005, wp, K.F + 0.006, K.CEIL - 0.003);      // dinette-facing wallpaper face, out to the pantry's front edge
+  wall2(B.x1 + 0.013, K.bathX1, K.zL, zP - 0.003, wp, K.F + 0.006, K.CEIL - 0.003);      // dinette-facing wallpaper face, out to the pantry's front edge
   slab(root, [B.x1, FY, K.zL], [B.x1 + 0.013, K.CEIL, B.z1], fg);
   const seg = (xa, xb, ya, yb) => { slab(root, [xa, ya, B.z1 + 0.012], [xb, yb, K.bathZ], wp, { tile: 0.9, grain: 'y' }); slab(root, [xa, Math.max(ya, FY), B.z1], [xb, yb, B.z1 + 0.012], fg); };
   seg(B.x0, B.door[0], K.F, K.CEIL);
@@ -84,19 +85,19 @@ export function buildBath(ctx) {
   // ---------------------------------------------------------------- tall spice pantry forward of the bath door (3072, 3094)
   const pr = makeRun(root, '+z', zP);
   const [px0, px1] = B.pantry, pDepth = Math.abs(BZ - zP) - 0.005, pTop = B.doorTop;
-  hollowBox(pr, px0 + 0.018, px1 - 0.026, K.F + 0.05, pTop - 0.012, pDepth, { shelves: [K.F + 0.45] });
-  // frame edges in the bench plane, door inset flush between them
-  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL - 0.003, [[px0 + 0.018, px1 - 0.018, K.F + 0.05, pTop - 0.012]]).name = 'spicePantryFace';
+  // plain face to the floor; proud two-panel overlay door from 0.25 m up, the opening's sill just above that (3094, 3072)
+  const po = [px0 + 0.041, px1 - 0.033, K.F + 0.27, pTop - 0.018];
+  hollowBox(pr, po[0] - 0.010, po[1] + 0.010, po[2] - 0.010, po[3] + 0.010, pDepth, { mat: wp });
+  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL - 0.003, [po]).name = 'spicePantryFace';
   slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, K.CEIL - 0.003, zP - 0.0195], wood(), { grain: 'y' }).name = 'spicePantrySide';
-  const sp = hingedDoor({ run: pr, x0: px0 + 0.0205, x1: px1 - 0.0205, y0: K.F + 0.0525, y1: pTop - 0.0145, z: -0.0205, hinge: 'left', id: 'bath.spicePantry', label: 'Spice pantry (tall, by the bath)', group: 'Kitchen', pull: { len: 0.16, vertical: true, y: -0.1, x: px1 - px0 - 0.041 - 0.03 } });
-  const wire = mat('chrome');
-  const jarM = [0x6b4a2a, 0xc79a3a, 0x3e5a2e, 0x8a2b20];
-  [0.35, 0.75, 1.15].forEach((by, k) => {
-    const bk = new THREE.Group(); bk.position.set((px1 - px0) / 2 - 0.0205, (K.F + 0.03 + by) - (K.F + 0.03 + B.doorTop - 0.01) / 2, -0.045); sp.pivot.add(bk);
-    bk.add(meshBox(0.15, 0.004, 0.07, wire, [0, 0, 0], { cast: false }));
-    for (const zz of [-0.035, 0.035]) bk.add(meshBox(0.15, 0.06, 0.003, wire, [0, 0.03, zz], { cast: false }));
-    for (let j = 0; j < 3; j++) { const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 12), new THREE.MeshStandardMaterial({ color: jarM[(j + k) % 4], roughness: 0.4 })); jar.position.set(-0.05 + j * 0.05, 0.035, 0); bk.add(jar); }
-  });
+  // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
+  let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.08 - (pTop + po[2] - 0.018) / 2;
+  const spDoor = hingedDoor({ run: pr, x0: po[0] - 0.013, x1: po[1] + 0.013, y0: po[2] - 0.018, y1: pTop, hinge: 'left', rail: 0.048, mid: pMid, maxAngle: THREE.MathUtils.degToRad(100), id: 'bath.spicePantry', label: 'Spice cabinet door (by the bath)', group: 'Kitchen', pull: { len: 0.128, vertical: true, x: pw - 0.024, y: pMid }, enabled: () => (rack && (rack.act.target > 0.5 || rack.act.value > 0.02) ? 'Push the spice rack back in first' : true) });
+  for (const hy of [ph / 2 - 0.11, pMid + 0.03, -ph / 2 + 0.11]) {                    // chrome cup hinges on the back of the door
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.003, 24), mat('chrome')); cup.rotation.x = Math.PI / 2; cup.position.set(0.036, hy, -0.0016); spDoor.pivot.add(cup);
+    spDoor.pivot.add(meshBox(0.026, 0.013, 0.009, mat('chrome'), [0.029, hy, -0.0076]));
+  }
+  rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [po[2] + 0.055, po[2] + 0.29, po[2] + 0.73], yFloor: po[2] + 0.0003, yTop: po[3] - 0.03, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
   slab(root, [px0 - 0.004, FY, BZ - 0.012], [px1 - 0.026, K.CEIL - 0.004, B.z1 + 0.002], fg);   // moulded pantry bump-out seen from inside the bath
 
   // ---------------------------------------------------------------- toilet (rear wall)

@@ -168,8 +168,8 @@ export function lx(run, worldAlong) {
 // Centered at origin, face toward +z, back at z = -t/2.
 // ---------------------------------------------------------------------------
 const doorGeoCache = new Map();
-export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false } = {}) {
-  const key = `${w.toFixed(3)}_${h.toFixed(3)}_${t}_${rail}_${flat}`;
+export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null } = {}) {
+  const key = `${w.toFixed(3)}_${h.toFixed(3)}_${t}_${rail}_${flat}_${mid}`;
   if (doorGeoCache.has(key)) return doorGeoCache.get(key);
   const r = rail ?? Math.min(0.058, Math.min(w, h) * 0.2);
   let geo;
@@ -183,6 +183,7 @@ export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false } = {}) {
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, h / 2 - r / 2, 0]],
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, -h / 2 + r / 2, 0]],
       [boxGeo(w - 2 * r + 0.004, h - 2 * r + 0.004, t - inset, { grain: 'y' }), [0, 0, -inset / 2]],
+      ...(mid == null ? [] : [[boxGeo(w - 2 * r, r, t - 0.0004, { grain: 'x', r: 0.002 }), [0, mid, 0]]]),   // mid rail (tall two-panel doors)
     ];
     geo = mergeAt(parts);
   }
@@ -301,18 +302,18 @@ export function hingedDoor(o) {
   const hingeX = o.hinge === 'left' ? o.x0 : o.x1;
   pivot.position.set(hingeX, (o.y0 + o.y1) / 2, o.z ?? FRONT_GAP);
   o.run.add(pivot);
-  const door = new THREE.Mesh(o.geo || shakerGeo(w, h, t, { flat: o.flat }), o.material || wood());
+  const door = new THREE.Mesh(o.geo || shakerGeo(w, h, t, { flat: o.flat, rail: o.rail, mid: o.mid }), o.material || wood());
   door.castShadow = true; door.receiveShadow = true;
   const sgn = o.hinge === 'left' ? 1 : -1;
   door.userData.front = { id: o.id, move: pivot, w, h, t };
-  door.position.set(sgn * w / 2, 0, t / 2);
+  door.position.set(sgn * w / 2, 0, o.hingeOnFace ? -t / 2 : t / 2);        // hingeOnFace: inset door, hinge pins on its front corner
   pivot.add(door);
   const targets = [door];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? 0.128, o.pull?.vertical ?? true);
     const px = o.pull?.x ?? (sgn * (w - 0.045));          // default: near free edge
     const py = o.pull?.y ?? 0;
-    p.position.set(px, py, t);
+    p.position.set(px, py, o.hingeOnFace ? 0 : t);
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
@@ -417,9 +418,13 @@ export function drawer(o) {
   const boxMesh = new THREE.Mesh(mergeAt(bp), lmat('birch'));
   boxMesh.position.set(0, -0.012, 0.003);              // box front panel tucked 3 mm into the drawer front
   boxMesh.receiveShadow = true;
-  slide.add(boxMesh);
+  // `room`: how much box fits behind the face while shut. The low drawers have the basement wall right behind them,
+  // so their full-depth box (3108) grows out of the cabinet as it slides instead of poking through that wall.
+  const boxG = new THREE.Group(); boxG.name = 'drawerBox'; boxG.userData.mergeKids = true; if (o.room) boxG.userData.dynamic = true;
+  const grow = (out) => { if (o.room) boxG.scale.z = Math.min(1, (o.room + out) / depth); };
+  slide.add(boxG); boxG.add(boxMesh);
   // glides
-  for (const s of [-1, 1]) slide.add(meshBox(0.012, 0.035, depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.008), -0.01, -depth / 2 - 0.008], { cast: false }));
+  for (const s of [-1, 1]) boxG.add(meshBox(0.012, 0.035, depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.008), -0.01, -depth / 2 - 0.008], { cast: false }));
   if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(0, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
   const targets = [front];
   if (o.pull !== false) {
@@ -428,7 +433,7 @@ export function drawer(o) {
     slide.add(p); targets.push(p);
   }
   const travel = o.travel ?? depth * 0.92;
-  const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; }, 'drawer');
+  const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; grow(e * travel); }, 'drawer');
   const entry = registerFront(targets, o, act); slide.userData.entry = entry;
   return { slide, front, act, entry, targets };
 }

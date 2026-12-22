@@ -238,7 +238,7 @@ export const VIEWS = {
   rear:       { pos: [-8.0, 2.2, 1.5],  target: [-1.5, 1.7, 0], mode: 'orbit', label: 'Rear / door' },
   driverSide: { pos: [0.6, 2.0, -8.0],  target: [0.6, 1.7, 0],  mode: 'orbit', label: 'Driver side' },
   roof:       { pos: [-4.5, 6.5, 3.5],  target: [0.2, 3.3, 0],  mode: 'orbit', label: 'Roof' },
-  fromBed:    { pos: [1.55, CAMPER.bedPlatformY + 0.75, 0.15], target: [xr(30), CAMPER.floorY + 1.0, 0.1], mode: 'seat', label: 'Camper: from bed' },
+  fromBed:    { pos: [1.72, CAMPER.bedPlatformY + 0.80, -0.38], target: [-1.2, CAMPER.floorY + 1.0, 0.25], mode: 'seat', label: 'Camper: from bed' },
   kitchen:    { pos: [0.2, CAMPER.floorY + 1.62, -0.05], target: [0.2, CAMPER.floorY + 0.95, 1.1], mode: 'walk', label: 'Camper: kitchen' },
   dinette:    { pos: [-0.1, CAMPER.floorY + 1.62, 0.35], target: [0.35, CAMPER.floorY + 0.9, -0.9], mode: 'walk', label: 'Camper: dinette' },
   doorway:    { pos: [xr(10), CAMPER.floorY + 1.62, 0.05], target: [xr(80), CAMPER.floorY + 1.2, 0.0], mode: 'walk', label: 'Camper: doorway' },

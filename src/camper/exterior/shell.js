@@ -88,7 +88,7 @@ export function buildShell(app, group) {
   // front face recessed 2 mm behind the wing's front face (no z-fighting); top
   // rises above the body's bottom-front fillet so no groove shows at the junction
   const base = roundedSlab([
-    [bx0, C.yB], [C.frontWallX - 0.002, C.yB], [C.frontWallX - 0.002, C.wingBottomY + R_EDGE + 0.012], [bx0, C.wingBottomY + R_EDGE + 0.012],
+    [bx0, C.yB], [C.frontWallX - 0.002, C.yB], [C.frontWallX - 0.002, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)], [bx0, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)],   // never above the cabin's wing floor (it showed as a curb under the dinette)
   ], [0.02, 0.05, 0.0, 0.0], C.basementHalfWidth, 0.03, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 });
   const baseGeo = mergeGeometries([base.band, base.capR, base.capL].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);

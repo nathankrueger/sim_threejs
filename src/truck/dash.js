@@ -188,6 +188,10 @@ export function buildDash(root, screens, out) {
   };
   function tanDS() { if (!cache.has('tanDS')) { const m = tan.clone(); m.name = 'dashTanDS'; m.side = THREE.DoubleSide; cache.set('tanDS', m); } return cache.get('tanDS'); }
   low(0.256, 0.945, 'lowerDashR'); low(-0.945, -0.250, 'lowerDashL');
+  // end panels: close the dash off at both doors (with a door open you could look into an empty shell)
+  const endPanel = (pts, m, name) => { for (const sd of [-1, 1]) { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), eg = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 8 }); add(new THREE.Mesh(eg, m), g, 0, 0, sd > 0 ? 0.936 : -0.944, name).castShadow = true; } };
+  endPanel([[3.930, 1.512], [3.62, 1.512], [3.46, 1.522], [3.425, 1.528], [3.402, 1.335], [3.930, 1.335]], satin(), 'dashEndUpper');
+  endPanel([[3.930, 1.333], [3.404, 1.333], [3.396, 1.300], [3.392, 1.240], [3.396, 1.180], [3.410, 1.127], [3.442, 1.082], [3.505, 1.050], [3.705, 1.030], [3.930, 1.030]], tan, 'dashEndLower');
   // glovebox: bottom-hinged door in a dark reveal, black pull
   add(new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.196, 0.496), cavity()), g, 3.3855, 1.2, 0.61, 'gloveboxReveal').rotation.z = -0.03;
   const hinge = new THREE.Group(); hinge.position.set(3.386, 1.106, 0.61); hinge.name = 'glovebox'; g.add(hinge);

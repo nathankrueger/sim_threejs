@@ -135,7 +135,7 @@ export function mergeStatic(root) {
       if (e.ent) {
         mesh.userData.interactable = e.ent;
         const gone = new Set(e.items.map((i) => i.o));
-        e.ent.targets = e.ent.targets.filter((t) => !gone.has(t)); e.ent.targets.push(mesh);
+        if (e.ent.targets.some((t) => gone.has(t))) { e.ent.targets = e.ent.targets.filter((t) => !gone.has(t)); e.ent.targets.push(mesh); }   // clickable extras (drawer box, rails) stay out of the highlight
       }
       P.add(mesh);
       for (const { o } of e.items) { o.removeFromParent(); merged++; }

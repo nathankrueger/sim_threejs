@@ -118,7 +118,7 @@ export function buildBed(ctx) {
   }
   // soft felt ribs where the raised centre of the ceiling rolls down to the sides (3085, 3079)
   for (const s of [-1, 1]) {
-    const a = new THREE.Vector3(E + 0.05, 3.322, s * 0.60), b = new THREE.Vector3(2.60, 3.218, s * 0.56);
+    const a = new THREE.Vector3(E + 0.05, 3.312, s * 0.60), b = new THREE.Vector3(2.60, 3.206, s * 0.56);
     const g = new THREE.CapsuleGeometry(0.042, a.distanceTo(b), 8, 20); g.scale(1.5, 1, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); worldUV(g, 0.5);
     add(g, felt, 'cabCeilingRib').castShadow = false;
   }
@@ -172,18 +172,18 @@ export function buildBed(ctx) {
 
   // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
   const clRun = makeRun(root, '+z', -zIn), clTop = 3.285;
-  const clx = [cx0 + 0.022, cx1 - 0.022], cl0 = mTop + 0.17, cl1 = 3.12, clDepth = zW - zIn - 0.004;
+  const clx = [cx0 + 0.046, cx1 - 0.022], cl0 = mTop + 0.17, cl1 = 3.12, clDepth = zW - zIn - 0.004;
   faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]).name = 'closetFace';
-  hollowBox(clRun, clx[0], clx[1], cl0, cl1, clDepth, { shelves: [cl0 + 0.34], mat: wp });
+  hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
   slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], wood(), { grain: 'y' }).name = 'closetSide';
   hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { len: 0.16, vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
   const trackY = oT - 0.002;
-  slab(root, [E - 0.014, trackY - 0.012, oz0], [E + 0.002, trackY, oz1], mat('plasticWhite'), { cast: false });
-  const drape = accordion(root, { x: E - 0.006, yTop: trackY - 0.012, yBot: P + 0.185, zStow: oz0 - 0.082, zFull: oz1 - 0.004 });   // parks behind the left trim, only its white stile shows (3085)
+  slab(root, [E + 0.008, trackY - 0.004, oz0 - 0.08], [E + 0.028, trackY + 0.010, oz1 + 0.03], mat('plasticWhite'), { cast: false });
+  const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.012 });   // parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
-  registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => drapeAct.toggle(), state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
+  registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { const tv = ctx.mods.tv; if (drapeAct.target < 0.5 && tv && tv.pose() === 'dinette') tv.goPose('opening'); drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
   return { drapeAct, cabAct };
 }
