@@ -18,6 +18,7 @@ export function buildHUD(app) {
       <div class="vwrap"><div class="views"></div></div>
       <button class="todbtn" title="Time of day">☀︎</button>
       <div class="tod"><label>☀︎ <input type="range" min="0" max="1" step="0.001" value="${app.timeOfDay}"></label><span class="todlbl"></span></div>
+      <button class="sysbtn" title="Show or hide system stats" aria-label="System stats"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="1" y="8" width="3.4" height="6.5" rx="1"/><rect x="6.3" y="4.5" width="3.4" height="10" rx="1"/><rect x="11.6" y="1.5" width="3.4" height="13" rx="1"/></svg></button>
       <button class="walkbtn" title="Walk around (V)">🚶 Walk</button>
       <button class="snd" title="Sound">🔊</button>
       <button class="help" title="Help">?</button>
@@ -27,7 +28,7 @@ export function buildHUD(app) {
       <div class="plist"></div>
     </div>
     <div class="panel systems">
-      <div class="phead"><b>Systems</b></div>
+      <div class="phead"><b>Systems</b><button class="syshide" title="Hide (bring it back with the bars button up top)">–</button></div>
       <div class="sysgrid"></div>
     </div>
     <div class="tip hidden"></div>
@@ -131,7 +132,11 @@ export function buildHUD(app) {
   setInterval(schedule, 700); // states that change over time (temps, levels)
   schedule();
 
-  // Systems readout
+  // Systems readout: the bars button in the top bar shows / hides it; remembered on this device (phones start hidden)
+  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems'; let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
+    const show = (on, keep = true) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (keep) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } };
+    show(saved === null ? !matchMedia('(max-width: 820px), (pointer: coarse)').matches : saved === '1', false);
+    btn.onclick = () => show(panel.classList.contains('off')); root.querySelector('.syshide').onclick = () => show(false); }
   const grid = root.querySelector('.sysgrid');
   const bar = (name, frac, txt, cls = '') => `<div class="sb ${cls}"><span>${name}</span><i style="--f:${Math.round(frac * 100)}%"></i><em>${txt}</em></div>`;
   onSystems(() => {

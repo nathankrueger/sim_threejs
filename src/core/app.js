@@ -8,6 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { ViewMeterPass } from './viewmeter.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { tickActuators } from './anim.js';
@@ -231,6 +232,7 @@ export class App {
     });
     this.fisheye.enabled = false;
     comp.addPass(this.fisheye);
+    if (!P.has('nometer')) comp.addPass(this.viewMeter = new ViewMeterPass());   // reads the picture for the auto-exposure
     comp.addPass(new OutputPass());
   }
 

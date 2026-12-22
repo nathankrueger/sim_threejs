@@ -1,5 +1,5 @@
 // Rear entry door (opens outward, hinged on the passenger edge) with upper +
-// lower windows, paddle latch + deadbolt, and the full screen door (black
+// lower windows, one chrome paddle latch (key locks built in), and the full screen door (black
 // aluminum, crossbars, kick panel, slide-open access panel). Door and screen
 // operate independently or latched together.
 import * as THREE from 'three';
@@ -13,6 +13,7 @@ import { addCut } from './util.js';
 import { flatDecal, vinylMat } from './decals.js';
 import { geese, rearSwooshDoor } from './decal-paths.js';
 import { markDynamic } from './merge.js';
+import { outerLatch, innerLatch, screenLatch } from './doorlatch.js';
 
 const C = CAMPER;
 
@@ -53,10 +54,15 @@ export function buildDoor(app, group) {
   { const r = 0.1, W2 = w / 2 + 0.004, H = h + 0.004; inner.moveTo(-W2, 0); inner.lineTo(-W2, H - r); inner.quadraticCurveTo(-W2, H, -W2 + r, H); inner.lineTo(W2 - r, H); inner.quadraticCurveTo(W2, H, W2, H - r); inner.lineTo(W2, 0); inner.closePath(); }
   frameOuter.holes.push(inner);
   const frameGeo = new THREE.ExtrudeGeometry(frameOuter, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
-  const frame = new THREE.Mesh(frameGeo, blackGloss);
+  const frame = new THREE.Mesh(frameGeo, black);
   frame.position.set(-(D.frameZ[0] + D.frameZ[1]) / 2 + (z0 + z1) / 2, 0, 0.0); frame.name = 'entryDoorFrame';
   frame.castShadow = true;
   root.add(frame);
+  { // second, higher rib along the middle of the frame profile (5813)
+    const rs = new THREE.Shape(), a = 0.018, r = 0.145, W2 = fw / 2 - a, top = fh - a; rs.moveTo(-W2, -0.028); rs.lineTo(W2, -0.028); rs.lineTo(W2, top - r); rs.quadraticCurveTo(W2, top, W2 - r, top); rs.lineTo(-W2 + r, top); rs.quadraticCurveTo(-W2, top, -W2, top - r); rs.closePath();
+    const q = 0.024, ri = 0.125, X = W2 - q, Y = top - q, ip = new THREE.Path(); ip.moveTo(-X, -0.006); ip.lineTo(-X, Y - ri); ip.quadraticCurveTo(-X, Y, -X + ri, Y); ip.lineTo(X - ri, Y); ip.quadraticCurveTo(X, Y, X, Y - ri); ip.lineTo(X, -0.006); ip.closePath(); rs.holes.push(ip);
+    const rib = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 14 }), black);
+    rib.position.set(frame.position.x, 0, 0.0215); rib.castShadow = rib.receiveShadow = true; rib.name = 'entryDoorFrameRib'; root.add(rib); }
   // jamb liner through the wall thickness
   const jamb = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.012, C.wallThickness + 0.02), black);
   jamb.position.set(0, h + 0.006, -C.wallThickness / 2); root.add(jamb);
@@ -64,7 +70,7 @@ export function buildDoor(app, group) {
     const j = new THREE.Mesh(new THREE.BoxGeometry(0.012, h, C.wallThickness + 0.02), black);
     j.position.set(sx * (w / 2 + 0.006), h / 2, -C.wallThickness / 2); root.add(j);
   }
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, 0.02, C.wallThickness + 0.06), mat('trimAluminum'));
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, 0.02, C.wallThickness + 0.06), black);
   sill.position.set(0, -0.01, -C.wallThickness / 2 + 0.01); root.add(sill);
 
   // --- main door (hinge on passenger edge = local +X side) ---
@@ -77,11 +83,9 @@ export function buildDoor(app, group) {
   door.position.x = -hingeX;
   doorPivot.add(door);
   const dt = 0.045;
-  const winUp = { w: 0.40, h: 0.68, cy: h * 0.69 }, winLo = { w: 0.40, h: 0.62, cy: h * 0.28 };
-  const holes = [winUp, winLo].map((wd) => {
-    const p = roundedRectShape(wd.w, wd.h, 0.06, { path: true, cx: 0, cy: wd.cy });
-    return p;
-  });
+  // two identical windows, 0.43 × 0.675 m over their black frames, with a 0.26 m band between them (measured on 5813)
+  const WF = { w: 0.430, h: 0.675 }, winUp = { w: 0.362, h: 0.607, cy: 1.3695 }, winLo = { w: 0.362, h: 0.607, cy: 0.4375 };
+  const holes = [winUp, winLo].map((wd) => roundedRectShape(WF.w - 0.03, WF.h - 0.03, 0.045, { path: true, cx: 0, cy: wd.cy }));
   const slab = new THREE.Mesh(slabGeo(w - 0.006, h - 0.006, dt, 0.09, holes), mat('gelcoat'));
   slab.position.set(0, 0.003, -dt / 2 + 0.004);
   slab.castShadow = slab.receiveShadow = true;
@@ -90,51 +94,43 @@ export function buildDoor(app, group) {
   const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x15181b, roughness: 0.05, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4, depthWrite: false });
   const winMeshes = [];
   for (const wd of [winUp, winLo]) {
-    const fr = new THREE.Mesh(frameGeometry(wd.w + 0.07, wd.h + 0.07, 0.05, dt + 0.016, { r: 0.09, rIn: 0.05 }), blackGloss);
-    fr.position.set(0, wd.cy, -dt / 2 + 0.004); fr.castShadow = true; door.add(fr);
-    const gl = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(wd.w, wd.h, 0.06)), glassMat);
+    const ringS = roundedRectShape(WF.w - 0.008, WF.h - 0.008, 0.052); ringS.holes.push(roundedRectShape(wd.w + 0.008, wd.h + 0.008, 0.034, { path: true }));
+    const fg = new THREE.ExtrudeGeometry(ringS, { depth: dt + 0.007, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 4, curveSegments: 14 }); fg.translate(0, 0, -(dt + 0.007) / 2);
+    const fr = new THREE.Mesh(fg, black);
+    fr.position.set(0, wd.cy, -dt / 2 + 0.006); fr.castShadow = true; door.add(fr);
+    const gl = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(wd.w + 0.004, wd.h + 0.004, 0.032)), glassMat);
     gl.position.set(0, wd.cy, -dt / 2 + 0.004); door.add(gl);
     winMeshes.push(fr, gl);
   }
   // etched flying geese on the upper glass, swoosh continuing across the slab (photo 5813, traced)
   const zMid = (z0 + z1) / 2, local = (z, y) => [z - zMid, y - y0];
-  const goose = flatDecal(geese, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (z, y) => local(z, y - 0.02));
+  const goose = flatDecal(geese, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (z, y) => local(z, y - 0.04));
   goose.position.z = -dt / 2 + 0.0065; door.add(goose);
   const dsw = flatDecal(rearSwooshDoor, vinylMat(), local);
   dsw.position.z = 0.0092; door.add(dsw);
-  // paddle latch (chrome) on the free (driver) edge + deadbolt
-  const chrome = mat('chrome');
-  const latchBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.02), chrome);
-  latchBody.position.set(-w / 2 + 0.07, 0.93, 0.01); latchBody.castShadow = true; door.add(latchBody);
-  const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.012), mat('stainlessDark'));
-  paddle.position.set(-w / 2 + 0.07, 0.92, 0.024); door.add(paddle);
-  const dead = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.02, 20), chrome);
-  dead.rotation.x = Math.PI / 2; dead.position.set(-w / 2 + 0.07, 1.08, 0.012); door.add(dead);
-  // inside: chrome paddle latch plate with RED lock lever (photos 3125–3127)
-  const inPlate = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.13, 0.008), chrome);
-  inPlate.position.set(-w / 2 + 0.075, 0.95, -dt - 0.0); door.add(inPlate);
-  const inHandle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.018), mat('stainlessDark'));
-  inHandle.position.set(-w / 2 + 0.07, 0.97, -dt - 0.012); door.add(inHandle);
-  const lockPiv = new THREE.Group(); lockPiv.position.set(-w / 2 + 0.095, 0.905, -dt - 0.01); door.add(lockPiv);
-  const lockLever = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.01), new THREE.MeshStandardMaterial({ color: 0xc8161d, roughness: 0.45 }));
-  lockLever.position.x = -0.018; lockPiv.add(lockLever);
+  // the latch: one chrome housing at the free (driver) edge, halfway between the windows (5813); plate, paddle
+  // and red lock lever on the inside (3125–3127)
+  const latch = outerLatch(); latch.g.position.set(-w / 2 + 0.0575, 0.938, 0.0084); door.add(latch.g);
+  const inLatch = innerLatch(); inLatch.g.position.set(-w / 2 + 0.103, 0.978, -dt - 0.0002); inLatch.g.rotation.y = Math.PI; door.add(inLatch.g);
   // louvered blinds over both door windows (inside face)
   const blindMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1e, roughness: 0.6 });
   for (const wd of [winUp, winLo]) {
-    const bf = new THREE.Mesh(frameGeometry(wd.w + 0.07, wd.h + 0.07, 0.04, 0.014, { r: 0.08, rIn: 0.05 }), blindMat);
+    const bf = new THREE.Mesh(frameGeometry(WF.w, WF.h, 0.062, 0.014, { r: 0.055, rIn: 0.03 }), blindMat);
     bf.position.set(0, wd.cy, -dt - 0.006); door.add(bf);
-    const nS = Math.round(wd.h / 0.03);
+    const lh = WF.h - 0.124, nS = Math.round(lh / 0.024);
     for (let i = 0; i < nS; i++) {
-      const sl = new THREE.Mesh(new THREE.BoxGeometry(wd.w - 0.01, 0.022, 0.003), blindMat);
-      sl.position.set(0, wd.cy - wd.h / 2 + 0.02 + i * (wd.h - 0.04) / (nS - 1), -dt - 0.01); sl.rotation.x = 0.5; door.add(sl);
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(WF.w - 0.118, 0.022, 0.003), blindMat);
+      sl.position.set(0, wd.cy - lh / 2 + 0.012 + i * (lh - 0.024) / (nS - 1), -dt - 0.01); sl.rotation.x = 0.5; door.add(sl);
     }
   }
   let locked = false;
-  const lockAct = new Actuator({ duration: 0.25, ease: ease.inOut, apply: (t) => { lockPiv.rotation.z = t * 1.2; } });
-  // hinges (3, on passenger edge, outside)
-  for (const hy of [0.2, h / 2, h - 0.25]) {
-    const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 12), mat('trimAluminum'));
-    hg.position.set(hingeX + 0.004, hy, 0.016); root.add(hg);
+  const lockAct = new Actuator({ duration: 0.25, ease: ease.inOut, apply: (t) => { inLatch.lock.rotation.z = -0.62 + t * 1.45; for (const p of latch.plugs) p.rotation.z = -t * Math.PI / 2; } });
+  // both paddles swing out for a moment when the door is opened
+  const pullAct = new Actuator({ duration: 0.22, ease: ease.inOut, apply: (t) => { latch.paddle.rotation.y = -t * 0.5; inLatch.paddle.rotation.y = t * 0.55; }, onArrive: (v) => { if (v === 1) pullAct.close(); } });
+  // hinges: two slim black barrels set into the passenger side of the frame (5813)
+  for (const hy of [0.375, 1.02]) for (let i = 0; i < 6; i++) {
+    const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.0445, 14), black);
+    hg.position.set(hingeX + 0.029, hy + (i - 2.5) * 0.0465, 0.0245); root.add(hg);
   }
   // rubber seal ring (inner)
   const seal = new THREE.Mesh(frameGeometry(w - 0.02, h - 0.02, 0.012, 0.012, { r: 0.08, rIn: 0.07 }), mat('rubberBlack'));
@@ -155,6 +151,7 @@ export function buildDoor(app, group) {
   scr.position.set(-hingeX, 0.022, SCR_Z - doorPivot.position.z);
   screenPivot.add(scr);
   const sw = w - 0.03, sh = h - 0.03, bar = 0.038, st = 0.03;
+  const railU = 1.046, railL = 0.786;   // cross rails: just under the upper window, just over the lower one (3123)
   const blackAlu = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.62, metalness: 0.0 }); // black powder-coat, no glints
   const addBar = (x, y, bw, bh, d = st) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, d), blackAlu); m.position.set(x, y, 0); m.castShadow = true; scr.add(m); return m; };
   // stiles run full height; rails are 3 mm shallower each face and end 3 mm
@@ -163,7 +160,7 @@ export function buildDoor(app, group) {
   const scrBars = [
     addBar(-sw / 2 + bar / 2, sh / 2, bar, sh), addBar(sw / 2 - bar / 2, sh / 2, bar, sh),
     addBar(0, sh - bar / 2, railW, bar - 0.003, railD), addBar(0, bar / 2 + 0.0015, railW, bar - 0.003, railD),
-    addBar(0, h * 0.61, railW, bar, railD), addBar(0, h * 0.47, railW, bar, railD),
+    addBar(0, railU, railW, bar, railD), addBar(0, railL, railW, bar, railD),
   ];
   // kick panel (embossed)
   const kickD = st - 0.012;
@@ -178,30 +175,35 @@ export function buildDoor(app, group) {
   const mesh = new THREE.MeshStandardMaterial({ color: 0x55575b, map: gridT, roughness: 0.95, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
   const panel = (x, y, pw, ph) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
   // middle band (photos 5603 / 3123): latch side (driver, local -X) is the
-  // slide panel's opening; the hinge-side 58 % is screened. The panel rides
+  // slide panel's opening; the hinge-side half is screened (3123). The panel rides
   // in a track on the inside face and slides over the screened part.
-  const divX = -sw / 2 + bar + sw * 0.42 - bar; // opening / screen divider
-  const bandY = (h * 0.47 + h * 0.61) / 2, bandH = h * 0.14 - bar;
+  const divX = 0; // opening / screen divider
+  const bandY = (railL + railU) / 2, bandH = railU - railL - bar;
   const meshes = [
-    panel(0, (h * 0.61 + sh) / 2, sw - 2 * bar, sh - h * 0.61 - bar),
+    panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar),
     panel((divX + sw / 2 - bar) / 2, bandY, sw / 2 - bar - divX, bandH),
-    panel(0, (0.28 + h * 0.47) / 2, sw - 2 * bar, h * 0.47 - 0.28 - bar / 2),
+    panel(0, (0.28 + railL) / 2, sw - 2 * bar, railL - 0.28 - bar / 2),
   ];
   const divider = addBar(divX, bandY, 0.016, bandH + 0.006, railD - 0.004);
   scrBars.push(divider);
   const slideTrackW = divX - (-sw / 2 + bar) + 0.012;
-  const slide = new THREE.Mesh(new THREE.BoxGeometry(slideTrackW, bandH + 0.02, 0.008), blackAlu);
+  // flat panel with a quarter-round bite out of its lower latch-side corner: it clears the lever latch when closed (3123, 3124)
+  const slideShape = new THREE.Shape(); { const X = slideTrackW / 2, Y = (bandH + 0.02) / 2, c = 0.112, d = 0.080;
+    slideShape.moveTo(-X + c, -Y); slideShape.lineTo(X, -Y); slideShape.lineTo(X, Y); slideShape.lineTo(-X, Y); slideShape.lineTo(-X, -Y + d); slideShape.lineTo(-X + 0.036, -Y + d); slideShape.bezierCurveTo(-X + c * 0.62, -Y + d, -X + c, -Y + d * 0.6, -X + c, -Y); }
+  const slideG = new THREE.ExtrudeGeometry(slideShape, { depth: 0.008, bevelEnabled: false, curveSegments: 12 }); slideG.translate(0, 0, -0.004);
+  const slide = new THREE.Mesh(slideG, new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.6, metalness: 0.0 }));
   const slideClosedX = -sw / 2 + bar + slideTrackW / 2 - 0.004;
-  slide.position.set(slideClosedX, bandY, -railD / 2 - 0.0045);
+  slide.position.set(slideClosedX, bandY, -railD / 2 - 0.0045); slide.castShadow = true;
   scr.add(slide);
-  slide.material = new THREE.MeshStandardMaterial({ color: 0x323436, roughness: 0.6, metalness: 0.0 });
-  const slideKnob = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), mat('plasticBlack'));
-  slideKnob.rotation.set(0, -Math.PI / 2, Math.PI / 2); slideKnob.position.set(slideTrackW / 2 - 0.035, 0, -0.004); slide.add(slideKnob);
-  const pull = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 8, 18, Math.PI), new THREE.MeshStandardMaterial({ color: 0x2e3033, roughness: 0.5 }));
-  pull.position.set(-sw / 2 + 0.1, h * 0.47, -railD / 2); pull.rotation.x = -Math.PI / 2; scr.add(pull);
-  // latch tab that ties screen door to main door
-  const tie = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.008), blackAlu);
-  tie.position.set(-sw / 2 + 0.019, 0.8, st / 2 + 0.0035); scr.add(tie);
+  // slim curved pull near the hinge-side edge, a short finger rib at the other
+  const slideKnob = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.052, 0.002], [0.003, -0.036, -0.012], [0.004, 0, -0.016], [0.003, 0.036, -0.012], [0, 0.052, 0.002]].map((p) => new THREE.Vector3(...p))), 24, 0.0045, 10), mat('plasticBlack'));
+  slideKnob.position.set(slideTrackW / 2 - 0.045, 0.012, -0.004); slide.add(slideKnob);
+  const slideRib = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.075, 0.005), mat('plasticBlack')); slideRib.position.set(-slideTrackW / 2 + 0.018, 0.025, -0.0062); slide.add(slideRib);
+  const sLatch = screenLatch(mat('plasticBlack')); sLatch.g.rotation.y = Math.PI; sLatch.g.position.set(-sw / 2 + bar - 0.002, railL + bar / 2 - 0.002, -railD / 2 + 0.002); scr.add(sLatch.g);
+  // black catch on the main door that the screen door hooks onto, just above the lever latch (3125–3127)
+  const tie = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRectShape(0.026, 0.022, 0.006), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 2 }), black);
+  tie.rotation.y = Math.PI; tie.position.set(-w / 2 + 0.112, 0.902, -dt); door.add(tie);
+  const hook = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.030, 0.004), mat('stainlessDark')); hook.position.set(-w / 2 + 0.112, 0.884, -dt - 0.007); door.add(hook);
 
   // --- state ---
   const DOOR_OPEN = 1.85, SCREEN_OPEN = DOOR_OPEN; // fully open screen comes to rest against the open door
@@ -221,24 +223,26 @@ export function buildDoor(app, group) {
     apply: (t) => { scrT = t; setScreen(); },
     onArrive: (v) => { if (v === 0) playSfx('click', root, { zone: 'any', volume: 0.8 }); },
   });
-  const slideAct = new Actuator({ duration: 0.5, ease: ease.inOut, apply: (t) => { slide.position.x = slideClosedX + t * (sw * 0.4); } });
+  const leverAct = new Actuator({ duration: 0.2, ease: ease.inOut, apply: (t) => { sLatch.lever.rotation.z = -t * 0.45; }, onArrive: (v) => { if (v === 1) leverAct.close(); }
+  });
+  const slideAct = new Actuator({ duration: 0.5, ease: ease.inOut, apply: (t) => { slide.position.x = slideClosedX + t * (sw / 2 - bar - 0.004); } });
 
-  markDynamic(doorPivot, screenPivot, lockPiv, slide);
+  markDynamic(doorPivot, screenPivot, latch.paddle, inLatch.paddle, inLatch.lock, sLatch.lever, ...latch.plugs, slide);
   const api = {
     isOpen: () => doorAct.target > 0.5,
     screenOpen: () => screenAct.target > 0.5 || (linked && doorAct.target > 0.5),
     toggleDoor() {
       if (doorAct.target < 0.5 && app.devices['rear.grabHandle']?.folded?.()) { flash('Fold the grab handle out first'); return; }
-      if (locked && doorAct.target < 0.5) { flash('Door is locked — flip the red lever (slide the screen panel open to reach it)'); return; }
+      if (locked && doorAct.target < 0.5) { flash('Door is locked — turn the key in the latch, or flip the red lever inside'); return; }
       if (doorAct.target > 0.5) { // closing
         if (!linked && screenAct.target > 0.5) { screenAct.close(); setTimeout(() => doorAct.close(), 700); return; }
         doorAct.close();
-      } else { playSfx('latch', root, { zone: 'any' }); doorAct.open(); }
+      } else { playSfx('latch', root, { zone: 'any' }); pullAct.open(); doorAct.open(); }
     },
     toggleScreen() {
       if (linked) { linked = false; }
       if (doorAct.target < 0.5) { flash('Open the main door first — the screen door is behind it'); return; }
-      screenAct.toggle();
+      leverAct.open(); screenAct.toggle();
     },
     toggleLink() {
       if (linked) { linked = false; screenAct.set(doorAct.value > 0.5 ? 1 : 0, { instant: true }); setScreen(); return; }
@@ -249,27 +253,32 @@ export function buildDoor(app, group) {
   };
   app.devices['door.entry'] = { isOpen: api.isOpen, screenOpen: api.screenOpen, open: () => !api.isOpen() && api.toggleDoor(), close: () => api.isOpen() && api.toggleDoor() };
 
-  registerInteractable([slab, latchBody, paddle, dead, inHandle, ...winMeshes, seal], {
+  registerInteractable([slab, ...latch.pullMeshes, ...inLatch.pullMeshes, ...winMeshes, seal], {
     id: 'door.entry', label: 'Entry door', group: 'Entry',
     action: () => api.toggleDoor(),
     state: () => (doorAct.target > 0.5 ? 'Open' : 'Closed') + (linked ? ' · linked to screen' : ''),
     verb: () => (doorAct.target > 0.5 ? 'Close' : 'Open'),
     extra: [{ label: 'Link screen', action: () => api.toggleLink() }],
   });
-  registerInteractable([...scrBars, kick, ...meshes, tie, pull], {
+  registerInteractable([...scrBars, kick, ...meshes, tie, hook, ...sLatch.meshes], {
     id: 'door.screen', label: 'Screen door', group: 'Entry',
     action: () => api.toggleScreen(),
     state: () => (api.screenOpen() ? 'Open' : 'Closed') + (linked ? ' · linked' : ''),
     verb: () => (api.screenOpen() ? 'Close screen' : 'Open screen'),
     enabled: () => (doorAct.target > 0.5 || linked ? true : 'Open the main door first — the screen door is behind it'),
   });
-  registerInteractable([lockLever, inPlate, inHandle], {
+  const setLock = () => { locked = !locked; lockAct.set(locked ? 1 : 0); playSfx('click', root, { zone: 'any' }); };
+  registerInteractable(latch.keyMeshes, {
+    id: 'door.key', label: 'Entry door key lock', group: 'Entry',
+    action: setLock, state: () => (locked ? 'Locked' : 'Unlocked'), verb: () => (locked ? 'Unlock' : 'Lock'),
+  });
+  registerInteractable([...inLatch.lockMeshes, ...inLatch.plateMeshes], {
     id: 'door.lock', label: 'Entry door lock (red lever)', group: 'Entry',
-    action: () => { locked = !locked; lockAct.set(locked ? 1 : 0); playSfx('click', root, { zone: 'any' }); },
+    action: setLock,
     state: () => (locked ? 'Locked' : 'Unlocked'), verb: () => (locked ? 'Unlock' : 'Lock'),
     enabled: () => (doorAct.target > 0.5 || slideAct.target > 0.5 ? true : 'Slide the screen-door panel open to reach the latch'),
   });
-  registerInteractable([slide, slideKnob], {
+  registerInteractable([slide, slideKnob, slideRib], {
     id: 'door.screen.slider', label: 'Screen door slide panel', group: 'Entry',
     action: () => { playSfx('drawer', root, { zone: 'any', volume: 0.5 }); slideAct.toggle(); },
     state: () => (slideAct.target > 0.5 ? 'Open (reach the latch)' : 'Closed'),

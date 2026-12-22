@@ -93,7 +93,7 @@ const defs = {
   },
   counterMontanaDusk: () => {
     const s = T.montanaDusk();
-    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 });
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 1, specularIntensity: 0.7 });
   },
   wallpaper: () => {
     const s = T.wallpaper();

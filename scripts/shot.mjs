@@ -1,7 +1,7 @@
 // Headless screenshots for visual verification.
 //   node scripts/shot.mjs exterior:0.55 kitchen:0.9:kitchen.glass.cover+kitchen.burner.0 [--w=1600 --h=900 --q=high --out=shots]
 // Spec: view[:timeOfDay[:id+id+…]]  — ids are interactables to activate (in order) before the shot.
-// Custom camera: cam=x,y,z@tx,ty,tz instead of a view name.
+// Custom camera: cam=x,y,z@tx,ty,tz instead of a view name (seat=… looks any way, also up).
 // Starts its own Vite dev server; uses the system Chrome via playwright-core.
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
@@ -43,6 +43,8 @@ for (const spec of specs) {
     if (view.startsWith('cam=')) {
       const [p, t] = view.slice(4).split('@').map((s) => s.split(',').map(Number));
       app.setMode('orbit', { pos: p, target: t }); app.camera.position.set(...p); app.orbit.target.set(...t); app.orbit.update();
+    } else if (view.startsWith('seat=')) {                       // stand or sit there and look anywhere, also straight up
+      const [p, t] = view.slice(5).split('@').map((s) => s.split(',').map(Number)); app.setMode('seat', { pos: p, target: t });
     } else app.setView(view);
     if (acts) for (const id of acts.split('+')) { if (!activate(id)) console.warn('activate failed: ' + id); }
   }, { view, time, acts });

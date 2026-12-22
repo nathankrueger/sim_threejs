@@ -1,4 +1,4 @@
-// Deep stainless sink with black cutting-board cover, chrome pull-down
+// Drop-in stainless sink (3097) with black cutting-board cover, chrome pull-down
 // gooseneck faucet (on/off + hot/warm/cold), visible water stream + splash +
 // steam, and the Suburban water-heater switch panel (GAS ON / RESET / ELECTRIC
 // ON) with its warning sticker (photos 2338, 6178).
@@ -10,7 +10,9 @@ import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF, hasPropane, has12V, has120V } from '../../../core/systems.js';
 import { K, lmat, meshBox, boxGeo, plate, rocker } from '../kit.js';
 import { roundedRectShape } from '../../../core/geom.js';
+import { worldUV } from '../soft.js';
 import { KITCHEN } from './cabinets.js';
+import { bowlGeometry, ring, strainer } from './bowl.js';
 
 function rrPath(x0, x1, z0, z1, r, path = false) {
   // rounded rect in the (x, -z) plane for horizontal extrusion
@@ -34,39 +36,47 @@ export function buildSink(ctx) {
   const [x0, x1] = KITCHEN.sinkX, [z0, z1] = KITCHEN.sinkZ;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const steel = mat('stainless');
-  const BOWL = 0.19;                 // normal 7½" kitchen basin
+  const BOWL = 0.178;                // 7" basin
+  const RIM = 0.0035;                // rim top above the counter
 
-  // ---------------------------------------------------------------- bowl
-  const rim = rrPath(x0 - 0.018, x1 + 0.018, z0 - 0.018, z1 + 0.018, 0.04);
-  rim.holes.push(rrPath(x0, x1, z0, z1, 0.03, true));
-  const rimMesh = new THREE.Mesh(horiz(rim, 0.004, K.CT + 0.004), steel);
+  // ---------------------------------------------------------------- bowl (photo 3097)
+  const sinkSteel = steel.clone(); sinkSteel.side = THREE.DoubleSide; sinkSteel.roughness = 0.55; sinkSteel.anisotropy = 0;   // smooth highlights: anisotropy follows the triangles on curved walls
+  sinkSteel.metalness = 0.92; sinkSteel.color.set(0xdcdad6); sinkSteel.name = 'sinkSteel';
+  const LEDGE = 0.085, LIP = 0.025;  // faucet ledge behind the bowl; rim on the other three sides
+  const rim = rrPath(x0 - LIP + 0.0015, x1 + LIP - 0.0015, z0 - LIP + 0.0015, z1 + LEDGE - 0.0015, 0.036);
+  rim.holes.push(new THREE.Path(ring(cx, cz, (x1 - x0) / 2, (z1 - z0) / 2, 0.055).slice(0, -1).map(([x, z]) => new THREE.Vector2(x, -z)).reverse()));   // same outline as the bowl
+  const rimG = new THREE.ExtrudeGeometry(rim, { depth: RIM - 0.0015, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: 0, bevelSegments: 3, curveSegments: 10 });
+  rimG.rotateX(-Math.PI / 2); rimG.translate(0, K.CT, 0); worldUV(rimG, 0.45);
+  const rimMesh = new THREE.Mesh(rimG, sinkSteel); rimMesh.name = 'sinkRim';
   rimMesh.receiveShadow = true;
   root.add(rimMesh);
-  const wall = rrPath(x0, x1, z0, z1, 0.03);
-  wall.holes.push(rrPath(x0 + 0.0015, x1 - 0.0015, z0 + 0.0015, z1 - 0.0015, 0.029, true));
-  const wallMat = steel.clone(); wallMat.side = THREE.DoubleSide;
-  const walls = new THREE.Mesh(horiz(wall, BOWL, K.CT), wallMat);
-  walls.receiveShadow = true;
-  root.add(walls);
-  const bottom = new THREE.Mesh(horiz(rrPath(x0 + 0.003, x1 - 0.003, z0 + 0.003, z1 - 0.003, 0.028), 0.002, K.CT - BOWL + 0.003), steel);   // sits inside the walls, 1 mm up
-  bottom.receiveShadow = true;
-  root.add(bottom);
-  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.003, 32), mat('satinNickel'));
-  drain.position.set(cx, K.CT - BOWL + 0.0045, cz + 0.03); root.add(drain);
-  const drainHole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.002, 24), lmat('blackMatte'));
-  drainHole.position.set(cx, K.CT - BOWL + 0.0065, cz + 0.03); root.add(drainHole);
+  const dz = cz + 0.015, B = bowlGeometry({ x0: x0 + 0.0014, x1: x1 - 0.0014, z0: z0 + 0.0014, z1: z1 - 0.0014, yTop: K.CT + RIM - 0.0004, depth: BOWL, drain: [cx, dz] });
+  for (const k of ['walls', 'floor']) { const m = new THREE.Mesh(B[k], sinkSteel); m.name = 'sink.' + k; m.castShadow = m.receiveShadow = true; root.add(m); }
+  const pipeDark = lmat('blackMatte').clone(); pipeDark.side = THREE.DoubleSide; pipeDark.name = 'sinkPipe';
+  const cupSteel = mat('satinNickel').clone(); cupSteel.side = THREE.DoubleSide; cupSteel.name = 'strainerSteel';
+  const basket = strainer({ steel: cupSteel, dark: pipeDark, y: B.drainY }); basket.position.x = cx; basket.position.z = dz; root.add(basket);
 
   // ---------------------------------------------------------------- cutting-board cover
-  const coverShape = roundedRectShape(x1 - x0 + 0.05, z1 - z0 + 0.05, 0.025);
-  coverShape.holes.push(roundedRectShape(0.05, 0.022, 0.011, { path: true, cx: (x1 - x0) / 2 - 0.05, cy: -(z1 - z0) / 2 + 0.03 }));
-  const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.003, bevelSegments: 2 });
-  cg.rotateX(-Math.PI / 2);
-  const board = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 }));
+  // black composite board: chamfered edge, a raised field whose front line dips around the finger hole (3096, 3107)
+  const bw = x1 - x0 + 0.044, bd = z1 - z0 + 0.044, holeY = bd / 2 - 0.032;     // shape +y = aisle side
+  const finger = () => roundedRectShape(0.052, 0.022, 0.011, { path: true, cx: 0, cy: holeY });
+  const coverShape = roundedRectShape(bw - 0.006, bd - 0.006, 0.036); coverShape.holes.push(finger());
+  const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 10 });
+  cg.rotateX(-Math.PI / 2); cg.translate(0, 0.003, 0);
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 });
+  const board = new THREE.Mesh(cg, boardMat);
+  { const f = new THREE.Shape(), X = bw / 2 - 0.013, Y = bd / 2 - 0.013, r = 0.026, d = holeY - 0.026;
+    f.moveTo(-X + r, -Y); f.lineTo(X - r, -Y); f.quadraticCurveTo(X, -Y, X, -Y + r); f.lineTo(X, Y - r); f.quadraticCurveTo(X, Y, X - r, Y);
+    f.lineTo(0.092, Y); f.bezierCurveTo(0.066, Y, 0.066, d, 0.040, d); f.lineTo(-0.040, d); f.bezierCurveTo(-0.066, d, -0.066, Y, -0.092, Y);
+    f.lineTo(-X + r, Y); f.quadraticCurveTo(-X, Y, -X, Y - r); f.lineTo(-X, -Y + r); f.quadraticCurveTo(-X, -Y, -X + r, -Y);
+    const fg = new THREE.ExtrudeGeometry(f, { depth: 0.0012, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0014, bevelSegments: 2, curveSegments: 10 });
+    fg.rotateX(-Math.PI / 2); fg.translate(0, 0.0148, 0);
+    const field = new THREE.Mesh(fg, boardMat); field.castShadow = field.receiveShadow = true; board.add(field); }
   board.castShadow = true; board.receiveShadow = true;
   const boardG = new THREE.Group();
   boardG.add(board);
   root.add(boardG);
-  const homeB = new THREE.Vector3(cx, K.CT + 0.0045, cz), awayB = new THREE.Vector3(0.88, K.CT + 0.001, 0.79);
+  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(0.88, K.CT + 0.0006, 0.79);
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {
@@ -85,25 +95,33 @@ export function buildSink(ctx) {
 
   // ---------------------------------------------------------------- faucet (pull-down gooseneck)
   const chrome = mat('chrome');
-  const fx = cx, fz = z1 + 0.05, fy = K.CT;
+  const fx = cx, fz = z1 + 0.046, fy = K.CT + RIM;
   const faucet = new THREE.Group(); faucet.position.set(fx, fy, fz); root.add(faucet);
-  const esc = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.012, 32), chrome); esc.position.y = 0.006; faucet.add(esc);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.023, 0.13, 32), chrome); body.position.y = 0.077; faucet.add(body);
-  const neck = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.13, 0), new THREE.Vector3(0, 0.25, 0.0), new THREE.Vector3(0, 0.36, -0.035),
-    new THREE.Vector3(0, 0.385, -0.12), new THREE.Vector3(0, 0.35, -0.2), new THREE.Vector3(0, 0.29, -0.225),
-  ], false, 'catmullrom', 0.5);
-  const neckMesh = new THREE.Mesh(new THREE.TubeGeometry(neck, 64, 0.0135, 16, false), chrome);
+  // long rounded deck plate on the ledge, tapered body, one round arch, pull-down head with a dark joint (3096, 3097, 6178)
+  const plateG = new THREE.ExtrudeGeometry(roundedRectShape(0.252, 0.052, 0.026), { depth: 0.003, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 4, curveSegments: 14 });
+  plateG.rotateX(-Math.PI / 2); plateG.translate(0, 0.0002, 0);
+  const esc = new THREE.Mesh(plateG, chrome); esc.castShadow = esc.receiveShadow = true; faucet.add(esc);
+  const body = new THREE.Mesh(new THREE.LatheGeometry([[0.0275, 0.005], [0.0272, 0.010], [0.0258, 0.018], [0.0236, 0.045], [0.0212, 0.080], [0.0182, 0.115], [0.0156, 0.145], [0.0141, 0.170], [0.0133, 0.200]].map(([r, h]) => new THREE.Vector2(r, h)), 40), chrome); body.castShadow = true; faucet.add(body);
+  const R = 0.105, yArc = 0.290, tip = yArc - 0.018;
+  const neck = new THREE.CurvePath(); neck.add(new THREE.LineCurve3(new THREE.Vector3(0, 0.195, 0), new THREE.Vector3(0, yArc, 0)));
+  const arcPts = Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI; return new THREE.Vector3(0, yArc + Math.sin(a) * R, -R + Math.cos(a) * R); });
+  neck.add(new THREE.CatmullRomCurve3(arcPts)); neck.add(new THREE.LineCurve3(arcPts[24], new THREE.Vector3(0, tip, -2 * R)));
+  const neckMesh = new THREE.Mesh(new THREE.TubeGeometry(neck, 72, 0.0130, 20, false), chrome);
   neckMesh.castShadow = true; faucet.add(neckMesh);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0185, 0.075, 28), chrome);
-  head.position.set(0, 0.245, -0.226); faucet.add(head);
-  const headFace = new THREE.Mesh(new THREE.CircleGeometry(0.015, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }));
-  headFace.rotation.x = Math.PI / 2; headFace.position.set(0, 0.2065, -0.226); faucet.add(headFace);
-  // side lever (viewer's right = world -x)
-  const leverPivot = new THREE.Group(); leverPivot.position.set(-0.022, 0.11, 0); faucet.add(leverPivot);
-  const lever = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.07, 4, 10), chrome);
-  lever.rotation.z = Math.PI / 2; lever.position.set(-0.04, 0.0, 0); leverPivot.add(lever);
-  const leverHub = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 20), chrome); leverHub.rotation.z = Math.PI / 2; leverPivot.add(leverHub);
+  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.0134, 0.0134, 0.0025, 28), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }));
+  joint.position.set(0, tip - 0.0005, -2 * R); faucet.add(joint);
+  const HEAD = 0.125, headY = tip - 0.002 - HEAD / 2;
+  const head = new THREE.Mesh(new THREE.LatheGeometry([[0, HEAD / 2], [0.0138, HEAD / 2], [0.0146, HEAD / 2 - 0.004], [0.0158, -HEAD / 2 + 0.030], [0.0162, -HEAD / 2 + 0.004], [0.0152, -HEAD / 2], [0, -HEAD / 2]].map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 32), chrome);
+  head.castShadow = true; head.position.set(0, headY, -2 * R); faucet.add(head);
+  const headFace = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }));
+  headFace.rotation.x = Math.PI / 2; headFace.position.set(0, headY - HEAD / 2 - 0.0006, -2 * R); faucet.add(headFace);
+  // side valve (viewer's right = world -x): a stubby barrel with a slim lever hanging off its end
+  const leverHub = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.066], [0.0118, 0.066], [0.0130, 0.0648], [0.0130, 0.010], [0, 0.010]].map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 28), chrome);
+  leverHub.rotation.z = Math.PI / 2; leverHub.position.y = 0.072; faucet.add(leverHub);
+  const leverPivot = new THREE.Group(); leverPivot.position.set(-0.060, 0.072, 0); faucet.add(leverPivot);
+  const levG = new THREE.ExtrudeGeometry(roundedRectShape(0.0115, 0.088, 0.0055, { cy: -0.036 }), { depth: 0.0035, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 3, curveSegments: 10 });
+  levG.rotateY(-Math.PI / 2); levG.rotateZ(-0.16);
+  const lever = new THREE.Mesh(levG, chrome); lever.castShadow = true; lever.position.x = -0.0045; leverPivot.add(lever);
 
   // water stream
   const streamTex = (() => {
@@ -122,7 +140,7 @@ export function buildSink(ctx) {
   { const z0 = new THREE.Matrix4().compose(new THREE.Vector3(cx, K.CT - 0.1, cz), new THREE.Quaternion(), new THREE.Vector3(0, 0, 0)); for (let i = 0; i < 24; i++) splash.setMatrixAt(i, z0); splash.instanceMatrix.needsUpdate = true; splash.computeBoundingBox?.(); splash.computeBoundingSphere?.(); }
   const drops = Array.from({ length: 24 }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0 }));
   const pool = new THREE.Mesh(new THREE.CircleGeometry(0.09, 28), new THREE.MeshPhysicalMaterial({ color: 0xcfe2ec, roughness: 0.02, transparent: true, opacity: 0.0, depthWrite: false }));
-  pool.rotation.x = -Math.PI / 2; pool.position.set(cx, K.CT - BOWL + 0.006, cz + 0.02); pool.userData.noPick = true; root.add(pool);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(cx, B.drainY + 0.0042, dz); pool.userData.noPick = true; pool.visible = false; root.add(pool);
   const steamMat = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
   const steam = Array.from({ length: 10 }, () => { const s = new THREE.Sprite(steamMat.clone()); s.scale.setScalar(0.06); s.position.set(cx, K.CT, cz); s.userData.noPick = true; root.add(s); return { s, life: Math.random() }; });
 
@@ -134,7 +152,7 @@ export function buildSink(ctx) {
     playSfx('click', faucet, { zone: 'camper', volume: 0.4 });
     if (!on) stopWater('kitchen.faucet');
   };
-  registerInteractable([lever, leverHub, body, neckMesh, head], {
+  registerInteractable([lever, leverHub, body, neckMesh, head, joint, headFace, esc], {
     id: 'kitchen.faucet', label: 'Kitchen faucet', group: G,
     action: () => setFaucet(!st.on),
     state: () => (!st.on ? 'Off' : st.flow.value < 0.05 ? 'On — no water' : `Running ${Math.round(waterTempF(st.hot))}°F`),
@@ -152,12 +170,12 @@ export function buildSink(ctx) {
     st.flow.target = avail; st.flow.tick(dt);
     const f = st.flow.value;
     // lever pose: lifted when on, rotated toward hot (back) / cold (front)
-    leverPivot.rotation.z += ((st.on ? 0.55 : 0) - leverPivot.rotation.z) * Math.min(1, dt * 10);
-    leverPivot.rotation.y += (((st.hot - 0.5) * 0.9) - leverPivot.rotation.y) * Math.min(1, dt * 10);
+    leverPivot.rotation.z += ((st.on ? -0.5 : 0) - leverPivot.rotation.z) * Math.min(1, dt * 10);
+    leverPivot.rotation.x += (((st.hot - 0.5) * 0.9) - leverPivot.rotation.x) * Math.min(1, dt * 10);
     // stream geometry
-    head.getWorldPosition(outlet); outlet.y -= 0.04;
+    head.getWorldPosition(outlet); outlet.y -= HEAD / 2;
     const coverOn = cover.value < 0.5;
-    const bottomY = coverOn ? K.CT + 0.018 : K.CT - BOWL + 0.006;
+    const bottomY = coverOn ? K.CT + 0.021 : B.drainY + 0.003;
     stream.visible = f > 0.02;
     if (stream.visible) {
       const len = outlet.y - bottomY;
@@ -177,7 +195,8 @@ export function buildSink(ctx) {
       splash.setMatrixAt(i, m);
     }
     splash.instanceMatrix.needsUpdate = true;
-    pool.material.opacity = coverOn ? 0 : Math.min(0.5, (pool.material.opacity + (f > 0.2 ? dt * 0.3 : -dt * 0.15)));
+    pool.material.opacity = coverOn ? 0 : THREE.MathUtils.clamp(pool.material.opacity + (f > 0.2 ? dt * 0.3 : -dt * 0.15), 0, 0.5);   // never below 0: negative opacity paints black
+    pool.visible = pool.material.opacity > 0.004;
     // steam when hot
     const temp = waterTempF(st.hot);
     const steamy = f > 0.2 && temp > 104;

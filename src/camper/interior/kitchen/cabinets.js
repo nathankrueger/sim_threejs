@@ -63,11 +63,16 @@ export function buildKitchenCabinets(ctx) {
     [sd0, sd1, drawerY[0], drawerY[1]], [sx0, sx1, doorY[0], doorY[1]],
     [fx0, fx1, drawerY[0], drawerY[1]],
   ]);   // forward column: drawer only, fixed panel below (docs/CABINETS.md)
-  carcass(base, sx0, sx1, doorY[0], drawerY[1], depth, [], { noTop: true });   // open top: the sink bowl drops into it
-  carcass(base, fx0, fx1, drawerY[0], drawerY[1], depth);
+  carcass(base, sx0, sx1, doorY[0], drawerY[1], depth, [], { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192 } });   // open top, sides notched: the sink bowl hangs in it
+  // the propane locker (exterior, world x 0.924–1.244) stands behind the forward half of this column, up to the counter: box and carcass keep rearward of it
+  const [lx0] = L(0, 0.912);
+  carcass(base, lx0, fx1, drawerY[0], drawerY[1], depth);
   // under-sink plumbing: trap + red/blue PEX (above the wing floor)
-  const trap = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 8, 16, Math.PI), lmat('black'));
-  trap.position.set((sx0 + sx1) / 2, doorY[1] - 0.15, -0.3); trap.rotation.y = Math.PI / 2; base.add(trap);
+  { const abs = lmat('black'), px = -(KITCHEN.sinkX[0] + KITCHEN.sinkX[1]) / 2, pz = -((KITCHEN.sinkZ[0] + KITCHEN.sinkZ[1]) / 2 + 0.015 - K.KF), top = K.CT - 0.240, low = K.CT - 0.385, r = 0.034;
+    const pts = [[0, top, 0], [0, low, 0], ...Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return [0, low - Math.sin(a) * r, -r + Math.cos(a) * r]; }), [0, low + 0.03, -2 * r], [0, low + 0.045, -2 * r - 0.015], [0, low + 0.045, -(depth - 0.015) - pz]];
+    const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(px, pts[i - 1][1], pz + pts[i - 1][2]), new THREE.Vector3(px, pts[i][1], pz + pts[i][2])));
+    const trap = new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.019, 14, false), abs); trap.name = 'sinkTrap'; base.add(trap);
+    for (const [y, z] of [[top - 0.02, 0], [low + 0.012, 0], [low + 0.018, -2 * r]]) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.018, 12), abs); nut.position.set(px, y, pz + z); base.add(nut); } }
   for (const [dx, c] of [[-0.06, 0xc0392b], [0.06, 0x2e6fb5]]) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
     p.position.set((sx0 + sx1) / 2 + dx, K.W + 0.2, -0.5); base.add(p);
@@ -78,7 +83,7 @@ export function buildKitchenCabinets(ctx) {
   const sw = (sx1 - sx0) / 2, dh = doorY[1] - doorY[0];
   hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.07 } });
   hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.07 } });
-  drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, depth: 0.5, id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G, contents: utensils });
+  drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, depth: 0.5, boxX: [lx0 + 0.016, fx1 - 0.013], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G, contents: utensils });
   slab(base, [bx0, K.F, -0.035], [bx1, yKick, -0.02], lmat('blackMatte'), { cast: false });
 
   // range bay: frame + drawer below the oven (shallow — below the wing floor)
@@ -204,7 +209,7 @@ function buildCounter(root) {
   s.holes.push(hole);
   const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 6 });
   g.rotateX(-Math.PI / 2); g.translate(0, K.CT - th, 0);
-  worldUV(g, 0.9);
+  worldUV(g, 0.36);
   const counter = new THREE.Mesh(g, mat('counterMontanaDusk')); counter.name = 'counter';
   counter.castShadow = true; counter.receiveShadow = true;
   root.add(counter);
@@ -243,7 +248,7 @@ function spongeTray(pivot, h, w) {
 function utensils(g, w, h, d) {
   g.add(meshBox(w * 0.9, 0.04, d * 0.8, new THREE.MeshStandardMaterial({ color: 0x2e2e2e, roughness: 0.6 }), [0, 0.02, 0]));
   const steel = mat('stainless');
-  for (let i = 0; i < 9; i++) g.add(meshBox(0.012, 0.004, 0.17 + (i % 3) * 0.02, steel, [-w * 0.36 + i * 0.045, 0.045, (i % 2) * 0.05], { cast: false }));
+  for (let i = 0; i < 9; i++) g.add(meshBox(0.012, 0.004, 0.17 + (i % 3) * 0.02, steel, [w * (-0.38 + 0.095 * i), 0.045, (i % 2) * 0.05], { cast: false }));
 }
 function pantryGoods(run, x0, x1, y0, depth) {
   const shelves = [y0 + 0.012, y0 + 0.38 + 0.006, y0 + 0.75 + 0.006];

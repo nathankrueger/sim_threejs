@@ -134,7 +134,13 @@ function patchChunks() {
   const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
   if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
   ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return giIrradiance( lzFragWorld, worldNormal, lzFragZone );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
-  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); return lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true ); }
+  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
+				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
+					vec3 lzG = giIrradiance( lzFragWorld, reflectVec, 1 ) * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
+					float lzQ = dot( lzG, vec3( 0.333 ) ) / max( lzA, 1e-4 );
+					lzR = mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 1.6, 4.5, lzQ ) );
+				}
+				return lzR; }
 			float lzOcc = 1.0;
 			if ( giOn > 0.5 ) { // reflections: indoors without a probe use the baked light; outdoors fade where the rig blocks the sky
 				vec3 gr = giIrradiance( lzFragWorld, reflectVec, lzFragZone );
@@ -163,7 +169,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz8|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz9|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -314,7 +320,7 @@ function installProbes(app) {
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
 
-  let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null;
+  let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     clock += dt; relistClock += dt;
     if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
@@ -339,6 +345,10 @@ function installProbes(app) {
     if (app.gi) { // auto-exposure from the baked light where the camera stands (lamps: ~as much direct as bounced)
       const z = app.zoneOf(app.camera.position);
       if (z) target = THREE.MathUtils.clamp((app.exposureK?.[z] ?? (z === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(z) + 0.012, 0.86), 0.6, 26) / Math.max(0.05, base);
+      // …then corrected by what is actually in the picture: a white ceiling by the skylight closes the iris, a dark
+      // corner opens it a little. Only part of the way, so a dim room still looks dim.
+      const seen = app.viewMeter?.value;
+      if (z && seen != null) { viewK = Math.min(1.5, Math.max(0.08, Math.pow(0.20 / Math.max(1e-4, seen * target * base), 0.85))); target *= viewK; } else viewK = 1;
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.6));
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
@@ -347,5 +357,5 @@ function installProbes(app) {
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });
-  return { probes, shared, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
+  return { probes, shared, get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
 }

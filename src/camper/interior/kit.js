@@ -223,19 +223,23 @@ export function makePull(len = 0.128, vertical = false) {
 // face frame / neighbours instead of touching them) and its front edges are recessed
 // 3 mm behind the face plane, so no carcass face is coplanar with a frame face.
 export const CARCASS_RECESS = 0.003;
-export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false } = {}) {
+export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null } = {}) {
   const im = m || lmat('cabInterior');
   const g = new THREE.Group(); g.userData.static = true;
   x0 -= 0.002; x1 += 0.002; y0 -= 0.002; y1 += 0.002;
   const z1 = -CARCASS_RECESS, d = depth - CARCASS_RECESS, zc = z1 - d / 2;
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const parts = [
-    [boxGeo(w, h, t), [cx, cy, -depth + t / 2]],
+    dip && dip.y < y1 ? [boxGeo(w, dip.y - y0, t), [cx, (y0 + dip.y) / 2, -depth + t / 2]] : [boxGeo(w, h, t), [cx, cy, -depth + t / 2]],
     ...(noTop ? [] : [[boxGeo(w, t, d), [cx, y1 - t / 2, zc]]]),          // noTop: sink base (the counter is its top)
     [boxGeo(w, t, d), [cx, y0 + t / 2, zc]],
-    [boxGeo(t, h, d), [x0 + t / 2, cy, zc]],
-    [boxGeo(t, h, d), [x1 - t / 2, cy, zc]],
   ];
+  // sides; dip = { z, y }: behind depth z they stop at height y (sink base: the bowl hangs over them)
+  for (const x of [x0 + t / 2, x1 - t / 2]) {
+    if (!dip || dip.y >= y1) { parts.push([boxGeo(t, h, d), [x, cy, zc]]); continue; }
+    const df = dip.z - CARCASS_RECESS, db = d - df, hb = dip.y - y0;
+    parts.push([boxGeo(t, h, df), [x, cy, z1 - df / 2]], [boxGeo(t, hb, db), [x, y0 + hb / 2, z1 - df - db / 2]]);
+  }
   for (const sy of shelves) parts.push([boxGeo(w - 2 * t - 0.002, t, d - 0.03), [cx, sy, zc - 0.015]]);
   const mesh = new THREE.Mesh(mergeAt(parts), im);
   mesh.receiveShadow = true; mesh.castShadow = false;
@@ -407,7 +411,7 @@ export function drawer(o) {
   front.castShadow = true; front.receiveShadow = true;
   slide.add(front);
   // birch box (inset from the front overlay)
-  const bw = w - 0.05, bh = Math.max(0.05, h - 0.05), bt = 0.012;
+  const [b0, b1] = o.boxX ?? [o.x0 + 0.025, o.x1 - 0.025], bw = b1 - b0, bh = Math.max(0.05, h - 0.05), bt = 0.012, bcx = (b0 + b1) / 2 - (o.x0 + o.x1) / 2;   // boxX: box narrower than its front
   const bp = [
     [boxGeo(bw, bh, bt, { tile: 0.5 }), [0, 0, -bt / 2]],
     [boxGeo(bw, bh, bt, { tile: 0.5 }), [0, 0, -depth + bt / 2]],
@@ -420,12 +424,12 @@ export function drawer(o) {
   boxMesh.receiveShadow = true;
   // `room`: how much box fits behind the face while shut. The low drawers have the basement wall right behind them,
   // so their full-depth box (3108) grows out of the cabinet as it slides instead of poking through that wall.
-  const boxG = new THREE.Group(); boxG.name = 'drawerBox'; boxG.userData.mergeKids = true; if (o.room) boxG.userData.dynamic = true;
+  const boxG = new THREE.Group(); boxG.name = 'drawerBox'; boxG.userData.mergeKids = true; boxG.position.x = bcx; if (o.room) boxG.userData.dynamic = true;
   const grow = (out) => { if (o.room) boxG.scale.z = Math.min(1, (o.room + out) / depth); };
   slide.add(boxG); boxG.add(boxMesh);
   // glides
   for (const s of [-1, 1]) boxG.add(meshBox(0.012, 0.035, depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.008), -0.01, -depth / 2 - 0.008], { cast: false }));
-  if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(0, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
+  if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(bcx, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
   const targets = [front];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? 0.128, false);

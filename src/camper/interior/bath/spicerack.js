@@ -7,16 +7,7 @@ import { Actuator, ease } from '../../../core/anim.js';
 import { registerInteractable } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
 import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
-
-/** colour a geometry with one flat vertex colour so mixed-colour goods merge into one mesh */
-function tint(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
-function join(list) {
-  const pos = [], nor = [], uv = [], col = []; let hasC = false;
-  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); uv.push(...g.attributes.uv.array); if (g.attributes.color) { hasC = true; col.push(...g.attributes.color.array); } }
-  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (hasC) m.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return m;
-}
-const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-const at = (g, x, y, z, ry = 0, rx = 0, rz = 0) => { g.rotateY(ry); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); return g.translate(x, y, z); };
+import { tint, join, lathe, at } from './parts.js';
 
 const NAMES = ['OREGANO', 'PAPRIKA', 'CUMIN', 'THYME', 'GARLIC', 'CHILI', 'BASIL', 'CURRY', 'OLIVE OIL', 'COOKING OIL', 'SALT', 'PEPPER'];
 function labelAtlas() {
@@ -84,7 +75,7 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
     const prof = [[0, 0], [r * 0.94, 0], [r, 0.004], [r, h * 0.62], [r * 0.9, h * 0.70], [r * 0.42, h * 0.82], [r * 0.36, h * 0.93]], b = y2 + e;
     if (glass) glassG.push(at(lathe(prof), x, b, z)); else glazeG.push(tint(at(lathe(prof), x, b, z), oil));
     if (glass) glazeG.push(tint(at(lathe([[0, 0.003], [r * 0.93, 0.003], [r * 0.95, 0.007], [r * 0.95, h * 0.60], [r * 0.86, h * 0.68], [r * 0.7, h * 0.725], [0, h * 0.727]]), x, b, z), oil));
-    glazeG.push(tint(at(lathe([[r * 0.44, h * 0.915], [r * 0.46, h * 0.92], [r * 0.46, h * 0.995], [r * 0.4, h], [0, h]]), x, b, z), cap)); label(li, r * 1.012, h * 0.30, x, b + h * 0.33, z, ry, 2.6);
+    glazeG.push(tint(at(lathe([[r * 0.44, h * 0.915], [r * 0.46, h * 0.92], [r * 0.46, h * 0.995], [r * 0.4, h], [0, h]]), x, b, z), cap)); label(li, r * 1.03, h * 0.30, x, b + h * 0.33, z, ry, 2.6);
   };
   bottle(-0.027, -0.307, 0.035, 0.285, true, 0xd08c10, 0xe0b81e, 9, 0.25); bottle(0.037, -0.312, 0.025, 0.225, false, 0x232c12, 0x1a1a1a, 8, -0.35);
   // bottom: two tumblers in front, salt grinder and two more jars behind

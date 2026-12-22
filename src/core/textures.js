@@ -81,23 +81,19 @@ export function greystokesOak() {
   }, { normalStrength: 1.3 });
 }
 
-/** Montana Dusk laminate counter: warm grey with black/white/umber speckle. */
+/** Montana Dusk laminate counter (3096, 3097, 3107): fine granite mottle, charcoal / grey-brown / tan flecks of 2–4 mm. One tile = 0.36 m. */
 export function montanaDusk() {
-  const n = makeNoise(21), R = rng(22);
-  const spots = new Uint8Array(512 * 512);
-  for (let k = 0; k < 26000; k++) {
-    const x = Math.floor(R() * 512), y = Math.floor(R() * 512), c = 1 + Math.floor(R() * 4), s = R() < 0.15 ? 2 : 1;
-    for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) spots[((y + dy) & 511) * 512 + ((x + dx) & 511)] = c;
-  }
-  const pal = [null, hexToRgb('#1e1c1b'), hexToRgb('#d9d4cc'), hexToRgb('#6b5848'), hexToRgb('#3f3c3a')];
-  const base = hexToRgb('#77736d');
-  return generateSet('montanaDusk', 512, 512, (u, v, x, y) => {
-    const cloud = fbm(n, u, v, { freqX: 6, freqY: 6, octaves: 5 });
-    const s = spots[y * 512 + x];
-    let c = base.map((b) => b * (0.92 + cloud * 0.18));
-    if (s) c = pal[s];
-    return [c[0], c[1], c[2], 0.5 + cloud * 0.05, 0.42 + cloud * 0.05];
-  }, { normalStrength: 0.6 });
+  const n = makeNoise(21), n2 = makeNoise(22), n3 = makeNoise(23), S = 1024;
+  const dark = hexToRgb('#2a2824'), mid = hexToRgb('#524a40'), warm = hexToRgb('#8f8069'), pale = hexToRgb('#b3a994');
+  const st = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  return generateSet('montanaDusk', S, S, (u, v) => {
+    // slightly warped cells, so the flecks look torn rather than round
+    const w = fbm(n3, u, v, { freqX: 80, freqY: 80, octaves: 2 }) * 0.006, a = fbm(n, u + w, v - w, { freqX: 128, freqY: 128, octaves: 3, gain: 0.75 }), b = fbm(n2, u - w, v + w, { freqX: 150, freqY: 150, octaves: 3, gain: 0.75 });
+    const cloud = fbm(n3, u, v, { freqX: 9, freqY: 9, octaves: 3 });
+    const d = st(-0.02, 0.24, a + cloud * 0.15), t = st(0.02, 0.28, b - cloud * 0.12), p = st(0.26, 0.42, b);
+    const c = (k) => { let x = mid[k] * (1 + cloud * 0.10); x += (dark[k] - x) * d * 0.85; x += (warm[k] - x) * t * 0.72; return x + (pale[k] - x) * p * 0.5; };
+    return [c(0), c(1), c(2), 0.5 + a * 0.12, 0.46 + b * 0.05];
+  }, { normalStrength: 0.35 });
 }
 
 /** Grey woven-look vinyl wallpaper (Northern Lite interior walls). */

@@ -72,7 +72,7 @@ export function buildLights(ctx) {
     const bx = w.x[1] + 0.045, by = w.y[1] - 0.035, bz = side * 1.172;
     L['gooseneck' + side] = gooseneck(side < 0 ? 'int.readerBedLeft' : 'int.readerBedRight', `Bed reading light (${side < 0 ? 'driver' : 'passenger'})`, [bx, by, bz], [bx - 0.03, by + 0.035, side * 1.06], [bx - 0.45, K.PLAT + 0.2, side * 0.45]);
   }
-  L.bath = dome('int.bath', 'Bathroom light', [-1.24, K.CEIL - 0.005, -0.72], { rotY: Math.PI / 2, intensity: 0.8, distance: 3 });
+  L.bath = dome('int.bath', 'Bathroom light', [-1.238, K.CEIL - 0.0095, -0.80], { rotY: Math.PI / 2, intensity: 0.8, distance: 3 });
   ctx.lights = L;
 
   let had = true;

@@ -143,7 +143,7 @@ export function buildRange(ctx) {
     const knob = new THREE.Mesh(knobGeo, knobMetal);
     knob.castShadow = true;
     holder.add(knob);
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2a5cff, emissiveIntensity: 0, roughness: 0.3 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, emissive: 0x2a5cff, emissiveIntensity: 0, roughness: 0.25 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.001;
     holder.add(ring);
@@ -260,7 +260,7 @@ export function buildRange(ctx) {
   const ovenLight = createLight({ id: 'int.ovenLight', label: 'Oven light', group: 'Lights', parent: g, position: [0, ovenTop - 0.06, -0.2], kind: 'point', color: 0xffd9a0, intensity: 0.15, distance: 0.9, lenses: [], register: false });
   const ovenBulb = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe0a0, emissiveIntensity: 0 }));
   ovenBulb.position.set(0.19, ovenTop - 0.05, -0.4); g.add(ovenBulb);
-  let ovenLightManual = false;
+  let ovenLightManual = false; const knobLights = { on: false };
   const setOvenLight = (on) => { ovenLight.set(on); ovenLightRef.on = on; ovenBulb.material.emissiveIntensity = on ? 1.5 : 0; };
   const ovenDoor = new Actuator({
     duration: 0.8, ease: ease.inOutCubic,
@@ -276,10 +276,12 @@ export function buildRange(ctx) {
   const olr = new THREE.Group(); olr.position.set(0.21, 0, 0.002); panel.add(olr);
   olr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 24).rotateX(Math.PI / 2), lmat('black')));
   const olRock = meshBox(0.012, 0.016, 0.006, lmat('blackMatte'), [0, 0, 0.004], { cast: false }); olr.add(olRock);
+  // three positions, like the real one: I = knob lights, O = off, II = oven light. The knob rings are dark otherwise (3098, 3101).
+  let rockPos = 0;
   registerInteractable([win, olr], {
-    id: 'int.ovenLight', label: 'Oven light (rocker)', group: 'Lights',
-    action: () => { ovenLightManual = !ovenLightManual; setOvenLight(ovenLightManual || ovenDoor.target > 0.5); },
-    state: () => (ovenLight.on ? 'On' : 'Off'), verb: () => (ovenLight.on ? 'Turn off' : 'Turn on'),
+    id: 'int.ovenLight', label: 'Range light switch (I knobs · II oven)', group: 'Lights',
+    action: () => { rockPos = (rockPos + 1) % 3; knobLights.on = rockPos === 1; ovenLightManual = rockPos === 2; olRock.rotation.x = [0, 0.22, -0.22][rockPos]; playSfx('switch', g, { zone: 'camper' }); setOvenLight(ovenLightManual || ovenDoor.target > 0.5); },
+    state: () => ['Off', 'I · knob lights', 'II · oven light'][rockPos], verb: () => ['Knob lights', 'Oven light', 'Turn off'][rockPos],
   });
 
   // ---------------------------------------------------------------- glow light + sounds
@@ -368,7 +370,7 @@ export function buildRange(ctx) {
       // knob rotation + LED ring
       b.knob.knob.rotation.y += (knobAngle(b.level) - b.knob.knob.rotation.y) * Math.min(1, dt * 12);
       b.knob.ringMat.emissive.setHex(b.gas ? 0xff1a1a : 0x2a5cff);
-      b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? 2.0 : 0.9) : 0;
+      b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? 2.0 : knobLights.on ? 0.9 : 0) : 0;
       // flames
       for (let k = 0; k < N; k++) {
         const a = (k / N) * Math.PI * 2;
@@ -397,9 +399,9 @@ export function buildRange(ctx) {
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
     ovenKnob.ringMat.emissive.setHex(oven.gas ? 0xff1a1a : 0x2a5cff);
-    ovenKnob.ringMat.emissiveIntensity = has12V() ? (oven.gas ? 2.0 : 0.9) : 0;
+    ovenKnob.ringMat.emissiveIntensity = has12V() ? (oven.gas ? 2.0 : knobLights.on ? 0.9 : 0) : 0;
     igniter.ringMat.emissive.setHex(0x2a5cff);
-    igniter.ringMat.emissiveIntensity = has12V() ? 0.9 : 0;
+    igniter.ringMat.emissiveIntensity = has12V() && knobLights.on ? 0.9 : 0;
     // unlit-gas timer (seconds)
     state.leakTime = unlitGas > 0 ? state.leakTime + dt : 0;
     // light + sound

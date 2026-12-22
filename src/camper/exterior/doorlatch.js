@@ -1,0 +1,88 @@
+// The entry door's latch. Outside (photo 5813): ONE chrome housing, 90 × 127 mm, bowed top and bottom,
+// with a finger pocket, a vertical pull paddle carrying a key cylinder, and a second key cylinder at the
+// lower right. No separate deadbolt. Inside (3125–3127): a galvanised plate with a pressed step, a chrome
+// pull paddle over the strike slot, and the red lock lever.
+import * as THREE from 'three';
+import { mat } from '../../core/materials.js';
+import { roundedRectShape } from '../../core/geom.js';
+
+/** Rounded rectangle whose top and bottom edges bow outward by `bow`. */
+function bowed(w, h, r, bow) {
+  const s = new THREE.Shape(), X = w / 2, Y = h / 2 - bow;
+  s.moveTo(-X, -Y + r); s.lineTo(-X, Y - r); s.quadraticCurveTo(-X, Y, -X + r, Y + bow * 0.35);
+  s.quadraticCurveTo(0, Y + bow * 1.65, X - r, Y + bow * 0.35); s.quadraticCurveTo(X, Y, X, Y - r);
+  s.lineTo(X, -Y + r); s.quadraticCurveTo(X, -Y, X - r, -Y - bow * 0.35);
+  s.quadraticCurveTo(0, -Y - bow * 1.65, -X + r, -Y - bow * 0.35); s.quadraticCurveTo(-X, -Y, -X, -Y + r);
+  return s;
+}
+const ext = (shape, depth, b = 0, seg = 3) => new THREE.ExtrudeGeometry(shape, b ? { depth: depth - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: seg, curveSegments: 12 } : { depth, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, b);
+
+function keyCylinder(r, chrome, dark) {
+  const g = new THREE.Group();                          // turns with the key
+  const plug = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.0022], [r * 0.72, 0.0022], [r * 0.78, 0.0012], [r * 0.84, 0.0012], [r * 0.9, 0.0030], [r, 0.0022], [r, -0.004]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 32), chrome);
+  plug.rotation.x = Math.PI / 2; g.add(plug);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0018, r * 1.05, 0.0008), dark); slot.position.z = 0.0024; g.add(slot);
+  return { g, meshes: [plug, slot] };
+}
+
+/** Outside housing; local origin = housing centre on the door skin, +Z outward, +X toward the hinges. */
+export function outerLatch() {
+  const g = new THREE.Group(); g.name = 'entryLatch';
+  const chrome = mat('chrome'), dark = mat('plasticBlack'), D = 0.019;
+  const shell = bowed(0.0904, 0.127, 0.013, 0.0055);
+  shell.holes.push(roundedRectShape(0.0640, 0.0950, 0.0045, { path: true, cx: -0.0012, cy: -0.0010 }));
+  const body = new THREE.Mesh(ext(shell, D, 0.0055, 5), chrome); body.castShadow = body.receiveShadow = true; g.add(body);
+  const floor = new THREE.Mesh(ext(roundedRectShape(0.068, 0.099, 0.005, { cx: -0.0012, cy: -0.0010 }), 0.0035), chrome); g.add(floor);
+  // gasket line between the housing and the door skin
+  const gasket = new THREE.Mesh(ext(bowed(0.0925, 0.129, 0.0135, 0.0055), 0.0012), dark); g.add(gasket);
+  // paddle: hinged along its left edge, pulled from the pocket on its right
+  const paddle = new THREE.Group(); paddle.position.set(-0.0285, 0.0004, 0.0105); g.add(paddle);
+  const pad = new THREE.Mesh(ext(roundedRectShape(0.0365, 0.0850, 0.0030, { cx: 0.0184, cy: 0 }), 0.0070, 0.0014), chrome); pad.castShadow = true; paddle.add(pad);
+  const lip = new THREE.Mesh(ext(roundedRectShape(0.0440, 0.0032, 0.0012, { cx: 0.0184, cy: -0.0445 }), 0.0085, 0.0008), chrome); paddle.add(lip);
+  const k1 = keyCylinder(0.0086, chrome, dark); k1.g.position.set(0.0132, 0.0285, 0.0072); paddle.add(k1.g);
+  // second cylinder stands in the pocket's lower right corner
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0118, 0.0150, 32).rotateX(Math.PI / 2), chrome); boss.position.set(0.0200, -0.0330, 0.0085); g.add(boss);
+  const k2 = keyCylinder(0.0098, chrome, dark); k2.g.position.set(0.0200, -0.0330, 0.0162); g.add(k2.g);
+  return { g, paddle, plugs: [k1.g, k2.g], pullMeshes: [body, floor, gasket, pad, lip], keyMeshes: [boss, ...k1.meshes, ...k2.meshes] };
+}
+
+/** Inside plate; local origin = plate centre on the door's inner face, +Z into the camper, +X toward the hinges' far side (the latch edge). */
+export function innerLatch() {
+  const g = new THREE.Group(); g.name = 'entryLatchInside';
+  const chrome = mat('chrome'), dark = mat('plasticBlack');
+  const galv = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.34 });
+  const base = new THREE.Mesh(ext(roundedRectShape(0.117, 0.110, 0.010), 0.0022, 0.0008), galv); base.receiveShadow = true; g.add(base);
+  // pressed step: the flange on the far side stands proud of the panel the paddle sits in
+  const step = new THREE.Mesh(ext(roundedRectShape(0.0250, 0.110, 0.0090, { cx: -0.0460 }), 0.0062, 0.0026, 4), galv); step.castShadow = true; g.add(step);
+  for (const y of [-1, 1]) { const rail = new THREE.Mesh(ext(roundedRectShape(0.117, 0.0050, 0.0022, { cy: y * 0.0522 }), 0.0052, 0.0018), galv); g.add(rail); }
+  const screw = (x, y, z = 0.0022) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0040, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.4), chrome); s.position.set(x, y, z); g.add(s);
+    for (const a of [0.4, 0.4 + Math.PI / 2]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.0044, 0.0008, 0.0006), dark); c.position.set(x, y, z + 0.0015); c.rotation.z = a; g.add(c); } };
+  screw(-0.0105, 0.0368); screw(0.0435, 0.0378); screw(-0.0110, -0.0095); screw(0.0390, -0.0345); screw(-0.0480, 0.0410, 0.0062); screw(-0.0480, -0.0410, 0.0062);
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.0140, 0.0440), dark); slot.position.set(0.0390, 0.0010, 0.0025); g.add(slot);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.0070, 0.0300), new THREE.MeshStandardMaterial({ color: 0xe9e4c8, roughness: 0.7 })); tag.position.set(0.0385, 0.0005, 0.0028); g.add(tag);
+  // paddle hinged at the slot side; its free edge faces the middle of the door
+  const paddle = new THREE.Group(); paddle.position.set(0.0330, -0.0045, 0.0060); g.add(paddle);
+  const pad = new THREE.Mesh(ext(roundedRectShape(0.0305, 0.0600, 0.0030, { cx: -0.0150 }), 0.0050, 0.0012), chrome); pad.castShadow = true; paddle.add(pad);
+  const dot = new THREE.Mesh(new THREE.TorusGeometry(0.0040, 0.0006, 6, 24), chrome); dot.position.set(-0.0185, -0.0015, 0.0050); paddle.add(dot);
+  // red lever, pointing down and away from the latch edge when unlocked
+  const lock = new THREE.Group(); lock.position.set(-0.0055, -0.0310, 0.0030); g.add(lock);
+  const red = new THREE.MeshStandardMaterial({ color: 0xd3161c, roughness: 0.38 });
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.0070, 0.0076, 0.0080, 24).rotateX(Math.PI / 2), red); hub.position.z = 0.0040; lock.add(hub);
+  const s = new THREE.Shape(); s.moveTo(-0.0046, 0); s.lineTo(-0.0060, -0.0270); s.quadraticCurveTo(0, -0.0340, 0.0060, -0.0270); s.lineTo(0.0046, 0); s.closePath();
+  const lever = new THREE.Mesh(ext(s, 0.0062, 0.0012), red); lever.position.z = 0.0030; lever.castShadow = true; lock.add(lever);
+  return { g, paddle, lock, plateMeshes: [base, step], pullMeshes: [pad, dot, slot, tag], lockMeshes: [hub, lever] };
+}
+
+/** Screen-door lever latch in its quarter-round housing on the lower rail (3123, 3124). Faces +Z (into the camper). */
+export function screenLatch(m) {
+  const g = new THREE.Group(); g.name = 'screenLatch';
+  const W = 0.104, H = 0.070;                            // right edge against the stile, bottom on the rail
+  const outline = (i = 0) => { const s = new THREE.Shape(); s.moveTo(-W + i, i); s.lineTo(-i, i); s.lineTo(-i, H - i); s.lineTo(-0.040, H - i); s.bezierCurveTo(-0.072, H - i, -W + i + 0.004, H * 0.62, -W + i, i); return s; };
+  const back = new THREE.Mesh(ext(outline(0), 0.0100, 0.0020), m); back.castShadow = true; g.add(back);
+  const rim = outline(0.0015); rim.holes.push(new THREE.Path(outline(0.0075).getPoints(12))); const rimM = new THREE.Mesh(ext(rim, 0.0045), m); rimM.position.z = 0.0098; g.add(rimM);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0150, 0.0100, 28).rotateX(Math.PI / 2), m); hub.position.set(-0.0230, 0.0350, 0.0145); g.add(hub);
+  const lever = new THREE.Group(); lever.position.set(-0.0230, 0.0350, 0.0170); g.add(lever);
+  const s = new THREE.Shape(); s.moveTo(0.009, -0.008); s.absarc(0, 0, 0.0120, -0.8, Math.PI * 0.62, false); s.bezierCurveTo(-0.024, 0.0090, -0.040, -0.0020, -0.0640, -0.0190); s.bezierCurveTo(-0.0660, -0.0250, -0.0620, -0.0270, -0.0560, -0.0250); s.bezierCurveTo(-0.034, -0.0140, -0.020, -0.0100, 0.009, -0.008);
+  const lv = new THREE.Mesh(ext(s, 0.0090, 0.0022), m); lv.castShadow = true; lever.add(lv);
+  return { g, lever, meshes: [back, rimM, hub, lv] };
+}

@@ -12,7 +12,6 @@ export function buildTouch(app, hud) {
     <div class="joy hidden"><div class="ring"></div><div class="knob"></div></div>
     <div class="tbtns">
       <button class="tseat hidden">🚪 Get in</button>
-      <button class="tsys" title="Systems">▤</button>
       <button class="tctl" title="Controls">☰</button>
     </div>`;
   document.body.appendChild(el);
@@ -42,10 +41,9 @@ export function buildTouch(app, hud) {
   // ---- buttons
   const seat = el.querySelector('.tseat');
   seat.onclick = () => app.toggleTruckSeat();
-  const ctl = hud.querySelector('.controls'), sys = hud.querySelector('.systems');
-  ctl.classList.add('min'); sys.classList.add('tmin');           // panels start folded on small screens
+  const ctl = hud.querySelector('.controls');
+  ctl.classList.add('min');           // starts folded on small screens (the stats have their own button in the top bar)
   el.querySelector('.tctl').onclick = () => ctl.classList.toggle('min');
-  el.querySelector('.tsys').onclick = () => sys.classList.toggle('tmin');
 
   // ---- show what applies to the current mode
   let last = '';
