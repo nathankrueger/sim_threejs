@@ -115,7 +115,7 @@ export function buildControls(app, root, parts) {
     registerInteractable(v, { id: 'truck.visor.' + (i ? 'right' : 'left'), label: (i ? 'Passenger' : 'Driver') + ' sun visor', group: G, action: () => a.toggle(), state: () => (a.isOpen ? 'Down' : 'Up'), verb: () => (a.isOpen ? 'Flip up' : 'Flip down') });
   });
   if (interior.glovebox) {
-    act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = -t * 1.05; } });
+    act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = t * 1.05; } });
     registerInteractable(interior.glovebox, { id: 'truck.glovebox', label: 'Glovebox', group: G, action: () => act.glove.toggle(), state: () => (act.glove.isOpen ? 'Open' : 'Closed'), verb: () => (act.glove.isOpen ? 'Close' : 'Open') });
   }
 
@@ -128,6 +128,8 @@ export function buildControls(app, root, parts) {
   const ignitionOn = () => E.state !== 'off';
   const accessoryDelay = () => false;
   const running = () => E.state === 'running';
+  // displays wake like the real truck: ignition/accessory on, or the cab occupied / driver's door opened
+  const displaysOn = () => ignitionOn() || app.mode === 'seat' || doorOpen('fl') || doorOpen('fr');
   function start() {
     resumeAudio();
     if (E.state === 'running' || E.state === 'cranking') return stop();
@@ -147,7 +149,7 @@ export function buildControls(app, root, parts) {
   }
   app.devices.truck = {
     start, stop,
-    isRunning: running,
+    isRunning: running, displaysOn,
     ignitionOn,
     rpm: () => E.rpm,
     gear: () => E.gear,
@@ -264,6 +266,7 @@ export function buildControls(app, root, parts) {
     if (engineBay?.fan) engineBay.fan.rotation.x += (E.rpm / 60) * Math.PI * 2 * dt * 0.7;
     if (interior.gasPedal) interior.gasPedal.rotation.z = 0.45 - E.throttle * 0.25;
     if (interior.startCapMat) interior.startCapMat.emissiveIntensity = ignitionOn() ? 1.4 : 0.15;
+    if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? (app.isNight ? 0.16 : 0.1) : 0;
     if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? 2 : 0;
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
     front.hoodPivot.position.y = front.hoodRestY + shake;

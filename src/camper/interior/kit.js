@@ -19,9 +19,12 @@ const I = CAMPER.interior;
 // ---------------------------------------------------------------------------
 // Key interior dimensions (world meters)
 // ---------------------------------------------------------------------------
+// The room is anchored to its FRONT wall: 5421 puts the lower box's front wall at I.xFront, and in
+// 3107/3105 the bed rail, the cab-thru window wall and the radio wall are all one plane.
+// Rear→front spacing from 3076 (tilt-corrected with the four equal ceiling lights) and 3077/2340.
 export const K = {
   F: CAMPER.floorY,                 // aisle floor 1.305
-  W: CAMPER.wingFloorY,             // wing surface 1.585
+  W: CAMPER.wingFloorY,             // wing surface 1.585 — also the raised vinyl step and the platform under the table (3095, 3104)
   CT: ZONES.counterTopY,            // counter top 2.219
   CEIL: CAMPER.ceilingY,            // 3.337
   PLAT: CAMPER.bedPlatformY,        // 2.220
@@ -29,18 +32,21 @@ export const K = {
   xR: I.xRear, xF: I.xFront, zL: I.zLeft, zR: I.zRight,
   basement: I.basementInnerHalf,    // 0.582
   KF: 0.500,                        // kitchen base face plane (z): leaves 3" of drawer depth inside the basement wall below the wing floor
-  UF: 0.850,                        // kitchen upper door front plane (z)
-  DUF: -0.850,                      // dinette upper door front plane (z)
-  upperBot: 2.835, upperTop: 3.245, // upper cabinet box (above windows)
-  bulkX: 0.945,                     // kitchen forward bulkhead rear face
-  bedEdgeX: xr(123),                // 0.996 — bed overhang edge
-  bedOpenZ: [-1.10, 0.66],          // wood-framed bed opening (3085: its right post sits over the counter front edge)
-  bathX1: ZONES.wetBath.x[1],       // -1.010 bath front wall plane
+  UF: 0.735,                        // kitchen upper door front plane (z): deep enough for the microwave (3085, 3091)
+  DUF: -0.875,                      // dinette upper door front plane (z)
+  upperBot: 2.870, upperTop: 3.200, // kitchen upper boxes: bottoms just above the window frame (3091, 6178)
+  bulkX: 1.275,                     // front wall, room side: bed opening, radio, cab-thru window all in this plane
+  bedEdgeX: 1.305,                  // front wall, bed side
+  partX: [-0.558, -0.546],          // wallpapered partition between the fridge column and the range (5576, 3091)
+  bedOpenZ: [-0.700, 0.640],        // bed opening, inside the wood trim (3085, 3119)
+  bedOpenTop: 3.160,
+  bedNotch: { z: 0.420, y: 0.165 }, // lower right corner of the opening steps up over the counter end (3085)
+  bathX1: -0.696,                   // bath front wall plane
   bathZ: -0.270,                    // bath aisle wall plane (aisle face)
   bathFloor: 1.600,
-  seatTop: ZONES.dinetteSeatY,      // 1.737
-  seatBase: ZONES.dinetteSeatY - 0.11,
-  tableTop: ZONES.table.topY,       // 2.042
+  seatTop: 1.945,                   // cushion tops / bench decks / table: table just under counter height (5576), seat from 3095 and 3104
+  seatBase: 1.830,
+  tableTop: 2.185,
   dinetteAisleZ: -0.164,
 };
 
@@ -140,7 +146,7 @@ export function mergeAt(parts) {
  */
 export function makeRun(parent, dir, face) {
   const g = new THREE.Group();
-  g.userData.dir = dir;
+  g.userData.dir = dir; g.userData.static = true;   // run frames never move (merge.js may bake their static children)
   if (dir === '-z') { g.rotation.y = Math.PI; g.position.set(0, 0, face); }
   else if (dir === '+z') { g.position.set(0, 0, face); }
   else if (dir === '-x') { g.rotation.y = -Math.PI / 2; g.position.set(face, 0, 0); }
@@ -216,15 +222,15 @@ export function makePull(len = 0.128, vertical = false) {
 // face frame / neighbours instead of touching them) and its front edges are recessed
 // 3 mm behind the face plane, so no carcass face is coplanar with a frame face.
 export const CARCASS_RECESS = 0.003;
-export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [] } = {}) {
+export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false } = {}) {
   const im = m || lmat('cabInterior');
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.userData.static = true;
   x0 -= 0.002; x1 += 0.002; y0 -= 0.002; y1 += 0.002;
   const z1 = -CARCASS_RECESS, d = depth - CARCASS_RECESS, zc = z1 - d / 2;
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const parts = [
     [boxGeo(w, h, t), [cx, cy, -depth + t / 2]],
-    [boxGeo(w, t, d), [cx, y1 - t / 2, zc]],
+    ...(noTop ? [] : [[boxGeo(w, t, d), [cx, y1 - t / 2, zc]]]),          // noTop: sink base (the counter is its top)
     [boxGeo(w, t, d), [cx, y0 + t / 2, zc]],
     [boxGeo(t, h, d), [x0 + t / 2, cy, zc]],
     [boxGeo(t, h, d), [x1 - t / 2, cy, zc]],
@@ -291,13 +297,14 @@ function registerFront(targets, o, act) {
 export function hingedDoor(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
-  const pivot = new THREE.Group();
+  const pivot = new THREE.Group(); pivot.userData.mergeKids = true;
   const hingeX = o.hinge === 'left' ? o.x0 : o.x1;
   pivot.position.set(hingeX, (o.y0 + o.y1) / 2, o.z ?? FRONT_GAP);
   o.run.add(pivot);
   const door = new THREE.Mesh(o.geo || shakerGeo(w, h, t, { flat: o.flat }), o.material || wood());
   door.castShadow = true; door.receiveShadow = true;
   const sgn = o.hinge === 'left' ? 1 : -1;
+  door.userData.front = { id: o.id, move: pivot, w, h, t };
   door.position.set(sgn * w / 2, 0, t / 2);
   pivot.add(door);
   const targets = [door];
@@ -310,7 +317,7 @@ export function hingedDoor(o) {
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
   const act = attachActuator(o, pivot, (e) => { pivot.rotation.y = -sgn * e * max; }, 'door');
-  const entry = registerFront(targets, o, act);
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
   return { pivot, door, act, entry, targets };
 }
 
@@ -318,13 +325,14 @@ export function hingedDoor(o) {
 export function liftDoor(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
-  const pivot = new THREE.Group();
+  const pivot = new THREE.Group(); pivot.userData.mergeKids = true;
   pivot.position.set((o.x0 + o.x1) / 2, o.y1, o.z ?? FRONT_GAP);
   o.run.add(pivot);
   const door = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat }), o.material || wood());
   door.castShadow = true; door.receiveShadow = true;
   // hingeOnFace: hinge line on the FRONT face (cabover lids: piano hinge on the top surface, the
   // body swings to the open side so it never digs into the rail behind it)
+  door.userData.front = { id: o.id, move: pivot, w, h, t };
   door.position.set(0, -h / 2, o.hingeOnFace ? -t / 2 : t / 2);
   pivot.add(door);
   const targets = [door];
@@ -335,7 +343,7 @@ export function liftDoor(o) {
   }
   // gas strut (visual): a thin rod from carcass side to door, shown when open
   const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), lmat('black'));
-  strut.visible = false; strut.scale.y = 0.01; strut.position.set(o.x0 + 0.02, o.y1 - 0.05, -0.06);
+  strut.visible = false; strut.userData.noMerge = true; strut.scale.y = 0.01; strut.position.set(o.x0 + 0.02, o.y1 - 0.05, -0.06);
   if (o.strut !== false) o.run.add(strut);
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(100);
   const a0 = new THREE.Vector3(), a1 = new THREE.Vector3();
@@ -352,7 +360,7 @@ export function liftDoor(o) {
       strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a1.clone().sub(a0).normalize());
     }
   }, 'door');
-  const entry = registerFront(targets, o, act);
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
   return { pivot, door, act, entry, targets };
 }
 
@@ -360,22 +368,23 @@ export function liftDoor(o) {
 export function tipDoor(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
-  const pivot = new THREE.Group();
+  const pivot = new THREE.Group(); pivot.userData.mergeKids = true;
   pivot.position.set((o.x0 + o.x1) / 2, o.y0, o.z ?? FRONT_GAP);
   o.run.add(pivot);
   const door = new THREE.Mesh(o.geo || shakerGeo(w, h, t, { flat: o.flat }), o.material || wood());
   door.castShadow = true; door.receiveShadow = true;
+  door.userData.front = { id: o.id, move: pivot, w, h, t };
   door.position.set(0, h / 2, t / 2);
   pivot.add(door);
   const targets = [door];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? 0.128, false);
-    p.position.set(0, h - 0.035, t);
+    p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, t);
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(30);
   const act = attachActuator(o, pivot, (e) => { pivot.rotation.x = e * max; o.onPose?.(e); }, 'door');
-  const entry = registerFront(targets, o, act);
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
   return { pivot, door, act, entry, targets };
 }
 
@@ -387,11 +396,12 @@ export function drawer(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
   const depth = o.depth ?? 0.42;
-  const slide = new THREE.Group();
+  const slide = new THREE.Group(); slide.userData.mergeKids = true;
   const z0 = o.z ?? FRONT_GAP;
   slide.position.set((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, z0);
   o.run.add(slide);
   const front = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat ?? h < 0.16 }), o.material || wood());
+  front.userData.front = { id: o.id, move: slide, w, h, t };
   front.position.z = t / 2;
   front.castShadow = true; front.receiveShadow = true;
   slide.add(front);
@@ -410,7 +420,7 @@ export function drawer(o) {
   slide.add(boxMesh);
   // glides
   for (const s of [-1, 1]) slide.add(meshBox(0.012, 0.035, depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.008), -0.01, -depth / 2 - 0.008], { cast: false }));
-  if (o.contents) { const cg = new THREE.Group(); cg.position.set(0, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
+  if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(0, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
   const targets = [front];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? 0.128, false);
@@ -419,7 +429,7 @@ export function drawer(o) {
   }
   const travel = o.travel ?? depth * 0.92;
   const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; }, 'drawer');
-  const entry = registerFront(targets, o, act);
+  const entry = registerFront(targets, o, act); slide.userData.entry = entry;
   return { slide, front, act, entry, targets };
 }
 

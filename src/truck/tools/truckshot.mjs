@@ -10,7 +10,7 @@ const jobs = JSON.parse(fs.readFileSync(jobsFile, 'utf8'));
 const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const W = jobs[0].w || 1280, H = jobs[0].h || 720;
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on('console', (m) => { const t = m.text(); if (!t.includes('[vite]') && (m.type() === 'error' || m.type() === 'warning' || t.includes('[diesel]'))) console.log(`[${m.type()}] ${t}`); });
@@ -29,8 +29,9 @@ for (const j of jobs) {
   }, j);
   if (j.probe) { const v = await page.evaluate(async (src) => (0, eval)(src), j.probe); console.log(JSON.stringify(v, null, 1)); if (!j.out) continue; }
   await page.waitForTimeout(j.settle || 2500);
+  if (j.fov) await page.evaluate((f) => { const c = window.__app.camera; c.fov = f; c.updateProjectionMatrix(); }, j.fov);   // the resize handler resets it
   const f0 = await page.evaluate(() => window.__app._frames);
-  await page.waitForFunction((f0) => window.__app._frames > f0 + 3, f0, { timeout: 240000 });
+  await page.waitForFunction((f0) => window.__app._frames > f0 + 3, f0, { timeout: 60000 });
   await page.screenshot({ path: j.out, timeout: 300000 }); console.log('saved', j.out, r);
 }
 await browser.close(); await server.close();

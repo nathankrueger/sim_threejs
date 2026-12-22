@@ -9,32 +9,36 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export const mirrorState = { frozen: false, depth: 0, list: [] };
 
-/** A planar mirror w × h (local XY plane, reflective side toward +Z). */
-export function makeMirror(app, w, h, { res = 640, tint = 0x7a8080, maxDist = 3.5 } = {}) {
-  const a = w / h;
-  const m = new Reflector(new THREE.PlaneGeometry(w, h), {
-    textureWidth: Math.round(a >= 1 ? res : res * a),
-    textureHeight: Math.round(a >= 1 ? res / a : res),
-    color: tint, clipBias: 0.002, multisample: 0,
-  });
+/**
+ * A planar mirror w × h (local XY plane, reflective side toward +Z).
+ * The reflection is sampled by SCREEN position (the reflected camera sees what the main camera would),
+ * so its texture has to match the screen's resolution, whatever the mirror's own size. Only the part of
+ * the screen the mirror covers is actually drawn (scissor), which keeps small mirrors cheap.
+ */
+export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 3.5 } = {}) {
+  const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4 });
   m.name = 'mirrorReflector';
-  const render = m.onBeforeRender;
-  const wp = new THREE.Vector3();
+  const render = m.onBeforeRender, rt = m.getRenderTarget(), wp = new THREE.Vector3(), c = new THREE.Vector3();
   let lastFrame = -1;
   m.onBeforeRender = function (renderer, scene, camera) {
-    // once per frame (GTAO/outline passes render the scene again), never recursively,
-    // never while the probes capture, and only when close enough to matter
+    // once per frame (outline passes render the scene again), never recursively, never while the probes
+    // capture, and only when close enough to matter
     if (mirrorState.frozen || mirrorState.depth > 0) return;
     const f = app._frames || 0;
-    if (f - lastFrame < 2) return;               // every other frame is plenty for a mirror
+    if (f === lastFrame) return;
     this.getWorldPosition(wp);
     if (wp.distanceTo(camera.position) > maxDist) return;
     if (occluded(app, camera.position, wp)) return;   // e.g. medicine cabinet behind the closed bath door
     lastFrame = f;
-    const sm = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;       // the sun shadow map from this frame is still valid
+    const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
+    if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
+    let x1 = 0, y0 = 1, y1 = -1, wide = false;         // mirror's extent on screen; the reflected camera is flipped left-right
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.set(sx * w / 2, sy * h / 2, 0).applyMatrix4(this.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (c.z > -camera.near) wide = true; c.applyMatrix4(camera.projectionMatrix); x1 = Math.max(x1, Math.abs(c.x)); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); }
+    if (wide) { x1 = 1; y0 = -1; y1 = 1; }
+    const px = (v, n) => Math.min(n, Math.max(0, Math.round((v * 0.5 + 0.5) * n))), X0 = Math.max(0, px(-x1, W) - 2), Y0 = Math.max(0, px(y0, H) - 2);
+    rt.scissorTest = true; rt.scissor.set(X0, Y0, Math.min(W, px(x1, W) + 2) - X0, Math.min(H, px(y1, H) + 2) - Y0);
     mirrorState.depth++;
-    try { render.call(this, renderer, scene, camera); } finally { mirrorState.depth--; renderer.shadowMap.autoUpdate = sm; }
+    try { render.call(this, renderer, scene, camera); } finally { mirrorState.depth--; }
   };
   mirrorState.list.push(m);
   return m;

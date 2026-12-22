@@ -5,12 +5,25 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
-import { boxProjectUV, mergeGeometries } from '../../core/geom.js';
-import { roundedSlab, makeCutMesh, sweep, roundRectPts, flipWinding, addCut } from './util.js';
+import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BODY, buildBodyGeometry, rearOut, plateauAt } from './contour.js';
+import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut } from './util.js';
 
 const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
 const prepMerge = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
+
+/** Remove triangles that collapsed when vertices were welded (they would yield NaN normals). */
+function dropDegenerate(g) {
+  const p = g.attributes.position, ix = g.index, out = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.count; t += 3) {
+    const [i, j, k] = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); c.fromBufferAttribute(p, k).sub(a);
+    if (b.cross(c).length() > 1e-10) out.push(i, j, k);
+  }
+  g.setIndex(out); return g;
+}
 
 /** Outer side profile corners (CCW, x fwd / y up) + fillet radii. */
 export function outerProfile() {
@@ -26,44 +39,48 @@ export function outerProfile() {
       [N.lowerFront.x, N.lowerFront.y],
       [N.tip.x, N.tip.y],
       [N.upperFront.x, N.upperFront.y],
-      [N.roofMeet.x, N.roofMeet.y],
-      [C.rearWallX, C.roofY],
+      [N.roofMeet.x, N.roofMeet.y - BODY.shelfDrop],   // side shelves; the plateau rises above them
+      [C.rearWallX, C.roofY - BODY.shelfDrop],
     ],
-    radii: [0.07, 0.07, 0.07, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.09],
+    radii: [0.07, 0.07, 0.07, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.07],
+    // rounding of the edge between each profile face and the side panels
+    edges: [BODY.rBottom, BODY.rBottom, BODY.rBottom, BODY.rBottom, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 
-/** Outer roof height at x (center line), sampled from the filleted outline. */
+/** Outer roof height at (x, z): side shelf height plus the centre plateau. */
 let roofSamples = null;
-export function roofYAt(x) {
+export function roofYAt(x, z = 0) {
   if (!roofSamples) return C.roofY;
   let best = null;
   for (let i = 0; i < roofSamples.length - 1; i++) {
     const a = roofSamples[i], b = roofSamples[i + 1];
     if ((a.x - x) * (b.x - x) <= 0 && a.y > C.caboverUndersideY + 0.3 && b.y > C.caboverUndersideY + 0.3) {
-      const t = (x - a.x) / ((b.x - a.x) || 1);
-      const y = a.y + (b.y - a.y) * t;
+      const y = a.y + (b.y - a.y) * ((x - a.x) / ((b.x - a.x) || 1));
       if (best == null || y > best) best = y;
     }
   }
-  return best ?? C.roofY;
+  return (best ?? C.roofY - BODY.shelfDrop) + plateauAt(x, z);
 }
-/** Roof slope angle (radians, about Z) at x. */
-export function roofSlopeAt(x) { const d = 0.05; return Math.atan2(roofYAt(x + d) - roofYAt(x - d), 2 * d); }
+/** Roof slope angle (radians, about Z) at (x, z). */
+export function roofSlopeAt(x, z = 0) { const d = 0.05; return Math.atan2(roofYAt(x + d, z) - roofYAt(x - d, z), 2 * d); }
 
 export function buildShell(app, group) {
   const gel = mat('gelcoat');
   const prof = outerProfile();
 
   // ---------------- outer body ----------------
-  const body = roundedSlab(prof.corners, prof.radii, C.halfWidth, R_EDGE, { arcSeg: 12, edgeSeg: 7, bandSeg: 24, maxSeg: 0.1 });
-  roofSamples = body.outline.pts.map((p, i) => ({ x: p.x + body.outline.normals[i].x * R_EDGE, y: p.y + body.outline.normals[i].y * R_EDGE }));
-  const bodyGeo = mergeGeometries([body.band, body.capR, body.capL].map(prepMerge));
+  const roofRun = []; for (let i = 1; i < 9; i++) roofRun.push(1 - i * 0.0035); // finer samples where the plateau starts at the rear
+  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges, { dense: { 9: roofRun } });
+  roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
+  let bodyGeo = mergeVertices(body.geometry, 2e-4);
+  bodyGeo = dropDegenerate(bodyGeo);
+  bodyGeo.computeVertexNormals();
   boxProjectUV(bodyGeo, 0.5);
   const shell = new THREE.Mesh(bodyGeo, gel);
   shell.name = 'camperShell';
   shell.castShadow = shell.receiveShadow = true;
-  makeCutMesh(shell, app.root);
+  makeCutMesh(shell, app.root, true);
   group.add(shell);
 
   // ---------------- basement (49" lower body in the bed) ----------------
@@ -78,7 +95,7 @@ export function buildShell(app, group) {
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement';
   basement.castShadow = basement.receiveShadow = true;
-  makeCutMesh(basement, app.root);
+  makeCutMesh(basement, app.root, true);
   group.add(basement);
 
   // cabover underside gets a slightly flatter, less glossy look (it's the bottom shell)
@@ -220,37 +237,30 @@ function fixPlane(geo, X, axis, facing) {
 // step on each side, front part at seam.frontY around the nose tip).
 // ---------------------------------------------------------------------------
 function buildSeam(group) {
-  const hw = C.halfWidth, r = R_EDGE + 0.002;
   const yR = C.seam.rearY, yFr = C.seam.frontY;
-  const xRw = C.rearWallX, xTip = C.noseProfile.tip.x;
-  const xs0 = C.seam.stepRearX, xs1 = C.seam.stepFrontX;
-  const frames = [];
+  const xs0 = C.seam.stepRearX, xs1 = C.seam.stepFrontX, hw = BODY.seamHalf;
+  const xTip = Math.max(...roofSamples.filter((p) => Math.abs(p.y - yFr) < 0.06).map((p) => p.x));
+  const pts = [];
+  const line = (a, b, step = 0.04) => { const k = Math.max(1, Math.ceil(a.distanceTo(b) / step)); for (let i = 0; i < k; i++) pts.push(a.clone().lerp(b, i / k)); };
   const P = (x, y, z) => new THREE.Vector3(x, y, z);
-  const pushLine = (a, b, n, steps = 2) => { for (let i = 0; i < steps; i++) { const t = i / steps; frames.push({ p: a.clone().lerp(b, t), n: n.clone() }); } };
-  const pushArc = (cx, y, cz, a0, a1, steps = 8) => {
-    for (let i = 0; i < steps; i++) {
-      const a = a0 + (a1 - a0) * (i / steps);
-      const n = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      frames.push({ p: P(cx + n.x * r, y, cz + n.z * r), n });
-    }
-  };
-  // rear wall, driver → passenger
-  pushLine(P(xRw, yR, -(hw - r)), P(xRw, yR, hw - r), new THREE.Vector3(-1, 0, 0), 6);
-  pushArc(xRw + r, yR, hw - r, Math.PI, Math.PI / 2);                 // rear-right corner
-  pushLine(P(xRw + r, yR, hw), P(xs0, yR, hw), new THREE.Vector3(0, 0, 1), 12);
-  pushLine(P(xs0, yR, hw), P(xs1, yFr, hw), new THREE.Vector3(0, 0, 1), 3);
-  pushLine(P(xs1, yFr, hw), P(xTip - r, yFr, hw), new THREE.Vector3(0, 0, 1), 10);
-  pushArc(xTip - r, yFr, hw - r, Math.PI / 2, 0);                     // nose right corner
-  pushLine(P(xTip, yFr, hw - r), P(xTip, yFr, -(hw - r)), new THREE.Vector3(1, 0, 0), 6);
-  pushArc(xTip - r, yFr, -(hw - r), 0, -Math.PI / 2);                 // nose left corner
-  pushLine(P(xTip - r, yFr, -hw), P(xs1, yFr, -hw), new THREE.Vector3(0, 0, -1), 10);
-  pushLine(P(xs1, yFr, -hw), P(xs0, yR, -hw), new THREE.Vector3(0, 0, -1), 3);
-  pushLine(P(xs0, yR, -hw), P(xRw + r, yR, -hw), new THREE.Vector3(0, 0, -1), 12);
-  pushArc(xRw + r, yR, -(hw - r), -Math.PI / 2, -Math.PI);           // rear-left corner
+  const rearX = (z) => C.rearWallX - rearOut(z);
+  // corner: same section as the shell's rounded edge; dir = -1 rear, +1 nose
+  const corner = (xFace, R, proud, y, s, fwd, dir) => { for (let i = 0; i < 12; i++) { const k = fwd ? i : 12 - i, f = (k / 12) * Math.PI / 2; pts.push(P(xFace - dir * R * (1 - Math.cos(f)) + dir * proud * Math.cos(f), y, s * (hw - R * (1 - Math.sin(f))))); } };
+  const zR = hw - BODY.rRear, zN = hw - BODY.rNose;
+  for (let z = -zR; z < zR; z += 0.01) pts.push(P(rearX(z), yR, z));          // rear wall, driver → passenger
+  corner(C.rearWallX, BODY.rRear, BODY.rearProud, yR, 1, true, -1);
+  line(P(C.rearWallX + BODY.rRear, yR, hw), P(xs0, yR, hw)); line(P(xs0, yR, hw), P(xs1, yFr, hw)); line(P(xs1, yFr, hw), P(xTip - BODY.rNose, yFr, hw));
+  corner(xTip, BODY.rNose, 0, yFr, 1, false, 1);
+  line(P(xTip, yFr, zN), P(xTip, yFr, -zN));
+  corner(xTip, BODY.rNose, 0, yFr, -1, true, 1);
+  line(P(xTip - BODY.rNose, yFr, -hw), P(xs1, yFr, -hw)); line(P(xs1, yFr, -hw), P(xs0, yR, -hw)); line(P(xs0, yR, -hw), P(C.rearWallX + BODY.rRear, yR, -hw));
+  corner(C.rearWallX, BODY.rRear, BODY.rearProud, yR, -1, false, -1);
+  const frames = pts.map((p) => ({ p }));
   // tangents
   for (let i = 0; i < frames.length; i++) {
     const a = frames[(i - 1 + frames.length) % frames.length].p, b = frames[(i + 1) % frames.length].p;
     frames[i].t = b.clone().sub(a).normalize();
+    frames[i].n = new THREE.Vector3().crossVectors(frames[i].t, new THREE.Vector3(0, 1, 0)).normalize();
   }
   // resample densely (1.5 cm) so the molding can stop exactly at opening frames
   const dense = [];
@@ -279,18 +289,14 @@ function buildSeam(group) {
     }
     if (cur) runs.push(cur);
   }
-  const offs = (fr, d) => fr.map((f) => ({ p: f.p.clone().addScaledVector(f.n, d), n: f.n, t: f.t }));
-  const satinAlu = new THREE.MeshStandardMaterial({ color: 0xcfd0cd, metalness: 0.55, roughness: 0.55 }); // satin: no sub-pixel glints
-  const insertMat = new THREE.MeshStandardMaterial({ color: 0xe4e3dc, roughness: 0.7 });
-  const aluG = [], vinG = [];
-  for (const run of runs) {
-    if (run.length < 3) continue;
-    aluG.push(sweepCapped(offs(run, 0.004), roundRectPts(0.024, 0.042, 0.008, 3)));
-    vinG.push(sweepCapped(offs(run, 0.017), roundRectPts(0.010, 0.017, 0.004, 3)));
-  }
-  const m1 = new THREE.Mesh(mergeGeometries(aluG), satinAlu); m1.castShadow = true; m1.receiveShadow = true; m1.name = 'seamMolding';
-  const m2 = new THREE.Mesh(mergeGeometries(vinG), insertMat); m2.name = 'seamInsert';
-  group.add(m1, m2);
+  // cream vinyl-capped flange: flat 42 mm band with a raised centre bead between two grooves (photos 5813, 1370)
+  const cross = [[-0.006, -0.021], [0.007, -0.021], [0.01, -0.0185], [0.01, -0.0105], [0.0072, -0.009], [0.0145, -0.0065], [0.0168, -0.003],
+    [0.0168, 0.003], [0.0145, 0.0065], [0.0072, 0.009], [0.01, 0.0105], [0.01, 0.0185], [0.007, 0.021], [-0.006, 0.021]].reverse(); // sweep()'s up axis points down for this loop direction
+  const cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
+  const geos = runs.filter((r) => r.length >= 3).map((r) => toCreasedNormals(sweepCapped(r, cross), 0.5));
+  const m = new THREE.Mesh(mergeGeometries(geos), cream);
+  m.castShadow = m.receiveShadow = true; m.name = 'seamMolding';
+  group.add(m);
 }
 
 /** Open sweep with flat end caps (molding ends cleanly at frames/hatches). */
@@ -324,10 +330,11 @@ function seamInterruptions() {
   const side = (wall, x0, x1, y0, y1, flange) => {
     const s = wall === 'right' ? 1 : -1;
     const zz = s > 0 ? [hw - 0.12, hw + 0.2] : [-hw - 0.2, -hw + 0.12];
-    z.push({ min: [x0 - flange - 0.012, y0 - flange - 0.01, zz[0]], max: [x1 + flange + 0.012, y1 + flange + 0.01, zz[1]] });
+    z.push({ min: [x0 - flange - 0.006, y0 - flange, zz[0]], max: [x1 + flange + 0.006, y1 + flange, zz[1]] });
   };
-  for (const c of Object.values(OPENINGS.compartments)) if (c.wall === 'right' || c.wall === 'left') side(c.wall, c.x[0], c.x[1], c.y[0], c.y[1], 0.035);
-  for (const w of Object.values(OPENINGS.windows)) if (w.wall === 'right' || w.wall === 'left') side(w.wall, w.x[0], w.x[1], w.y[0], w.y[1], 0.058);
+  for (const [k, c] of Object.entries(OPENINGS.compartments)) if (k !== 'plugAccess' && (c.wall === 'right' || c.wall === 'left')) // (fill hatch sits below the seam)
+    side(c.wall, c.x[0], c.x[1], c.y[0], c.y[1], 0.035);
+  for (const w of Object.values(OPENINGS.windows)) if (w.wall === 'right' || w.wall === 'left') side(w.wall, w.x[0], w.x[1], w.y[0], w.y[1], 0.05);
   return z;
 }
 

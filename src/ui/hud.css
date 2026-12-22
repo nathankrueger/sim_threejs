@@ -12,10 +12,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .views { display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 #hud .views::-webkit-scrollbar { display: none; }
 #hud .views button { flex: none; }
-#hud .vwrap::before, #hud .vwrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: 36px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 1; }
-#hud .vwrap::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,0.95), rgba(0,0,0,0)); border-radius: 7px 0 0 7px; }
-#hud .vwrap::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,0.95), rgba(0,0,0,0)); border-radius: 0 7px 7px 0; }
-#hud .vwrap.fl::before, #hud .vwrap.fr::after { opacity: 1; }
 #hud .todbtn { display: none; }
 #hud .tod { flex: none; }
 #hud .helpbox .stamp2 { font-size: 11px; font-weight: 400; color: #7fd4ff; margin-left: 8px; }
@@ -30,13 +26,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .phead { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 #hud .search { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 4px 8px; font: inherit; }
 #hud .plist { overflow: auto; padding: 6px; }
-#hud .grp .gh { padding: 6px 8px; cursor: pointer; border-radius: 7px; font-weight: 600; display: flex; justify-content: space-between; }
+#hud .grp .gh { padding: 6px 8px; cursor: pointer; border-radius: 7px; font-weight: 600; display: flex; }
 #hud .grp .gh:hover { background: rgba(255,255,255,0.05); }
-#hud .grp .gh span { color: var(--dim); font-weight: 400; }
+#hud .grp .gh span { color: var(--dim); font-weight: 400; margin-left: auto; }
 #hud .grp .gh::before { content: '▸'; margin-right: 6px; color: var(--dim); }
 #hud .grp.open .gh::before { content: '▾'; }
-#hud .row { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 22px; }
-#hud .row .lbl { flex: 1; }
+#hud .row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; padding: 3px 8px 3px 22px; }
+#hud .row .lbl { flex: 1 1 130px; }
 #hud .row .st { color: var(--acc); font-size: 11px; min-width: 42px; text-align: right; }
 #hud .row button { font-size: 11px; padding: 2px 7px; }
 #hud .row button.dis { opacity: 0.45; }
@@ -100,3 +96,12 @@ body.is-touch { -webkit-user-select: none; user-select: none; -webkit-touch-call
 #hud .helpbox .tch { display: none; }
 body.is-touch #hud .helpbox .tch { display: block; }
 body.is-touch #hud .helpbox .desk { display: none; }
+
+/* ---------- scroll-edge fades (src/ui/scroll-fades.js): the content dissolves, nothing is painted over it ---------- */
+#hud .views { --fade-x: 44px; }
+.scroll-fades.fade-top { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-y, 28px)); mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-y, 28px)); }
+.scroll-fades.fade-bottom { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-y, 28px)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-y, 28px)), transparent); }
+.scroll-fades.fade-top.fade-bottom { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-y, 28px), #000 calc(100% - var(--fade-y, 28px)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-y, 28px), #000 calc(100% - var(--fade-y, 28px)), transparent); }
+.scroll-fades.fade-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px)); mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px)); }
+.scroll-fades.fade-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x, 24px)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x, 24px)), transparent); }
+.scroll-fades.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px), #000 calc(100% - var(--fade-x, 24px)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px), #000 calc(100% - var(--fade-x, 24px)), transparent); }

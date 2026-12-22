@@ -10,6 +10,7 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
+import { markDynamic } from './merge.js';
 
 const U = OPENINGS.utilities;
 
@@ -39,7 +40,7 @@ export function buildUtilities(app, group) {
     g.rotation.x = Math.PI / 2; g.position.set(0, yy, 0.012); fv.add(g); grilles.push(g);
     for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.003, 0.004), new THREE.MeshStandardMaterial({ color: 0x111111 })); s.position.set(0, yy - 0.02 + i * 0.01, 0.034); fv.add(s); }
   }
-  const shimmer = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), shimmerMaterial());
+  const shimmer = markDynamic(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), shimmerMaterial()));
   shimmer.position.set(0, 0.32, 0.06); shimmer.userData.noPick = true; fv.add(shimmer);
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 600 }], gain: 0.35, object: fv, zone: 'outside', refDistance: 1 });
   app.onUpdate((dt, t) => {
@@ -67,6 +68,7 @@ export function buildUtilities(app, group) {
   const lid = lathe([[0, 0], [0.042, 0], [0.042, 0.008], [0.036, 0.012], [0, 0.012]], mat('chrome'), { segments: 28 });
   lid.rotation.x = Math.PI / 2; lid.position.set(0, -0.045, 0); lidPiv.add(lid);
   const lidAct = new Actuator({ duration: 0.5, ease: ease.outBack, apply: (t) => { lidPiv.rotation.x = -t * 1.95; } });
+  markDynamic(lidPiv);
   const pedestal = new THREE.Group();
   const post = rbox(0.28, 0.9, 0.22, new THREE.MeshStandardMaterial({ color: 0x5d6b52, roughness: 0.7 }), { r: 0.02 }); post.position.y = 0.45; pedestal.add(post);
   const pcap = rbox(0.32, 0.06, 0.26, new THREE.MeshStandardMaterial({ color: 0x4b5743, roughness: 0.6 }), { r: 0.02 }); pcap.position.y = 0.93; pedestal.add(pcap);
@@ -111,6 +113,7 @@ export function buildUtilities(app, group) {
   { const low = cordCurve.getPoints(400).reduce((m, p) => Math.min(m, p.y), Infinity);
     if (low < GROUND + CORD_R) console.error(`[exterior] shore cord dips below the ground: min y ${low.toFixed(4)}`); }
   group.add(pedPlug);
+  markDynamic(cord, plugEnd, pedPlug);
   cord.visible = plugEnd.visible = pedPlug.visible = sys.shorePower;
   group.add(cord, plugEnd);
   registerInteractable([inlet, face, lid, siBase, cord, ...plugEnd.children, ...pedPlug.children, post, pbox], {
@@ -134,16 +137,25 @@ export function buildUtilities(app, group) {
     state: () => (sys.cityWater ? 'Hose connected (pressurized)' : 'Not connected'), verb: () => (sys.cityWater ? 'Disconnect hose' : 'Connect hose'),
   });
 
-  // ---- exterior speakers (passenger side) ----
-  for (const sp0 of OPENINGS.speakers) {
-    // forward speaker sits just behind the seam's diagonal step (photo 1370) — never on it
-    const sp = { ...sp0, x: sp0.x > 0 ? Math.min(sp0.x, 0.38) : sp0.x };
-    const w = onWall(sp.wall, sp.x, sp.y, 0);
-    const ring = lathe([[0.058, 0], [0.072, 0], [0.072, 0.008], [0.064, 0.016], [0.058, 0.016]], mat('plasticWhite'), { segments: 32 });
+  // ---- exterior speakers (passenger side; positions rectified from photo 2824) ----
+  for (const [sx, sy] of [[-1.41, 2.256], [0.255, 2.253]]) {
+    const w = onWall('right', sx, sy, 0);
+    const grey = new THREE.MeshStandardMaterial({ color: 0xc9cbcc, roughness: 0.55 });
+    const ring = lathe([[0.058, 0], [0.079, 0], [0.079, 0.006], [0.07, 0.014], [0.058, 0.014]], grey, { segments: 40 });
     ring.rotation.x = Math.PI / 2; ring.position.z = 0.003; w.add(ring);
-    const grill = new THREE.Mesh(new THREE.CircleGeometry(0.058, 32), new THREE.MeshStandardMaterial({ color: 0xe6e6e2, roughness: 0.6 }));
-    grill.position.z = 0.013; w.add(grill);
-    for (let i = -4; i <= 4; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(Math.sqrt(Math.max(0, 0.055 ** 2 - (i * 0.012) ** 2)) * 2, 0.004, 0.004), new THREE.MeshStandardMaterial({ color: 0xbdbdb8 })); s.position.set(0, i * 0.012, 0.0135); w.add(s); }
+    const grill = new THREE.Mesh(new THREE.CircleGeometry(0.06, 36), new THREE.MeshStandardMaterial({ color: 0x77797b, roughness: 0.8 }));
+    grill.position.z = 0.006; w.add(grill);
+    for (let i = -7; i <= 7; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(Math.sqrt(0.059 ** 2 - (i * 0.0078) ** 2) * 2, 0.0042, 0.005), grey); s.position.set(0, i * 0.0078, 0.0125); w.add(s); }
+    for (const a of [0.785, 2.356, 3.927, 5.498]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 5), mat('plasticGrey')); s.position.set(Math.cos(a) * 0.069, Math.sin(a) * 0.069, 0.0155); w.add(s); }
+    group.add(w);
+  }
+  // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
+  {
+    const K = OPENINGS.windows.kitchen, w = onWall('right', K.x[0] + 0.2, 3.045, 0); w.name = 'rangeHoodVent';
+    const body = rbox(0.35, 0.14, 0.056, mat('hatchPlastic'), { r: 0.012 }); body.position.z = 0.026; w.add(body);
+    const flap = rbox(0.33, 0.012, 0.05, mat('hatchPlastic'), { r: 0.004 }); flap.position.set(0, -0.075, 0.031); w.add(flap);
+    const seal = rbox(0.374, 0.164, 0.006, mat('gelcoat'), { r: 0.002 }); seal.position.z = 0.002; w.add(seal);
+    w.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     group.add(w);
   }
   return {};

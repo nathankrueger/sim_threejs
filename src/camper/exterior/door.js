@@ -9,8 +9,10 @@ import { roundedRectShape, frameGeometry } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { addCut, labelPlane } from './util.js';
-import { drawGoose, drawSwoosh } from './decals.js';
+import { addCut } from './util.js';
+import { flatDecal, vinylMat } from './decals.js';
+import { geese, rearSwooshDoor } from './decal-paths.js';
+import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
@@ -94,14 +96,12 @@ export function buildDoor(app, group) {
     gl.position.set(0, wd.cy, -dt / 2 + 0.004); door.add(gl);
     winMeshes.push(fr, gl);
   }
-  // etched goose on the upper glass
-  const goose = labelPlane(0.16, 0.16, (g, W, H) => drawGoose(g, 0, 0, W, H, 'rgba(225,228,232,0.85)'), { pxPerM: 1000 });
-  goose.position.set(-0.02, winUp.cy + 0.13, 0.006);
-  door.add(goose);
-  // swoosh continuing across the door
-  const dsw = labelPlane(w - 0.03, 0.13, (g, W, H) => { g.save(); g.translate(0, H * 0.1); drawSwoosh(g, W * 2.3, H * 1.4, { variant: 'cab' }); g.restore(); }, { pxPerM: 700 });
-  dsw.position.set(0, C.floorY + 0.98 - y0 - 0.01, 0.0035);
-  door.add(dsw);
+  // etched flying geese on the upper glass, swoosh continuing across the slab (photo 5813, traced)
+  const zMid = (z0 + z1) / 2, local = (z, y) => [z - zMid, y - y0];
+  const goose = flatDecal(geese, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (z, y) => local(z, y - 0.02));
+  goose.position.z = -dt / 2 + 0.0065; door.add(goose);
+  const dsw = flatDecal(rearSwooshDoor, vinylMat(), local);
+  dsw.position.z = 0.0092; door.add(dsw);
   // paddle latch (chrome) on the free (driver) edge + deadbolt
   const chrome = mat('chrome');
   const latchBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.02), chrome);
@@ -223,6 +223,7 @@ export function buildDoor(app, group) {
   });
   const slideAct = new Actuator({ duration: 0.5, ease: ease.inOut, apply: (t) => { slide.position.x = slideClosedX + t * (sw * 0.4); } });
 
+  markDynamic(doorPivot, screenPivot, lockPiv, slide);
   const api = {
     isOpen: () => doorAct.target > 0.5,
     screenOpen: () => screenAct.target > 0.5 || (linked && doorAct.target > 0.5),

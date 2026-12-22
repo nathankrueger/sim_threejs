@@ -17,10 +17,15 @@ export function buildFurnace(ctx) {
   const z = DINETTE.zA + 0.002;
   let grille = ctx.furnaceGrille;
   if (!grille) { grille = new THREE.Group(); grille.position.set(0.58, K.F + 0.17, z); grille.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.01), lmat('black'))); root.add(grille); }
-  const vent = new THREE.Group(); vent.name = 'furnaceVent'; vent.position.set(0.906, K.F + 0.19, z); root.add(vent);
-  vent.add(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.01, 10, 32), lmat('black')));
-  const vf = new THREE.Mesh(new THREE.CircleGeometry(0.05, 32), lmat('blackMatte')); vf.position.z = 0.001; vent.add(vf);
-  for (let i = -3; i <= 3; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.09 * Math.sqrt(1 - (i / 3.6) ** 2), 0.004, 0.01), lmat('black')); v.position.set(0, i * 0.013, 0.006); v.rotation.x = -0.5; vent.add(v); }
+  const register = (x, y, r) => {
+    const v = new THREE.Group(); v.name = 'furnaceVent'; v.userData.static = true; v.position.set(x, y, z); root.add(v);
+    v.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.17, 12, 44), lmat('black')));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(r, 36), lmat('blackMatte')); f.position.z = 0.0012; v.add(f);
+    for (let i = -3; i <= 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(r * 1.84 * Math.sqrt(1 - (i / 3.7) ** 2), r * 0.07, r * 0.2), lmat('black')); l.position.set(0, i * r * 0.26, r * 0.13); l.rotation.x = -0.5; v.add(l); }
+    return [v, f];
+  };
+  const [vent, vf] = register(DINETTE.front.x1 - 0.078, K.W + 0.13, 0.055);
+  register(DINETTE.rear.x1 - 0.12, K.F + 0.12, 0.046);
   const regs = [grille, vent];
   // shimmer planes in front of each register
   const shimmerMat = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

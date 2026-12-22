@@ -15,7 +15,6 @@ import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
 import { K, lmat, meshBox, plate, lcd, wood, slab } from './kit.js';
 import { ZONES, OPENINGS } from '../../layout.js';
-import { DINETTE } from './dinette.js';
 
 const SOURCES = [
   { name: 'FM 98.3', label: 'KMMS COUNTRY', bpm: 104, key: 43, prog: [0, 7, 9, 5], hiss: 0.012 },
@@ -38,12 +37,12 @@ export function buildRadio(ctx) {
   // mount frame on the bulkhead face (x = K.bulkX, facing the dinette): local +x = world +z
   // (toward the passenger wall), +y up, +z out of the wall (world -x)
   const RADIO = ctx.radioMount || { z: 0.95, y: K.CT + 0.255 };
-  const mount = new THREE.Group(); mount.name = 'radioMount';
+  const mount = new THREE.Group(); mount.name = 'radioMount'; mount.userData.static = true;
   mount.position.set(K.bulkX - 0.001, RADIO.y, RADIO.z);
   mount.rotation.y = -Math.PI / 2;
   root.add(mount);
   const S9 = 0.93;                                  // body ≈ 0.28 × 0.144 m (outlet plate for scale, 4465)
-  const g = new THREE.Group(); g.name = 'radio'; g.scale.setScalar(S9); mount.add(g);
+  const g = new THREE.Group(); g.name = 'radio'; g.userData.mergeKids = true; g.scale.setScalar(S9); mount.add(g);
   const gloss = new THREE.MeshPhysicalMaterial({ color: 0x080809, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06 });
   const W = 0.30, H = 0.155;
   const body = plate(W, H, 0.04, 0.006, gloss); body.position.z = 0.04; body.name = 'radioBody'; g.add(body);
@@ -71,7 +70,7 @@ export function buildRadio(ctx) {
   });
   // round control: silver volume ring, white pad with zones/transport, power
   const cx = 0.098, cy = 0.002;
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.012, 48).rotateX(Math.PI / 2), mat('satinNickel')); ring.position.set(cx, cy, F + 0.0065); g.add(ring);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.012, 48).rotateX(Math.PI / 2), mat('satinNickel')); ring.position.set(cx, cy, F + 0.0065); ring.userData.noMerge = true; g.add(ring);
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.004, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xeeeeec, roughness: 0.35 })); pad.position.set(cx, cy, F + 0.0135); g.add(pad);
   const center = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.002, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf6f6f4, roughness: 0.3 })); center.position.set(cx, cy, F + 0.0175); g.add(center);
   [['ZONE 1', -0.024, 0.016], ['ZONE 2', 0.0, 0.028], ['ZONE 3', 0.024, 0.016], ['◀◀', -0.026, -0.002], ['▶▶', 0.026, -0.002], ['▶II', 0, 0.01], ['■', 0, -0.012], ['🔇', 0, -0.027]].forEach(([s, dx, dy]) => txt(g, s, cx + dx, cy + dy, { w: 0.022, size: 14, color: '#444', z: F + 0.016 }));
@@ -85,11 +84,11 @@ export function buildRadio(ctx) {
   });
   // 120 V outlet (black, left) + USB/12 V "Station" under the radio (4465), unscaled on the mount
   const rw = W * S9, rh = H * S9;
-  const out = new THREE.Group(); out.name = 'outlet120'; out.position.set(-rw / 2 - 0.013, -rh / 2 - 0.006 - 0.062, 0); mount.add(out);
+  const out = new THREE.Group(); out.name = 'outlet120'; out.userData.static = true; out.position.set(-rw / 2 - 0.013, -rh / 2 - 0.006 - 0.062, 0); mount.add(out);
   out.add(plate(0.078, 0.124, 0.006, 0.004, gloss));
   out.add(meshBox(0.04, 0.07, 0.004, new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.4 }), [0, 0, 0.003], { cast: false }));
   for (const oy of [0.018, -0.018]) for (const sx of [-0.006, 0.006]) out.add(flat(0.002, 0.008, dBlack, sx, oy + 0.004, 0.0052));
-  const st = new THREE.Group(); st.name = 'usbStation'; st.position.set(-rw / 2 + 0.112, -rh / 2 - 0.039, 0); mount.add(st);
+  const st = new THREE.Group(); st.name = 'usbStation'; st.userData.static = true; st.position.set(-rw / 2 + 0.112, -rh / 2 - 0.039, 0); mount.add(st);
   st.add(plate(0.118, 0.047, 0.006, 0.008, gloss));
   const usbRing = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 8, 24), mat('stainlessDark')); usbRing.position.set(-0.026, 0.002, 0.003); st.add(usbRing);
   for (const uy of [0.006, -0.004]) st.add(flat(0.01, 0.003, dBlack, -0.026, uy, 0.0006));
@@ -100,7 +99,7 @@ export function buildRadio(ctx) {
   // small wooden holder box on the counter under the outlet/Station (3085, 4465): open top, 2 dowel heads
   {
     const hx0 = -rw / 2 + 0.034, hx1 = Math.min(rw / 2 + 0.075, K.zR - 0.004 - RADIO.z), hy0 = K.CT + 0.003 - RADIO.y, hy1 = hy0 + 0.088, hd = 0.085, t = 0.009;
-    const hb = new THREE.Group(); hb.name = 'radioHolderBox'; mount.add(hb);
+    const hb = new THREE.Group(); hb.name = 'radioHolderBox'; hb.userData.static = true; mount.add(hb);
     const wm = wood();
     slab(hb, [hx0, hy0, 0.003], [hx1, hy0 + t, hd], wm);                       // bottom
     slab(hb, [hx0, hy0 + t, hd - t], [hx1, hy1, hd], wm);                        // front
@@ -111,8 +110,7 @@ export function buildRadio(ctx) {
   }
 
   // ---- speakers per zone (real places in the photos)
-  const R = DINETTE.rear;
-  const zone1 = [R.x1 - 0.2, R.x1 - 0.08].map((x) => { const o = new THREE.Object3D(); o.position.set(x, K.F + 0.16, DINETTE.zA + 0.01); root.add(o); return o; });
+  const zone1 = ctx.dinetteSpeakers;                       // two round speakers on the front bench's table side (3095)
   const zone2 = OPENINGS.speakers.map((s) => { const o = new THREE.Object3D(); o.position.set(s.x, s.y, 1.26); root.add(o); return o; });
   const zone3 = [ctx.bedSpeaker || (() => { const o = new THREE.Object3D(); o.position.set(1.7, K.PLAT + 0.16, -0.75); root.add(o); return o; })()];
 

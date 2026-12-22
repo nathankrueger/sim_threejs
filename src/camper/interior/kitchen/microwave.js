@@ -15,9 +15,9 @@ export function buildMicrowave(ctx) {
   const bay = ctx.microwaveBay;
   if (!bay) return null;
   const run = bay.run;
-  const W = 0.48, H = 0.27, D = Math.min(0.3, bay.depth - 0.01);
+  const W = 0.515, H = 0.27, D = Math.min(0.38, bay.depth - 0.02);
   const cx = (bay.x[0] + bay.x[1]) / 2 - 0.02, y0 = bay.y0 + 0.005;
-  const g = new THREE.Group(); g.position.set(cx, y0 + H / 2, -0.012); run.add(g);
+  const g = new THREE.Group(); g.userData.mergeKids = true; g.position.set(cx, y0 + H / 2, -0.012); run.add(g);
   const steel = mat('stainless');
   // shell (open front) + cavity
   const shell = new THREE.Group(); g.add(shell);
@@ -69,7 +69,7 @@ export function buildMicrowave(ctx) {
     verb: () => 'Start / +30 s',
     extra: [{ label: 'Stop', action: stop }],
   });
-  registerInteractable([glass, pivot.children[0], logo], {
+  pivot.userData.entry = registerInteractable([glass, pivot.children[0], logo], {
     id: 'kitchen.microwaveDoor', label: 'Microwave door', group: 'Kitchen',
     action: () => { if (door.target < 0.5 && st.running) { st.running = false; } door.toggle(); },
     state: () => (door.target > 0.5 ? 'Open' : 'Closed'), verb: () => (door.target > 0.5 ? 'Close' : 'Open'),

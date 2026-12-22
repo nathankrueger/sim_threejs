@@ -13,7 +13,8 @@ import { ZONES } from '../../layout.js';
 
 const D2R = Math.PI / 180;
 const POSES = {
-  stowed:  { a0: 90 * D2R, a1: -90 * D2R, psi: 0, tilt: 0, label: 'Stowed (facing bed)' },
+  opening: { a0: 70 * D2R, a1: 78 * D2R, psi: 180 * D2R, tilt: 0, label: 'In the bed opening (facing the aisle)' },   // 3085, 2796, 3086
+  stowed:  { a0: 90 * D2R, a1: -90 * D2R, psi: 0, tilt: 0, label: 'Stowed flat against the wall' },
   bed:     { a0: 35 * D2R, a1: 115 * D2R, psi: 45 * D2R, tilt: -0.08, label: 'Out — angled at bed' },
   dinette: { a0: 70 * D2R, a1: 128 * D2R, psi: 145 * D2R, tilt: -0.05, label: 'Swung out — facing dinette' },
 };
@@ -22,7 +23,7 @@ export function buildTV(ctx) {
   const { app, root } = ctx;
   const G = 'Media';
   const L1 = 0.24, L2 = 0.18;
-  const J0 = new THREE.Vector3(K.bedEdgeX + 0.008, K.PLAT + 0.62, 0.95);  // plate on the cabover side of the radio bulkhead, TV clears the cubby below (3089)
+  const J0 = new THREE.Vector3(K.bedEdgeX + 0.018, K.PLAT + 0.64, 0.80);  // plate on the cabover side of the radio bulkhead next to the opening (3086), TV clears the cubby below (3089)
   const black = lmat('black'), dark = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.45, metalness: 0.3 });
 
   // wall plate
@@ -60,8 +61,8 @@ export function buildTV(ctx) {
   led.rotation.y = Math.PI / 2; led.position.set(0.0215, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);
 
   // ---- pose blending
-  const cur = { ...POSES.stowed };
-  let from = { ...cur }, to = { ...cur }, poseName = 'stowed';
+  const cur = { ...POSES.opening };
+  let from = { ...cur }, to = { ...cur }, poseName = 'opening';
   const applyPose = (p) => {
     arm1.rotation.y = p.a0;
     arm2.rotation.y = p.a1 - p.a0;
@@ -87,10 +88,10 @@ export function buildTV(ctx) {
   };
   registerInteractable([plate, arm1.children[0], arm2.children[0], body], {
     id: 'tv.arm', label: 'TV swing arm', group: G,
-    action: () => goPose(poseName === 'stowed' ? 'dinette' : 'stowed'),
+    action: () => goPose(poseName === 'stowed' ? 'opening' : 'stowed'),
     state: () => POSES[poseName].label + (move.moving ? ' (moving)' : ''),
-    verb: () => (poseName === 'stowed' ? 'Swing out toward dinette' : 'Fold back flat'),
-    extra: [{ label: 'Stow', action: () => goPose('stowed') }, { label: 'Face bed', action: () => goPose('bed') }, { label: 'Face dinette', action: () => goPose('dinette') }],
+    verb: () => (poseName === 'stowed' ? 'Swing out' : 'Stow against the wall'),
+    extra: [{ label: 'Stow', action: () => goPose('stowed') }, { label: 'In opening', action: () => goPose('opening') }, { label: 'Face bed', action: () => goPose('bed') }, { label: 'Face dinette', action: () => goPose('dinette') }],
   });
 
   // ---- power / screen content / sound

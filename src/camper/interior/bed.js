@@ -1,233 +1,236 @@
-// Cabover bedroom per docs/CABINETS.md and photos 3079–3090, 3085, 3119–3121, 2796, 3105:
-// 60×80 queen running FORE-AFT with two dark pillows at the nose, striped duvet,
-// padded charcoal nose panel, a ledge under each side window with 2 lift-up lids
-// (driver ledge face carries a round speaker, 3083), TV cabinet with a DROP-FRONT
-// door under the TV (passenger, 3080), closet on the driver side inside the bed
-// opening (3081), black curved padded valances over the side windows, wood-framed
-// bed opening with ONE cream accordion drape (stowed left, pulled right), bed step
-// with a drawer, black cab-thru curtain. Nothing over the bed (3085).
+// Front wall and cabover bedroom (3079–3090, 3085, 3107, 3119–3121, 2796, 3105).
+// The front wall is ONE plane: wood-trimmed bed opening (its lower right corner steps up over
+// the counter end), radio wall, and the cab-thru window low between bench and kitchen.
+// Raised vinyl step in front of it, level with the dinette platform; its whole front is one drawer.
+// Behind it: 60×80 bed running fore-aft, rumpled striped duvet, black pillows at the nose, felt
+// nose slope under an arched black valance, a ledge with 2 lift lids under each side window
+// (arched valances over them), the TV cubby with its cable tray and side speaker (passenger),
+// the closet (driver), and ONE cream accordion drape (stowed left, pulled right).
 import * as THREE from 'three';
 import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { makeNoise } from '../../core/noise.js';
 import { K, lmat, wood, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt } from './kit.js';
+import { valance, duvet, pillow, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, IN } from '../../layout.js';
+import { DINETTE } from './dinette.js';
+
+/** inner face of the sloped nose at height y (exterior noseUpper, measured), minus a hair */
+const noseX = (y) => (y <= 2.5 ? 3.262 : 3.262 - 0.8435 * (y - 2.5));
+
+/** upholstered valance group: black board, grey liner behind the arch, grey piping */
+export function hangValance(root, v, pos, ry, name) {
+  const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
+  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherSteelGrey')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  return vg;
+}
 
 export function buildBed(ctx) {
   const { app, root } = ctx;
   const G = 'Bed';
-  const E = K.bedEdgeX, P = K.PLAT, zW = 1.18;
-  const noseX = 3.06;
-  const mW = 60 * IN, mL = 80 * IN, mT = ZONES.mattress.thickness;
-  const mx0 = E + 0.012, mx1 = mx0 + mL;
+  const E = K.bedEdgeX, WX = K.bulkX, P = K.PLAT, zW = K.zR;
+  const mW = 60 * IN, mT = ZONES.mattress.thickness;
+  const mx0 = E + 0.018, mx1 = noseX(P + 0.1) - 0.03;
   const zIn = mW / 2 + 0.02;                     // inner face of the side ledges
-
-  // ---------------------------------------------------------------- platform + front fascia
-  slab(root, [E, P - 0.06, -zW], [noseX + 0.04, P, zW], lmat('birch'), { cast: false });
-  slab(root, [E - 0.022, P - 0.09, -zW], [E, P + 0.025, K.bedOpenZ[1] + 0.05], wood(), { grain: 'z' });
-  slab(root, [E, P - 0.075, -K.basement], [K.xF, P - 0.06, K.basement], lmat('cabInterior'), { cast: false });
-
-  // ---------------------------------------------------------------- mattress, duvet, pillows at the nose (3085)
-  const mattress = new THREE.Mesh(boxGeo(mL, mT, mW, { r: 0.035, tile: 1 }), lmat('sheet'));
-  mattress.position.set((mx0 + mx1) / 2, P + mT / 2, 0); mattress.castShadow = mattress.receiveShadow = true;
-  root.add(mattress);
   const mTop = P + mT;
-  const duvet = wrinkled(mL * 0.8, 0.035, mW + 0.04, 11);
-  duvet.material = lmat('bedding'); duvet.position.set(mx0 + mL * 0.4, mTop + 0.012, 0); root.add(duvet);
-  const pillowM = new THREE.MeshStandardMaterial({ color: 0x26272a, roughness: 0.9 });
-  for (const pz of [-0.37, 0.37]) { const p = wrinkled(0.34, 0.12, 0.62, 17 + pz * 10, 0.012); p.material = pillowM; p.position.set(mx1 - 0.22, mTop + 0.055, pz); p.rotation.z = 0.12; root.add(p); }
-  const p0 = new THREE.Vector2(noseX - 0.02, P + 0.06), p1 = new THREE.Vector2(2.72, 3.15);
-  const len = p0.distanceTo(p1), ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-  const pad = meshBox(len, 0.05, 2.1, lmat('padCharcoal'), [(p0.x + p1.x) / 2, (p0.y + p1.y) / 2, 0], { r: 0.02, tile: 0.6 });
-  pad.rotation.z = ang; root.add(pad);
+  const wp = matTiled('wallpaper', 1, 1), felt = mat('ceilingFelt'), vinyl = matTiled('vinylPlank', 1, 1);
+  const add = (g, m, name) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; if (name) q.name = name; root.add(q); return q; };
 
-  // ---------------------------------------------------------------- side ledges under the windows, 2 lift lids each (3079, 3083)
-  // Lids sit inset and flush in a wood top frame, hinged on the WALL-side edge a few cm off the
-  // wall so they swing up and lean back on the window trim (~92°) without entering the wall.
-  // Under each lid is a real hollow cavity down to the platform.
-  const nsTop = P + 0.31, nsX = [1.53, noseX - 0.06];
-  const cavM = lmat('cabInterior');
+  // ================================================================== front wall (3085, 3107, 3119)
+  const [oz0, oz1] = K.bedOpenZ, oT = K.bedOpenTop, oB = P + 0.012, nz = K.bedNotch.z, nY = P + K.bedNotch.y;
+  const ct = OPENINGS.windows.cabThru, czc = (ct.z[0] + ct.z[1]) / 2;
+  const T = 0.040;                                // trim width
+  const rr = (z0, z1, y0, y1, r) => { const p = new THREE.Path(); p.moveTo(z0 + r, y0); p.lineTo(z1 - r, y0); p.quadraticCurveTo(z1, y0, z1, y0 + r); p.lineTo(z1, y1 - r); p.quadraticCurveTo(z1, y1, z1 - r, y1); p.lineTo(z0 + r, y1); p.quadraticCurveTo(z0, y1, z0, y1 - r); p.lineTo(z0, y0 + r); p.quadraticCurveTo(z0, y0, z0 + r, y0); return p; };
+  {
+    const s = new THREE.Shape(); s.moveTo(-zW + 0.002, K.W); s.lineTo(zW - 0.002, K.W); s.lineTo(zW - 0.002, K.CEIL - 0.003); s.lineTo(-zW + 0.002, K.CEIL - 0.003); s.closePath();
+    const h = new THREE.Path(), k = T - 0.012;    // the hole edge hides under the trim
+    [[oz0 - k, oB - k], [nz + k, oB - k], [nz + k, nY - k], [oz1 + k, nY - k], [oz1 + k, oT + k], [oz0 - k, oT + k]].forEach(([z, y], i) => (i ? h.lineTo(z, y) : h.moveTo(z, y))); h.closePath();
+    s.holes.push(h, rr(ct.z[0] - 0.012, ct.z[1] + 0.012, ct.y[0] - 0.012, ct.y[1] + 0.012, 0.055));
+    const g = new THREE.ExtrudeGeometry(s, { depth: E - WX, bevelEnabled: false, curveSegments: 8 });
+    g.rotateY(-Math.PI / 2); g.translate(E, 0, 0); worldUV(g, 0.9); add(g, wp, 'frontWall');
+  }
+  // wood trim around the opening: flat boards wrapping face and jamb, butt-jointed like the real one
+  const tx0 = WX - 0.011, tx1 = E + 0.004;
+  const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], wood(), { grain, r: 0.002 });
+  board(oz0 - T, oz1 + T, oT, oT + T, 'z');                                 // head
+  board(oz0 - T, oz0, oB - T, oT, 'y'); board(oz1, oz1 + T, nY - T, oT, 'y'); // posts
+  slab(root, [tx0 - 0.004, P - 0.085, oz0], [tx1, oB, nz], wood(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // deeper rail across the foot of the bed
+  board(nz, nz + T, P - 0.085, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');                                     // the step over the counter end
+  solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
+  // cabover side of the wall right of the opening is wood: the TV plate bolts to it (3086, 3087)
+  slab(root, [E + 0.0005, P, oz1 + T + 0.001], [E + 0.0095, 3.318, zW - 0.003], wood(), { grain: 'y' }).name = 'tvWoodPanel';
+
+  // ---------------------------------------------------------------- cab-thru window: black rubber frame, bronze track, two tied-back curtains (3105, 3107)
+  const rubber = mat('rubberBlack');
+  {
+    const o = 0.043, sh = new THREE.Shape(rr(ct.z[0] - o, ct.z[1] + o, ct.y[0] - o + 0.012, ct.y[1] + o, 0.075).getPoints(10)); sh.holes.push(rr(ct.z[0] - 0.002, ct.z[1] + 0.002, ct.y[0] - 0.002, ct.y[1] + 0.002, 0.05));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.007, bevelOffset: -0.007, bevelSegments: 4, curveSegments: 10 });
+    g.rotateY(-Math.PI / 2); g.translate(WX - 0.002, 0, 0); add(g, rubber, 'cabThruFrame');
+    const q = new THREE.Shape(rr(ct.z[0] - 0.013, ct.z[1] + 0.013, ct.y[0] - 0.013, ct.y[1] + 0.013, 0.056).getPoints(10)); q.holes.push(rr(ct.z[0] - 0.003, ct.z[1] + 0.003, ct.y[0] - 0.003, ct.y[1] + 0.003, 0.051));
+    const sleeve = new THREE.ExtrudeGeometry(q, { depth: K.xF - WX - 0.002, bevelEnabled: false, curveSegments: 10 });
+    sleeve.rotateY(-Math.PI / 2); sleeve.translate(K.xF - 0.001, 0, 0); add(sleeve, rubber);
+    const n = 6; for (let i = 0; i < n; i++) for (const y of [ct.y[0] - 0.018, ct.y[1] + 0.024]) { const sc = new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 6), lmat('blackMatte')); sc.position.set(WX - 0.0205, y, ct.z[0] + 0.02 + ((ct.z[1] - ct.z[0] - 0.04) * i) / (n - 1)); root.add(sc); }
+  }
+  const stepTop = K.W + 0.005, half = (ct.z[1] - ct.z[0]) / 2 + 0.115, rodY = Math.min(ct.y[1] + 0.066, P - 0.1), tieY = (rodY + stepTop) / 2 - 0.05;
+  slab(root, [WX - 0.024, rodY - 0.008, czc - half], [WX - 0.001, rodY + 0.012, czc + half], lmat('pull'), { r: 0.003, cast: false }).name = 'cabThruTrack';
+  const curt = [-1, 1].map((s) => curtainPanel(root, { x: WX - 0.036, yTop: rodY - 0.004, yBot: stepTop + 0.012, zEdge: czc + s * half, zMeet: czc - s * 0.012, tieY }));
+  const ties = [-1, 1].map((s) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.010, 8, 22).rotateX(Math.PI / 2).scale(0.9, 1.5, 1.15), mat('curtainBlack')); t.position.set(WX - 0.036, tieY, czc + s * (half - 0.036)); root.add(t); return t; });
+  const cabAct = new Actuator({ duration: 1.0, ease: ease.inOutCubic, value: 0, apply: (t) => { curt.forEach((c) => c.pose(t)); for (const tie of ties) tie.visible = t < 0.05; }, onStart: () => playSfx('whoosh', curt[0].mesh, { zone: 'camper', volume: 0.2 }) });
+  registerInteractable([...curt.map((c) => c.mesh), ...ties], { id: 'bed.cabThruCurtain', label: 'Cab-thru window curtains', group: G, action: () => cabAct.toggle(), state: () => (cabAct.target > 0.5 ? 'Closed' : 'Open (tied back)'), verb: () => (cabAct.target > 0.5 ? 'Tie back' : 'Close') });
+
+  // ================================================================== raised vinyl step between bench face and kitchen face (2796, 3103–3107)
+  const sx = DINETTE.front.x0, sz = [K.dinetteAisleZ + 0.001, K.KF - 0.001];
+  slab(root, [sx - 0.012, K.W - 0.006, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.002 }).name = 'stepTop';
+  slab(root, [sx + 0.022, K.F + 0.006, sz[0]], [sx + 0.034, K.W - 0.0065, sz[1]], lmat('blackMatte'), { cast: false });      // dark reveal behind the drawer front
+  // one wood drawer spans the whole front, 6 mm reveal all round, pull centred on it
+  drawer({ run: makeRun(root, '-x', sx), x0: sz[0] + 0.005, x1: sz[1] - 0.005, y0: K.F + 0.014, y1: K.W - 0.013, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: { len: 0.16 } });
+  walkable(app, [sx, K.F, sz[0]], [WX + 0.03, stepTop, sz[1]]);
+
+  // ================================================================== platform, mattress, duvet, pillows
+  slab(root, [E, P - 0.06, -zW + 0.002], [3.255, P, zW - 0.002], lmat('birch'), { cast: false });
+  const mattress = new THREE.Mesh(boxGeo(mx1 - mx0, mT - 0.004, mW, { r: 0.045, tile: 1 }), lmat('sheet'));
+  mattress.position.set((mx0 + mx1) / 2, P + mT / 2, 0); mattress.castShadow = mattress.receiveShadow = true; root.add(mattress);
+  const dg = duvet({ x0: mx0 + 0.02, x1: mx1 - 0.42, hw: mW / 2 - 0.035, top: mTop, drop: 0.17, clear: { x0: E + 0.012, x1: 1.806, z0: zIn - 0.25 } });
+  {
+    // spill over the foot only where the opening is; behind the wall it stays on the bed side
+    const p = dg.attributes.position, uv = dg.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const z = p.getZ(i), y = p.getY(i), open = z > oz0 + 0.02 && z < (y > nY + 0.012 ? oz1 : nz) - 0.02;
+      const lim = open ? WX - 0.02 : E + 0.006; if (p.getX(i) < lim) p.setX(i, lim + 0.004 * vnoise(z * 40, y * 30));
+      if (y < oB + 0.004) p.setY(i, oB + 0.004 + 0.003 * vnoise(z * 30, 1));
+      uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 2);
+    }
+    dg.computeVertexNormals();
+  }
+  const bedding = lmat('bedding'); bedding.side = THREE.DoubleSide; add(dg, bedding, 'duvet');
+  const pillowM = new THREE.MeshStandardMaterial({ name: 'pillowBlack', color: 0x1d1d20, roughness: 0.92 });
+  [[-0.37, 3, 0.03], [0.365, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.48, 0.70, 0.215, { seed }), pillowM, 'pillow'); q.rotation.set(0, yaw, 0.5); q.position.set(2.905, mTop + 0.175, z); });
+
+  // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
+  slab(root, [3.262, P, -zW + 0.003], [3.27, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
+  slab(root, [3.246, P + 0.002, -zW + 0.003], [3.261, P + 0.30, zW - 0.003], wood(), { grain: 'z', cast: false });
+  { const y1 = 3.19, dy = y1 - 2.5, L = Math.hypot(dy, 0.8435 * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(0.8435); m.name = 'noseFeltSlope'; root.add(m); }
+  hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.185, hMid: 0.095, flat: 0.10 }), [2.80, 3.222, 0], -Math.PI / 2, 'noseValance');
+  for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
+    const w = OPENINGS.windows[key];
+    hangValance(root, valance(w.x[1] - w.x[0] + 0.17, { depth: 0.125, hEnd: 0.155, hMid: 0.075 }), [(w.x[0] + w.x[1]) / 2 - 0.012, w.y[1] + 0.128, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
+  }
+  // soft felt ribs where the raised centre of the ceiling rolls down to the sides (3085, 3079)
+  for (const s of [-1, 1]) {
+    const a = new THREE.Vector3(E + 0.05, 3.322, s * 0.60), b = new THREE.Vector3(2.60, 3.218, s * 0.56);
+    const g = new THREE.CapsuleGeometry(0.042, a.distanceTo(b), 8, 20); g.scale(1.5, 1, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); worldUV(g, 0.5);
+    add(g, felt, 'cabCeilingRib').castShadow = false;
+  }
+
+  // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
+  // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
+  // lean back on the window trim (~92°). Papered cavity down to the platform under each.
+  const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.165]];
   for (const side of [-1, 1]) {
-    const zi = side * zIn, zf = zi + side * 0.019;              // bed face, back of the wood face
-    const zh = side * (zW - 0.05);                              // hinge line
-    const zwall = side * (zW - 0.003);
-    const lo = (a, b) => [Math.min(a, b), Math.max(a, b)];
-    const mid = (nsX[0] + nsX[1]) / 2;
-    const [fz0, fz1] = lo(zi, zf);
+    const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
+    const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
+    const [fz0, fz1] = lo(zi, zf), [dz0, dz1] = lo(zf, zh + side * 0.002), [rz0, rz1] = lo(zh + side * 0.002, zwall), [cz0, cz1] = lo(zf, zh);
     slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], wood(), { grain: 'x' }).name = 'ledgeFace';
-    const [ez0, ez1] = lo(zi, zwall);
-    slab(root, [nsX[0] - 0.019, P, ez0], [nsX[0], nsTop, ez1], wood(), { grain: 'z' }).name = 'ledgeEnd';
-    const [rz0, rz1] = lo(zh + side * 0.002, zwall);
     slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], wood(), { grain: 'x' }).name = 'ledgeWallRail';
-    const [dz0, dz1] = lo(zf, zh + side * 0.002);
-    slab(root, [mid - 0.004, P, dz0], [mid + 0.004, nsTop, dz1], wood(), { grain: 'y' }).name = 'ledgeDivider';
-    // cavities: bottom + 4 walls, cabinet-interior finish
-    const [cz0, cz1] = lo(zf, zh);
-    const cavities = [[nsX[0], mid - 0.004], [mid + 0.004, nsX[1]]].map(([x0, x1]) => {
-      const T = 0.012, yb = P + T, yt = nsTop - 0.022, w = x1 - x0, d = cz1 - cz0, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
-      const parts = [
-        [boxGeo(w, T, d, { tile: 0.6 }), [cx, P + T / 2, cz]],
-        [boxGeo(T, yt - yb, d - 2 * T), [x0 + T / 2, (yb + yt) / 2, cz]],
-        [boxGeo(T, yt - yb, d - 2 * T), [x1 - T / 2, (yb + yt) / 2, cz]],
-        [boxGeo(w, yt - yb, T), [cx, (yb + yt) / 2, cz0 + T / 2]],
-        [boxGeo(w, yt - yb, T), [cx, (yb + yt) / 2, cz1 - T / 2]],
-      ];
-      const m = new THREE.Mesh(mergeAt(parts), cavM); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
-      return [x0, x1];
-    });
-    // holder frame: local y points from the hinge toward the bed, local z up; local x = world x (driver) / -world x (passenger)
-    const holder = new THREE.Group(); holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
-    holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);
+    // fixed top between / beside the lids (the plain stretch next to the cubby in 3083)
+    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], wood(), { grain: 'x' }).name = 'ledgeTop';
+    const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
+    holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     const lidDepth = Math.abs(zh - zf) - 0.003;
-    cavities.forEach(([x0, x1], i) => {
+    lids.forEach(([x0, x1], i) => {
+      const t = 0.01, yb = P + t, yt = tb - 0.002, w = x1 - x0, d = cz1 - cz0, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
+      const m = new THREE.Mesh(mergeAt([
+        [boxGeo(w + 2 * t, t, d, { tile: 0.9 }), [cx, P + t / 2, cz]],
+        [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x0 - t / 2, (yb + yt) / 2, cz]], [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x1 + t / 2, (yb + yt) / 2, cz]],
+        [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz0 + t / 2]], [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz1 - t / 2]],
+      ]), wp); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
       const a = x0 + 0.002, b = x1 - 0.002;
-      const xa = side > 0 ? -b : a, xb = side > 0 ? -a : b;
-      const lid = liftDoor({ run: holder, x0: xa, x1: xb, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(92), pull: { len: 0.096, fromBottom: 0.035 } });
+      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(92), pull: { len: 0.128, fromBottom: 0.045 } });
+      for (const hx of [0.16, w - 0.16]) lid.pivot.add(meshBox(0.034, 0.016, 0.006, mat('satinNickel'), [hx - w / 2, -0.012, -0.022], { cast: false }));   // hinge leaves under the lid (3083)
       const [sz0, sz1] = lo(zi, zwall);
       solid(app, [x0, P, sz0], [x1, nsTop, sz1], { enabled: () => lid.act.value < 0.05 });
     });
-    if (side < 0) {
-      const sp = new THREE.Group(); sp.position.set(nsX[0] + 0.16, P + 0.16, zi + 0.002); root.add(sp);
-      sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 8, 28), lmat('black')));
-      sp.add(new THREE.Mesh(new THREE.CircleGeometry(0.055, 28), lmat('blackMatte')));
-      ctx.bedSpeaker = sp;
-    }
   }
 
-  // ---------------------------------------------------------------- cubby under the TV (passenger, 3080, 3089): sits ABOVE the mattress,
-  // drop-front faces the bed and opens down over it
-  const tvRun = makeRun(root, '-z', zIn);
-  const tvx = [-1.497, -1.03], cb0 = mTop + 0.012, cb1 = P + 0.42;
-  const tvDepth = zW - zIn - 0.02;
-  faceFrame(tvRun, tvx[0] - 0.012, tvx[1] + 0.012, P, cb1 + 0.012, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
+  // ---------------------------------------------------------------- cubby under the TV (passenger, 3083, 3089, 3090): stands above the mattress,
+  // drop-front: hinged at its bottom edge, opens toward the bed and lies flat just ABOVE the mattress (the pull, then
+  // underneath, needs ~5 cm; the duvet is pushed back there) — user, repeatedly. Cable tray on top, papered side with a round speaker facing the nose
+  const cx0 = E + 0.012, cx1 = 1.806, tvRun = makeRun(root, '-z', zIn);
+  const tvx = [-cx1 + 0.022, -cx0 - 0.022], cb0 = mTop + 0.062, cb1 = P + 0.385, tvDepth = zW - zIn - 0.004;
+  faceFrame(tvRun, -cx1, -cx0, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], cb0, cb1, tvDepth);
-  slab(tvRun, [tvx[0] - 0.012, cb1 + 0.012, -tvDepth - 0.01], [tvx[1] + 0.012, cb1 + 0.03, 0], wood()).name = 'tvCubbyTop';
-  for (const ex of [tvx[0] - 0.012, tvx[1]]) slab(tvRun, [ex, P, -tvDepth - 0.01], [ex + 0.012, cb1 + 0.012, -0.019], wood(), { grain: 'y' });
-  tipDoor({ run: tvRun, x0: tvx[0] - 0.008, x1: tvx[1] + 0.008, y0: cb0 - 0.008, y1: cb1 + 0.008, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: Math.PI / 2, pull: { len: 0.096 } });
-  ctx.tvCubbyTop = cb1 + 0.03;
+  slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
+  slab(root, [cx0 - 0.002, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], wood(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
+  for (const [a, b, gr] of [[[cx0 - 0.002, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], wood(), { grain: gr, r: 0.002 });
+  tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: Math.PI / 2, pull: { len: 0.128 } });
+  ctx.tvCubbyTop = cb1 + 0.058;
+  { const sp = new THREE.Group(); sp.userData.static = true; sp.rotation.y = Math.PI / 2; sp.position.set(cx1 + 0.001, (nsTop + cb1) / 2 + 0.008, (zIn + zW) / 2 - 0.02); root.add(sp);
+    sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.006, 10, 48), lmat('black')));
+    sp.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 40, 8, 0, Math.PI * 2, 0, Math.asin(0.4)).rotateX(Math.PI / 2).translate(0, 0, -0.16 * Math.cos(Math.asin(0.4)) + 0.002), lmat('blackMatte')));
+    ctx.bedSpeaker = sp; }
 
-  // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081)
-  const clRun = makeRun(root, '+z', -zIn);
-  const clx = [1.03, 1.50], clTop = K.CEIL - 0.1, clDepth = zW - zIn - 0.02;
-  hollowBox(clRun, clx[0], clx[1], P + 0.01, clTop, clDepth, { shelves: [P + 0.45] });
-  slab(clRun, [clx[0] - 0.012, P, -clDepth - 0.01], [clx[0], clTop, 0.02], wood(), { grain: 'y' });
-  slab(clRun, [clx[1], P, -clDepth - 0.01], [clx[1] + 0.012, clTop, 0.02], wood(), { grain: 'y' });
-  slab(clRun, [clx[0] - 0.012, clTop, -clDepth - 0.01], [clx[1] + 0.012, clTop + 0.014, 0.02], wood());
-  hingedDoor({ run: clRun, x0: clx[0], x1: clx[1], y0: P + 0.02, y1: clTop - 0.01, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { len: 0.16, vertical: true } });
+  // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
+  const clRun = makeRun(root, '+z', -zIn), clTop = 3.285;
+  const clx = [cx0 + 0.022, cx1 - 0.022], cl0 = mTop + 0.17, cl1 = 3.12, clDepth = zW - zIn - 0.004;
+  faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]).name = 'closetFace';
+  hollowBox(clRun, clx[0], clx[1], cl0, cl1, clDepth, { shelves: [cl0 + 0.34], mat: wp });
+  slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], wood(), { grain: 'y' }).name = 'closetSide';
+  hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { len: 0.16, vertical: true } });
 
-  // ---------------------------------------------------------------- black curved padded valances over the side windows (3083, 3088)
-  for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
-    const w = OPENINGS.windows[key];
-    root.add(meshBox(w.x[1] - w.x[0] + 0.12, 0.06, 0.13, lmat('padCharcoal'), [(w.x[0] + w.x[1]) / 2, w.y[1] + 0.035, side * (zW - 0.07)], { r: 0.028 }));
-  }
-
-  // ---------------------------------------------------------------- wood-framed bed opening + ONE accordion drape (3085, 3119)
-  const openTop = K.CEIL - 0.17, [oz0, oz1] = K.bedOpenZ;
-  const wp = matTiled('wallpaper', 1, 1);
-  slab(root, [E - 0.045, openTop - 0.01, -zW + 0.003], [E - 0.015, K.CEIL - 0.003, oz1 + 0.06], wp, { tile: 0.9 });
-  slab(root, [E - 0.045, P + 0.025, -zW + 0.003], [E - 0.015, openTop - 0.01, oz0 - 0.01], wp, { tile: 0.9 });
-  const fr = (a, b) => slab(root, a, b, wood(), { grain: 'z' });
-  fr([E - 0.06, openTop - 0.05, oz0 - 0.05], [E - 0.04, openTop, oz1 + 0.05]);
-  fr([E - 0.06, P + 0.025, oz0 - 0.05], [E - 0.04, openTop - 0.05, oz0]);
-  fr([E - 0.06, P + 0.025, oz1], [E - 0.04, openTop - 0.05, oz1 + 0.05]);
-  const trackY = openTop - 0.055;
-  slab(root, [E - 0.05, trackY - 0.012, oz0], [E - 0.03, trackY, oz1], mat('trimAluminum'), { cast: false });
-  const drape = accordion(root, { x: E - 0.03, yTop: trackY - 0.005, yBot: P + 0.04, zStow: oz0, zFull: oz1 });
+  // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
+  const trackY = oT - 0.002;
+  slab(root, [E - 0.014, trackY - 0.012, oz0], [E + 0.002, trackY, oz1], mat('plasticWhite'), { cast: false });
+  const drape = accordion(root, { x: E - 0.006, yTop: trackY - 0.012, yBot: P + 0.185, zStow: oz0 - 0.082, zFull: oz1 - 0.004 });   // parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
-  registerInteractable([drape.mesh, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => drapeAct.toggle(), state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
-
-  // ---------------------------------------------------------------- bed step with drawer (2796, 3105)
-  const sz = [-(K.KF - 0.002), K.KF - 0.002];                 // centred on the cab-thru window (z = 0), user
-  const stepTop = K.F + ZONES.bedStep.height;
-  const stepRun = makeRun(root, '-x', E);
-  slab(root, [E, K.F, sz[0]], [K.xF, stepTop - 0.012, sz[1]], lmat('birch'), { cast: false });
-  slab(root, [E, stepTop - 0.012, sz[0]], [K.xF, stepTop, sz[1]], mat('vinylPlank'), { tile: 2.4 });
-  slab(root, [E - 0.019, K.F, sz[0]], [E, stepTop - 0.012, sz[1]], wood(), { grain: 'z' });
-  slab(root, [E - 0.03, stepTop - 0.014, sz[0]], [E + 0.01, stepTop + 0.002, sz[1]], mat('trimAluminum'), { cast: false });
-  drawer({ run: stepRun, x0: -0.34, x1: 0.34, y0: K.F + 0.025, y1: stepTop - 0.03, depth: 0.28, travel: 0.25, id: 'bed.stepDrawer', label: 'Bed step drawer', group: G });
-  walkable(app, [E, K.F, sz[0]], [K.xF, stepTop, sz[1]]);
-  for (const [za, zb] of [[-zW, sz[0]], [sz[1], zW]]) slab(root, [E - 0.019, K.W, za], [E, P - 0.09, zb], wood(), { grain: 'z' });
-  solid(app, [E - 0.02, K.F, -zW], [K.xF, P, sz[0]]);
-  solid(app, [E - 0.02, K.F, sz[1]], [K.xF, P, zW]);
-
-  // ---------------------------------------------------------------- cab-thru curtain: two black panels tied back at both sides (2796, 3107)
-  const ct = OPENINGS.windows.cabThru;
-  const rodY = ct.y[1] + 0.04, czc = (ct.z[0] + ct.z[1]) / 2, half = (ct.z[1] - ct.z[0]) / 2 + 0.07;
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2 * half + 0.04, 10), mat('satinNickel'));
-  rod.rotation.x = Math.PI / 2; rod.position.set(K.xF - 0.04, rodY, czc); root.add(rod);
-  const cabL = curtain(root, { x: K.xF - 0.045, yTop: rodY - 0.005, yBot: stepTop + 0.04, zMin: czc - half, zMax: czc + 0.004, anchor: 'min' });
-  const cabR = curtain(root, { x: K.xF - 0.05, yTop: rodY - 0.005, yBot: stepTop + 0.04, zMin: czc - 0.004, zMax: czc + half, anchor: 'max' });
-  const ties = [czc - half + 0.04, czc + half - 0.04].map((z) => { const t = meshBox(0.03, 0.025, 0.11, lmat('black'), [K.xF - 0.05, (rodY + stepTop) / 2, z], { r: 0.008 }); root.add(t); return t; });
-  const cabAct = new Actuator({ duration: 1.0, ease: ease.inOutCubic, value: 0, apply: (t) => { cabL.pose(t); cabR.pose(t); for (const tie of ties) tie.visible = t < 0.05; }, onStart: () => playSfx('whoosh', cabL.mesh, { zone: 'camper', volume: 0.2 }) });
-  registerInteractable([cabL.mesh, cabR.mesh, ...ties], { id: 'bed.cabThruCurtain', label: 'Cab-thru window curtains', group: G, action: () => cabAct.toggle(), state: () => (cabAct.target > 0.5 ? 'Closed' : 'Open (tied back)'), verb: () => (cabAct.target > 0.5 ? 'Tie back' : 'Close') });
+  registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => drapeAct.toggle(), state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
   return { drapeAct, cabAct };
 }
 
-function wrinkled(w, h, d, seed = 1, amp = 0.018) {
-  const g = new THREE.BoxGeometry(w, h, d, 32, 2, 32);
-  const n = makeNoise(Math.floor(seed * 13));
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const dome = Math.max(0, (1 - Math.pow(Math.abs(x) / (w / 2), 4)) * (1 - Math.pow(Math.abs(z) / (d / 2), 4)));
-    if (y > 0) p.setY(i, y + dome * h * 0.35 + n(x * 9 + 3, z * 9 + 3, 256, 256) * amp * dome);
-    else p.setY(i, y + n(x * 7, z * 7, 256, 256) * amp * 0.3);
-  }
-  g.computeVertexNormals();
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d);
-  const m = new THREE.Mesh(g, lmat('sheet'));
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
-
-/** ONE cream accordion panel: pose(0) = bunched at zStow (left), pose(1) = drawn to zFull (right). */
+/** Pleated blind: crisp zig-zag folds (unshared vertices), rigid white leading stile with a brass knob. */
 function accordion(root, { x, yTop, yBot, zStow, zFull }) {
-  const H = yTop - yBot, N = 44;
-  const g = new THREE.PlaneGeometry(1, H, N * 2, 1);
+  const H = yTop - yBot, N = 34;
+  const g = new THREE.PlaneGeometry(1, H, N * 2, 1).toNonIndexed();
   g.rotateY(Math.PI / 2);
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide }));
-  mesh.castShadow = true;
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'drapeCream', color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide }));
+  mesh.castShadow = mesh.receiveShadow = true;
   const base = g.attributes.position.array.slice();
-  root.add(mesh);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), mat('brass'));
-  root.add(knob);
-  const full = zFull - zStow, pleat = full / N;
+  const stile = meshBox(0.018, H + 0.006, 0.026, mat('plasticWhite'), [x, (yTop + yBot) / 2, zStow], { r: 0.003 });
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), mat('brass'));
+  root.add(mesh, stile, knob);
+  const full = zFull - zStow - 0.026, pleat = full / N;
   function pose(t) {
     const pos = g.attributes.position;
-    const width = 0.14 + (full - 0.14) * t;
-    const seg = width / (N * 2);
-    const depth = Math.sqrt(Math.max(0, (pleat / 2) ** 2 - seg ** 2)) * 0.9 + 0.004;
+    const width = 0.10 + (full - 0.10) * t, seg = width / (N * 2);
+    const depth = Math.min(0.03, Math.sqrt(Math.max(0, (pleat * 0.56) ** 2 - seg ** 2)) + 0.003);
     for (let i = 0; i < pos.count; i++) {
-      const u = base[i * 3 + 2] + 0.5, y = base[i * 3 + 1];
-      const k = Math.round(u * N * 2);
+      const u = base[i * 3 + 2] + 0.5, y = base[i * 3 + 1], k = Math.round(u * N * 2);
       pos.setXYZ(i, x + (k % 2 ? depth : -depth) * 0.5, (yTop + yBot) / 2 + y, zStow + u * width);
     }
-    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
-    knob.position.set(x - 0.02, (yTop + yBot) / 2, zStow + width);
+    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
+    stile.position.z = zStow + width + 0.013; knob.position.set(x - 0.016, (yTop + yBot) / 2, stile.position.z);
   }
   pose(0);
-  return { mesh, knob, pose };
+  return { mesh, stile, knob, pose };
 }
 
-function curtain(root, { x, yTop, yBot, zMin, zMax, anchor = 'max' }) {
-  const H = yTop - yBot;
-  const g = new THREE.PlaneGeometry(1, H, 40, 1);
-  g.rotateY(Math.PI / 2);
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x17171a, roughness: 0.95, side: THREE.DoubleSide }));
-  const base = g.attributes.position.array.slice();
-  root.add(mesh);
+/** One black curtain: hangs from the track at zEdge, gathered at the tie when open, drawn to zMeet when closed. */
+function curtainPanel(root, { x, yTop, yBot, zEdge, zMeet, tieY }) {
+  const nu = 120, nv = 26, H = yTop - yBot, dir = Math.sign(zMeet - zEdge);
+  const g = new THREE.PlaneGeometry(1, 1, nu, nv), mesh = new THREE.Mesh(g, mat('curtainBlack'));
+  mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
+  const pos = g.attributes.position, folds = 4.5;
   function pose(t) {
-    const pos = g.attributes.position;
-    const width = 0.08 + (zMax - zMin - 0.08) * t, amp = 0.008 + (1 - t) * 0.025;
-    for (let i = 0; i < pos.count; i++) {
-      const u = base[i * 3 + 2] + 0.5, y = base[i * 3 + 1];
-      pos.setXYZ(i, x + Math.sin(u * Math.PI * 22) * amp, (yTop + yBot) / 2 + y, anchor === 'max' ? zMax - u * width : zMin + u * width);
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, y = yTop - v * H;
+      const waist = (1 - t) * Math.exp(-(((y - tieY) / 0.055) ** 2));              // pinched by the tie-back
+      const w = THREE.MathUtils.lerp(0.075 + 0.018 * v, Math.abs(zMeet - zEdge), t) * (1 - 0.42 * waist);
+      const off = 0.017 * waist, amp = THREE.MathUtils.lerp(0.015, 0.008, t) * (1 - 0.35 * waist) * (0.75 + 0.35 * v) * (0.7 + 0.6 * vnoise(u * 4 + zEdge * 9, 1));
+      const ph = u * Math.PI * 2 * folds + 1.6 * vnoise(u * 3 + zEdge * 5, v * 1.8);
+      pos.setXYZ(j * (nu + 1) + i, x + Math.sin(ph) * amp + 0.004 * (vnoise(u * 9, v * 5) - 0.5), y, zEdge + dir * (off + u * w));
     }
-    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
   }
   pose(0);
   return { mesh, pose };

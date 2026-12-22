@@ -1,0 +1,63 @@
+// Walking rules on small hand-made worlds (no browser; milliseconds).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { stepWalker, WALK } from '../src/core/walker.js';
+
+const box = (x0, y0, z0, x1, y1, z1, o) => ({ min: { x: x0, y: y0, z: z0 }, max: { x: x1, y: y1, z: z1 }, walkable: false, solid: false, climb: false, ...o });
+const ground = box(-100, -1, -100, 100, 0, 100, { walkable: true });
+const FLOOR = 1.305, DECK = 0.899;   // the real rig: a 0.406 m rise from rear deck to camper floor
+const deck = box(-3, 0.81, -1, 0, DECK, 1, { walkable: true }), floor = box(0, 1.245, -1, 5, FLOOR, 1, { walkable: true });
+const start = (x, y, z = 0) => ({ x, y, z, vy: 0, eyeNow: WALK.eye, lag: 0 });
+const walk = (s, vx, vz, world, secs, dt, each) => { for (let t = 0; t < secs; t += dt) { stepWalker(s, vx * dt, vz * dt, world, dt); each?.(s); } return s; };
+
+for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.05, 0.25]) for (const v of [1, 3, 6]) {
+  test(`steps from the deck up onto the camper floor (${(1 / dt).toFixed(0)} fps, ${v} m/s)`, () => {
+    const s = walk(start(-1, DECK), v, 0, { boxes: [ground, deck, floor] }, 4 / v, dt, (q) => assert.ok(q.x < 0 || q.y >= FLOOR - 1e-6, `below the floor at x=${q.x.toFixed(2)}, feet ${q.y.toFixed(2)}`));
+    assert.ok(s.x > 0.5); assert.equal(+s.y.toFixed(3), FLOOR);
+  });
+}
+test('a floor too high to step onto blocks you instead of letting you walk in under it', () => {
+  const s = walk(start(-1, 0), 6, 0, { boxes: [ground, floor] }, 2, 0.05);
+  assert.ok(s.x <= 0, `got under the floor: x=${s.x}`); assert.equal(s.y, 0);
+});
+test('you slide along a floor edge you cannot climb', () => {
+  const s = walk(start(-0.5, 0, -0.8), 3, 3, { boxes: [ground, floor] }, 0.4, 1 / 60);
+  assert.ok(s.x <= 0 && s.z > 0.2);
+});
+test('no tunnelling through a 4 cm wall at a run and 4 fps', () => {
+  const s = walk(start(-1, 0), 6, 0, { boxes: [ground, box(0, 0, -5, 0.04, 3, 5, { solid: true })] }, 2, 0.25);
+  assert.ok(s.x <= -WALK.radius + 1e-6, `x=${s.x}`);
+});
+test('cabin floor is a hard limit even with no floor collider at all', () => {
+  const world = { boxes: [ground], floorAt: (x) => (x > 0 ? FLOOR : -Infinity) };
+  walk(start(1, FLOOR), 3, 0, world, 2, 0.05, (s) => assert.ok(s.y >= FLOOR));
+  walk(start(1, 0.2), 0, 0, world, 0.1, 0.05, (s) => assert.ok(s.y >= FLOOR));   // even if something put you below it
+});
+test('falling lands exactly on the surface below', () => {
+  const s = walk(start(-2.9, DECK), -3, 0, { boxes: [ground, deck] }, 2, 0.05); assert.equal(s.y, 0);
+});
+test('the camera glides up a step instead of jumping', () => {
+  const s = start(-0.02, DECK); stepWalker(s, 0.05, 0, { boxes: [ground, deck, floor] }, 1 / 60);
+  assert.equal(s.y, FLOOR); assert.ok(s.lag > 0.25, `lag ${s.lag}`);
+  walk(s, 0, 0, { boxes: [ground, deck, floor] }, 1, 1 / 60); assert.equal(s.lag, 0);
+});
+test('climbs a waist-high "climb" surface but not an ordinary one', () => {
+  const hi = (climb) => ({ boxes: [ground, box(1, 0, -1, 3, 1.05, 1, { walkable: true, solid: true, climb })] });
+  assert.equal(walk(start(0, 0), 3, 0, hi(true), 0.8, 1 / 60).y, 1.05); assert.ok(walk(start(0, 0), 3, 0, hi(false), 0.8, 1 / 60).x < 1);
+});
+test('climbs over the wall in front of a climbable bed, without a gap to fall into', () => {
+  const world = { boxes: [ground, box(0.99, 0, -1, 1.03, 0.85, 1, { solid: true }), box(0.98, 0.9, -1, 3, 1.05, 1, { walkable: true, solid: true, climb: true })] };
+  const s = walk(start(0, 0), 3, 0, world, 0.8, 1 / 60); assert.equal(s.y, 1.05); assert.ok(s.x > 1.5);
+});
+test('an ordinary wall next to nothing climbable still blocks', () => {
+  assert.ok(walk(start(0, 0), 3, 0, { boxes: [ground, box(1, 0, -1, 1.04, 0.85, 1, { solid: true })] }, 0.8, 1 / 60).x < 1);
+});
+test('squeezed between furniture and a thin wall you stay inside', () => {
+  const S = { solid: true }, boxes = [ground, box(-3, 0, -1.02, 3, 3, -0.98, S), box(0.68, 0, -1, 1.3, 0.8, 0, S), box(-0.1, 0.7, -1, 0.67, 0.75, 0, S), box(-1, 0, -1, -0.45, 0.8, 0, S)];
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, s = start(-0.27, 0, -0.5);
+  for (let i = 0; i < 20000; i++) { const a = rnd() * 6.283; for (let k = 0; k < 4; k++) stepWalker(s, Math.cos(a) * 0.3, Math.sin(a) * 0.3, { boxes }, 0.05); assert.ok(s.z > -0.98 || Math.abs(s.x) > 3, `through the wall at ${s.x.toFixed(2)}, ${s.z.toFixed(2)}`); if (Math.hypot(s.x, s.z) > 2) { s.x = -0.27; s.z = -0.5; } }
+});
+test('low furniture is stood on, never sunk into', () => {
+  const world = { boxes: [ground, box(-2, 0, -1, 1, 0.28, 1, { walkable: true }), box(1, 0, -1, 2, 0.58, 1, { solid: true })] }, s = start(0, 0.28);
+  walk(s, 3, 0, world, 0.5, 1 / 60, (q) => assert.ok(q.x < 1 || q.y >= 0.58, `sank into it at x=${q.x.toFixed(2)}, feet ${q.y.toFixed(2)}`)); assert.equal(s.y, 0.58);
+});

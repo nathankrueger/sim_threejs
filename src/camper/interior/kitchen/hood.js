@@ -13,7 +13,7 @@ import { KITCHEN } from './cabinets.js';
 export function buildHood(ctx) {
   const { app, root } = ctx;
   const G = 'Kitchen';
-  const x0 = KITCHEN.rangeX[0] + 0.012, x1 = KITCHEN.rangeX[1] - 0.008;
+  const x0 = KITCHEN.uppers.U3[0] + 0.004, x1 = KITCHEN.uppers.U3[1] - 0.006;
   const y0 = K.upperBot, y1 = ctx.hoodTop - 0.012;
   const z0 = K.UF - 0.02, z1 = K.zR - 0.005;
   const g = new THREE.Group();

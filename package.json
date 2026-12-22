@@ -8,7 +8,10 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:unit": "node --test tests/walker.test.mjs",
+    "bake": "node scripts/gi/bake.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -14,7 +14,7 @@ export function runQA(app) {
   if (!interior) return report;
   app.root.updateMatrixWorld(true);
   interior.traverse((o) => {
-    if (!o.isMesh || !o.geometry || o.userData.qaIgnore) return;
+    if (!o.isMesh || !o.geometry || o.userData.qaIgnore || /^merged\//.test(o.name)) return; // merged batches span the whole cabin: their bounds mean nothing
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     if (box.isEmpty() || !Number.isFinite(box.min.x)) return;
@@ -59,6 +59,22 @@ export function nanGuard(root) {
   });
   if (bad.length) console.error(`[QA] hid ${bad.length} meshes with NaN/Infinity vertices (fix in owning module):\n  ` + bad.join('\n  '));
   return bad;
+}
+
+/** Zero-length vertex normals (slivers left by merging) become NaN in the shader: replace them with the face normal. */
+export function repairNormals(root) {
+  let fixed = 0; const seen = new Set(), a = new THREE.Vector3(), b = new THREE.Vector3(), c2 = new THREE.Vector3();
+  root.traverse((o) => {
+    const g = o.isMesh && o.geometry, N = g?.attributes?.normal, P = g?.attributes?.position; if (!N || !P || seen.has(g)) return; seen.add(g);
+    let bad = null; for (let i = 0; i < N.count; i++) { const l = N.getX(i) ** 2 + N.getY(i) ** 2 + N.getZ(i) ** 2; if (!(l > 1e-6)) (bad ||= new Map()).set(i, null); }
+    if (!bad) return;
+    const X = g.index, n = X ? X.count : P.count;
+    for (let t = 0; t + 2 < n; t += 3) { const v = [0, 1, 2].map((k) => (X ? X.getX(t + k) : t + k)); if (!v.some((i) => bad.has(i))) continue; a.fromBufferAttribute(P, v[0]); b.fromBufferAttribute(P, v[1]).sub(a); c2.fromBufferAttribute(P, v[2]).sub(a); b.cross(c2); if (b.lengthSq() > 1e-20) { b.normalize(); for (const i of v) if (bad.has(i) && !bad.get(i)) bad.set(i, b.clone()); } }
+    for (const [i, f] of bad) { N.setXYZ(i, f?.x ?? 0, f?.y ?? 1, f?.z ?? 0); fixed++; }
+    N.needsUpdate = true;
+  });
+  if (fixed) console.info(`[QA] repaired ${fixed} zero-length normals`);
+  return fixed;
 }
 
 /**

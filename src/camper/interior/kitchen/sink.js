@@ -34,7 +34,7 @@ export function buildSink(ctx) {
   const [x0, x1] = KITCHEN.sinkX, [z0, z1] = KITCHEN.sinkZ;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const steel = mat('stainless');
-  const BOWL = 0.205;
+  const BOWL = 0.19;                 // normal 7½" kitchen basin
 
   // ---------------------------------------------------------------- bowl
   const rim = rrPath(x0 - 0.018, x1 + 0.018, z0 - 0.018, z1 + 0.018, 0.04);
@@ -66,7 +66,7 @@ export function buildSink(ctx) {
   const boardG = new THREE.Group();
   boardG.add(board);
   root.add(boardG);
-  const homeB = new THREE.Vector3(cx, K.CT + 0.0045, cz), awayB = new THREE.Vector3(0.62, K.CT + 0.001, 0.86);
+  const homeB = new THREE.Vector3(cx, K.CT + 0.0045, cz), awayB = new THREE.Vector3(0.88, K.CT + 0.001, 0.79);
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {

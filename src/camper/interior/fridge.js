@@ -76,7 +76,7 @@ export function buildFridge(ctx) {
 
   // ---- doors (hinge on viewer's right = local +x, rear side)
   const mkDoor = (ya, yz, id, label, withBins) => {
-    const pivot = new THREE.Group(); pivot.position.set(x1, (ya + yz) / 2, 0.004); run.add(pivot);   // door rides 4 mm off the frame on its gasket
+    const pivot = new THREE.Group(); pivot.userData.mergeKids = true; pivot.position.set(x1, (ya + yz) / 2, 0.004); run.add(pivot);   // door rides 4 mm off the frame on its gasket
     const dh = yz - ya;
     const panel = new THREE.Mesh(boxGeo(w, dh, 0.04, { r: 0.006 }), black);
     panel.position.set(-w / 2, 0, 0.02); panel.castShadow = true; pivot.add(panel);
@@ -106,7 +106,7 @@ export function buildFridge(ctx) {
       onStart: (tg) => { playSfx(tg > 0 ? 'click' : 'whoosh', pivot, { zone: 'camper', volume: 0.4 }); if (tg > 0 && ctx.onFridgeDoor) ctx.onFridgeDoor(id, true); },
       onArrive: (tg) => { if (tg === 0) { playSfx('thunk', pivot, { zone: 'camper', volume: 0.55 }); ctx.onFridgeDoor?.(id, false); } },
     });
-    registerInteractable([panel, grip], {
+    pivot.userData.entry = registerInteractable([panel, grip], {
       id, label, group: G, action: () => act.toggle(),
       state: () => (act.target > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open'),
     });

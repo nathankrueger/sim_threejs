@@ -21,7 +21,7 @@ await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({
   executablePath: opt.chrome || '/usr/bin/google-chrome',
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--autoplay-policy=no-user-gesture-required'],
+  args: [...(opt.cpu ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu']), '--ignore-gpu-blocklist', '--enable-webgl', '--autoplay-policy=no-user-gesture-required'],
 });
 const page = await browser.newPage({ viewport: { width: W, height: H }, ignoreHTTPSErrors: true });
 const logs = [];
@@ -31,6 +31,7 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${e.stack}`));
 await page.goto(`${url}?nohud&q=${Q}${opt.qs ? "&" + opt.qs : ""}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
 if (opt.photo) await page.waitForFunction(() => window.__photoReady, null, { timeout: 400000 }).catch(() => console.warn('photo env not ready'));
+await page.waitForFunction(() => window.__giReady === undefined || window.__giReady, null, { timeout: 60000 }).catch(() => console.warn('gi not ready'));
 
 for (const spec of specs) {
   const [view, time, acts] = spec.split(':');

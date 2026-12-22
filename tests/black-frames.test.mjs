@@ -1,0 +1,29 @@
+// The picture must never flash black: not while the resolution adapts, not on a window resize,
+// not while looking around (a NaN/overflow pixel smeared by bloom did that once too).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openRig } from './rig.mjs';
+
+test('no black frames', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&q=high&time=0.55', { width: 480, height: 300 });
+  t.after(() => rig.close());
+  await rig.page.evaluate(() => {
+    const app = window.__app, c = document.createElement('canvas'); c.width = 24; c.height = 15; const g = c.getContext('2d', { willReadFrequently: true });
+    // brightness of what is on screen when the browser paints: read after the app's own frame callback
+    window.watch = (frames, each) => new Promise((done) => { const dark = []; let n = 0; const f = () => { g.drawImage(app.renderer.domElement, 0, 0, 24, 15); const d = g.getImageData(0, 0, 24, 15).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]); if (m < 12) dark.push(n); if (++n >= frames) return done(dark); each?.(n); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    app.setView('exterior');
+  });
+  await t.test('while the resolution scales down and back up', async () => {
+    const r = await rig.page.evaluate(async () => { const a = window.__app, seen = new Set(); a._governInTests = true; const dark = await window.watch(150, (n) => { a._resClock = 9; a._noDropUntil = a._noRaiseUntil = 0; a._trial = null; a._ft = n % 40 < 20 ? 0.09 : 0.012; seen.add(a._pr.toFixed(2)); }); a._governInTests = false; return { dark, sizes: seen.size }; });
+    assert.ok(r.sizes > 2, 'the resolution never changed, so this proved nothing'); assert.deepEqual(r.dark, []);
+  });
+  await t.test('while the window resizes', async () => {
+    const p = rig.page.evaluate(() => window.watch(60)); for (const w of [470, 500, 460]) await rig.page.setViewportSize({ width: w, height: 300 }); assert.deepEqual(await p, []);
+  });
+  for (const view of ['exterior', 'driverSide', 'kitchen', 'doorway', 'fromBed', 'driverSeat']) await t.test(`while looking around: ${view}`, async () => {
+    const dark = await rig.page.evaluate(async (v) => { const a = window.__app; a.setView(v); for (const id of ['int.ceiling1', 'int.ceiling2', 'int.ceiling3', 'int.ceiling4', 'truck.dome']) (await import('/src/core/lights.js')).getLight(id)?.set(true); await window.watch(20); const p = a.camera.position.clone(), base = a.orbit.target.clone(), r = p.distanceTo(base); let k = 0;
+      return window.watch(72, () => { k++; if (a.mode === 'orbit') { const an = k / 72 * 6.283; a.camera.position.set(base.x + Math.cos(an) * r, p.y, base.z + Math.sin(an) * r); } else { a.walk.yaw += 6.283 / 72; a.walk.pitch = Math.sin(k / 9) * 0.5; } }); }, view);
+    assert.deepEqual(dark, []);
+  });
+  assert.deepEqual(rig.errors, []);
+});

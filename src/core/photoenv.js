@@ -111,7 +111,7 @@ export async function installPhotoEnvironment(app) {
       app.scene.environment = state.envTex;
       app.scene.environmentRotation.set(0, rotY, 0);
       app.scene.environmentIntensity = 0.85;
-      app.scene.fog = null;
+      app._fog.density = 0;   // fog stays in the shaders (removing it would recompile them all)
       app.sun.position.copy(sunDir).multiplyScalar(30).add(app.sun.target.position);
       app.sun.intensity = 3.0;
       app.sun.color.setRGB(1, 0.96, 0.9);
@@ -123,7 +123,6 @@ export async function installPhotoEnvironment(app) {
     } else {
       app._photoLocksEnv = false;
       app.scene.environmentRotation.set(0, 0, 0);
-      app.scene.fog = app._fog;
       app._envDirty = true;
     }
   };

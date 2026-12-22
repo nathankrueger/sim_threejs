@@ -8,7 +8,7 @@ import { playSfx } from '../core/audio.js';
 
 export function buildLighting(app, root, parts) {
   const { front, cab, bed } = parts;
-  const byZ = (arr, s) => arr.filter((m) => { const p = new THREE.Vector3(); m.getWorldPosition(p); return Math.sign(p.z) === s; });
+  const byZ = (arr, s) => arr.filter((m) => Math.sign(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).z) === s);   // baked parts sit at the origin: use bounds
   root.updateMatrixWorld(true);
 
   const L = {};
@@ -21,8 +21,8 @@ export function buildLighting(app, root, parts) {
     L['turnR' + k] = createLight({ ...common, id: 'truck.turnR' + k, parent: root, kind: 'none', lenses: s < 0 ? bed.lamps.turnL : bed.lamps.turnR, lensColor: 0xff1a10, lensGlow: 8, lensBase: 0x5a0606 });
     L['puddle' + k] = createLight({ ...common, id: 'truck.puddle' + k, parent: cab.mirrors[s < 0 ? 'fl' : 'fr'].head, kind: 'spot', position: [0, -0.18, 0.02], target: [0, -2, 0.25], color: 0xfff2dc, intensity: 6, distance: 4, angle: 0.75, penumbra: 0.8, lenses: [cab.mirrors[s < 0 ? 'fl' : 'fr'].puddle], lensGlow: 5 });
   }
-  L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xf2f6ff, lensGlow: 10, lensBase: 0xb9bfc6 });   // frosted light guides
-  L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 7, lensBase: 0x4a4e52 });
+  L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xf2f6ff, lensGlow: 2.1, lensBase: 0xcdc9c2 });   // frosted light guides
+  L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 2.0, lensBase: 0x2e3134 });   // modest: stays under the bloom threshold
   L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || []), ...Object.values(cab.mirrors).map((m) => m.marker)], lensColor: 0xff9a1a, lensGlow: 6, lensBase: 0x7a4a10 });
   L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff1208, lensGlow: 3, lensBase: 0x4a0505 });
   L.brake = createLight({ ...common, id: 'truck.brake', parent: root, kind: 'none', lenses: [...bed.lamps.brake, ...bed.lamps.chmsl], lensColor: 0xff1208, lensGlow: 10, lensBase: 0x4a0505 });

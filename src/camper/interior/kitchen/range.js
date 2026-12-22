@@ -41,7 +41,7 @@ export function buildRange(ctx) {
   const G = 'Kitchen';
   const xc = (KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2;
   const g = new THREE.Group();
-  g.name = 'range';
+  g.name = 'range'; g.userData.mergeKids = true;   // body parts never move relative to the range
   g.rotation.y = Math.PI;            // local +z faces the aisle (world -z)
   g.position.set(xc, K.CT, K.KF - 0.005);
   root.add(g);
@@ -210,7 +210,7 @@ export function buildRange(ctx) {
   });
   const coverUp = () => cover.value === 1 && !cover.moving;
   const anyBurnerOn = () => state.burners.some((b) => b.gas);
-  registerInteractable([rear.p, front.p], {
+  rearHinge.userData.entry = registerInteractable([rear.p, front.p], {
     id: 'kitchen.glassCover', label: 'Glass stove cover', group: G,
     action: () => cover.set(cover.target >= 0.5 ? 0 : 1),
     state: () => (cover.value === 0 ? 'Down' : cover.value === 1 ? 'Up (open)' : cover.value <= 0.5 ? 'Front folded' : 'Moving'),
@@ -268,7 +268,7 @@ export function buildRange(ctx) {
     onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); if (tg > 0) setOvenLight(true); },
     onArrive: (tg) => { if (tg === 0) { playSfx('thunk', g, { zone: 'camper' }); setOvenLight(ovenLightManual); } },
   });
-  registerInteractable([doorBody, handle], {
+  doorPivot.userData.entry = registerInteractable([doorBody, handle], {
     id: 'kitchen.ovenDoor', label: 'Oven door', group: G,
     action: () => ovenDoor.toggle(), state: () => (ovenDoor.target > 0.5 ? 'Open' : 'Closed'), verb: () => (ovenDoor.target > 0.5 ? 'Close' : 'Open'),
   });

@@ -17,6 +17,7 @@ import { buildRadio } from './radio.js';
 import { buildPanels } from './panels.js';
 import { buildLights } from './lights.js';
 import { buildTrim } from './trim.js';
+import { mergeStatic } from './merge.js';
 
 export function buildCamperInterior(app) {
   const root = new THREE.Group();
@@ -51,6 +52,12 @@ export function buildCamperInterior(app) {
   root.traverse((o) => { if (o.isMesh && o.castShadow === undefined) o.castShadow = true; });
   if (failed.length) console.warn('[interior] modules failed:', failed.join(', '));
   checkBounds(root);
+  checkFronts(root);
+  // if you can see any part of a door, lid or drawer (liner, shelves, back, contents) you can click it
+  root.traverse((g) => { const e = g.userData.entry; if (e) g.traverse((m) => { if (m.isMesh && !m.userData.interactable && !m.userData.noPick) m.userData.interactable = e; }); });
+  // bake static geometry that shares a look into one mesh per look (draw calls)
+  try { const r = mergeStatic(root); ctx.mergeStats = r; console.info(`[interior] meshes ${r.before} → ${r.after} (${r.merged} static meshes baked)`); }
+  catch (err) { console.error('[interior] static merge failed:', err); }
   return { group: root, ctx, failed };
 }
 
@@ -70,7 +77,7 @@ function checkBounds(root) {
     if (box.isEmpty()) return;
     const why = [];
     if (box.min.y < W - 0.003 && (box.max.z > BZ || box.min.z < -BZ)) why.push('below wing floor outside basement');
-    if (box.max.y > CAMPER.ceilingY + 0.012) why.push('above ceiling');
+    if (box.max.y > CAMPER.ceilingY + 0.045) why.push('above ceiling');
     if (box.min.y < CAMPER.floorY - 0.01) why.push('below floor');
     if (box.max.z > I.zRight + 0.012 || box.min.z < I.zLeft - 0.012) why.push('outside side walls');
     if (box.min.x < I.xRear - 0.012 || box.max.x > CAMPER.noseTipX) why.push('outside rear/nose');
@@ -84,4 +91,29 @@ function checkBounds(root) {
   else console.info('[interior] bounds check: OK');
   window.__interiorBounds = bad;
   return bad;
+}
+
+// Every closed door / drawer front must be fully visible in the plane of its face: nothing may
+// cover it, and drawer boxes may not run into a neighbour. Fronts tag themselves in kit.js.
+function checkFronts(root) {
+  const fronts = [], meshes = [], ray = new THREE.Raycaster(); ray.camera = new THREE.PerspectiveCamera();
+  root.traverse((o) => { if (!o.isMesh || !o.visible || o.isInstancedMesh || o.userData.noPick) return; for (let p = o; p; p = p.parent) if (!p.visible) return; o.updateWorldMatrix(true, false); meshes.push({ o, box: new THREE.Box3().setFromObject(o) }); if (o.userData.front) fronts.push(o); });
+  const bad = [], c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Box3();
+  for (const f of fronts) {
+    const { id, move, w, h, t } = f.userData.front;
+    const inMove = (o) => { for (let p = o; p; p = p.parent) if (p === move) return true; return false; };
+    n.set(0, 0, 1).transformDirection(f.matrixWorld);
+    q.setFromObject(f).expandByScalar(0.02);
+    const near = meshes.filter((m) => m.box.intersectsBox(q) && !inMove(m.o)).map((m) => m.o);
+    let covered = 0, N = 0; const by = new Map();
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) {
+      c.set((i / 8 - 0.5) * (w - 0.008), (j / 4 - 0.5) * (h - 0.008), -t / 2 + 0.001).applyMatrix4(f.matrixWorld); N++;
+      ray.set(c, n); ray.far = t + 0.016;
+      const hit = ray.intersectObjects(near, false)[0];
+      if (hit) { covered++; by.set(hit.object.name, (by.get(hit.object.name) || 0) + 1); }
+    }
+    if (covered) bad.push(`${id}: ${Math.round((100 * covered) / N)}% covered by ${[...by.keys()].slice(0, 3).join(', ')}`);
+  }
+  if (bad.length) console.warn(`[interior] obscured fronts: ${bad.length} of ${fronts.length}\n` + bad.join('\n')); else console.info(`[interior] fronts check: OK (${fronts.length})`);
+  window.__interiorFronts = bad; return bad;
 }

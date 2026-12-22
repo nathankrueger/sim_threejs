@@ -37,11 +37,11 @@ export function buildPanels(ctx) {
 function doorWall(ctx) {
   const { app, root } = ctx;
   const z = K.KF - 0.002;
-  const mount = (x, y) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.PI; root.add(g); return g; };
+  const mount = (x, y) => { const g = new THREE.Group(); g.userData.static = g.userData.mergeKids = true; g.position.set(x, y, z); g.rotation.y = Math.PI; root.add(g); return g; };
   const dark = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.4 });
 
   // Go Power! 30 A solar controller
-  const sc = mount(-1.9, K.F + 0.86);
+  const sc = mount(-1.86, K.F + 0.86);
   sc.add(plate(0.165, 0.11, 0.012, 0.008, dark));
   label(sc, 'GO POWER!', -0.06, 0.044, { w: 0.03, size: 13, color: '#9ab' }); label(sc, '30 AMP SOLAR CONTROLLER', 0.02, 0.044, { w: 0.07, size: 11, color: '#bbb' });
   const scl = lcd(0.062, 0.034, 248, 136, { glow: 0.6 }); scl.mat.color = new THREE.Color(0x9fb094); scl.mesh.position.set(0, 0.012, 0.0012); sc.add(scl.mesh);
@@ -56,7 +56,7 @@ function doorWall(ctx) {
     enabled: () => (has12V() ? true : 'Controller is dark — battery disconnected'),
   });
   // Carefree "Awning Control" (ON/OFF + EXTEND/RETRACT) → side awning
-  const ac = mount(-2.03, K.F + 0.905);
+  const ac = mount(-2.035, K.F + 0.905);
   ac.add(plate(0.065, 0.07, 0.006, 0.006, dark));
   label(ac, 'Carefree', 0, 0.027, { w: 0.03, size: 15, color: '#ccc' }); label(ac, 'Awning Control', 0, -0.028, { w: 0.04, size: 12, color: '#ccc' });
   const acPow = rocker({ w: 0.014, h: 0.026, ledColor: 0x30ff50 }); acPow.group.position.set(-0.014, 0, 0.001); ac.add(acPow.group);
@@ -71,7 +71,7 @@ function doorWall(ctx) {
   });
   acPow.set(false);
   // AWNING IN/OUT (rear awning)
-  const ra = mount(-2.09, K.F + 0.905);
+  const ra = mount(-2.095, K.F + 0.905);
   ra.add(plate(0.03, 0.06, 0.006, 0.005, dark));
   const raR = rocker({ w: 0.012, h: 0.024 }); raR.group.position.set(0, 0.004, 0.001); ra.add(raR.group);
   label(ra, 'IN', 0, 0.024, { w: 0.012, size: 14 }); label(ra, 'OUT', 0, -0.022, { w: 0.014, size: 14 });
@@ -108,7 +108,7 @@ function doorWall(ctx) {
     });
   }
   // red battery disconnect key (low) + extinguisher standing on the floor
-  const bd = mount(-2.07, K.F + 0.17);
+  const bd = mount(-1.93, K.F + 0.17);
   bd.add(plate(0.06, 0.045, 0.006, 0.004, lmat('black')));
   label(bd, 'BATTERY', 0, 0.016, { w: 0.03, size: 15 }); label(bd, 'DISCONNECT', 0, 0.009, { w: 0.03, size: 12 });
   const key = new THREE.Group(); key.position.set(0, -0.008, 0.006); bd.add(key);
@@ -143,7 +143,7 @@ function doorWall(ctx) {
   });
 
   // CAMERA / LIGHT switch plate above the entry door (3071, 3093)
-  const sp = new THREE.Group(); sp.position.set(K.xR + 0.002, Math.min(OPENINGS.entryDoor.frameTopY + 0.05, K.CEIL - 0.035), 0.32); sp.rotation.y = Math.PI / 2; root.add(sp);
+  const sp = new THREE.Group(); sp.position.set(K.xR + 0.002, Math.min(OPENINGS.entryDoor.frameTopY + 0.05, K.CEIL - 0.035), 0.32); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
   sp.add(plate(0.075, 0.05, 0.006, 0.005, lmat('black')));
   const cam = rocker({ w: 0.014, h: 0.024 }); cam.group.position.set(-0.016, 0.003, 0.001); sp.add(cam.group);
   const lit = rocker({ w: 0.014, h: 0.024 }); lit.group.position.set(0.016, 0.003, 0.001); sp.add(lit.group);
@@ -162,7 +162,7 @@ function mat0(c) { return new THREE.MeshStandardMaterial({ color: c, metalness: 
 function bathWall(ctx) {
   const { app, root } = ctx;
   const x = K.bathX1 + 0.002;
-  const mount = (y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.PI / 2; root.add(g); return g; };
+  const mount = (y, z) => { const g = new THREE.Group(); g.userData.static = g.userData.mergeKids = true; g.position.set(x, y, z); g.rotation.y = Math.PI / 2; root.add(g); return g; };
   const black = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.35 });
 
   // Northern Lite clock
@@ -285,7 +285,7 @@ const batteryWord = () => { const s = sys.battery.soc; return s > 0.8 ? 'C (char
 function smokeDetector(ctx) {
   const { app, root } = ctx;
   // smoke detector on the ceiling just aft of the bed opening (3085, 3076)
-  const sd = new THREE.Group(); sd.position.set(0.82, K.CEIL - 0.005, 0.35); root.add(sd);
+  const sd = new THREE.Group(); sd.position.set(1.13, K.CEIL - 0.005, 0.35); root.add(sd);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 0.035, 32), lmat('whitePlastic')); body.position.y = -0.0175; sd.add(body);
   const sled = new THREE.Mesh(new THREE.CircleGeometry(0.003, 8), new THREE.MeshStandardMaterial({ color: 0x200000, emissive: 0xff2020, emissiveIntensity: 0 })); sled.rotation.x = Math.PI / 2; sled.position.set(0.03, -0.0352, 0); sd.add(sled);
   let test = 0;

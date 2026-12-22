@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { CAMPER, TRUCK } from '../layout.js';
 import { mirrorState } from './mirrors.js';
+import { GI_GLSL, giUniforms } from './gi.js';
 
 const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
@@ -40,6 +41,7 @@ const shared = {
   lzParMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzParSplitX: { value: 0 },
   lzEnvIntensity: { value: 1 },
+  ...giUniforms,
 };
 
 const GLSL = /* glsl */`
@@ -61,6 +63,7 @@ int lzZoneW( vec3 w ) {
   return 0;
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
+${GI_GLSL}
 #ifdef USE_ENVMAP
 uniform samplerCube lzEnvA;
 uniform samplerCube lzEnvB;
@@ -98,21 +101,52 @@ function patchChunks() {
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
   lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );');
-  lf = lf.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
-    'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tif ( lzZone( pointLight.position ) != lzFragZone ) directLight.color = vec3( 0.0 );');
-  lf = lf.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );',
-    'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( lzZone( spotLight.position ) != lzFragZone ) directLight.color = vec3( 0.0 );');
-  // skip the BRDF for lights that contribute nothing here (switched off, out of range, other zone):
-  // with ~30 lamps in the rig, nearly all are off at any moment, so this removes most of the per-pixel lighting cost
+  // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
+  // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
+  // that skips lamps that are off, out of range or in another zone does the same job.
+  const from = lf.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), to = lf.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
+  if (from < 0 || to < from) throw new Error('light loops layout changed');
   const re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
-  lf = lf.split(re).join('if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) ' + re);
+  const loop = (T, t, N) => `
+#if ( ${N} > 0 ) && defined( RE_Direct )
+	${T} ${t};
+	for ( int i = 0; i < ${N}; i ++ ) {
+		${t} = ${t}s[ i ];
+		if ( ${t}.color.r + ${t}.color.g + ${t}.color.b <= 0.0 ) continue;
+		get${T}Info( ${t}, geometryPosition, directLight );
+		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
+		${re}
+	}
+#endif
+`;
+  lf = lf.slice(0, from) + '\n#if NUM_SPOT_LIGHT_SHADOWS > 0 || NUM_POINT_LIGHT_SHADOWS > 0\n#error lamp shadow maps are not supported by lightzones.js\n#endif\n' + loop('PointLight', 'pointLight', 'NUM_POINT_LIGHTS') + loop('SpotLight', 'spotLight', 'NUM_SPOT_LIGHTS') + lf.slice(to);
+  // the moon has no shadow map: keep it out of the camper and the cab
+  const di = 'getDirectionalLightInfo( directionalLight, directLight );';
+  if (!lf.includes(di)) throw new Error('directional light layout changed');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzFragZone == 1 ? 0.4 : lzFragZone == 2 ? 0.6 : 1.0;   // sun through tinted glass\n\t\t#endif');
+  // baked GI already contains the sky/hemisphere ambient, with walls in the way
+  const am = 'vec3 iblIrradiance = vec3( 0.0 );';
+  if (!lf.includes(am)) throw new Error('ambient layout changed');
+  lf = lf.replace(/(#if defined\( RE_IndirectSpecular \))/, '#if defined( RE_IndirectDiffuse )\n\tif ( giOn > 0.5 ) irradiance = vec3( 0.0 );\n#endif\n$1');
 
   let ep = THREE.ShaderChunk.envmap_physical_pars_fragment;
   const irr = 'vec3 worldNormal = transformNormalByInverseViewMatrix( normal, viewMatrix );';
   const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
   if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
-  ep = ep.replace(irr, irr + `\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
-  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); return lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true ); }`);
+  ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return giIrradiance( lzFragWorld, worldNormal, lzFragZone );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
+  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); return lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true ); }
+			float lzOcc = 1.0;
+			if ( giOn > 0.5 ) { // reflections: indoors without a probe use the baked light; outdoors fade where the rig blocks the sky
+				vec3 gr = giIrradiance( lzFragWorld, reflectVec, lzFragZone );
+				if ( lzFragZone != 0 ) return gr * RECIPROCAL_PI;
+				vec3 fr = PI * textureLod( envMap, envMapRotation * reflectVec, ENVMAP_MAX_LOD ).rgb * envMapIntensity;
+				lzOcc = clamp( 1.1 * dot( gr, vec3( 0.333 ) ) / max( dot( fr, vec3( 0.333 ) ), 1e-4 ), 0.0, 1.0 );
+			}`);
+  { // dim the specular return of getIBLRadiance only (first plain return after its reflectVec transform)
+    const at = ep.indexOf('return envMapColor.rgb * envMapIntensity;', ep.indexOf(rad));
+    if (at > 0) ep = ep.slice(0, at) + 'return envMapColor.rgb * envMapIntensity * lzOcc;' + ep.slice(at + 'return envMapColor.rgb * envMapIntensity;'.length);
+  }
+  if (!ep.includes('* lzOcc')) throw new Error('getIBLRadiance layout changed');
   return { lf, ep };
 }
 
@@ -129,7 +163,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz3|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz6|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -156,6 +190,11 @@ export function installLightZones(app, { probes = true } = {}) {
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
+
+  // same test in JS, world space -> 0 outside, 1 camper, 2 cab
+  const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
+  const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); return within(0) || (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;
@@ -269,21 +308,24 @@ function installProbes(app) {
     return s;
   };
   const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); };
-  markAll(4);                    // 4 passes at start: outdoor-lit first guess, then 3 bounces from it
+  const lite = app.quality === 'mobile';
+  let giSeen = !!app.gi;
+  markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
 
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null;
   app.onUpdate((dt) => {
     clock += dt; relistClock += dt;
+    if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
     if (relistClock > 3) { relistClock = 0; relist(); }
     if (clock > 0.25) {
       clock = 0;
       const s = signature();
-      if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(2); } }
+      if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(app.gi ? 1 : 2); } }
     }
     // the probe for the zone the camera is in refreshes every few seconds (doors, shades, curtains)
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
-    if (zp && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4) { zp.idle = 0; zp.todo = 1; } }
+    if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4) { zp.idle = 0; zp.todo = 1; } }
     // at most one capture step per frame, camera's zone first
     const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
     const p = order.find((x) => x.todo > 0 || x.face >= 0);
@@ -292,7 +334,10 @@ function installProbes(app) {
     // ---- eye adaptation
     if (app.scene.environment && app.scene.environment !== outEnv) { outEnv = app.scene.environment; outLum = measure(outEnv) * app.scene.environmentIntensity; }
     let target = 1;
-    if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
+    if (app.gi) { // auto-exposure from the baked light where the camera stands (lamps: ~as much direct as bounced)
+      const z = app.zoneOf(app.camera.position);
+      if (z) target = THREE.MathUtils.clamp(0.95 / Math.pow(app.gi.level(app.camera.position, z) + 0.012, 0.9), 0.5, 14) / Math.max(0.05, base);
+    } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.6));
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;

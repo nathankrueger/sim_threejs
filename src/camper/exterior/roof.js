@@ -31,7 +31,7 @@ function solarTexture() {
   return cellTex;
 }
 
-function solarPanel(longAlongX) {
+function solarPanel(longAlongX, at) {
   const g = new THREE.Group();
   const L = 1.47, W = 0.67, T = 0.035;
   const cells = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, L - 0.02), new THREE.MeshPhysicalMaterial({ map: solarTexture(), roughness: 0.12, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 }));
@@ -42,10 +42,15 @@ function solarPanel(longAlongX) {
   g.add(frame);
   const back = new THREE.Mesh(new THREE.BoxGeometry(W - 0.03, 0.002, L - 0.03), new THREE.MeshStandardMaterial({ color: 0xe8e8e8 }));
   back.position.y = -T / 2 - 0.004; g.add(back);
-  // Z-brackets
+  // Z-brackets: each foot reaches down to the roof under it (plateau or side shelf)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.03), mat('trimAluminum'));
-    b.position.set(sx * (W / 2 - 0.05), -T / 2 - 0.025, sz * (L / 2 - 0.1)); g.add(b);
+    const px = sx * (W / 2 - 0.05), pz = sz * (L / 2 - 0.1);
+    const wx = at.x + (longAlongX ? pz : px), wz = at.z + (longAlongX ? -px : pz);
+    const len = Math.max(0.03, at.y - T / 2 - roofYAt(wx, wz));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, len + 0.004, 0.03), mat('trimAluminum'));
+    b.position.set(px, -T / 2 - len / 2 + 0.002, pz); g.add(b);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.006, 0.05), mat('trimAluminum'));
+    foot.position.set(px, -T / 2 - len + 0.004, pz); g.add(foot);
   }
   // junction box
   const jb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.12), mat('plasticBlack'));
@@ -166,15 +171,18 @@ export function buildRoof(app, group) {
   const R = new THREE.Group(); R.name = 'roofHardware';
   group.add(R);
   const at = (obj, x, z, lift = 0) => {
-    obj.position.set(x, roofYAt(x) + lift, z);
-    obj.rotation.z = roofSlopeAt(x);
+    obj.position.set(x, roofYAt(x, z) + lift, z);
+    obj.rotation.z = roofSlopeAt(x, z);
     R.add(obj);
     return obj;
   };
-  // panels (bottom of brackets ~5 cm above roof)
-  const p1 = solarPanel(false); at(p1, -0.98, 0.0, 0.07);            // rear, transverse
-  const p2 = solarPanel(true); at(p2, 0.35, -0.8, 0.07);             // driver side — same x extents as passenger
-  const p3 = solarPanel(true); at(p3, 0.35, 0.8, 0.07);              // passenger side, longitudinal
+  // three 200 W panels at one common height just above the plateau
+  const yP = roofYAt(0, 0) + 0.068;
+  const panel = (long, x, z) => { const p = solarPanel(long, new THREE.Vector3(x, yP, z)); p.position.set(x, yP, z); R.add(p); return p; };
+  const xA = OPENINGS.roof.ac.x;          // panels hug the AC as in photos 5614 / 6251
+  const p1 = panel(false, xA - 0.88, -0.06);   // rear, transverse, right behind the AC shroud
+  const p2 = panel(true, xA + 0.21, -0.79);    // driver side — same front/back edges as the passenger one
+  const p3 = panel(true, xA + 0.21, 0.79);     // passenger side
   // cabling to entry gland near the AC
   const gland = rbox(0.12, 0.05, 0.1, mat('plasticWhite'), { r: 0.015 });
   at(gland, -0.72, 0.52, 0.025);

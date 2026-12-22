@@ -9,11 +9,12 @@
 // and raycasts through holes pass through. Rig-space coordinates.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
+import { wallPoint } from './contour.js';
 
 const CUT_MAX = 40;
 const cutA = Array.from({ length: CUT_MAX }, () => new THREE.Vector4(0, -999, 0, 0));
 const cutB = Array.from({ length: CUT_MAX }, () => new THREE.Vector4(0, 0, 0, 0));
-const cutList = [];
+export const cutList = [];
 export const cutUniforms = {
   cutA: { value: cutA }, cutB: { value: cutB }, cutN: { value: 0 },
   cutRigInv: { value: new THREE.Matrix4() },
@@ -60,12 +61,16 @@ function injectCuts(shader) {
 
 const cutMatCache = new Map();
 /** Clone a material so it respects the cut volumes. */
-export function cutMaterial(base, key = base.uuid) {
+// `outdoors`: the rounded shell corners dip a centimetre into the cabin's light-zone
+// box; this tells core/lightzones.js the surface always belongs to the outside.
+const injectCutsOutdoors = (shader) => { injectCuts(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n#define lzZoneW( w ) 0'); };
+export function cutMaterial(base, outdoors = false) {
+  const key = base.uuid + (outdoors ? '|out' : '');
   if (cutMatCache.has(key)) return cutMatCache.get(key);
   const m = base.clone();
   if (m.clearcoat) m.clearcoatRoughness = Math.max(m.clearcoatRoughness ?? 0, 0.16); // avoid edge fireflies
-  m.onBeforeCompile = injectCuts;
-  m.customProgramCacheKey = () => 'cut-' + base.type;
+  m.onBeforeCompile = outdoors ? injectCutsOutdoors : injectCuts; m.userData.cutMat = true;
+  m.customProgramCacheKey = () => (outdoors ? 'cut-out-' : 'cut-') + base.type;
   cutMatCache.set(key, m);
   return m;
 }
@@ -98,8 +103,8 @@ export function pointInCut(p) {
 }
 
 /** Make a shell mesh cut-aware: material, shadow depth, raycast pass-through. */
-export function makeCutMesh(mesh, rig) {
-  mesh.material = cutMaterial(mesh.material);
+export function makeCutMesh(mesh, rig, outdoors = false) {
+  mesh.material = cutMaterial(mesh.material, outdoors);
   mesh.customDepthMaterial = cutDepthMaterial();
   const orig = THREE.Mesh.prototype.raycast;
   mesh.raycast = function (raycaster, intersects) {
@@ -116,23 +121,22 @@ export function updateCutMatrix(rig) { cutUniforms.cutRigInv.value.copy(rig.matr
 // Wall frames. Local coords for items built "as seen from outside":
 // +X = viewer's right, +Y = up, +Z = outward normal.
 // ---------------------------------------------------------------------------
-export const WALL = {
-  right: { rotY: 0, plane: (a) => [a, 0, CAMPER.halfWidth], normal: [0, 0, 1] },
-  left: { rotY: Math.PI, plane: (a) => [a, 0, -CAMPER.halfWidth], normal: [0, 0, -1] },
-  rear: { rotY: -Math.PI / 2, plane: (a) => [CAMPER.rearWallX, 0, a], normal: [-1, 0, 0] },
-  front: { rotY: Math.PI / 2, plane: (a) => [CAMPER.frontWallX, 0, a], normal: [1, 0, 0] },
-};
+const WALL_ROT = { right: 0, left: Math.PI, rear: -Math.PI / 2, front: Math.PI / 2 };
 /**
  * Group placed on a wall surface. a = world coordinate along the wall (x for
- * sides, z for rear/front), y = world height, out = offset outward from surface.
+ * sides, z for rear/front), y = world height, out = offset along the normal.
+ * The group follows the molded contour (position and lean); `userData.plumb`
+ * is the quaternion that turns a child back to true vertical (box liners,
+ * inner window frames).
  */
 export function onWall(wall, a, y, out = 0, surface = null) {
-  const W = WALL[wall];
   const g = new THREE.Group();
-  const p = W.plane(a);
-  if (surface != null) { if (wall === 'right' || wall === 'left') p[2] = Math.sign(p[2]) * surface; else p[0] = surface; }
-  g.position.set(p[0] + W.normal[0] * out, y, p[2] + W.normal[2] * out);
-  g.rotation.y = W.rotY;
+  const { p, n } = wallPoint(wall, a, y);
+  if (surface != null) { if (wall === 'right' || wall === 'left') { p.z = Math.sign(p.z) * surface; n.set(0, 0, Math.sign(p.z)); } else p.x = surface; }
+  g.position.copy(p).addScaledVector(n, out);
+  const Y = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), X = new THREE.Vector3().crossVectors(Y, n);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, n));
+  g.userData.plumb = g.quaternion.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), WALL_ROT[wall]));
   return g;
 }
 
@@ -333,6 +337,7 @@ export function labelPlane(w, h, draw, { pxPerM = 1600, emissive = false } = {})
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (emissive) { m.emissiveMap = t; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0; }
+  m.userData.labelCanvas = c; // static labels get packed into a shared atlas (merge.js)
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
   mesh.receiveShadow = true;
   return mesh;

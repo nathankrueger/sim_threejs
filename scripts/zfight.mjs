@@ -10,7 +10,7 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 await page.goto(`${url}?nohud&q=low&noao${opt.only ? '&only=' + opt.only : ''}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });

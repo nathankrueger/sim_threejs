@@ -16,6 +16,9 @@ import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
 import { buildScenery } from './scenery.js';
 import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
+import { stepWalker, WALK } from './walker.js';
+
+const _rigInv = new THREE.Matrix4(), _rigP = new THREE.Vector3();
 
 const _v = new THREE.Vector3();
 
@@ -29,6 +32,7 @@ export class App {
     // touch devices default to the 'mobile' preset (lower resolution, no AO/bloom/mirrors, 2k HDR)
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     this.quality = new URLSearchParams(location.search).get('q') || (this.isTouch ? 'mobile' : 'high');
+    this.envSize = this.quality === 'mobile' ? 512 : 1024;
     this.lite = this.quality === 'low' || this.quality === 'mobile';
     this.time = 0; // seconds since start
     // Cross-module device bus: modules publish control APIs here by agreed id
@@ -41,7 +45,7 @@ export class App {
     // ---------- renderer ----------
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
-    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.25 }[this.quality] ?? 1.5);
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.75 }[this.quality] ?? 1.5);
     this._pr = this._prMax;
     r.setPixelRatio(this._pr);
     r.setSize(container.clientWidth, container.clientHeight);
@@ -76,7 +80,7 @@ export class App {
     this._initPointer();
     this.scenery = buildScenery(this);
 
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => { this.resize(); if (this._frames) this.composer.render(0); });
     this.setTimeOfDay(this.timeOfDay);
   }
 
@@ -168,7 +172,7 @@ export class App {
     if (!this._envDirty) return;
     if (this._photoLocksEnv) { this._envDirty = false; return; } // photographic HDRI owns the environment
     this._envDirty = false;
-    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000);
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000, { size: this.envSize }); // same size as the photo's: the size is baked into the shaders
     if (this.envRT) this.envRT.dispose();
     this.envRT = rt;
     this.scene.environment = rt.texture;
@@ -182,7 +186,7 @@ export class App {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.lite ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h) });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h) });
     const comp = (this.composer = new EffectComposer(renderer, rt));
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));
@@ -242,7 +246,7 @@ export class App {
     c.update();
 
     // walk / seat look state
-    this.walk = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), keys: {}, eye: 1.62, radius: 0.18, grounded: true, vy: 0 };
+    this.walk = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), keys: {}, eye: WALK.eye, radius: WALK.radius, grounded: true, vy: 0 };
     const keys = this.walk.keys;
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -275,7 +279,7 @@ export class App {
       this.walk.yaw = Math.atan2(-d.x, -d.z);
       this.walk.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
       this.walk.vy = 0;
-      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; }
+      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; }
     }
     if (mode === 'orbit') this.zoom = 1;   // orbit zooms by dollying; walk/seat zoom is the field of view
     if (this.zoom !== undefined) this._applyFov();
@@ -381,9 +385,9 @@ export class App {
     const add = (min, max, opts) => this.addCollider(new THREE.Box3(V(...min), V(...max)), { object: this.root, ...opts });
     add([I.xRear, C.floorY - 0.06, I.zLeft], [I.xFront, C.floorY, I.zRight], { walkable: true, solid: false, name: 'camperFloorSafety' });
     // cabover: bed platform across the full width, mattress on top (ZONES.mattress), both climbable
-    const M = ZONES.mattress, mTop = C.bedPlatformY + M.thickness, noseIn = C.noseProfile.tip.x - 0.12;
-    add([M.x[0], C.caboverUndersideY, I.zLeft], [noseIn, C.bedPlatformY, I.zRight], { walkable: true, solid: true, climb: true, name: 'caboverPlatform' });
-    add([M.x[0], C.bedPlatformY, M.z[0]], [Math.min(M.x[1], noseIn), mTop, M.z[1]], { walkable: true, solid: true, climb: true, name: 'caboverMattress' });
+    const M = ZONES.mattress, bx = Math.min(M.x[0], I.xFront - 0.02) /* overlaps the floor: no gap to fall into */, mTop = C.bedPlatformY + M.thickness, noseIn = C.noseProfile.tip.x - 0.12;
+    add([bx, C.caboverUndersideY, I.zLeft], [noseIn, C.bedPlatformY, I.zRight], { walkable: true, solid: true, climb: true, name: 'caboverPlatform' });
+    add([bx, C.bedPlatformY, M.z[0]], [Math.min(M.x[1], noseIn), mTop, M.z[1]], { walkable: true, solid: true, climb: true, name: 'caboverMattress' });
     // camper side walls (full length) and the cabover nose, so nobody walks/crawls out through them
     for (const z of [I.zLeft - 0.05, I.zRight]) add([I.xRear, C.floorY, z], [noseIn + 0.1, C.roofY, z + 0.05], { walkable: false, solid: true, name: 'camperSideWall' });
     add([noseIn, C.caboverUndersideY, I.zLeft], [noseIn + 0.1, C.roofY, I.zRight], { walkable: false, solid: true, name: 'camperNose' });
@@ -431,59 +435,23 @@ export class App {
     move.multiplyScalar((w.joy?.run ? 6.0 : run) * dt);
 
     this._ensureSafetyFloors();
-    const feet = w.feet ?? cam.position.y - w.eye;
-    const eyeNow = w.eyeNow ?? w.eye;
-    if (eyeNow < 1.2) move.multiplyScalar(0.45);            // crawling on the cabover mattress
-    const pos = new THREE.Vector3(cam.position.x + move.x, feet, cam.position.z + move.z);
-    const stepUp = 0.36, climbUp = 1.1;                       // climb: e.g. floor/bed step -> cabover mattress
-    const rise = (c) => (c.climb ? climbUp : stepUp);
-    // horizontal collision: push out of solid boxes overlapping our body
-    for (let iter = 0; iter < 2; iter++) {
-      for (const c of this.colliders) {
-        if (!c.solid || (c.enabled && !c.enabled())) continue;
-        const b = this._colliderBox(c);
-        if (b.max.y <= pos.y + rise(c) || b.min.y >= pos.y + eyeNow + 0.1) continue;
-        const cx = THREE.MathUtils.clamp(pos.x, b.min.x, b.max.x), cz = THREE.MathUtils.clamp(pos.z, b.min.z, b.max.z);
-        const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
-        if (d2 < w.radius * w.radius) {
-          if (d2 > 1e-8) { const d = Math.sqrt(d2), p = (w.radius - d) / d; pos.x += dx * p; pos.z += dz * p; }
-          else { // center inside box: push along smallest axis
-            const pxm = pos.x - b.min.x, pxM = b.max.x - pos.x, pzm = pos.z - b.min.z, pzM = b.max.z - pos.z;
-            const m = Math.min(pxm, pxM, pzm, pzM);
-            if (m === pxm) pos.x = b.min.x - w.radius; else if (m === pxM) pos.x = b.max.x + w.radius; else if (m === pzm) pos.z = b.min.z - w.radius; else pos.z = b.max.z + w.radius;
-          }
-        }
-      }
+    if ((w.eyeNow ?? w.eye) < 1.2) move.multiplyScalar(0.45);            // crawling on the cabover mattress
+    const I = CAMPER.interior, C = CAMPER, inv = _rigInv.copy(this.root.matrixWorld).invert(), local = (x, y, z) => _rigP.set(x, y, z).applyMatrix4(inv);
+    const inCabin = (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight; }, cabinNow = inCabin(cam.position.x, cam.position.z);
+    const boxes = [];
+    for (const c of this.colliders) {
+      if (cabinNow && /^truck\.|Ext$/.test(c.name)) continue;            // the truck bed and basement shell are under the cabin floor
+      if ((!c.solid && !c.walkable) || (c.enabled && !c.enabled())) continue;
+      const b = this._colliderBox(c); boxes.push({ min: b.min, max: b.max, walkable: c.walkable, solid: c.solid, climb: c.climb });
     }
-    // ground: highest walkable top under us within step (or climb) height
-    const groundAt = (x, z) => {
-      let g = 0;
-      for (const c of this.colliders) {
-        if (!c.walkable || (c.enabled && !c.enabled())) continue;
-        const b = this._colliderBox(c);
-        if (x < b.min.x - 0.02 || x > b.max.x + 0.02 || z < b.min.z - 0.02 || z > b.max.z + 0.02) continue;
-        if (b.max.y <= pos.y + rise(c) && b.max.y > g) g = b.max.y;
-      }
-      return g;
-    };
-    let ground = groundAt(pos.x, pos.z);
-    // indoors, never drop below the camper floor (into the truck bed); climbing down off the
-    // cabover onto the floor is fine
-    if (feet - ground > 0.45 && ground < CAMPER.floorY - 0.05 && this._listenerZone() !== 'outside') {
-      const px = cam.position.x, pz = cam.position.z, g0 = groundAt(px, pz);
-      if (feet - g0 <= 0.45 || g0 >= CAMPER.floorY - 0.05) { pos.x = px; pos.z = pz; ground = g0; }
-    }
-    // gravity / step smoothing
-    if (pos.y > ground + 0.01) { w.vy -= 9.8 * dt; pos.y = Math.max(ground, pos.y + w.vy * dt); }
-    else { w.vy = 0; pos.y += (ground - pos.y) * Math.min(1, dt * (ground - pos.y > 0.4 ? 6 : 14)); }
-    if (k.Space && Math.abs(pos.y - ground) < 0.02) w.vy = 3.2;
-    w.feet = pos.y;
-    // eye height follows the headroom (kneel/sit under the cabover ceiling)
-    const I = CAMPER.interior;
-    const inside = pos.x > I.xRear && pos.x < CAMPER.noseTipX && Math.abs(pos.z) < I.zRight && pos.y > CAMPER.floorY - 0.1;
-    const eyeTarget = inside ? THREE.MathUtils.clamp(this._ceilingAt(pos.x) - pos.y - 0.12, 0.45, w.eye) : w.eye;
-    w.eyeNow = eyeNow + (eyeTarget - eyeNow) * Math.min(1, dt * 6);
-    cam.position.set(pos.x, pos.y + w.eyeNow, pos.z);
+    const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag }, move.x, move.z, {
+      boxes,
+      floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
+      // headroom: kneel under the cabover ceiling
+      eyeAt: (x, z, y) => { const p = local(x, y, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._ceilingAt(p.x) - y - 0.12, 0.45, w.eye) : w.eye; },
+    }, dt, k.Space);
+    w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
+    cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);
   }
 
   // ======================================================================
@@ -588,7 +556,9 @@ export class App {
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(this._pr);
+    // The canvas keeps its full resolution; only the internal render targets scale (this._pr).
+    // Resizing a canvas clears it, so resizing it to adapt quality showed a black frame each time.
+    this.renderer.setPixelRatio(this._prMax);
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(this._pr);
     this.composer.setSize(w, h);
@@ -616,18 +586,24 @@ export class App {
     return [x * k, y * k];
   }
 
-  /** Dynamic resolution: drop the pixel ratio when frames are slow, raise it back when there's headroom. */
-  _governRes(dt) {
-    if (navigator.webdriver || this._fixedRes) return;   // screenshots/tests keep a fixed resolution
-    this._ft = this._ft === undefined ? dt : this._ft * 0.95 + dt * 0.05;
-    this._resClock = (this._resClock || 0) + dt;
-    if (this._resClock < 2) return;
-    const min = this.quality === 'mobile' ? 0.5 : 0.65;
-    let pr = this._pr;
-    if (this._ft > 1 / 28 && pr > min) pr = Math.max(min, pr * 0.82);
-    else if (this._ft < 1 / 50 && pr < this._prMax) pr = Math.min(this._prMax, pr * 1.12);
-    if (Math.abs(pr - this._pr) > 0.01) { this._pr = pr; this.resize(); this._resClock = 0; }
-    else this._resClock = 1.5;   // re-check in 0.5 s
+  /** Dynamic resolution. Never drops below a sharp floor, and undoes a drop that didn't help:
+   *  when frames are slow because of draw calls (CPU) rather than pixels, fewer pixels only makes
+   *  it blurry. Slow frames also happen when a phone gets hot and throttles; it recovers after. */
+  _governRes(rawDt) {
+    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || rawDt > 0.25) return; // tests, tab switches, load hitches
+    this._ft = this._ft === undefined ? rawDt : this._ft * 0.96 + rawDt * 0.04;
+    this._resClock = (this._resClock || 0) + rawDt;
+    if (this._resClock < 3) return;
+    this._resClock = 0;
+    const min = this._prMax * 0.72, set = (pr) => { this._pr = pr; this.composer.setPixelRatio(pr); };   // never touches the canvas
+    if (this._trial) { // did the last drop buy at least 12%?
+      const t = this._trial; this._trial = null;
+      if (this._ft > t.ft * 0.88) { set(t.pr); this._noDropUntil = this.time + 45; return; }
+    }
+    // thresholds sit either side of 30 fps: iOS Low Power Mode caps pages there and must still recover
+    if (this._ft > 1 / 25 && this._pr > min + 0.01 && this.time > (this._noDropUntil || 0)) {
+      this._trial = { ft: this._ft, pr: this._pr }; this._noRaiseUntil = this.time + 20; set(Math.max(min, this._pr * 0.85));
+    } else if (this._ft < 1 / 28.5 && this._pr < this._prMax - 0.01 && this.time > (this._noRaiseUntil || 0)) set(Math.min(this._prMax, this._pr * 1.18));
   }
 
   _listenerZone() {
@@ -638,10 +614,21 @@ export class App {
     return 'outside';
   }
 
+  /** Compile all scene shaders in parallel, for the exact output they'll be drawn to. */
+  async precompile() {
+    this._refreshEnv();
+    const r = this.renderer, t = performance.now();
+    r.setRenderTarget(this.composer.readBuffer);
+    const done = r.compileAsync(this.scene, this.camera);
+    r.setRenderTarget(null);
+    await done;
+    console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
+  }
+
   start() {
     const loop = () => {
       this.timer.update();
-      const dt = Math.min(0.05, this.timer.getDelta());
+      const rawDt = this.timer.getDelta(), dt = Math.min(0.05, rawDt);
       this.time += dt;
       const moving = tickActuators(dt);
       this._shadowClock += dt;
@@ -658,7 +645,7 @@ export class App {
         if (this.gtao.gtaoMaterial.uniforms.tDepth.value !== d) { this.gtao.depthTexture = d; this.gtao.gtaoMaterial.uniforms.tDepth.value = d; this.gtao.pdMaterial.uniforms.tDepth.value = d; }
       }
       this.composer.render(dt);
-      this._governRes(dt);
+      this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;
       requestAnimationFrame(loop);
     };

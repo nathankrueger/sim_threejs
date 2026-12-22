@@ -20,9 +20,11 @@ const iHoodLead = P.findIndex((p) => p[0] === TRUCK.hoodLeadX);
 const iCowl = P.findIndex((p) => p[0] === ws.x);
 const iWsTop = P.findIndex((p) => p[0] === wt.x);
 /** Hood centerline height (leading edge → cowl), from the traced silhouette. */
-export const hoodLine = P.slice(iHoodLead, iCowl + 1);
+/** Corner-cutting smoothing: the drawing trace is a polyline, sheet metal isn't (endpoints kept). */
+function smooth(pts, n = 3) { for (let k = 0; k < n; k++) { const q = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (i > 0) q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (i < pts.length - 2) q.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q.push(pts[pts.length - 1]); pts = q; } return pts; }
+export const hoodLine = smooth(P.slice(iHoodLead, iCowl + 1), 4);
 /** Roof centerline (windshield top → cab back corner). */
-export const roofLine = P.slice(iWsTop, P.length - 1);
+export const roofLine = smooth(P.slice(iWsTop, P.length - 1), 4);
 export const hoodTopY = (x) => polyY(hoodLine, x);
 export const roofTopY = (x) => polyY(roofLine, x);
 const beltF = TRUCK.beltlineY.front, beltR = TRUCK.beltlineY.rear;
@@ -89,3 +91,18 @@ export function sideS(y) {
 /** Greenhouse (DLO) plane: every door frame, glass, B/C-pillar and A-pillar edge lies on it. */
 export const GH = { z0: -0.040 };                   // outward offset at the belt pivot (D.beltY)
 export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble);
+
+/**
+ * Plan-view bow of the truck's nose (rearward offset, m, at half-width z), solved from
+ * photo 9575 with left/right symmetry: 7.4 cm at the lamps' inner edge, ~20 cm at the corners.
+ * bowFade blends it into the straight hood and fender behind the front axle arch.
+ */
+export function frontBow(z) {
+  const a = Math.abs(z);
+  if (a <= 0.62) return 0.074 * (a / 0.62) ** 2;
+  const d = a - 0.62; return 0.074 + 0.2387 * d + 0.25 * d * d;
+}
+export const bowFade = (x) => ssd(4.95, 5.33, x);
+export const bowX = (x, z) => x - frontBow(z) * bowFade(x);
+/** Hood nose silhouette: Ford's traced lead edge, then the ~10 cm nose face down to the grille. */
+export const nosePts = smooth([[5.22, hoodTopY(5.22)], [5.304, 1.382], [5.326, 1.370], [5.341, 1.353], [5.349, 1.335], [5.354, 1.310], [5.356, 1.286], [5.3565, 1.276]], 3);

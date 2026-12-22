@@ -12,10 +12,12 @@ import { registerInteractable, flash } from '../../../core/interact.js';
 import { getLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../../core/systems.js';
-import { K, lmat, wood, makeRun, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo, rocker, plate } from '../kit.js';
+import { K, lmat, wood, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo } from '../kit.js';
+import { valance } from '../soft.js';
+import { hangValance } from '../bed.js';
 import { buildToilet } from './toilet.js';
 
-export const BATH = { x0: K.xR, x1: -1.035, z0: K.zL, z1: -0.295, door: [-1.67, -1.245], doorTop: 3.20, pantry: [-1.235, -1.012] };   // door parks rearward over the wall toward the entry
+export const BATH = { x0: K.xR, x1: K.bathX1 - 0.025, z0: K.zL, z1: -0.295, door: [K.bathX1 - 0.66, K.bathX1 - 0.235], doorTop: 3.16, pantry: [K.bathX1 - 0.225, K.bathX1 - 0.002] };   // door parks rearward over the wall toward the entry
 const BZ = -K.basement;
 
 export function buildBath(ctx) {
@@ -30,7 +32,8 @@ export function buildBath(ctx) {
     if (y0 < K.W && z0 < BZ) { slab(root, [x0, y0, Math.max(z0, BZ)], [x1, Math.min(y1, K.W), z1], m, { tile: 0.9, grain: 'y' }); slab(root, [x0, K.W, z0], [x1, y1, z1], m, { tile: 0.9, grain: 'y' }); }
     else slab(root, [x0, y0, z0], [x1, y1, z1], m, { tile: 0.9, grain: 'y' });
   };
-  wall2(B.x1 + 0.013, K.bathX1, K.zL, K.bathZ, wp, K.F, K.CEIL);      // dinette-facing wallpaper face
+  const zP = K.dinetteAisleZ;                                          // pantry face = bench aisle face
+  wall2(B.x1 + 0.013, K.bathX1, K.zL, zP - 0.0005, wp, K.F + 0.006, K.CEIL - 0.003);      // dinette-facing wallpaper face, out to the pantry's front edge
   slab(root, [B.x1, FY, K.zL], [B.x1 + 0.013, K.CEIL, B.z1], fg);
   const seg = (xa, xb, ya, yb) => { slab(root, [xa, ya, B.z1 + 0.012], [xb, yb, K.bathZ], wp, { tile: 0.9, grain: 'y' }); slab(root, [xa, Math.max(ya, FY), B.z1], [xb, yb, B.z1 + 0.012], fg); };
   seg(B.x0, B.door[0], K.F, K.CEIL);
@@ -40,63 +43,68 @@ export function buildBath(ctx) {
   slab(root, [B.door[0] - 0.008, FY - 0.004, B.z1 - 0.01], [B.door[1] + 0.008, FY + 0.008, K.bathZ + 0.012], mat('trimAluminum'));
   for (const [xa, xb] of [[B.door[0] - 0.04, B.door[0]], [B.door[1], B.door[1] + 0.012]]) slab(root, [xa, FY, K.bathZ], [xb, B.doorTop, K.bathZ + 0.012], wood(), { grain: 'y' });
   // liners + pan
-  slab(root, [B.x0, FY, B.z0], [B.x1, K.CEIL - 0.003, B.z0 + 0.008], fg);
-  slab(root, [B.x0, FY, B.z0 + 0.008], [B.x0 + 0.008, K.CEIL - 0.003, B.z1], fg);
+  slab(root, [B.x0, FY, B.z0], [B.x1, K.CEIL - 0.003, B.z0 + 0.022], fg);
+  slab(root, [B.x0, FY, B.z0 + 0.022], [B.x0 + 0.008, K.CEIL - 0.003, B.z1], fg);
   const panM = new THREE.MeshPhysicalMaterial({ color: 0xe9e8e3, roughness: 0.45, clearcoat: 0.4 });
   slab(root, [B.x0, K.F, BZ], [B.x1, K.W, B.z1], panM);
   slab(root, [B.x0, K.W, B.z0], [B.x1, FY, B.z1], panM);
   const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.004, 24), mat('satinNickel'));
-  drain.position.set(-1.62, FY + 0.002, -0.40); root.add(drain);
+  drain.position.set(-1.40, FY + 0.002, -0.40); root.add(drain);
   walkable(app, [B.x0, K.F, B.z0], [B.x1, FY, B.z1]);
   solid(app, [B.x0, K.F, B.z1], [B.door[0], K.CEIL, K.bathZ]);
-  solid(app, [B.door[1], K.F, B.z1], [K.bathX1, K.CEIL, K.bathZ]);
+  solid(app, [B.door[1], K.F, B.z1], [B.pantry[0], K.CEIL, K.bathZ]);
+  solid(app, [B.pantry[0], K.F, BZ], [K.bathX1, K.CEIL, zP]);
   solid(app, [B.x1, K.F, K.zL], [K.bathX1, K.CEIL, K.bathZ]);
 
   // ---------------------------------------------------------------- sliding door (mirror outside) under a black padded valance
   const dW = B.door[1] - B.door[0] + 0.03, dH = B.doorTop - FY - 0.01;
   const slider = new THREE.Group(); root.add(slider);
   const leaf = meshBox(dW, dH, 0.028, wood(), [0, 0, 0], { r: 0.004, grain: 'y' }); slider.add(leaf);
-  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.12, dH - 0.16), mat('mirror')); mirror.position.set(0, 0.02, 0.0155); slider.add(mirror);
+  const mh = dH * 0.60, my0 = dH / 2 - 0.075 - mh / 2, fz = 0.0175;
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.115, mh), mat('mirror')); mirror.position.set(0, my0, 0.0155); slider.add(mirror);
+  // applied frame: stiles, three rails (3093)
+  for (const s of [-1, 1]) slider.add(meshBox(0.056, dH - 0.004, 0.008, wood(), [s * (dW / 2 - 0.0285), 0, fz], { r: 0.002, grain: 'y' }));
+  for (const [y, h] of [[dH / 2 - 0.0395, 0.075], [my0 - mh / 2 - 0.032, 0.062], [-dH / 2 + 0.05, 0.096]]) slider.add(meshBox(dW - 0.115, h, 0.008, wood(), [0, y, fz], { r: 0.002, grain: 'x' }));
   slider.add(meshBox(dW - 0.02, dH - 0.02, 0.003, lmat('whitePlastic'), [0, 0, -0.0145], { cast: false }));
-  const latch = meshBox(0.02, 0.05, 0.02, mat('chrome'), [dW / 2 - 0.03, -0.1, 0.02]); slider.add(latch);
-  const pull = meshBox(0.012, 0.14, 0.014, lmat('pull'), [dW / 2 - 0.035, 0.05, 0.022]); slider.add(pull);
+  const latch = meshBox(0.02, 0.05, 0.02, mat('chrome'), [dW / 2 - 0.028, -0.22, 0.028], { r: 0.004 }); slider.add(latch);
+  const pull = meshBox(0.012, 0.14, 0.014, lmat('pull'), [dW / 2 - 0.028, -0.05, 0.028]); slider.add(pull);
   const doorZ = K.bathZ + 0.03;
   const closedX = (B.door[0] + B.door[1]) / 2, openX = closedX - (B.door[1] - B.door[0]) + 0.04;   // slides REARWARD to open, parks over the bath wall clear of the entry frame
   const doorY = FY + 0.005 + dH / 2;
-  const valance = meshBox(Math.abs(openX - closedX) + dW + 0.06, 0.07, 0.09, lmat('padCharcoal'), [(closedX + openX) / 2, B.doorTop + 0.045, K.bathZ + 0.045], { r: 0.03 });
-  root.add(valance);
+  { const x0 = K.xR + 0.012, x1 = B.pantry[0] - 0.002, vg = hangValance(root, valance(x1 - x0, { depth: 0.098, hEnd: 0.235, hMid: 0.165, flat: 0.05 }), [(x0 + x1) / 2, K.CEIL - 0.004, K.bathZ + 0.0005], 0, 'bathDoorValance'); vg.userData.static = true; }
   const slide = new Actuator({
     duration: 0.9, ease: ease.inOutCubic,
     apply: (t) => slider.position.set(closedX + (openX - closedX) * t, doorY, doorZ),
     onStart: () => playSfx('drawer', slider, { zone: 'camper', volume: 0.5 }),
     onArrive: (t) => playSfx(t ? 'click' : 'latch', slider, { zone: 'camper', volume: 0.5 }),
   });
-  registerInteractable([leaf, mirror, pull, latch], { id: 'bath.door', label: 'Bathroom sliding door', group: G, action: () => slide.toggle(), state: () => (slide.target > 0.5 ? 'Open' : 'Closed'), verb: () => (slide.target > 0.5 ? 'Slide closed' : 'Slide open') });
+  slider.userData.entry = registerInteractable([leaf, mirror, pull, latch], { id: 'bath.door', label: 'Bathroom sliding door', group: G, action: () => slide.toggle(), state: () => (slide.target > 0.5 ? 'Open' : 'Closed'), verb: () => (slide.target > 0.5 ? 'Slide closed' : 'Slide open') });
   solid(app, [B.door[0], FY, B.z1], [B.door[1], B.doorTop, K.bathZ], { enabled: () => slide.value < 0.4 });
 
   // ---------------------------------------------------------------- tall spice pantry forward of the bath door (3072, 3094)
-  const pr = makeRun(root, '+z', K.bathZ);
-  const [px0, px1] = B.pantry, pDepth = Math.abs(BZ - K.bathZ) - 0.005;
-  hollowBox(pr, px0 + 0.012, px1 - 0.016, K.F + 0.03, B.doorTop - 0.01, pDepth, { shelves: [K.F + 0.45] });
-  slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.012, B.doorTop, K.bathZ], wood(), { grain: 'y' });
-  slab(root, [px0, B.doorTop, BZ], [px1, K.CEIL - 0.002, K.bathZ], wp, { tile: 0.9 });
-  const sp = hingedDoor({ run: pr, x0: px0 + 0.002, x1: px1 - 0.002, y0: K.F + 0.03, y1: B.doorTop - 0.01, hinge: 'left', id: 'bath.spicePantry', label: 'Spice pantry (tall, by the bath)', group: 'Kitchen', pull: { len: 0.16, vertical: true, y: -0.1 } });
+  const pr = makeRun(root, '+z', zP);
+  const [px0, px1] = B.pantry, pDepth = Math.abs(BZ - zP) - 0.005, pTop = B.doorTop;
+  hollowBox(pr, px0 + 0.018, px1 - 0.026, K.F + 0.05, pTop - 0.012, pDepth, { shelves: [K.F + 0.45] });
+  // frame edges in the bench plane, door inset flush between them
+  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL - 0.003, [[px0 + 0.018, px1 - 0.018, K.F + 0.05, pTop - 0.012]]).name = 'spicePantryFace';
+  slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, K.CEIL - 0.003, zP - 0.0195], wood(), { grain: 'y' }).name = 'spicePantrySide';
+  const sp = hingedDoor({ run: pr, x0: px0 + 0.0205, x1: px1 - 0.0205, y0: K.F + 0.0525, y1: pTop - 0.0145, z: -0.0205, hinge: 'left', id: 'bath.spicePantry', label: 'Spice pantry (tall, by the bath)', group: 'Kitchen', pull: { len: 0.16, vertical: true, y: -0.1, x: px1 - px0 - 0.041 - 0.03 } });
   const wire = mat('chrome');
   const jarM = [0x6b4a2a, 0xc79a3a, 0x3e5a2e, 0x8a2b20];
   [0.35, 0.75, 1.15].forEach((by, k) => {
-    const bk = new THREE.Group(); bk.position.set((px1 - px0) / 2 - 0.004, (K.F + 0.03 + by) - (K.F + 0.03 + B.doorTop - 0.01) / 2, -0.045); sp.pivot.add(bk);
+    const bk = new THREE.Group(); bk.position.set((px1 - px0) / 2 - 0.0205, (K.F + 0.03 + by) - (K.F + 0.03 + B.doorTop - 0.01) / 2, -0.045); sp.pivot.add(bk);
     bk.add(meshBox(0.15, 0.004, 0.07, wire, [0, 0, 0], { cast: false }));
     for (const zz of [-0.035, 0.035]) bk.add(meshBox(0.15, 0.06, 0.003, wire, [0, 0.03, zz], { cast: false }));
     for (let j = 0; j < 3; j++) { const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 12), new THREE.MeshStandardMaterial({ color: jarM[(j + k) % 4], roughness: 0.4 })); jar.position.set(-0.05 + j * 0.05, 0.035, 0); bk.add(jar); }
   });
-  slab(root, [px0 + 0.002, FY, B.z1 + 0.012 - (pDepth - 0.025)], [px1 - 0.004, K.CEIL - 0.003, B.z1 + 0.012], fg);   // pantry box seen from inside the bath
+  slab(root, [px0 - 0.004, FY, BZ - 0.012], [px1 - 0.026, K.CEIL - 0.004, B.z1 + 0.002], fg);   // moulded pantry bump-out seen from inside the bath
 
   // ---------------------------------------------------------------- toilet (rear wall)
   buildToilet(ctx, { x: B.x0 + 0.26, z: -0.66, floorY: FY });
   solid(app, [B.x0, FY, -0.88], [B.x0 + 0.62, FY + 0.42, -0.44]);
 
   // ---------------------------------------------------------------- corner sink + single-lever faucet (outer wall, forward)
-  const sx = -1.30, sz = K.zL + 0.14, sy = FY + 0.80;
+  const sx = K.bathX1 - 0.29, sz = K.zL + 0.14, sy = FY + 0.80;
   const vanity = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 40, 1, false, -Math.PI / 2, Math.PI), fg);
   vanity.position.set(sx, sy - 0.025, K.zL); vanity.scale.set(1.15, 1, 1); vanity.castShadow = true; root.add(vanity);
   const basin = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('porcelain').clone());
@@ -118,7 +126,7 @@ export function buildBath(ctx) {
 
   // ---------------------------------------------------------------- medicine cabinet (mirrored door, 3 shelves, 3075)
   const mc = makeRun(root, '+z', K.zL + 0.115);
-  const mx = [-1.47, -1.13], my = [FY + 0.98, FY + 1.48];
+  const mx = [K.bathX1 - 0.46, K.bathX1 - 0.12], my = [FY + 0.98, FY + 1.48];
   hollowBox(mc, mx[0], mx[1], my[0], my[1], 0.1, { mat: lmat('whitePlastic'), shelves: [my[0] + 0.125, my[0] + 0.25, my[0] + 0.375] });
   const mcDoor = hingedDoor({ run: mc, x0: mx[0], x1: mx[1], y0: my[0], y1: my[1], hinge: 'left', t: 0.012, geo: boxGeo(mx[1] - mx[0], my[1] - my[0], 0.012, { r: 0.006 }), material: mat('mirror'), id: 'bath.medicineCabinet', label: 'Medicine cabinet', group: G, pull: false });
   const frame = meshBox(mx[1] - mx[0] + 0.02, my[1] - my[0] + 0.02, 0.008, lmat('whitePlastic'), [0, 0, -0.008]); frame.position.x = (mx[1] - mx[0]) / 2; mcDoor.pivot.add(frame);
@@ -135,10 +143,10 @@ export function buildBath(ctx) {
   const NP = 160;
   const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0025, 0.035, 0.0025), new THREE.MeshPhysicalMaterial({ color: 0xe8f4fb, roughness: 0.02, transparent: true, opacity: 0.55, depthWrite: false }), NP);
   drops.frustumCulled = false; drops.userData.noPick = true; drops.userData.qaIgnore = true; root.add(drops);
-  { const z0 = new THREE.Matrix4().compose(new THREE.Vector3(-1.5, FY + 1.0, -0.8), new THREE.Quaternion(), new THREE.Vector3(0, 0, 0)); for (let i = 0; i < NP; i++) drops.setMatrixAt(i, z0); drops.instanceMatrix.needsUpdate = true; drops.computeBoundingBox?.(); drops.computeBoundingSphere?.(); }
+  { const z0 = new THREE.Matrix4().compose(new THREE.Vector3(-1.2, FY + 1.0, -0.8), new THREE.Quaternion(), new THREE.Vector3(0, 0, 0)); for (let i = 0; i < NP; i++) drops.setMatrixAt(i, z0); drops.instanceMatrix.needsUpdate = true; drops.computeBoundingBox?.(); drops.computeBoundingSphere?.(); }
   const Pp = Array.from({ length: NP }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), alive: false }));
   const steamMat = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
-  const steam = Array.from({ length: 14 }, () => { const s = new THREE.Sprite(steamMat.clone()); s.userData.noPick = true; root.add(s); s.position.set(-1.55, FY + 0.3, -0.7); return { s, life: Math.random() }; });
+  const steam = Array.from({ length: 14 }, () => { const s = new THREE.Sprite(steamMat.clone()); s.userData.noPick = true; root.add(s); s.position.set(-1.25, FY + 0.3, -0.7); return { s, life: Math.random() }; });
   const showerSnd = noiseLoop({ type: 'pink', filters: [{ type: 'bandpass', frequency: 2600, Q: 0.5 }, { type: 'lowshelf', frequency: 300, gain: 6 }], gain: 0.6, object: drain, zone: 'camper', refDistance: 0.8 });
   const sh = { on: false, hot: 0.65, flow: new Smoother(0, 6), warned: false };
   registerInteractable([face, handle, clip], {
@@ -184,7 +192,7 @@ export function buildBath(ctx) {
     const hot = waterTempF(sh.hot) > 100 && f > 0.2;
     for (const s of steam) {
       s.life += dt * 0.25;
-      if (s.life > 1) { s.life = 0; s.s.position.set(-1.5 + (Math.random() - 0.5) * 0.5, FY + 0.3, -0.72 + (Math.random() - 0.5) * 0.4); }
+      if (s.life > 1) { s.life = 0; s.s.position.set(-1.2 + (Math.random() - 0.5) * 0.5, FY + 0.3, -0.72 + (Math.random() - 0.5) * 0.4); }
       s.s.position.y = Math.min(K.CEIL - 0.15, s.s.position.y + dt * 0.18);
       s.s.scale.setScalar(0.25 + s.life * 0.5);
       s.s.material.opacity = hot ? Math.sin(s.life * Math.PI) * 0.18 : Math.max(0, s.s.material.opacity - dt * 0.2);

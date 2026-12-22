@@ -1,0 +1,100 @@
+// Walking physics, free of three.js and the DOM so it can be tested on its own (tests/walker.test.mjs).
+//
+// Rules that must always hold (each has a test):
+//   1. Floors are solid from below. A walkable surface you can step onto lifts you; one that is too
+//      high to step onto blocks you. You can never walk in underneath it.
+//   2. A move is split into steps of at most 5 cm, so low frame rates and running can't skip over a
+//      stair tread or through a wall.
+//   3. Being pushed out of one box never shoves you into or through another: a move that doesn't end
+//      free, right next to where it started, is refused.
+//   4. Inside the cabin your feet are never below the cabin floor (world.floorAt), whatever else fails.
+//
+// Boxes: { min:{x,y,z}, max:{x,y,z}, walkable, solid, climb }.  y is up, metres.
+export const WALK = { radius: 0.18, eye: 1.62, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
+
+const inXZ = (b, x, z, m = 0) => x >= b.min.x - m && x <= b.max.x + m && z >= b.min.z - m && z <= b.max.z + m;
+const riseOf = (b) => (b.climb ? WALK.climbUp : WALK.stepUp);
+
+/** Highest top under (x,z) that feet at height y can stand on or step up to. */
+export function groundAt(boxes, x, z, y) {
+  let g = -Infinity;
+  for (const b of boxes) if (b.max.y > g && b.max.y <= y + (b.walkable ? riseOf(b) : WALK.solidStep) && inXZ(b, x, z)) g = b.max.y;   // low furniture: you stand on it, never sink into it
+  return g;
+}
+
+/** Is (x,z) underneath / inside a floor that is too high to step onto? (rule 1) */
+function underFloor(boxes, x, z, y, height) {
+  for (const b of boxes) if (b.walkable && !b.solid && b.max.y > y + riseOf(b) && b.min.y < y + height && inXZ(b, x, z)) return true;
+  return false;
+}
+
+/** A wall or ledge right in front of a surface you can climb (a bed base, the wall under the cabover) is part of the climb. */
+function partOfClimb(boxes, b, x, z, y) {
+  for (const c of boxes) if (c.climb && c.max.y >= b.max.y - 0.01 && c.max.y <= y + WALK.climbUp && inXZ(c, x, z, WALK.radius + 0.12)) return true;
+  return false;
+}
+
+/** Push a body of the given radius out of every solid box it overlaps. */
+function pushOut(p, boxes, y, height) {
+  const r = WALK.radius;
+  for (let iter = 0; iter < 3; iter++) {
+    let moved = false;
+    for (const b of boxes) {
+      if (!b.solid || b.max.y <= y + (b.climb ? WALK.climbUp : WALK.solidStep) || b.min.y >= y + height) continue;
+      const cx = Math.min(b.max.x, Math.max(b.min.x, p.x)), cz = Math.min(b.max.z, Math.max(b.min.z, p.z)), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (partOfClimb(boxes, b, p.x, p.z, y)) continue;
+      moved = true;
+      if (d2 > 1e-10) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; }
+      else { // centre inside the box: leave by the nearest side
+        const o = [p.x - b.min.x, b.max.x - p.x, p.z - b.min.z, b.max.z - p.z], m = Math.min(...o), i = o.indexOf(m);
+        if (i === 0) p.x = b.min.x - r; else if (i === 1) p.x = b.max.x + r; else if (i === 2) p.z = b.min.z - r; else p.z = b.max.z + r;
+      }
+    }
+    if (!moved) break;
+  }
+}
+
+/** Does a body at (x,z) still overlap a solid box (by more than a hair)? */
+function overlaps(boxes, x, z, y, height) {
+  const r2 = (WALK.radius - 2e-3) ** 2;
+  for (const b of boxes) {
+    if (!b.solid || b.max.y <= y + (b.climb ? WALK.climbUp : WALK.solidStep) || b.min.y >= y + height) continue;
+    const dx = x - Math.min(b.max.x, Math.max(b.min.x, x)), dz = z - Math.min(b.max.z, Math.max(b.min.z, z));
+    if (dx * dx + dz * dz < r2 && !partOfClimb(boxes, b, x, z, y)) return true;
+  }
+  return false;
+}
+
+/**
+ * Advance the walker. s = { x, y (feet), z, vy, eyeNow, lag }, mutated and returned.
+ * mx, mz: wanted horizontal move this frame. world: { boxes, floorAt(x,z) -> lowest allowed feet height
+ * (or -Infinity), eyeAt(x,z,y) -> eye height that fits there }.
+ * The camera belongs at y + eyeNow - lag (lag = how far it still trails a step up).
+ */
+export function stepWalker(s, mx, mz, world, dt, jump = false) {
+  s.lag ||= 0;
+  const { boxes } = world, n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / WALK.substep)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const height = (s.eyeNow ?? WALK.eye) + 0.1, x0 = s.x, z0 = s.z, wasFree = !overlaps(boxes, x0, z0, s.y, height), reach = Math.hypot(mx, mz) / n + 0.02;
+    // try the full move, then slide along x or z if a floor edge or a wall is in the way
+    for (const [ax, az] of [[mx / n, mz / n], [mx / n, 0], [0, mz / n], [0, 0]]) {
+      const p = { x: x0 + ax, z: z0 + az };
+      pushOut(p, boxes, s.y, height);
+      if (wasFree && (Math.hypot(p.x - x0, p.z - z0) > reach || overlaps(boxes, p.x, p.z, s.y, height))) continue;   // rule 3
+      if ((ax || az) && underFloor(boxes, p.x, p.z, s.y, height) && !underFloor(boxes, x0, z0, s.y, height)) continue;
+      s.x = p.x; s.z = p.z; break;
+    }
+    const g = groundAt(boxes, s.x, s.z, s.y);
+    if (s.y > g + 0.01) { s.vy = (s.vy || 0) - WALK.gravity * h; s.y = Math.max(g, s.y + s.vy * h); if (s.y === g) s.vy = 0; }
+    else if (g > -Infinity) { s.vy = 0; s.lag += g - s.y; s.y = g; }                      // feet step up at once; the camera glides (lag)
+    const floor = world.floorAt ? world.floorAt(s.x, s.z) : -Infinity;
+    if (s.y < floor) { s.lag += floor - s.y; s.y = floor; s.vy = 0; }                     // rule 4
+  }
+  if (jump && Math.abs(s.y - groundAt(boxes, s.x, s.z, s.y)) < 0.02) s.vy = 3.2;
+  if (s.vy > 0) s.y += s.vy * dt;
+  s.lag = Math.min(1.1, s.lag) * Math.exp(-dt * (s.lag > 0.5 ? 7 : 14)); if (Math.abs(s.lag) < 1e-3) s.lag = 0;
+  const eye = world.eyeAt ? world.eyeAt(s.x, s.z, s.y) : WALK.eye;
+  s.eyeNow = (s.eyeNow ?? WALK.eye) + (eye - (s.eyeNow ?? WALK.eye)) * Math.min(1, dt * 6);
+  return s;
+}

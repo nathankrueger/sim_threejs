@@ -171,7 +171,7 @@ export function buildBed(root) {
     pad.name = 'stepPad'; pad.position.set(rb.backX + 0.07 + (Math.abs(z) > 0.5 ? 0.02 : 0), rb.topY + 0.002, z); root.add(pad);   // sunk into the bumper top
   }
   // plate recess + temp tag (photo 5911)
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), plateMat('CCFH5277'));
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), plateMat('SIM 350'));
   plate.rotation.y = -Math.PI / 2; plate.position.set(rb.backX - 0.004, rb.botY + 0.14, 0); root.add(plate);
   // receiver hitch
   const recv = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.065, 0.065), TM.frameBlack());

@@ -8,17 +8,19 @@ import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, playSfx } from '../../core/audio.js';
 import { labelPlane } from './util.js';
+import { markDynamic } from './merge.js';
+import { BODY } from './contour.js';
 
 const C = CAMPER;
 
 export function buildJacks(app, group) {
-  const hw = C.halfWidth;
+  const hw = BODY.seamHalf - 0.008;
   const white = mat('powderWhite');
   const defs = [
     { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX - 0.04, z: -(hw + 0.07), top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
     { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX - 0.04, z: hw + 0.07, top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
-    { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.05, z: -(hw - 0.06), top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
-    { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.05, z: hw - 0.06, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
+    { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.078, z: -1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
+    { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.078, z: 1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
   ];
   const jacks = [];
   for (const d of defs) {
@@ -28,14 +30,18 @@ export function buildJacks(app, group) {
     const outer = rbox(0.065, len, 0.065, white, { r: 0.008 });
     outer.position.set(d.x, (d.top + d.bottom) / 2, d.z);
     g.add(outer);
-    // motor head + bracket
-    const head = rbox(0.09, 0.12, 0.1, white, { r: 0.015 }); head.position.set(d.x, d.top + 0.05, d.z); g.add(head);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 16), white); cap.position.set(d.x, d.top + 0.13, d.z); g.add(cap);
-    const bracketLen = Math.abs(d.z) - (d.id[0] === 'F' ? hw : hw - 0.12);
-    for (const by of [d.top - 0.05, C.wingBottomY + 0.12]) {
-      const b = rbox(0.06, 0.05, Math.max(0.04, bracketLen + 0.04), mat('trimAluminum'), { r: 0.004 });
-      b.position.set(d.x + (d.id[0] === 'R' ? 0.03 : 0), by, Math.sign(d.z) * (Math.abs(d.z) - bracketLen / 2));
-      g.add(b);
+    // flared collar + round motor can on top (photo 1370)
+    const head = rbox(0.09, 0.1, 0.09, white, { r: 0.018 }); head.position.set(d.x, d.top + 0.03, d.z); g.add(head);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.17, 24), white); cap.position.set(d.x, d.top + 0.15, d.z); g.add(cap);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.034, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); crown.scale.y = 0.25; crown.position.set(d.x, d.top + 0.235, d.z); g.add(crown);
+    // bolted mounting plates between tube and body
+    const rear = d.id[0] === 'R', s = Math.sign(d.z);
+    for (const by of rear ? [d.top - 0.16, d.bottom + 0.3] : [d.top - 0.1, C.wingBottomY + 0.14]) {
+      const p = rear ? rbox(0.05, 0.26, 0.012, white, { r: 0.003 }) : rbox(0.012, 0.22, 0.05, white, { r: 0.003 });
+      p.position.set(d.x + (rear ? 0.032 : 0), by, d.z - s * (rear ? 0.02 : 0.036)); g.add(p);
+      const w = rear ? rbox(0.008, 0.28, 0.12, white, { r: 0.002 }) : rbox(0.12, 0.24, 0.008, white, { r: 0.002 });
+      w.position.set(rear ? C.rearWallX - 0.021 : d.x - 0.02, by, rear ? d.z - s * 0.06 : s * (hw + 0.004)); g.add(w);
+      for (const dy of [-0.1, 0, 0.1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.007, 6), mat('steelGalv')); if (rear) { b.rotation.z = Math.PI / 2; b.position.set(C.rearWallX - 0.028, by + dy, d.z - s * 0.095); } else { b.rotation.x = Math.PI / 2; b.position.set(d.x - 0.055, by + dy, s * (hw + 0.011)); } g.add(b); }
     }
     const lbl = labelPlane(0.05, 0.08, (c, W, H) => { c.fillStyle = '#f3f3f0'; c.fillRect(0, 0, W, H); c.fillStyle = '#d48a12'; c.beginPath(); c.arc(W / 2, H * 0.45, W * 0.3, 0, 7); c.fill(); c.fillStyle = '#222'; c.font = `bold ${H * 0.13}px Arial`; c.textAlign = 'center'; c.fillText('HAPPIJAC', W / 2, H * 0.9); c.fillText('4220', W / 2, H * 0.16); }, { pxPerM: 2000 });
     lbl.position.set(d.x, d.top - 0.25, d.z + Math.sign(d.z) * 0.0335);
@@ -64,6 +70,7 @@ export function buildJacks(app, group) {
       },
       onArrive: () => { playSfx('thunk', head, { zone: 'outside', volume: 0.4 }); },
     });
+    markDynamic(inner, foot, pad);
     jacks.push({ d, act, head, outer });
   }
   const whine = toneLoop({ type: 'sawtooth', frequency: 210, gain: 0.06, filter: { type: 'bandpass', frequency: 1300, Q: 1.5 }, object: jacks[0].head, zone: 'outside', refDistance: 2 });

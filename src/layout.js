@@ -152,22 +152,22 @@ const I = CAMPER.interior;
 // ---------------------------------------------------------------------------
 export const ZONES = {
   wetBath:   { x: [xr(0),  xr(44)],  z: [I.zLeft, -0.270] },
-  rearBench: { x: [xr(44), xr(68)],  z: [I.zLeft, -0.164] },
-  table:     { x: [xr(68), xr(98)],  z: [I.zLeft, -0.200], topY: CAMPER.floorY + 29 * IN },
-  frontBench:{ x: [xr(98), xr(123)], z: [I.zLeft, -0.164] },
+  rearBench: { x: [-0.696, -0.087],  z: [I.zLeft, -0.164] },
+  table:     { x: [-0.087, 0.675],  z: [I.zLeft, -0.200], topY: CAMPER.floorY + 29 * IN },
+  frontBench:{ x: [0.675, 1.275], z: [I.zLeft, -0.164] },
   dinetteSeatY: CAMPER.wingFloorY + 6 * IN,     // cushion top ≈ 17" above aisle floor
   kitchenDepth: 22 * IN,                        // counter depth from passenger wall
   kitchenFaceZ: 0.50,                           // aisle face of kitchen cabinets (as built: lets low drawers fit inside the basement)
   counterTopY: CAMPER.floorY + 36 * IN,
   closetRear:{ x: [xr(0),  xr(22)] },
-  fridge:    { x: [-1.432, -0.872], bottomY: CAMPER.wingFloorY, height: 51 * IN },   // as built
-  range:     { x: [-0.872, -0.339] },            // Furrion 3-burner + oven (as built)
-  sink:      { x: [xr(72), xr(92)] },
+  fridge:    { x: [-1.118, -0.558], bottomY: CAMPER.wingFloorY, height: 51 * IN },   // as built
+  range:     { x: [-0.500, 0.030] },            // Furrion 3-burner + oven (as built)
+  sink:      { x: [0.080, 0.560] },
   counterFwd:{ x: [xr(92), xr(121)] },
   tvMount:   { x: xr(121.5), y: CAMPER.floorY + 50 * IN, z: I.zRight - 0.02 },
   radio:     { x: xr(116), y: CAMPER.floorY + 44 * IN, z: I.zRight },
   bedStep:   { x: [xr(123), I.xFront], height: 8 * IN },   // raised step under bed nose
-  mattress:  { x: [xr(123), xr(123) + 80 * IN], z: [-30 * IN, 30 * IN], thickness: 6 * IN },   // 60x80 queen runs FORE-AFT, pillows at the nose (3085)
+  mattress:  { x: [1.32, 3.25], z: [-30 * IN, 30 * IN], thickness: 6 * IN },   // 60x80 queen runs FORE-AFT, pillows at the nose (3085)
   // Wall-mounted controls
   doorWallControls: { x: xr(3), z: 0.50 },       // monitor panel, switches, awning SIDE/REAR, battery disconnect (5603)
   bathFrontWall: { x: xr(44), z: [I.zLeft, -0.270] }, // clock, jack remote, fan remote, thermostat (2340)
@@ -183,24 +183,25 @@ export const OPENINGS = {
     frameZ: [-0.315, 0.452], frameTopY: CAMPER.floorY + 76.5 * IN,
   },
   windows: {
-    kitchen:       { wall: 'right', x: [xr(57),  xr(85)], y: [CAMPER.floorY + 39 * IN, CAMPER.floorY + 59 * IN], kind: 'S4' },
-    dinetteExit:   { wall: 'left',  x: [xr(60),  xr(100)], y: [CAMPER.floorY + 34 * IN, CAMPER.floorY + 58 * IN], kind: 'S4', exit: true },
+    // positions measured from photos 5683, 2824 (outside) and 3077, 3091, 2338 (inside)
+    kitchen:       { wall: 'right', x: [-0.375, 0.335], y: [2.410, 2.805], kind: 'S4' },   // between faucet and range, top edge under the uppers
+    dinetteExit:   { wall: 'left',  x: [-0.500, 0.500], y: [2.430, 2.965], kind: 'S4', exit: true },   // centred on the table, top edge behind the valance under the uppers
     caboverRight:  { wall: 'right', x: [xr(158), xr(186)], y: [CAMPER.bedPlatformY + 13 * IN, CAMPER.bedPlatformY + 31 * IN], kind: 'S4' },
     caboverLeft:   { wall: 'left',  x: [xr(158), xr(186)], y: [CAMPER.bedPlatformY + 13 * IN, CAMPER.bedPlatformY + 31 * IN], kind: 'S4' },
-    cabThru:       { wall: 'front', z: [-0.180, 0.180], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },
+    cabThru:       { wall: 'front', z: [-0.030, 0.330], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },
   },
   roof: {
     heki:     { x: xr(150), z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
     mainFan:  { x: xr(22),  z: 0.10, size: 14 * IN },                // rain-sensor fan, smoked lid
     bathFan:  { x: xr(22),  z: -0.72, size: 14 * IN },               // black square vent over wet bath
-    ac:       { x: xr(80),  z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
+    ac:       { x: 0.25,     z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
     antenna:  { x: xr(140), z: -0.30 },
-    fridgeVent: { x: xr(34), z: 0.98 },
+    fridgeVent: { x: -0.81, z: 0.98 },
   },
   // Exterior compartments: wall + door rectangle (x along body, y absolute)
   compartments: {
     propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.06, CAMPER.wingBottomY + 0.68] },
-    fridgeAccess:{ wall: 'right', x: [xr(26),  xr(43)],  y: [CAMPER.wingBottomY + 0.18, CAMPER.wingBottomY + 0.62] },
+    fridgeAccess:{ wall: 'right', x: [-1.10, -0.67],  y: [CAMPER.wingBottomY + 0.18, CAMPER.wingBottomY + 0.62] },
     battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
     generator:   { wall: 'right', x: [xr(3),   xr(29)],  y: [CAMPER.rearLowerBottomY + 0.06, CAMPER.wingBottomY - 0.04] },
     plumbing:    { wall: 'left',  x: [xr(4),   xr(19)],  y: [CAMPER.rearLowerBottomY + 0.06, CAMPER.wingBottomY - 0.04] },
@@ -237,9 +238,9 @@ export const VIEWS = {
   rear:       { pos: [-8.0, 2.2, 1.5],  target: [-1.5, 1.7, 0], mode: 'orbit', label: 'Rear / door' },
   driverSide: { pos: [0.6, 2.0, -8.0],  target: [0.6, 1.7, 0],  mode: 'orbit', label: 'Driver side' },
   roof:       { pos: [-4.5, 6.5, 3.5],  target: [0.2, 3.3, 0],  mode: 'orbit', label: 'Roof' },
-  fromBed:    { pos: [xr(126), CAMPER.bedPlatformY + 0.75, 0.15], target: [xr(30), CAMPER.floorY + 1.0, 0.1], mode: 'seat', label: 'Camper: from bed' },
-  kitchen:    { pos: [xr(80), CAMPER.floorY + 1.62, -0.05], target: [xr(80), CAMPER.floorY + 0.95, 1.1], mode: 'walk', label: 'Camper: kitchen' },
-  dinette:    { pos: [xr(60), CAMPER.floorY + 1.62, 0.35], target: [xr(84), CAMPER.floorY + 0.9, -0.9], mode: 'walk', label: 'Camper: dinette' },
+  fromBed:    { pos: [1.55, CAMPER.bedPlatformY + 0.75, 0.15], target: [xr(30), CAMPER.floorY + 1.0, 0.1], mode: 'seat', label: 'Camper: from bed' },
+  kitchen:    { pos: [0.2, CAMPER.floorY + 1.62, -0.05], target: [0.2, CAMPER.floorY + 0.95, 1.1], mode: 'walk', label: 'Camper: kitchen' },
+  dinette:    { pos: [-0.1, CAMPER.floorY + 1.62, 0.35], target: [0.35, CAMPER.floorY + 0.9, -0.9], mode: 'walk', label: 'Camper: dinette' },
   doorway:    { pos: [xr(10), CAMPER.floorY + 1.62, 0.05], target: [xr(80), CAMPER.floorY + 1.2, 0.0], mode: 'walk', label: 'Camper: doorway' },
   driverSeat: { pos: [TRUCK.seats.driverEye.x, TRUCK.seats.driverEye.y, TRUCK.seats.driverEye.z], target: [8, 1.6, -0.42], mode: 'seat', label: 'Truck: driver seat' },
   passengerSeat: { pos: [TRUCK.seats.driverEye.x, TRUCK.seats.driverEye.y, 0.42], target: [4.6, 1.45, -0.25], mode: 'seat', label: 'Truck: passenger seat' },

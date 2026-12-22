@@ -26,7 +26,11 @@ export function registerInteractable(targets, o) {
   if (!o.id) throw new Error('interactable needs id');
   const list = Array.isArray(targets) ? targets : [targets];
   const entry = { group: 'Misc', verb: () => 'Use', state: () => '', enabled: () => true, extra: [], ...o, targets: list };
-  for (const t of list) t.traverse((m) => { m.userData.interactable = entry; });
+  for (const t of list) {
+    t.traverse((m) => { m.userData.interactable = entry; });
+    // remember where every group above it rests: a group that has moved from there belongs to this control (see owner())
+    for (let p = t; p; p = p.parent) { (p.userData.controls ||= new Set()).add(entry); p.userData.rest ||= [...p.position, ...p.quaternion, ...p.scale]; }
+  }
   entries.set(o.id, entry);
   changed();
   return entry;
@@ -52,6 +56,25 @@ let flashFn = () => {};
 export function setFlashHandler(fn) { flashFn = fn; }
 export function flash(msg) { flashFn(msg); }
 
+const movedFromRest = (o) => { const r = o.userData.rest; if (!r) return false; const n = [...o.position, ...o.quaternion, ...o.scale]; return n.some((v, i) => Math.abs(v - r[i]) > 1e-3); };
+/**
+ * The control a hit mesh belongs to. Usually its own, but the back of an open door, its shelves or
+ * the underside of a raised hood are separate meshes nobody registered: they ride on a group that has
+ * moved from its resting place, so they belong to the control that moves it.
+ */
+export function owner(mesh) {
+  if (mesh.userData.interactable) return mesh.userData.interactable;
+  for (let p = mesh.parent; p; p = p.parent) {
+    const c = p.userData.controls;
+    if (!c || !movedFromRest(p)) continue;
+    // several controls on one moving part (a door with a latch or a light on it): the part itself is the one with the biggest target
+    let best = null, size = -1;
+    for (const e of c) for (const t of e.targets) t.traverse?.((m) => { if (!m.geometry) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const r = m.geometry.boundingSphere?.radius || 0; if (r > size) { size = r; best = e; } });
+    if (best) return best;
+  }
+  return null;
+}
+
 /** Picker bound to a renderer/camera. Created by app.js. */
 export class Picker {
   constructor(app) {
@@ -67,14 +90,14 @@ export class Picker {
     const { camera, scene } = this.app;
     this.mouse.set(ndcX, ndcY);
     this.ray.setFromCamera(this.mouse, camera);
-    this.ray.far = this.app.mode === 'walk' || this.app.mode === 'seat' ? 2.6 : 40;
+    this.ray.far = 60; // if you can see it and point at it, you can use it
     const hits = this.ray.intersectObject(scene, true);
     for (const h of hits) {
       if (!h.object.visible) continue;
       if (h.object.userData.noPick) continue;
       if (isHidden(h.object)) continue;
       if (h.object.material && h.object.material.transparent && h.object.material.opacity < 0.3 && !h.object.userData.interactable) continue;
-      const e = h.object.userData.interactable;
+      const e = owner(h.object);
       return e ? { entry: e, object: h.object, point: h.point, distance: h.distance } : null; // first opaque hit wins
     }
     return null;

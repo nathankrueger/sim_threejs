@@ -16,6 +16,7 @@ import { buildFans } from './fans.js';
 import { buildHeki } from './heki.js';
 import { buildAC } from './ac.js';
 import { buildUtilities } from './utilities.js';
+import { mergeStatic } from './merge.js';
 
 export function buildCamperExterior(app) {
   const group = new THREE.Group();
@@ -36,6 +37,11 @@ export function buildCamperExterior(app) {
     try { out[name] = fn(app, group); }
     catch (err) { console.error(`[camperExterior] ${name} failed:`, err); }
   }
-  group.traverse((o) => { if (o.isMesh && o.castShadow === false && !o.material?.transparent) o.castShadow = true; });
+  group.traverse((o) => { if (o.isMesh && o.castShadow === false && !o.material?.transparent && !o.userData.noCast) o.castShadow = true; });
+  // draw-call reduction: static meshes merged per material under their nearest
+  // moving ancestor (?nomerge keeps the raw build for the dynamic-node checker)
+  if (!/[?&]nomerge\b/.test(globalThis.location?.search || '')) {
+    try { out.merge = mergeStatic(group); } catch (err) { console.error('[camperExterior] merge failed:', err); }
+  }
   return out;
 }

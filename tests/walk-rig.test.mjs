@@ -1,0 +1,63 @@
+// Walk into the REAL camper: the built rig with its real colliders, in headless Chrome (~20 s).
+// Hundreds of imperfect approaches at phone-to-desktop frame rates, walking and running.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openRig } from './rig.mjs';
+
+test('walking into the real camper', { timeout: 100000 }, async (t) => {
+  const rig = await openRig();
+  t.after(() => rig.close());
+  const run = (fn, arg) => rig.page.evaluate(fn, arg);
+  await run(async () => {
+    const app = window.__app, { getInteractable, activate, allInteractables } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js'), L = await import('/src/layout.js');
+    const C = L.CAMPER, I = C.interior, w = app.walk, settle = () => { for (let i = 0; i < 400; i++) tickActuators(0.02); };
+    const T = (window.T = { app, C, I, w, L, settle, get: getInteractable, activate, ids: () => allInteractables().map((e) => e.id) });
+    T.set = (id, re) => { for (let i = 0; i < 4 && getInteractable(id) && !re.test(String(getInteractable(id).state?.())); i++) { activate(id); settle(); } return String(getInteractable(id)?.state?.()); };
+    T.inside = (p) => p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight;
+    T.walk = ({ from, to, joy = { x: 0, y: -1 }, secs = 3.5, dt = 1 / 60 }) => { // returns where it ended and the first time feet were below the floor inside
+      app.setMode('walk', { pos: [from[0], from[1] + w.eye, from[2]], target: [to[0], from[1] + w.eye, to[1]] }); w.feet = from[1]; w.joy = joy; let below = null, low = 9;
+      for (let s = 0; s < secs; s += dt) { app._updateWalk(dt); const p = app.camera.position; if (T.inside(p)) { low = Math.min(low, p.y); if (!below && w.feet < C.floorY - 0.001) below = [p.x, w.feet, p.z].map((v) => +v.toFixed(2)); } }
+      w.joy = null; const p = app.camera.position; return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), feet: +w.feet.toFixed(3), below, low };
+    };
+    let seed = 11; T.rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; settle();
+  });
+
+  await t.test('closed door stops you on the deck', async () => {
+    const r = await run(() => { T.set('door.entry', /^closed/i); return { ...T.walk({ from: [-2.6, 0.9, 0.07], to: [5, 0.07] }), rear: T.I.xRear }; });
+    assert.ok(r.x < r.rear, `walked through the closed door to x=${r.x}`);
+  });
+  await t.test('door and screen open', async () => {
+    const s = await run(() => [T.set('door.entry', /^open/i), T.set('door.screen', /^open/i)]); assert.match(s[0], /open/i); assert.match(s[1], /open/i);
+  });
+  const fuzz = ({ n, deck }) => run(({ n, deck }) => {
+    const d = T.L.OPENINGS.entryDoor.z, out = { n, below: [], stuck: [] };
+    for (let k = 0; k < n; k++) {
+      const dt = [1 / 60, 1 / 30, 0.05][k % 3], fast = k % 4 === 0, z = deck ? d[0] + 0.2 + T.rnd() * (d[1] - d[0] - 0.4) : 0.07 + (T.rnd() - 0.5) * 0.3, aim = (T.rnd() - 0.5) * 0.25;
+      const from = deck ? [-2.65, 0.9, z] : [-4.4, 0, z], r = T.walk({ from, to: [5, z], joy: { x: aim, y: -1, run: fast }, dt }), tag = JSON.stringify({ z: +z.toFixed(2), aim: +aim.toFixed(2), dt: +dt.toFixed(3), fast, end: r });
+      if (r.below) out.below.push(tag); if (r.x < T.I.xRear + 0.2) out.stuck.push(tag);
+    }
+    return out;
+  }, { n, deck });
+  await t.test('300 approaches from the deck: always in, never below the floor', async () => {
+    const r = await fuzz({ n: 300, deck: true }); assert.deepEqual(r.below.slice(0, 3), []); assert.deepEqual(r.stuck.slice(0, 3), []);
+  });
+  await t.test('300 approaches from the ground up the stairs: never below the floor, at least 97% get in', async () => {
+    const r = await fuzz({ n: 300, deck: false }); assert.deepEqual(r.below.slice(0, 3), []); assert.ok(r.stuck.length <= 9, `${r.stuck.length} stuck, e.g. ${r.stuck[0]}`);
+  });
+  await t.test('still works with the small removable step put away', async () => {
+    const id = await run(() => T.ids().find((i) => /third.?step/i.test(i))); if (!id) return;
+    await run((id) => { T.activate(id); T.settle(); }, id); const r = await fuzz({ n: 120, deck: true }); await run((id) => { T.activate(id); T.settle(); }, id);
+    assert.deepEqual(r.below.slice(0, 3), []); assert.deepEqual(r.stuck.slice(0, 3), []);
+  });
+  await t.test('wandering anywhere inside for minutes never drops you below the floor or out through a wall', async () => {
+    const r = await run(() => { const bad = []; T.app.setMode('walk', { pos: [-1.6, T.C.floorY + T.w.eye, 0.1], target: [5, 2.9, 0.1] }); T.w.feet = T.C.floorY; T.set('door.entry', /^closed/i);
+      for (let i = 0; i < 9000; i++) { if (i % 25 === 0) { T.w.yaw = T.rnd() * 6.283; T.w.joy = { x: 0, y: -1, run: T.rnd() < 0.3 }; } T.app._updateWalk([1 / 60, 0.05][i & 1]); const p = T.app.camera.position; if ((T.w.feet < T.C.floorY - 0.001 || p.x < T.I.xRear || Math.abs(p.z) > T.I.zRight || p.x > T.C.noseTipX) && bad.length < 3) bad.push([p.x, T.w.feet, p.z].map((v) => +v.toFixed(2))); }
+      T.w.joy = null; return bad; });
+    assert.deepEqual(r, []);
+  });
+  await t.test('down the aisle and up onto the bed, then back out the door to the ground', async () => {
+    const r = await run(() => { T.set('door.entry', /^open/i); T.set('door.screen', /^open/i); const z = 0.15, bed = T.walk({ from: [-1.9, T.C.floorY, z], to: [5, z], secs: 6 }), out = T.walk({ from: [-1.2, T.C.floorY, 0.1], to: [-9, 0.07], secs: 4 }); return { bed, out, bedY: T.C.bedPlatformY }; });
+    assert.ok(r.bed.feet >= r.bedY - 0.01, `did not reach the bed: ${JSON.stringify(r.bed)}`); assert.equal(r.bed.below, null); assert.ok(r.out.x < -3 && r.out.feet < 0.3, `did not get back outside: ${JSON.stringify(r.out)}`);
+  });
+  assert.deepEqual(rig.errors, []);
+});

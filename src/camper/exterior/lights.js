@@ -3,10 +3,13 @@
 // running lights; oval LED stop/tail/turn lamps reading app.vehicleLights;
 // rear + passenger porch lights.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, xr } from '../../layout.js';
+import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { createLight, getLight } from '../../core/lights.js';
 import { onWall } from './util.js';
+import { rbox } from '../../core/geom.js';
+import { plateauAt } from './contour.js';
+import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
@@ -33,46 +36,48 @@ export function buildLights(app, group) {
     group.add(g); return g;
   };
   for (const [t, z] of [[0.8, -0.27], [0.8, 0], [0.8, 0.27], [0.74, -1.0], [0.74, 1.0]]) {
-    const m = markerLens(); noseAt(t, z).add(m.g); amber.push(m.lens);
+    const m = markerLens(0.1, 0.045); noseAt(t, z).add(m.g); amber.push(m.lens);
   }
-  // --- side front amber markers (lower front corners) ---
-  for (const wall of ['right', 'left']) {
-    const w = onWall(wall, C.frontWallX - 0.06, C.wingBottomY + 0.08, 0);
-    const m = markerLens(0.05, 0.025); w.add(m.g); group.add(w); amber.push(m.lens);
-  }
-  // --- rear: 3 red ID lights on the rear top edge, red corner + side markers ---
-  for (const z of [-0.25, 0, 0.25]) {
-    const w = onWall('rear', z, C.roofY - 0.04, 0.018);
-    w.rotation.x = 0; const m = markerLens(0.07, 0.028); m.lens.material = mat('redLens'); w.add(m.g); group.add(w); red.push(m.lens);
-  }
-  for (const wall of ['right', 'left']) {
-    const w = onWall(wall, C.rearWallX + 0.05, C.roofY - 0.28, 0);
-    const m = markerLens(0.05, 0.025); m.lens.material = mat('redLens'); w.add(m.g); group.add(w); red.push(m.lens);
-    const w2 = onWall(wall, xr(9), C.wingBottomY - 0.06, 0);
-    const m2 = markerLens(0.06, 0.028); m2.lens.material = mat('redLens'); w2.add(m2.g); group.add(w2); red.push(m2.lens);
-  }
+  // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps
+  // outboard of the awning arms, red side markers (photos 5813, 2824) ---
+  const redLamp = (w, h, d = 0.022) => { // moulded rectangular lamp: lens block on a thin base
+    const g = new THREE.Group();
+    const base = rbox(w + 0.01, h + 0.01, 0.006, mat('redLens'), { r: 0.003 }); base.position.z = 0.003; g.add(base);
+    const lens = rbox(w, h, d, mat('redLens'), { r: Math.min(w, h) * 0.3 }); lens.position.z = d / 2 + 0.004; g.add(lens);
+    red.push(base, lens); return g;
+  };
+  { const xa = C.rearWallX + 0.036, y0 = C.roofY - 0.046;      // middle of the plateau's rear ramp
+    const slope = Math.atan2(plateauAt(C.rearWallX + 0.046, 0) - plateauAt(C.rearWallX + 0.026, 0), 0.02);
+    for (const z of [-0.286, -0.05, 0.186]) {
+      const p = new THREE.Group(); p.position.set(xa, y0 + plateauAt(xa, z), z);
+      p.rotation.set(0, -Math.PI / 2, 0); p.rotateX(-(Math.PI / 2 - slope));
+      p.add(redLamp(0.1, 0.044)); group.add(p);
+    } }
+  for (const z of [-1.115, 1.045]) { const w = onWall('rear', z, 3.215, 0); w.add(redLamp(0.05, 0.105)); group.add(w); }
+  for (const wall of ['right', 'left']) { const w = onWall(wall, -2.0, 1.589, 0); w.add(redLamp(0.14, 0.04)); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, lensGlow: 2.4, lensBase: 0xc46a00 });
   const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, lensGlow: 2.4, lensBase: 0x8a0a0a, register: false });
+  markDynamic(markers.lensMat, markersRed.lensMat);
   const baseSet = markers.set.bind(markers);
   markers.set = (v) => { baseSet(v); markersRed.set(v); return markers; };
   markers.set(false);
 
   // --- oval LED stop/tail/turn lamps ---
   const tails = [];
-  for (const z of [-0.77, 0.77]) {
-    const w = onWall('rear', z, C.floorY + 0.045, 0);
-    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.012, 32), mat('plasticBlack'));
-    bezel.rotation.x = Math.PI / 2; bezel.scale.set(0.085, 1, 0.045); bezel.position.z = 0.009; w.add(bezel);
+  for (const z of [-0.835, 0.733]) {
+    const w = onWall('rear', z, 1.297, 0);
+    const bezel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('rubberBlack'));
+    bezel.rotation.x = Math.PI / 2; bezel.scale.set(0.104, 0.03, 0.062); bezel.position.z = 0.001; w.add(bezel); // black grommet
     const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x7a0606, roughness: 0.12, clearcoat: 1, emissive: 0xff1208, emissiveIntensity: 0 });
     const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), lensMat);
-    lens.rotation.x = Math.PI / 2; lens.scale.set(0.075, 0.036, 0.016); lens.position.z = 0.012; w.add(lens);
+    lens.rotation.x = Math.PI / 2; lens.scale.set(0.074, 0.017, 0.043); lens.position.z = 0.0215; w.add(lens);
     for (let i = 0; i < 4; i++) {
-      const led = new THREE.Mesh(new THREE.CircleGeometry(0.0085, 12), new THREE.MeshBasicMaterial({ color: 0x2a0303 }));
-      led.position.set(-0.033 + i * 0.022, 0, 0.0285); w.add(led);
-      tails.push({ side: Math.sign(z), led, lensMat });
+      const led = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 14), new THREE.MeshBasicMaterial({ color: 0x2a0303 }));
+      led.position.set(-0.027 + i * 0.018, 0, 0.0386 - Math.abs(i - 1.5) * 0.0008); w.add(led);
+      tails.push({ side: Math.sign(z), led, lensMat }); markDynamic(led.material);
     }
     group.add(w);
-    tails.push({ side: Math.sign(z), lensMat, lens });
+    tails.push({ side: Math.sign(z), lensMat, lens }); markDynamic(lensMat);
   }
   let lastRunning = null;
   app.onUpdate((dt, t) => {
@@ -92,17 +97,14 @@ export function buildLights(app, group) {
   // --- porch lights ---
   const porch = (id, label, wall, a, y, target) => {
     const w = onWall(wall, a, y, 0);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, 0.04), mat('plasticBlack'));
-    housing.position.z = 0.023; w.add(housing);
-    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.034, 0.012), mat('clearLens'));
-    lens.position.set(0, -0.004, 0.042); w.add(lens);
-    const chrome = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.005, 0.03), mat('chrome'));
-    chrome.position.set(0, 0.026, 0.031); w.add(chrome);
+    const housing = rbox(0.16, 0.096, 0.036, mat('plasticBlack'), { r: 0.012 }); housing.position.z = 0.019; w.add(housing);
+    const chrome = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.064), mat('chrome')); chrome.position.z = 0.0385; w.add(chrome);
+    const lens = rbox(0.132, 0.068, 0.02, mat('clearLens'), { r: 0.008 }); lens.position.z = 0.046; w.add(lens);
+    for (let i = 0; i < 4; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.0016, 0.004), mat('clearLens')); rib.position.set(0, -0.024 + i * 0.016, 0.057); w.add(rib); }
     group.add(w);
     return createLight({ id, label, group: 'Lights', parent: w, position: [0, -0.03, 0.06], kind: 'spot', color: 0xfff0d6, intensity: 8, distance: 10, angle: 1.0, penumbra: 0.7, target, lenses: [lens], clickTargets: [lens, housing], lensGlow: 4 });
   };
-  porch('ext.porch.rear', 'Rear porch light', 'rear', -0.53, C.floorY + 1.72, [0, -2.2, 1.6]);
-  const sp = OPENINGS.speakers[0];
-  porch('ext.porch.side', 'Passenger porch light', 'right', sp.x, sp.y - 0.13, [0, -2.2, 1.4]);
+  porch('ext.porch.rear', 'Rear porch light', 'rear', -0.505, 2.935, [0, -2.2, 1.6]);
+  porch('ext.porch.side', 'Passenger porch light', 'right', -1.41, 2.122, [0, -2.2, 1.4]); // under the rear speaker
   return { markers };
 }

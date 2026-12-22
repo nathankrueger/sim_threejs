@@ -8,6 +8,7 @@ import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { addCut, onWall, keyLatch } from './util.js';
+import { markDynamic } from './merge.js';
 
 /** Louver grille texture-free geometry (horizontal slats) inside w×h. */
 export function louvers(w, h, n, material, { depth = 0.012, slat = 0.6 } = {}) {
@@ -49,9 +50,13 @@ export function buildHatch(app, group, spec, opts) {
   fl.position.z = 0.005; // back face recessed 3 mm into the gelcoat (no coplanar faces)
   fl.name = 'hatchFlange.' + opts.id; fl.castShadow = true; fl.receiveShadow = true;
   root.add(fl);
+  // black gasket: the thin dark line all round every door (photos 2824, 1370)
+  const gasket = new THREE.Mesh(frameGeometry(w + 0.001, h + 0.001, 0.009, 0.012, { r: r + 0.002, rIn: Math.max(0.01, r - 0.006) }), mat('rubberBlack'));
+  gasket.position.z = 0.0095; gasket.name = 'hatchGasket.' + opts.id; root.add(gasket);
   // tub (dark molded liner)
   const tub = new THREE.Group();
   tub.position.z = -0.004;
+  tub.quaternion.copy(root.userData.plumb); // the box behind stays plumb with the cabinetry
   root.add(tub);
   const liner = new THREE.MeshStandardMaterial({ color: 0x232323, roughness: 0.85, side: THREE.DoubleSide });
   const backMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
@@ -98,7 +103,7 @@ export function buildHatch(app, group, spec, opts) {
   const doorGroup = new THREE.Group();
   doorGroup.position.set(-hx, -hy, 0);
   piv.add(doorGroup);
-  const dShape = roundedRectShape(w - 0.006, h - 0.006, r);
+  const dShape = roundedRectShape(w - 0.018, h - 0.018, Math.max(0.01, r - 0.006));
   const dGeo = new THREE.ExtrudeGeometry(dShape, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 8 });
   dGeo.translate(0, 0, -0.008);
   const doorMat = opts.doorMaterial || mat('hatchPlastic');
@@ -110,11 +115,18 @@ export function buildHatch(app, group, spec, opts) {
   const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial({ color: 0xb9bcbf, metalness: 0.6, roughness: 0.55 }));
   inside.rotation.y = Math.PI; inside.position.z = -0.0155; doorGroup.add(inside);
   const clickables = [door];
-  if (opts.louvered) {
-    const L = louvers(opts.louvered.w ?? w * 0.6, opts.louvered.h ?? h * 0.5, opts.louvered.n ?? 8, doorMat);
-    L.position.set(opts.louvered.x ?? 0, opts.louvered.y ?? 0, 0.012);
+  for (const lv of [opts.louvered || []].flat()) {
+    const L = louvers(lv.w ?? w * 0.6, lv.h ?? h * 0.5, lv.n ?? 8, doorMat);
+    L.position.set(lv.x ?? 0, lv.y ?? 0, 0.012);
     doorGroup.add(L);
     clickables.push(...L.children);
+  }
+  { // slim hinge rod along the hinge edge
+    const vert = hinge === 'left' || hinge === 'right', len = (vert ? h : w) * 0.78;
+    const rod = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, len, 4, 10), doorMat);
+    if (!vert) rod.rotation.z = Math.PI / 2;
+    rod.position.set(hx * 0.965, hy * 0.965, 0.0125); rod.castShadow = true; doorGroup.add(rod);
+    clickables.push(rod, inside, gasket); // usable from either side, open or shut
   }
   // keyed latches
   const nl = opts.latches ?? 1;
@@ -137,6 +149,7 @@ export function buildHatch(app, group, spec, opts) {
     },
     onArrive: (v) => { if (v === 0) playSfx('thunk', root, { zone: 'outside', volume: 0.7 }); opts.onArrive?.(v); },
   });
+  markDynamic(piv);
   registerInteractable(clickables, {
     id: 'hatch.' + opts.id, label: opts.label, group: 'Compartments',
     action: () => {

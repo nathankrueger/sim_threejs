@@ -29,7 +29,7 @@ export function roofY(x, z) {
   const fz = ss(D.roofRailHalfW + 0.004, D.roofHalfW - 0.03, Math.abs(z));
   const top = roofTopY(Math.min(D.windshield.tx, Math.max(1.445, x)));
   const tx = D.windshield.tx;
-  const fx = ss(tx + 0.01, tx - 0.12, x) * ss(1.44, 1.53, x);
+  const fx = ss(1.44, 1.53, x);                                    // runs straight into the windshield's top edge
   return D.roofRailY + (top - D.roofRailY) * Math.sqrt(Math.max(0, fz * fx)) - 0.004 * Math.abs(z);
 }
 
@@ -66,7 +66,7 @@ export function buildCab(root, { badgePS }) {
   };
   const shut = { r: 0.0035, f: 0.022 };
   const mkSkin = (opts, name) => {
-    const m = new THREE.Mesh(skinPanel({ creases, du: 0.009, dv: 0.008, ...opts }), paint);
+    const m = new THREE.Mesh(skinPanel({ creases, du: 0.014, dv: 0.0115, ...opts }), paint);
     m.name = name; m.castShadow = m.receiveShadow = true; return m;
   };
 
@@ -222,8 +222,9 @@ export function buildCab(root, { badgePS }) {
 
   // ------------------------------------------------------------------- roof
   const roof = new THREE.Mesh(patch((u, v) => {
-    const x = D.cabBackX + u * (D.windshield.tx + 0.007 - D.cabBackX);   // roof covers the back wall's top
     const z = (v - 0.5) * 2 * (D.roofRailHalfW + 0.004);
+    const xF = D.windshield.tx + 0.007 + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);   // front edge follows the windshield's bow
+    const x = D.cabBackX + u * (xF - D.cabBackX);   // roof covers the back wall's top
     return [x, roofY(x, z), z];
   }, 60, 40, { flip: true }), paint);
   roof.castShadow = roof.receiveShadow = true; root.add(roof);
@@ -273,10 +274,12 @@ export function buildCab(root, { badgePS }) {
     const housing = new THREE.Mesh(roundedBoxGeo(0.12, 0.34, 0.235, 0.03), TM.gloss());
     housing.castShadow = true; head.add(housing);
     const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xe8eef2, metalness: 1, roughness: 0.02 });
-    const glassUp = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), mirrorMat);
-    glassUp.rotation.y = -Math.PI / 2; glassUp.position.set(-0.066, 0.058, 0); head.add(glassUp);
+    head.rotation.y = key === 'fl' ? -0.24 : -0.30;                        // toed in at the driver's eye
+    const glassUp = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), mirrorMat.clone());
+    glassUp.material.name = 'mirror'; glassUp.material.userData.unique = true; glassUp.name = 'towMirrorGlass'; glassUp.userData.noMerge = true;   // core/mirrors.js makes it a real reflector
+    glassUp.rotation.y = -Math.PI / 2; glassUp.position.set(-0.0712, 0.058, 0); head.add(glassUp);
     const glassLo = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.095), mirrorMat);
-    glassLo.rotation.y = -Math.PI / 2; glassLo.position.set(-0.066, -0.1, 0); glassLo.rotation.x = 0.06; head.add(glassLo);
+    glassLo.rotation.y = -Math.PI / 2; glassLo.position.set(-0.0715, -0.1, 0); glassLo.rotation.x = 0.06; head.add(glassLo);
     const turn = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.024, 0.19), null);
     turn.position.set(0.062, 0.125, 0); head.add(turn);
     const marker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.03), null);

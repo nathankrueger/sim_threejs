@@ -11,6 +11,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
+import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
@@ -113,6 +114,7 @@ export function buildHeki(app, group) {
   fly.mesh.position.set(0, -0.036, -sz / 2 + 0.005); inner.add(fly.mesh);
   const railB = rbox(bh + 0.02, 0.014, 0.018, mat('plasticWhite'), { r: 0.004 }); inner.add(railB);
   const railF = rbox(bh + 0.02, 0.014, 0.018, mat('plasticGrey'), { r: 0.004 }); inner.add(railF);
+  markDynamic(hinge, bar, blackout.mesh, fly.mesh, railB, railF, stays.map((q) => q.st));
   const st = { blind: 0, fly: 0 };
   const applyBlinds = () => {
     const W = sz - 0.012;

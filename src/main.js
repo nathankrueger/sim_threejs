@@ -3,7 +3,7 @@
 // down the others. ?only=truck,camperExterior limits which parts load.
 import { App } from './core/app.js';
 import { buildHUD } from './ui/hud.js';
-import { runQA, nanGuard, installRuntimeNanGuard } from './core/qa.js';
+import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installDetailCulling } from './core/detailcull.js';
@@ -31,20 +31,32 @@ for (const [name, load, fn] of PARTS) {
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
-try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
+try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
-if (!params.has('nolz')) try { installLightZones(app, { probes: params.has('probe') && !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
+if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
 
-// Photographic environment (HDRI + PBR ground) loads in the background; the procedural sky shows meanwhile.
-if (!params.has('nophoto')) {
-  import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app)).then(() => { window.__photoReady = true; })
-    .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); window.__photoReady = 'failed'; });
-}
+const loading = document.getElementById('loading'), say = (t) => { loading.textContent = t; };
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
+
+// Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
+const photo = params.has('nophoto') ? Promise.resolve('off') : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app)).then(() => { window.__photoReady = true; })
+  .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); window.__photoReady = 'failed'; });
+// Baked global illumination (scripts/gi/bake.mjs); without it the old ambient light is used.
+window.__giReady = false;
+const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() => { window.__giReady = 'off'; }) : import('./core/gi.js').then((m) => m.installGI(app)).then(() => { window.__giReady = true; })
+  .catch((e) => { console.info('[gi] not used:', e.message); window.__giReady = 'off'; });
 
 if (!params.has('nohud')) buildHUD(app);
 if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
 if (params.has('view')) app.setView(params.get('view'));
+// Load the photo and the baked light first, then compile every shader in parallel behind the loading
+// screen: compiling them one by one on first sight froze the page for many seconds.
+say('Loading the forest…');
+await within(Promise.all([photo, gi]), 20000);
+say('Preparing materials…');
+await new Promise((r) => setTimeout(r, 30));
+try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
 app.start();
 document.getElementById('loading').classList.add('done');
 window.__ready = true;

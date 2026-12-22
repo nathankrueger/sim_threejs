@@ -10,6 +10,7 @@ import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { addCut, onWall, labelPlane } from './util.js';
+import { markDynamic } from './merge.js';
 
 const WALL_T = CAMPER.wallThickness;
 const cream = () => mat('windowFrameCream');
@@ -79,97 +80,106 @@ function buildS4(app, group, id, label, spec) {
   addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [w / 2 + 0.005, h / 2 + 0.005, 0.07], 0.07, 2);
 
   const gel = mat('gelcoat');
-  // --- exterior surround flange (molded) ---
-  const flange = new THREE.Mesh(frameGeometry(w + 0.11, h + 0.11, 0.06, 0.018, { r: 0.1, rIn: 0.07 }), mat('windowFrameCream'));
+  // --- exterior surround: smooth white molded flange, opening nearly square-cornered (photos 2824, 5683) ---
+  const flange = new THREE.Mesh(frameGeometry(w + 0.1, h + 0.1, 0.05, 0.018, { r: 0.055, rIn: 0.02 }), mat('hatchPlastic'));
   flange.position.z = 0.006; flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
   root.add(flange);
   // reveal (hole jamb) so the wall thickness is closed
-  const reveal = new THREE.Mesh(frameGeometry(w + 0.012, h + 0.012, 0.006, WALL_T + 0.01, { r: 0.07, rIn: 0.065 }), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }));
-  reveal.position.z = -WALL_T / 2;
-  root.add(reveal);
+  const depthIn = Math.abs(root.position.z) - CAMPER.interior.zRight; // outer surface → inner wall face here
+  const dark = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.55 });
+  const reveal = new THREE.Mesh(frameGeometry(w + 0.012, h + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), dark);
+  reveal.position.z = -0.0062; root.add(reveal);
 
   // --- sash (top-hung) ---
   const hinge = new THREE.Group();
-  hinge.position.set(0, h / 2 + 0.03, 0.022);
+  hinge.position.set(0, h / 2 - 0.012, 0.004);
   root.add(hinge);
   const sash = new THREE.Group();
   hinge.add(sash);
-  const sashW = w + 0.05, sashH = h + 0.05;
-  const paneShape = roundedRectShape(sashW, sashH, 0.075);
+  const sashW = w - 0.022, sashH = h - 0.024;
+  const paneShape = roundedRectShape(sashW, sashH, 0.045);
   const paneGeo = new THREE.ExtrudeGeometry(paneShape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 10 });
-  paneGeo.translate(0, -sashH / 2 - 0.03, -0.012);
+  paneGeo.translate(0, -sashH / 2, -0.012);
   const pane = new THREE.Mesh(paneGeo, acrylicMat());
   pane.renderOrder = 2;
   sash.add(pane);
-  const border = new THREE.Mesh(frameGeometry(sashW, sashH, 0.05, 0.026, { r: 0.075, rIn: 0.03 }), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.42 }));
-  border.position.set(0, -sashH / 2 - 0.03, -0.001);
+  const border = new THREE.Mesh(frameGeometry(sashW - 0.002, sashH - 0.002, 0.02, 0.022, { r: 0.045, rIn: 0.03 }), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.42 }));
+  border.position.set(0, -sashH / 2, -0.002);
   border.castShadow = true;
   sash.add(border);
   // hinge rail cover (top)
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(sashW + 0.02, 0.022, 0.03), mat('plasticBlack'));
-  rail.position.set(0, h / 2 + 0.035, 0.02);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.006, 0.014, 0.022), mat('plasticBlack'));
+  rail.position.set(0, h / 2 - 0.006, 0.01);
   root.add(rail);
 
   // --- interior cassette frame ---
   const inner = new THREE.Group();
-  inner.position.z = -WALL_T;
+  inner.position.z = -depthIn;
+  inner.quaternion.copy(root.userData.plumb); // the cabin wall is vertical, the shell leans
   root.add(inner);
-  const iw = w + 0.13, ih = h + 0.15;
-  const frame = new THREE.Mesh(frameGeometry(iw, ih, 0.07, 0.05, { r: 0.08, rIn: 0.04 }), cream());
-  frame.position.z = -0.022 + 0.008; frame.name = 'windowInnerFrame.' + id; // straddles the inner skin, no coplanar face frame.castShadow = true; frame.receiveShadow = true;
-  inner.add(frame);
-  // top & bottom cassette housings (rounded bars)
-  const bar = (yy, hh) => {
-    const g = new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, hh, 0.04), cream());
-    g.position.set(0, yy, -0.028); g.castShadow = true; inner.add(g); return g;
-  };
-  bar(h / 2 - 0.012, 0.03);
-  bar(-h / 2 + 0.012, 0.03);
-  const openH = h - 0.05; // travel height between housings
-  const top = h / 2 - 0.03, bottom = -h / 2 + 0.03; // stowed rails sit 3 mm clear of the housings
+  // flat cream trim: ~65 mm wide, 10 mm proud, small chamfer, screw caps every ~150 mm
+  // (photos 6178, 3110, 3112). The blind cassettes hide inside the wall depth.
+  const trimMat = cream();
+  const ow = w + 0.114, oh = h + 0.114, bv = 0.004;
+  const fShape = roundedRectShape(ow - 2 * bv, oh - 2 * bv, 0.026);
+  fShape.holes.push(roundedRectShape(w - 0.016 + 2 * bv, h - 0.016 + 2 * bv, 0.016, { path: true }));
+  const fGeo = new THREE.ExtrudeGeometry(fShape, { depth: 0.009, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 8 });
+  fGeo.translate(0, 0, -0.006);
+  const frame = new THREE.Mesh(fGeo, trimMat);
+  frame.name = 'windowInnerFrame.' + id; frame.castShadow = frame.receiveShadow = true; inner.add(frame);
+  const liner = new THREE.Mesh(frameGeometry(w + 0.004, h + 0.004, 0.008, depthIn - 0.02, { r: 0.022, rIn: 0.02 }), trimMat);
+  liner.position.z = (depthIn - 0.02) / 2 + 0.002; inner.add(liner);
+  const caps = []; // screw caps along the middle of the trim
+  { const cx = (ow + w) / 4 + 0.002, cy = (oh + h) / 4 + 0.002, nx = Math.max(2, Math.round((2 * cx) / 0.15)), ny = Math.max(2, Math.round((2 * cy) / 0.15));
+    for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) caps.push([-cx + (2 * cx * i) / nx, s * cy]);
+    for (let i = 1; i < ny; i++) for (const s of [-1, 1]) caps.push([s * cx, -cy + (2 * cy * i) / ny]); }
+  const capG = new THREE.CylinderGeometry(0.0042, 0.0046, 0.0012, 14); capG.rotateX(-Math.PI / 2); // flat: domes glint as dots
+  for (const [cx, cy] of caps) { const c = new THREE.Mesh(capG, trimMat); c.position.set(cx, cy, -0.0098); inner.add(c); }
+  // slim cassettes at head and sill, inside the opening
+  const bar = (yy, hh, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, hh, 0.02), m); g.position.set(0, yy, 0.01); g.castShadow = true; inner.add(g); return g; };
+  bar(h / 2 - 0.011, 0.016, trimMat);
+  bar(-h / 2 + 0.011, 0.016, mat('trimAluminum'));
+  const openH = h - 0.042; // travel between the cassettes
+  const top = h / 2 - 0.022, bottom = -h / 2 + 0.022;
 
   // flyscreen (pulls down)
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.01, 1), meshMat());
-  scr.position.z = -0.03;
+  scr.position.z = 0.014;
   scr.renderOrder = 3;
   inner.add(scr);
-  const scrRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.004, 0.026, 0.024), cream());
-  scrRail.position.z = -0.03;
+  const scrRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.018, 0.014, 0.01), cream());
+  scrRail.position.z = 0.0145;
   inner.add(scrRail);
-  for (const cx of [-0.025, 0.025]) { const clip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.022, 0.016), mat('plasticGrey')); clip.position.set(cx, -0.004, -0.016); scrRail.add(clip); }
+  { const clip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.012), mat('plasticGrey')); clip.position.set(0, -0.002, -0.013); scrRail.add(clip); }
   scrRail.material = mat('trimAluminum');
 
   // pleated shade (pulls up)
   const pleats = new Pleats(w - 0.012, openH, Math.round(openH / 0.017), pleatMat());
-  pleats.mesh.position.set(0, bottom, -0.044);
+  pleats.mesh.position.set(0, bottom, 0.002);
   inner.add(pleats.mesh);
-  const shRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.004, 0.024, 0.026), cream());
-  shRail.position.z = -0.044;
+  const shRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.018, 0.014, 0.012), mat('trimAluminum'));
+  shRail.position.z = 0.0025;
   inner.add(shRail);
-  const grip2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.008, 0.01), mat('plasticGrey'));
-  grip2.position.set(0, 0.011, -0.015); shRail.add(grip2);
+  const grip2 = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.009), mat('plasticGrey'));
+  grip2.position.set(0, 0.001, -0.0095); shRail.add(grip2);
 
   // latches on the sash's bottom edge, inside (photos 3110–3112): EXIT = 3 red levers, else 2 black
   const latchMat = spec.exit ? new THREE.MeshStandardMaterial({ color: 0xb3241e, roughness: 0.45 }) : mat('plasticBlack');
   const latches = [];
   for (const lx of spec.exit ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.06, w / 2 - 0.06]) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.022, 0.014), mat('plasticBlack'));
-    base.position.set(lx, -sashH - 0.012, -0.024);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.008), mat('plasticBlack'));
+    base.position.set(lx, -sashH + 0.03, -0.016);
     sash.add(base);
     const lever = new THREE.Group();
-    lever.position.set(lx, -sashH - 0.012, -0.034);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.012), latchMat);
+    lever.position.set(lx, -sashH + 0.03, -0.0235);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.013, 0.007), latchMat);
     arm.position.x = 0.022;
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.03, 0.014), latchMat);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.009), latchMat);
     knob.position.set(0.048, -0.0105, 0);
     lever.add(arm, knob);
     sash.add(lever);
     latches.push({ lever, arm, side: lx === 0 ? 1 : Math.sign(lx) });
   }
-  // cassette rail along the bottom of the inner frame (silver) with grey clip handle
-  const cRail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.018, 0.03), mat('trimAluminum'));
-  cRail.position.set(0, -h / 2 - 0.004, -0.05);
-  inner.add(cRail);
   if (spec.exit) {
     const exitLbl = labelPlane(0.12, 0.035, (g, W, H) => {
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -177,19 +187,18 @@ function buildS4(app, group, id, label, spec) {
       g.fillStyle = '#c8161d'; g.font = `bold ${H * 0.7}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXIT', W / 2, H * 0.54);
     });
     exitLbl.rotation.y = Math.PI;
-    exitLbl.position.set(w / 2 - 0.08, -h / 2 - 0.02, -0.073);
+    exitLbl.position.set(0.1, -h / 2 - 0.028, -0.0112);
     inner.add(exitLbl);
   }
 
   // friction stays (both sides)
   const stayMat = mat('chrome');
+  // gas struts: body + chrome rod on each side, one instanced draw per part
   const stays = [];
-  for (const sx of [-1, 1]) {
-    const outer = cylinderBetween([0, 0, 0], [0, 0.1, 0], 0.008, new THREE.MeshStandardMaterial({ color: 0x8d9095, metalness: 0.8, roughness: 0.35 }));
-    const rod = cylinderBetween([0, 0, 0], [0, 0.1, 0], 0.0035, stayMat);
-    root.add(outer, rod);
-    stays.push({ sx, outer, rod });
-  }
+  const strutBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.1, 14), mat('plasticBlack'), 2);
+  const strutRod = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.1, 12), stayMat, 2);
+  for (const im of [strutBody, strutRod]) { im.castShadow = true; im.frustumCulled = false; root.add(im); }
+  for (const sx of [-1, 1]) stays.push({ sx, outer: new THREE.Object3D(), rod: new THREE.Object3D() });
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const placeCyl = (m, p, q) => {
     const d = _b.copy(q).sub(p); const L = d.length();
@@ -210,25 +219,28 @@ function buildS4(app, group, id, label, spec) {
       // stays: fixed point on the frame side, moving point at sash bottom corner
       hinge.updateMatrix();
       for (const s of stays) {
-        const p = _a.set(s.sx * (w / 2 - 0.02), -h * 0.05, -0.02);
-        const q = new THREE.Vector3(s.sx * (w / 2 - 0.02), -sashH - 0.02, -0.02).applyMatrix4(hinge.matrix);
+        const p = _a.set(s.sx * (w / 2 - 0.022), h * 0.36, -0.024); // black end block high on the jamb
+        const q = new THREE.Vector3(s.sx * (w / 2 - 0.022), -sashH + 0.05, -0.018).applyMatrix4(hinge.matrix);
         const dir = q.clone().sub(p);
         const outerEnd = p.clone().addScaledVector(dir.clone().normalize(), Math.min(dir.length() - 0.02, 0.2));
         placeCyl(s.outer, p, outerEnd);
         placeCyl(s.rod, p, q);
       }
+      stays.forEach((s, i) => { s.outer.updateMatrix(); s.rod.updateMatrix(); strutBody.setMatrixAt(i, s.outer.matrix); strutRod.setMatrixAt(i, s.rod.matrix); });
+      strutBody.instanceMatrix.needsUpdate = strutRod.instanceMatrix.needsUpdate = true;
     },
   });
+  markDynamic(hinge, scr, scrRail, pleats.mesh, shRail, latches.map((L) => L.lever), strutBody, strutRod);
   const applyBlinds = () => {
     const sb = top - state.screen * openH; // screen bottom edge
     scr.scale.y = Math.max(0.001, top - sb);
     scr.position.y = (top + sb) / 2;
     scr.visible = state.screen > 0.002;
-    scrRail.position.y = sb - 0.013;
+    scrRail.position.y = sb - 0.0075;
     const ph = state.shade * openH;
     pleats.set(ph);
     pleats.mesh.visible = state.shade > 0.012;
-    shRail.position.y = bottom + ph + 0.012;
+    shRail.position.y = bottom + ph + 0.0075;
   };
   const screenAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { state.screen = t * 0.985; applyBlinds(); } });
   const shadeAct = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { state.shade = t * 0.985; applyBlinds(); } });

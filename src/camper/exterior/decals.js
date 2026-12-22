@@ -1,210 +1,139 @@
-// Vinyl graphics: NORTHERN Lite nose lettering (raised-chrome-edged black),
-// side logos + Limited Edition oval badge, black/charcoal swooshes, goose
-// logos, vertical rear lettering, model/dealer text, warning stickers.
+// Vinyl graphics and raised lettering. Outlines come from decal-paths.js (traced
+// from the owner's photos). Vinyl is real geometry draped over the contoured
+// shell, so edges stay crisp at any distance; the NORTHERN Lite letters are
+// extruded gloss-black mouldings, as on the camper.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, xr, IN } from '../../layout.js';
+import { CAMPER, OPENINGS } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
+import { clipCell, surfacePoint } from './contour.js';
+import * as PATHS from './decal-paths.js';
 
 const C = CAMPER;
-const SERIF = '"Bookman Old Style", "URW Bookman", "Georgia", "DejaVu Serif", serif';
-const SCRIPT = '"Brush Script MT", "URW Chancery L", "Z003", "DejaVu Serif", cursive';
 
-/** Draw the NORTHERN Lite wordmark into ctx box (x,y,w,h). */
-export function drawWordmark(g, x, y, w, h, { fill = '#111', edge = '#c9ccd0', shadow = true } = {}) {
-  g.save();
-  const capH = h * 0.62;
-  g.font = `900 ${capH}px ${SERIF}`;
-  g.textBaseline = 'alphabetic';
-  const word = 'NORTHERN';
-  // letter-spaced caps
-  const spacing = capH * 0.08;
-  let tw = 0; const widths = [...word].map((ch) => { const m = g.measureText(ch).width; tw += m + spacing; return m; });
-  const liteFont = `italic 700 ${h * 0.78}px ${SCRIPT}`;
-  g.font = liteFont; const lw = g.measureText('Lite').width;
-  const total = tw + capH * 0.25 + lw;
-  const s = Math.min(1, w / total);
-  g.translate(x + (w - total * s) / 2, y + h * 0.8);
-  g.scale(s, s);
-  const drawText = (dx, dy) => {
-    g.font = `900 ${capH}px ${SERIF}`;
-    let cx = 0;
-    [...word].forEach((ch, i) => { g.fillText(ch, cx + dx, dy); g.strokeText(ch, cx + dx, dy); cx += widths[i] + spacing; });
-    g.font = liteFont;
-    g.fillText('Lite', cx + capH * 0.25 + dx, dy); g.strokeText('Lite', cx + capH * 0.25 + dx, dy);
-    return cx;
-  };
-  if (shadow) { g.fillStyle = 'rgba(40,40,40,0.55)'; g.strokeStyle = 'rgba(40,40,40,0.55)'; g.lineWidth = capH * 0.05; drawText(capH * 0.035, capH * 0.04); }
-  g.lineJoin = 'round';
-  g.strokeStyle = edge; g.lineWidth = capH * 0.07; g.fillStyle = edge;
-  const cx = drawText(0, 0);
-  g.fillStyle = fill; g.strokeStyle = fill; g.lineWidth = capH * 0.012;
-  drawText(0, 0);
-  // quill/feather flourish rising from the L of "Lite"
-  const fx = cx + capH * 0.38;
-  g.strokeStyle = fill; g.fillStyle = fill; g.lineWidth = capH * 0.06; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(fx, -capH * 0.1); g.quadraticCurveTo(fx + capH * 0.25, -capH * 0.95, fx + capH * 0.62, -capH * 1.25); g.stroke();
-  g.beginPath(); g.moveTo(fx + capH * 0.62, -capH * 1.25); g.quadraticCurveTo(fx + capH * 0.05, -capH * 1.05, fx + capH * 0.14, -capH * 0.45); g.quadraticCurveTo(fx + capH * 0.4, -capH * 0.9, fx + capH * 0.62, -capH * 1.25); g.fill();
-  g.restore();
+// ---------------------------------------------------------------------------
+// Even-odd polygon set → shapes with holes
+// ---------------------------------------------------------------------------
+const toPts = (flat, f = (x, y) => [x, y]) => { const o = []; for (let i = 0; i < flat.length; i += 2) { const [x, y] = f(flat[i], flat[i + 1]); o.push(new THREE.Vector2(x, y)); } return o; };
+function inside(p, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i].y > p.y) !== (poly[j].y > p.y) && p.x < ((poly[j].x - poly[i].x) * (p.y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c;
+  return c;
 }
-
-/** Flying goose silhouette centered in box. */
-export function drawGoose(g, x, y, w, h, color = '#111') {
-  g.save();
-  g.translate(x, y); g.scale(w / 100, h / 100);
-  g.fillStyle = color;
-  g.beginPath();
-  // body + neck + head (pointing right), wings raised
-  g.moveTo(8, 72); g.quadraticCurveTo(30, 62, 52, 66); g.quadraticCurveTo(68, 60, 80, 48); g.quadraticCurveTo(86, 42, 92, 40);
-  g.lineTo(98, 41); g.lineTo(92, 45); g.quadraticCurveTo(84, 50, 76, 62); g.quadraticCurveTo(66, 74, 48, 76);
-  g.quadraticCurveTo(28, 80, 8, 72); g.closePath(); g.fill();
-  g.beginPath(); // near wing
-  g.moveTo(40, 68); g.quadraticCurveTo(36, 30, 22, 4); g.quadraticCurveTo(46, 26, 58, 66); g.closePath(); g.fill();
-  g.beginPath(); // far wing
-  g.moveTo(48, 66); g.quadraticCurveTo(54, 36, 66, 14); g.quadraticCurveTo(64, 40, 62, 64); g.closePath(); g.fill();
-  g.restore();
+/** polys: flat coordinate lists; f maps (x, y) into the target plane. */
+export function shapesFrom(polys, f) {
+  const P = polys.map((q) => toPts(q, f));
+  const depth = P.map((q, i) => P.reduce((n, o, j) => n + (i !== j && inside(q[0], o) ? 1 : 0), 0));
+  const out = [];
+  P.forEach((q, i) => { if (depth[i] % 2 === 0) out.push({ i, pts: THREE.ShapeUtils.isClockWise(q) ? q.slice().reverse() : q, holes: [] }); });
+  P.forEach((q, i) => { if (depth[i] % 2) { const o = out.find((s) => depth[s.i] === depth[i] - 1 && inside(q[0], P[s.i])); o?.holes.push(THREE.ShapeUtils.isClockWise(q) ? q : q.slice().reverse()); } });
+  return out;
 }
+const asShape = (s) => { const sh = new THREE.Shape(s.pts); s.holes.forEach((h) => sh.holes.push(new THREE.Path(h))); return sh; };
 
-/** Tapered blade from (x0,y0) tail to (x1,y1) head with max width wMax; bulge bends it. */
-function blade(g, x0, y0, x1, y1, wMax, bulge = 0, headRound = 0.35) {
-  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
-  const nx = -dy / L, ny = dx / L;
-  const mx = x0 + dx * 0.62 + nx * bulge, my = y0 + dy * 0.62 + ny * bulge;
-  g.beginPath();
-  g.moveTo(x0, y0);
-  g.quadraticCurveTo(mx + nx * wMax * 0.5, my + ny * wMax * 0.5, x1 + nx * wMax * 0.5, y1 + ny * wMax * 0.5);
-  g.quadraticCurveTo(x1 + dx / L * wMax * headRound, y1 + dy / L * wMax * headRound, x1 - nx * wMax * 0.5, y1 - ny * wMax * 0.5);
-  g.quadraticCurveTo(mx - nx * wMax * 0.5, my - ny * wMax * 0.5, x0, y0);
-  g.closePath();
-  g.fill();
-}
+let vinyl = null, gloss = null;
+export const vinylMat = () => (vinyl ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylBlack' }));
+const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.16 }), { name: 'letterGloss' }));
 
-/** Northern Lite style swoosh, head (hook) at the right, tails at the left. */
-export function drawSwoosh(g, W, H, { variant = 'main' } = {}) {
-  const black = '#121212', charcoal = '#34363a';
-  const u = (f) => f * W, v = (f) => f * H;
-  if (variant === 'main') {
-    // thin charcoal pin-lines above
-    g.fillStyle = charcoal;
-    blade(g, u(0.18), v(0.36), u(0.86), v(0.16), v(0.035), -v(0.08));
-    blade(g, u(0.30), v(0.30), u(0.80), v(0.12), v(0.025), -v(0.05));
-    // main black blade with hook
-    g.fillStyle = black;
-    blade(g, u(0.0), v(0.52), u(0.84), v(0.30), v(0.17), -v(0.12));
-    g.beginPath(); // hook curling down at the head
-    g.moveTo(u(0.80), v(0.22)); g.quadraticCurveTo(u(0.98), v(0.20), u(1.0), v(0.46));
-    g.quadraticCurveTo(u(0.93), v(0.36), u(0.78), v(0.42)); g.closePath(); g.fill();
-    // lower blade pointing forward
-    g.fillStyle = charcoal;
-    blade(g, u(0.30), v(0.82), u(0.95), v(0.58), v(0.13), v(0.03));
-    g.fillStyle = black;
-    blade(g, u(0.44), v(0.94), u(0.90), v(0.72), v(0.06), v(0.02));
-  } else { // cabover: slimmer single sweep
-    g.fillStyle = charcoal;
-    blade(g, u(0.05), v(0.45), u(0.92), v(0.28), v(0.06), -v(0.08));
-    g.fillStyle = black;
-    blade(g, u(0.0), v(0.70), u(0.88), v(0.40), v(0.26), -v(0.1));
-    g.beginPath(); g.moveTo(u(0.84), v(0.30)); g.quadraticCurveTo(u(1.0), v(0.3), u(0.99), v(0.62)); g.quadraticCurveTo(u(0.93), v(0.48), u(0.80), v(0.55)); g.closePath(); g.fill();
+/** Drape polygons (wall coordinates a, y) over a contoured wall. */
+function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f } = {}) {
+  const pos = [], nor = [], flip = wall === 'left';
+  const A = new THREE.Vector3();
+  for (const s of shapesFrom(polys, f)) {
+    const all = s.pts.concat(...s.holes);
+    for (const tri of THREE.ShapeUtils.triangulateShape(s.pts, s.holes)) {
+      const t = tri.map((i) => [all[i].x, all[i].y]);
+      const x0 = Math.min(...t.map((p) => p[0])), x1 = Math.max(...t.map((p) => p[0])), y0 = Math.min(...t.map((p) => p[1])), y1 = Math.max(...t.map((p) => p[1]));
+      for (let i = Math.floor(x0 / cell); i * cell < x1; i++) for (let j = Math.floor(y0 / cell); j * cell < y1; j++) {
+        const q = clipCell(t, i * cell, (i + 1) * cell, j * cell, (j + 1) * cell);
+        for (let k = 1; k < q.length - 1; k++) if (Math.abs((q[k][0] - q[0][0]) * (q[k + 1][1] - q[0][1]) - (q[k + 1][0] - q[0][0]) * (q[k][1] - q[0][1])) > 1e-9) for (const v of flip ? [q[0], q[k + 1], q[k]] : [q[0], q[k], q[k + 1]]) {
+          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z);
+        }
+      }
+    }
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.userData.noCast = true;
+  return m;
+}
+/** Flat vinyl in a local plane (door slab, window glass). */
+export function flatDecal(polys, material, f) {
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shapesFrom(polys, f).map(asShape)), material);
+  m.receiveShadow = true; m.userData.noCast = true; return m;
+}
+/** Raised moulded letters. */
+function raised(polys, depth, f, bevel = 0.0012) {
+  const g = new THREE.ExtrudeGeometry(shapesFrom(polys, f).map(asShape), { depth: depth - bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.7, bevelSegments: 2, curveSegments: 1 });
+  const m = new THREE.Mesh(g, glossMat()); m.castShadow = m.receiveShadow = true;
+  return m;
+}
+const map = (polys, f) => polys.map((q) => { const o = []; for (let i = 0; i < q.length; i += 2) o.push(...f(q[i], q[i + 1])); return o; });
+
+const WORD = 'NORTHERN', ADV = [0, 0.101, 0.176, 0.271, 0.341, 0.433, 0.517, 0.609], LITE = 0.722;
+/** Horizontal italic wordmark, 0.932 m long, baseline 0, centred on x. */
+const sideWord = () => [...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [ADV[i] + x * 0.0905 - 0.466, y * 0.0905])).concat(map(PATHS.lite, (x, y) => [LITE + x * 0.0905 - 0.466, y * 0.0905]));
+/** Upright extended caps for the nose. */
+function noseWord(h) {
+  const out = []; let u = 0;
+  for (const ch of WORD) {
+    const L = map(PATHS.caps[ch], (x, y) => [(x - 0.2 * y) * 1.3 * h, y * h]);
+    const xs = L[0].filter((_, i) => i % 2 === 0), a = Math.min(...xs), b = Math.max(...xs);
+    out.push(...map(L, (x, y) => [x - a + u, y])); u += b - a + h * 0.1;
+  }
+  u += h * 0.28;
+  const li = map(PATHS.lite, (x, y) => [x * h * 1.2 + u, y * h * 1.1 - h * 0.12]);
+  out.push(...li);
+  const W = Math.max(...li[1].filter((_, i) => i % 2 === 0), ...li[0].filter((_, i) => i % 2 === 0));
+  return map(out, (x, y) => [x - W / 2, y - h / 2]);
 }
 
-function flipX(draw) {
-  return (g, W, H) => { g.save(); g.translate(W, 0); g.scale(-1, 1); draw(g, W, H); g.restore(); };
-}
-
-/** Place a decal plane on a wall (local frame). */
+/** Place a printed label plane on a wall (small stickers). */
 function wallDecal(group, wall, a, y, w, h, draw, opts) {
-  const host = onWall(wall, a, y, 0.0025);
-  const d = labelPlane(w, h, draw, opts);
-  host.add(d);
-  group.add(host);
-  return d;
+  const host = onWall(wall, a, y, 0.002), d = labelPlane(w, h, draw, opts);
+  host.add(d); group.add(host); return d;
 }
 
 export function buildDecals(app, group) {
-  const out = {};
-  // ----- nose wordmark (on the sloped nose face) -----
+  // ----- nose wordmark: 12 mm thick letters on the sloped face (photos 8450, 2772) -----
   const N = C.noseProfile;
   const p7 = new THREE.Vector3(N.tip.x, N.tip.y, 0), p8 = new THREE.Vector3(N.upperFront.x, N.upperFront.y, 0);
-  const Y = p8.clone().sub(p7).normalize();
-  const Z = new THREE.Vector3(Y.y, -Y.x, 0);
-  const X = new THREE.Vector3(0, 0, -1);
+  const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
   const nose = new THREE.Group();
-  nose.matrixAutoUpdate = false;
-  const center = p7.clone().lerp(p8, 0.48).addScaledVector(Z, 0.003);
-  nose.matrix.makeBasis(X, Y, Z).setPosition(center);
-  const word = labelPlane(1.95, 0.42, (g, W, H) => drawWordmark(g, 0, 0, W, H), { pxPerM: 900 });
-  nose.add(word);
-  group.add(nose);
-  out.noseFrame = { X, Y, Z, p7, p8 };
+  nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  nose.position.copy(p7).lerp(p8, 0.47).addScaledVector(Z, -0.001);
+  nose.add(raised(noseWord(0.155), 0.013, undefined, 0.0025)); group.add(nose);
 
-  // ----- side logos + Limited Edition badge -----
-  const logoY = OPENINGS.windows.dinetteExit.y[0] + 0.30;
+  // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {
-    const lx = xr(28);
-    wallDecal(group, wall, lx, logoY, 0.78, 0.15, (g, W, H) => drawWordmark(g, 0, 0, W, H, { edge: '#9a9da2', shadow: false }), { pxPerM: 1100 });
-    // LE oval badge: chrome ring + script
-    const host = onWall(wall, lx + (wall === 'right' ? 0.02 : -0.02), logoY - 0.13, 0.006);
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 40), new THREE.MeshStandardMaterial({ color: 0xd9dcdf, metalness: 0.8, roughness: 0.3 }));
-    badge.rotation.x = Math.PI / 2; badge.scale.set(0.11, 1, 0.035);
-    host.add(badge);
-    const face = labelPlane(0.2, 0.062, (g, W, H) => {
-      g.fillStyle = '#2c2f33'; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 4, H / 2 - 4, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#e4e6e8'; g.font = `italic 700 ${H * 0.42}px ${SCRIPT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('Limited', W / 2, H * 0.34); g.fillText('Edition', W / 2, H * 0.72);
-    }, { pxPerM: 2400 });
-    face.position.z = 0.0035;
-    host.add(face);
-    group.add(host);
+    const w = onWall(wall, -1.375, 2.75, -0.001); w.add(raised(sideWord(), 0.0055)); group.add(w);
+    const b = onWall(wall, -1.375, 2.63, 0.0005);
+    const oval = (rx, ry, z, m, d) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, d, 56), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; b.add(e); };
+    oval(0.103, 0.0365, 0.0015, new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.35, metalness: 0.4 }), 0.003);
+    oval(0.0975, 0.032, 0.0036, new THREE.MeshStandardMaterial({ color: 0x8f9296, roughness: 0.38, metalness: 0.75 }), 0.004);
+    const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
+    group.add(b);
+    group.add(drape(wall, PATHS.swoosh, vinylMat()), drape(wall, PATHS.cabSwoosh, vinylMat()), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5 }));
   }
 
-  // ----- swooshes (mirror-symmetric: hooks toward the front on both sides) -----
-  const swY = C.seam.rearY + 0.08;
-  for (const wall of ['right', 'left']) {
-    const right = wall === 'right';
-    const x0 = xr(14), x1 = xr(118);
-    const draw = (g, W, H) => drawSwoosh(g, W, H, { variant: 'main' });
-    wallDecal(group, wall, (x0 + x1) / 2, swY, x1 - x0, 0.42, right ? draw : flipX(draw), { pxPerM: 700 });
-    // cabover swoosh + goose (below the front seam)
-    const c0 = xr(128), c1 = C.noseTipX - 0.42;
-    const yc = (C.caboverUndersideY + C.seam.frontY) / 2 + 0.03;
-    const drawC = (g, W, H) => drawSwoosh(g, W, H, { variant: 'cab' });
-    wallDecal(group, wall, (c0 + c1) / 2, yc, c1 - c0, 0.2, right ? drawC : flipX(drawC), { pxPerM: 700 });
-    const gx = C.noseTipX - 0.26;
-    const drawG = (g, W, H) => drawGoose(g, 0, 0, W, H);
-    wallDecal(group, wall, gx, yc + 0.03, 0.16, 0.16, right ? drawG : flipX(drawG), { pxPerM: 1200 });
-  }
-
-  // ----- rear wall: swoosh across, vertical lettering, model text -----
-  const D = OPENINGS.entryDoor;
-  const rearSw = (g, W, H) => drawSwoosh(g, W, H, { variant: 'cab' });
-  const rearSwoosh = { y: C.floorY + 0.98 };
-  // left of door piece
-  wallDecal(group, 'rear', (-0.62 + D.frameZ[0]) / 2, rearSwoosh.y, D.frameZ[0] + 0.62, 0.16, (g, W, H) => { g.fillStyle = '#121212'; blade(g, 0, H * 0.62, W, H * 0.5, H * 0.18, -H * 0.05, 0); }, { pxPerM: 700 });
-  // right of door piece (main)
-  wallDecal(group, 'rear', (D.frameZ[1] + 1.15) / 2, rearSwoosh.y - 0.02, 1.15 - D.frameZ[1], 0.24, rearSw, { pxPerM: 700 });
-  out.rearSwooshY = rearSwoosh.y;
-  // vertical NORTHERN + Lite
-  wallDecal(group, 'rear', 0.74, C.floorY + 1.42, 0.16, 1.02, (g, W, H) => {
-    g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const letters = 'NORTHERN'; const step = H * 0.098;
-    g.font = `900 ${step * 0.98}px ${SERIF}`;
-    [...letters].forEach((ch, i) => g.fillText(ch, W / 2, step * (i + 0.6)));
-    g.font = `italic 700 ${step * 1.15}px ${SCRIPT}`;
-    g.fillText('Lite', W / 2, step * 8.85);
-    g.strokeStyle = '#111'; g.lineWidth = step * 0.08; g.beginPath(); g.moveTo(W * 0.62, step * 8.4); g.quadraticCurveTo(W * 0.85, step * 7.6, W * 0.95, step * 7.2); g.stroke();
-  }, { pxPerM: 900 });
-  // model / dealer text below the right tail light
-  wallDecal(group, 'rear', 0.78, C.yB + 0.15, 0.42, 0.26, (g, W, H) => {
-    g.fillStyle = '#111'; g.textAlign = 'center';
-    g.font = `700 ${H * 0.15}px ${SERIF}`; g.fillText('10-2EXCD LE', W / 2, H * 0.17);
-    g.font = `700 ${H * 0.15}px ${SERIF}`; g.fillText('WETBATH', W / 2, H * 0.35);
-    g.font = `${H * 0.09}px ${SERIF}`; g.fillText('KELOWNA BC', W / 2, H * 0.48);
-    // RV Center Montana sticker
-    g.strokeStyle = '#111'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(W * 0.34, H * 0.56); g.lineTo(W * 0.66, H * 0.56); g.lineTo(W * 0.68, H * 0.62); g.lineTo(W * 0.64, H * 0.80); g.lineTo(W * 0.36, H * 0.80); g.lineTo(W * 0.34, H * 0.70); g.closePath(); g.stroke();
-    g.font = `700 ${H * 0.07}px Arial`; g.fillText('RV CENTER', W / 2, H * 0.66); g.fillText('MONTANA', W / 2, H * 0.75);
-    g.font = `${H * 0.05}px Arial`; g.fillText('rvcentermontana.com', W / 2, H * 0.87); g.fillText('BELGRADE, MT', W / 2, H * 0.94);
-  }, { pxPerM: 1400 });
+  // ----- rear wall: swoosh either side of the door, vertical letters, model text -----
+  group.add(drape('rear', PATHS.rearSwoosh, vinylMat(), { cell: 0.05 }), drape('rear', PATHS.rearSwooshLeft, vinylMat(), { cell: 0.5 }));
+  const vw = onWall('rear', 0.76, 0, -0.001);
+  const capAt = [[0.707, 3.108], [0.71, 3.006], [0.712, 2.907], [0.722, 2.811], [0.709, 2.712], [0.715, 2.617], [0.713, 2.517], [0.71, 2.423]];
+  vw.add(raised([...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [capAt[i][0] + x * 0.095 - 0.76, capAt[i][1] + y * 0.095])).concat(map(PATHS.lite, (x, y) => [0.656 + x * 0.095 - 0.76, 2.28 + y * 0.095])), 0.0055));
+  group.add(vw);
+  group.add(drape('rear', PATHS.modelText, vinylMat(), { cell: 0.5 }));
+  wallDecal(group, 'rear', 0.762, 0.992, 0.2, 0.045, (g, W, H) => {
+    g.fillStyle = '#161616'; g.textAlign = 'center'; g.font = `600 ${H * 0.3}px Arial, Helvetica, sans-serif`; g.fillText('rvcentermontana.com', W / 2, H * 0.34);
+    g.font = `600 ${H * 0.42}px Arial, Helvetica, sans-serif`; g.fillText('BELGRADE, MT', W / 2, H * 0.88);
+  }, { pxPerM: 2600 });
+  // certification labels between ladder and door (photo 5813)
+  const oval2 = onWall('rear', -0.42, 1.955, 0.001);
+  { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.002, 40), new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.7, roughness: 0.4 })); m.rotation.x = Math.PI / 2; m.scale.set(0.064, 1, 0.027); m.position.z = 0.001; oval2.add(m);
+    const t = labelPlane(0.12, 0.05, (g, W, H) => { g.fillStyle = '#1b1c1e'; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.45, H * 0.4, 0, 0, 7); g.fill(); g.fillStyle = '#d9dbdd'; g.textAlign = 'center'; g.font = `700 ${H * 0.24}px Arial`; g.fillText('NORTHERN LITE', W / 2, H * 0.58); }, { pxPerM: 2400 }); t.position.z = 0.0024; oval2.add(t); }
+  group.add(oval2);
+  const dark = (a, y, w, h, lines) => wallDecal(group, 'rear', a, y, w, h, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9cbcd'; g.textAlign = 'center'; lines.forEach((t, i) => { g.font = `600 ${(H * 0.62) / lines.length}px Arial`; g.fillText(t, W / 2, H * (i + 0.78) / lines.length, W * 0.9); }); }, { pxPerM: 2200 });
+  dark(-0.42, 1.905, 0.075, 0.026, ['KELOWNA BC']);
+  dark(-0.605, 1.915, 0.095, 0.066, ['RVIA', 'NFPA 1192', 'ANSI A119.2', 'CSA Z240']);
 
   // ----- warning / info stickers -----
   const sticker = (wall, a, y, w, h, head, body, headColor = '#c8161d') =>
@@ -222,6 +151,6 @@ export function buildDecals(app, group) {
   sticker('left', WH.x[0] - 0.05, WH.y[0] + 0.12, 0.05, 0.08, 'WARNING', ['WATER HEATER', 'HOT SURFACES', 'TURN OFF', 'BEFORE', 'SERVICING'], '#e3a500');
   sticker('left', OPENINGS.utilities.freshFill.x, OPENINGS.utilities.freshFill.y + 0.075, 0.07, 0.03, 'POTABLE WATER', ['ONLY'], '#1d5fae');
   sticker('left', OPENINGS.utilities.cityWater.x, OPENINGS.utilities.cityWater.y + 0.07, 0.07, 0.03, 'CITY WATER', ['FILL'], '#1d5fae');
-  sticker('rear', -0.55, C.floorY + 0.55, 0.07, 0.05, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
-  return out;
+  sticker('rear', -0.81, 1.9, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
+  return {};
 }

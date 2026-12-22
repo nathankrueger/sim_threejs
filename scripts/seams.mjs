@@ -17,7 +17,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 700 }, ignoreHTTPSErrors: true });
 const logs = [];
 page.on('pageerror', (e) => logs.push(e.message));

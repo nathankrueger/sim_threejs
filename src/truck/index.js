@@ -12,13 +12,11 @@ import { buildInterior } from './interior.js';
 import { buildLighting } from './lighting.js';
 import { buildControls } from './controls.js';
 import { D } from './dims.js';
-import { mergeStatic } from './merge.js';
-import { setBrightEnv } from './mats.js';
+import { mergeStatic, acceleratePicking } from './merge.js';
 import { VIEWS } from '../layout.js';
 
 export function buildTruck(app) {
   app.renderer.localClippingEnabled = true; // power-window glass is clipped at the beltline
-  setBrightEnv(app.renderer);               // neutral sky/snow reflections for chrome + polished wheels
   // Seat views: pitch ~14° down so the cluster shows through the wheel and the hood is in view.
   // (Runtime override of layout VIEWS — the coordinator owns layout.js.)
   const e = D.eye;
@@ -56,9 +54,11 @@ export function buildTruck(app) {
   for (const m of Object.values(cab.mirrors)) dynamic.push(m.fold, m.tele);
   for (const b of Object.values(chassis.boards)) dynamic.push(b.board, ...b.links.map((l) => l.link));
   dynamic.push(...(cab.rearPanes || []));
-  const mergeStats = mergeStatic(g, dynamic);
+  // ?nomerge keeps every part separate (seam/z-fight diagnostics raycast far faster on small meshes)
+  const mergeStats = new URLSearchParams(location.search).has('nomerge') ? { before: 0, after: 0, absorbed: 0, mergedMeshes: 0 } : mergeStatic(g, dynamic);
   console.info(`[truck] meshes ${mergeStats.before} → ${mergeStats.after} (merged ${mergeStats.absorbed} into ${mergeStats.mergedMeshes})`);
   g.userData.mergeStats = mergeStats;
+  acceleratePicking(g);                                         // hover picks: ~19 ms → well under 1 ms
 
   // Name every part group and any unnamed mesh (diagnostics: z-fight / seam reports)
   let n = 0;

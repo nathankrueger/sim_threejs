@@ -12,6 +12,7 @@ import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
 import { addCut, labelPlane } from './util.js';
 import { roofYAt } from './shell.js';
+import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
@@ -34,7 +35,7 @@ function blades(n = 10, r = 0.15, color = 0xdedfe0) {
 function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe0, manualLid = false }) {
   const s = spec.size; // opening 14"
   const x = spec.x, z = spec.z;
-  const yRoof = roofYAt(x);
+  const yRoof = roofYAt(x, z); // main fan on the plateau, bath fan on the driver-side shelf
   addCut('fan.' + id, [x, (yRoof + C.ceilingY) / 2, z], [s / 2, (yRoof - C.ceilingY) / 2 + 0.08, s / 2], 0.02, 1);
   const root = new THREE.Group(); root.name = 'fan.' + id;
   group.add(root);
@@ -92,6 +93,7 @@ function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe
   keys.rotation.x = Math.PI / 2; keys.position.set(x - gw / 2 + 0.05, C.ceilingY - 0.0365, z + gw / 2 - 0.05); root.add(keys);
   // state
   let on = false, speed = 2, reverse = false;
+  markDynamic(hinge, arm, fan);
   const rpm = new Smoother(0, 1.4);
   const lidAct = new Actuator({
     duration: smoked ? 4.5 : 2.5, ease: ease.inOut,
@@ -122,7 +124,7 @@ function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe
   // manual-lid crank knob on the garnish (bath fan) — only the MaxxFan lid is motorized
   let crank = null;
   if (manualLid) {
-    crank = new THREE.Group(); crank.position.set(x + gw / 2 - 0.05, C.ceilingY - 0.035, z - gw / 2 + 0.05); root.add(crank);
+    crank = markDynamic(new THREE.Group()); crank.position.set(x + gw / 2 - 0.05, C.ceilingY - 0.035, z - gw / 2 + 0.05); root.add(crank);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.02, 16), mat('plasticBlack')); crank.add(hub);
     const carm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), mat('plasticBlack')); carm.position.set(0.022, -0.012, 0); crank.add(carm);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.022, 10), mat('plasticBlack')); knob.position.set(0.042, -0.026, 0); crank.add(knob);

@@ -11,7 +11,7 @@ Every item cites the photo it's visible in. Items marked **?** are not certain f
 | 4 | Pantry column | drawers | 3 drawers | 3108, 3092, 3068 |
 | 5 | Below the fridge | drawer | 1 drawer | 6518 |
 | 6 | Below the oven | drawer | 1 drawer | 5576 |
-| 7 | Sink base | drawer over a pair of doors | 1 drawer + 2 doors | 6178, 5576, 2338 |
+| 7 | Sink base | tilt-out sponge tray (hinged at the bottom, user 2026-12-22) over a pair of doors | 1 tilt-out + 2 doors | 6178, 5576, 2338 |
 | 8 | Forward base column (bed end) | drawer only (**no door below** — user: "this is fake") | 1 drawer | 6178, 3107 |
 | 9 | Kitchen uppers | lift-up doors: microwave cabinet, middle storage, small one over the Furrion hood | 3 doors | 3091, 6178 |
 
@@ -52,11 +52,11 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
   - 2 dinette uppers
   - 1 TV cabinet
   - 1 cabover closet
-- **Drawers: 9.**
+- **Drawers: 8, plus 1 tilt-out tray.**
   - 3 pantry
   - 1 under the fridge
   - 1 under the oven
-  - 1 sink base
+  - sink base: NOT a drawer; a tiny tilt-out sponge tray, hinged at its bottom edge
   - 1 rear bench
   - 1 bed step
 - **Lift lids: 5.**

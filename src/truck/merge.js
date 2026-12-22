@@ -43,7 +43,8 @@ export function mergeStatic(root, dynamicRoots) {
     if (!o.isMesh) return;
     before++;
     const m = o.material;
-    if (!m || Array.isArray(m) || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !m.visible || dyn.has(o)) return;
+    if (!m || Array.isArray(m) || (o.isInstancedMesh && o.count > 40) ||   // small instanced sets (lug nuts, grille dashes) are baked too
+      o.isSkinnedMesh || !o.visible || !m.visible || dyn.has(o)) return;
     if (o.userData.noMerge || o.renderOrder || (m.clippingPlanes && m.clippingPlanes.length)) return;
     if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
@@ -52,9 +53,9 @@ export function mergeStatic(root, dynamicRoots) {
     const g = o.geometry;
     if (!g || !g.attributes.position || g.morphAttributes?.position) return;
     const ie = o.userData.interactable || null;                     // meshes of one control merge together and keep it pickable
-    const key = `${dom.uuid}|${m.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${ie ? ie.id : ''}`;
+    const key = `${dom.uuid}|${m.uuid}|${ie ? ie.id : ''}`;
     if (!buckets.has(key)) buckets.set(key, { dom, mat: m, cast: o.castShadow, recv: o.receiveShadow, ie, list: [] });
-    buckets.get(key).list.push(o);
+    const bk = buckets.get(key); bk.cast ||= o.castShadow; bk.recv ||= o.receiveShadow; bk.list.push(o);
   });
   const inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
   let made = 0, removed = 0;
@@ -63,7 +64,12 @@ export function mergeStatic(root, dynamicRoots) {
     const uv = needsUV(b.mat);
     inv.copy(b.dom.matrixWorld).invert();
     const geos = [];
+    const parts = [];
     for (const o of b.list) {
+      if (!o.isInstancedMesh) { parts.push([o, null]); continue; }
+      for (let i = 0; i < o.count; i++) { const im = new THREE.Matrix4(); o.getMatrixAt(i, im); parts.push([o, im]); }
+    }
+    for (const [o, im] of parts) {
       let g = o.geometry.clone();
       for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
       if (!uv) g.deleteAttribute('uv');
@@ -71,7 +77,7 @@ export function mergeStatic(root, dynamicRoots) {
       if (!g.attributes.normal) g.computeVertexNormals();
       if (!g.index) { const n = g.attributes.position.count, idx = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1)); }
       g.clearGroups();
-      rel.multiplyMatrices(inv, o.matrixWorld);
+      rel.multiplyMatrices(inv, o.matrixWorld); if (im) rel.multiply(im);
       g.applyMatrix4(rel);
       if (rel.determinant() < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
       geos.push(g);
@@ -84,9 +90,55 @@ export function mergeStatic(root, dynamicRoots) {
     mm.castShadow = b.cast; mm.receiveShadow = b.recv;
     if (b.ie) { mm.userData.interactable = b.ie; b.ie.targets?.push?.(mm); }
     b.dom.add(mm);
-    for (const o of b.list) { o.material = HIDDEN; o.geometry = EMPTY; o.castShadow = false; o.userData.mergedInto = mm; }
+    for (const o of b.list) { if (o.isInstancedMesh) { o.count = 0; o.visible = false; } o.material = HIDDEN; o.geometry = EMPTY; o.castShadow = false; o.userData.mergedInto = mm; }
     made++; removed += b.list.length;
   }
   let after = 0; root.traverse((o) => { if (o.isMesh && o.visible && o.material !== HIDDEN) { let v = true; for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) v = false; if (v) after++; } });
   return { before, after, mergedMeshes: made, absorbed: removed, dedupedMaterials: deduped };
+}
+
+// ---------------------------------------------------------------------------------------
+// Picking: three.js tests every triangle of a mesh whose bounding sphere the ray touches, so a
+// merged body cost ~19 ms per hover pick. Large meshes get chunk boxes (~200 triangles each,
+// contiguous in the index, hence compact) and only test the triangles of chunks the ray crosses.
+const CHUNK = 192;
+const _inv = new THREE.Matrix4(), _ray = new THREE.Ray(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _w = new THREE.Vector3();
+
+function chunksOf(g) {
+  if (g.userData.chunks) return g.userData.chunks;
+  const pos = g.attributes.position, idx = g.index, n = (idx ? idx.count : pos.count) / 3, out = [];
+  for (let s = 0; s < n; s += CHUNK) {
+    const e = Math.min(n, s + CHUNK), box = new THREE.Box3();
+    for (let t = s * 3; t < e * 3; t++) box.expandByPoint(_a.fromBufferAttribute(pos, idx ? idx.getX(t) : t));
+    box.expandByScalar(1e-4); out.push([s, e, box]);
+  }
+  return (g.userData.chunks = out);
+}
+
+function chunkedRaycast(raycaster, hits) {
+  const g = this.geometry, m = this.material; if (!m || !g.attributes.position) return;
+  _ray.copy(raycaster.ray).applyMatrix4(_inv.copy(this.matrixWorld).invert());
+  const pos = g.attributes.position, idx = g.index, side = m.side;
+  for (const [s, e, box] of chunksOf(g)) {
+    if (!_ray.intersectsBox(box)) continue;
+    for (let t = s; t < e; t++) {
+      const i = idx ? idx.getX(t * 3) : t * 3, j = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, k = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      _a.fromBufferAttribute(pos, i); _b.fromBufferAttribute(pos, j); _c.fromBufferAttribute(pos, k);
+      const h = side === THREE.BackSide ? _ray.intersectTriangle(_c, _b, _a, true, _p) : _ray.intersectTriangle(_a, _b, _c, side === THREE.FrontSide, _p);
+      if (!h) continue;
+      _w.copy(_p).applyMatrix4(this.matrixWorld); const distance = raycaster.ray.origin.distanceTo(_w);
+      if (distance < raycaster.near || distance > raycaster.far) continue;
+      const normal = new THREE.Vector3(); THREE.Triangle.getNormal(_a, _b, _c, normal);
+      hits.push({ distance, point: _w.clone(), object: this, faceIndex: t, face: { a: i, b: j, c: k, normal, materialIndex: 0 } });
+    }
+  }
+}
+
+/** Give every heavy mesh under root the chunked raycast. Safe for any static-geometry mesh. */
+export function acceleratePicking(root, minTris = 400) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.raycast !== THREE.Mesh.prototype.raycast) return;
+    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3;
+    if (n >= minTris && !g.morphAttributes?.position) o.raycast = chunkedRaycast;
+  });
 }

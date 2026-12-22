@@ -6,33 +6,23 @@ import { decalTexture } from '../core/textures.js';
 const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
 
-// Neutral bright outdoor environment (sky / snow horizon / grey ground) used only by the
-// truck's chrome and reflectors, so brightwork reads clean silver like photos 9575/6810
-// instead of picking up the warm forest HDRI. Set once from buildTruck (needs the renderer).
-let brightEnv = null;
-export function setBrightEnv(renderer) {
-  if (brightEnv || !renderer) return brightEnv;
-  const scene = new THREE.Scene();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y; float az = atan(vP.z, vP.x);
-      vec3 zen = vec3(0.26,0.33,0.45), sky = vec3(0.58,0.64,0.73), snow = vec3(0.92,0.93,0.95), tree = vec3(0.045,0.05,0.05), gnd = vec3(0.10,0.10,0.11);
-      vec3 c = y > 0.0 ? mix(sky, zen, pow(y, 0.55)) : mix(gnd * 1.6, gnd, smoothstep(0.0, 0.3, -y));
-      // dark treeline / buildings across the horizon (what vertical chrome faces mostly see), broken up around the compass
-      float tl = 0.07 + 0.12 * (0.5 + 0.5 * sin(az * 7.0) * sin(az * 3.0 + 1.3));
-      c = mix(c, tree, step(-0.035, y) * (1.0 - smoothstep(tl - 0.02, tl, y)));
-      c += snow * smoothstep(0.012, 0.0, abs(y + 0.05)) * 0.9;          // narrow bright snow / concrete line below it
-      gl_FragColor = vec4(c, 1.0); }`,
-  }));
-  scene.add(sky);
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 5.6) }));
-  sun.position.set(5, 6, 4); scene.add(sun);
-  const pm = new THREE.PMREMGenerator(renderer);
-  brightEnv = pm.fromScene(scene, 0.02).texture;
-  pm.dispose();
-  for (const k of ['chrome', 'chromeDS', 'reflector', 'alu']) { const m = cache.get(k); if (m) { m.envMap = brightEnv; m.needsUpdate = true; } }
-  return brightEnv;
+/**
+ * Mirror brightwork: reflects the real scene environment (so it has sharp trees, sky gaps and
+ * dark ground, and follows the time of day) but as neutral silver, not tinted by the forest.
+ * The sun's punctual specular is capped below the bloom threshold: no white flares off a lip.
+ */
+function silver(m, contrast = 1.25, gain = 1.35) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+#if defined( RE_IndirectSpecular )
+{ float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
+  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, ${(contrast - 1).toFixed(3)}) * ${gain.toFixed(3)}; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
+#endif
+#include <lights_fragment_end>
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`);
+  };
+  m.customProgramCacheKey = () => `truckSilver|${contrast}|${gain}`;
+  return m;
 }
 
 /** Fine metallic flake in the base coat (world-space hash, fades with distance); clearcoat stays mirror-smooth. */
@@ -46,7 +36,12 @@ vec3 flakeHash(vec3 c){ return fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 fp = vFlakeP * 1400.0; vec3 fh = flakeHash(floor(fp));
   float fw = length(fwidth(fp)); float fa = 0.35 * clamp(1.6 - fw, 0.0, 1.0);
-  normal = normalize(normal + fh * fa); }`);
+  normal = normalize(normal + fh * fa); }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5));
+#ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));   // sun glint stays under the bloom threshold
+#endif`);
   };
   m.customProgramCacheKey = () => 'truckPaintFlake';
   return m;
@@ -59,11 +54,11 @@ export const TM = {
   paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x0d1a3a, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0, side: THREE.DoubleSide }))),   // very dark navy metallic (Antimatter Blue-like)
   // bed side panels sit behind the flare skin where they cross at a grazing angle
   paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
-  chromeDS: () => once('chromeDS', () => { const m = TM.chrome().clone(); m.side = THREE.DoubleSide; return m; }),
+  chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
   texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82, side: THREE.DoubleSide })),
   trim: () => mat('truckBlackTrim'),
   gloss: () => mat('truckBlackGloss'),
-  chrome: () => once('chrome', () => new THREE.MeshStandardMaterial({ color: 0xf4f6f9, metalness: 1, roughness: 0.045, envMap: brightEnv, envMapIntensity: 1.0 })),   // truck brightwork: neutral silver
+  chrome: () => once('chrome', () => silver(new THREE.MeshStandardMaterial({ name: 'chrome', color: 0xf4f6f9, metalness: 1, roughness: 0.08 }))),   // mirror brightwork
   rubber: () => mat('rubberBlack'),
   // textured black plastic (bumper lower, cladding)
   texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82 })),
@@ -80,9 +75,10 @@ export const TM = {
   glassPrivacy: () => once('glassPrivacy', () => new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide })),   // factory privacy glass (rear doors, back glass)
   glassSide: () => once('glassSide', () => new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, metalness: 0.08, transparent: true, opacity: 0.6, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide })),
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
-  reflector: () => once('reflector', () => new THREE.MeshStandardMaterial({ color: 0xe4e7ea, metalness: 1, roughness: 0.1, envMap: brightEnv })),
+  reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
-  aluPolished: () => once('alu', () => new THREE.MeshStandardMaterial({ color: 0xe9ebee, metalness: 1, roughness: 0.11, envMap: brightEnv, envMapIntensity: 1.1 })),   // polished dually wheels
+  reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
+  aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels
   tire: () => mat('tireRubber'),
   sidewall: () => once('sidewall', () => {
     const t = michelinSidewall();
@@ -233,8 +229,8 @@ export function superDutyStampMat() {
 export function dashSuperDutyMat() {
   return decalMat('dashsd', 1024, 64, (g, w, h) => {
     g.font = 'italic 900 50px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(30,30,32,0.9)'; g.fillText('SUPER DUTY', w / 2, h / 2 + 2);
-    g.fillStyle = 'rgba(160,160,165,0.35)'; g.fillText('SUPER DUTY', w / 2 - 1, h / 2);
+    g.fillStyle = 'rgba(214,218,224,0.55)'; g.fillText('SUPER DUTY', w / 2, h / 2 + 4);
+    g.fillStyle = 'rgba(14,14,16,0.96)'; g.fillText('SUPER DUTY', w / 2, h / 2 + 1);
   }, { metal: 0.5, rough: 0.35 });
 }
 
@@ -247,16 +243,16 @@ export function f350StripMat() {
   }, { metal: 0.8, rough: 0.2 });
 }
 
-export function plateMat(text = '7-0025F') {
+export function plateMat(text = 'SIM 350') {   // generic placeholder plate
   return once('plate_' + text, () => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const g = c.getContext('2d');
     const grd = g.createLinearGradient(0, 0, 0, 256); grd.addColorStop(0, '#2d4a7d'); grd.addColorStop(0.55, '#6d8fb8'); grd.addColorStop(1, '#d9c6a0');
     g.fillStyle = grd; g.fillRect(0, 0, 512, 256);
     g.strokeStyle = '#1b1b1b'; g.lineWidth = 8; g.strokeRect(6, 6, 500, 244);
-    g.font = 'bold 34px Arial'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('MONTANA', 256, 48);
+    g.font = 'bold 34px Arial'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('TRUCK CAMPER SIM', 256, 48);
     g.font = 'bold 120px "Arial Narrow", Arial, sans-serif'; g.fillStyle = '#10233f'; g.fillText(text, 256, 178);
-    g.font = 'bold 22px Arial'; g.fillStyle = '#10233f'; g.fillText('TREASURE STATE', 256, 232);
+    
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.2 });
   });

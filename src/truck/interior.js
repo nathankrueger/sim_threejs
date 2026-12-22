@@ -8,7 +8,8 @@ import { D, beltAt, ghZ } from './dims.js';
 import { TM, dashSuperDutyMat, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, roundedRectShape, cylinderBetween, tube } from '../core/geom.js';
-import { slab, shapeFrom, roundedBoxGeo } from './body-cab.js';
+import { slab, shapeFrom, roundedBoxGeo, roofY } from './body-cab.js';
+import { buildDash, buildWheel } from './dash.js';
 import { buildScreens } from './screens.js';
 
 function patchQuad(f, nu, nv) {
@@ -36,13 +37,12 @@ function zExtrude(profile, z0, z1, material, { bevel = 0.012 } = {}) {
   return m;
 }
 
+const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
+
 export function buildInterior(app, root, { cab }) {
   const g = new THREE.Group(); g.name = 'truckInterior'; root.add(g);
   // Interior authored around a 2.33 m H-point; shift to layout's H-point and lower the dash to the 56" cowl.
   const DX = D.hx - 2.33, TX = D.windshield.tx;
-  const DXD = DX + 0.05;                                    // dash sits a little further forward than the seats
-  const WSX = D.windshield.bx - DXD, WSY = D.windshield.by + 0.01;   // windshield base in dash-local coords
-  const gd = new THREE.Group(); gd.position.set(DXD, -0.01, 0); g.add(gd);   // dash, cluster, stack
   const gs = new THREE.Group(); gs.position.set(DX, 0, 0); g.add(gs);       // seats, steering, console, pedals
   const gr = new THREE.Group(); gr.position.set(D.seats.rearBench.x - 1.75, 0, 0); g.add(gr); // rear bench
   const black = mat('dashBlack');
@@ -68,131 +68,30 @@ export function buildInterior(app, root, { cab }) {
   // firewall / toe board
   const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 1.85), carpet); toe.position.set(3.18, floorY + 0.22, 0); toe.rotation.z = 0.6; gs.add(toe);
 
-  // -------------------------------------------------------------- dash
-  // Upper dash (black) profile: windshield base → top → front lip → down to trim bar
-  const upperProf = [[WSX, WSY], [3.15, 1.548], [2.98, 1.565], [2.91, 1.562], [2.875, 1.545], [2.862, 1.51], [2.86, 1.43], [2.875, 1.405], [3.02, 1.405], [WSX, WSY - 0.06]];
-  gd.add(zExtrude(upperProf, -0.93, -0.66, black, { bevel: 0.02 }));
-  gd.add(zExtrude(upperProf, -0.18, 0.93, black, { bevel: 0.02 }));
-  // cluster pocket: dash face recessed behind the 12" cluster
-  const pocketProf = [[WSX, WSY], [3.15, 1.548], [3.01, 1.56], [3.0, 1.44], [2.88, 1.432], [2.862, 1.42], [2.875, 1.405], [3.02, 1.405], [WSX, WSY - 0.06]];
-  gd.add(zExtrude(pocketProf, -0.66, -0.18, black, { bevel: 0.008 }));   // abuts (no overlap) to avoid coplanar tops
-  // SUPER DUTY trim bar across the passenger half (metallic) — photo 7875
-  const bar = zExtrude([[2.855, 1.405], [2.865, 1.39], [2.9, 1.385], [2.9, 1.408]], 0.2, 0.9, trimMetal, { bevel: 0.004 });
-  gd.add(bar);
-  const sdl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.022), dashSuperDutyMat());
-  sdl.rotation.y = -Math.PI / 2; sdl.position.set(2.853, 1.397, 0.55); gd.add(sdl);
-  // passenger upper storage bin lid (dark metallic look, photo 7875)
-  const bin = rbox(0.03, 0.1, 0.6, new THREE.MeshStandardMaterial({ color: 0x2c2d30, metalness: 0.7, roughness: 0.3 }), { r: 0.01 });
-  bin.position.set(2.866, 1.47, 0.56); gd.add(bin);
-  // Lower dash (tan) profile
-  const lowerProf = [[2.875, 1.39], [2.87, 1.3], [2.9, 1.16], [2.96, 1.06], [3.05, 1.0], [WSX, 0.98], [WSX, 1.39]];
-  gd.add(zExtrude(lowerProf, -0.93, 0.93, tan, { bevel: 0.015 }));
-  // glovebox seam + handle
-  const gbHinge = new THREE.Group(); gbHinge.position.set(2.878, 1.13, 0.56); gbHinge.rotation.z = 0.0; gd.add(gbHinge);
-  const gbDoor = rbox(0.028, 0.2, 0.47, tan, { r: 0.012 }); gbDoor.position.set(-0.016, 0.1, 0); gbHinge.add(gbDoor);
-  const gbSeam = rbox(0.024, 0.204, 0.474, new THREE.MeshStandardMaterial({ color: 0x5f4a31, roughness: 0.9 }), { r: 0.012 }); gbSeam.position.set(-0.012, 0.1, 0); gbHinge.add(gbSeam);
-  const gbHandle = rbox(0.014, 0.022, 0.1, trimMetal, { r: 0.006 }); gbHandle.position.set(-0.033, 0.175, 0); gbHinge.add(gbHandle);
-  const gbBin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.44), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95, side: THREE.BackSide }));
-  gbBin.position.set(3.02, 1.22, 0.56); gd.add(gbBin);
-  out.glovebox = gbHinge;
-  // knee bolster under steering column (tan) + column shroud
-  // instrument cluster hood (black) over the 12" cluster
-  const hood = zExtrude([[2.99, 1.545], [2.965, 1.612], [2.905, 1.62], [2.852, 1.602], [2.846, 1.572], [2.93, 1.56]], -0.66, -0.18, black, { bevel: 0.015 });
-  gd.add(hood);
-  // cluster bezel + screen
+  // -------------------------------------------------------------- dash (dash.js)
   const screens = buildScreens(app);
   out.screens = screens;
-  const clusterW = 0.33, clusterH = 0.125;
-  const cluster = new THREE.Mesh(new THREE.PlaneGeometry(clusterW, clusterH), screens.clusterMat);
-  cluster.position.set(2.945, 1.5, -0.42); cluster.rotation.y = -Math.PI / 2; cluster.rotateX(-0.2);
-  gd.add(cluster);
-  const cbez = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(clusterW + 0.03, clusterH + 0.03, 0.02)), TM.gloss());
-  cbez.position.set(2.948, 1.5, -0.42); cbez.rotation.y = -Math.PI / 2; cbez.rotateX(-0.2); gd.add(cbez);
-  
-  // center stack housing (black, slightly proud) + SYNC screen
-  const stack = rbox(0.06, 0.25, 0.36, black, { r: 0.015 }); stack.position.set(2.86, 1.44, 0.02); gd.add(stack);
-  const syncW = 0.27, syncH = 0.17;
-  const sync = new THREE.Mesh(new THREE.PlaneGeometry(syncW, syncH), screens.syncMat);
-  sync.position.set(2.826, 1.455, 0.02); sync.rotation.y = -Math.PI / 2; sync.rotateX(0.0); gd.add(sync);
-  const sbez = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(syncW + 0.024, syncH + 0.024, 0.012)), gloss);
-  sbez.position.set(2.828, 1.455, 0.02); sbez.rotation.y = -Math.PI / 2; gd.add(sbez);
-  out.syncScreen = sync; out.clusterScreen = cluster;
-  // dash vents: tall vents each side of the screen + outer corner vents (chrome surrounds)
-  const ventMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.6 });
-  const vent = (x, y, z, w, h) => {
-    const v = new THREE.Group(); v.position.set(x, y, z); gd.add(v);
-    const fr = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(w + 0.016, h + 0.016, 0.01)), TM.chrome());
-    fr.rotation.y = -Math.PI / 2; v.add(fr);
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.02, h, w), ventMat); inner.position.x = 0.016; v.add(inner);
-    for (let i = 0; i < Math.round(h / 0.018); i++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, w - 0.01), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5 })); sl.position.set(0.003, -h / 2 + 0.009 + i * 0.018, 0); v.add(sl); }   // 1 mm behind the chrome ring, 1 mm proud of the duct
-    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.018), TM.chrome()); tab.position.set(-0.004, 0, 0); v.add(tab);
-  };
-  vent(2.83, 1.455, -0.19, 0.05, 0.14); vent(2.83, 1.455, 0.23, 0.05, 0.14);
-  vent(2.875, 1.47, -0.83, 0.12, 0.09); vent(2.875, 1.47, 0.83, 0.12, 0.09);
-  // climate control panel with 4 chrome knobs (photos 5806, 7875)
-  const cp = rbox(0.04, 0.12, 0.3, black, { r: 0.012 }); cp.position.set(2.85, 1.29, 0.02); cp.rotation.z = -0.25; gd.add(cp);
-  const knobs = [];
-  for (const [z, y] of [[-0.075, 1.31], [0.115, 1.31], [-0.035, 1.27], [0.075, 1.27]]) {
-    const k = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.019, 0.025, 28), TM.chrome());
-    k.rotation.z = Math.PI / 2 - 0.25; k.position.set(2.83, y, z); gd.add(k); knobs.push(k);
-    const cap = new THREE.Mesh(new THREE.CircleGeometry(0.014, 24), black); cap.rotation.y = -Math.PI / 2; cap.rotation.x = 0; cap.position.set(2.817, y + 0.003, z); gd.add(cap);
-  }
-  for (let i = 0; i < 8; i++) { const b = rbox(0.008, 0.016, 0.03, gloss, { r: 0.003 }); b.position.set(2.836, 1.29 - (i % 2) * 0.02, -0.11 + Math.floor(i / 2) * 0.072); b.rotation.z = -0.25; gd.add(b); }
-  // hazard button (center, under screen) + start button + 400W outlet
-  const hazard = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 3), new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4, emissive: 0x300000 }));
-  hazard.rotation.z = Math.PI / 2; hazard.rotation.x = Math.PI / 2; hazard.position.set(2.822, 1.355, 0.02); gd.add(hazard);
-  out.controls.hazard = hazard;
-  const startBtn = new THREE.Group(); startBtn.position.set(2.855, 1.35, -0.2); gd.add(startBtn);
-  const sRing = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.004, 8, 28), TM.chrome()); sRing.rotation.y = Math.PI / 2; startBtn.add(sRing);
-  const sCap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.01, 28), decalMat('startBtn', 128, 128, (c, w, h) => { c.fillStyle = '#111'; c.fillRect(0, 0, w, h); c.fillStyle = '#ddd'; c.font = 'bold 20px Arial'; c.textAlign = 'center'; c.fillText('ENGINE', w / 2, 52); c.fillText('START', w / 2, 74); c.fillText('STOP', w / 2, 96); }, { emissive: 0xff8833 }));
-  sCap.material.transparent = false; sCap.material.depthWrite = true;
-  sCap.rotation.z = Math.PI / 2; sCap.position.x = -0.004; startBtn.add(sCap);
-  out.controls.start = startBtn; out.startCapMat = sCap.material;
-  const outlet = rbox(0.01, 0.05, 0.05, black, { r: 0.004 }); outlet.position.set(2.85, 1.205, 0.12); gd.add(outlet);
-  // exhaust brake switch (lower center stack, left of the outlet)
-  const ebBtn = rbox(0.01, 0.026, 0.04, gloss, { r: 0.004 }); ebBtn.position.set(2.848, 1.205, 0.05); gd.add(ebBtn);
-  const ebLed = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.012), new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x33ff55, emissiveIntensity: 0 }));
-  ebLed.position.set(2.842, 1.214, 0.05); gd.add(ebLed);
-  out.controls.exhaustBrake = ebBtn; out.ebLed = ebLed;
-  // wireless charger tray (front of console)
-  // headlight switch panel (left of the wheel, lower dash) — photo 5490
-  const hlPanel = rbox(0.02, 0.07, 0.12, black, { r: 0.008 }); hlPanel.position.set(2.88, 1.2, -0.79); hlPanel.rotation.z = -0.3; gd.add(hlPanel);
-  const hlKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.02, 24), TM.chrome());
-  hlKnob.rotation.z = Math.PI / 2 - 0.3; hlKnob.position.set(2.865, 1.2, -0.79); gd.add(hlKnob);
-  out.controls.headlightKnob = hlKnob;
-  const fogBtn = rbox(0.008, 0.016, 0.022, gloss, { r: 0.003 }); fogBtn.position.set(2.868, 1.2, -0.74); fogBtn.rotation.z = -0.3; gd.add(fogBtn);
-  out.controls.fogBtn = fogBtn;
-  const cargoBtn = rbox(0.008, 0.016, 0.022, gloss, { r: 0.003 }); cargoBtn.name = 'cargoLampButton'; cargoBtn.position.set(2.874, 1.178, -0.74); cargoBtn.rotation.z = -0.3; gd.add(cargoBtn);
-  out.controls.cargoBtn = cargoBtn;
+  buildDash(g, screens, out);
 
   // ------------------------------------------------- steering column & wheel
-  const colBase = [2.95, 1.3, -0.42], colTop = [2.76, 1.44, -0.42];
-  const column = cylinderBetween(colBase, colTop, 0.055, black); gs.add(column);
-  const shroud = rbox(0.18, 0.11, 0.13, black, { r: 0.04 }); shroud.position.set(2.82, 1.39, -0.42); shroud.rotation.z = -0.62; gs.add(shroud);
-  const wheelPivot = new THREE.Group(); wheelPivot.position.set(2.72, 1.475, -0.42);
+  const colBase = [2.95, 1.27, -0.42], colTop = [2.75, 1.41, -0.42];
+  const column = cylinderBetween(colBase, colTop, 0.05, black); gs.add(column);
+  const shroud = rbox(0.20, 0.105, 0.125, black, { r: 0.04 }); shroud.position.set(2.80, 1.345, -0.42); shroud.rotation.z = -0.52; gs.add(shroud);
+  const wheelPivot = new THREE.Group(); wheelPivot.position.set(2.70, 1.44, -0.42);
   wheelPivot.rotation.z = -0.48; // tilt: top of wheel toward the dash
   gs.add(wheelPivot);
-  const wheel = new THREE.Group(); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
   const rimMat = mat('leatherTruckBlack');
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.017, 16, 64), rimMat); wheel.add(rim);
-  // stitching hint (tan top section like photos: dark rim w/ contrast stitch)
-  const hub = new THREE.Mesh(roundedBoxGeo(0.15, 0.12, 0.07, 0.03), black); hub.position.set(0, -0.015, 0.02); wheel.add(hub);
-  const oval = new THREE.Mesh(new THREE.CircleGeometry(0.035, 32), fordOvalMat()); oval.scale.set(1, 0.42, 1); oval.position.set(0, -0.005, 0.058); wheel.add(oval);
-  // spokes (3, with button pads)
-  for (const [a, len] of [[0, 0.17], [Math.PI, 0.17], [-Math.PI / 2, 0.16]]) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.025), black);
-    sp.position.set(Math.cos(a) * len * 0.55, Math.sin(a) * len * 0.55 - 0.01, 0.01); sp.rotation.z = a; wheel.add(sp);
-    if (a !== -Math.PI / 2) for (let i = 0; i < 4; i++) { const b = rbox(0.016, 0.012, 0.006, gloss, { r: 0.003 }); b.position.set(Math.cos(a) * (0.075 + (i % 2) * 0.022), -0.005 + (i < 2 ? 0.012 : -0.012), 0.025); wheel.add(b); }
-  }
+  const wheel = buildWheel(rimMat); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
+  wheel.userData.oval.material = fordOvalMat();
   out.steering = wheel; out.wheelPivot = wheelPivot;
   // column shifter stalk (right side of column) — photos 5806, 7875
-  const shifter = new THREE.Group(); shifter.position.set(2.79, 1.43, -0.36); gs.add(shifter);
+  const shifter = new THREE.Group(); shifter.position.set(2.79, 1.375, -0.352); gs.add(shifter);
   const sStalk = cylinderBetween([0, 0, 0], [-0.02, 0.15, 0.06], 0.011, black); shifter.add(sStalk);
   const sKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.05, 20), black); sKnob.position.set(-0.024, 0.18, 0.072); sKnob.rotation.x = 0.35; shifter.add(sKnob);
   const sTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 20), TM.chrome()); sTip.position.set(-0.026, 0.205, 0.08); sTip.rotation.x = 0.35; shifter.add(sTip);
   out.controls.shifter = shifter;
   // turn-signal / high-beam stalk (left of column)
-  const tstalk = new THREE.Group(); tstalk.position.set(2.79, 1.42, -0.48); gs.add(tstalk);
+  const tstalk = new THREE.Group(); tstalk.position.set(2.79, 1.375, -0.48); gs.add(tstalk);
   tstalk.add(cylinderBetween([0, 0, 0], [-0.03, 0.0, -0.13], 0.009, black));
   const ttip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 16), black); ttip.rotation.x = Math.PI / 2; ttip.position.set(-0.03, 0, -0.14); tstalk.add(ttip);
   out.controls.turnStalk = tstalk;
@@ -205,15 +104,25 @@ export function buildInterior(app, root, { cab }) {
 
   // ------------------------------------------------------------ console
   const consoleG = new THREE.Group(); gs.add(consoleG);
-  const cBody = rbox(0.82, 0.38, 0.34, tan, { r: 0.04 }); cBody.position.set(2.32, floorY + 0.19 + 0.12, 0); consoleG.add(cBody);
-  const cTopFront = rbox(0.36, 0.03, 0.3, black, { r: 0.01 }); cTopFront.position.set(2.57, floorY + 0.5, 0); consoleG.add(cTopFront);
-  for (const dz of [-0.07, 0.07]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.08, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.8, side: THREE.DoubleSide }));
-    cup.position.set(2.5, floorY + 0.475, dz); consoleG.add(cup);
-  }
-  const chargePad = rbox(0.14, 0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), { r: 0.006 }); chargePad.position.set(2.7, floorY + 0.52, 0); chargePad.rotation.z = 0.3; consoleG.add(chargePad);
-  // chrome strips along the console top edges (photo 5806)
-  for (const dz of [-0.165, 0.165]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.008, 0.008), TM.chrome()); st.position.set(2.56, floorY + 0.515, dz); consoleG.add(st); }
+  const cBody = rbox(0.50, 0.38, 0.34, tan, { r: 0.03 }); cBody.position.set(2.16, floorY + 0.31, 0); consoleG.add(cBody);
+  const TY = floorY + 0.375;                                   // tray height: below the HVAC knobs
+  const cFront = rbox(0.50, 0.20, 0.325, tan, { r: 0.02 }); cFront.position.set(2.62, TY - 0.235, 0); consoleG.add(cFront);
+  for (const z of [-0.157, 0.157]) { const sd = rbox(0.50, 0.15, 0.012, tan, { r: 0.005 }); sd.position.set(2.62, TY - 0.09, z); consoleG.add(sd); }
+  const satinC = std('consoleSatin', { color: 0x2a2b2e, roughness: 0.44, metalness: 0.05 }), wellM = std('consoleWell', { color: 0x141415, roughness: 0.85, side: THREE.DoubleSide });
+  // top plate with real openings: phone tray up front, two cupholders, small bin
+  const flatG = new THREE.Group(); flatG.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); flatG.position.set(0, TY, 0); consoleG.add(flatG);
+  const top = roundedRectShape(0.48, 0.345, 0.02, { cx: 2.63 });
+  const wells = [[2.775, 0, 0.15, 0.25, 0.014, 0.05], [2.625, 0.075, 0.105, 0.10, 0.012, 0.09]];
+  for (const [x, z, w, h, r] of wells) top.holes.push(roundedRectShape(w, h, r, { cx: x, cy: -z, path: true }));
+  for (const z of [-0.055, 0.055]) { const h = new THREE.Path(); h.absarc(2.485, -z, 0.0415, 0, Math.PI * 2); top.holes.push(h); }
+  const plate = slab(top, 0.03, 0.005, satinC, 3); plate.name = 'consoleTop'; flatG.add(plate);
+  for (const [x, z, w, h, r, d] of wells) { const wg = new THREE.ExtrudeGeometry(roundedRectShape(w + 0.004, h + 0.004, r, { cx: x, cy: -z }), { depth: d, bevelEnabled: false }); const wm = new THREE.Mesh(wg, wellM); wm.position.z = -d - 0.006; wm.name = 'consoleWell'; const ix = wg.getIndex(); void ix; wg.setDrawRange(0, Infinity); trimLid(wg, d); flatG.add(wm); }
+  function trimLid(geo, d) { const p = geo.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) if (!(p.getZ(i) > d - 1e-4 && p.getZ(i + 1) > d - 1e-4 && p.getZ(i + 2) > d - 1e-4)) for (let k = 0; k < 3; k++) keep.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k)); geo.dispose(); geo.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); geo.clearGroups(); geo.computeVertexNormals(); }
+  for (const z of [-0.055, 0.055]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.036, 0.075, 40, 1, true), wellM); c.position.set(2.485, TY - 0.042, z); c.name = 'cupholder'; consoleG.add(c); const bt = new THREE.Mesh(new THREE.CircleGeometry(0.037, 32), wellM); bt.rotation.x = -Math.PI / 2; bt.position.set(2.485, TY - 0.078, z); consoleG.add(bt); for (let k = 0; k < 3; k++) { const f = rbox(0.004, 0.03, 0.014, TM.rubber(), { r: 0.0015 }); const q = (k / 3) * Math.PI * 2; f.position.set(2.485 + Math.cos(q) * 0.0385, TY - 0.028, z + Math.sin(q) * 0.0385); f.rotation.y = -q; consoleG.add(f); } }
+  const chargePad = rbox(0.12, 0.006, 0.19, TM.rubber(), { r: 0.003 }); chargePad.position.set(2.775, TY - 0.05, 0); consoleG.add(chargePad);
+  for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.0016, 0.003), TM.rubber()); r.position.set(2.775, TY - 0.0465, -0.06 + i * 0.02); consoleG.add(r); }
+  // bright side rails along the console (photo 5806)
+  for (const dz of [-0.168, 0.168]) { const st = rbox(0.49, 0.016, 0.012, trimMetal, { r: 0.004 }); st.position.set(2.63, TY + 0.004, dz); consoleG.add(st); const sc = rbox(0.49, 0.004, 0.0035, TM.chrome(), { r: 0.0015 }); sc.position.set(2.63, TY + 0.0125, dz); consoleG.add(sc); }
   // armrest lid (black leather top, hinged at rear)
   const lidHinge = new THREE.Group(); lidHinge.position.set(1.93, floorY + 0.51, 0); consoleG.add(lidHinge);
   const lidMesh = rbox(0.46, 0.075, 0.32, mat('leatherTruckBlack'), { r: 0.035 }); lidMesh.position.set(0.23, 0.04, 0); lidHinge.add(lidMesh);
@@ -223,7 +132,10 @@ export function buildInterior(app, root, { cab }) {
   out.consoleLid = lidHinge;
 
   // -------------------------------------------------------------- seats
-  const perf = mat('leatherTanPerforated'), tanL = mat('leatherTan'), blk = mat('leatherTruckBlack');
+  // seat perforations at a realistic ~7 mm pitch
+  const perf = mat('leatherTanPerforated').clone(); perf.name = 'truckPerforated';
+  for (const k of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'aoMap']) if (perf[k]) { perf[k] = perf[k].clone(); perf[k].repeat.multiplyScalar(3.6); perf[k].needsUpdate = true; }
+  const tanL = mat('leatherTan'), blk = mat('leatherTruckBlack');
   const seat = (zc, x) => {
     const s = new THREE.Group(); s.position.set(x, 0, zc); gs.add(s);
     // base/tracks
@@ -254,37 +166,44 @@ export function buildInterior(app, root, { cab }) {
 
   // ------------------------------------------- cab walls, headliner, pillars
   const headliner = new THREE.MeshStandardMaterial({ color: 0x262524, roughness: 0.95, side: THREE.DoubleSide });
-  const hl = new THREE.Mesh(new THREE.PlaneGeometry(TX - 1.47, 1.72), headliner);
-  hl.rotation.x = Math.PI / 2; hl.position.set((TX + 1.47) / 2, D.roofRailY - 0.02, 0); g.add(hl);
+  // moulded shell following the roof 3 cm below the sheet metal, ending in a slim header at the glass
+  const zc = (v) => (v - 0.5) * 2 * 0.862, hlY = (x, z) => roofY(x, z) - 0.03;
+  const xf = (z) => TX + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
+  const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.475 + u * (xf(z) - 0.10 - 1.475); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
+  const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z), y1 = D.windshield.ty - 0.016, x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
   const backTrim = new THREE.Mesh(new THREE.PlaneGeometry(1.9, D.roofRailY - floorY), new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9 }));
   backTrim.rotation.y = Math.PI / 2; backTrim.position.set(D.cabBackX + 0.045, (D.roofRailY + floorY) / 2, 0); g.add(backTrim);
   // cut a window opening in the back trim visually (dark glass frame from inside)
   const rwIn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.36), TM.glassTint()); rwIn.rotation.y = Math.PI / 2; rwIn.position.set(D.cabBackX + 0.05, 1.72, 0); g.add(rwIn);
   backTrim.visible = true;
   // dome light + overhead console with map lights
-  const ohc = rbox(0.24, 0.04, 0.3, black, { r: 0.015 }); ohc.position.set(TX - 0.04, D.roofRailY - 0.035, 0); g.add(ohc);
-  const mapL = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.03, 0.07), null); mapL.position.set(TX - 0.04, D.roofRailY - 0.059, -0.08); mapL.rotation.z = Math.PI / 2; g.add(mapL);
-  const mapR = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.03, 0.07), null); mapR.position.set(TX - 0.04, D.roofRailY - 0.059, 0.08); mapR.rotation.z = Math.PI / 2; g.add(mapR);
-  const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.12), null); dome.position.set(2.3, D.roofRailY - 0.0275, 0); g.add(dome);
+  const ohc = rbox(0.24, 0.04, 0.3, black, { r: 0.015 }); const oy = hlY(2.94, 0) - 0.012; ohc.position.set(2.94, oy, 0); g.add(ohc);
+  const mapL = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.03, 0.07), null); mapL.position.set(2.94, oy - 0.0225, -0.08); mapL.rotation.z = Math.PI / 2; g.add(mapL);
+  const mapR = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.03, 0.07), null); mapR.position.set(2.94, oy - 0.0225, 0.08); mapR.rotation.z = Math.PI / 2; g.add(mapR);
+  const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.12), null); dome.position.set(2.3, hlY(2.3, 0) - 0.007, 0); g.add(dome);
   out.lamps = { mapL, mapR, dome };
   // rear-view mirror
-  const rvm = new THREE.Group(); rvm.position.set(TX + 0.03, 1.895, 0); g.add(rvm);
+  const rvm = new THREE.Group(); rvm.position.set(TX + 0.005, 1.912, 0); g.add(rvm);
   rvm.add(cylinderBetween([0.04, 0.1, 0], [0, 0.0, 0], 0.008, black));
   const rvmHead = new THREE.Mesh(roundedBoxGeo(0.05, 0.075, 0.27, 0.025), black); rvmHead.position.set(-0.01, -0.02, 0); rvm.add(rvmHead);
-  const rvmGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.058), new THREE.MeshStandardMaterial({ color: 0xcfd6dc, metalness: 1, roughness: 0.02 }));
-  rvmGlass.rotation.y = -Math.PI / 2; rvmGlass.position.set(-0.036, -0.02, 0); rvm.add(rvmGlass);
+  const rvmGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.248, 0.062), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 }));
+  rvmGlass.material.userData.unique = true; rvmGlass.name = 'rearViewGlass'; rvmGlass.userData.noMerge = true; rvm.rotation.y = -0.34;   // aimed at the driver
+  rvmGlass.rotation.y = -Math.PI / 2; rvmGlass.position.set(-0.0445, -0.02, 0); rvm.add(rvmGlass);
   // sun visors (hinged at header)
   out.visors = [];
   for (const s of [-1, 1]) {
-    const vh = new THREE.Group(); vh.position.set(TX - 0.06, D.roofRailY - 0.035, s * 0.42); g.add(vh);
+    const vh = new THREE.Group(); vh.position.set(TX - 0.075, hlY(TX - 0.075, 0.42) - 0.006, s * 0.42);  g.add(vh);
     const v = rbox(0.18, 0.025, 0.4, new THREE.MeshStandardMaterial({ color: 0x2a2928, roughness: 0.95 }), { r: 0.012 }); v.position.set(-0.09, -0.012, 0); vh.add(v);
     out.visors.push(vh);
   }
-  // grab handles on A-pillars
-  for (const s of [-1, 1]) g.add(tube([[3.8, 1.6, s * 0.82], [3.68, 1.68, s * 0.81], [3.38, 1.86, s * 0.79], [3.26, 1.93, s * 0.78]], 0.012, black, { segments: 16 }));
+  // moulded A-pillar grab handles: ends sunk into the trim (photos 1524, 5488)
+  for (const s of [-1, 1]) {
+    const pp = (u, off) => { const [x, y, z] = cab.wsPoint(s > 0 ? 1 : 0, u, 0), zz = Math.abs(z); return [x - 0.066 - off * 0.45, y - 0.036 - off * 0.35, s * (zz + 0.012 - off * 0.8)]; };
+    const h = tube([pp(0.10, -0.012), pp(0.125, 0.012), pp(0.16, 0.034), pp(0.24, 0.040), pp(0.32, 0.034), pp(0.355, 0.012), pp(0.38, -0.012)], 0.0125, black, { segments: 48 }); h.name = 'grabHandle'; g.add(h);
+  }
 
   // ------------------------------------- interior pillar + roof-rail trims
-  const pillarTrim = new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.92, side: THREE.DoubleSide });
+  const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x2c2b2a, roughness: 0.92, side: THREE.DoubleSide });
   const wsI = cab.wsPoint;
   for (const s of [1, -1]) {
     const geo = patchQuad((u, v) => {
@@ -300,7 +219,7 @@ export function buildInterior(app, root, { cab }) {
     const rail = rbox(TX - 1.476, 0.06, 0.08, pillarTrim, { r: 0.025 }); rail.position.set((TX + 1.476) / 2, D.roofRailY - 0.035, s * 0.828); g.add(rail);
     const cpil = rbox(0.12, D.roofRailY - D.beltY, 0.06, pillarTrim, { r: 0.02 }); cpil.position.set(D.cabBackX + 0.1, pcy, s * (ghZ(pcy) - 0.06)); cpil.rotation.x = -s * D.tumble; g.add(cpil);
   }
-  const header = rbox(0.12, 0.05, 1.7, pillarTrim, { r: 0.02 }); header.position.set(TX - 0.02, D.roofRailY - 0.03, 0); g.add(header);
+// (header trim is part of the headliner shell above)
 
   // --------------------------------------------- door trims (in door groups)
   for (const [key, d] of Object.entries(cab.doors)) {
@@ -327,10 +246,6 @@ export function buildInterior(app, root, { cab }) {
     // window/top trim strip
     t.add(tube(topPts.map(([x, y]) => [x, y + 0.004, -0.03]), 0.012, black, { segments: 48 }));   // sill trim along the belt
   }
-
-  // A small anchor at the dash center for sounds (blinker relay, chimes)
-  const dashAnchor = new THREE.Object3D(); dashAnchor.position.set(2.85, 1.3, -0.2); gd.add(dashAnchor);
-  out.dashAnchor = dashAnchor;
 
   // ---------------------------------------------------------------- HUD
   const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.07), screens.hudMat);

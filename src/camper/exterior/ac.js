@@ -13,6 +13,7 @@ import { sys, has120V, setLoad } from '../../core/systems.js';
 import { roundedSlab, labelPlane } from './util.js';
 import { roofYAt } from './shell.js';
 import { mergeGeometries } from '../../core/geom.js';
+import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
@@ -64,13 +65,18 @@ export function buildAC(app, group) {
     k.position.set(cx / 2 - 0.06, -0.078, kz); ceil.add(k); knobs.push(k);
   }
   // louvers on both long sides
+  // 8 louvers, one instanced draw; they tilt open while the blower runs
   const louvers = [];
+  const louvInst = new THREE.InstancedMesh(new THREE.BoxGeometry(cx * 0.7, 0.004, 0.018), mat('plasticWhite'), 8);
+  louvInst.castShadow = louvInst.receiveShadow = true; louvInst.name = 'acLouvers';
+  ceil.add(louvInst); markDynamic(louvInst);
+  const _lo = new THREE.Object3D();
+  const setLouvers = (r) => {
+    louvers.forEach(({ p, s }, i) => { _lo.position.copy(p); _lo.rotation.set(s * (0.15 + r * 0.6), 0, 0); _lo.updateMatrix(); louvInst.setMatrixAt(i, _lo.matrix); });
+    louvInst.instanceMatrix.needsUpdate = true;
+  };
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(cx * 0.7, 0.004, 0.018), mat('plasticWhite'));
-      l.position.set(0, -0.071, s * (cz / 2 - 0.035 - i * 0.022));
-      ceil.add(l); louvers.push({ l, s });
-    }
+    for (let i = 0; i < 4; i++) louvers.push({ p: new THREE.Vector3(0, -0.071, s * (cz / 2 - 0.035 - i * 0.022)), s });
     const slot = new THREE.Mesh(new THREE.PlaneGeometry(cx * 0.72, 0.1), new THREE.MeshStandardMaterial({ color: 0x1b1b1b }));
     slot.rotation.x = Math.PI / 2; slot.position.set(0, -0.0705, s * (cz / 2 - 0.068)); ceil.add(slot);
   }
@@ -89,11 +95,13 @@ export function buildAC(app, group) {
   const hum = toneLoop({ type: 'sawtooth', frequency: 60, gain: 0.05, filter: { type: 'lowpass', frequency: 300 }, object: ceil, zone: 'camper' });
   const outside = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 900 }, { type: 'peaking', frequency: 120, Q: 1, gain: 7 }], gain: 0.5, object: shroud, zone: 'outside', refDistance: 2 });
   const run = new Smoother(0, 1.5);
+  setLouvers(0); louvInst.computeBoundingSphere();
+  let lastLouv = 0;
   app.onUpdate((dt) => {
     run.target = sys.acRunning ? 1 : 0;
     const r = run.tick(dt);
     blower.setLevel(r); hum.setLevel(r); outside.setLevel(r);
-    for (const { l, s } of louvers) l.rotation.x = s * (0.15 + r * 0.6);
+    if (Math.abs(r - lastLouv) > 1e-4) { setLouvers(r); lastLouv = r; }
     setLoad('ac', 0); // 120V appliance (runs off shore/generator)
     mist.material.opacity = r * 0.16;
     for (let i = 0; i < N; i++) {

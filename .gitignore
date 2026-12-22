@@ -5,3 +5,4 @@ _assets/
 .cert/
 public/env/
 public/tex/
+public/gi/
