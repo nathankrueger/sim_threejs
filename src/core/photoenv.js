@@ -58,7 +58,7 @@ export async function installPhotoEnvironment(app) {
   pmrem.dispose();
 
   const sky = photoDome(app, hdr, SKY_HEIGHT);
-  sky.rotation.y = rotY;
+  sky.rotation.y = rotY; const envTwin = sky.userData.envTwin, ev = sky.userData.evening; envTwin.rotation.y = rotY; app.envScene.add(envTwin);
   app.scene.add(sky);
 
   // Desktop: what you see is an 8-bit 8K copy; the 4K HDR keeps lighting the scene. Optional file.
@@ -84,7 +84,8 @@ export async function installPhotoEnvironment(app) {
   const apply = () => {
     const day = app.timeOfDay > 0.29 && app.timeOfDay < 0.71;
     state.active = day;
-    sky.visible = day;
+    sky.visible = true; ev.evening.value = day ? 0 : 1; if (app.evening) ev.evLight.value.fromArray(app.evening.forest);          // after sunset the same forest, relit
+    envTwin.visible = !day;
     if (app.scenery) app.scenery.visible = false;       // procedural cones/meadow retired in favor of the photo world
     if (app.sky) app.sky.visible = !day;
     if (app.stars) app.stars.visible = !day;
@@ -104,6 +105,9 @@ export async function installPhotoEnvironment(app) {
       app._photoLocksEnv = true;
     } else {
       app._photoLocksEnv = false;
+      app.sun.intensity *= 0.18;            // the low sun comes through a forest
+      app.scene.environmentIntensity = 1;   // the relit forest is the ambient light, at the level you see it, plus the open sky over the clearing
+      if (app.evening) { app.hemi.color.setRGB(...app.evening.mid); app.hemi.groundColor.setRGB(...app.evening.forest.map((v) => v * 0.15)); app.hemi.intensity = 3.4; }
       app.scene.environmentRotation.set(0, 0, 0);
       app._envDirty = true;
     }

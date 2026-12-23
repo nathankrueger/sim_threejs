@@ -9,7 +9,8 @@ import { TM, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
 import { shapeFrom, roundedBoxGeo, roofY } from './body-cab.js';
-import { buildDash, buildWheel } from './dash.js';
+import { buildDash, buildWheel, buildColumn } from './dash.js';
+import { DM, skin, label, labelMesh } from './dash-kit.js';
 import { buildScreens } from './screens.js';
 import { buildDoorPanel } from './doorpanel.js';
 import { buildApertures } from './aperture.js';
@@ -20,6 +21,14 @@ function patchQuad(f, nu, nv) {
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** bump map of the all-weather liner: ribs across the footwell, in groups that pinch together and kink near the door side (7874) */
+function ribTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#404040'; g.fillRect(0, 0, 1024, 1024); g.lineCap = 'round'; g.lineJoin = 'round';
+  const rib = (pts, w) => { for (const [k, col] of [[w + 8, '#242424'], [w, '#b8b8b8'], [w * 0.45, '#ffffff']]) { g.strokeStyle = col; g.lineWidth = k; g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.stroke(); } };
+  // canvas x = along the cab, y flipped = from the tunnel to the door
+  for (let i = 0; i < 8; i++) { const x = 70 + i * 126, a = 990 - (i % 3) * 26, b = 150 + (i % 2) * 34; for (const s of [-1, 0, 1]) rib([[x + s * 30, a], [x + s * 30, b + 250], [x + s * 15 + 16, b + 205], [x + s * 15 + 16, b + 100], [x + s * 34, b + 48], [x + s * 34, b + (s ? 0 : 26)]], 11); rib([[x + 63, a - 10], [x + 63, b + 300]], 11); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -61,12 +70,17 @@ export function buildInterior(app, root, { cab }) {
   floor.position.set((D.windshield.bx - 0.05 + 1.47) / 2, floorY, 0); floor.receiveShadow = true; g.add(floor);
   // driveline tunnel
   const tunnel = rbox(1.1, 0.16, 0.36, carpet, { r: 0.06 }); tunnel.position.set(2.55, floorY + 0.07, 0); gs.add(tunnel);
-  // SUPER DUTY rubber floor liners (front) with ribbing
-  for (const s of [-1, 1]) {
-    const liner = rbox(0.7, 0.02, 0.6, TM.texBlack(), { r: 0.01 }); liner.position.set(2.82, floorY + 0.015, s * 0.5); gs.add(liner);
-    for (let i = 0; i < 9; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.008, 0.012), TM.texBlack()); rib.position.set(2.8, floorY + 0.028, s * 0.5 - 0.22 + i * 0.055); gs.add(rib); }
-    const sd = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.04), decalMat('mat_sd', 512, 64, (c, w, h) => { c.font = 'italic 900 44px Arial'; c.fillStyle = 'rgba(70,70,70,0.95)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SUPER DUTY', w / 2, h / 2); }));
-    sd.rotation.x = -Math.PI / 2; sd.rotation.z = Math.PI / 2; sd.position.set(2.56, floorY + 0.027, s * 0.5); gs.add(sd);
+  // SUPER DUTY rubber liners (7874): deep tray with a rolled lip, ribs running across in kinked groups, logo along the door side
+  {
+    const bump = ribTex(), lm = std('matLiner', { color: 0x17181a, roughness: 0.66, bumpMap: bump, bumpScale: 2.2 }), sdLogo = decalMat('mat_sd', 1024, 120, (c, w, h) => { c.font = 'italic 900 84px "Arial Black", Arial, sans-serif'; c.letterSpacing = '8px'; c.fillStyle = 'rgba(138,141,146,0.95)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SUPER DUTY', w / 2, h / 2 + 4); }, { rough: 0.7 });
+    const x0 = 2.455, x1 = 3.085, zA = 0.205, zB = 0.785, y = floorY + 0.014, prof = (x) => 0.150 * ss(2.955, x1 + 0.05, x) ** 1.5;   // rises onto the toe board
+    const X = [[0, 0.030], [0.004, 0.034], [0.010, 0.032], [0.018, 0.012], [0.028, 0.002], [0.045, 0]], U = [...X, ...[0.12, 0.24, 0.36, 0.45, 0.49, 0.53, 0.56].map((d) => [d, 0]), [0.590, 0.002], [0.606, 0.010], [0.622, 0.016], [0.630, 0.014]], V = [...X, [0.15, 0], [0.29, 0], [0.43, 0], ...[...X].reverse().map(([d, h]) => [zB - zA - d, h])];
+    for (const s of [-1, 1]) {
+      const rows = U.map(([dx, hx]) => V.map(([dz, hz]) => { const k = Math.max(hx, hz); return [x0 + dx, y + prof(x0 + dx) + k, s * (zA + dz)]; }));
+      const g2 = skin(rows, [0, 1, 0]), uv = g2.attributes.uv, p = g2.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) - x0 - 0.03) / (x1 - x0 - 0.06), (Math.abs(p.getZ(i)) - zA - 0.03) / (zB - zA - 0.06));
+      const m = new THREE.Mesh(g2, lm); m.name = 'floorLiner'; m.castShadow = m.receiveShadow = true; gs.add(m);
+      const lg = new THREE.Mesh(new THREE.PlaneGeometry(0.300, 0.035), sdLogo); lg.name = 'linerLogo'; lg.rotation.set(-Math.PI / 2, 0, s > 0 ? 0 : Math.PI); lg.position.set(2.700, y + 0.0014, s * (zB - 0.062)); gs.add(lg);
+    }
   }
   // firewall / toe board
   const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 1.72), carpet); toe.position.set(3.18, floorY + 0.22, 0); toe.rotation.z = 0.6; gs.add(toe);
@@ -77,9 +91,6 @@ export function buildInterior(app, root, { cab }) {
   buildDash(g, screens, out);
 
   // ------------------------------------------------- steering column & wheel
-  const colBase = [2.95, 1.27, -0.42], colTop = [2.75, 1.41, -0.42];
-  const column = cylinderBetween(colBase, colTop, 0.05, black); gs.add(column);
-  const shroud = rbox(0.20, 0.105, 0.125, black, { r: 0.04 }); shroud.position.set(2.80, 1.345, -0.42); shroud.rotation.z = -0.52; gs.add(shroud);
   const wheelPivot = new THREE.Group(); wheelPivot.position.set(2.70, 1.44, -0.42);
   wheelPivot.rotation.z = -0.48; // tilt: top of wheel toward the dash
   gs.add(wheelPivot);
@@ -87,23 +98,18 @@ export function buildInterior(app, root, { cab }) {
   const wheel = buildWheel(rimMat); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
   wheel.userData.oval.material = fordOvalMat();
   out.steering = wheel; out.wheelPivot = wheelPivot;
-  // column shifter stalk (right side of column) — photos 5806, 7875
-  const shifter = new THREE.Group(); shifter.position.set(2.79, 1.375, -0.352); gs.add(shifter);
-  const sStalk = cylinderBetween([0, 0, 0], [-0.02, 0.15, 0.06], 0.011, black); shifter.add(sStalk);
-  const sKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.05, 20), black); sKnob.position.set(-0.024, 0.18, 0.072); sKnob.rotation.x = 0.35; shifter.add(sKnob);
-  const sTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 20), TM.chrome()); sTip.position.set(-0.026, 0.205, 0.08); sTip.rotation.x = 0.35; shifter.add(sTip);
-  out.controls.shifter = shifter;
-  // turn-signal / high-beam stalk (left of column)
-  const tstalk = new THREE.Group(); tstalk.position.set(2.79, 1.375, -0.48); gs.add(tstalk);
-  tstalk.add(cylinderBetween([0, 0, 0], [-0.03, 0.0, -0.13], 0.009, black));
-  const ttip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 16), black); ttip.rotation.x = Math.PI / 2; ttip.position.set(-0.03, 0, -0.14); tstalk.add(ttip);
-  out.controls.turnStalk = tstalk;
-  // pedals
-  const pedalMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 });
-  const brake = rbox(0.03, 0.08, 0.11, pedalMat, { r: 0.008 }); brake.position.set(2.98, floorY + 0.2, -0.36); brake.rotation.z = 0.5; gs.add(brake);
-  const gas = rbox(0.02, 0.14, 0.05, pedalMat, { r: 0.006 }); gas.position.set(3.02, floorY + 0.15, -0.24); gas.rotation.z = 0.45; gs.add(gas);
-  out.gasPedal = gas;
-  const rest = rbox(0.02, 0.12, 0.07, pedalMat, { r: 0.006 }); rest.position.set(3.05, floorY + 0.12, -0.6); rest.rotation.z = 0.55; gs.add(rest);
+  // column shroud, shifter and stalk hang off the same axis as the wheel (dash-wheel.js)
+  buildColumn(gs, { x: 2.70, y: 1.44, z: -0.42, tilt: 0.48 }, out.controls);
+  // pedals: ribbed rubber faces (5490)
+  const pedalMat = std('pedalRubber', { color: 0x1b1c1d, roughness: 0.75 });
+  const pedal = (w, h, x, y, z, tilt, ribs, vertical) => {
+    const p = new THREE.Group(); p.position.set(x, floorY + y, z); p.rotation.z = tilt; gs.add(p); p.add(rbox(0.016, h, w, pedalMat, { r: 0.006 }));
+    for (let i = 0; i < ribs; i++) { const f = ((i + 0.5) / ribs - 0.5) * 0.88, r = vertical ? rbox(0.004, h * 0.86, (w * 0.5) / ribs, pedalMat, { r: 0.0012 }) : rbox(0.004, (h * 0.5) / ribs, w * 0.88, pedalMat, { r: 0.0012 }); r.position.set(-0.0085, vertical ? 0 : f * h, vertical ? f * w : 0); p.add(r); }
+    const arm = rbox(0.012, 0.22, 0.014, TM.satinBlack(), { r: 0.004 }); arm.position.set(0.030, h * 0.3 + 0.09, 0); arm.rotation.z = -0.30; p.add(arm); return p;
+  };
+  pedal(0.142, 0.068, 2.975, 0.205, -0.385, 0.50, 9, true);
+  out.gasPedal = pedal(0.056, 0.150, 3.010, 0.165, -0.245, 0.45, 5, true);
+  pedal(0.080, 0.170, 3.050, 0.130, -0.655, 0.55, 7, false);
 
   // ------------------------------------------------------------ console (bins.js)
   out.consoleLid = buildConsole(gs, { floorY }).lid;
@@ -173,14 +179,21 @@ export function buildInterior(app, root, { cab }) {
     const v = rbox(0.18, 0.025, 0.4, new THREE.MeshStandardMaterial({ color: 0x2a2928, roughness: 0.95 }), { r: 0.012 }); v.position.set(-0.09, -0.012, 0); vh.add(v);
     out.visors.push(vh);
   }
-  // moulded A-pillar grab handles: ends sunk into the trim (photos 1524, 5488)
+  const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x2f2f30, roughness: 0.72, side: THREE.DoubleSide });
+  // moulded A-pillar grab handles: thick loops growing out of the trim at both ends (5490, 7874), round tweeter below (1527, 0111)
   for (const s of [-1, 1]) {
-    const pp = (u, off) => { const [x, y, z] = cab.wsPoint(s > 0 ? 1 : 0, u, 0), zz = Math.abs(z); return [x - 0.066 - off * 0.45, y - 0.036 - off * 0.35, s * (zz + 0.012 - off * 0.8)]; };
-    const h = tube([pp(0.10, -0.012), pp(0.125, 0.012), pp(0.16, 0.034), pp(0.24, 0.040), pp(0.32, 0.034), pp(0.355, 0.012), pp(0.38, -0.012)], 0.0125, black, { segments: 48 }); h.name = 'grabHandle'; g.add(h);
+    // middle of the pillar trim (same surface as below) + a stand-off toward the cabin
+    const pp = (u, off) => { const [x, y, z] = cab.wsPoint(s > 0 ? 1 : 0, u, 0), zz = Math.abs(z), zo = (D.cabHalfW - 0.06) - (D.cabHalfW - 0.06 - (D.roofRailHalfW - 0.03)) * u, v = 0.20; return [x - 0.020 - 0.085 * v - 0.020 * Math.sin(v * Math.PI) - off * 0.74, y - 0.010 - 0.030 * Math.sin(v * Math.PI) - off * 0.34, s * (zz - 0.020 + (zo - zz + 0.020) * v - off * 0.58)]; };
+    const H = [[0.195, -0.030, 0.026], [0.198, -0.006, 0.0255], [0.222, 0.026, 0.0205], [0.275, 0.045, 0.0162], [0.360, 0.050, 0.0150], [0.445, 0.045, 0.0162], [0.498, 0.026, 0.0205], [0.522, -0.006, 0.0255], [0.525, -0.030, 0.026]].map(([u, o, r]) => [...pp(u, o), r]);
+    const c = new THREE.CatmullRomCurve3(H.map((q) => new THREE.Vector3(q[0], q[1], q[2])), false, 'centripetal'), N = 40, S = 16, rows = [], mid = [], P = new THREE.Vector3(), T = new THREE.Vector3(), O = new THREE.Vector3(-0.74, -0.34, -0.58 * s).normalize();
+    for (let i = 0; i <= N; i++) { const t = i / N; c.getPoint(t, P); c.getTangent(t, T); const k = t * (H.length - 1), j = Math.min(H.length - 2, Math.floor(k)), r = H[j][3] + (H[j + 1][3] - H[j][3]) * (k - j), A = O.clone().addScaledVector(T, -O.dot(T)).normalize(), B = new THREE.Vector3().crossVectors(T, A); mid.push(P.clone()); rows.push(Array.from({ length: S + 1 }, (_, q) => { const a = (q / S) * Math.PI * 2, u = Math.cos(a) * r * 0.80, v = Math.sin(a) * r * 1.12; return [P.x + A.x * u + B.x * v, P.y + A.y * u + B.y * v, P.z + A.z * u + B.z * v]; })); }
+    const h = new THREE.Mesh(skin(rows, (p) => { let m = mid[0], d = 1e9; for (const q of mid) { const e = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 + (q.z - p[2]) ** 2; if (e < d) { d = e; m = q; } } return [p[0] - m.x, p[1] - m.y, p[2] - m.z]; }), pillarTrim); h.name = 'grabHandle'; h.castShadow = h.receiveShadow = true; g.add(h);
+    const q = pp(0.095, 0.004), tw = new THREE.Group(); tw.position.set(...q); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.72, -0.05, -0.69 * s).normalize()); g.add(tw);
+    const dome = new THREE.Mesh(skin(Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI * 2; return [[0.0330, -0.014], [0.0330, 0], [0.0310, 0.0022], [0.0290, 0.0016]].map(([r, z]) => [Math.cos(a) * r, Math.sin(a) * r, z]); }), [0, 0, 1]), DM.satin()); dome.name = 'tweeterRing'; tw.add(dome);
+    const gr = labelMesh(label('tweeter' + s, 220, 220, (k, W, Hh) => { k.beginPath(); k.arc(W / 2, Hh / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#0a0a0b'; k.fillRect(0, 0, W, Hh); k.fillStyle = '#3a3b3e'; for (let y = 2; y < Hh; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 4.5, 4.5); }), 0.0595, 0.0595); gr.position.z = 0.0016; gr.name = 'tweeterGrille'; tw.add(gr);
   }
 
   // ------------------------------------- interior pillar + roof-rail trims
-  const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x2c2b2a, roughness: 0.92, side: THREE.DoubleSide });
   const wsI = cab.wsPoint;
   for (const s of [1, -1]) {
     const geo = patchQuad((u, v) => {

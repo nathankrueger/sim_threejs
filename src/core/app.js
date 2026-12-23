@@ -2,7 +2,7 @@
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -89,10 +89,8 @@ export class App {
   // Sky, sun, environment map
   // ======================================================================
   _initSky() {
-    const sky = (this.sky = new Sky());
-    sky.scale.setScalar(3000);
-    const u = sky.material.uniforms;
-    u.turbidity.value = 3.2; u.rayleigh.value = 1.4; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+    const sky = (this.sky = new EveningSky());
+    sky.scale.setScalar(3000); sky.renderOrder = -4;
     this.scene.add(sky);
 
     this.sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
@@ -115,8 +113,7 @@ export class App {
     // env map from the sky (regenerated when time of day changes)
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envScene = new THREE.Scene();
-    this.envSky = new Sky(); this.envSky.scale.setScalar(1000);
-    Object.assign(this.envSky.material.uniforms, {});
+    this.envSky = new EveningSky(); this.envSky.scale.setScalar(900);
     this.envScene.add(this.envSky);
     // add a ground-colored hemisphere below horizon so reflections aren't sky-blue underneath
     const gnd = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3b3a2e, side: THREE.BackSide }));
@@ -133,6 +130,7 @@ export class App {
     }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.stars.renderOrder = -3;                                    // behind the trees of the photo
     this.scene.add(this.stars);
   }
 
@@ -145,9 +143,7 @@ export class App {
     this.sunElevation = THREE.MathUtils.degToRad(elev);
     const phi = THREE.MathUtils.degToRad(90 - elev), theta = THREE.MathUtils.degToRad(azim);
     const dir = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
-    this.sky.material.uniforms.sunPosition.value.copy(dir);
-    this.envSky.material.uniforms.sunPosition.value.copy(dir);
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) this.envSky.material.uniforms[k].value = this.sky.material.uniforms[k].value;
+    this.sunElevDeg = elev; this.envSky.set(elev, dir); this.evening = this.sky.set(elev, dir);
 
     const day = THREE.MathUtils.smoothstep(elev, -6, 10);      // 0 night → 1 day
     const golden = 1 - THREE.MathUtils.smoothstep(elev, 4, 28); // warm low sun
@@ -156,9 +152,9 @@ export class App {
     this.sun.color.setRGB(1, 0.93 - golden * 0.25, 0.85 - golden * 0.45);
     this.hemi.intensity = 0.06 + day * 0.42;
     this.hemi.color.setRGB(0.55 + day * 0.25, 0.62 + day * 0.24, 0.75 + day * 0.2);
-    this.moon.intensity = (1 - day) * 0.22;
-    this.stars.material.opacity = (1 - day) * 0.9;
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.5, 0.5, day) * (this.exposureScale ?? 1);
+    this.moon.intensity = (1 - day) * 0.09;
+    this.stars.material.opacity = 0.9 * (1 - THREE.MathUtils.smoothstep(elev, -13, -5));      // first stars well after sunset
+    this.renderer.toneMappingExposure = eveningExposure(elev) * (this.exposureScale ?? 1);
     this._fog.color.setRGB(0.04 + day * 0.68, 0.05 + day * 0.73, 0.08 + day * 0.76);
     this._fog.density = 0.0028 + (1 - day) * 0.004;
     this.envGround.material.color.setRGB(0.05 + day * 0.18, 0.05 + day * 0.17, 0.04 + day * 0.13);

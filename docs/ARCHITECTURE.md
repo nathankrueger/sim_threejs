@@ -65,6 +65,8 @@ Everything is procedural: geometry is built in code, textures are generated on c
 
 - **What you see vs what lights the scene:** desktops show an 8-bit 8K copy of the forest photo (`public/env/forest_slope_8k.webp`, made by `scripts/tex/dome.mjs`); the 4K HDR does the lighting. Phones use the 2K HDR for both. `groundcover.js` holds the dome, the ground shader (duff over stony wheel tracks) and the loose stones and twigs.
 
+- **Evening and night:** outside day time (0.29–0.71) the same forest photo stays, relit in `groundcover.js` (`evening`, `evLight`): its sunshine is flattened to bark, moss and rock, and its sky gaps turn transparent so `eveningsky.js` (twilight palette, clouds, stars) shows through. The same dome sits in `app.envScene`, so reflections and ambient light match what you see. Any `pow()` in the sky needs a clamped base: one NaN pixel there blacks out the whole picture.
+
 ## Surfaces (`scripts/tex/gen.mjs` → `public/mat/`, in git)
 - Oak, ply, linen, ceiling felt, counter and plank are simulated offline at real scale from the close-up photos and loaded before the rig is built (`loadSurfaces` in `core/textures.js`); phones get half size. Run `node scripts/tex/gen.mjs [name]` after changing one, and keep the tile sizes in `materials.js` in step.
 - `wood()` (solid oak: doors, drawer fronts, trim) and `ply()` (the darker face frames, end panels and big walls) come from `kit.js`. `boxGeo()` at its default tile cuts every part from its own board, so neighbouring doors never match. Wide lift-up doors have lying grain.
@@ -81,6 +83,7 @@ Everything is procedural: geometry is built in code, textures are generated on c
 
 ## Windows and reflections (`core/lightzones.js`)
 - Panes named in `PANES` grow denser as the exposure opens up for a dim room, so the view outside keeps its detail. Give new window glass one of those names.
+- `darkGlass()` in `core/mirrors.js` is black glass with a real, faint reflection (fridge doors). It draws only layer 8: the cabin, its walls and all lamps.
 - The bath reflects its own baked light, not the cabin probe. In there, a roughness under 0.1 means chrome.
 
 ## Walking (`core/walker.js`)
@@ -134,6 +137,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
 | `intrusions` | outside parts poking into the cabin and the reverse |
+| `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 
 ## Performance rules

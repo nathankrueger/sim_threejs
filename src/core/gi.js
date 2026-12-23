@@ -101,9 +101,9 @@ export async function installGI(app) {
     { // phone-camera look: pull the range in toward the room's typical level (lift dark corners, calm the window side)
       const p = LIFT[v.zone]; if (p) for (let i = 0; i < acc.length; i += 12) { const e = 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8], k = Math.min(6, Math.max(0.45, Math.pow((e + 0.15 * v.mean + 1e-4) / (v.mean + 1e-4), -p))); for (let j = 0; j < 12; j++) acc[i + j] *= k; }
     }
-    if (v.zone === 1) {   // green forest light on white linen: a phone's white balance takes most of it out, also locally
-      for (let i = 0; i < acc.length; i += 12) for (let k = 0; k < 4; k++) { const m = 0.2126 * acc[i + k] + 0.7152 * acc[i + 4 + k] + 0.0722 * acc[i + 8 + k]; for (let c = 0; c < 12; c += 4) acc[i + c + k] = m + (acc[i + c + k] - m) * 0.62; }
-      evenOut(v, acc);
+    if (v.zone) {   // green forest light on white linen, blue sky light on a black dash: a phone's white balance takes most of it out, also locally
+      const sat = v.zone === 1 ? 0.62 : 0.25; for (let i = 0; i < acc.length; i += 12) for (let k = 0; k < 4; k++) { const m = 0.2126 * acc[i + k] + 0.7152 * acc[i + 4 + k] + 0.0722 * acc[i + 8 + k]; for (let c = 0; c < 12; c += 4) acc[i + c + k] = m + (acc[i + c + k] - m) * sat; }
+      if (v.zone === 1) evenOut(v, acc);
     }
     const [nx, ny, nz] = v.dims; let i = 0;
     for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i += 12) for (let c = 0; c < 3; c++) { const o = 4 * (x + W * (y + H * (v.slab + c * nz + z))); for (let k = 0; k < 4; k++) data[o + k] = toHalfFloat(acc[i + c * 4 + k]); }
@@ -118,6 +118,7 @@ export async function installGI(app) {
   const readSky = () => {
     const e = app.scene.environment; if (!e || e === skyEnv) return; skyEnv = e; mMat.uniforms.env.value = e;
     const prev = r.getRenderTarget(); r.setRenderTarget(mRT); r.render(mScene, mCam); r.readRenderTargetPixels(mRT, 0, 0, 1, 1, px); r.setRenderTarget(prev);
+    if (![0, 1, 2].every((i) => Number.isFinite(px[i]))) px.fill(0.01);
     const k = app.scene.environmentIntensity, h = app.hemi; sky.setRGB(px[0] * k + h.color.r * h.intensity / Math.PI, px[1] * k + h.color.g * h.intensity / Math.PI, px[2] * k + h.color.b * h.intensity / Math.PI);
   };
   const update = () => {

@@ -1,0 +1,71 @@
+// Legends printed on the dash and wheel keys, drawn as strokes in a 100-wide box centred on the label
+// (0119 shows them lit at night, 5490 and 5488 by day).
+const RED = '#ff3b2f', BLUE = '#3f7dff', AMBER = '#ffa531';
+/** icon in a box `vw` units wide / `vh` high, origin in the middle */
+const I = (vw, vh, f) => (c, W, H) => { const k = Math.min(W / vw, H / vh); c.translate(W / 2, H / 2); c.scale(k, k); c.lineWidth = 6; f(c); };
+const L = (c, ...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
+const P = (c, ...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); };
+const T = (c, s, x, y, px, w = 600) => { c.font = `${w} ${px}px Arial`; c.fillText(s, x, y); };
+const arc = (c, x, y, r, a = 0, b = 7) => { c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); };
+const col = (c, k) => { c.strokeStyle = c.fillStyle = k; };
+const text = (...lines) => (c, W, H) => { const px = Math.min(H / lines.length * 0.86, W / Math.max(...lines.map((l) => l.length)) * 1.55); lines.forEach((l, i) => T(c, l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * px * 1.04 + 1, px)); };
+const beam = (c, x, s) => { c.beginPath(); c.arc(x, 0, 20, -1.45, 1.45); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) L(c, x - 12, i * 14, x - 44, i * 14 + s); };
+const seat = (c) => { c.beginPath(); c.moveTo(-14, -34); c.quadraticCurveTo(-4, -8, -6, 16); c.lineTo(24, 20); c.lineTo(26, 32); c.lineTo(-16, 30); c.quadraticCurveTo(-24, -4, -26, -32); c.closePath(); c.stroke(); };
+const wave = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 7 * s, y - 7, x - 7 * s, y - 15, x, y - 22); c.stroke(); };
+const car = (c) => { c.beginPath(); c.moveTo(-30, 6); c.lineTo(-26, -8); c.lineTo(-14, -20); c.lineTo(14, -20); c.lineTo(26, -8); c.lineTo(30, 6); c.closePath(); c.stroke(); };
+const wind = (c) => { c.beginPath(); c.moveTo(-34, 22); c.lineTo(-28, -14); c.quadraticCurveTo(0, -26, 28, -14); c.lineTo(34, 22); c.quadraticCurveTo(0, 10, -34, 22); c.stroke(); for (const x of [-13, 0, 13]) wave(c, x, 26, 1); };
+const truckI = (c) => { L(c, -42, 12, -42, -8, -20, -8, -12, -24, 8, -24, 14, -8, 42, -8, 42, 12, -42, 12); arc(c, -24, 14, 7); arc(c, 24, 14, 7); };
+const spk = (c) => { P(c, -34, -10, -22, -10, -6, -24, -6, 24, -22, 10, -34, 10); c.stroke(); };
+
+export const ICON = {
+  hazard: I(100, 78, (c) => { col(c, RED); c.lineWidth = 7; P(c, 0, -32, 36, 28, -36, 28); c.stroke(); P(c, 0, -12, 17, 18, -17, 18); c.stroke(); }),
+  camera: I(100, 78, (c) => { L(c, -26, -16, 14, -16, 14, 16, -26, 16, -26, -16); P(c, 14, -4, 30, -14, 30, 14, 14, 4); c.stroke(); }),
+  traction: I(120, 78, (c) => { c.translate(-22, -8); c.scale(0.9, 0.9); car(c); c.lineWidth = 5; c.beginPath(); c.moveTo(-20, 14); c.bezierCurveTo(-6, 22, -32, 32, -14, 40); c.moveTo(14, 14); c.bezierCurveTo(28, 22, 2, 32, 20, 40); c.stroke(); T(c, 'OFF', 58, 12, 24); }),
+  prev: I(100, 64, (c) => { c.lineWidth = 5; L(c, -30, -16, -30, 16); for (const x of [-26, 2]) { P(c, x + 24, -16, x + 24, 16, x, 0); c.stroke(); } }),
+  next: I(100, 64, (c) => { c.lineWidth = 5; L(c, 30, -16, 30, 16); for (const x of [26, -2]) { P(c, x - 24, -16, x - 24, 16, x, 0); c.stroke(); } }),
+  play: I(100, 64, (c) => { c.lineWidth = 5; P(c, -26, -16, -26, 16, 0, 0); c.stroke(); L(c, 12, -16, 12, 16); L(c, 24, -16, 24, 16); }),
+  maxdef: I(150, 78, (c) => { T(c, 'MAX', -40, 0, 27); c.translate(34, -2); c.lineWidth = 5; wind(c); }),
+  reardef: I(150, 78, (c) => { T(c, 'REAR', -38, 0, 25); c.translate(38, -2); c.lineWidth = 5; c.strokeRect(-26, -20, 52, 36); for (const x of [-12, 0, 12]) wave(c, x, 26, 1); }),
+  airdir: I(110, 78, (c) => { c.lineWidth = 5; arc(c, 6, -24, 9); L(c, 6, -12, 0, 14, 24, 16, 32, 32); L(c, -34, -10, -12, -10); L(c, -20, -18, -11, -10, -20, -2); L(c, -34, 26, -6, 28); L(c, -14, 20, -5, 28, -14, 36); }),
+  auto: text('AUTO'), ac: text('A/C'), maxac: text('MAX', 'A/C'),
+  recirc: I(110, 78, (c) => { c.lineWidth = 5; car(c); c.beginPath(); c.moveTo(14, 26); c.lineTo(-16, 26); c.quadraticCurveTo(-30, 26, -30, 14); c.stroke(); L(c, 6, 18, 15, 26, 6, 34); }),
+  heatwheel: I(100, 78, (c) => { c.lineWidth = 5; arc(c, -8, 0, 24); arc(c, -8, 0, 6); L(c, -32, 0, -14, 0); L(c, -2, 0, 16, 0); L(c, -8, 6, -8, 24); for (const y of [12, 30]) wave(c, 30, y, 1); }),
+  seatheat: I(100, 78, (c) => { col(c, RED); c.lineWidth = 6; seat(c); wave(c, 10, 8, 1); wave(c, 22, 8, 1); }),
+  seatheat2: I(100, 78, (c) => { col(c, RED); c.lineWidth = 6; seat(c); wave(c, 10, 8, 1); wave(c, 22, 8, 1); }),
+  seatvent: I(100, 78, (c) => { col(c, BLUE); c.lineWidth = 6; seat(c); for (const y of [-20, -8, 4]) L(c, 8, y, 28, y); }),
+  seatvent2: I(100, 78, (c) => { col(c, BLUE); c.lineWidth = 6; seat(c); for (const y of [-20, -8, 4]) L(c, 8, y, 28, y); }),
+  fan: I(230, 58, (c) => { col(c, '#33363b'); P(c, -84, -10, -56, -10, -70, 12); c.fill(); P(c, 84, 12, 56, 12, 70, -10); c.fill(); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * 2 * Math.PI) / 3); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-16, -10, -10, -26, 6, -24); c.bezierCurveTo(12, -16, 8, -6, 0, 0); c.fill(); c.restore(); } }),
+  vol: (c, W, H) => { c.translate(W / 2, H / 2); c.lineWidth = 4; T(c, 'VOL', 0, -12, 27); arc(c, 0, 20, 10, -0.9, 4.04); L(c, 0, 6, 0, 18); },
+  tune: (c, W, H) => T(c, 'TUNE', W / 2, H / 2 + 1, 27),
+  dualL: (c, W, H) => { c.translate(W / 2, H / 2); c.lineWidth = 5; arc(c, 0, 1, 12, -0.9, 4.04); L(c, 0, -15, 0, -3); c.lineWidth = 7; c.strokeStyle = BLUE; arc(c, 0, 0, 56, Math.PI - 0.75, Math.PI + 0.55); c.strokeStyle = RED; arc(c, 0, 0, 56, -0.55, 0.75); },
+  dualR: (c, W, H) => { c.translate(W / 2, H / 2); T(c, 'DUAL', 0, 1, 25); c.lineWidth = 7; c.strokeStyle = BLUE; arc(c, 0, 0, 56, Math.PI - 0.75, Math.PI + 0.55); c.strokeStyle = RED; arc(c, 0, 0, 56, -0.55, 0.75); },
+  h2: text('2H'), h4: text('4H'), l4: text('4L'),
+  exh: I(120, 74, (c) => { c.lineWidth = 5; arc(c, 0, 0, 24); arc(c, 0, 0, 36, 2.45, 3.85); arc(c, 0, 0, 36, -0.7, 0.7); T(c, 'EXH', 0, 1, 19, 700); }),
+  driveMode: (c, W, H) => { T(c, 'DRIVE', W / 2, H / 2 - 12, 25); T(c, 'MODE', W / 2, H / 2 + 14, 25); },
+  trailerKnob: I(100, 100, (c) => { c.strokeStyle = 'rgba(200,204,210,0.75)'; c.lineWidth = 5; arc(c, 0, 0, 32, 0.9, 5.4); c.strokeRect(-14, -12, 26, 18); L(c, 12, 2, 24, 2); arc(c, -2, 10, 5); }),
+  glovebox: I(110, 80, (c) => { c.strokeStyle = 'rgba(150,154,160,0.85)'; c.lineWidth = 5; P(c, -34, -26, 34, -22, 38, 14, -30, 16); c.stroke(); L(c, -30, 16, -40, 24, -34, -26); L(c, -6, 4, 8, 4); L(c, -20, 26, 28, 26); }),
+  hold: I(100, 88, (c) => { c.lineWidth = 6; arc(c, 0, 0, 22); arc(c, 0, 0, 36, 2.3, 3.98); arc(c, 0, 0, 36, -0.84, 0.84); T(c, 'A', 0, 1, 26); }),
+  descent: I(100, 88, (c) => { c.lineWidth = 6; L(c, -40, -6, 40, 34); c.save(); c.rotate(0.46); c.translate(-2, -22); c.scale(0.62, 0.62); truckI(c); c.restore(); }),
+  // lamp switch panel
+  fog: I(110, 90, (c) => { c.lineWidth = 6; c.translate(8, 0); beam(c, 6, 0); c.beginPath(); c.moveTo(-26, -28); c.bezierCurveTo(-34, -12, -18, 4, -28, 28); c.stroke(); }),
+  truckLamp: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, 8); truckI(c); L(c, -30, -16, -40, -26); L(c, -22, -20, -24, -32); }),
+  trailer2x: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, -10); truckI(c); T(c, '2x', -8, 40, 30); }),
+  lampPos: (c, W, H) => { c.lineWidth = 4; const y = (i) => 32 + i * 62; arc(c, W / 2 + 6, y(0), 14); c.save(); c.translate(W / 2 + 6, y(1)); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 9, 0, 9, s > 0 ? -1.5 : 1.65, s > 0 ? 1.5 : 4.65); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) L(c, s * 24, i * 7, s * 32, i * 9); } c.restore(); c.save(); c.translate(W / 2 + 12, y(2)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); T(c, 'A', W - 14, y(2) + 2, 20); c.save(); c.translate(W / 2 + 12, y(3)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); c.fillStyle = AMBER; c.fillRect(2, y(2) - 4, 12, 8); },
+  dimUp: I(100, 96, (c) => { T(c, '+', -26, -24, 40); c.lineWidth = 5; arc(c, 6, 14, 12, 3.4, 6.0); for (let i = 0; i < 5; i++) { const a = 3.5 + i * 0.6; L(c, 6 + Math.cos(a) * 20, 14 + Math.sin(a) * 20, 6 + Math.cos(a) * 29, 14 + Math.sin(a) * 29); } }),
+  dimDn: I(100, 96, (c) => { T(c, '−', -26, -24, 40); c.lineWidth = 5; arc(c, 6, 14, 12, 3.4, 6.0); for (let i = 0; i < 5; i++) { const a = 3.5 + i * 0.6; L(c, 6 + Math.cos(a) * 20, 14 + Math.sin(a) * 20, 6 + Math.cos(a) * 29, 14 + Math.sin(a) * 29); } }),
+  cargo: I(110, 96, (c) => { c.lineWidth = 5; L(c, -8, -22, 30, -22, 30, 20, -8, 20, -8, -22); L(c, 4, 20, 4, 30, 18, 30, 18, 20); for (let i = -1; i < 2; i++) L(c, -16, i * 11 - 4, -36, i * 13 - 4); }),
+  bedLamp: I(110, 96, (c) => { c.lineWidth = 5; L(c, -30, -22, 8, -22, 8, 20, -30, 20, -30, -22); for (let i = -1; i < 2; i++) L(c, 16, i * 11 - 14, 34, i * 13 - 18); L(c, -18, 20, -18, 30, -4, 30, -4, 20); }),
+  epb: (c, W, H) => { c.save(); c.translate(W / 2, 32); c.scale(0.62, 0.62); c.lineWidth = 7; arc(c, 0, 0, 24); arc(c, 0, 0, 40, 2.3, 3.98); arc(c, 0, 0, 40, -0.84, 0.84); T(c, 'P', 0, 2, 32, 700); c.restore(); T(c, 'PULL ON', W / 2, H - 20, 27); },
+  pedal: (c, W, H) => { c.translate(W / 2, H / 2); c.lineWidth = 5; P(c, 0, -80, 14, -62, -14, -62); c.fill(); P(c, 0, 80, 14, 62, -14, 62); c.fill(); L(c, -30, -14, 4, 6, 30, 6, 30, 16, 0, 16, -34, -4, -30, -14); },
+  // steering wheel
+  acc: I(100, 100, (c) => { c.lineWidth = 5; c.save(); c.translate(-10, -14); c.scale(0.72, 0.72); car(c); c.restore(); arc(c, 10, 16, 20, 2.5, 6.9); L(c, 10, 16, 22, 4); }),
+  setp: text('SET+'), xo: text('X/O'), setm: text('SET−'),
+  gap: I(100, 100, (c) => { c.lineWidth = 5; c.save(); c.translate(0, -22); c.scale(0.7, 0.7); car(c); c.restore(); for (let i = 0; i < 3; i++) L(c, -12 - i * 7, 2 + i * 14, 12 + i * 7, 2 + i * 14); }),
+  lane: I(100, 100, (c) => { c.lineWidth = 5; c.save(); c.scale(0.62, 0.62); car(c); L(c, -30, 6, -30, 22, 30, 22, 30, 6); c.restore(); for (const s of [-1, 1]) { L(c, s * 24, -26, s * 27, -10); L(c, s * 29, 2, s * 32, 18); L(c, s * 34, 26, s * 35, 34); } }),
+  volm: I(110, 80, (c) => { c.lineWidth = 5; spk(c); L(c, 10, 0, 32, 0); }), volp: I(110, 80, (c) => { c.lineWidth = 5; spk(c); L(c, 10, 0, 34, 0); L(c, 22, -12, 22, 12); }),
+  voice: I(100, 90, (c) => { c.lineWidth = 5; c.beginPath(); c.arc(-6, -8, 18, 1.0, 4.9); c.lineTo(8, -10); c.lineTo(2, -2); c.stroke(); for (const r of [12, 24]) arc(c, 8, -8, r, -0.8, 0.8); L(c, -22, 12, -22, 34); L(c, 2, 14, 4, 34); }),
+  back: (c, W, H) => { c.save(); c.translate(W / 2, H / 2 - 14); c.lineWidth = 6; c.beginPath(); c.moveTo(-20, -8); c.lineTo(10, -8); c.quadraticCurveTo(26, -8, 26, 6); c.quadraticCurveTo(26, 18, 10, 18); c.lineTo(-6, 18); c.stroke(); L(c, -8, -20, -20, -8, -8, 4); c.restore(); T(c, 'BACK', W / 2, H - 18, 24); },
+  menu: (c, W, H) => { c.lineWidth = 6; for (let i = 0; i < 4; i++) L(c, W / 2 - 22, 16 + i * 11, W / 2 + 22, 16 + i * 11); T(c, 'MENU', W / 2, H - 18, 24); },
+  up: I(60, 50, (c) => { c.lineWidth = 5; P(c, 0, -13, 16, 12, -16, 12); c.stroke(); }), down: I(60, 50, (c) => { c.lineWidth = 5; P(c, 0, 13, 16, -12, -16, -12); c.stroke(); }), ok: text('OK'),
+  phone: I(100, 70, (c) => { c.lineWidth = 7; c.beginPath(); c.arc(0, 26, 34, Math.PI * 1.17, Math.PI * 1.83); c.stroke(); for (const s of [-1, 1]) { c.save(); c.translate(s * 29, 11); c.rotate(s * 0.5); c.fillRect(-7, -4, 14, 15); c.restore(); } }),
+};

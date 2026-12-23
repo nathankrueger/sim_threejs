@@ -289,7 +289,7 @@ function installProbes(app) {
     r.setRenderTarget(meterRT); r.render(meterScene, meterCam);
     r.readRenderTargetPixels(meterRT, 0, 0, 1, 1, px);
     r.setRenderTarget(prev);
-    return px[0];
+    return Number.isFinite(px[0]) ? px[0] : 0;
   };
 
   // ---- capture: one cube face per frame; the 7th step filters it into a PMREM
@@ -349,7 +349,7 @@ function installProbes(app) {
     if (clock > 0.25) {
       clock = 0;
       const s = signature();
-      if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(app.gi ? 1 : 2); } }
+      if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(3); } }                    // glass in the capture mirrors the capture before it: three rounds flush the old light out
     }
     // the probe for the zone the camera is in refreshes every few seconds (doors, shades, curtains)
     const zone = app._listenerZone?.() ?? 'outside';
@@ -369,13 +369,14 @@ function installProbes(app) {
       const z = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = Math.max(0.05, base);
       // By lamplight a phone keeps the evening mood: darker than by day (3094, 3103).
       // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.085 : app.photoEnv?.active === false ? 0.13 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? 0.13 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
         target = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
+    if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
     if (Math.abs(adapt / paneK - 1) > 0.01) { paneK = adapt; for (const m of panes) m.opacity = 1 - Math.min(1 - m.userData.baseOpacity, HOLD / adapt); }
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light

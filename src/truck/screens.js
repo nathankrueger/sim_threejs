@@ -26,63 +26,73 @@ export function buildScreens(app) {
     s.update();
   }
 
-  function arcGauge(g, cx, cy, r, frac, color, a0 = Math.PI * 0.8, a1 = Math.PI * 2.2) {
-    g.lineWidth = 7; g.strokeStyle = '#1f262e'; g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke();
-    g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 12;
-    g.beginPath(); g.arc(cx, cy, r, a0, a0 + (a1 - a0) * Math.max(0.001, frac)); g.stroke(); g.shadowBlur = 0;
-  }
-
   const F = (w, px) => `${w} ${px}px "Helvetica Neue", Arial, sans-serif`;
   function txt(g, s, x, y, font, color, align = 'center') { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); }
 
-  /** 12" cluster, laid out like photo 1524: tach, gauge row + measurements card, big digital speed. */
+  // cluster icons, 40 px box centred on (x, y)
+  const CI = {
+    temp(g) { g.beginPath(); g.moveTo(0, -17); g.lineTo(0, 2); g.moveTo(0, -14); g.lineTo(9, -14); g.moveTo(0, -7); g.lineTo(9, -7); g.stroke(); g.beginPath(); g.arc(0, 6, 5, 0, 7); g.fill(); g.beginPath(); for (const x of [-15, 0]) { g.moveTo(x, 15); g.quadraticCurveTo(x + 4, 10, x + 8, 15); g.quadraticCurveTo(x + 12, 20, x + 15, 15); } g.stroke(); },
+    oil(g) { g.beginPath(); g.moveTo(-18, -5); g.lineTo(-9, -1); g.lineTo(-9, 10); g.lineTo(9, 10); g.lineTo(19, -5); g.lineTo(6, 0); g.lineTo(-9, -1); g.moveTo(-3, -1); g.lineTo(-3, -7); g.moveTo(-8, -8); g.lineTo(2, -8); g.stroke(); g.beginPath(); g.arc(20, 5, 2.4, 0, 7); g.fill(); },
+    trans(g) { for (const [x, y, r, n] of [[-4, -3, 9, 8], [9, 10, 5, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4)); g.stroke(); } } g.beginPath(); g.moveTo(-4, -9); g.lineTo(-4, -1); g.stroke(); },
+    fuel(g) { g.strokeRect(-10, -15, 16, 28); g.beginPath(); g.moveTo(-6, -9); g.lineTo(2, -9); g.moveTo(6, -8); g.lineTo(13, -2); g.lineTo(13, 9); g.moveTo(-14, 13); g.lineTo(10, 13); g.stroke(); },
+    batt(g) { g.strokeRect(-15, -8, 30, 18); g.beginPath(); g.moveTo(-9, -8); g.lineTo(-9, -12); g.moveTo(9, -8); g.lineTo(9, -12); g.moveTo(-10, 1); g.lineTo(-3, 1); g.moveTo(3, 1); g.lineTo(11, 1); g.moveTo(7, -3); g.lineTo(7, 5); g.stroke(); },
+    turbo(g) { g.beginPath(); g.arc(0, 0, 10, 0.5, 5.4); g.lineTo(18, -10); g.moveTo(18, -4); g.lineTo(8, -3); g.stroke(); g.beginPath(); g.arc(0, 0, 4, 0, 7); g.stroke(); },
+    brake(g) { g.beginPath(); g.arc(0, 0, 10, 0, 7); g.stroke(); for (const s of [0, Math.PI]) { g.beginPath(); g.arc(0, 0, 17, s - 0.9, s + 0.9); g.stroke(); } g.beginPath(); g.moveTo(0, -5); g.lineTo(0, 2); g.moveTo(0, 5); g.lineTo(0, 6); g.stroke(); },
+    filter(g) { g.strokeRect(-9, -9, 18, 18); g.beginPath(); for (const y of [-4, 4]) { g.moveTo(-18, y); g.lineTo(18, y); } g.moveTo(0, -9); g.lineTo(0, 9); g.stroke(); },
+    def(g) { g.beginPath(); g.moveTo(0, -14); g.quadraticCurveTo(12, 2, 0, 6); g.quadraticCurveTo(-12, 2, 0, -14); g.moveTo(-16, 12); g.lineTo(16, 12); g.stroke(); },
+  };
+  const icon = (g, k, x, y, s = 1, col = '#e9f0f7') => { g.save(); g.translate(x, y); g.scale(s, s); g.strokeStyle = g.fillStyle = col; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; CI[k](g); g.restore(); };
+  /** round gauge as in photo 1527: hairline ring, a ribbed band outside it that fills to the reading, end ticks */
+  function dial(g, x, y, r, a0, a1, f, stops, red = 1) {
+    const an = (t) => a0 + (a1 - a0) * Math.min(1, Math.max(0, t)), ring = (r1, p, q, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r1, p, q); g.stroke(); };
+    ring(r, a0, an(red), '#3a7f9c', 3); if (red < 1) { ring(r, an(red), a1, '#d2222e', 4); ring(r + 13, an(red), a1, 'rgba(150,16,26,0.75)', 20); }
+    if (f > 0.004) {
+      const cg = g.createConicGradient ? g.createConicGradient(a0 - 0.2, x, y) : null; if (cg) { const k = (a1 - a0) / 6.283, o = 0.2 / 6.283; stops.forEach(([t, c]) => cg.addColorStop(Math.min(1, o + t * k), c)); }
+      ring(r + 14, a0, an(f), cg || BLUE, 24); g.save(); g.beginPath(); g.arc(x, y, r + 26, a0, an(f)); g.arc(x, y, r + 2, an(f), a0, true); g.clip(); g.strokeStyle = 'rgba(2,8,18,0.42)'; g.lineWidth = 2; for (let a = a0; a < an(f); a += 0.030) { g.beginPath(); g.moveTo(x + Math.cos(a) * (r + 2), y + Math.sin(a) * (r + 2)); g.lineTo(x + Math.cos(a) * (r + 27), y + Math.sin(a) * (r + 27)); g.stroke(); } g.restore();
+      const e = an(f); g.strokeStyle = '#eefaff'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + Math.cos(e) * (r - 3), y + Math.sin(e) * (r - 3)); g.lineTo(x + Math.cos(e) * (r + 28), y + Math.sin(e) * (r + 28)); g.stroke();
+    }
+    for (const [a, c] of [[a0, '#dfe9f2'], [a1, red < 1 ? '#ff3b46' : '#dfe9f2']]) { g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6)); g.lineTo(x + Math.cos(a) * (r + 24), y + Math.sin(a) * (r + 24)); g.stroke(); }
+    return an;
+  }
+
+  /** 12" cluster, laid out like photos 1527 and 7664: rpm dial, four small gauges over the measurements list, speed dial, status bar. */
   function drawCluster() {
     const g = cl.ctx, W = CW, H = CH, t = truck();
     const rpm = t?.rpm?.() ?? 0, mph = t?.speed?.() ?? 0, gear = t?.gear?.() ?? 'P', run = t?.isRunning?.() ?? false, ign = t?.ignitionOn?.() ?? false;
-    state.needleRpm += (rpm - state.needleRpm) * 0.35; state.needleSpd += (mph - state.needleSpd) * 0.35;
-    g.globalAlpha = 1; g.fillStyle = '#020305'; g.fillRect(0, 0, W, H);
-    g.globalAlpha = Math.min(1, state.boot);
-    const glow = g.createRadialGradient(W / 2, H * 1.1, 20, W / 2, H * 1.1, W * 0.5); glow.addColorStop(0, 'rgba(28,66,110,0.55)'); glow.addColorStop(1, 'rgba(6,12,20,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    // tachometer: thin ring, glowing blue sweep, red band
-    const tx = 222, ty = 262, R = 158, A0 = Math.PI * 0.78, A1 = Math.PI * 2.02, an = (f) => A0 + (A1 - A0) * Math.min(1, Math.max(0, f));
-    const ring = (cx, cy, r, a0, a1, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke(); };
-    ring(tx, ty, R, A0, A1, '#27313c', 4); ring(tx, ty, R - 4, an(4 / 5), A1, '#d8352b', 9);
-    for (let i = 0; i <= 25; i++) { const a = an(i / 25), maj = i % 5 === 0, r0 = R - (maj ? 26 : 15); g.strokeStyle = i >= 20 ? '#ff5a4a' : maj ? '#eef3f8' : '#66727f'; g.lineWidth = maj ? 4 : 2; g.beginPath(); g.moveTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0); g.lineTo(tx + Math.cos(a) * (R - 4), ty + Math.sin(a) * (R - 4)); g.stroke(); if (maj) txt(g, String(i / 5), tx + Math.cos(a) * (R - 48), ty + Math.sin(a) * (R - 48), F(500, 30), i >= 20 ? '#ff6a5a' : '#eef3f8'); }
-    const f = state.needleRpm / 5000;
-    if (f > 0.005) { const grd = g.createRadialGradient(tx, ty, R * 0.62, tx, ty, R); grd.addColorStop(0, 'rgba(47,163,255,0)'); grd.addColorStop(1, 'rgba(47,163,255,0.75)'); g.fillStyle = grd; g.beginPath(); g.arc(tx, ty, R - 6, A0, an(f)); g.arc(tx, ty, R * 0.6, an(f), A0, true); g.fill(); }
-    { const a = an(f); g.strokeStyle = '#9fd4ff'; g.shadowColor = BLUE; g.shadowBlur = 16; g.lineWidth = 7; g.beginPath(); g.moveTo(tx + Math.cos(a) * R * 0.58, ty + Math.sin(a) * R * 0.58); g.lineTo(tx + Math.cos(a) * (R - 6), ty + Math.sin(a) * (R - 6)); g.stroke(); g.shadowBlur = 0; }
-    txt(g, 'RPMx1000', tx, ty + 62, F(400, 20), '#93a1b0'); txt(g, run ? 'DIESEL' : ign ? 'READY' : 'OFF', tx, ty + 8, F(600, 26), run ? '#dfe8f1' : '#7e8b99');
-    // four small gauges
-    const GA = [['C', 'H', run ? 0.5 : 0.14, 'temp'], ['L', 'H', run ? 0.56 : 0, 'oil'], ['C', 'H', run ? 0.44 : 0.1, 'trans'], ['E', 'F', 0.78, 'fuel']];
+    state.needleRpm += (rpm - state.needleRpm) * 0.35; state.needleSpd += (mph - state.needleSpd) * 0.35; const WHT = '#f1f6fb';
+    g.globalAlpha = 1; g.fillStyle = '#04070d'; g.fillRect(0, 0, W, H); g.globalAlpha = Math.min(1, state.boot);
+    { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#050910'); q.addColorStop(1, '#0a1626'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+    // rpm
+    const A0 = Math.PI * 0.72, A1 = Math.PI * 2.26, tx = 262, ty = 316, R = 160, an = dial(g, tx, ty, R, A0, A1, state.needleRpm / 5000, [[0, '#6fd3f2'], [0.35, '#bff2ff'], [1, '#e8fbff']], 0.8);
+    for (let i = 0; i <= 5; i++) { const a = an(i / 5), red = i >= 4, rr = R - 27; txt(g, String(i), tx + Math.cos(a) * rr, ty + Math.sin(a) * rr, F(500, 35), red ? '#ff3b46' : WHT); if (i > 0 && i < 5) { g.strokeStyle = red ? '#ff3b46' : '#8fb9cd'; g.lineWidth = 3; g.beginPath(); g.moveTo(tx + Math.cos(a) * (R + 30), ty + Math.sin(a) * (R + 30)); g.lineTo(tx + Math.cos(a) * (R + 37), ty + Math.sin(a) * (R + 37)); g.stroke(); } }
+    txt(g, 'RPMx1000', tx, ty + 72, F(500, 25), WHT);
+    // four small gauges: arc over the icon, needle tick, hot end in red (yellow then red for the transmission)
+    const GA = [['C', 'H', run ? 0.5 : 0.12, 'temp'], ['L', 'H', run ? 0.55 : 0.02, 'oil'], ['C', 'H', run ? 0.44 : 0.10, 'trans'], ['E', 'F', 0.78, 'fuel']];
     GA.forEach(([lo, hi, v, k], i) => {
-      const x = 560 + i * 138, y = 78, r = 36, a0 = Math.PI * 1.12, a1 = Math.PI * 1.88;
-      ring(x, y, r, a0, a1, '#2c3742', 7); ring(x, y, r, a0, a0 + (a1 - a0) * v, k === 'fuel' ? '#e9eff5' : '#4fb2ff', 7);
-      txt(g, lo, x - r, y + 14, F(400, 17), '#8794a2'); txt(g, hi, x + r, y + 14, F(400, 17), '#8794a2');
-      g.strokeStyle = g.fillStyle = '#e9eff5'; g.lineWidth = 3;
-      if (k === 'fuel') { g.strokeRect(x - 9, y - 12, 13, 22); g.beginPath(); g.moveTo(x + 4, y - 6); g.lineTo(x + 11, y - 1); g.lineTo(x + 11, y + 8); g.stroke(); }
-      else if (k === 'oil') { g.beginPath(); g.moveTo(x - 14, y - 2); g.lineTo(x + 6, y - 2); g.lineTo(x + 14, y - 9); g.moveTo(x - 11, y - 2); g.lineTo(x - 9, y + 9); g.lineTo(x + 7, y + 9); g.lineTo(x + 9, y - 2); g.stroke(); }
-      else { g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y + 3); g.moveTo(x, y - 9); g.lineTo(x + 7, y - 9); g.moveTo(x, y - 3); g.lineTo(x + 7, y - 3); g.stroke(); g.beginPath(); g.arc(x, y + 7, 5, 0, 7); g.fill(); }
+      const x = 556 + i * 145, y = 84, r = 43, a0 = Math.PI * 0.98, a1 = Math.PI * 2.02, a = a0 + (a1 - a0) * v, ring = (p, q, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, p, q); g.stroke(); };
+      ring(a0, a1, '#27506f', 4); ring(a0, a, '#4db4ff', 7); if (k === 'temp') ring(a1 - 0.42, a1, '#ff3040', 7); if (k === 'trans') { ring(a1 - 0.85, a1 - 0.36, '#ffd23c', 6); ring(a1 - 0.36, a1, '#ff3040', 6); } if (k === 'oil') ring(a0, a0 + 0.2, '#ff3040', 6);
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + Math.cos(a) * (r - 7), y + Math.sin(a) * (r - 7)); g.lineTo(x + Math.cos(a) * (r + 10), y + Math.sin(a) * (r + 10)); g.stroke();
+      icon(g, k, x, y - 4, 1.12); txt(g, lo, x - 45, y + 32, F(600, 29), WHT); txt(g, hi, x + 45, y + 32, F(600, 29), WHT); if (k === 'fuel') { txt(g, '512', x, y + 32, F(600, 27), WHT); txt(g, 'mi to E', x, y + 58, F(500, 21), WHT); }
     });
-    // measurements card
-    const px = 508, py = 128, pw = 520, ph = 292;
-    g.fillStyle = 'rgba(13,24,38,0.9)'; roundRect(g, px, py, pw, ph, 14); g.fill();
-    const hd = g.createLinearGradient(px, 0, px + pw, 0); hd.addColorStop(0, 'rgba(30,99,184,0.15)'); hd.addColorStop(0.5, '#1f63b4'); hd.addColorStop(1, 'rgba(30,99,184,0.15)'); g.fillStyle = hd; g.fillRect(px + 6, py + 8, pw - 12, 46);
-    const boost = t?.boost?.() ?? 0, eb = t?.engineBrake?.() ?? 0, amb = Math.round(sys.outsideF ?? 58);
-    txt(g, run ? 'Diesel Measurements' : 'General Measurements', px + pw / 2, py + 32, F(600, 27), '#ffffff');
-    const rows = run ? [['Turbo Boost', `${Math.round(boost)}`, 'psi'], ['Exhaust Brake', `${Math.round(eb)}`, '%'], ['Exhaust Filter', '65', '%'], ['DEF Level', '72', '%']]
-      : [['Engine Coolant Temp', `${amb + 6}`, '°F'], ['Transmission Temp', `${amb + 3}`, '°F'], ['Engine Oil Temp', `${amb + 5}`, '°F'], ['Battery Voltage', ign ? '12.6' : '12.5', 'v']];
-    rows.forEach(([k, v, u], i) => { const y = py + 92 + i * 52; if (i) { g.fillStyle = 'rgba(120,150,180,0.16)'; g.fillRect(px + 24, y - 27, pw - 48, 1.5); } g.fillStyle = '#4fb2ff'; g.beginPath(); g.arc(px + 38, y, 6, 0, 7); g.fill(); txt(g, k, px + 60, y, F(400, 27), '#d5dee8', 'left'); txt(g, v, px + pw - 62, y, F(600, 29), '#ffffff', 'right'); txt(g, u, px + pw - 54, y + 2, F(400, 19), '#9fb0c1', 'left'); });
-    // speed (right)
-    const sx = W - 222, sy2 = 262; ring(sx, sy2, R, A0 - 0.18, A1 + 0.5, '#27313c', 4); if (state.needleSpd > 0.3) ring(sx, sy2, R, A0 - 0.18, A0 - 0.18 + (A1 - A0 + 0.68) * Math.min(1, state.needleSpd / 100), BLUE, 8);
-    txt(g, String(Math.round(state.needleSpd)), sx, sy2 - 10, F(600, 118), '#ffffff'); txt(g, 'MPH', sx, sy2 + 66, F(400, 24), '#93a1b0'); txt(g, '0', sx - 122, sy2 + 122, F(400, 19), '#93a1b0'); txt(g, '100', sx + 122, sy2 + 122, F(400, 19), '#93a1b0');
-    // speed-limit sign, telltales
-    g.strokeStyle = '#eef3f8'; g.lineWidth = 3; g.strokeRect(W - 74, 34, 46, 58); txt(g, 'LIMIT', W - 51, 48, F(600, 13), '#eef3f8'); txt(g, '55', W - 51, 72, F(700, 28), '#eef3f8');
-    if (!run) { txt(g, '⚠', 52, 62, F(600, 34), '#ffb02e'); txt(g, 'PARK', 122, 62, F(700, 20), '#ff4a3c'); }
-    // gear strip + info line
-    const cur = t?.currentGear?.() ?? 1; let x = 470;
-    for (const q of ['P', 'R', 'N', 'D', 'M', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']) { const on = q === gear || (gear === 'D' && q === String(cur)); g.font = F(on ? 700 : 500, on ? 38 : 27); const w = g.measureText(q).width; txt(g, q, x + w / 2, 466, g.font, on ? ORANGE : '#aab6c3'); x += w + (q === 'M' ? 22 : 12); }
-    txt(g, `${amb}°F`, 60, 536, F(500, 26), '#dfe7ef', 'left'); txt(g, `${state.odo.toFixed(1)} mi`, W - 60, 536, F(500, 26), '#dfe7ef', 'right');
-    txt(g, run ? 'Range 512 mi' : ign ? 'Accessory mode' : 'To start: press brake, push ENGINE START', W / 2, 536, F(400, 25), run ? '#b9c7d5' : '#ffd08a');
+    // measurements
+    const px = 524, pw = 478, boost = t?.boost?.() ?? 0, eb = t?.engineBrake?.() ?? 0, amb = Math.round(sys.outsideF ?? 58);
+    { const q = g.createLinearGradient(0, 166, 0, 220); q.addColorStop(0, '#2d74ab'); q.addColorStop(1, '#1d5688'); g.fillStyle = q; g.fillRect(px, 166, pw, 54); } txt(g, run ? 'Diesel Measurements' : 'General Measurements', px + pw / 2, 194, F(700, 33), '#ffffff');
+    const rows = run ? [['turbo', 'Turbo Boost', `${Math.round(boost)}`, 'psi'], ['brake', 'Engine Brake', `${Math.round(eb)}`, '%'], ['filter', 'Exhaust Filter', '65', '%'], ['def', 'DEF Level', '72', '%']]
+      : [['temp', 'Engine Coolant Temp', `${amb + 6}`, '°F'], ['trans', 'Transmission Temp', `${amb + 3}`, '°F'], ['temp', 'Engine Oil Temp', `${amb + 5}`, '°F'], ['batt', 'Battery Voltage', ign ? '12.6' : '12.5', 'v']];
+    rows.forEach(([ic, k, v, u], i) => { const y = 256 + i * 60; icon(g, ic, px + 48, y, 0.98); txt(g, k, px + 78, y, F(600, 29), WHT, 'left'); g.font = F(600, 24); const uw = g.measureText(u).width; txt(g, u, px + pw - 8, y + 1, F(600, 24), WHT, 'right'); txt(g, v, px + pw - 10 - uw, y, F(600, 31), WHT, 'right'); });
+    // speed
+    const sx = 1262, sy2 = 322, R2 = 166; dial(g, sx, sy2, R2, A0, A1, state.needleSpd / 100, [[0, '#0a4df0'], [0.4, '#2f9bff'], [0.75, '#9fe4ff'], [1, '#e8fbff']]);
+    txt(g, String(Math.round(state.needleSpd)), sx, sy2 - 8, F(600, 142), '#ffffff'); txt(g, 'MPH', sx, sy2 + 78, F(500, 25), WHT); txt(g, '0', sx - 76, sy2 + 146, F(500, 31), WHT); txt(g, '100', sx + 80, sy2 + 146, F(500, 31), WHT);
+    for (let i = 1; i < 10; i++) { const a = A0 + ((A1 - A0) * i) / 10; g.fillStyle = '#6f8ba0'; g.beginPath(); g.arc(sx + Math.cos(a) * (R2 + 36), sy2 + Math.sin(a) * (R2 + 36), 2.2, 0, 7); g.fill(); }
+    // speed-limit sign and telltales, lower right
+    g.fillStyle = '#e8edf2'; roundRect(g, W - 82, 396, 54, 72, 5); g.fill(); txt(g, 'SPEED', W - 55, 408, F(700, 12), '#20262d'); txt(g, 'LIMIT', W - 55, 421, F(700, 12), '#20262d'); txt(g, '55', W - 55, 448, F(700, 34), '#20262d');
+    // status bar with its chevron notch
+    g.fillStyle = '#243240'; g.fillRect(0, 494, W, 72); g.fillStyle = '#3b4c5e'; g.fillRect(0, 494, W, 2.5); g.fillStyle = '#152029'; g.beginPath(); g.moveTo(488, 494); g.lineTo(1000, 494); g.lineTo(968, 566); g.lineTo(520, 566); g.closePath(); g.fill();
+    const cur = t?.currentGear?.() ?? 1; let x = 78;
+    for (const q of ['P', 'R', 'N', 'D', 'M', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']) { const n = +q > 0, on = q === gear || (gear === 'D' && q === String(cur)); g.font = F(700, on && !n ? 58 : n ? 32 : 44); const w = g.measureText(q).width; txt(g, q, x + w / 2, on && !n ? 526 : n ? 536 : 530, g.font, on ? ORANGE : WHT); x += w + (n ? 5 : 4); }
+    txt(g, run || !ign ? '' : 'Accessory mode', 744, 531, F(500, 26), '#ffd08a'); if (!ign) txt(g, 'Press brake + ENGINE START', 744, 531, F(500, 29), '#ffd08a');
+    txt(g, 'NW', 1052, 531, F(500, 30), WHT); txt(g, `${state.odo.toFixed(1)} mi`, 1262, 531, F(500, 31), WHT); txt(g, `${amb}°F`, 1440, 531, F(500, 27), WHT);
+    if (!run) { txt(g, 'PARK', 92, 60, F(700, 26), '#ff4a3c'); g.strokeStyle = '#ff4a3c'; g.lineWidth = 3; roundRect(g, 50, 42, 84, 34, 6); g.stroke(); }
     g.globalAlpha = 1; cl.update();
   }
 

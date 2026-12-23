@@ -128,6 +128,11 @@ export function buildControls(app, root, parts) {
     registerInteractable(interior.glovebox, { id: 'truck.glovebox', label: 'Glovebox', group: G, action: () => act.glove.toggle(), state: () => (act.glove.isOpen ? 'Open' : 'Closed'), verb: () => (act.glove.isOpen ? 'Close' : 'Open') });
   }
 
+  if (interior.upperGlovebox) {                                  // upper box: brushed door over the shelf, released by the button under the vent (7874, 7875)
+    act.upperGlove = new Actuator({ duration: 0.8, ease: ease.inOut, apply: (t) => { interior.upperGlovebox.rotation.x = -t * 1.18; }, onArrive: (tg) => { if (tg < 0.5) playSfx('latch', interior.upperGlovebox, { zone: 'cab', volume: 0.6 }); } });
+    registerInteractable([interior.upperGlovebox, interior.controls.upperBoxBtn], { id: 'truck.upperGlovebox', label: 'Upper glovebox', group: G, action: () => { playSfx('click', interior.controls.upperBoxBtn, { zone: 'cab', volume: 0.6 }); act.upperGlove.toggle(); }, state: () => (act.upperGlove.isOpen ? 'Open' : 'Closed'), verb: () => (act.upperGlove.isOpen ? 'Close' : 'Open') });
+  }
+
   // ---------------------------------------------------------------- engine
   const diesel = new DieselSound({ bay: engineBayAnchor(root), exhaust: chassis.tailpipe });
   const E = {

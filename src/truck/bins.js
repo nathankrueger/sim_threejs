@@ -10,6 +10,7 @@ import { mat } from '../core/materials.js';
 import { rbox, roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { PM } from './doorpanel.js';
+import { DM } from './dash-kit.js';
 import { ss, lerp, edge, fillet, dense, relief, loft, cap, bead, stitches } from './sculpt.js';
 
 const cache = new Map();
@@ -64,7 +65,8 @@ export function buildConsole(parent, { floorY }) {
     // rail: satin face leaning in, rising to the stack; bright strip on top
     const lift = (x) => 0.022 * ss(2.76, XE, x), sec = [[-0.006, 1.0800], [0.0085, 1.0805], [0.0135, 1.0835], [0.0152, 1.0890], [0.0140, 1.1150], [0.0105, 1.1450], [0.0060, 1.1680], [0.0030, 1.1760], [-0.0020, 1.1800], [-0.0060, 1.1812], [-0.0265, 1.1812], [-0.0285, 1.1795], [-0.0290, 1.1690]];
     const rail = [], strip = []; for (let i = 0; i <= 26; i++) { const x = lerp(XF - 0.004, XE, i / 26), e = edge(x - XF + 0.004, 0.006), l = lift(x); rail.push(sec.map(([n, y]) => [x, y + l - (y > 1.13 ? e : 0), n - e])); strip.push([[-0.0065, 1.1806], [-0.0068, 1.1826], [-0.0082, 1.1832], [-0.0245, 1.1832], [-0.0258, 1.1826], [-0.0262, 1.1806]].map(([n, y]) => [x + 0.002, y + l - e, n])); }
-    mesh(f, loft(rail), satin, 'consoleRail', true); mesh(f, cap(rail[0], [-1, 0, 0]), satin, 'consoleRailEnd'); mesh(f, loft(strip), chrome, 'consoleRailStrip');
+    mesh(f, loft(rail), satin, 'consoleRail', true); mesh(f, cap(rail[0], [-1, 0, 0]), satin, 'consoleRailEnd'); mesh(f, loft(strip), DM.knurl(), 'consoleRailStrip');
+    mesh(f, bead(strip.map((r) => [r[0][0], r[0][1] + 0.0008, r[0][2] + 0.0012]), 0.0011, { seg: 6, per: 1 }), chrome, 'consoleRailEdge');
   }
   // box ends + rim round the bin
   for (const [x, w] of [[XB + 0.007, 0], [XF - 0.003, 1]]) { const b = rbox(0.014, YL - floorY - 0.02, 2 * HW - 0.016, w ? deck : tan, { r: 0.004 }); b.position.set(x, (YL + floorY) / 2, 0); b.name = 'consoleBoxEnd'; b.receiveShadow = true; g.add(b); }
@@ -120,7 +122,10 @@ export function buildConsole(parent, { floorY }) {
     mesh(g, bead(dense(rr(0.262, 0.226, 0.014, 2.540, 0), 0.03, true).map(([x, z]) => [x, YD + 0.0002, -z]), 0.0022, { closed: true, seg: 6 }), satin, 'cupholderFrame');
     for (const z of [0.0165, 0.1065]) { const t = slab(roundedRectShape(0.040, 0.017, 0.004), 0.006, 0.0018, satin, 2); t.geometry.rotateX(-Math.PI / 2); t.position.set(2.537, YD + 0.0036, z); t.name = 'cupholderTab'; g.add(t); }
     const bar = rbox(0.018, 0.012, 0.230, satin, { r: 0.004 }); bar.position.set(2.692, YD + 0.0035, 0); bar.name = 'consoleCrossBar'; g.add(bar);
-    const br = rbox(0.010, 0.006, 0.206, chrome, { r: 0.0025 }); br.position.set(2.8925, YD + 0.0030, 0); br.name = 'trayBar'; g.add(br);
+    // gloss bar across the back of the tray with a knurled metal insert and bright edges (5488, 7875)
+    const T = new THREE.Group(); T.position.set(2.8850, YD + 0.0060, 0); T.rotation.z = 0.35; g.add(T); const put = (o, x, y, z, n) => { o.position.set(x, y, z); o.name = n; o.receiveShadow = true; T.add(o); };
+    put(rbox(0.034, 0.008, 0.212, PM.piano(), { r: 0.003 }), 0, 0, 0, 'trayBar'); put(rbox(0.0024, 0.0024, 0.206, chrome, { r: 0.001 }), -0.0148, 0.0040, 0, 'trayBarEdge'); put(rbox(0.0024, 0.0024, 0.206, chrome, { r: 0.001 }), 0.0148, 0.0040, 0, 'trayBarEdge');
+    const kn = loft([-1, 1].map((q) => [[-0.0105, 0.0042], [-0.0095, 0.0054], [0.0095, 0.0054], [0.0105, 0.0042]].map(([x, y]) => [x, y, -(0.030 + q * 0.050)])), { flip: true }); put(new THREE.Mesh(kn, DM.knurl()), 0, 0, 0, 'trayBarKnurl');
   }
   { // ribbed charging pad (5806)
     const pad = rbox(0.142, 0.005, 0.186, TM.rubber(), { r: 0.0024 }); pad.position.set(2.800, YD - 0.0455, 0); pad.name = 'phonePad'; g.add(pad);

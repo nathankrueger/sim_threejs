@@ -157,3 +157,6 @@ Also on the driver side (8489): fresh-water fill (chrome locking cap), city-wate
 ## 6. Gaps — photos that would sharpen the model
 Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered by the second photo set (see section 0).
 6. Inside of the propane / generator / under-stairs compartments.
+
+- **Fridge (3108, 6518):** black glass doors mirror the cabin while both are shut; groceries follow 6518 with plain labels (`interior/fridge-food.js`).
+- **Truck dash (7875, 5806, 5490, 0111, 1527):** `dash.js`, `dash-kit.js`, `dash-icons.js`, `dash-wheel.js`. `truck.upperGlovebox` opens from the button under the right vent; its hinge and inside are inferred.
