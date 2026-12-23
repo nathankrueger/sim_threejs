@@ -69,7 +69,8 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
     glazeG.push(tint(at(lathe([[0, 0.002], [r * 0.72, 0], [r * 0.86, 0.004], [r, h * 0.35], [r, h - 0.002], [r - 0.002, h], [r - 0.004, h - 0.002], [r - 0.004, h * 0.35], [r * 0.7, 0.007], [0, 0.006]], 36), x, yb, z), c));
     const hd = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(r - 0.002, h * 0.80, 0), V(r + 0.021, h * 0.76, 0), V(r + 0.024, h * 0.45, 0), V(r - 0.001, h * 0.22, 0)]), 18, 0.0046, 8); glazeG.push(tint(at(hd, x, yb, z, ry), c));
   };
-  mug(-0.012, y1 + e, -0.050, -1.9, 0x18181a); mug(0.006, y1 + e, -0.145, 1.35, 0x1b1b1d); mug(-0.008, y1 + e, -0.240, -1.4, 0xf1efe8); mug(0.004, y1 + e, -0.330, 1.7, 0xd9cfb8, 0.038); mug(0.002, y1 + e + 0.066, -0.329, 0.9, 0xe8e2d2, 0.0375, 0.08);
+  // handles turned to the corners between the mugs: straight ahead they reached into the next mug (user)
+  mug(-0.012, y1 + e, -0.050, 0.785, 0x18181a); mug(0.006, y1 + e, -0.145, -2.356, 0x1b1b1d); mug(-0.008, y1 + e, -0.240, 0.785, 0xf1efe8); mug(0.004, y1 + e, -0.330, -2.356, 0xd9cfb8, 0.038); mug(0.002, y1 + e + 0.066, -0.329, -0.785, 0xe8e2d2, 0.0375, 0.08);
   // the oils: clear bottle of cooking oil, smaller dark olive-oil bottle
   const bottle = (x, z, r, h, glass, oil, cap, li, ry) => {
     const prof = [[0, 0], [r * 0.94, 0], [r, 0.004], [r, h * 0.62], [r * 0.9, h * 0.70], [r * 0.42, h * 0.82], [r * 0.36, h * 0.93]], b = y2 + e;

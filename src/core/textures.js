@@ -210,6 +210,6 @@ export function screenCanvas(w, h) {
   const g = c.getContext('2d');
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 4; t.userData.live = true;                    // redrawn while running (slim.js leaves it alone)
   return { canvas: c, ctx: g, texture: t, update() { t.needsUpdate = true; } };
 }

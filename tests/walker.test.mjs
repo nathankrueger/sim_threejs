@@ -79,3 +79,16 @@ test('next to something the head cannot be in, the camera comes to rest and stay
     assert.ok(Math.max(...ys) - Math.min(...ys) < 1e-6, `shakes by ${(Math.max(...ys) - Math.min(...ys)).toFixed(4)} m (solid ${a}..${b}, dt ${dt.toFixed(3)})`); assert.ok(!solid(ys.at(-1), 0.1), `rests inside the solid at ${ys.at(-1)}`);
   }
 });
+
+test('a door that swings through you makes you step aside, smoothly, and never sends you to the floor', () => {
+  // a 32 cm wide cabinet door, 25 cm off the floor, hinged at (0, 0.34) on the side of a 70 cm aisle, opens by 100 degrees in 0.9 s
+  const wall = (z0, z1) => box(-3, 0, z0, 3, 2.5, z1, { solid: true }), floor = box(-3, -1, -2, 3, 0, 2, { walkable: true });
+  for (const dt of [1 / 120, 1 / 60, 1 / 30]) for (const [x0, z0] of [[0.05, 0.12], [0.12, 0.05], [0.2, 0.14], [0.28, 0.1], [0.15, 0.16], [-0.05, 0.05]]) {
+    let ang = 0; const door = (x, y, z, r) => { if (y + r < 0.25 || y - r > 2.2) return false; const c = Math.cos(ang), s = Math.sin(ang), dx = x, dz = 0.34 - z, u = Math.min(0.32, Math.max(0, dx * c + dz * s)), v = -dx * s + dz * c; return Math.hypot(dx * c + dz * s - u, Math.max(0, Math.abs(v) - 0.01)) < r; };
+    const head = { near: door, nearFixed: () => false, clear: (x, y, z, r, lo, hi) => { for (let d = 0; d < 3; d += 0.01) { if (y - d >= lo && y - d <= hi && !door(x, y - d, z, r)) return y - d; if (y + d <= hi && !door(x, y + d, z, r)) return y + d; } return null; } };
+    const s = { x: x0, y: 0, z: z0, vy: 0, eyeNow: WALK.eye, lag: 0 }, world = { boxes: [floor, wall(0.36, 0.5), wall(-0.5, -0.36)], head }; let px = s.x, pz = s.z;
+    for (let t = 0; t < 1.6; t += dt) { ang = Math.min(1, t / 0.9) * 1.745; stepWalker(s, 0, 0, world, dt); const h = s.y + s.eyeNow - s.lag;
+      assert.ok(h > WALK.eye - 0.26, `ducked to ${h.toFixed(2)} m at t=${t.toFixed(2)} from (${x0}, ${z0})`); assert.ok(Math.hypot(s.x - px, s.z - pz) <= 2.6 * dt + 0.011, `jumped ${Math.hypot(s.x - px, s.z - pz).toFixed(3)} m in a frame`); px = s.x; pz = s.z; }
+    assert.ok(!door(s.x, s.y + s.eyeNow - s.lag, s.z, 0.08), `head ends inside the door from (${x0}, ${z0})`); assert.ok(Math.hypot(s.x - x0, s.z - z0) < 0.6, 'pushed much too far');
+  }
+});

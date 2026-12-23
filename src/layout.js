@@ -218,7 +218,7 @@ export const OPENINGS = {
     furnaceVent:  { wall: 'left', x: -0.173, y: CAMPER.wingBottomY + 0.182 },
     shoreInlet:   { wall: 'left', x: -0.539, y: CAMPER.wingBottomY + 0.176 },
     cityWater:    { wall: 'left', x: -1.063, y: CAMPER.wingBottomY + 0.186 },
-    sewerOutlet:  { x: CAMPER.rearWallX + 0.25, z: -0.95, y: CAMPER.rearLowerBottomY - 0.05 },
+    sewerOutlet:  { x: -1.597, z: -0.982, y: CAMPER.rearLowerBottomY },   // on the underside, straight under the drain in the plumbing bay (5911: 34 cm behind the lower body's front edge, 21 cm in from its side)
   },
   speakers: [ // passenger side exterior speakers
     { wall: 'right', x: xr(18), y: CAMPER.wingBottomY + 0.78 },

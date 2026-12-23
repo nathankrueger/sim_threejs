@@ -54,6 +54,10 @@ export function normalTexture(h, n, k, wrap = false) {
 /** Tileable cast grain: noise smoothed to about `r` pixels, −1…1. */
 export function grain(n, r, seed = 7) {
   let s = seed, h = new Float32Array(n * n); const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; for (let i = 0; i < h.length; i++) h[i] = rnd() - 0.5;
-  for (let pass = 0; pass < 4; pass++) { const o = new Float32Array(n * n), dx = pass % 2 ? 0 : 1, dy = 1 - dx; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let k = -r; k <= r; k++) a += h[((y + dy * k + n) % n) * n + (x + dx * k + n) % n]; o[y * n + x] = a; } h = o; }
+  for (let pass = 0; pass < 4; pass++) { // running sums: the width of the blur costs nothing
+    const o = new Float32Array(n * n), st = pass % 2 ? n : 1, ln = pass % 2 ? 1 : n;
+    for (let q = 0; q < n; q++) { let a = 0; for (let k = -r; k <= r; k++) a += h[q * ln + ((k + n) % n) * st]; for (let x = 0; x < n; x++) { o[q * ln + x * st] = a; a += h[q * ln + ((x + r + 1) % n) * st] - h[q * ln + ((x - r + n) % n) * st]; } }
+    h = o;
+  }
   let m = 0; for (const v of h) m = Math.max(m, Math.abs(v)); return h.map((v) => v / m);
 }

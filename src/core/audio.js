@@ -154,6 +154,14 @@ export function noiseLoop({ type = 'pink', filters = [{ type: 'lowpass', frequen
   };
 }
 
+/** A sound of your own as a loop: fill(t, i) gives the sample at time t. For a clean loop everything in it should fit whole into `seconds`. */
+export function bufferLoop(fill, seconds, { level = 0, gain = 0.5, ...srcOpts } = {}) {
+  const c = audioCtx(), src = new Source(srcOpts), n = Math.round(c.sampleRate * seconds), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = fill(i / c.sampleRate, i);
+  const s = c.createBufferSource(); s.buffer = b; s.loop = true; const lvl = c.createGain(); lvl.gain.value = level * gain; s.connect(lvl).connect(src.input); s.start();
+  return { source: src, node: s, level: lvl, setLevel(v, tc = 0.03) { lvl.gain.setTargetAtTime(v * gain, c.currentTime, tc); }, setRate(r, tc = 0.1) { s.playbackRate.setTargetAtTime(r, c.currentTime, tc); } };
+}
+
 /** Looping oscillator (hums, motor whine). */
 export function toneLoop({ type = 'sawtooth', frequency = 120, level = 0, gain = 0.15, filter = null, ...srcOpts } = {}) {
   const c = audioCtx();

@@ -29,7 +29,7 @@ export function footStrip({ w, z }) {
 
 /** inside of the door (3101): raised frame, dark blue window, screws, side slots. w × h: door, z: its inside face (looks toward −z) */
 export function doorInside({ w, h, z }) {
-  const g = new THREE.Group(); g.name = 'ovenDoorInside'; const enamel = new THREE.MeshPhysicalMaterial({ name: 'ovenEnamel', color: 0x17140f, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }), cy = h * 0.52 + 0.012, fw = w * 0.80, fh = h * 0.70;
+  const g = new THREE.Group(); g.name = 'ovenDoorInside'; const enamel = new THREE.MeshPhysicalMaterial({ name: 'ovenEnamel', color: 0x0e131d, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }), cy = h * 0.52 + 0.012, fw = w * 0.80, fh = h * 0.70;
   const ringG = (W2, H2, t, d, r) => { const s = roundedRectShape(W2, H2, r); s.holes.push(roundedRectShape(W2 - 2 * t, H2 - 2 * t, Math.max(0.004, r - t), { path: true })); const e = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.0035, bevelSize: 0.0035, bevelOffset: -0.0035, bevelSegments: 5, curveSegments: 12 }); e.rotateY(Math.PI); return e; };
   const ps = roundedRectShape(w - 0.004, h - 0.004, 0.003); ps.holes.push(roundedRectShape(fw - 0.070, fh - 0.070, 0.010, { path: true, cx: 0, cy: cy - h / 2 }));
   const pan = new THREE.ExtrudeGeometry(ps, { depth: 0.004, bevelEnabled: false, curveSegments: 8 }); pan.translate(0, 0, -0.002);

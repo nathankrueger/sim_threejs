@@ -351,8 +351,9 @@ export function buildRange(ctx) {
     oven.tempF += ((ovenBurning ? 520 : 70) - oven.tempF) * dt * (ovenBurning ? 0.05 : 0.02);
     oven.glow.target = oven.lit ? Math.min(1, (oven.tempF - 70) / 300) : 0; oven.glow.tick(dt);
     { // with its lamp on the whole oven is softly lit, brightest where the enamel is open to the lamp, and the picture looks the same by day and by night
-      const w = inside.userData.wall, k = Math.pow(2.2 / Math.max(0.5, app.renderer.toneMappingExposure), 0.55), hot = oven.glow.value * 0.020, lamp = ovenLightRef.on ? 0.040 * k : 0;
-      w.emissive.setHex(lamp > hot ? 0xffcf98 : 0xff5a10); w.emissiveIntensity = Math.max(hot, lamp); if (ovenLightRef.on) ovenLight.light.intensity = 0.024 * k; }
+      const w = inside.userData.wall, k = Math.pow(2.2 / Math.max(0.5, app.renderer.toneMappingExposure), 0.55), hot = oven.glow.value * 0.020, lamp = ovenLightRef.on ? 0.085 * k : 0;
+      w.emissive.setHex(lamp > hot ? 0x31456c : 0xff5a10);      // the enamel is very dark blue: lit, it stays so (user)
+      w.emissiveIntensity = Math.max(hot, lamp); if (ovenLightRef.on) ovenLight.light.intensity = 0.024 * k; }
     ovenFlame.material.opacity = ovenBurning ? Math.min(1, (0.8 + Math.sin(t * 40) * 0.1) * selfGain.value) : 0;
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);

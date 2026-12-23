@@ -1,0 +1,56 @@
+// The phone version on a diet. An iPhone closes a page that holds more than about a gigabyte ("a problem repeatedly occurred"); the full rig needed
+// that and more: prints up to 4096 pixels wide for things a few centimetres long, and every picture and every mesh kept twice, once in the page and
+// once on the graphics chip.
+//   shrinkTextures   before anything is drawn: pictures are scaled to what a phone can show
+//   releaseCopies    once everything is on the chip: the page's own copies are let go
+//   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
+import * as THREE from 'three';
+
+const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap'];
+const eachTexture = (root, f) => { const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && !seen.has(t)) { seen.add(t); f(t, k); } } }); };
+const isCanvas = (i) => typeof HTMLCanvasElement !== 'undefined' && i instanceof HTMLCanvasElement, isImage = (i) => isCanvas(i) || (typeof HTMLImageElement !== 'undefined' && i instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap);
+
+/** Pictures that show something (colour, print, light) keep more pixels than those that only shape a surface. Screens that are redrawn stay as they are. */
+export function shrinkTextures(root, { picture = 640 * 1024, surface = 256 * 1024 } = {}) {
+  const live = new Set(), role = new Map(); let before = 0, after = 0;
+  eachTexture(root, (t, k) => { const s = t.source; if (t.userData.live) live.add(s); if (!isImage(s.data)) return; const pic = k === 'map' || k === 'emissiveMap' || k === 'alphaMap'; role.set(s, { pic: pic || role.get(s)?.pic, list: [...(role.get(s)?.list || []), t] }); });
+  for (const [s, { pic, list }] of role) {
+    const i = s.data, w = i.width, h = i.height, cap = pic ? picture : surface; before += w * h; if (live.has(s) || w * h <= cap) { after += w * h; continue; }
+    const k = Math.sqrt(cap / (w * h)), pot = (n) => (THREE.MathUtils.isPowerOfTwo(n) ? THREE.MathUtils.floorPowerOfTwo(Math.max(4, n * k * 1.2)) : Math.max(4, Math.round(n * k)));
+    const c = document.createElement('canvas'); c.width = pot(w); c.height = pot(h); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height);
+    s.data = c; s.needsUpdate = true; for (const t of list) t.needsUpdate = true; if (isCanvas(i)) i.width = i.height = 0; after += c.width * c.height;
+  }
+  console.info(`[slim] pictures ${(before * 5.33 / 1e6).toFixed(0)} -> ${(after * 5.33 / 1e6).toFixed(0)} MB`);
+}
+
+// Surfaces whose relief you see from where you stand; on everything else a phone gets the plain version. Each combination of features is a shader of
+// its own, and compiling a hundred and fifty of them was most of the wait (and of the memory) on a phone.
+const RELIEF = /greystokes|wallpaper|carpet|counter|vinyl|felt|leather|duvet|linen|towel|cushion|photo|paint|pizza|pepperoni|tread|sidewall/i, GLOSS = /paint|glass|acrylic/i;
+export function plainMaterials(root) {
+  const seen = new Set();
+  root.traverse((o) => { for (const m of [].concat(o.material || [])) {
+    if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
+    if (m.userData.ownShader) continue;            // has a shader of its own (paint, gelcoat, cut-outs …): leave it alone
+    if (!RELIEF.test(m.name)) for (const k of ['normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k] = null;
+    for (const k of ['clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap']) if (m[k]) m[k] = null;
+    if (m.isMeshPhysicalMaterial && !GLOSS.test(m.name)) { m.clearcoat = 0; m.sheen = 0; m.iridescence = 0; m.anisotropy = 0; }
+    if (m.isMeshPhysicalMaterial && !m.clearcoat && !m.sheen && !m.transmission && m.defines) delete m.defines.PHYSICAL;
+    m.needsUpdate = true;
+  } });
+  console.info(`[slim] ${seen.size} materials`);
+}
+
+/** Everything the chip needs is put there now, then the copies in the page go. Moving geometry and live screens keep theirs. */
+export function releaseCopies(app) {
+  const r = app.renderer, big = [], live = new Set(); let px = 0, bytes = 0;
+  eachTexture(app.scene, (t) => { if (t.userData.live) live.add(t.source); });
+  eachTexture(app.scene, (t) => { if (!t.image || live.has(t.source)) return; try { r.initTexture(t); } catch { return; } if (isCanvas(t.source.data) && t.source.data.width * t.source.data.height > 65536) big.push(t.source); });
+  for (const s of new Set(big)) { px += s.data.width * s.data.height; s.data.width = s.data.height = 0; }
+  const drop = function () { bytes += this.array.byteLength; this.array = new this.array.constructor(0); };
+  app.root.traverse((o) => { if (!o.isMesh || !/^(merged|bay_)/.test(o.name)) return; for (const [k, a] of Object.entries(o.geometry.attributes)) if (k !== 'position' && a.isBufferAttribute && !a.isInterleavedBufferAttribute && a.array.length) a.onUpload(drop); });
+  console.info(`[slim] released ${(px * 4 / 1e6).toFixed(0)} MB of pictures`);
+}
+
+export function watchContext(app) {
+  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const again = () => { if (document.visibilityState === 'visible' && performance.now() > 20000) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+}

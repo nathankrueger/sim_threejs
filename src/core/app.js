@@ -49,7 +49,7 @@ export class App {
     // ---------- renderer ----------
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
-    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.75 }[this.quality] ?? 1.5);
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.5 }[this.quality] ?? 1.5);
     this._pr = this._prMax;
     r.setPixelRatio(this._pr);
     r.setSize(container.clientWidth, container.clientHeight);
@@ -188,7 +188,7 @@ export class App {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h) });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? 2 : 4, depthTexture: new THREE.DepthTexture(w, h) });
     const comp = (this.composer = new EffectComposer(renderer, rt));
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));
@@ -469,7 +469,7 @@ export class App {
   _headSpace(p, inv, inside) {
     if (!inside) return null;
     const hs = this.prepareHeadSpace(), q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); hs.aim(c.x, c.y, c.z);
-    return { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
+    return { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, nearFixed: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r, true); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
   }
 
   _colliderBox(c) {
@@ -508,14 +508,14 @@ export class App {
       if ((!c.solid && !c.walkable) || (c.enabled && !c.enabled())) continue;
       const b = this._colliderBox(c); boxes.push({ min: b.min, max: b.max, walkable: c.walkable, solid: c.solid, climb: c.climb });
     }
-    const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag }, move.x, move.z, {
+    const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside }, move.x, move.z, {
       boxes, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY),
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
       topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x) : Infinity; },
       // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
       eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
     }, dt, k.Space);
-    w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
+    w.aside = s.aside; w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);
   }
 

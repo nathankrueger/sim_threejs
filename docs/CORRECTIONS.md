@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 317** · screenshots sent: **183** · videos sent: **3** · as of message 432, 2026-12-23 13:32
+**Fixes suggested by human: 328** · screenshots sent: **188** · videos sent: **4** · as of message 453, 2026-12-23 13:49
 
-That is 317 corrections in 432 messages over 4 days (19, 20, 22 and 23 December 2026). 271 of the 432 messages, or 63%, contain at least one.
+That is 328 corrections in 453 messages over 4 days (19, 20, 22 and 23 December 2026). 282 of the 453 messages, or 62%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 270 |
-| fixed?: probably, but nothing on record proves it | 40 |
-| in progress: being worked on, or not yet committed | 6 |
+| fixed: the code, the notes or a commit shows it | 278 |
+| fixed?: probably, but nothing on record proves it | 47 |
+| in progress: being worked on, or not yet committed | 2 |
 | open: not started | 1 |
-| **Total** | **317** |
+| **Total** | **328** |
 
 ## By day
 
@@ -27,33 +27,33 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 13:32) | 208 | 116 | 179 |
-| **Total** | **432** | **183** | **317** |
+| Wed 23 Dec (until 13:49) | 229 | 121 | 190 |
+| **Total** | **453** | **188** | **328** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 42 | – |
-| Truck body | 36 | 2 |
-| Camper shell, roof and trim | 30 | – |
+| Cabinets and drawers | 43 | – |
+| Truck body | 36 | – |
+| Camper shell, roof and trim | 33 | – |
 | Lights and lighting | 30 | – |
+| Camera, walking, performance | 21 | 1 |
 | Entry and screen door | 21 | – |
-| Camera, walking, performance | 19 | 1 |
-| Kitchen | 18 | – |
+| Kitchen | 20 | – |
 | Windows and skylight | 17 | – |
 | Bath | 14 | – |
+| Buttons and controls (UI) | 14 | – |
 | Bed and cabover | 12 | – |
-| Buttons and controls (UI) | 12 | – |
 | Dinette | 12 | 1 |
 | Dots, dashes and shimmer | 12 | 1 |
-| Propane and outside hatches | 10 | 2 |
+| Propane and outside hatches | 10 | – |
 | Truck cab | 10 | – |
 | Build and hosting | 8 | – |
-| Engine and sound | 5 | – |
+| Engine and sound | 6 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **317** | **7** |
+| **Total** | **328** | **3** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-31 of the 317 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+32 of the 328 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -102,6 +102,7 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "looks horrible, you made it worse lol." (23 December, message 332)
 - "There's a truck under there!" (23 December, message 415)
 - "OK this is pretty goddamn impressive Claude" (23 December, message 428: not a correction, kept for morale)
+- "model is looking beuatiful … you should now be proud … and you did blow opus 5.5 out of the water" (23 December, messages 451 to 453: morale again)
 
 ## The log
 
@@ -394,7 +395,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 283 | 12-23 11:32 | 386 | black door outline looking a little FATTTTT | Entry and screen door | fixed |
 | 284 | 12-23 11:33 | 387 | invivslbe truck claoking device -- apparently it wasn't just the wheels lol | Scenery | fixed |
 | 285 | 12-23 11:34 | 388 | circled parts look weird, the usual | Truck cab | fixed |
-| 286 | 12-23 11:35 | 389 | this looks like a nightmare, please fix, do it accurately, | Propane and outside hatches | in progress |
+| 286 | 12-23 11:35 | 389 | this looks like a nightmare, please fix, do it accurately, | Propane and outside hatches | fixed |
 | 287 | 12-23 11:36 | 390 | these are now blocking the hinge in an impossible way | Steps | fixed |
 | 288 | 12-23 11:44 | 391 | the hard pinpoint reflections are off | Lights and lighting | fixed |
 | 289 | 12-23 11:46 | 393 | too bright in the dark lol, they are amber and not so bright | Lights and lighting | fixed |
@@ -413,8 +414,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 302 | 12-23 13:07 | 412 | this is a little too wide. look at photos n correct it | Cabinets and drawers | fixed |
 | 303 | 12-23 13:09 | 413 | more evil dotted dashed lines | Dots, dashes and shimmer | fixed |
 | 304 | 12-23 13:10 | 414 | these don't quite go the whole width. | Cabinets and drawers | fixed |
-| 305 | 12-23 13:11 | 415 | tire to frame gap seems a little high (sits too high) | Truck body | in progress |
-| 306 | 12-23 13:11 | 415 | too much air between the left and right side lol. There's a truck under there! | Truck body | in progress |
+| 305 | 12-23 13:11 | 415 | tire to frame gap seems a little high (sits too high) | Truck body | fixed |
+| 306 | 12-23 13:11 | 415 | too much air between the left and right side lol. There's a truck under there! | Truck body | fixed |
 | 307 | 12-23 13:12 | 416 | a click of the mouse roller down should reset it. | Buttons and controls (UI) | fixed |
 | 308 | 12-23 13:13 | 417 | one door being open on the fridge removes the reflection from the other. they are independent... | Kitchen | fixed |
 | 309 | 12-23 13:18 | 419 | these lights are all silver, there's no black on them... | Lights and lighting | fixed |
@@ -424,11 +425,22 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 313 | 12-23 13:27 | 424 | spread the 3 rows out better | Cabinets and drawers | fixed |
 | 314 | 12-23 13:28 | 425 | light comin in from edges of heatsheild when covering windows which is realistic and good, make it slightly less light | Lights and lighting | fixed |
 | 315 | 12-23 13:29 | 426 | door can only be opened with black slider to the left (such that latch is exposed for your hand). | Entry and screen door | fixed |
-| 316 | 12-23 13:31 | 427 | do better | Propane and outside hatches | in progress |
+| 316 | 12-23 13:31 | 427 | do better | Propane and outside hatches | fixed |
 | 317 | 12-23 13:32 | 432 | sometimes it gets very slow | Camera, walking, performance | in progress |
+| 318 | 12-23 13:34 | 433 | it overdoes it -- "problem repeatedly occured" | Camera, walking, performance | fixed? |
+| 319 | 12-23 13:34 | 435 | on the phone swap crouch button with = hamburger | Buttons and controls (UI) | fixed? |
+| 320 | 12-23 13:35 | 436 | the bottom of the plumbing cabinet is part of the rounded bottom edge, i think this is wrong | Camper shell, roof and trim | fixed? |
+| 321 | 12-23 13:38 | 437 | spacing is better, but they need to be a little closer together | Cabinets and drawers | fixed? |
+| 322 | 12-23 13:39 | 438 | fix | Kitchen | fixed? |
+| 323 | 12-23 13:40 | 439 | if the door opens where i'm standing it glitches. | Camera, walking, performance | fixed |
+| 324 | 12-23 13:42 | 440 | oven is not tan inside, very dark blue type of finish | Kitchen | fixed? |
+| 325 | 12-23 13:43 | 442 | when the pump is on, and a faucet opens the pump runs evey few seconds | Engine and sound | fixed |
+| 326 | 12-23 13:45 | 444 | when sliding explode mode back to start manually it closes the mode, please don't do that | Buttons and controls (UI) | fixed? |
+| 327 | 12-23 13:46 | 446 | these little squares are fake | Camper shell, roof and trim · invented | fixed |
+| 328 | 12-23 13:48 | 447 | note the slight curve to the text layout, and how it's wider than what you drew | Camper shell, roof and trim | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=432` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=453` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **432** (2026-12-23 13:32).
+Last message covered: **453** (2026-12-23 13:49).

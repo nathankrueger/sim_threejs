@@ -33,7 +33,8 @@ export const D = {
   ...TRUCK,
   wheelY: TRUCK.tire.radius,
   frontArch: { a: TRUCK.frontArch.radius, top: TRUCK.frontArch.topY },
-  rearArch: { a: 0.53, top: 1.06 },
+  // with the camper on, the lip sits 59 cm above the wheel's middle (5683, 9458, 2824, 5546, 8489: 0.580 to 0.597); 1.06 was the empty truck of drawing 5419
+  rearArch: { a: 0.53, top: 0.993, base: 0.530 },
   // ---- front clip
   bumperFrontX: 5.44, bumperBackX: 5.27, bumperTopY: TRUCK.frontBumper.topY, bumperChromeBotY: 0.55, bumperBotY: 0.46,
   grilleX: TRUCK.grille.x - 0.004, grilleHalfW: 0.615, grilleTop: TRUCK.grille.topY, grilleBot: TRUCK.grille.bottomY,

@@ -1,4 +1,4 @@
-// Underbody: frame, axles, springs, driveline, fuel tank, exhaust (exhaust.js),
+// Underbody: frame, axles, springs, driveline, tank, spare (underbody.js), exhaust (exhaust.js),
 // power running boards (animated), mud flaps (mudflaps.js), Torklift tie-downs +
 // FastGun spring turnbuckles reaching up to the camper.
 import * as THREE from 'three';
@@ -8,68 +8,24 @@ import { cylinderBetween, tube } from '../core/geom.js';
 import { CAMPER } from '../layout.js';
 import { buildExhaust } from './exhaust.js';
 import { buildMudflaps } from './mudflaps.js';
+import { buildUnderbody, UM } from './underbody.js';
 
 const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
 
 export function buildChassis(root) {
   const out = {};
   const g = new THREE.Group(); g.name = 'chassis'; root.add(g);
-  const fm = TM.frameBlack();
-  // frame rails (C-channel look: two boxes) — kick up over the rear axle
-  for (const s of [1, -1]) {
-    box(D.frontBumperX - 0.35 - (D.rearBumper.frontX + 0.05), 0.2, 0.07, fm, (D.frontBumperX - 0.35 + D.rearBumper.frontX + 0.05) / 2, 0.62, s * D.frameHalfW, g);
-  }
-  for (const x of [5.0, 3.8, 2.6, 1.5, 0.6, -0.6, -1.05]) box(0.08, 0.12, 2 * D.frameHalfW, fm, x, 0.6, 0, g);
-
-  // ---------------------------------------------------------- front axle
-  const axleMat = new THREE.MeshStandardMaterial({ color: 0x161616, metalness: 0.5, roughness: 0.55 });
-  g.add(cylinderBetween([D.frontAxleX, D.wheelY, -0.8], [D.frontAxleX, D.wheelY, 0.8], 0.05, axleMat));
-  const fdiff = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), axleMat);
-  fdiff.scale.set(1, 0.85, 0.75); fdiff.position.set(D.frontAxleX - 0.02, D.wheelY, 0.1); g.add(fdiff);
-  for (const s of [1, -1]) {
-    // coil springs + shocks
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 24), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.5, roughness: 0.5 }));
-    for (let i = 0; i < 6; i++) { const c = coil.clone(); c.rotation.x = Math.PI / 2 + 0.15; c.position.set(D.frontAxleX - 0.1, D.wheelY + 0.12 + i * 0.045, s * 0.52); g.add(c); }
-    g.add(cylinderBetween([D.frontAxleX + 0.1, D.wheelY, s * 0.56], [D.frontAxleX + 0.13, 0.78, s * 0.54], 0.025, TM.gloss()));
-    // radius arms
-    g.add(cylinderBetween([D.frontAxleX, D.wheelY - 0.05, s * 0.45], [3.3, 0.52, s * 0.45], 0.03, fm));
-  }
-  g.add(cylinderBetween([D.frontAxleX + 0.18, D.wheelY + 0.08, -0.6], [D.frontAxleX + 0.18, D.wheelY + 0.08, 0.6], 0.018, fm)); // tie rod
+  buildUnderbody(g);                                     // housings, frame, axles, springs, shocks, driveline, tank, spare
+  const axleMat = UM.cast();
   // engine oil pan + transmission (10R140) + transfer case
   box(0.7, 0.18, 0.4, axleMat, 4.35, 0.6, 0, g);
   box(1.0, 0.32, 0.38, axleMat, 3.2, 0.66, 0, g);
   box(0.36, 0.3, 0.42, axleMat, 2.55, 0.62, 0.05, g);
-  g.add(cylinderBetween([2.4, 0.56, 0.05], [0.25, D.wheelY + 0.06, 0.05], 0.045, axleMat)); // rear driveshaft
-  g.add(cylinderBetween([2.76, 0.55, 0.12], [D.frontAxleX - 0.12, D.wheelY + 0.02, 0.12], 0.035, axleMat)); // front driveshaft (starts inside the t-case)
-
-  // ----------------------------------------------------------- rear axle
-  g.add(cylinderBetween([0, D.wheelY, -1.0], [0, D.wheelY, 1.0], 0.06, axleMat));
-  const rdiff = new THREE.Mesh(new THREE.SphereGeometry(0.19, 22, 16), axleMat);
-  rdiff.scale.set(1, 0.9, 0.75); rdiff.position.set(0.02, D.wheelY, 0.05); g.add(rdiff);
-  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 24), axleMat);
-  cover.rotation.z = Math.PI / 2; cover.position.set(-0.14, D.wheelY, 0.05); g.add(cover);
-  for (const s of [1, -1]) {
-    // leaf springs (stacked arcs)
-    for (let k = 0; k < 4; k++) {
-      const pts = [];
-      const half = 0.75 - k * 0.11;                       // graduated leaves, each 1 mm clear of the one above
-      for (let i = 0; i <= 16; i++) { const x = -half + 2 * half * (i / 16), t = (x + 0.75) / 1.5; pts.push([x, D.wheelY + 0.1 - 0.06 * Math.sin(Math.PI * t) - k * 0.017, s * 0.5]); }
-      const leaf = tube(pts, 0.008, fm, { segments: 24, radial: 4 }); leaf.scale.z = 1; g.add(leaf);
-    }
-    g.add(cylinderBetween([0.12, D.wheelY, s * 0.6], [0.3, 0.76, s * 0.55], 0.025, TM.gloss()));
-  }
-
-  // --------------------------------------------- fuel tank (48 gal, midship)
-  const tank = box(0.875, 0.34, 0.58, new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.2, roughness: 0.7 }), 0.9625, 0.57, -0.6, g);   // ends behind the cab: its rounded rear corner leaves no room beside it
   // DEF tank (driver side, behind cab)
   box(0.36, 0.25, 0.24, TM.texBlack(), 1.85, 0.56, -0.72, g);
 
   // ------------------------------------------------------- exhaust (exhaust.js)
   out.tailpipe = buildExhaust(g).tip;
-  // spare tire under the rear
-  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.24, 32), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }));
-  spare.name = 'spareTire'; spare.position.set(-0.72, 0.478, 0); g.add(spare);   // top 2 mm under the bed underside
-
   // ------------------------------------------------- power running boards
   out.boards = {};
   for (const s of [1, -1]) {
@@ -132,10 +88,10 @@ export function buildChassis(root) {
       const grp = new THREE.Group(); grp.name = 'torklift_' + a.name; if (s < 0) grp.scale.z = -1; td.add(grp);
       const zf = D.frameHalfW + 0.035;
       // frame bracket (bolted to the rail's outer face, under the truck) + receiver tube
-      const plate = box(0.22, 0.17, 0.012, powder, a.x, a.y + 0.04, zf + 0.0075, grp); plate.name = 'torkliftPlate';
+      const px = a.name === 'rear' ? a.x + 0.045 : a.x, plate = box(0.22, 0.17, 0.012, powder, px, a.y + 0.04, zf + 0.0075, grp);   // the rear one stays behind the bumper's face plate.name = 'torkliftPlate';
       for (const [dx, dy] of [[-0.075, 0.09], [0.075, 0.09], [-0.075, -0.01], [0.075, -0.01]]) {
         const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 6), powder); bolt.name = 'bolt';
-        bolt.rotation.x = Math.PI / 2; bolt.position.set(a.x + dx, a.y + dy, zf + 0.018); grp.add(bolt);
+        bolt.rotation.x = Math.PI / 2; bolt.position.set(px + dx, a.y + dy, zf + 0.018); grp.add(bolt);
       }
       const tubeLen = a.zEnd - zf + 0.012;               // tube starts inside the frame rail
       const rcv = box(0.058, 0.058, tubeLen, powder, a.x, a.y, a.zEnd - tubeLen / 2, grp); rcv.name = 'torkliftReceiver';

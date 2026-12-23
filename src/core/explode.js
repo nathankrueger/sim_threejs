@@ -129,6 +129,8 @@ export function installExplode(app) {
     if (!st.ready) { st.busy = true; st.progress = 0; tell(); try { await prepare((p) => { st.progress = p; tell(); }); } catch (e) { console.error('[explode]', e); list.length = 0; st.busy = false; tell(); return; } st.busy = false; }
     st.to = 1; st.hold = false; enter(); tell();
   };
+  /** put it back together and leave the mode */
+  st.close = () => { if (st.active) { st.to = 0; st.hold = false; tell(); } };
   /** the slider */
   st.set = (k) => { if (!st.active) return; st.hold = true; st.k = st.to = k; tell(); };
 
@@ -138,7 +140,7 @@ export function installExplode(app) {
     if (app.mode !== 'orbit' && st.to > 0) { st.to = 0; st.hold = false; }                                             // walking off puts it back together
     if (!st.hold && st.k !== st.to) { st.k = st.to > st.k ? Math.min(st.to, st.k + dt / OPEN) : Math.max(st.to, st.k - dt / SHUT); tell(); }
     if (K[0] !== st.k) { K[0] = st.k; app._shadowDirty = true; }
-    if (st.k <= 0 && st.to <= 0) { leave(); tell(); }
+    if (st.k <= 0 && st.to <= 0 && !st.hold) { leave(); tell(); }                                                      // slid back to nothing by hand, the mode stays open (user)
   });
   return st;
 }

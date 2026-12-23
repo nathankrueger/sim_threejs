@@ -52,8 +52,8 @@ export function buildLights(app, group) {
     g.matrix.makeBasis(X, Y, Z).setPosition(p);
     group.add(g); return g;
   };
-  for (const [t, z] of [[0.8, -0.23], [0.8, 0], [0.8, 0.23], [0.74, -1.0], [0.74, 1.0]]) {
-    const m = markerLens(), at = noseAt(t, z); at.add(m.g); halo.at(at, Math.abs(z) > 0.9 ? 0.30 : 0.46); amber.push(m.lens);
+  for (const [t, z] of [[0.8, -0.23], [0.8, 0], [0.8, 0.23], [0.74, -1.08], [0.74, 1.08]]) {
+    const m = markerLens(), at = noseAt(t, z); at.add(m.g); halo.at(at, Math.abs(z) > 0.9 ? 0.24 : 0.46); amber.push(m.lens);
   }
   // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---

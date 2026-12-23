@@ -95,9 +95,12 @@ export function buildDecals(app, group) {
   const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
   const nose = new THREE.Group();
   nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-  // 15 cm capitals, 1.56 m from the N to the e, centred on the nose, baseline at 27 % of the slope (2772, 8450); 11 mm thick black gloss
-  const cap = 0.150, word = raised(noseWord(cap), 0.0115, undefined, 0.0018); word.name = 'noseWordmark';
-  nose.position.copy(p7).lerp(p8, 0.268).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
+  // 1.77 m from the N to the e and set on a gentle arch, the middle 34 mm above the ends (8450, fitted to the seam and the three middle lamps; user);
+  // 14.5 cm capitals, each standing square to the arch; 11 mm thick black gloss
+  const cap = 0.145, wide = 1.77, rise = 0.034, flat = noseWord(cap); let x0 = 9, x1 = -9; for (const l of flat) for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); }
+  const bend = (l) => { const o = []; for (let i = 0; i < l.length; i += 2) { const x = ((l[i] - x0) / (x1 - x0) - 0.5) * wide, y = l[i + 1], q = 2 * x / wide, k = -4 * rise * q / wide; o.push(x - y * k, y + rise * (1 - q * q)); } return o; };
+  const word = raised(flat.map(bend), 0.0115, undefined, 0.0018); word.name = 'noseWordmark';
+  nose.position.copy(p7).lerp(p8, 0.290).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
 
   // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {

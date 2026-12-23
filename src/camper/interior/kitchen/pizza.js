@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { clamp01, heightToNormal, makeNoise, mix, rng } from '../../../core/noise.js';
 
-const N = 1024, E = 172, PX = 2 * E / N, L = 168, K = 60, TAU = Math.PI * 2;   // map size, half its width in mm, end of the unrolled rim, rings of the mesh
+const N = 768, E = 172, PX = 2 * E / N, L = 168, K = 60, TAU = Math.PI * 2;   // map size, half its width in mm, end of the unrolled rim, rings of the mesh
 const len = (x, y) => Math.sqrt(x * x + y * y), smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const ramp = (stops) => (t, o) => { let i = 1; while (i < stops.length - 1 && t > stops[i][0]) i++; const [a, p] = stops[i - 1], [b, q] = stops[i], k = clamp01((t - a) / (b - a)); for (let c = 0; c < 3; c++) o[c] = mix(p[c], q[c], k); return o; };
 const DOUGH = ramp([[0, [236, 208, 156]], [0.26, [224, 178, 110]], [0.46, [205, 142, 72]], [0.64, [168, 99, 46]], [0.82, [112, 60, 30]], [1, [50, 30, 21]]]);

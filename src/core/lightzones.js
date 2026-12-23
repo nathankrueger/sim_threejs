@@ -281,7 +281,7 @@ function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
   if (m.userData.noSun) (m.defines ||= {}).LZ_NOSUN = 1;          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
-  const prev = m.onBeforeCompile;
+  const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(m, shader, renderer);
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];

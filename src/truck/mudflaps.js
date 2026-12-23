@@ -36,10 +36,10 @@ function flap({ z0, y0, yb, yh, lip, edge, name, flip = 1 }) {      // flip = -1
 }
 
 export function buildMudflaps(root) {
-  const RA = BS.lip, rear = lipX(0, RA.a, D.bedBotY, RA.top, RA.n), FA = D.frontArch, front = lipX(D.frontAxleX, FA.a, D.rockerY + 0.020, FA.top, 2.4);
+  const RA = BS.lip, RB = D.rearArch.base, rear = lipX(0, RA.a, RB, RA.top, RA.n), FA = D.frontArch, front = lipX(D.frontAxleX, FA.a, D.rockerY + 0.020, FA.top, 2.4);
   for (const s of [1, -1]) {
     const side = new THREE.Group(); side.name = 'mudflaps_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
-    side.add(flap({ flip: s, name: 'mudflapRear', z0: 0.700, y0: 0.200, yb: D.bedBotY + 0.004, yh: 0.860, lip: rear, edge: (y) => bedZ(rear(y) - 0.012, y) - 0.024 + 0.014 * ss(0.62, 0.72, y) }));
+    side.add(flap({ flip: s, name: 'mudflapRear', z0: 0.700, y0: 0.200, yb: RB + 0.004, yh: 0.790, lip: rear, edge: (y) => bedZ(rear(y) - 0.012, y) - 0.024 + 0.014 * ss(0.55, 0.65, y) }));
     side.add(flap({ flip: s, name: 'mudflapFront', z0: 0.700, y0: 0.255, yb: D.rockerY + 0.026, yh: 0.800, lip: front, edge: () => D.cabHalfW - 0.026 }));
   }
 }

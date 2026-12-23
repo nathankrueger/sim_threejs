@@ -1,6 +1,8 @@
 // Front clip: fenders, hood (opens), grille, headlights, front bumper, badges.
 import * as THREE from 'three';
+import { lattice } from './sculpt.js';
 import { D, sideS, fenderZ, SIDE, HOOD, NOSE, frontBow, noseX, shutZ, topSkin } from './dims.js';
+import { UM } from './underbody.js';
 import { TM } from './mats.js';
 import { fenderVent, ventOpening } from './badges.js';
 import { keys, loft, stations, patch, archSE } from './loft.js';
@@ -59,16 +61,18 @@ export function buildFront(root) {
   for (const m of [fenderR, fenderL]) { m.castShadow = m.receiveShadow = true; root.add(m); }
 
   // Fender liners following the boxy arch (only above the arch — nothing hangs below) + aprons
-  const linerMat = TM.linerBlack().clone(); linerMat.side = THREE.DoubleSide;
+  const linerMat = UM.tub();
   for (const s of [1, -1]) {
     const geo = patch((u, v) => {
       const x = D.frontAxleX + (u < 0.5 ? FA.a : 0.488) * (2 * u - 1), y = Math.max(0, archSE(x, D.frontAxleX, u > 0.5 ? 0.489 : FA.a - 0.012, FA.top - 0.012, 0.6, 2.4));
       return [x, y, s * (0.66 + (Math.min(0.99, u > 0.5 && y < 0.79 ? 0.895 : fenderZ(x, y, fW(x)) - 0.010) - 0.66) * v)];
     }, 40, 2, { flip: s > 0 });
     root.add(new THREE.Mesh(geo, linerMat));
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.44, 0.02), TM.underbody());
-    apron.name = 'fenderApron'; apron.position.set(4.445, 1.05, s * 0.70);   // stops behind the lamps
-    root.add(apron);
+    // inner wall, stopping behind the lamps; open behind the wheel's middle, where the coil spring and the shock stand (0230)
+    for (const [x0, x1, y0] of [[3.825, 4.140, 0.830], [4.140, 4.580, 1.010], [4.580, 5.065, 0.830]]) {
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.27 - y0, 0.02), TM.underbody());
+      apron.name = 'fenderApron'; apron.position.set((x0 + x1) / 2, (1.27 + y0) / 2, s * 0.70); root.add(apron);
+    }
   }
 
   // under the hood/fender shut line: a dark gutter that follows it to the cowl and down the nose
@@ -95,7 +99,7 @@ export function buildFront(root) {
   // the moulding is stiff: it bridges the body's crease in one gentle curve instead of folding over it (9458, 6271)
   // the vent sits on the fender as built (its shoulder rounds over above 1.13 m), read off the same section
   const secs = new Map(), skinAt = (x, y) => { const X = Math.max(XR + 0.004, x), key = Math.round(X * 2e4); let S = secs.get(key); if (!S) secs.set(key, S = fenderSection(X)); for (let i = S.length - 1; i > 0; i--) { const [a, p] = S[i], [b, q] = S[i - 1]; if (a <= y && b > y) return p + (q - p) * (y - a) / (b - a); } return fenderZ(X, y, fW(X)); };
-  const smoothZ = (x, y) => { let a = 0; for (let k = -8; k <= 8; k++) a += skinAt(x, y + k * 0.0056); return a / 17 + 0.0018; };
+  const smoothZ = lattice((x, y) => { let a = 0; for (let k = -8; k <= 8; k++) a += skinAt(x, y + k * 0.0056); return a / 17 + 0.0018; }, 0.004);      // asked for a million times: worked out on a 4 mm lattice, smooth in between
   for (const s of [1, -1]) {
     const side = new THREE.Group(); side.name = 'fenderBadges_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
     for (const [g, m, n] of fenderVent((x, y) => [x, y, smoothZ(x, y)], s < 0)) { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); }

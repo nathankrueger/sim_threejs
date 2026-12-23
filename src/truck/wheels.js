@@ -22,7 +22,7 @@ function sharedGeo() {
   // ---- shoulder + sidewall lathe (one side, +Y). Profile (r, y)
   const prof = [
     [TR, TW * 0.42], [TR - 0.003, TW * 0.46], [TR - 0.011, TW * 0.492], [TR - 0.025, TW * 0.5], [0.35, TW * 0.506],
-    [0.31, TW * 0.505], [0.275, TW * 0.495], [0.245, TW * 0.47], [0.228, TW * 0.44], [RIM_R + 0.006, TW * 0.415],
+    [0.31, TW * 0.505], [0.280, TW * 0.494], [0.260, TW * 0.474], [0.247, TW * 0.440], [0.2405, TW * 0.405], [0.2390, TW * 0.370],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   let side = new THREE.LatheGeometry(prof, 96);
   // custom UVs: u around, v radial (for sidewall lettering)
@@ -63,6 +63,9 @@ function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0
 }
 const latheZ = (pts, material, seg = 56) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg), material); m.rotation.x = Math.PI / 2; return m; };   // profile (r, z), z outward
 
+/** The inner dual wheel, seen from under the truck: dull and dusty (5546), so that no slivers of it glint past the axle. */
+const innerSteel = () => once('innerSteel', () => new THREE.MeshStandardMaterial({ name: 'innerWheel', color: 0x55524d, metalness: 0.25, roughness: 0.75, side: THREE.DoubleSide }));
+
 /** Chrome lug-nut covers with domed tops. */
 function lugNuts(group, z, radius = 0.088, n = 8) {
   const nut = new THREE.LatheGeometry([[0.0150, -0.012], [0.0150, 0.010], [0.0142, 0.0145], [0.0110, 0.0190], [0.0060, 0.0214], [0, 0.0220]].map(([r, h]) => new THREE.Vector2(r, h)), 20);
@@ -87,8 +90,8 @@ export function buildWheel(kind) {
   for (const m of [tread, sideOut, sideIn]) { m.castShadow = true; m.receiveShadow = true; spin.add(m); }
   // rim: polished barrel seen from outside, rolling over into the lip that seats against the tire bead
   const lipMat = once('rimLip', () => { const m = TM.aluPolished().clone(); m.side = THREE.DoubleSide; m.name = 'rimLip'; return m; });
-  spin.add(latheZ([[RIM_R - 0.012, -0.078], [RIM_R - 0.012, -0.030], [RIM_R - 0.010, 0.020], [RIM_R - 0.006, 0.052], [RIM_R + 0.002, 0.066], [RIM_R + 0.008, 0.078], [RIM_R + 0.013, 0.086], [RIM_R + 0.019, 0.089], [RIM_R + 0.025, 0.086], [RIM_R + 0.028, 0.078]], lipMat, 72));
-  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R - 0.014, RIM_R - 0.014, 0.15, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide }));
+  spin.add(latheZ([[RIM_R - 0.012, -0.078], [RIM_R - 0.012, -0.030], [RIM_R - 0.010, 0.020], [RIM_R - 0.007, 0.050], [RIM_R - 0.001, 0.063], [RIM_R + 0.006, 0.075], [RIM_R + 0.0125, 0.0865], [RIM_R + 0.0165, 0.0935], [RIM_R + 0.0195, 0.0958], [RIM_R + 0.0225, 0.0950], [RIM_R + 0.0240, 0.0900]], kind === 'rearInner' ? innerSteel() : lipMat, 72));
+  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R - 0.014, RIM_R - 0.014, 0.15, 48, 1, true), kind === 'rearInner' ? innerSteel() : new THREE.MeshStandardMaterial({ color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide }));
   barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = -0.02; spin.add(barrelIn);
 
   if (kind === 'front') {
@@ -107,7 +110,7 @@ export function buildWheel(kind) {
     const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.0185), fordOvalMat()); oval.position.z = 0.0178; spin.add(oval);
     lugNuts(spin, -0.0190);
   } else {
-    const face = new THREE.Mesh(wheelFace(() => 0.0), new THREE.MeshStandardMaterial({ color: 0xb8bbbe, metalness: 0.9, roughness: 0.3 }));
+    const face = new THREE.Mesh(wheelFace(() => 0.0), innerSteel());
     spin.add(face);
   }
   // brake rotor + caliper (front / rear inner side) visible through holes
@@ -119,6 +122,14 @@ export function buildWheel(kind) {
   }
   wheel.userData.spin = spin;
   return wheel;
+}
+
+/** The spare lying flat: tire on a plain painted steel wheel, axis up. M = the underbody's matte materials. */
+export function spareTire(M) {
+  const S = sharedGeo(), g = new THREE.Group();
+  for (const [geo, rx] of [[S.tread, 0], [S.side, 0], [S.side, Math.PI]]) { const m = new THREE.Mesh(geo, geo === S.tread ? S.treadMat : M.rubber()); m.rotation.x = rx; m.castShadow = m.receiveShadow = true; g.add(m); }
+  const w = new THREE.Mesh(new THREE.LatheGeometry([[0.055, 0.030], [0.120, 0.030], [0.150, 0.010], [0.195, -0.010], [0.205, -0.095], [0.240, -0.100], [0.241, 0.100], [0.205, 0.095]].map(([r, h]) => new THREE.Vector2(r, h)), 40), Object.assign(M.frame().clone(), { side: THREE.DoubleSide, name: 'spareWheel' })); w.castShadow = w.receiveShadow = true; g.add(w);
+  return g;
 }
 
 /** Place all six wheels. Returns { group, wheels: [...], frontSteer: [...] }. */

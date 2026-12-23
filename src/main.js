@@ -8,6 +8,7 @@ import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/q
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
+import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './core/slim.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { loadSurfaces } from './core/textures.js';
@@ -33,6 +34,8 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
+    if (app.quality === 'mobile') shrinkTextures(app.root);      // at once: all prints at full size together are too much for a phone
+    await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
@@ -62,10 +65,14 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');
 await within(Promise.all([photo, gi]), 20000);
+const phone = app.quality === 'mobile';
+if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
 app.start();
-document.getElementById('loading').classList.add('done');
+if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
+document.getElementById('loading').classList.add('done'); window.__loadDone?.();
+window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
 window.__ready = true;

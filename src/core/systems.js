@@ -11,7 +11,8 @@ export const sys = {
   // Water
   pumpOn: false,
   cityWater: false,
-  pumpRunning: false,            // true while a tap is drawing (pump chatters)
+  pumpRunning: false,            // the demand pump is turning right now
+  pressure: 0,                   // in the lines, 1 = the pump's cut-off (55 psi)
   waterHeater: { gas: false, electric: false, tempF: 58, burning: false },
   // Power
   battery: { soc: 0.91, capacityAh: CAPACITY.batteryAh, volts: 13.3, amps: 0 },
@@ -81,7 +82,12 @@ export function tickSystems(dt, { sunElevation = 0.5 } = {}) {
     if (!sys.cityWater) sys.fresh = Math.max(0, sys.fresh - g);
     if (CAPACITY[w.drain + 'Gal']) sys[w.drain] = Math.min(CAPACITY[w.drain + 'Gal'], sys[w.drain] + g);      // the outdoor shower drains onto the ground
   }
-  sys.pumpRunning = !sys.cityWater && sys.pumpOn && gpmTotal > 0 && sys.fresh > 0.05 && has12V();
+  // A demand pump: it runs until the lines are up to pressure, then a tap lets the pressure down and it kicks in again, every few seconds. With every
+  // tap shut it runs when the switch is thrown, and then about once in half an hour, for what seeps back (user).
+  const canPump = !sys.cityWater && sys.pumpOn && has12V() && sys.fresh > 0.05, LOW = 0.45;
+  if (sys.pumpRunning ? !canPump || sys.pressure >= 1 : canPump && sys.pressure <= LOW) sys.pumpRunning = !sys.pumpRunning;
+  sys.pressure += dt * ((sys.pumpRunning ? 0.52 : 0) - (gpmTotal > 0 ? 0.045 + 0.075 * gpmTotal : (1 - LOW) / 1800));
+  sys.pressure = sys.cityWater ? 1 : Math.min(1, Math.max(0, sys.pressure));
   if (sys.fresh <= 0.05 && !sys.cityWater) sys._water.clear();
 
   // ---- water heater (6 gal): gas ~ 10,000 BTU, electric 1440 W ----

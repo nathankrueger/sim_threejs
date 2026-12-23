@@ -45,4 +45,5 @@ for t in forrest_ground_03 forest_ground_04; do
     fetch "$url" "public/tex/${t}_${map}_${TEX_RES}.${ext}"
   done
 done
+python3 scripts/tex/ground1k.py   # 1k copies for phones
 echo "Assets ready."

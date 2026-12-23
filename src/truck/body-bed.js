@@ -5,7 +5,7 @@ import { D } from './dims.js';
 import { TM, plateMat } from './mats.js';
 import { fx4, raised } from './badges.js';
 import { fillet, relief, wrapOn, gridOn } from './sculpt.js';
-import { patch, archSE } from './loft.js';
+import { patch } from './loft.js';
 import { BS, NOTCH, STEP, bedSideGeometry, bedZ, lampModule } from './bedside.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { roundedRectShape } from '../core/geom.js';
@@ -16,17 +16,13 @@ export function buildBed(root, cab) {
   const out = { lamps: { tail: [], brake: [], turnR: [], turnL: [], reverse: [], chmsl: [], markersRear: [] } };
   const paint = TM.paint();
   const xr = D.bedRearOuterX, xf = D.bedFrontOuterX, yb = D.bedBotY, yr = D.bed.railY;
-  const RA = D.rearArch;                                 // DRW rear arch (Ford drawing IMG_5419)
   const skin = bedSideGeometry();
   for (const s of [1, -1]) {
     const side = new THREE.Group(); if (s < 0) side.scale.z = -1; root.add(side);
     // bed side, dually fender and flare: one continuous painted skin (bedside.js)
     const flare = new THREE.Mesh(skin, paint);
     flare.name = 'dualFlare'; flare.castShadow = flare.receiveShadow = true; side.add(flare);
-    // wheel-well liner (half cylinder)
-    const linerMat = TM.linerBlack().clone(); linerMat.side = THREE.DoubleSide;
-    const liner = new THREE.Mesh(patch((u, v) => { const x = -RA.a + 2 * RA.a * u; return [x, archSE(x, 0, RA.a - 0.012, RA.top - 0.012, yb, 2.4), D.bed.innerHalfWidth + 0.01 + (1.195 - D.bed.innerHalfWidth - 0.01) * v]; }, 40, 2, { flip: true }), linerMat);
-    side.add(liner);
+    // the wheel housing and everything behind it: underbody.js
     // black moulded rail cap (9458, 2824)
     const cap = slab(shapeFrom([[xr, 0], [xf, 0], [xf, 0.088], [xr, 0.088]]), 0.026, 0.008, TM.texBlack(), 2);   // inner edge clear of the bed wall
     cap.rotation.x = -Math.PI / 2; cap.position.set(0, yr + 0.005, bedZ(0.9, yr) + 0.005);
@@ -46,7 +42,7 @@ export function buildBed(root, cab) {
       for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.004, 0.009), TM.texBlack()); r.name = 'bedStepRib'; r.position.set(1.222, 0.6085, 0.862 + i * 0.024); side.add(r); }
     }
     // small oval side markers on the flare: clear/amber ahead of the wheel, red behind it (9458, 2824)
-    for (const [x, y, list] of [[0.585, 0.80, (out.lamps.markersFront ||= [])], [-0.600, 0.80, out.lamps.markersRear]]) {
+    for (const [x, y, list] of [[0.585, 0.735, (out.lamps.markersFront ||= [])], [-0.600, 0.735, out.lamps.markersRear]]) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12).scale(0.027, 0.0125, 0.006), null), e = 0.004, n = new THREE.Vector3(-(bedZ(x + e, y) - bedZ(x - e, y)) / (2 * e), -(bedZ(x, y + e) - bedZ(x, y - e)) / (2 * e), 1).normalize();
       m.name = 'fenderMarker'; m.position.set(x, y, bedZ(x, y) + 0.001); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); side.add(m); list.push(m);
     }
@@ -94,11 +90,6 @@ export function buildBed(root, cab) {
   put(raised(hdr, bar(-0.200, 0.200, 0.0215, 0.012), [], 0.0085, { roll: 0.0035, base: -0.002, cell: 0.012 }), TM.housingBlack(), 'chmslHousing');
   out.lamps.chmsl.push(put(raised(hdr, bar(-0.078, 0.078, 0.0145, 0.004), [], 0.0108, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'chmsl'));
   out.lamps.cargo = [-1, 1].map((s) => put(raised(hdr, bar(...[s * 0.086, s * 0.188].sort((p, q) => p - q), 0.0145, 0.004), [], 0.0106, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'cargoLampLens'));
-  // underside of bed
-  const ug = plateOf(mirrored(Array.from({ length: 81 }, (_, i) => { const x = xr + 0.003 + (xf - xr - 0.006) * i / 80; return [Math.min(D.bedOuterHalfW - 0.005, bedZ(x, yb + 0.004) - 0.003), x]; })), 0.005); ug.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, -(xf + xr) / 2, 0, 0, 1, -0.0025, 1, 0, 0, 0, 0, 0, 0, 1));   // (z, x) outline laid flat
-  const under = new THREE.Mesh(ug, TM.underbody());   // 3 mm above the closures' bottoms
-  under.name = 'bedUnderside'; under.position.set((xf + xr) / 2, yb + 0.0055, 0); root.add(under);
-
   // ------------------------------------------------------------- fuel door
   // (6810, 5683: 26 x 21 cm, its middle at 1.01 m, almost flush)
   const FH = [1.322, 1.012], fz = bedZ(1.19, FH[1]), fd = new THREE.Group(); fd.position.set(FH[0], FH[1], -fz); root.add(fd); // hinge at front edge

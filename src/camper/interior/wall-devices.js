@@ -74,7 +74,7 @@ function clock({ app }, ck) {
   const silver = mesh(mergeGeometries(keys), new THREE.MeshStandardMaterial({ color: 0xb4b2ad, metalness: 0.35, roughness: 0.42 }), false); ck.add(silver);
 
   // reflective LCD: olive film lit by the room only, dark segments with their soft shadow on the film behind
-  const s = sheet(150, 92.5, 8, '#85836a'), L = s.g, scr = mesh(new THREE.PlaneGeometry(0.1486, 0.0911), new THREE.MeshPhysicalMaterial({ map: s.t, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.14 }), false);
+  const s = sheet(150, 92.5, 8, '#85836a'), L = s.g, scr = mesh(new THREE.PlaneGeometry(0.1486, 0.0911), new THREE.MeshPhysicalMaterial({ map: s.t, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.14 }), false); s.t.userData.live = true;
   scr.position.set(X(103.5), Y(72.75), D - 0.0041); ck.add(scr);
   const U = (v) => v - 28.5, V = (v) => v - 26.5;
   const segs = (ink) => {
@@ -135,7 +135,7 @@ function fanRemote({ app }, fr) {
   const wellO = poly([[X(17.2), Y(10.6)], [X(14.9), Y(58.6)], [X(68.1), Y(58.6)], [X(65.8), Y(10.6)]], 0.0036, 6), dark = plastic(t, 0.42);
   const body = mesh(moulded(hs, edge(D, 0.0036, 4, 0.004), size, { hole: wellO, well: [[D - 0.0006, 0.0008], [D - 0.0026, 0.0036]] }), dark); fr.add(body);
   // blank reflective screen with the one line across it, as in every photo; dark gasket around the glass
-  const s = sheet(48, 45, 8, '#0b0b0c'), S = s.g; { const q = S.createLinearGradient(0, 0, 10, 45); q.addColorStop(0, '#7c7969'); q.addColorStop(1, '#8a8573'); S.fillStyle = q; rr(S, 4.1, 1.6, 39.8, 39.6, 1.6); S.fill(); S.fillStyle = '#4c4a3e'; S.fillRect(4.1, 11.4, 39.8, 0.55); S.fillStyle = 'rgba(20,20,14,0.35)'; S.fillRect(4.1, 1.6, 39.8, 0.8); S.fillRect(4.1, 1.6, 0.7, 39.6); }
+  const s = sheet(48, 45, 8, '#0b0b0c'), S = s.g; { const q = S.createLinearGradient(0, 0, 10, 45); q.addColorStop(0, '#7c7969'); q.addColorStop(1, '#8a8573'); S.fillStyle = q; rr(S, 4.1, 1.6, 39.8, 39.6, 1.6); S.fill(); S.fillStyle = '#4c4a3e'; S.fillRect(4.1, 11.4, 39.8, 0.55); S.fillStyle = 'rgba(20,20,14,0.35)'; S.fillRect(4.1, 1.6, 39.8, 0.8); S.fillRect(4.1, 1.6, 0.7, 39.6); } s.t.userData.live = true;
   const scr = mesh(new THREE.PlaneGeometry(0.048, 0.045), new THREE.MeshPhysicalMaterial({ map: s.t, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.08 }), false); scr.position.set(0, Y(34.6), D - 0.0025); fr.add(scr);
   const keys = mesh(mergeGeometries(B.map((b) => moulded((i) => (i ? inset(outline(b, 0))(i) : outline(b, 0)), [[D - 0.0004, 0], [D + 0.0005, 0], [D + 0.0010, 0.0003], [D + 0.0012, 0.0008]], size, { crease: 0.9 }))), plastic(t, 0.55), false); fr.add(keys);
   // holder: back shell behind the waist, and a U-shaped cup whose lip stands just proud of the handset
@@ -227,7 +227,7 @@ function thermostat({ app }, th) {
   const cx = 39 + o, ky = 78, dish = (r) => rrect(r * 2, r * 2, r, { cx: X(cx), cy: Y(ky), n: 16 });
   const bodyM = plastic(t, 0.46), body = mesh(moulded(rrect(size[0], size[1], 0.0205, { n: 12, bow: 0.006 }), [[0, 0.0026], [0.004, 0.0009], [0.010, 0], [0.0165, 0.0010], [0.0205, 0.0026], [0.0230, 0.0050], [D, 0.0085]], size, { hole: dish(0.0232), well: [[D - 0.0006, 0.0005], [D - 0.0030, 0.0030], [D - 0.0042, 0.0062]], floor: true, crease: 0.42 }), bodyM); th.add(body);
   // display under black glass, just let into the face
-  const s = sheet(43.6, 34, 16, '#000'), L = s.g, tl = mesh(moulded(rrect(0.0436, 0.034, 0.0008, { n: 2 }), [[D - 0.001, 0], [D + 0.00025, 0]], [0.0436, 0.034]), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0xffffff, emissiveMap: s.t, emissiveIntensity: 0.6 }), false); tl.position.set(X(38.6 + o), Y(33.4), 0); th.add(tl);
+  const s = sheet(43.6, 34, 16, '#000'), L = s.g, tl = mesh(moulded(rrect(0.0436, 0.034, 0.0008, { n: 2 }), [[D - 0.001, 0], [D + 0.00025, 0]], [0.0436, 0.034]), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0xffffff, emissiveMap: s.t, emissiveIntensity: 0.6 }), false); tl.position.set(X(38.6 + o), Y(33.4), 0); th.add(tl); s.t.userData.live = true;
   // knob: shallow cylinder with a turned edge and a polished finger dimple
   const tdial = new THREE.Group(); tdial.position.set(X(cx), Y(ky), D - 0.0043); th.add(tdial);
   const R = 0.0150, knobM = new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.42 }), knob = mesh(moulded(rrect(R * 2, R * 2, R, { n: 18 }), [[0, 0], [0.0105, 0.0003], [0.0117, 0.0006], [0.0124, 0.0014], [0.0126, 0.0024]], [1, 1], { hole: rrect(0.0072, 0.0072, 0.0036, { cx: 0.0094, cy: -0.0012, n: 7 }), well: [[0.0122, 0.0004], [0.0114, 0.0011], [0.0108, 0.0021], [0.0106, 0.0032]], floor: true, crease: 0.45 }), knobM); tdial.add(knob);

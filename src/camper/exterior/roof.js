@@ -203,9 +203,7 @@ export function buildRoof(app, group) {
     R.add(obj);
     return obj;
   };
-  // moulded cross ribs in the roof deck, showing between the AC and the side panels (5614, 6251)
-  { const ribs = []; for (let i = 0; i < 5; i++) { const x = -0.13 + i * 0.205, y = roofYAt(x, 0.3), sh = new THREE.Shape([[-0.060, -0.004], [0.060, -0.004], [0.048, 0.017], [-0.048, 0.017]].map((p) => new THREE.Vector2(...p))), q = new THREE.ExtrudeGeometry(sh, { depth: 0.98, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 3 }); q.translate(x, y - 0.004, -0.43); ribs.push(q); }
-    const m = new THREE.Mesh(mergeGeometries(ribs), mat('gelcoat')); m.name = 'roofRibs'; R.add(m); }
+  // the deck between the AC and the panels is smooth: the light stripes there in 5614 are sun between the panels, not ribs (user)
   // three 200 W panels at one common height just above the plateau
   const yP = roofYAt(0, 0) + 0.054;
   const panel = (long, x, z, feet, y = yP) => { const p = solarPanel(long, new THREE.Vector3(x, y, z), feet); p.position.set(x, y, z); R.add(p); return p; };

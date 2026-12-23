@@ -36,7 +36,7 @@ export function buildHUD(app) {
     </div>
     <div class="panel boom hidden">
       <div class="btxt"></div>
-      <div class="brow"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="How far apart"><button class="bback"></button></div>
+      <div class="brow"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="How far apart"><button class="bback"></button><button class="bx" title="Back to normal" aria-label="Close">×</button></div>
     </div>
     <div class="tip hidden"></div>
     <div class="zoomlbl" aria-hidden="true"></div>
@@ -85,7 +85,9 @@ export function buildHUD(app) {
   // Explode demo: the button opens and closes, the slider holds it anywhere in between
   { const X = app.explode, btn = root.querySelector('.boombtn'), box = root.querySelector('.boom'), txt = box.querySelector('.btxt'), sl = box.querySelector('input'), back = box.querySelector('.bback'), n = (v) => v.toLocaleString('en-US');
     if (!X) btn.remove(); else {
-      btn.onclick = back.onclick = () => { resumeAudio(); X.toggle(); };
+      btn.onclick = () => { resumeAudio(); if (X.active) X.close(); else X.toggle(); };
+      back.onclick = () => { resumeAudio(); X.toggle(); }; box.querySelector('.bx').onclick = () => X.close();
+      addEventListener('keydown', (e) => { if (e.code === 'Escape' && X.active) X.close(); });      // Esc or the button up top leaves the mode; the slider never does (user)
       sl.oninput = () => X.set(parseFloat(sl.value));
       X.onChange = () => {
         const on = X.busy || X.active; box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy);

@@ -544,7 +544,7 @@ export function lcd(w, h, pxW, pxH, { glow = 1.6 } = {}) {
   const c = document.createElement('canvas'); c.width = pxW; c.height = pxH;
   const ctx = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.userData.live = true;
   const m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow, roughness: 0.25 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
   return { mesh, ctx, canvas: c, tex, mat: m, update() { tex.needsUpdate = true; } };

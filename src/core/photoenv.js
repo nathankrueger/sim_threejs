@@ -32,9 +32,9 @@ function findSun(tex) {
   return { dir: new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)), peak: best, elevationDeg: THREE.MathUtils.radToDeg(el) };
 }
 
-function loadPBR(loader, base, anisotropy) {
+function loadPBR(loader, base, anisotropy, lite = false) {
   const ld = (map, srgb) => {
-    const t = loader.load(`/tex/${base}_${map}_2k.jpg`);
+    const big = `/tex/${base}_${map}_2k.jpg`, t = lite ? loader.load(`/tex/${base}_${map}_1k.webp`, undefined, undefined, () => loader.load(big, (q) => { t.source.data = q.image; t.needsUpdate = true; })) : loader.load(big);      // phones: 1k copies (scripts/tex/ground1k.py), 1.8 instead of 20 MB
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return t;
@@ -71,7 +71,7 @@ export async function installPhotoEnvironment(app) {
   // Photographed ground near the rig, fraying out into the photo's own forest floor
   const loader = new THREE.TextureLoader(), lite = app.quality === 'mobile';
   const aniso = Math.min(lite ? 4 : 16, app.renderer.capabilities.getMaxAnisotropy());
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: loadPBR(loader, 'forrest_ground_03', aniso), stony: loadPBR(loader, 'forest_ground_04', aniso), lite }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: loadPBR(loader, 'forrest_ground_03', aniso, lite), stony: loadPBR(loader, 'forest_ground_04', aniso, lite), lite }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(1.3, 0.004, 0); ground.receiveShadow = true; ground.renderOrder = -1;
   ground.name = 'photoGround';
   const debris = buildDebris(app);

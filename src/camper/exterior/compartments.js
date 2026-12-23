@@ -1,22 +1,22 @@
 // Exterior compartments and their real contents (photos 5965, 5662, 6070,
-// 1370, 2701, 8489, 5421, 5813, 8330).
+// 1370, 8489, 5421, 5813, 8330). The plumbing bay has its own file.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS, IN } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, lathe, tube, cylinderBetween, roundedRectShape, frameGeometry } from '../../core/geom.js';
+import { rbox, lathe, tube, cylinderBetween } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
-import { sys, dumpTank, has12V } from '../../core/systems.js';
+import { sys } from '../../core/systems.js';
 import { buildHatch } from './hatch.js';
-import { labelPlane, onWall } from './util.js';
-import { createLight } from '../../core/lights.js';
+import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 import { hondaEU2200i } from './generator.js';
 import { cylinder20lb } from './lp-tank.js';
 import { pan, holdDown, slide, regulator, hoseTube } from './lp-rack.js';
 import { relight, boxMat } from './hatch-light.js';
 import { exteriorShower } from './driver-fittings.js';
+import { plumbing } from './plumbing-bay.js';
 
 const OC = OPENINGS.compartments;
 
@@ -239,137 +239,6 @@ function generator(app, group) {
     verb: () => (running ? 'Stop' : 'Pull-start'),
     enabled: () => (H.act.target > 0.5 || outside.target > 0.5 ? true : 'Open the generator cubby first'),
     extra: [{ label: 'Move out/in', action: () => { if (H.act.target < 0.5 && outside.target < 0.5) { flash('Open the generator cubby first'); return; } outside.toggle(); } }],
-  });
-  return H;
-}
-
-// ---------------------------------------------------------------------------
-function plumbing(app, group) {
-  const s = OC.plumbing;
-  let bayLight = null;
-  const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: 0.5, r: 0.05, latches: 2,
-    latchPos: [[(OC.plumbing.x[1] - OC.plumbing.x[0]) / 2 - 0.05, 0.12], [(OC.plumbing.x[1] - OC.plumbing.x[0]) / 2 - 0.05, -0.12]],
-    onMove: (t) => bayLight?.set(t > 0.15) });
-  { // sticker on the back of the door, near the hinge (3064)
-    const st = labelPlane(0.088, 0.056, (g, W, Hh) => { g.fillStyle = '#ecebe8'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#e8861c'; g.fillRect(W * 0.05, Hh * 0.07, W * 0.9, Hh * 0.36); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.font = `bold ${Hh * 0.27}px Arial, sans-serif`; g.fillText('\u26A0 WARNING', W / 2, Hh * 0.35); g.font = `600 ${Hh * 0.125}px Arial, sans-serif`; g.fillText('DO NOT STORE COMBUSTIBLE', W / 2, Hh * 0.62, W * 0.92); g.fillText('MATERIAL IN THIS AREA', W / 2, Hh * 0.80, W * 0.92); }, { pxPerM: 3600 });
-    st.rotation.y = Math.PI; st.position.set(-(s.x[1] - s.x[0]) / 2 + 0.105, (s.y[1] - s.y[0]) / 2 - 0.066, -0.0133); H.door.add(st);
-  }
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('clearLens'));
-  dome.rotation.x = -Math.PI / 2; dome.scale.set(1, 0.6, 1); dome.position.set((s.x[1] - s.x[0]) / 2 - 0.06, (s.y[1] - s.y[0]) / 2 - 0.05, -0.08);
-  H.tub.add(dome);
-  bayLight = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: H.tub, position: [0.0, (s.y[1] - s.y[0]) / 2 - 0.08, -0.12], kind: 'point', intensity: 0.28, distance: 1.2, lenses: [dome], lensGlow: 4, register: false });
-  const w = H.w, h = H.h;
-  const T = H.tub;
-  const black = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
-  const blueP = new THREE.MeshStandardMaterial({ color: 0x2b6cc4, roughness: 0.45 });
-  const redP = new THREE.MeshStandardMaterial({ color: 0xc42b2b, roughness: 0.45 });
-  const whiteF = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.35 });
-  // black tank (insulated, fuzzy grey) top-back
-  const tank = rbox(w - 0.04, 0.16, 0.3, new THREE.MeshStandardMaterial({ color: 0x8d8f91, roughness: 1 }), { r: 0.01 });
-  tank.position.set(0.02, h / 2 - 0.1, -0.33); T.add(tank);
-  // 3" black-tank pipe + gate valve with T-handle (pull to open)
-  const pipe = cylinderBetween([-0.04, h / 2 - 0.17, -0.24], [-0.04, -0.02, -0.24], 0.045, black); T.add(pipe); // top buried 1 cm in the tank
-  const valveBody = rbox(0.13, 0.05, 0.14, black, { r: 0.01 }); valveBody.position.set(-0.04, -0.04, -0.2); T.add(valveBody);
-  const blackHandle = new THREE.Group();
-  const stem = cylinderBetween([0, 0, 0], [0, 0, 0.13], 0.005, mat('stainless')); blackHandle.add(stem);
-  const tBar = rbox(0.09, 0.018, 0.022, black, { r: 0.006 }); tBar.position.z = 0.135; blackHandle.add(tBar);
-  blackHandle.position.set(-0.04, -0.04, -0.13); T.add(blackHandle);
-  // grey valve (smaller) on the right
-  const greyBody = rbox(0.09, 0.04, 0.1, new THREE.MeshStandardMaterial({ color: 0x5c5f63, roughness: 0.5 }), { r: 0.008 });
-  greyBody.position.set(0.04, -h / 2 + 0.14, -0.24); T.add(greyBody);
-  const greyHandle = new THREE.Group();
-  greyHandle.add(cylinderBetween([0, 0, 0], [0, 0, 0.11], 0.004, mat('stainless')));
-  const gBar = rbox(0.07, 0.016, 0.02, new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.5 }), { r: 0.005 }); gBar.position.z = 0.115; greyHandle.add(gBar);
-  greyHandle.position.set(0.04, -h / 2 + 0.14, -0.19); T.add(greyHandle);
-  // SHURflo-style pump on the floor
-  const pump = new THREE.Group();
-  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 20), mat('stainless')); motor.rotation.z = Math.PI / 2; pump.add(motor);
-  const head = rbox(0.06, 0.08, 0.08, black, { r: 0.008 }); head.position.x = 0.085; pump.add(head);
-  const lbl = labelPlane(0.06, 0.035, (g, W, Hh) => { g.fillStyle = '#eee'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.22}px Arial`; g.fillText('SHURflo', 4, Hh * 0.3); g.font = `${Hh * 0.15}px Arial`; g.fillText('12 VDC  3.0 GPM', 4, Hh * 0.6); g.fillText('55 PSI', 4, Hh * 0.85); }, { pxPerM: 3000 });
-  lbl.position.set(0, 0, 0.036); pump.add(lbl);
-  pump.position.set(0.0, -h / 2 + 0.06, -0.38); T.add(pump);
-  T.add(tube([[-0.02, -h / 2 + 0.06, -0.33], [-0.0, -h / 2 + 0.12, -0.25], [0.07, -h / 2 + 0.08, -0.15]], 0.004, redP));
-  // PEX runs with white fittings + ball valve
-  T.add(tube([[-w / 2 + 0.02, -h / 2 + 0.05, -0.1], [0.1, -h / 2 + 0.05, -0.1], [w / 2 - 0.02, -h / 2 + 0.05, -0.1]], 0.007, blueP));
-  T.add(tube([[w / 2 - 0.03, -h / 2 + 0.05, -0.1], [w / 2 - 0.03, 0.08, -0.12], [w / 2 - 0.03, h / 2 - 0.05, -0.2]], 0.007, blueP));
-  T.add(tube([[w / 2 - 0.06, -h / 2 + 0.1, -0.13], [w / 2 - 0.06, 0.05, -0.15], [w / 2 - 0.06, h / 2 - 0.06, -0.22]], 0.007, redP));
-  for (const p of [[w / 2 - 0.03, -h / 2 + 0.05, -0.1], [-0.08, -h / 2 + 0.05, -0.1]]) { const f = rbox(0.03, 0.03, 0.03, whiteF, { r: 0.008 }); f.position.set(...p); T.add(f); }
-  const ball = rbox(0.04, 0.03, 0.03, whiteF, { r: 0.01 }); ball.position.set(-0.03, -h / 2 + 0.05, -0.1); T.add(ball);
-  // the user's custom board "AB01-7" (with antenna + blinking LED)
-  const pcb = rbox(0.06, 0.004, 0.09, new THREE.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 0.4 }), { r: 0.001 });
-  pcb.position.set(-0.02, -h / 2 + 0.012, -0.28); T.add(pcb);
-  const tag = labelPlane(0.035, 0.012, (g, W, Hh) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#111'; g.font = `bold ${Hh * 0.75}px Arial`; g.fillText('AB01-7', 3, Hh * 0.8); }, { pxPerM: 4000 });
-  tag.rotation.x = -Math.PI / 2; tag.position.set(-0.02, -h / 2 + 0.0145, -0.31); T.add(tag);
-  const mod = rbox(0.02, 0.006, 0.025, new THREE.MeshStandardMaterial({ color: 0x5b3c8e }), { r: 0.001 }); mod.position.set(-0.005, -h / 2 + 0.017, -0.27); T.add(mod);
-  T.add(cylinderBetween([-0.05, -h / 2 + 0.016, -0.24], [-0.05, -h / 2 + 0.016, -0.36], 0.002, new THREE.MeshStandardMaterial({ color: 0x111111 })));
-  const ledMat = new THREE.MeshStandardMaterial({ color: 0x1040ff, emissive: 0x2060ff, emissiveIntensity: 0 });
-  const led = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.002, 0.003), ledMat); led.position.set(-0.035, -h / 2 + 0.016, -0.25); T.add(led);
-  T.add(tube([[-0.03, -h / 2 + 0.015, -0.32], [-0.04, -h / 2 + 0.03, -0.36], [-0.08, -h / 2 + 0.03, -0.38]], 0.0015, new THREE.MeshStandardMaterial({ color: 0xc81e1e })));
-
-  // sewer outlet + cap under the rear lower section (driver side)
-  const so = OPENINGS.utilities.sewerOutlet;
-  const outlet = new THREE.Group();
-  outlet.position.set(so.x, so.y, so.z);
-  group.add(outlet);
-  const pipeOut = cylinderBetween([0, 0.08, 0], [0, -0.02, 0], 0.04, black); outlet.add(pipeOut);
-  const bayonet = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.006, 8, 20), black); bayonet.rotation.x = Math.PI / 2; bayonet.position.y = -0.02; outlet.add(bayonet);
-  const cap = new THREE.Group();
-  const capBody = lathe([[0, -0.03], [0.047, -0.03], [0.05, 0.0], [0.047, 0.01], [0, 0.01]], black, { segments: 24 });
-  cap.add(capBody); cap.position.y = -0.034; outlet.add(cap);
-  // sewer hose (appears when connected) — runs to the ground
-  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x7d858c, roughness: 0.6 });
-  const hose = tube([[0, -0.04, 0], [0, -0.3, 0.05], [-0.2, -0.6, -0.15], [-0.6, -0.84, -0.5], [-1.4, -0.86, -0.9]], 0.033, hoseMat, { segments: 64, radial: 12 });
-  hose.visible = false; outlet.add(hose);
-  markDynamic(cap, hose, blackHandle, greyHandle, pump, ledMat);
-  let capOn = true, hoseOn = false;
-  const blackV = new Actuator({ duration: 0.7, ease: ease.inOut, apply: (t) => { blackHandle.position.z = -0.13 + t * 0.11; } });
-  const greyV = new Actuator({ duration: 0.7, ease: ease.inOut, apply: (t) => { greyHandle.position.z = -0.19 + t * 0.09; } });
-  const rush = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1100 }, { type: 'peaking', frequency: 300, Q: 0.8, gain: 5 }], gain: 0.5, object: outlet, zone: 'outside' });
-  const pumpHum = noiseLoop({ type: 'brown', filters: [{ type: 'bandpass', frequency: 160, Q: 2 }], gain: 0.5, object: pump, zone: 'any', refDistance: 1.2 });
-  const pumpTone = toneLoop({ type: 'square', frequency: 30, gain: 0.05, filter: { type: 'lowpass', frequency: 260 }, object: pump, zone: 'any' });
-  let tt = 0;
-  app.onUpdate((dt) => {
-    tt += dt;
-    const flowing = (blackV.target > 0.5 && sys.black > 0.05) || (greyV.target > 0.5 && sys.grey > 0.05);
-    if (blackV.target > 0.5) dumpTank('black', true, dt);
-    if (greyV.target > 0.5) dumpTank('grey', true, dt);
-    rush.setLevel(flowing ? 1 : 0, 0.3);
-    const pr = sys.pumpRunning;
-    pumpHum.setLevel(pr ? 1 : 0, 0.05); pumpTone.setLevel(pr ? 1 : 0, 0.05);
-    pump.position.x = pr ? Math.sin(tt * 190) * 0.0012 : 0;
-    ledMat.emissiveIntensity = has12V() && ((tt % 2) < 0.12) ? 3 : 0;
-  });
-  const needHose = () => (hoseOn ? true : 'Remove the sewer cap and connect the hose first (sewer outlet, rear driver corner)');
-  registerInteractable([blackHandle.children[1], blackHandle.children[0], valveBody], {
-    id: 'plumbing.blackValve', label: 'Black tank dump valve (3")', group: 'Water',
-    action: () => { playSfx('thunk', outlet, { zone: 'outside', volume: 0.5 }); blackV.toggle(); },
-    state: () => `${blackV.target > 0.5 ? 'OPEN' : 'Closed'} · black ${sys.black.toFixed(1)} gal`,
-    verb: () => (blackV.target > 0.5 ? 'Push closed' : 'Pull to dump'),
-    enabled: () => (blackV.target > 0.5 ? true : needHose()),
-  });
-  registerInteractable([greyHandle.children[1], greyHandle.children[0], greyBody], {
-    id: 'plumbing.greyValve', label: 'Grey tank dump valve', group: 'Water',
-    action: () => { playSfx('thunk', outlet, { zone: 'outside', volume: 0.5 }); greyV.toggle(); },
-    state: () => `${greyV.target > 0.5 ? 'OPEN' : 'Closed'} · grey ${sys.grey.toFixed(1)} gal`,
-    verb: () => (greyV.target > 0.5 ? 'Push closed' : 'Pull to dump'),
-    enabled: () => (greyV.target > 0.5 ? true : needHose()),
-  });
-  registerInteractable([capBody, pipeOut, bayonet, hose], {
-    id: 'plumbing.sewer', label: 'Sewer outlet', group: 'Water',
-    action: () => {
-      if (blackV.target > 0.5 || greyV.target > 0.5) { flash('Close both dump valves first!'); return; }
-      hoseOn = !hoseOn; capOn = !hoseOn; cap.visible = capOn; hose.visible = hoseOn; playSfx('click', outlet, { zone: 'outside' });
-    },
-    state: () => (hoseOn ? 'Hose connected' : 'Capped'), verb: () => (hoseOn ? 'Disconnect hose, cap it' : 'Uncap & connect sewer hose'),
-  });
-  registerInteractable([motor, head], {
-    id: 'plumbing.pump', label: 'Water pump (SHURflo)', group: 'Water',
-    action: () => flash(sys.pumpOn ? (sys.pumpRunning ? 'Pump running — a tap is open' : 'Pump is on and holding pressure') : 'Pump is off — switch it on at the monitor panel inside'),
-    state: () => (sys.pumpOn ? (sys.pumpRunning ? 'Running' : 'Pressurized') : 'Off'), verb: () => 'Inspect',
-  });
-  registerInteractable([pcb, mod, tag], {
-    id: 'plumbing.ab017', label: 'AB01-7 board (yours)', group: 'Water',
-    action: () => flash('AB01-7: custom board — heartbeat LED blinking'), state: () => (has12V() ? 'Powered' : 'No power'), verb: () => 'Inspect',
   });
   return H;
 }

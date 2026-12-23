@@ -11,15 +11,15 @@ export const BS = {
   crease: 0.845,                                // lower body crease
   front: D.flareX[1], rear: D.flareX[0], edgeF: 0.026, edgeR: 0.170,
   corner: 0.075, lead: 0.36, step: 0.30,                       // front end: a 5 cm step, then a flat face opening outward over 36 cm to the wheel (9575, 7811, 1957)
-  lip: { a: D.rearArch.a, top: D.rearArch.top, da: 0.125, dt: 0.176, n: 2.35, tier: 0.47 },
+  lip: { a: D.rearArch.a, top: D.rearArch.top, da: 0.125, dt: 0.200, n: 2.35, tier: 0.47 },
   bulge: D.flareHalfW - Z0 - 0.060, lip1: 0.050, lip2: 0.010,
 };
-const L = BS.lip;
-/** Height of the arch line q (0 = wheel opening, 1 = outer edge of the flare) at x; YB beyond its ends. */
-export const archLine = (x, q) => { const a = L.a + L.da * q, h = L.top + L.dt * q - YB, t = Math.abs(x) / a; return t >= 1 ? YB : YB + h * (1 - t ** L.n) ** (1 / L.n); };
+const L = BS.lip, AB = D.rearArch.base;        // AB: the flare's feet hang lower than the rest of the bed side (6810, 5546, 2824)
+/** Height of the arch line q (0 = wheel opening, 1 = outer edge of the flare) at x; AB beyond its ends. */
+export const archLine = (x, q) => { const a = L.a + L.da * q, h = L.top + L.dt * q - AB, t = Math.abs(x) / a; return t >= 1 ? AB : AB + h * (1 - t ** L.n) ** (1 / L.n); };
 /** Which arch line passes through (x, y): 0..1 on the flare, >1 outside it. */
 function qAt(x, y) {
-  const f = (q) => (Math.abs(x) / (L.a + L.da * q)) ** L.n + (Math.max(0, y - YB) / (L.top + L.dt * q - YB)) ** L.n - 1;
+  const f = (q) => (Math.abs(x) / (L.a + L.da * q)) ** L.n + (Math.max(0, y - AB) / (L.top + L.dt * q - AB)) ** L.n - 1;
   if (f(1) >= 0) return 1; if (f(0) <= 0) return 0;
   let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2;
 }
@@ -27,7 +27,8 @@ function qAt(x, y) {
 export function bedZ(x, y) {
   let z = Z0; const q = qAt(x, y), k = clamp((Math.abs(x) - 0.632) / 0.070);                                                 // the crease's ledge fades out just before it meets the flare
   if (y > YR - 0.105) { const d = y - YR + 0.105; z -= 0.045 * d + 0.34 * d * d; }                                                      // lean-in below the rail
-  if (y < BS.crease) { const d = BS.crease - y; z -= 0.075 * d + 0.10 * d * d; } else z -= 0.010 * k * k * (3 - 2 * k) * Math.exp(-(((y - BS.crease - 0.045) / 0.045) ** 2));   // crease: tucked under, faint hollow above
+  const D0 = BS.crease - y, e0 = 0.055 * Math.min(1, (1 - q) * 4), dc = q < 1 ? (D0 + Math.sqrt(D0 * D0 + e0 * e0)) / 2 : Math.max(0, D0);            // on the flare the crease is soft: its grid runs along the arch, and a sharp kink came out as saw teeth
+  z -= 0.075 * dc + 0.10 * dc * dc; if (y >= BS.crease) z -= 0.010 * k * k * (3 - 2 * k) * Math.exp(-(((y - BS.crease - 0.045) / 0.045) ** 2));   // crease: tucked under, faint hollow above
   { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab
   // bulge: distance in from its rounded outline
   const top = BS.shoulder + BS.slope, tx = Math.min((x - BS.rear) / BS.edgeR, (BS.front - x) / BS.edgeF), ty = (top - y) / BS.slope;
@@ -50,7 +51,10 @@ export const STEP = { x: [1.038, 1.398], y: [0.583, 0.785], slope: [1.310, 0.735
 const inStep = (x, y) => x > STEP.x[0] + 0.024 && x < STEP.x[1] - 0.016 && y < 0.768 - Math.max(0, x - 1.300) * 0.52;
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
 export const NOTCH = { x: XR + 0.118, y: YR - 0.600 };
-const bottomY = (x) => (x < NOTCH.x - 1e-4 ? NOTCH.y : YB);
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Lower edge of the bed side: down at the flare's feet, rising to the step in front and to the bumper behind. */
+export const bodyBottom = (x) => (x > 0 ? AB + (STEP.y[0] - AB) * sm(0.66, 1.02, x) : AB + 0.022 * sm(-0.66, -0.90, x));
+const bottomY = (x) => (x < NOTCH.x - 1e-4 ? NOTCH.y : bodyBottom(x));
 const uniq = (a) => [...new Set(a.map((v) => +v.toFixed(5)))].sort((p, r) => p - r);
 const span = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
 

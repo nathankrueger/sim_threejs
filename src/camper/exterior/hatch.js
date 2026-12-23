@@ -32,6 +32,7 @@ export function louvers(w, h, n, material, { depth = 0.012, slat = 0.6 } = {}) {
  * spec: { wall, x:[a0,a1] or z:[a0,a1], y:[y0,y1] } (layout OPENINGS.compartments)
  * opts: { id, label, hinge: 'left'|'right'|'top'|'bottom', depth, r, openAngle, latches, louvered, doorColor, onOpen,
  *         back: 'stamped' (louvred sheet in a frame, bare aluminium behind: propane, battery, fridge) | 'pebble' | 'smooth' (flat door),
+ *         bounce: how much of the daylight the box's inside throws back, ownGloss: gloss in the box mirrors the outdoors only through the opening,
  *         ledge: how far the frame's inner lip reaches into the opening }; with flangeWidth set the frame stays a flat ring (water heater, shower)
  * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, act, w, h }.
  */
@@ -89,7 +90,7 @@ export function buildHatch(app, group, spec, opts) {
     const tf = throatFace(ow, oh, X0, X1, Y0, Y1, -zT);
     if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); }
   }
-  { const c = new THREE.Color(opts.lining ?? 0x2a2b2d); registerBox(app, root, w - 2 * (flat ? 0 : ledge), h - 2 * (flat ? 0 : ledge), { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, 0.13 + 0.5 * (c.r + c.g + c.b) / 3); }
+  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), hb = registerBox(app, root, w - 2 * (flat ? 0 : ledge), h - 2 * (flat ? 0 : ledge), { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
 
   // door
   const hinge = opts.hinge || 'left';
@@ -162,5 +163,5 @@ export function buildHatch(app, group, spec, opts) {
     state: () => (act.target > 0.5 ? 'Open' : 'Closed'),
     verb: () => (act.target > 0.5 ? 'Close' : 'Unlock & open'),
   });
-  return { root, tub, door: doorGroup, act, w, h, depth, box: { x0: X0, x1: X1, y0: Y0, y1: Y1 } };
+  return { root, tub, door: doorGroup, act, w, h, depth, hb, box: { x0: X0, x1: X1, y0: Y0, y1: Y1 } };
 }

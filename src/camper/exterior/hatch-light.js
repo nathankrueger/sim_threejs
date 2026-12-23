@@ -13,6 +13,7 @@ const U = {
   hbMax: { value: Array.from({ length: N }, () => new THREE.Vector3(9, 9, 9)) },
   hbRect: { value: Array.from({ length: N }, () => new THREE.Vector3(1, 1, 0)) },   // half width, half height, bounce
   hbAt: { value: Array.from({ length: N }, () => new THREE.Vector3()) },            // where the light in front of the opening is read (rig space)
+  hbLamp: { value: Array.from({ length: N }, () => new THREE.Vector4()) },          // rgb: light of the box's own lamp thrown back by its walls; w: 1 = gloss only mirrors the outdoors where the opening is, and the bounce counts most at the back
   hbN: { value: 0 },
 };
 const GLSL = /* glsl */`
@@ -21,6 +22,7 @@ uniform vec3 hbMin[ ${N} ];
 uniform vec3 hbMax[ ${N} ];
 uniform vec3 hbRect[ ${N} ];
 uniform vec3 hbAt[ ${N} ];
+uniform vec4 hbLamp[ ${N} ];
 uniform int hbN;
 vec3 hbEdge( vec3 a, vec3 b ) { float t = acos( clamp( dot( a, b ), -0.9999, 0.9999 ) ); return cross( a, b ) * ( t / max( sin( t ), 1e-3 ) ); }
 vec3 hbIrradiance( vec3 w, vec3 n ) {
@@ -36,23 +38,49 @@ vec3 hbIrradiance( vec3 w, vec3 n ) {
     float l = min( length( F ), 1.0 ), f = max( ( l * l + dot( F, mat3( hbInv[ i ] ) * nr ) ) / ( l + 1.0 ), 0.0 );
     vec3 dir = transpose( mat3( hbInv[ i ] ) ) * ( F / max( l, 1e-4 ) );
     vec3 E = giIrradiance( transpose( R ) * ( hbAt[ i ] - lzWorldToRig[ 3 ].xyz ), transpose( R ) * dir, 0 );
-    return mix( E * ( f + hbRect[ i ].z * ( 0.25 + 0.75 * l ) ), open, smoothstep( 0.0, 0.08, q.z ) );
+    return mix( E * ( f + hbRect[ i ].z * ( hbLamp[ i ].w > 0.5 ? 1.0 - 0.65 * l : 0.25 + 0.75 * l ) ) + hbLamp[ i ].rgb * ( 0.8 + 0.2 * nr.y ), open, smoothstep( 0.0, 0.08, q.z ) );
   }
   return open;
+}
+float hbGloss( vec3 w, vec3 r ) {
+  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
+  for ( int i = 0; i < hbN; i ++ ) {
+    vec3 q = ( hbInv[ i ] * vec4( p, 1.0 ) ).xyz;
+    if ( any( lessThan( q, hbMin[ i ] ) ) || any( greaterThan( q, hbMax[ i ] ) ) ) continue;
+    if ( hbLamp[ i ].w < 0.5 || q.z > 0.0 ) return 1.0;
+    vec3 d = mat3( hbInv[ i ] ) * ( mat3( lzWorldToRig ) * r );
+    vec2 e = abs( q.xy + d.xy * ( - q.z / max( d.z, 0.02 ) ) ) - hbRect[ i ].xy;
+    return mix( 1.0, 0.1, smoothstep( -0.05, 0.12, max( e.x, e.y ) ) );
+  }
+  return 1.0;
 }
 #define lzZoneW( w ) 0
 #define giIrradiance( w, n, z ) hbIrradiance( w, n )
 `;
 
+/** Reflections inside a box that asked for it (ownGloss): the outdoors only shows where the mirrored ray leaves through the opening. */
+const GLOSS = /* glsl */`
+#ifdef USE_ENVMAP
+vec3 hbRadiance( const in vec3 v, const in vec3 n, const in float rough ) {
+  vec3 d = transformDirectionByInverseViewMatrix( normalize( mix( reflect( - v, n ), n, pow4( rough ) ) ), viewMatrix );
+  return getIBLRadiance( v, n, rough ) * hbGloss( lzFragWorld, d );
+}
+#define getIBLRadiance hbRadiance
+#endif
+`;
+
 /** Tell the shader about a compartment: `root` = frame at the centre of the opening, box = its inside in that frame. */
-export function registerBox(app, root, w, h, box, bounce = 0.05) {
-  const i = U.hbN.value; if (i >= N) { console.warn('hatch light: too many boxes'); return; }
+export function registerBox(app, root, w, h, box, bounce = 0.05, ownGloss = false) {
+  const i = U.hbN.value; if (i >= N) { console.warn('hatch light: too many boxes'); return -1; }
   app.root.updateMatrixWorld(true);
   const m = new THREE.Matrix4().copy(app.root.matrixWorld).invert().multiply(root.matrixWorld);
   U.hbInv.value[i].copy(m).invert();
   U.hbMin.value[i].set(box.x0 - 0.03, box.y0 - 0.03, -box.depth - 0.03); U.hbMax.value[i].set(box.x1 + 0.03, box.y1 + 0.03, 0.09);
-  U.hbRect.value[i].set(w / 2, h / 2, bounce); U.hbAt.value[i].set(0, 0, 0.12).applyMatrix4(m); U.hbN.value = i + 1;
+  U.hbRect.value[i].set(w / 2, h / 2, bounce); U.hbAt.value[i].set(0, 0, 0.12).applyMatrix4(m); U.hbN.value = i + 1; U.hbLamp.value[i].w = ownGloss ? 1 : 0;
+  return i;
 }
+/** Light of a lamp inside box i after its first bounce, the same everywhere in the box (linear r, g, b; 0 = lamp off). */
+export function boxFill(i, r, g, b) { if (i >= 0) { const v = U.hbLamp.value[i]; v.x = r; v.y = g; v.z = b; } }
 
 const wrapped = new Map();
 /** The same material, lit through the opening of the compartment it is in (outside: ordinary outdoor light). */
@@ -66,7 +94,8 @@ export function boxMat(base) {
     own.call(m, sh, r);
     if (!m.userData.lzPatched) return;                         // ?nolz: no zones, no baked light, nothing to correct
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL)
+      .replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>\n' + GLOSS);   // the include itself must stay: lightzones.js, which runs after this, puts its own version there
   };
   m.customProgramCacheKey = () => 'hatchbox' + (m.userData.lzPatched ? 1 : 0) + ownKey;
   wrapped.set(base.uuid, m);

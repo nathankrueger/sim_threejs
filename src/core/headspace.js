@@ -56,12 +56,12 @@ export class HeadSpace {
     for (const q of this.movers) { q.bb.getCenter(_a).applyMatrix4(q.m.matrixWorld); const k = Math.max(_b.setFromMatrixColumn(q.m.matrixWorld, 0).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 1).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 2).length()); if (_a.distanceTo(_p) > q.r * k + 1.9) continue; let vis = true; for (let p = q.m; p; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) continue; q.inv.copy(q.m.matrixWorld).invert().multiply(inv); q.k = k; q.box.copy(q.bb).applyMatrix4(_m.copy(q.inv).invert()); this.live.push(q); }
     return this;
   }
-  /** Is anything drawn within r of this point (rig space)? */
-  near(x, y, z, r) {
+  /** Is anything drawn within r of this point (rig space)? fixed: leave out the parts that can move */
+  near(x, y, z, r, fixed = false) {
     const { min: lo, n: [nx, ny, nz], grid: G } = this, fx = (x - lo.x) / CELL, fy = (y - lo.y) / CELL, fz = (z - lo.z) / CELL, R = r / CELL;
     const i0 = Math.max(0, Math.floor(fx - R)), i1 = Math.min(nx - 1, Math.floor(fx + R)), j0 = Math.max(0, Math.floor(fy - R)), j1 = Math.min(ny - 1, Math.floor(fy + R)), k0 = Math.max(0, Math.floor(fz - R)), k1 = Math.min(nz - 1, Math.floor(fz + R));
     for (let i = i0; i <= i1; i++) { const dx = Math.max(i - fx, fx - i - 1, 0); for (let j = j0; j <= j1; j++) { const dy = Math.max(j - fy, fy - j - 1, 0), d2 = R * R - dx * dx - dy * dy; if (d2 <= 0) continue; const row = (i * ny + j) * nz; for (let k = k0; k <= k1; k++) { if (!G[row + k]) continue; const dz = Math.max(k - fz, fz - k - 1, 0); if (dz * dz < d2) return true; } } }
-    for (const q of this.live || []) { const b = q.box; if (x < b.min.x - r || x > b.max.x + r || y < b.min.y - r || y > b.max.y + r || z < b.min.z - r || z > b.max.z + r) continue; _c.set(x, y, z).applyMatrix4(q.inv); if (q.bb.distanceToPoint(_c) * q.k < r) return true; }
+    if (!fixed) for (const q of this.live || []) { const b = q.box; if (x < b.min.x - r || x > b.max.x + r || y < b.min.y - r || y > b.max.y + r || z < b.min.z - r || z > b.max.z + r) continue; _c.set(x, y, z).applyMatrix4(q.inv); if (q.bb.distanceToPoint(_c) * q.k < r) return true; }
     return false;
   }
   /** A free height for a head that wants to be at y: a little up or down if that does, else ducking, else (nothing below, as on a pillow) higher. */

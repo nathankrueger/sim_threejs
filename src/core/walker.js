@@ -12,6 +12,8 @@
 //      low to fit into even lying down can't be entered.
 //   6. Your head is never inside anything that is drawn (world.head, headspace.js): it ducks or lifts to the nearest free height, and a
 //      step that leaves no free height isn't taken.
+//   7. A part that moves (a door, a lid, the TV) never sends you to the floor: at most you dip your head by 24 cm. If it swings through the place
+//      where you stand, you step aside, smoothly; an open one in your way is a wall.
 //
 // Boxes: { min:{x,y,z}, max:{x,y,z}, walkable, solid, climb }.  y is up, metres.
 export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, low: 0.30, head: 0.105, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
@@ -110,7 +112,10 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
     const free = (x, z) => {
       const hi = top(x, z); if (want <= hi && !H.near(x, want, z, WALK.head)) return want;
       // keep the height the head already has if that is still clear, and creep from there toward the wanted one: standing still, it stays perfectly still
-      let y = from.cam; if (y < lo || y > hi || H.near(x, y, z, WALK.head)) return H.clear(x, want, z, WALK.head, lo, hi);
+      let y = from.cam; if (y < lo || y > hi || H.near(x, y, z, WALK.head)) {
+        const c = H.clear(x, want, z, WALK.head, lo, hi), byMover = H.nearFixed && !H.nearFixed(x, want, z, WALK.head);      // rule 7
+        return c !== null && byMover && Math.abs(c - want) > 0.24 ? null : c;
+      }
       const dir = Math.sign(want - y); let left = Math.min(Math.abs(want - y), dt * 1.6);
       for (const step of [0.04, 0.015, 0.005]) while (left >= step && y + dir * step >= lo && y + dir * step <= hi && !H.near(x, y + dir * step, z, WALK.head)) { y += dir * step; left -= step; }
       return y;
@@ -118,7 +123,19 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
     let y = free(s.x, s.z);
     if (y === null && wasOpen && (s.x !== from.x || s.z !== from.z)) { // no room there: slide along one axis, or stay
       for (const [x, z] of [[s.x, from.z], [from.x, s.z]]) { y = free(x, z); if (y !== null) { s.x = x; s.z = z; break; } }
-      if (y === null) { s.x = from.x; s.z = from.z; y = from.cam; }                                // nothing fits: exactly where you were
+      if (y === null) { s.x = from.x; s.z = from.z; y = H.near(s.x, from.cam, s.z, WALK.head * 0.8) ? null : from.cam; }      // nothing fits: exactly where you were
+    }
+    if (y === null && H.nearFixed && H.near(s.x, from.cam, s.z, WALK.head * 0.8)) { // rule 7: something swings into you: the nearest place where you can stand
+      const height = WALK.eye + 0.1, start = s.aside ?? 0; let to = null;
+      for (let d = 0.01; d <= 0.9 && !to; d += d < 0.12 ? 0.01 : 0.03) for (let k = 0; k < 24; k++) {
+        const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
+        if (overlaps(boxes, x, z, s.y, height) || underFloor(boxes, x, z, s.y, height) || !fits(x, z) || Math.abs(groundAt(boxes, x, z, s.y) - s.y) > 0.12) continue;
+        if (world.floorAt && world.floorAt(x, z) > s.y + 0.12) continue;
+        const f = free(x, z); if (f === null || Math.abs(f - from.cam) > 0.25) continue;
+        to = { x, z, y: f, a, d }; break;
+      }
+      if (to) { const k = Math.min(1, dt * 2.6 / to.d); s.aside = to.a; s.x += (to.x - s.x) * k; s.z += (to.z - s.z) * k; y = from.cam + (to.y - from.cam) * k; }
+      else y = from.cam;                                                                          // hemmed in: it passes, you stay
     }
     if (y === null && wasOpen) y = from.cam;
     if (y !== null && y !== want) { s.eyeNow += y - want; if (s.eyeNow < 0.05) { s.lag -= 0.05 - s.eyeNow; s.eyeNow = 0.05; } }

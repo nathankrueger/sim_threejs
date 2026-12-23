@@ -25,17 +25,17 @@ function dim(g, yB, deep, W = 1e9) {
   g.setAttribute('uv1', new THREE.BufferAttribute(a, 2)); return g;
 }
 
-/** Black porcelain enamel: glossy, a little uneven, with fine pale flecks that melt into the black at arm's length. */
+/** Very dark blue porcelain enamel (user): glossy, a little uneven, with fine pale flecks that melt into the black at arm's length. */
 function enamel() {
   const n = 512, N = makeNoise(31), R = rng(8), c = document.createElement('canvas'), q = document.createElement('canvas'); c.width = c.height = q.width = q.height = n;
   const g = c.getContext('2d'), k = q.getContext('2d'), I = g.createImageData(n, n), J = k.createImageData(n, n), H = new Float32Array(n * n);
   for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
     const u = x / n, v = y / n, a = fbm(N, u, v, { freqX: 5, freqY: 5, octaves: 4 }), b = N(u * 64, v * 64, 64, 64), o = i * 4;
-    H[i] = b * 0.5 + a; const l = 21 + a * 7 + b * 1.5; I.data[o] = l * 1.05; I.data[o + 1] = l * 0.98; I.data[o + 2] = l * 0.93; I.data[o + 3] = 255;
+    H[i] = b * 0.5 + a; const l = 21 + a * 7 + b * 1.5; I.data[o] = l * 0.72; I.data[o + 1] = l * 0.94; I.data[o + 2] = l * 1.52; I.data[o + 3] = 255;
     J.data[o] = 0; J.data[o + 1] = 255 * (0.30 + 0.16 * smooth(-0.1, 0.45, a) + 0.03 * b); J.data[o + 2] = 0; J.data[o + 3] = 255;
   }
   g.putImageData(I, 0, 0); k.putImageData(J, 0, 0);
-  for (let i = 0; i < 900; i++) { const x = R() * n, y = R() * n, s = 0.4 + R() * R() * 1.0; g.fillStyle = `rgba(150,142,130,${0.08 + 0.22 * R() * R()})`; g.beginPath(); g.ellipse(x, y, s, s * (0.5 + R() * 0.5), R() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 900; i++) { const x = R() * n, y = R() * n, s = 0.4 + R() * R() * 1.0; g.fillStyle = `rgba(128,142,168,${0.08 + 0.22 * R() * R()})`; g.beginPath(); g.ellipse(x, y, s, s * (0.5 + R() * 0.5), R() * 3, 0, 7); g.fill(); }
   const e = document.createElement('canvas'); e.width = e.height = n; e.getContext('2d').putImageData(new ImageData(heightToNormal(H, n, n, 0.05), n, n), 0, 0);
   const T = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const ao = shade();

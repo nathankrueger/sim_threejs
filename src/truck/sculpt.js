@@ -167,6 +167,13 @@ export function stitches(p, n, r = 0.0006, fill = 0.62) {
   return build(pos, nor, idx);
 }
 
+/** A smooth function of two coordinates, evaluated only on a lattice of step h (each node once, when first needed) and interpolated bicubically (Catmull-Rom) in between. */
+export function lattice(f, h) {
+  const node = new Map(), at = (i, j) => { const k = i * 65536 + j; let v = node.get(k); if (v === undefined) node.set(k, v = f(i * h, j * h)); return v; };
+  const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  return (x, y) => { const u = x / h, v = y / h, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, R = (q) => cr(at(q, j - 1), at(q, j), at(q, j + 1), at(q, j + 2), t); return cr(R(i - 1), R(i), R(i + 1), R(i + 2), s); };
+}
+
 /** Frame of a surface P(s, t): point, unit tangent along s, unit tangent up, outward normal. */
 export function frameAt(P, s, t, h) {
   const a = P(s - h, t), b = P(s + h, t), c = P(s, t - h), d = P(s, t + h), S = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), T = new THREE.Vector3(d[0] - c[0], d[1] - c[1], d[2] - c[2]), N = S.clone().cross(T).normalize();
