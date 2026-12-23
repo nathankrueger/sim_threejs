@@ -10,9 +10,11 @@
 //   4. Inside the cabin your feet are never below the cabin floor (world.floorAt), whatever else fails.
 //   5. Your head never goes through a ceiling or a sloping wall: the camera is never above world.topAt, and a place too
 //      low to fit into even lying down can't be entered.
+//   6. Your head is never inside anything that is drawn (world.head, headspace.js): it ducks or lifts to the nearest free height, and a
+//      step that leaves no free height isn't taken.
 //
 // Boxes: { min:{x,y,z}, max:{x,y,z}, walkable, solid, climb }.  y is up, metres.
-export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, low: 0.30, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
+export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, low: 0.30, head: 0.105, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
 
 const inXZ = (b, x, z, m = 0) => x >= b.min.x - m && x <= b.max.x + m && z >= b.min.z - m && z <= b.max.z + m;
 const riseOf = (b) => (b.climb ? WALK.climbUp : WALK.stepUp);
@@ -72,11 +74,13 @@ function overlaps(boxes, x, z, y, height) {
  * Advance the walker. s = { x, y (feet), z, vy, eyeNow, lag }, mutated and returned.
  * mx, mz: wanted horizontal move this frame. world: { boxes, floorAt(x,z) -> lowest allowed feet height
  * (or -Infinity), eyeAt(x,z,y) -> eye height that fits there, topAt(x,z) -> highest place for the camera (or Infinity) }.
+ * head (optional): { near(x, y, z, r), clear(x, y, z, r, lo, hi) → free height or null }, all in the walker's own coordinates.
  * The camera belongs at y + eyeNow - lag (lag = how far it still trails a step up).
  */
 export function stepWalker(s, mx, mz, world, dt, jump = false) {
   s.lag ||= 0;
   const fits = (x, z) => !world.topAt || world.topAt(x, z) - s.y >= WALK.low - 1e-6;
+  const from = { x: s.x, z: s.z, cam: s.y + (s.eyeNow ?? WALK.eye) - s.lag }, H = world.head, wasOpen = H && !H.near(s.x, s.y + (s.eyeNow ?? WALK.eye) - s.lag, s.z, WALK.head * 0.8);
   const { boxes } = world, n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / WALK.substep)), h = dt / n;
   for (let i = 0; i < n; i++) {
     const height = (s.eyeNow ?? WALK.eye) + 0.1, x0 = s.x, z0 = s.z, wasFree = !overlaps(boxes, x0, z0, s.y, height), reach = Math.hypot(mx, mz) / n + 0.02;
@@ -101,5 +105,16 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
   const eye = world.eyeAt ? world.eyeAt(s.x, s.z, s.y) : WALK.eye;
   s.eyeNow = (s.eyeNow ?? WALK.eye) + (eye - (s.eyeNow ?? WALK.eye)) * Math.min(1, dt * 6);
   if (world.topAt) s.eyeNow = Math.min(s.eyeNow, world.topAt(s.x, s.z) - s.y + s.lag);     // rule 5, at once: no gliding through the ceiling
+  if (H) { // rule 6
+    const lo = s.y + WALK.low * 0.6, hi = Math.max(s.y + WALK.eye, s.y + s.eyeNow - s.lag) + 0.02, want = s.y + s.eyeNow - s.lag;
+    const free = (x, z) => H.clear(x, want, z, WALK.head, lo, Math.min(hi, world.topAt ? world.topAt(x, z) + 1e-6 : Infinity));
+    let y = free(s.x, s.z);
+    if (y === null && wasOpen && (s.x !== from.x || s.z !== from.z)) { // no room there: slide along one axis, or stay
+      for (const [x, z] of [[s.x, from.z], [from.x, s.z], [from.x, from.z]]) { y = free(x, z); if (y !== null) { s.x = x; s.z = z; break; } }
+      if (y === null) { s.x = from.x; s.z = from.z; y = from.cam; }                                // nothing fits: exactly where you were
+    }
+    if (y === null && wasOpen) y = from.cam;
+    if (y !== null && y !== want) { s.eyeNow += y - want; if (s.eyeNow < 0.05) { s.lag -= 0.05 - s.eyeNow; s.eyeNow = 0.05; } }
+  }
   return s;
 }

@@ -228,7 +228,7 @@ function buildWaterHeaterPanel(ctx) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 32;
     const x2 = c.getContext('2d'); x2.fillStyle = color; x2.font = `bold ${size * 2}px sans-serif`; x2.textAlign = 'center'; x2.fillText(txt, 64, 22);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0075), new THREE.MeshBasicMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0075), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.set(x, y, 0.0015); m.userData.noPick = true; g.add(m);
   };
   label('GAS', -0.021, 0.036); label('ELECTRIC', 0.021, 0.036, 8); label('ON', -0.021, -0.034); label('ON', 0.021, -0.034); label('RESET', 0, -0.022, 7);

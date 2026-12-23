@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NU = 150, NV = 156;                         // cells along (foot → head) and across the bed
 const LEN = 1.50, HALF = 0.752;                   // footprint on the mattress
-const EXL = 1.15, EXW = 1.19;                   // how much larger the cover is than its footprint
+const EXL = 1.065, EXW = 1.075;                  // how much larger the cover is than its footprint
 // room around it, from bed.js / kit.js: opening jambs, notch over the counter end, rail, side ledges
-const OZ0 = -0.700, OZ1 = 0.640, NZ = 0.420, NY = 0.0126, RAIL = -0.1404, WALL_BED = -0.018, WALL_ROOM = -0.048, SIDE = 0.774;
+const OZ0 = -0.700, OZ1 = 0.640, NZ = 0.420, NZL = -0.150, NY = 0.0126, RAIL = -0.1404, WALL_BED = -0.018, WALL_ROOM = -0.048, SIDE = 0.774;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -20,7 +20,7 @@ const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
 const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return lerp(lerp(hash(ix, iy), hash(ix + 1, iy), u), lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), u), v); };
 
 // hem: how far the cover hangs over the foot, by z. High behind the bench back, lowest near the middle, up again to the notch (3085)
-const HEM = [[-0.80, -0.02], [-0.715, -0.015], [-0.66, 0.05], [-0.40, 0.062], [-0.20, 0.10], [-0.08, 0.165], [0.02, 0.180], [0.16, 0.160], [0.30, 0.115], [0.41, 0.050], [0.47, 0.012], [0.63, 0.008], [0.68, -0.015], [0.80, -0.02]];
+const HEM = [[-0.80, -0.02], [-0.715, -0.015], [-0.66, 0.010], [-0.24, 0.014], [-0.17, 0.040], [-0.08, 0.130], [0.02, 0.170], [0.16, 0.160], [0.30, 0.115], [0.41, 0.050], [0.47, 0.012], [0.63, 0.008], [0.68, -0.015], [0.80, -0.02]];
 const hem = (z) => { for (let i = 1; i < HEM.length; i++) if (z <= HEM[i][0]) return lerp(HEM[i - 1][1], HEM[i][1], smooth(z, HEM[i - 1][0], HEM[i][0])); return HEM.at(-1)[1]; };
 
 const N = (NU + 1) * (NV + 1), id = (i, j) => i * (NV + 1) + j;
@@ -30,7 +30,7 @@ for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
   // even rows on the bed; the overhang stretches the first rows only a little
   const s = u * run - h; S[k] = s < 0 ? s : s * EXL; T[k] = z * EXW;
   const rg = (a, b) => 1 - Math.abs(2 * vnoise(a, b) - 1), wx = s + 0.10 * vnoise(s * 5, z * 5 + 3), wz = z + 0.10 * vnoise(s * 5 + 8, z * 5);
-  let x = s, y = 0.012 + 0.058 * rg(wx * 4.6 + wz * 2.8 + 3, wz * 6.0 - wx * 1.3) ** 2 + 0.030 * rg(wx * 10 + 1, wz * 11 + 5) ** 2;
+  let x = s, y = 0.012 + 0.034 * rg(wx * 3.6 + wz * 2.2 + 3, wz * 4.4 - wx * 1.1) ** 2 + 0.010 * rg(wx * 8 + 1, wz * 9 + 5) ** 2;
   if (s < 0) { x = -0.016 + s * 0.12; y = Math.max(RAIL + 0.012, 0.02 + s * 0.95); }
   p[k * 3] = q[k * 3] = x; p[k * 3 + 1] = q[k * 3 + 1] = y; p[k * 3 + 2] = q[k * 3 + 2] = z;
 }
@@ -48,13 +48,11 @@ const M = ca.length, order = Uint32Array.from({ length: M }, (_, i) => i);
 const A = Uint32Array.from(order, (o) => ca[o] * 3), B = Uint32Array.from(order, (o) => cb[o] * 3), R0 = Float64Array.from(order, (o) => cr[o]), KS = Float64Array.from(order, (o) => ks[o]), KC = Float64Array.from(order, (o) => kc[o]);
 
 const loft = new Float64Array(N);
-for (let k = 0; k < N; k++) loft[k] = 0.008 + 0.028 * vnoise(S[k] * 4.2 + 1, T[k] * 4.6 + 2) * smooth(S[k], -0.02, 0.1);
-/** highest the cover may stand: flat where the drop-front door of the TV cubby and its pull come to rest, low under the privacy drape */
+for (let k = 0; k < N; k++) loft[k] = 0.008 + 0.022 * vnoise(S[k] * 4.2 + 1, T[k] * 4.6 + 2) * smooth(S[k], -0.02, 0.1);
+/** highest the cover may stand: slopes gently lower toward the TV cubby, whose drop-front door rests above it, and under the privacy drape */
 const ceil = (x, z) => {
-  const door = smooth(x, -0.05, -0.005) * (1 - smooth(x, 0.49, 0.56)) * smooth(z, 0.54, 0.60);
-  const pull = smooth(x, 0.05, 0.16) * (1 - smooth(x, 0.32, 0.43)) * smooth(z, 0.52, 0.60) * (1 - smooth(z, 0.69, 0.77));
-  const drape = smooth(x, -0.03, -0.012) * (1 - smooth(x, 0.035, 0.07));
-  return Math.min(lerp(0.088, 0.042, door), lerp(0.088, 0.010, pull), lerp(0.088, 0.026, drape));
+  const door = (1 - smooth(x, 0.34, 0.70)) * smooth(z, 0.22, 0.56), drape = smooth(x, -0.03, -0.012) * (1 - smooth(x, 0.035, 0.07));
+  return Math.min(lerp(0.070, 0.034, door), lerp(0.070, 0.026, drape));
 };
 const RM = 0.045, MU = 0.9;
 function collide(k, th) {
@@ -65,10 +63,10 @@ function collide(k, th) {
   }
   if (Math.abs(z) > SIDE) { z = Math.sign(z) * SIDE; hit = 1; }
   { // front wall with the opening in it
-    const hi = y > NY + 0.006 ? OZ1 : NZ, a0 = OZ0 + 0.010, a1 = hi - 0.010;
+    const up = y > NY + 0.006, a0 = (up ? OZ0 : NZL) + 0.010, a1 = (up ? OZ1 : NZ) - 0.010;
     if (z < a0 || z > a1) { if (x < WALL_BED + 0.008) { const dz = z < a0 ? a0 - z : z - a1; if (dz < 0.02 && WALL_BED + 0.008 - x > dz) z = z < a0 ? a0 : a1; else x = WALL_BED + 0.008; hit = 1; } }
     else { const lim = lerp(WALL_ROOM + 0.004, WALL_ROOM - 0.030, smooth(z, -0.13, -0.06) * (1 - smooth(z, 0.30, 0.40))); if (x < lim) { x = lim; hit = 1; } }
-    if (x < WALL_BED + 0.006 && z > NZ - 0.004 && y < NY + 0.008 && y > NY - 0.03) { y = NY + 0.008; hit = 1; }
+    if (x < WALL_BED + 0.006 && (z > NZ - 0.004 || z < NZL + 0.004) && y < NY + 0.008 && y > NY - 0.03) { y = NY + 0.008; hit = 1; }
     if (x < 0 && y < RAIL + 0.006) { y = RAIL + 0.006; hit = 1; }
   }
   const c = ceil(x, z); if (y > c) y = c;
@@ -109,19 +107,36 @@ function step(damp, grav, it, grip) {
   solve(it); selfCollide(); for (let k = 0; k < N; k++) collide(k, 0.0045);
 }
 const G = 9.81 / 90 / 90;
-const t0 = Date.now();
+const t0 = Date.now(), CACHE = process.env.DUVET_CACHE, cached = CACHE && fs.existsSync(CACHE);          // DUVET_CACHE=file keeps the simulated shape, to tune only what follows
+if (cached) p.set(new Float64Array(fs.readFileSync(CACHE).buffer.slice(0)));
+else {
 for (let n = 0; n < 40; n++) step(0.9, G, 10);
 // the sleeper: grab [s, z], drag by [dx, dz], let go. They pull the cover together toward the middle of the foot half (3085)
-const PINCH = [[0.50, 0.44, -0.06, -0.15], [0.42, -0.34, 0.03, 0.15], [0.86, 0.10, -0.15, -0.03], [0.20, 0.16, 0.10, 0.01], [1.02, -0.42, -0.06, 0.13], [1.10, 0.46, -0.10, -0.10], [0.62, 0.05, 0.02, 0.09], [0.30, -0.56, 0.08, 0.04], [0.72, 0.30, -0.07, -0.08], [0.60, -0.18, -0.07, 0.07]];
+const PINCH = [[0.50, 0.40, -0.035, -0.060], [0.44, -0.36, 0.020, 0.060], [0.88, 0.08, -0.060, -0.020], [1.02, -0.44, -0.030, 0.050], [1.08, 0.44, -0.045, -0.045], [0.26, 0.02, 0.040, 0.012]];
 for (const [s, z, dx, dz] of PINCH) {
   const g = []; for (let k = 0; k < N; k++) { const d = Math.hypot(p[k * 3] - s, p[k * 3 + 2] - z); if (d < 0.05) g.push([k, p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]); }
   const n = 24; for (let i = 1; i <= n; i++) { const t = smooth(i / n, 0, 1); step(0.9, G, 10, g.map(([k, x, y, zz]) => [k, x + dx * t, y + 0.03 * Math.sin(Math.PI * t), zz + dz * t])); }
   for (let i = 0; i < 6; i++) step(0.8, G, 10);
 }
 for (let n = 0; n < 60; n++) step(n < 25 ? 0.85 : 0.5, G, 12);
+if (CACHE) fs.writeFileSync(CACHE, Buffer.from(p.buffer));
+}
 { // iron out grid-scale noise only
   const o = p.slice(); for (let i = 1; i < NU; i++) for (let j = 1; j < NV; j++) for (let c = 0; c < 3; c++) { const m = (o[id(i - 1, j) * 3 + c] + o[id(i + 1, j) * 3 + c] + o[id(i, j - 1) * 3 + c] + o[id(i, j + 1) * 3 + c]) / 4, k = id(i, j) * 3 + c; p[k] = lerp(o[k], m, 0.45); }
   for (let k = 0; k < N; k++) collide(k, 0.004);
+}
+// no tucks: wherever the cover on the mattress still folds over itself, the patch round it is relaxed until its face looks up again
+{
+  const flat = (i, j) => S[id(i, j)] > 0.02, tmp = new Float64Array(3); let bad = 1, round = 0;
+  while (bad && round++ < 60) {
+    const hot = new Uint8Array(N); bad = 0;
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { if (!flat(i, j)) continue; const a = id(i, j) * 3, b = id(i + 1, j) * 3, c = id(i, j + 1) * 3, d = id(i + 1, j + 1) * 3;
+      const ux = p[d] - p[a], uy = p[d + 1] - p[a + 1], uz = p[d + 2] - p[a + 2], vx = p[c] - p[b], vy = p[c + 1] - p[b + 1], vz = p[c + 2] - p[b + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, up = -ny / (Math.hypot(nx, ny, nz) || 1e-9);
+      if (up < 0.60) { bad++; for (let e = -4; e <= 5; e++) for (let f = -4; f <= 5; f++) { const q = i + e, r = j + f; if (q > 0 && r > 0 && q < NU && r < NV) hot[id(q, r)] = 1; } } }
+    for (let it = 0; it < 6; it++) { const o = p.slice(); for (let i = 1; i < NU; i++) for (let j = 1; j < NV; j++) { const k = id(i, j); if (!hot[k]) continue; for (let c = 0; c < 3; c++) tmp[c] = (o[id(i - 1, j) * 3 + c] + o[id(i + 1, j) * 3 + c] + o[id(i, j - 1) * 3 + c] + o[id(i, j + 1) * 3 + c]) / 4; for (let c = 0; c < 3; c++) p[k * 3 + c] = lerp(o[k * 3 + c], tmp[c], 0.6); } }
+    for (let k = 0; k < N; k++) if (hot[k]) collide(k, 0.004);
+  }
+  console.log(`tucks relaxed in ${round} rounds, ${bad} cells left`);
 }
 let lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], p[i]); hi[i % 3] = Math.max(hi[i % 3], p[i]); }
 console.log(`${N} points, ${M} links, ${((Date.now() - t0) / 1000).toFixed(1)} s; min ${lo.map((v) => v.toFixed(3))} max ${hi.map((v) => v.toFixed(3))}`);

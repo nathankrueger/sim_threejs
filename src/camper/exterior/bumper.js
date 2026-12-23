@@ -1,17 +1,18 @@
 // Rear patio deck and everything on it, dimensioned from photos 5813, 5597,
 // 1370, 3057, 8330 (rectified against the door frame): angled white deck with
-// grip pads and edge text, folding 2-tread step unit hinged to the deck edge,
+// grip pads and edge text, fold-up steps hinged to the deck edge (rear-steps.js),
 // removable 3rd step, ladder, chamfered grab handle, backup camera.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, tube, cylinderBetween, extrudeProfile, roundedRectShape } from '../../core/geom.js';
-import { Actuator, ease, seg } from '../../core/anim.js';
+import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { labelPlane } from './util.js';
 import { rearOut } from './contour.js';
 import { markDynamic } from './merge.js';
+import { buildRearSteps, fillet, gripMaterial, softEdges } from './rear-steps.js';
 
 const C = CAMPER;
 const V2 = (x, y) => new THREE.Vector2(x, y);
@@ -27,44 +28,50 @@ function plate(poly, t, material, holes = [], bevel = 0.0025) {
 }
 
 export function buildBumper(app, group) {
-  const B = C.bumper, xW = C.rearWallX, white = mat('powderWhite'), tread = mat('stepTread');
-  const yT = B.topY, th = 0.078, hw = B.halfWidth, depth = B.depth, wing = 0.42;
+  const B = C.bumper, xW = C.rearWallX, white = mat('powderWhite'), tread = gripMaterial();
+  // deck outline solved from 1370, 5813, 8489, 2824, 5546: 5 cm rolled edge, a straight middle only a little wider than the steps,
+  // sides sweeping back to 25 cm, on a box beam whose capped ends show at the corners; the back edge stands off the wall (3057)
+  // and is cut out for the jack legs
+  const yT = B.topY, th = 0.0525, hw = 1.203, depth = B.depth - 0.035, wing = 0.250, roll = 0.010;
   const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2;
-  const zE0 = zc - 0.48, zE1 = zc + 0.48;        // straight middle of the front edge
+  const zE0 = zc - 0.38, zE1 = zc + 0.38;        // straight middle of the front edge
   const root = new THREE.Group(); root.name = 'bumper';
   group.add(root);
   const steel = mat('steelGalv');
 
   // ---------- deck ----------
-  const g = extrudeProfile([[0, -hw], [-wing, -hw], [-depth, zE0], [-depth, zE1], [-wing, hw], [0, hw]], th, { bevel: 0.01 });
+  const side = [[-0.034 - roll, 1.085 - roll], [-0.122 - roll, 1.085 - roll], [-0.122 - roll, hw - roll], [-wing + roll, hw - roll]];      // back edge, cut-out for the jack leg, end
+  const g = softEdges(extrudeProfile([...side.map(([x, z]) => [x, -z]), [-depth + roll, zE0], [-depth + roll, zE1], ...side.slice().reverse()], th, { bevel: roll, bevelSegments: 5 }));
   g.rotateX(Math.PI / 2);
   const plat = new THREE.Mesh(g, white);
   plat.position.set(xW, yT - th / 2, 0); plat.castShadow = plat.receiveShadow = true; root.add(plat);
   const padPoly = (pts) => {
-    const s = new THREE.Shape(pts.map(([x, z]) => V2(x, -z)));
-    const pg = new THREE.ExtrudeGeometry(s, { depth: 0.0025, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.012, bevelSegments: 1 });
+    const s = new THREE.Shape(fillet(pts.map(([x, z]) => [x, -z, 0.022])).map(([x, y]) => V2(x, y)));
+    const pg = new THREE.ExtrudeGeometry(s, { depth: 0.0014, bevelEnabled: false });
     pg.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(pg, tread); m.position.set(xW, yT + 0.001, 0); m.receiveShadow = true; m.name = 'bumperTread'; root.add(m);
+    const m = new THREE.Mesh(pg, tread); m.position.set(xW, yT + 0.0002, 0); m.receiveShadow = true; m.name = 'bumperTread'; root.add(m);
   };
-  padPoly([[-0.31, zc - 0.33], [-0.31, zc + 0.33], [-depth + 0.05, zc + 0.33], [-depth + 0.05, zc - 0.33]]);
+  padPoly([[-0.250, zc - 0.295], [-0.250, zc + 0.295], [-depth + 0.020, zc + 0.295], [-depth + 0.020, zc - 0.295]]);
   for (const s of [-1, 1]) { // long pads parallel to the angled edges
     const a = V2(-depth, s > 0 ? zE1 : zE0), b = V2(-wing, s * hw), d = b.clone().sub(a).normalize(), n = V2(Math.abs(d.y), -d.x * Math.sign(d.y));
     const P = (t, o) => { const p = a.clone().lerp(b, t).addScaledVector(n, o); return [p.x, p.y]; };
-    const q = [P(0.09, 0.045), P(0.93, 0.045), P(0.93, 0.165), P(0.09, 0.165)];
+    const q = [P(0.051, 0.022), P(0.714, 0.022), P(0.714, 0.152), P(0.051, 0.152)];
     padPoly(s > 0 ? q.reverse() : q);
     // edge text on the angled faces
     const txt = labelPlane(0.52, 0.05, (c, W, H) => { c.fillStyle = '#161616'; c.font = `600 ${H * 0.62}px Arial, Helvetica, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s > 0 ? 'www.northern-lite.com' : '6 Year Structural Warranty', W / 2, H / 2); }, { pxPerM: 1500 });
-    const p = a.clone().lerp(b, 0.5).addScaledVector(n, -0.0115);
+    const p = a.clone().lerp(b, 0.54).addScaledVector(n, -0.0006);
     txt.position.set(xW + p.x, yT - th / 2, p.y);
     txt.rotation.y = Math.atan2(-n.x, -n.y); root.add(txt);
   }
-  // underside: box beam against the frame, two gussets
-  const beam = rbox(0.09, 0.07, 1.9, white, { r: 0.008 }); beam.position.set(xW - 0.2, yT - th - 0.034, 0); root.add(beam);
-  for (const z of [-0.62, 0.74]) { const gs = plate([[0.03, 0], [depth - 0.16, 0], [0.12, -0.09], [0.03, -0.09]], 0.008, white); gs.position.set(xW, yT - th + 0.004, z); root.add(gs); }
+  // underside: box beam across the back with a cap at each end (1370, 2824, 5683), two gussets out to the sides (5911)
+  const beamIn = 0.121, beamOut = 0.240, beamY = 0.129;
+  const beam = rbox(beamOut - beamIn, beamY - th + 0.004, 2 * hw + 0.004, white, { r: 0.007 }); beam.position.set(xW - (beamIn + beamOut) / 2, yT - (beamY + th - 0.004) / 2, 0); root.add(beam);
+  for (const s of [-1, 1]) { const cap = rbox(beamOut - beamIn + 0.012, beamY + 0.0035, 0.0055, white, { r: 0.0026, seg: 3 }); cap.position.set(xW - (beamIn + beamOut) / 2, yT + 0.0025 - (beamY + 0.0035) / 2, s * (hw + 0.0016)); root.add(cap); }
+  for (const z of [-0.76, 0.90]) { const gs = plate([[beamOut - 0.004, 0], [0.40, 0], [beamOut - 0.004, -0.070]], 0.006, white); gs.position.set(xW, yT - th + 0.002, z); root.add(gs); }
 
   // ---------- removable 3rd step (3057, 5813): a white powder-coated stand (tread, slanted side plates with a rounded window, feet) with
-  // one flat plate welded to its back: an upside-down U with rounded corners whose rail ends 2 cm BELOW the door frame. Two small
-  // blocks with thumbscrews at the U's upper corners hold it to the wall; a rubber bumper sits at each end of the tread ----------
+  // one flat plate welded to its back: an upside-down U with rounded corners whose rail ends 2 cm BELOW the door frame. It hangs
+  // behind two small catches that stay on the wall; a rubber bumper sits at each end of the tread ----------
   const stepW = 0.617, stepD = 0.265, TT = 0.207, stepH = TT - 0.017, railTop = 0.353;      // heights above the deck: tread top, rail top (door frame starts at 0.373)
   const stool = markDynamic(new THREE.Group()); stool.name = 'removableStep';
   root.add(stool);
@@ -82,10 +89,6 @@ export function buildBumper(app, group) {
     const L = Math.hypot(slant, TT - 0.030), leg = rbox(0.006, L, 0.046, white, { r: 0.0025 }); leg.rotation.z = Math.atan2(slant, TT - 0.030);        // the side plate's front edge is folded inward
     put(leg, front + slant / 2 + 0.0035, (TT - 0.030) / 2, s * (HW - 0.0235), 'stepLegFlange');
     put(rbox(stepD - slant - 0.004, 0.006, 0.042, white, { r: 0.0025 }), (front + slant + back) / 2, 0.003, s * (HW - 0.0215), 'stepFoot');
-    const by = railTop - 0.024, bz = s * (HW - 0.082), bx = back - 0.008;
-    put(rbox(0.011, 0.033, 0.050, white, { r: 0.0025 }), bx - 0.0050, by, bz, 'stepWallBlock');
-    const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.0030, 0.0030, 0.020, 14).rotateZ(Math.PI / 2), mat('stainless')); put(scr, bx - 0.0190, by, bz, 'stepThumbscrew');
-    put(rbox(0.0085, 0.0165, 0.0050, mat('stainless'), { r: 0.0022, seg: 3 }), bx - 0.0280, by, bz, 'stepThumbscrewWing').rotation.x = 0.5;
     const bump = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.0085], [0.0050, 0.0085], [0.0056, 0.0112], [0.0080, 0.0112], [0.0092, 0.0098], [0.0098, 0]].map(([r, y]) => V2(r, y)).reverse(), 26), mat('rubberBlack')); put(bump, front + stepD * 0.72, TT - 0.0004, s * (HW - 0.0165), 'stepBumper');
   }
   { // back plate: 40 mm wide all round, 8 mm thick, one piece
@@ -94,10 +97,26 @@ export function buildBumper(app, group) {
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: -0.0015, bevelSegments: 3 }); g.rotateY(Math.PI / 2); g.scale(1, 1, 1);
     put(new THREE.Mesh(g, white), back - 0.0065, 0, 0, 'stepBackPlate');
   }
-  const onBumperPos = new THREE.Vector3(xW - 0.034 - stepD / 2, yT + 0.001, zc), groundPos = new THREE.Vector3(xW - depth - 0.75, 0.008, zc + 0.95);
+  const onBumperPos = new THREE.Vector3(xW - 0.034 - stepD / 2, yT + 0.001, zc), groundPos = new THREE.Vector3(xW - B.depth - 0.75, 0.008, zc + 0.95);
+  { // the two catches stay on the camper (user): each a plate standing off the wall on a spacer, the step's rail drops in behind it and a thumbscrew holds it (3057)
+    const catches = new THREE.Group(); catches.name = 'stepCatches'; catches.userData.static = true; catches.position.set(onBumperPos.x, onBumperPos.y, zc); root.add(catches);
+    const hold = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; catches.add(m); return m; };
+    const px = back - 0.0130, wall = xW - onBumperPos.x + 0.004, y1 = railTop - 0.0075, y0 = railTop - 0.0555, seat = railTop - 0.0412;      // plate centre plane, wall, plate top and bottom, underside of the rail
+    for (const s of [-1, 1]) {
+      const z = s * (HW - 0.082);
+      hold(rbox(0.0105, y1 - y0, 0.050, white, { r: 0.0025 }), px, (y0 + y1) / 2, z, 'stepCatch');
+      hold(rbox(wall - px, seat - y0 - 0.001, 0.046, white, { r: 0.002 }), (wall + px) / 2, (y0 + seat) / 2, z, 'stepCatchSpacer');
+      const ys = (y0 + y1) / 2 + 0.004;
+      hold(new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.022, 16).rotateZ(Math.PI / 2), mat('stainless')), px - 0.0140, ys, z, 'stepThumbscrew');
+      hold(new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(Math.PI / 2), mat('stainless')), px - 0.0068, ys, z, 'stepThumbscrewCollar');
+      hold(rbox(0.0125, 0.0175, 0.0046, mat('stainless'), { r: 0.0021, seg: 4 }), px - 0.0270, ys, z, 'stepThumbscrewWing').rotation.x = 0.5 * s;
+    }
+  }
+  let hangAct = null;
   const stepAct = new Actuator({
     duration: 1.6, ease: ease.inOut, value: 1,
-    apply: (t) => { const p = groundPos.clone().lerp(onBumperPos, t); p.y += Math.sin(t * Math.PI) * 0.35; stool.position.copy(p); stool.rotation.y = (1 - t) * 0.5; },
+    apply: (t) => { // up out of the catches first, then down to the ground
+      const up = Math.min(1, (1 - t) / 0.18), k = Math.min(1, t / 0.82), p = groundPos.clone().lerp(onBumperPos, k); p.y += 0.06 * up * up * (3 - 2 * up) * Math.min(1, k * 4) + Math.sin(k * Math.PI) * 0.35; stool.position.copy(p); stool.rotation.y = (1 - k) * 0.5; },
     onArrive: () => playSfx('thunk', stool, { zone: 'outside', volume: 0.6 }),
   });
   app.devices['step.removable'] = { onBumper: () => stepAct.target > 0.5 };
@@ -105,55 +124,21 @@ export function buildBumper(app, group) {
     id: 'bumper.step', label: 'Removable 3rd step', group: 'Entry',
     action: () => stepAct.toggle(), state: () => (stepAct.target > 0.5 ? 'Installed on deck' : 'Removed (on the ground)'),
     verb: () => (stepAct.target > 0.5 ? 'Remove' : 'Install'),
-    enabled: () => (stepAct.target < 0.5 && app.devices.underStairs?.blocking?.() ? 'Slide the tray in and close the under-stairs hatch first' : true),
+    enabled: () => (stepAct.target < 0.5 && app.devices.underStairs?.blocking?.() ? 'Slide the tray in and close the under-stairs hatch first' : hangAct.value < 1 ? 'Fold the rear deck steps down first' : true),   // folded, they lie on top of it (8489)
   });
 
-  // ---------- folding step unit: necks hang from pins under the deck edge, two side plates
-  // carry the upper tread and riser; the lower tread box pivots on a pin half way down.
-  // Stowed: lower tread folds up against the riser, then the unit flips onto the deck. ----------
-  const HU = 0.045, HY = -0.112, PU = 0.262, PY = -0.488, uW = 0.56;   // hinge / joint pins, plate-to-plate width
-  const T1 = -0.285, T2 = -0.56;                                        // tread tops below the deck
-  const hang = new THREE.Group(); hang.position.set(xW - depth, yT, zc); root.add(hang);
-  const upper = markDynamic(new THREE.Group()); upper.position.set(-HU, HY, 0); hang.add(upper);
-  const lower = markDynamic(new THREE.Group()); upper.add(lower);
-  const U = (u, y) => [u - HU, y - HY], L = (u, y) => [u - PU, y - PY];
-  lower.position.set(-(PU - HU), PY - HY, 0);
-  const treads = [];
-  const outline = [U(0.012, -0.075), U(0.078, -0.075), U(0.08, -0.2), U(0.105, -0.262), U(0.325, -0.262), U(0.332, -0.318), U(0.312, -0.345), U(0.33, -0.53),
-    U(0.36, -0.545), U(0.5, -0.56), U(0.5, -0.605), U(0.2, -0.62), U(0.012, -0.42)];
-  for (const s of [-1, 1]) {
-    const p = plate(outline, 0.012, white); p.position.z = s * (uW / 2 - 0.006); upper.add(p); treads.push(p);
-    // deck bracket with clevis pin, joint pin with its lanyard clip
-    const br = plate([[0.004, 0.0], [0.086, 0.0], [0.078, -0.07], [0.045, -0.088], [0.012, -0.07]], 0.01, white); br.position.set(0, -th + 0.012, s * (uW / 2 + 0.012)); hang.add(br);
-    for (const [gr, x, y] of [[upper, 0, 0], [upper, -(PU - HU), PY - HY]]) { const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 14), steel); pin.rotation.x = Math.PI / 2; pin.position.set(x, y, s * (uW / 2 + 0.006)); gr.add(pin); }
-    upper.add(tube([[-(PU - HU), PY - HY, s * (uW / 2 + 0.028)], [-(PU - HU) - 0.03, PY - HY + 0.03, s * (uW / 2 + 0.03)], [-(PU - HU) - 0.055, PY - HY - 0.02, s * (uW / 2 + 0.012)]], 0.0018, steel, { segments: 16, radial: 6 }));
-  }
-  const treadBox = (grp, map, u0, u1, y, wide) => {
-    const c = map((u0 + u1) / 2, y - 0.024);
-    const t = rbox(u1 - u0, 0.048, wide, white, { r: 0.011 }); t.position.set(-c[0], c[1], 0); grp.add(t);
-    const p = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0 - 0.075, 0.004, wide - 0.08), tread); p.position.set(-c[0] + 0.004, c[1] + 0.0252, 0); p.receiveShadow = true; grp.add(p);
-    treads.push(t, p);
-  };
-  treadBox(upper, U, 0.05, 0.335, T1, uW - 0.026);
-  { const c = U(0.3, -0.435); const r = rbox(0.014, 0.17, uW - 0.05, white, { r: 0.004 }); r.position.set(-c[0], c[1], 0); r.rotation.z = -0.08; upper.add(r); treads.push(r); // riser, set back under the tread
-    const b = U(0.17, -0.6); const bot = rbox(0.24, 0.012, uW - 0.03, white, { r: 0.003 }); bot.position.set(-b[0], b[1], 0); upper.add(bot); }
-  treadBox(lower, L, 0.322, 0.585, T2, uW + 0.012);
-  for (const s of [-1, 1]) { const f = plate([L(0.23, -0.462), L(0.29, -0.462), L(0.58, -0.572), L(0.58, -0.604), L(0.27, -0.612), L(0.23, -0.53)], 0.008, white); f.position.z = s * (uW / 2 - 0.018); lower.add(f); treads.push(f); }
-  const hangAct = new Actuator({
-    duration: 2.6, ease: ease.linear, value: 1,
-    apply: (t) => { // 1 = deployed; stowing folds the lower tread first, then flips the unit up and over
-      lower.rotation.z = -THREE.MathUtils.degToRad(66) * (1 - ease.inOut(seg(t, 0.6, 1)));
-      upper.rotation.z = -Math.PI * 0.995 * (1 - ease.inOut(seg(t, 0, 0.62)));
-    },
-    onArrive: () => playSfx('thunk', hang, { zone: 'outside', volume: 0.5 }),
-  });
+  // ---------- folding steps (rear-steps.js): one rigid staircase that turns over onto the deck, above the removable step ----------
+  const steps = buildRearSteps(root, { edge: [xW - depth, yT, zc], beamX: xW - beamOut + 0.004 });
+  hangAct = steps.act;
   let grabAct = null;
-  registerInteractable(treads, {
+  const canTurn = () => (app.devices.underStairs?.blocking?.() ? 'Slide the tray in and close the under-stairs hatch first' : stepAct.moving ? 'Put the 3rd step down first' : true);
+  app.devices['rear.steps'] = { folded: () => hangAct.target < 0.5, fold: () => { if (canTurn() === true) hangAct.close(); }, unfold: () => hangAct.open(), act: hangAct };
+  registerInteractable(steps.parts, {
     id: 'bumper.thirdStep', label: 'Rear deck steps (folding)', group: 'Entry',
     action: () => hangAct.toggle(), state: () => (hangAct.target > 0.5 ? 'Down' : 'Folded onto deck'),
-    verb: () => (hangAct.target > 0.5 ? 'Fold up onto deck' : 'Fold down'),
+    verb: () => (hangAct.target > 0.5 ? 'Fold up onto deck' : 'Fold down'), enabled: canTurn,
     extra: [
-      { label: 'Travel stow', action: () => { hangAct.close(); if (!app.devices['door.entry']?.isOpen?.()) grabAct?.close(); } },
+      { label: 'Travel stow', action: () => { app.devices['rear.steps'].fold(); if (!app.devices['door.entry']?.isOpen?.()) grabAct?.close(); } },
       { label: 'Camp setup', action: () => { hangAct.open(); grabAct?.open(); } },
     ],
   });
@@ -161,15 +146,17 @@ export function buildBumper(app, group) {
   // ---------- walk colliders (names used by core): each level reaches back to the wall and starts
   // a little ahead of its real edge so the eased climb stays ≤ 0.36 m per step ----------
   const add = (a, b, enabled) => app.addCollider(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), { object: app.root, walkable: true, solid: false, enabled, name: 'step' });
-  add([xW - wing, yT - th, -hw], [xW, yT, hw]);
-  add([xW - depth, yT - th, zE0], [xW, yT, zE1]);
+  const wx = xW - B.depth;                                               // walking edges: a touch outside the visible deck
+  add([xW - 0.42, yT - 0.078, -B.halfWidth], [xW, yT, B.halfWidth]);
+  add([wx, yT - 0.078, zc - 0.48], [xW, yT, zc + 0.48]);
   add([onBumperPos.x - stepD / 2, yT, zc - stepW / 2], [xW, yT + stepH + 0.02, zc + stepW / 2], () => stepAct.value > 0.95);
   add([groundPos.x - stepD / 2, 0, groundPos.z - stepW / 2], [groundPos.x + stepD / 2, stepH + 0.03, groundPos.z + stepW / 2], () => stepAct.value < 0.05);
-  const x0 = xW - depth - 0.585 - 0.16, zA = zc - 0.28, zB = zc + 0.28, deployed = () => hangAct.value > 0.95;
+  const T1 = -0.285, T2 = -0.56, x0 = wx - 0.585 - 0.16, zA = zc - 0.28, zB = zc + 0.28, deployed = () => hangAct.value > 0.95;
   add([x0, yT + T2 - 0.03, zA], [xW, yT + T2, zB], deployed);
   add([x0 + 0.2, yT + T1 - 0.03, zA], [xW, yT + T1, zB], deployed);
   add([x0 + 0.42, yT - 0.03, zA], [xW, yT, zB], deployed);
   add([x0 + 0.85, yT + stepH - 0.01, zA], [xW, yT + stepH + 0.02, zB], () => deployed() && stepAct.value > 0.95);
+  for (const f of steps.folded) app.addCollider(new THREE.Box3(new THREE.Vector3(xW - depth + f.from, yT, zc - steps.halfWidth), new THREE.Vector3(xW, yT + f.y, zc + steps.halfWidth)), { object: app.root, walkable: true, solid: false, enabled: () => hangAct.value < 0.05, name: 'stepFolded' });   // folded, their undersides are the steps
 
   // ---------- ladder: hooped rails, rungs clamped in black sleeves, bolted standoffs ----------
   const xw = xW - rearOut(-1);

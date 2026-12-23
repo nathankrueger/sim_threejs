@@ -23,7 +23,8 @@ export function runQA(app) {
       if (p.x < I.xRear - tol || p.x > CAMPER.noseTipX + tol) return false;
       if (p.y < CAMPER.floorY - tol || p.y > CAMPER.ceilingY + tol) return false;
       if (Math.abs(p.z) > I.zRight + tol) return false;
-      // below the wing floor only the basement (aisle) width exists
+      // below the wing floor only the basement (aisle) width exists, except in the sink cabinet, which goes down to the camper's floor
+      if (p.x > 0.03 && p.x < 0.66 && p.z > 0.5 && p.z < 0.90 && p.y > CAMPER.floorY) return true;
       if (p.y < CAMPER.wingFloorY - tol && Math.abs(p.z) > I.basementInnerHalf + tol && p.x < I.xFront) return false;
       return true;
     };

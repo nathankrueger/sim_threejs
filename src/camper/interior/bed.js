@@ -38,14 +38,14 @@ export function buildBed(ctx) {
   const add = (g, m, name) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; if (name) q.name = name; root.add(q); return q; };
 
   // ================================================================== front wall (3085, 3107, 3119)
-  const [oz0, oz1] = K.bedOpenZ, oT = K.bedOpenTop, oB = P + 0.012, nz = K.bedNotch.z, nY = P + K.bedNotch.y;
+  const [oz0, oz1] = K.bedOpenZ, oT = K.bedOpenTop, oB = P + 0.012, nz = K.bedNotch.z, nl = K.bedNotch.zl, nY = P + K.bedNotch.y;
   const ct = OPENINGS.windows.cabThru, czc = (ct.z[0] + ct.z[1]) / 2;
   const T = 0.040;                                // trim width
   const rr = (z0, z1, y0, y1, r) => { const p = new THREE.Path(); p.moveTo(z0 + r, y0); p.lineTo(z1 - r, y0); p.quadraticCurveTo(z1, y0, z1, y0 + r); p.lineTo(z1, y1 - r); p.quadraticCurveTo(z1, y1, z1 - r, y1); p.lineTo(z0 + r, y1); p.quadraticCurveTo(z0, y1, z0, y1 - r); p.lineTo(z0, y0 + r); p.quadraticCurveTo(z0, y0, z0 + r, y0); return p; };
   {
-    const s = new THREE.Shape(); s.moveTo(-zW + 0.002, K.W); s.lineTo(zW - 0.002, K.W); s.lineTo(zW - 0.002, K.CEIL - 0.003); s.lineTo(-zW + 0.002, K.CEIL - 0.003); s.closePath();
+    const s = new THREE.Shape(); s.moveTo(-zW - 0.006, K.W); s.lineTo(zW + 0.006, K.W); s.lineTo(zW + 0.006, K.CEIL + 0.006); s.lineTo(-zW - 0.006, K.CEIL + 0.006); s.closePath();     // into the ceiling: no daylight over the top
     const h = new THREE.Path(), k = T - 0.012;    // the hole edge hides under the trim
-    [[oz0 - k, oB - k], [nz + k, oB - k], [nz + k, nY - k], [oz1 + k, nY - k], [oz1 + k, oT + k], [oz0 - k, oT + k]].forEach(([z, y], i) => (i ? h.lineTo(z, y) : h.moveTo(z, y))); h.closePath();
+    [[oz0 - k, nY - k], [nl - k, nY - k], [nl - k, oB - k], [nz + k, oB - k], [nz + k, nY - k], [oz1 + k, nY - k], [oz1 + k, oT + k], [oz0 - k, oT + k]].forEach(([z, y], i) => (i ? h.lineTo(z, y) : h.moveTo(z, y))); h.closePath();
     s.holes.push(h, rr(ct.z[0] - 0.012, ct.z[1] + 0.012, ct.y[0] - 0.012, ct.y[1] + 0.012, 0.055));
     const g = new THREE.ExtrudeGeometry(s, { depth: E - WX, bevelEnabled: false, curveSegments: 8 });
     g.rotateY(-Math.PI / 2); g.translate(E, 0, 0); worldUV(g, 0.9); add(g, wp, 'frontWall');
@@ -54,9 +54,10 @@ export function buildBed(ctx) {
   const tx0 = WX - 0.011, tx1 = E + 0.004;
   const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], wood(), { grain, r: 0.002 });
   board(oz0 - T, oz1 + T, oT, oT + T, 'z');                                 // head
-  board(oz0 - T, oz0, oB - T, oT, 'y'); board(oz1, oz1 + T, nY - T, oT, 'y'); // posts
-  slab(root, [tx0 - 0.004, P - 0.085, oz0], [tx1, oB, nz], wood(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // deeper rail across the foot of the bed
-  board(nz, nz + T, P - 0.085, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');                                     // the step over the counter end
+  board(oz0 - T, oz0, nY - T, oT, 'y'); board(oz1, oz1 + T, nY - T, oT, 'y'); // posts
+  slab(root, [tx0 - 0.004, P - 0.085, nl], [tx1, oB, nz], wood(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // deeper rail across the foot of the bed
+  board(nz, nz + T, P - 0.085, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');
+  board(nl - T, nl, P - 0.085, nY - T, 'y'); board(oz0, nl, nY - T, nY, 'z');                                     // the step over the counter end
   solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
   // cabover side of the wall right of the opening is wood: the TV plate bolts to it (3086, 3087)
   slab(root, [E + 0.0005, P, oz1 + T + 0.001], [E + 0.0095, 3.318, zW - 0.003], ply(), { grain: 'y' }).name = 'tvWoodPanel';
@@ -85,14 +86,14 @@ export function buildBed(ctx) {
   layTiles(slab(root, [sx - 0.012, K.W - 0.006, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.002 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';
   slab(root, [sx + 0.022, K.F + 0.006, sz[0]], [sx + 0.034, K.W - 0.0065, sz[1]], lmat('blackMatte'), { cast: false });      // dark reveal behind the drawer front
   // one wood drawer spans the whole front, 6 mm reveal all round, pull centred on it
-  drawer({ run: makeRun(root, '-x', sx), x0: sz[0] + 0.005, x1: sz[1] - 0.005, y0: K.F + 0.014, y1: K.W - 0.013, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: { len: 0.16 } });
+  drawer({ run: makeRun(root, '-x', sx), x0: sz[0] + 0.005, x1: sz[1] - 0.005, y0: K.F + 0.014, y1: K.W - 0.013, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: {} });
   walkable(app, [sx, K.F, sz[0]], [WX + 0.03, stepTop, sz[1]]);
 
   // ================================================================== platform, mattress, duvet, pillows
   slab(root, [E, P - 0.06, -zW + 0.002], [3.255, P, zW - 0.002], lmat('birch'), { cast: false });
   const mattress = new THREE.Mesh(boxGeo(mx1 - mx0, mT - 0.004, mW, { r: 0.045, tile: 1 }), clothMat('sheet'));   // light mauve-grey fitted sheet (3085, 3103)
   mattress.position.set((mx0 + mx1) / 2, P + mT / 2, 0); mattress.castShadow = mattress.receiveShadow = true; root.add(mattress);
-  // rumpled striped cover, spilling over the foot inside the opening; pressed low where the cubby door comes to lie (scripts/cloth/duvet.mjs)
+  // rumpled striped cover, spilling over the foot inside the opening (scripts/cloth/duvet.mjs)
   const dv = duvet({ x0: mx0, top: mTop }), stripe = clothMat('stripe'); add(dv.geo, stripe, 'duvet');
   { // its buttoned end is the hem at the foot: grey shell buttons, visible on the driver half (3085)
     const btn = new THREE.LatheGeometry([[0.0072, 0], [0.0074, 0.0014], [0.0066, 0.0030], [0.0052, 0.0028], [0.0042, 0.0017], [0, 0.0017]].map(([r, y]) => new THREE.Vector2(r, y)), 20), up = new THREE.Vector3(0, 1, 0), geos = [];
@@ -159,16 +160,16 @@ export function buildBed(ctx) {
   }
 
   // ---------------------------------------------------------------- cubby under the TV (passenger, 3083, 3089, 3090): stands above the mattress,
-  // drop-front: hinged at its bottom edge, opens toward the bed and lies flat just ABOVE the mattress (the pull, then
-  // underneath, needs ~5 cm; the duvet is pushed back there) — user, repeatedly. Cable tray on top, papered side with a round speaker facing the nose
+  // drop-front: hinged at its bottom edge, opens toward the bed and rests just ABOVE the bedding, almost flat (the pull is
+  // underneath then) — user, repeatedly. Cable tray on top, papered side with a round speaker facing the nose
   const cx0 = E + 0.012, cx1 = 1.806, tvRun = makeRun(root, '-z', zIn);
-  const tvx = [-cx1 + 0.022, -cx0 - 0.022], cb0 = mTop + 0.062, cb1 = P + 0.385, tvDepth = zW - zIn - 0.004;
+  const tvx = [-cx1 + 0.022, -cx0 - 0.022], cb0 = mTop + 0.088, cb1 = P + 0.385, tvDepth = zW - zIn - 0.004;
   faceFrame(tvRun, -cx1, -cx0, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], cb0, cb1, tvDepth);
   slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
   slab(root, [cx0 - 0.002, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], wood(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
   for (const [a, b, gr] of [[[cx0 - 0.002, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], wood(), { grain: gr, r: 0.002 });
-  tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: Math.PI / 2, pull: { len: 0.128 } });
+  tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: THREE.MathUtils.degToRad(84), pull: {} });
   ctx.tvCubbyTop = cb1 + 0.058;
   { const sp = new THREE.Group(); sp.userData.static = true; sp.rotation.y = Math.PI / 2; sp.position.set(cx1 + 0.001, (nsTop + cb1) / 2 + 0.008, (zIn + zW) / 2 - 0.02); root.add(sp);
     sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.006, 10, 48), lmat('black')));
@@ -181,7 +182,7 @@ export function buildBed(ctx) {
   faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]).name = 'closetFace';
   hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
   slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], ply(), { grain: 'y' }).name = 'closetSide';
-  hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { len: 0.16, vertical: true } });
+  hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
   const trackY = oT - 0.002;

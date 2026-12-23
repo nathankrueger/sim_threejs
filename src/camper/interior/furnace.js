@@ -7,7 +7,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { Smoother } from '../../core/anim.js';
-import { K, lmat } from './kit.js';
+import { K, lmat, roundVent } from './kit.js';
 import { DINETTE } from './dinette.js';
 
 export function buildFurnace(ctx) {
@@ -17,15 +17,9 @@ export function buildFurnace(ctx) {
   const z = DINETTE.zA + 0.002;
   let grille = ctx.furnaceGrille;
   if (!grille) { grille = new THREE.Group(); grille.position.set(0.58, K.F + 0.17, z); grille.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.01), lmat('black'))); root.add(grille); }
-  const register = (x, y, r) => {
-    const v = new THREE.Group(); v.name = 'furnaceVent'; v.userData.static = true; v.position.set(x, y, z); root.add(v);
-    v.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.17, 12, 44), lmat('black')));
-    const f = new THREE.Mesh(new THREE.CircleGeometry(r, 36), lmat('blackMatte')); f.position.z = 0.0012; v.add(f);
-    for (let i = -3; i <= 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(r * 1.84 * Math.sqrt(1 - (i / 3.7) ** 2), r * 0.07, r * 0.2), lmat('black')); l.position.set(0, i * r * 0.26, r * 0.13); l.rotation.x = -0.5; v.add(l); }
-    return [v, f];
-  };
-  const [vent, vf] = register(DINETTE.front.x1 - 0.078, K.W + 0.13, 0.055);
-  register(DINETTE.rear.x1 - 0.12, K.F + 0.12, 0.046);
+  const register = (x, y, r) => { const v = roundVent(r); v.name = 'furnaceVent'; v.position.set(x, y, z - 0.002); root.add(v); return [v, v.children[0]]; };
+  const [vent, vf] = register(DINETTE.front.x1 - 0.078, K.W + 0.13, 0.062);
+  register(DINETTE.rear.x1 - 0.12, K.F + 0.12, 0.056);
   const regs = [grille, vent];
   // shimmer planes in front of each register
   const shimmerMat = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

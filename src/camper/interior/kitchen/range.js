@@ -6,6 +6,7 @@
 // gas is flowing. ctx.range.leakTime counts seconds of unlit gas.
 // The 2-piece glass cover (middle hinge) must be FULLY raised before burners
 // can be used; it can't be lowered while any burner is on.
+import { RANGE_BOTTOM } from './range-dims.js';
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { Actuator, ease, seg, Smoother } from '../../../core/anim.js';
@@ -53,7 +54,7 @@ export function buildRange(ctx) {
   const knobMetal = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.32 });
 
   // ---------------------------------------------------------------- body
-  slab(g, [-HW, -0.595, -DEPTH], [HW, PAN - 0.012, -0.02], lmat('black'), { cast: false }).name = 'rangeBody';
+  slab(g, [-HW, RANGE_BOTTOM + 0.0015, -DEPTH], [HW, PAN - 0.012, -0.02], lmat('black'), { cast: false }).name = 'rangeBody';
   // black top frame (one piece): front band over the knob panel, side rails, rear vent band (6178, 3098)
   const frameRingGeo = (outer, hole, y0, y1) => {
     const sh = new THREE.Shape();
@@ -217,19 +218,19 @@ export function buildRange(ctx) {
   // ---------------------------------------------------------------- oven
   const oven = { gas: false, lit: false, setF: 0, tempF: 70, glow: new Smoother(0, 1.2) };
   state.oven = oven;
-  const ovenTop = -0.105, ovenBot = -0.585;
+  const ovenTop = -0.105, ovenBot = RANGE_BOTTOM + 0.010, oh = ovenTop - ovenBot - 0.055;
   // cavity
   const cav = new THREE.Mesh(mergeAt([
-    [boxGeo(0.47, 0.42, 0.012), [0, (ovenTop + ovenBot) / 2, -0.47]],
-    [boxGeo(0.012, 0.42, 0.44), [-0.235, (ovenTop + ovenBot) / 2, -0.25]],
-    [boxGeo(0.012, 0.42, 0.44), [0.235, (ovenTop + ovenBot) / 2, -0.25]],
+    [boxGeo(0.47, oh, 0.012), [0, (ovenTop + ovenBot) / 2, -0.47]],
+    [boxGeo(0.012, oh, 0.44), [-0.235, (ovenTop + ovenBot) / 2, -0.25]],
+    [boxGeo(0.012, oh, 0.44), [0.235, (ovenTop + ovenBot) / 2, -0.25]],
     [boxGeo(0.47, 0.012, 0.44), [0, ovenTop - 0.03, -0.25]],
     [boxGeo(0.47, 0.012, 0.44), [0, ovenBot + 0.05, -0.25]],
   ]), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.55, emissive: 0xff5a10, emissiveIntensity: 0 }));
   g.add(cav);
   // rack
   const rackMat = mat('satinNickel');
-  for (const ry of [-0.4, -0.27]) {  // 2 racks (3101)
+  for (const ry of [-0.355, -0.245]) {  // 2 racks (3101)
     for (let i = 0; i < 9; i++) g.add(meshBox(0.004, 0.004, 0.4, rackMat, [-0.2 + i * 0.05, ry, -0.25], { cast: false }));
     for (const rz of [-0.05, -0.45]) g.add(meshBox(0.44, 0.005, 0.005, rackMat, [0, ry, rz], { cast: false }));
   }

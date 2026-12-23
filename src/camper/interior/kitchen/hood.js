@@ -1,5 +1,5 @@
 // Furrion 12V range hood under the over-hood cabinet (6178): stainless shell,
-// louvered grease filter, LED light, two push buttons (fan / light), fan sound.
+// slotted filter panel, strip light behind the front lip, two push buttons (fan / light), fan sound.
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { Smoother } from '../../../core/anim.js';
@@ -7,7 +7,7 @@ import { registerInteractable } from '../../../core/interact.js';
 import { createLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop, toneLoop } from '../../../core/audio.js';
 import { has12V, setLoad } from '../../../core/systems.js';
-import { K, lmat, meshBox, boxGeo } from '../kit.js';
+import { K, lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
 
 export function buildHood(ctx) {
@@ -21,33 +21,40 @@ export function buildHood(ctx) {
   root.add(g);
   const steel = mat('stainless');
   const w = x1 - x0, h = y1 - y0, d = z1 - z0;
-  const shell = meshBox(w, h, d, steel, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], { tile: 0.5, r: 0.004 });
-  g.add(shell);
-  // underside: dark louvered filter panel + LED lens
-  const under = meshBox(w - 0.04, 0.004, d - 0.06, new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.7, roughness: 0.5 }), [(x0 + x1) / 2, y0 - 0.001, (z0 + z1) / 2 + 0.01], { cast: false });
-  g.add(under);
-  const louver = new THREE.Group();
-  for (let i = 0; i < 11; i++) louver.add(meshBox(0.012, 0.003, 0.11, lmat('blackMatte'), [(x0 + x1) / 2 - 0.08 + i * 0.016, y0 - 0.004, (z0 + z1) / 2 + 0.03], { cast: false }));
-  g.add(louver);
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 24), new THREE.MeshStandardMaterial());
-  lens.rotation.x = Math.PI / 2; lens.position.set(x1 - 0.09, y0 - 0.004, z0 + 0.09);
-  g.add(lens);
+  const cx = (x0 + x1) / 2, inner = z0 + 0.020;
+  // stainless shell, open below: front band with a rolled lower lip, sides, top (6178)
+  const band = new THREE.Shape([[0, 0], [0.0215, 0], [0.0215, 0.004], [0.004, 0.0052], [0.0052, 0.012], [0.0100, h], [0.0075, h], [0.0012, 0.008]].map(([z, y]) => new THREE.Vector2(z, y))), bandG = new THREE.ExtrudeGeometry(band, { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2);   // profile (z, y) swept along x
+  const shell = new THREE.Mesh(mergeAt([[bandG, [x1, y0, z0]], [boxGeo(w, 0.003, d - 0.012, { r: 0.001 }), [cx, y1 - 0.0015, (z0 + z1) / 2 + 0.006]], ...[x0 + 0.0015, x1 - 0.0015].map((x) => [boxGeo(0.003, h - 0.001, d - 0.010, { r: 0.001 }), [x, y0 + h / 2, (z0 + z1) / 2 + 0.005]])]), steel);
+  shell.castShadow = shell.receiveShadow = true; g.add(shell);
+  // underside: a light painted panel set up between the edges, with the hexagon of filter slots in three fields (6178, 2338)
+  const paint = new THREE.MeshPhysicalMaterial({ name: 'hoodPanel', color: 0xbfbcb3, roughness: 0.42, specularIntensity: 0.6 }), yP = y0 + 0.0075, pd = z1 - inner, pz = (inner + z1) / 2;
+  const under = new THREE.Mesh(mergeAt([[boxGeo(w - 0.008, 0.004, pd, { r: 0.0012 }), [cx, yP + 0.002, pz]], ...[-1, 1].map((s2) => [boxGeo(0.011, 0.006, pd, { r: 0.002 }), [cx + s2 * (w / 2 - 0.0095), yP - 0.001, pz]])]), paint); under.receiveShadow = true; g.add(under);
+  { const rows = 16, pitch = 0.0088, hz = pz + 0.022, slots = []; for (let i = 0; i < rows; i++) { const v = Math.abs((i + 0.5) / rows * 2 - 1), half = 0.140 - 0.062 * Math.max(0, v - 0.08), rib = 0.039 + 0.020 * (1 - v), zz = hz + (i - (rows - 1) / 2) * pitch;
+      for (const [a0, b0] of [[-half, -rib - 0.0045], [-rib + 0.0045, rib - 0.0045], [rib + 0.0045, half]]) slots.push([boxGeo(b0 - a0, 0.0012, 0.0046, { r: 0.0005 }), [cx + (a0 + b0) / 2, yP - 0.0002, zz]]); }
+    g.add(new THREE.Mesh(mergeAt(slots), new THREE.MeshBasicMaterial({ color: 0x050505 }))); }
+  // two spring latches of the filter panel, near its front corners
+  for (const s2 of [-1, 1]) { const lx = cx + s2 * (w / 2 - 0.092); g.add(meshBox(0.040, 0.0022, 0.022, paint, [lx, yP - 0.0008, inner + 0.050], { cast: false, r: 0.0009 }), meshBox(0.022, 0.0010, 0.0085, lmat('blackMatte'), [lx, yP - 0.0021, inner + 0.049], { cast: false }), meshBox(0.018, 0.0022, 0.0030, paint, [lx, yP - 0.0026, inner + 0.0465], { cast: false, r: 0.0008 })); }
+  // warning label, rear corner beside the wall
+  { const c0 = document.createElement('canvas'); c0.width = 340; c0.height = 200; const q = c0.getContext('2d'); q.fillStyle = '#f2f1ee'; q.fillRect(0, 0, 340, 200); q.fillStyle = '#b3261e'; q.fillRect(0, 0, 340, 46); q.fillStyle = '#fff'; q.font = 'bold 32px Arial'; q.textAlign = 'center'; q.fillText('\u26a0 DANGER', 170, 35); q.fillStyle = '#444'; for (let i = 0; i < 9; i++) q.fillRect(14, 58 + i * 15, 300 - (i * 37) % 60, 6);
+    const t0 = new THREE.CanvasTexture(c0); t0.colorSpace = THREE.SRGBColorSpace; t0.anisotropy = 8; const m0 = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.040).rotateX(Math.PI / 2).rotateY(Math.PI), new THREE.MeshStandardMaterial({ map: t0, roughness: 0.6 })); m0.position.set(x0 + 0.060, yP - 0.0006, z1 - 0.042); m0.userData.noPick = true; g.add(m0); }
+  // the light: one long milky strip right behind the front lip (user; 6178)
+  const lens = meshBox(0.262, 0.0085, 0.0185, new THREE.MeshPhysicalMaterial({ name: 'hoodLens', color: 0xf0ece2, roughness: 0.45 }), [cx, yP - 0.0022, inner + 0.0155], { cast: false, r: 0.004 }); lens.name = 'hoodLightStrip'; g.add(lens);
   // FURRION logo on the front lip
   const c = document.createElement('canvas'); c.width = 256; c.height = 40;
   const x2 = c.getContext('2d'); x2.fillStyle = '#3a3c3e'; x2.font = 'bold 26px sans-serif'; x2.textAlign = 'center'; x2.fillText('FURRION', 128, 30);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshBasicMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  logo.rotation.y = Math.PI; logo.position.set((x0 + x1) / 2, y0 + h * 0.55, z0 - 0.0005); logo.userData.noPick = true;
+  logo.rotation.y = Math.PI; logo.position.set((x0 + x1) / 2, y0 + h * 0.55, z0 + 0.0002); logo.userData.noPick = true;
   g.add(logo);
   // two buttons at the front right (viewer's right = -x)
   const btnMat = () => new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, emissive: 0x3b7bff, emissiveIntensity: 0 });
-  const fanBtn = meshBox(0.016, 0.01, 0.008, btnMat(), [x0 + 0.06, y0 + h * 0.5, z0 - 0.003], { cast: false });
-  const lightBtn = meshBox(0.016, 0.01, 0.008, btnMat(), [x0 + 0.035, y0 + h * 0.5, z0 - 0.003], { cast: false });
+  const round = (r, x, y) => { const b0 = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.006, 28).rotateX(-Math.PI / 2), btnMat()); b0.position.set(x, y, z0 + 0.0035 * (y - y0) / h); return b0; };      // two round push buttons, one above the other (6178)
+  const fanBtn = round(0.0088, x0 + 0.034, y0 + h * 0.66), lightBtn = round(0.0052, x0 + 0.034, y0 + h * 0.34);
   g.add(fanBtn, lightBtn);
 
   const light = createLight({
-    id: 'int.hoodLight', label: 'Range hood light', group: 'Lights', parent: g, position: [x1 - 0.09, y0 - 0.03, z0 + 0.09],
-    kind: 'spot', target: [x1 - 0.09, K.CT, z0 + 0.1], angle: 0.9, penumbra: 0.7, color: 0xfff0d8, intensity: 0.5, distance: 2.2,
+    id: 'int.hoodLight', label: 'Range hood light', group: 'Lights', parent: g, position: [cx, y0 - 0.012, inner + 0.018],
+    kind: 'spot', target: [cx, K.CT, inner + 0.030], angle: 1.12, penumbra: 0.9, color: 0xffd9a3, intensity: 0.55, distance: 2.2,      // warm-white fluorescent, yellower than the ceiling LEDs (user)
     lenses: [lens], lensGlow: 1.4, clickTargets: [lens, lightBtn],
   });
   const st = { fan: 0 };

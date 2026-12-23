@@ -66,6 +66,9 @@ export class Actuator {
   dispose() { actuators.delete(this); }
 }
 
+/** Every actuator there is (headspace.js poses them once to learn which parts can move). */
+export const allActuators = () => actuators;
+
 /** Smoothly-approaching scalar (first-order lag) for things like fan RPM, flame size. */
 export class Smoother {
   constructor(value = 0, rate = 4) { this.value = value; this.target = value; this.rate = rate; }

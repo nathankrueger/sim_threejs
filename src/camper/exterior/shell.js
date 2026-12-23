@@ -8,7 +8,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BODY, buildBodyGeometry, rearOut, plateauAt } from './contour.js';
-import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut } from './util.js';
+import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 
 const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
@@ -96,6 +96,10 @@ export function buildShell(app, group) {
   basement.castShadow = basement.receiveShadow = true;
   makeCutMesh(basement, app.root, true);
   group.add(basement);
+  // Dark lining on the inside of the shell: where two panels of the cabin meet, a pixel now and then falls between their triangles and used
+  // to show the bright forest (white dots along the joints). With it that pixel is as dark as the joint itself.
+  const lining = new THREE.MeshBasicMaterial({ name: 'shellLining', color: 0x1b1916, side: THREE.BackSide });
+  for (const m of [shell, basement]) { const l = new THREE.Mesh(m.geometry, lining); l.name = 'shellLining'; l.position.copy(m.position); l.rotation.copy(m.rotation); l.scale.copy(m.scale); makeCutMesh(l, app.root); l.castShadow = l.receiveShadow = false; l.userData.noPick = l.userData.qaIgnore = true; group.add(l); }
 
   // cabover underside gets a slightly flatter, less glossy look (it's the bottom shell)
   // (handled by shared gelcoat; underside sits in shadow anyway)
@@ -109,6 +113,9 @@ export function buildShell(app, group) {
     const y0 = C.floorY + 0.004, y1 = C.wingBottomY + R_EDGE + 0.03;
     addCut('aisleClear', [(I.xRear + I.xFront) / 2, (y0 + y1) / 2, 0], [(I.xFront - I.xRear) / 2 - 0.006, (y1 - y0) / 2, I.basementInnerHalf - 0.002], 0.001, 1);
   }
+  // the sink cabinet goes down to the camper's own floor (kitchen/cabinets.js): its box replaces the wing floor and the basement wall there
+  addCut('sinkWell', [0.344, (C.floorY + 0.007 + C.wingFloorY + 0.030) / 2, 0.6885], [0.2955, (C.wingFloorY + 0.023 - C.floorY) / 2, 0.1835], 0.001, 1);
+  app.pointInCut = pointInCut;                 // for the head-room map (core/headspace.js)
   buildInnerSkin(app, group);
   buildSeam(group);
   buildColliders(app);
@@ -191,7 +198,8 @@ function buildInnerSkin(app, group) {
     new THREE.Vector2(-bI, yF), new THREE.Vector2(bI, yF), new THREE.Vector2(bI, wideBottom), new THREE.Vector2(zI, wideBottom),
     new THREE.Vector2(zI, topY), new THREE.Vector2(-zI, topY), new THREE.Vector2(-zI, wideBottom), new THREE.Vector2(-bI, wideBottom),
   ]);
-  const rear = new THREE.ShapeGeometry(tShape(yC, yW)); // XY plane, facing +Z → map (u=z, v=y) to face +X
+  const rear = new THREE.ShapeGeometry(new THREE.Shape([[-bI - 0.008, yF], [bI + 0.008, yF], [bI + 0.008, yW - 0.008], [zI + 0.010, yW - 0.008], [zI + 0.010, yC + 0.010], [-zI - 0.010, yC + 0.010], [-zI - 0.010, yW - 0.008], [-bI - 0.008, yW - 0.008]].map(([u, v]) => new THREE.Vector2(u, v))));   // a centimetre past every neighbour: no daylight in the corners
+  // XY plane, facing +Z → map (u=z, v=y) to face +X
   fixPlane(rear, xR - 0.003, 'x', +1);
   add(rear, wallMat, 'innerWallRear', 0.9);
   // Front inner wall below the bed (x = xF), faces -X

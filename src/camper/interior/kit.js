@@ -40,7 +40,9 @@ export const K = {
   partX: [-0.558, -0.546],          // wallpapered partition between the fridge column and the range (5576, 3091)
   bedOpenZ: [-0.700, 0.640],        // bed opening, inside the wood trim (3085, 3119)
   bedOpenTop: 3.160,
-  bedNotch: { z: 0.420, y: 0.165 }, // lower right corner of the opening steps up over the counter end (3085)
+  // the opening is low only in the middle, where you climb in; on both sides its sill steps up: right over the counter end (3085),
+  // left over the dinette bench, the post standing right at the bench's aisle end (3105; user)
+  bedNotch: { z: 0.420, zl: -0.150, y: 0.165 },
   bathX1: -0.696,                   // bath front wall plane
   bathZ: -0.270,                    // bath aisle wall plane (aisle face)
   bathFloor: 1.600,
@@ -212,27 +214,31 @@ export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = nu
 /** Arched bar pull (oil-rubbed bronze), length along local x, protruding +z. */
 const pullCache = new Map();
 export function pullGeo(len) {
-  // flanged rectangular feet, square legs sweeping into a flattened, gently arched bar (3096, 3079, 2796)
+  // stepped rectangular feet, legs flaring out of them and sweeping into a flat, gently arched bar (3091, 3092, 3096, 3103)
   if (pullCache.has(len)) return pullCache.get(len);
-  const h = len / 2, H = 0.0250, R = 0.0135, pts = [];
-  pts.push([-h, 0.0015], [-h, 0.0070]); for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; pts.push([-h + R * 1.25 * (1 - Math.cos(a)), H - R + R * Math.sin(a) * 0.86]); }
-  for (const t of [0.42, 0.68, 0.88]) pts.push([-h * (1 - t), H + 0.0026 * Math.sin(t * Math.PI / 2)]); pts.push([0, H + 0.0027]);
-  const all = [...pts, ...pts.slice(0, -1).reverse().map(([x, z]) => [-x, z])], path = new THREE.CatmullRomCurve3(all.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
-  const NS = 64, NR = 20, pos = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3(), sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+  const h = len / 2, H = 0.0300, NS = 96, NR = 28, pts = [];
+  // centre line: up from the foot, a wide sweep, then nearly flat with 2.5 mm of arch
+  const sweep = 0.024, foot = 0.0030;
+  for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI / 2; pts.push(new THREE.Vector3(-h + sweep * (1 - Math.cos(a)) * 1.05, 0, foot + (H - 0.0025 - foot) * Math.sin(a))); }
+  const x1 = pts.at(-1).x; for (let i = 1; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector3(x1 * (1 - t), 0, H - 0.0025 + 0.0025 * Math.sin(t * Math.PI / 2))); }
+  const path = new THREE.CatmullRomCurve3([...pts, ...pts.slice(0, -1).reverse().map((q) => new THREE.Vector3(-q.x, 0, q.z))], false, 'centripetal'); path.arcLengthDivisions = 600;
+  const pos = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3(), L = path.getLength(), sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
   for (let i = 0; i <= NS; i++) {
-    const u = i / NS; path.getPointAt(u, P); path.getTangentAt(u, T);
-    const d = Math.min(u, 1 - u) * path.getLength(), k = THREE.MathUtils.smoothstep(d, 0.002, 0.034), wide = THREE.MathUtils.lerp(0.0088, 0.0052, k), thick = THREE.MathUtils.lerp(0.0056, 0.0036, k);   // half sizes: broad foot, slim bar
-    for (let r = 0; r <= NR; r++) { const a = r / NR * Math.PI * 2, q = sq(Math.cos(a), 0.55) * thick; pos.push(P.x - T.z * q, sq(Math.sin(a), 0.55) * wide, P.z + T.x * q); }
+    const w = i / NS, u = 0.5 - 0.5 * Math.cos(Math.PI * w) * (0.55 + 0.45 * Math.abs(Math.cos(Math.PI * w))); path.getPointAt(THREE.MathUtils.clamp(u, 0, 1), P); path.getTangentAt(THREE.MathUtils.clamp(u, 0, 1), T);
+    const d = Math.min(u, 1 - u) * L, k = THREE.MathUtils.smootherstep(d, 0, 0.040), wide = THREE.MathUtils.lerp(0.0086, 0.0056, k), thick = THREE.MathUtils.lerp(0.0062, 0.0034, k);      // half sizes
+    for (let r = 0; r <= NR; r++) { const a = r / NR * Math.PI * 2, q = sq(Math.cos(a), 0.62) * thick; pos.push(P.x - T.z * q, sq(Math.sin(a), 0.62) * wide, P.z + T.x * q); }
   }
   for (let i = 0; i < NS; i++) for (let r = 0; r < NR; r++) { const a = i * (NR + 1) + r, b = a + NR + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const bar = new THREE.BufferGeometry(); bar.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bar.setIndex(idx); bar.computeVertexNormals();
   { const N = bar.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i <= NS; i++) { const a = i * (NR + 1), b = a + NR; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }
   bar.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-  const merged = mergeAt([[bar, [0, 0, 0]], ...[-1, 1].map((s2) => [boxGeo(0.0135, 0.0205, 0.0024, { r: 0.0008 }), [s2 * h, 0, 0.0012]])]);
+  const merged = mergeAt([[bar, [0, 0, 0]], ...[-1, 1].flatMap((s2) => [[boxGeo(0.0165, 0.0225, 0.0020, { r: 0.0007 }), [s2 * h, 0, 0.0010]], [boxGeo(0.0142, 0.0195, 0.0022, { r: 0.0008 }), [s2 * h, 0, 0.0027]]])]);
   pullCache.set(len, merged);
   return merged;
 }
-export function makePull(len = 0.128, vertical = false) {
+/** Every pull in the camper is the same one, 16 cm between its feet (3091, 3092, 6178). */
+export const PULL = 0.160;
+export function makePull(len = PULL, vertical = false) {
   const m = new THREE.Mesh(pullGeo(len), lmat('pull'));
   if (vertical) m.rotation.z = Math.PI / 2;
   m.castShadow = true;
@@ -240,18 +246,73 @@ export function makePull(len = 0.128, vertical = false) {
 }
 
 // ---------------------------------------------------------------------------
+// Hardware behind the fronts (3091, 3092, 3109)
+// ---------------------------------------------------------------------------
+/** The two screw heads that hold a pull, on the back of its door. */
+function pullScrews(pivot, x, y, len, vertical) {
+  const g = new THREE.CylinderGeometry(0.0042, 0.0046, 0.0016, 18).rotateX(Math.PI / 2);
+  pivot.add(new THREE.Mesh(mergeAt([-1, 1].map((s) => [g, [x + (vertical ? 0 : s * len / 2), y + (vertical ? s * len / 2 : 0), -0.0008]])), mat('stainless')));
+}
+/**
+ * Nickel concealed hinges. `at` = their places along the hinge edge. The cup and its wing plate ride on the back of the
+ * door; the arm reaches from the cup to a mounting plate just inside the face frame and is redrawn between the two.
+ * Returns f(angle) for the door's actuator.
+ */
+function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
+  const nick = mat('stainless'), CUP = 0.024, IN = 0.0165;            // cup centre and mounting plate, measured from the hinge edge
+  const along = (k, d, zz) => (lift ? [k, -d, zz] : [side * d, k, zz]), sz = (a, b, c) => (lift ? [a, b, c] : [b, a, c]);
+  const cup = new THREE.CylinderGeometry(0.0168, 0.0168, 0.0022, 30).rotateX(Math.PI / 2), scr = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0008, 14).rotateX(Math.PI / 2);
+  pivot.add(new THREE.Mesh(mergeAt(at.flatMap((k) => [[boxGeo(...sz(0.050, 0.0145, 0.0014), { r: 0.0006 }), along(k, CUP, -0.0007)], [cup, along(k, CUP, -0.0010)], ...[-1, 1].map((s) => [scr, along(k + s * 0.0195, CUP, -0.0017)])])), nick));
+  // fixed mounting plates on the inner edge of the frame, inside the box
+  const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + 0.0012, -0.046] : [x + side * (IN - 0.0012), y + k, -0.046]; return [boxGeo(...sz(0.017, 0.0024, 0.040), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; run.add(plate);
+  const arm = new THREE.Mesh(mergeAt(at.map((k) => [boxGeo(...sz(0.0105, 0.0048, 1), {}), lift ? [k, 0, 0.5] : [0, k, 0.5]])), nick); arm.name = 'hingeArms'; arm.userData.noMerge = arm.userData.qaIgnore = arm.userData.noBoundsCheck = true; arm.userData.noPick = true; arm.visible = false; run.add(arm);
+  const A = new THREE.Vector3(), B = new THREE.Vector3();
+  return (ang) => {
+    arm.visible = ang > 0.03; if (!arm.visible) return;
+    const s = Math.sin(ang), c = Math.cos(ang), d = CUP - 0.004, back = 0.004;       // the arm meets the cup just behind the door
+    if (lift) { A.set(x, y - IN - 0.0035, -0.034); B.set(x, pivot.position.y - d * c - back * s, pivot.position.z + d * s - back * c); arm.position.copy(A); const dy = B.y - A.y, dz = B.z - A.z; arm.rotation.set(-Math.atan2(dy, dz), 0, 0); arm.scale.set(1, 1, Math.hypot(dy, dz)); }
+    else { A.set(x + side * (IN + 0.0035), y, -0.034); B.set(pivot.position.x + side * (d * c + back * s), y, z + d * s - back * c); arm.position.copy(A); const dx = B.x - A.x, dz = B.z - A.z; arm.rotation.set(0, Math.atan2(dx, dz), 0); arm.scale.set(1, 1, Math.hypot(dx, dz)); }
+  };
+}
+/** Gas strut of a lift-up door: black body on a ball stud in the cabinet side, bright rod to a ball on the door's bracket (3091, 3109). */
+function gasStrut(run, pivot, { side, wall, px, h, y1 }) {
+  const dn = Math.min(0.19, h * 0.60), d = Math.min(0.075, h * 0.25), bz = -0.015, xs = wall - side * 0.013, A = new THREE.Vector3(xs, y1 - dn, -0.046), B = new THREE.Vector3(), X = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  const closed = Math.hypot(dn - d, 0.046 + bz), body = closed * 0.86, black = lmat('blackMatte'), steel = mat('stainless');
+  const stud = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0030, 0.0030, 0.013, 12).rotateZ(Math.PI / 2), [xs + side * 0.0065, A.y, A.z]], [new THREE.SphereGeometry(0.0052, 16, 12), A.toArray()], [new THREE.CylinderGeometry(0.0075, 0.0075, 0.0015, 18).rotateZ(Math.PI / 2), [wall - side * 0.0008, A.y, A.z]]]), steel); stud.userData.static = true; run.add(stud);
+  // bracket on the back of the door: a plate with a lug that carries the ball
+  const bx = xs - pivot.position.x; pivot.add(new THREE.Mesh(mergeAt([[boxGeo(0.030, 0.040, 0.0016, { r: 0.0007 }), [bx - side * 0.008, -d, -0.0008]], [boxGeo(0.0018, 0.022, 0.017, { r: 0.0006 }), [bx + side * 0.0065, -d, -0.0085]], [new THREE.CylinderGeometry(0.0028, 0.0028, 0.0075, 12).rotateZ(Math.PI / 2), [bx + side * 0.0032, -d, bz]], [new THREE.SphereGeometry(0.0050, 16, 12), [bx, -d, bz]], ...[-1, 1].map((s) => [new THREE.CylinderGeometry(0.0032, 0.0032, 0.0008, 12).rotateX(Math.PI / 2), [bx - side * 0.012, -d + s * 0.012, -0.0019]])]), steel));
+  const g = new THREE.Group(); g.name = 'gasStrut'; g.userData.noMerge = true; g.position.copy(A); run.add(g);
+  g.add(new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0052, 0.0052, body - 0.012, 18), [0, 0.012 + (body - 0.012) / 2, 0]], [new THREE.CylinderGeometry(0.0040, 0.0052, 0.004, 18), [0, body + 0.002, 0]], [new THREE.CylinderGeometry(0.0062, 0.0046, 0.014, 14), [0, 0.005, 0]]]), black));
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 1, 14).translate(0, 0.5, 0), steel), end = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0060, 0.015, 14), black); rod.userData.noMerge = end.userData.noMerge = true; rod.position.y = body - 0.004; g.add(rod, end);
+  g.traverse((m) => { m.userData.noPick = true; });
+  return () => { // always from stud to ball, whatever the door does
+    const a = -pivot.rotation.x, s = Math.sin(a), c = Math.cos(a); B.set(xs, pivot.position.y - d * c + bz * s, pivot.position.z + d * s + bz * c); dir.copy(B).sub(A); const L = dir.length(); g.quaternion.setFromUnitVectors(X, dir.divideScalar(L)); rod.scale.y = Math.max(0.001, L - body - 0.004); end.position.y = L - 0.005;
+  };
+}
+/** Round black floor register: a domed flange with four screws around tilted slats (3101, 3105, 3106). Faces +z, centred on its axis. */
+export function roundVent(r = 0.058) {
+  const g = new THREE.Group(); g.name = 'roundVent'; g.userData.static = true; const ri = r * 0.70, blk = lmat('black'), V2 = (x, y) => new THREE.Vector2(x, y);
+  const ring = new THREE.LatheGeometry([V2(ri, -0.010), V2(ri, 0.0052), V2(ri + 0.0012, 0.0066), V2(r * 0.86, 0.0070), V2(r * 0.955, 0.0052), V2(r, 0.0018), V2(r, 0)], 64).rotateX(Math.PI / 2); ring.computeVertexNormals();
+  const m = new THREE.Mesh(ring, blk.clone()); m.material.side = THREE.DoubleSide; m.castShadow = m.receiveShadow = true; g.add(m);
+  const back = new THREE.Mesh(new THREE.CircleGeometry(ri, 48), new THREE.MeshBasicMaterial({ color: 0x050505 })); back.position.z = 0.0006; g.add(back);
+  const parts = []; for (let i = -3; i <= 3; i++) { const y = i * ri * 0.27, hw = Math.sqrt(Math.max(0, ri * ri - y * y)); if (hw > 0.004) parts.push([boxGeo(hw * 2, 0.0014, 0.0105, { r: 0.0005 }), [0, y, 0.0032], [0.75, 0, 0]]); }
+  g.add(new THREE.Mesh(mergeAt(parts), blk));
+  const sc = new THREE.SphereGeometry(0.0034, 14, 8).scale(1, 1, 0.5); g.add(new THREE.Mesh(mergeAt([0.25, 0.75, 1.25, 1.75].map((a) => [sc, [Math.cos(a * Math.PI) * r * 0.86, Math.sin(a * Math.PI) * r * 0.86, 0.0070]])), lmat('blackMatte')));
+  return g;
+}
+
+// ---------------------------------------------------------------------------
 // Hollow carcass behind a face (local frame): open toward +z.
 // x0..x1, y0..y1, from z=-depth to z=0.
 // ---------------------------------------------------------------------------
-// The box is grown 2 mm past the opening on every side (its outer faces sit inside the
-// face frame / neighbours instead of touching them) and its front edges are recessed
-// 3 mm behind the face plane, so no carcass face is coplanar with a frame face.
-export const CARCASS_RECESS = 0.003;
+// Like the real casework the box stands behind the 19 mm face frame with its inner faces flush with the
+// opening: no pale box edge shows inside the frame and no two faces share a plane.
+export const CARCASS_RECESS = 0.0196;
 export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null } = {}) {
   const im = m || lmat('cabInterior'), paper = m && m === matTiled('wallpaper', 1, 1);
   const box = (w, h, d) => boxGeo(w, h, d, paper ? { tile: 0.9 } : {});                  // papered cabinets carry the wall's linen at its real scale
   const g = new THREE.Group(); g.userData.static = true;
-  const g0 = paper ? t : 0.002;                                                         // papered: its walls stand behind the face frame, flush with the opening
+  const g0 = t - 0.0004;                                                                // walls stand behind the face frame, flush with the opening
   x0 -= g0; x1 += g0; y0 -= g0; y1 += g0;
   const z1 = -CARCASS_RECESS, d = depth - CARCASS_RECESS, zc = z1 - d / 2;
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -340,14 +401,16 @@ export function hingedDoor(o) {
   pivot.add(door);
   const targets = [door];
   if (o.pull !== false) {
-    const p = makePull(o.pull?.len ?? 0.128, o.pull?.vertical ?? true);
+    const p = makePull(o.pull?.len ?? PULL, o.pull?.vertical ?? true);
     const px = o.pull?.x ?? (sgn * (w - 0.045));          // default: near free edge
     const py = o.pull?.y ?? 0;
     p.position.set(px, py, o.hingeOnFace ? 0 : t);
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
-  const act = attachActuator(o, pivot, (e) => { pivot.rotation.y = -sgn * e * max; }, 'door');
+  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, h > 0.9 ? [-h / 2 + 0.10, 0, h / 2 - 0.10] : [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP });
+  if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
+  const act = attachActuator(o, pivot, (e) => { pivot.rotation.y = -sgn * e * max; hinges?.(e * max); }, 'door');
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
   return { pivot, door, act, entry, targets };
 }
@@ -368,28 +431,18 @@ export function liftDoor(o) {
   pivot.add(door);
   const targets = [door];
   if (o.pull !== false) {
-    const p = makePull(o.pull?.len ?? 0.128, false);
+    const p = makePull(o.pull?.len ?? PULL, false);
     p.position.set(o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.hingeOnFace ? 0 : t);
     pivot.add(p); targets.push(p);
   }
-  // gas strut (visual): a thin rod from carcass side to door, shown when open
-  const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), lmat('black'));
-  strut.visible = false; strut.userData.noMerge = true; strut.scale.y = 0.01; strut.position.set(o.x0 + 0.02, o.y1 - 0.05, -0.06);
-  if (o.strut !== false) o.run.add(strut);
-  const max = o.maxAngle ?? THREE.MathUtils.degToRad(100);
-  const a0 = new THREE.Vector3(), a1 = new THREE.Vector3();
+  // open it stands straight out under the padded roof roll (3091): the concealed hinges drop it by its own thickness as it swings
+  const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.hingeOnFace ? 0 : t + 0.005, zc = o.z ?? FRONT_GAP;
+  const hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, [-w / 2 + Math.min(0.11, w * 0.2), w / 2 - Math.min(0.11, w * 0.2)], { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, z: zc });
+  const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { side: s, wall: s < 0 ? o.x0 + 0.012 : o.x1 - 0.012, px: s * (w / 2 - 0.030), h, y1: o.y1 }));
+  if (o.pull !== false && !o.hingeOnFace) pullScrews(pivot, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
   const act = attachActuator(o, pivot, (e) => {
-    pivot.rotation.x = -e * max;
-    strut.visible = o.strut !== false && e > 0.02;
-    if (strut.visible) {
-      // anchor on carcass side wall, 40% down, 6cm back; attach on door 30% from hinge
-      a0.set(o.x0 + 0.02, o.y1 - h * 0.45, -0.06);
-      const ang = e * max, d = h * 0.32;
-      a1.set(o.x0 + 0.02, o.y1 - Math.cos(ang) * d, Math.sin(ang) * d);
-      strut.position.copy(a0).add(a1).multiplyScalar(0.5);
-      strut.scale.y = a0.distanceTo(a1);
-      strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a1.clone().sub(a0).normalize());
-    }
+    const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a));
+    hinges?.(a); for (const f of struts) f(e);
   }, 'door');
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
   return { pivot, door, act, entry, targets };
@@ -409,7 +462,7 @@ export function tipDoor(o) {
   pivot.add(door);
   const targets = [door];
   if (o.pull !== false) {
-    const p = makePull(o.pull?.len ?? 0.128, false);
+    const p = makePull(o.pull?.len ?? PULL, false);
     p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, t);
     pivot.add(p); targets.push(p);
   }
@@ -431,13 +484,13 @@ export function drawer(o) {
   const z0 = o.z ?? FRONT_GAP;
   slide.position.set((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, z0);
   o.run.add(slide);
-  const front = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat ?? h < 0.16 }), o.material || wood());
+  const front = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat ?? true }), o.material || wood());
   front.userData.front = { id: o.id, move: slide, w, h, t };
   front.position.z = t / 2;
   front.castShadow = true; front.receiveShadow = true;
   slide.add(front);
   // birch box (inset from the front overlay)
-  const [b0, b1] = o.boxX ?? [o.x0 + 0.025, o.x1 - 0.025], bw = b1 - b0, bh = Math.max(0.05, h - 0.05), bt = 0.012, bcx = (b0 + b1) / 2 - (o.x0 + o.x1) / 2;   // boxX: box narrower than its front
+  const [b0, b1] = o.boxX ?? [o.x0 + 0.025, o.x1 - 0.025], bw = b1 - b0, bh = o.boxY ? o.boxY[1] - o.boxY[0] : Math.max(0.05, h - 0.05), bt = 0.012, bcx = (b0 + b1) / 2 - (o.x0 + o.x1) / 2, bcy = o.boxY ? (o.boxY[0] + o.boxY[1]) / 2 - (o.y0 + o.y1) / 2 : -0.012;   // boxX, boxY: where the box runs
   const bp = [
     [boxGeo(bw, bh, bt, { tile: 0.5 }), [0, 0, -bt / 2]],
     [boxGeo(bw, bh, bt, { tile: 0.5 }), [0, 0, -depth + bt / 2]],
@@ -446,7 +499,7 @@ export function drawer(o) {
     [boxGeo(bw, 0.008, depth, { tile: 0.5, grain: 'z' }), [0, -bh / 2 + 0.004, -depth / 2]],
   ];
   const boxMesh = new THREE.Mesh(mergeAt(bp), lmat('birch'));
-  boxMesh.position.set(0, -0.012, 0.003);              // box front panel tucked 3 mm into the drawer front
+  boxMesh.position.set(0, bcy, 0.003);              // box front panel tucked 3 mm into the drawer front
   boxMesh.receiveShadow = true;
   // `room`: how much box fits behind the face while shut. The low drawers have the basement wall right behind them,
   // so their full-depth box (3108) grows out of the cabinet as it slides instead of poking through that wall.
@@ -454,11 +507,11 @@ export function drawer(o) {
   const grow = (out) => { if (o.room) boxG.scale.z = Math.min(1, (o.room + out) / depth); };
   slide.add(boxG); boxG.add(boxMesh);
   // glides
-  for (const s of [-1, 1]) boxG.add(meshBox(0.012, 0.035, depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.008), -0.01, -depth / 2 - 0.008], { cast: false }));
+  for (const s of [-1, 1]) boxG.add(meshBox(0.012, Math.min(0.035, bh * 0.5), depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.0065), bcy, -depth / 2 - 0.008], { cast: false }));
   if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(bcx, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
   const targets = [front];
   if (o.pull !== false) {
-    const p = makePull(o.pull?.len ?? 0.128, false);
+    const p = makePull(o.pull?.len ?? PULL, false);
     p.position.set(o.pull?.x ?? 0, o.pull?.y ?? 0, t);
     slide.add(p); targets.push(p);
   }

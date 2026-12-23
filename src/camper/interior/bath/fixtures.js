@@ -3,6 +3,8 @@
 // corner shelf, floor drain. Positions are triangulated from the photos.
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
+import { Actuator, ease } from '../../../core/anim.js';
+import { registerInteractable } from '../../../core/interact.js';
 import { lmat, makeRun, hingedDoor, hollowBox, faceFrame, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { M } from './mold.js';
 import { tint, join, lathe, at, loft } from './parts.js';
@@ -94,9 +96,30 @@ export function buildFixtures(ctx) {
   add(towelGeo(xr, yr), towelMat(), 'bathTowel');
   { const y = 3.218, x = M.xL; add(mergeAt([[boxGeo(0.010, 0.020, 0.62), [x + 0.005, y, -0.660]], [boxGeo(0.006, 0.006, 0.62), [x + 0.013, y - 0.007, -0.660]], [boxGeo(0.034, 0.022, 0.014, { r: 0.003 }), [x + 0.018, y - 0.012, -0.978]]]), white, 'bathCurtainTrack');
     const rg = []; for (let i = 0; i < 9; i++) rg.push(new THREE.TorusGeometry(0.0085, 0.0011, 6, 16).rotateY(0.25).translate(x + 0.030, y - 0.033, -0.955 + i * 0.0088)); rg.push(new THREE.CylinderGeometry(0.0014, 0.0014, 0.095, 6).rotateX(Math.PI / 2).translate(x + 0.030, y - 0.0245, -0.925)); add(join(rg), mat('satinNickel'), 'bathCurtainGlides'); }
-  { const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 + 0.0008, 2.485, M.zB + M.chL / 2 + 0.0008); s.rotation.y = Math.PI / 4; s.userData.static = true; root.add(s);                     // sits on the rear corner's chamfer
-    const w = 0.142, side = new THREE.Shape(); side.moveTo(0, 0.005); side.lineTo(0.074, 0.005); side.lineTo(0.074, 0.018); side.quadraticCurveTo(0.03, 0.03, 0.012, 0.085); side.lineTo(0.004, 0.172); side.lineTo(0, 0.172); const e = new THREE.ExtrudeGeometry(side, { depth: 0.004, bevelEnabled: false }); e.rotateY(-Math.PI / 2);
-    add(mergeAt([[boxGeo(w, 0.176, 0.004, { r: 0.0018 }), [0, 0.088, 0.002]], [boxGeo(w, 0.006, 0.078, { r: 0.0025 }), [0, 0.003, 0.041]], [boxGeo(w, 0.014, 0.004, { r: 0.0018 }), [0, 0.010, 0.078]], [e, [-w / 2 + 0.004, 0, 0.003]], [e, [w / 2, 0, 0.003]]]), white, 'bathShelf', s); }
+  { // toilet paper holder on the rear corner's chamfer (3073, 3074): a white plastic hood, screwed to the wall along its top edge, arches out over
+    // the roll so the shower can't soak it; the sheet hangs out underneath. Click lifts the hood
+    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 + 0.0008, 2.485, M.zB + M.chL / 2 + 0.0008); s.rotation.y = Math.PI / 4; root.add(s);
+    const w = 0.142, H = 0.176, D = 0.118, th = 0.0024, TY = 0.158, V2 = (z, y) => new THREE.Vector2(z, y);
+    const arc = (o) => Array.from({ length: 27 }, (_, i) => { const t = i / 26 * Math.PI / 2; return V2(0.003 + (D - o) * Math.sin(t) ** 0.94, 0.004 + (TY - 0.004 - o) * Math.cos(t) ** 0.94); });
+    const band = new THREE.Shape([V2(0.0002, H), V2(0.0002, TY - 0.012), ...arc(th).map((q) => (q.x < 0.004 ? V2(0.0002 + th, q.y - 0.002) : q)), ...arc(0).reverse(), V2(th + 0.0006, TY + 0.004), V2(th, H)]);
+    const eb = (sh, d) => new THREE.ExtrudeGeometry(sh, { depth: d - 0.0012, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: 4 }).rotateY(-Math.PI / 2);
+    const cheek = new THREE.Shape([V2(0.0002, TY - 0.004), V2(0.0002, 0.020), V2(0.012, 0.008), V2(D - 0.002, 0.004), ...arc(0.0012).reverse()]);
+    const hood = new THREE.Group(); hood.name = 'tpHood'; hood.position.set(0, TY + 0.004, 0.002); s.add(hood);
+    const hg = mergeAt([[eb(band, w), [w / 2 - 0.0006, -TY - 0.004, -0.002]], [eb(cheek, th), [-w / 2 + th - 0.0006, -TY - 0.004, -0.002]], [eb(cheek, th), [w / 2 - 0.0006, -TY - 0.004, -0.002]]]);
+    const hm = white.clone(); hm.side = THREE.DoubleSide; const cover = add(hg, hm, 'bathPaperHood', hood);
+    for (const k of [-1, 1]) { const sc = add(new THREE.SphereGeometry(0.0042, 16, 8).scale(1, 1, 0.45).translate(k * (w / 2 - 0.014), H - 0.0085, th + 0.0006), mat('stainlessDark'), 'bathPaperScrew', s); sc.userData.static = true; }
+    // roll on its spindle between two bracket arms
+    const ry = 0.060, rz = 0.057, R = 0.0465, L = 0.104;
+    add(mergeAt([[boxGeo(w - 0.012, 0.060, 0.003, { r: 0.001 }), [0, ry + 0.02, 0.0018]], ...[-1, 1].map((k) => [boxGeo(0.003, 0.022, rz + 0.006, { r: 0.001 }), [k * (L / 2 + 0.007), ry, (rz + 0.006) / 2]]), [new THREE.CylinderGeometry(0.0085, 0.0085, L + 0.014, 20).rotateZ(Math.PI / 2), [0, ry, rz]]]), white, 'bathPaperBracket', s).userData.static = true;
+    const paper = new THREE.MeshStandardMaterial({ name: 'toiletPaper', color: 0xf4f2ee, roughness: 1, side: THREE.DoubleSide });
+    const roll = add(new THREE.LatheGeometry([V2(0.0205, -L / 2), V2(R - 0.002, -L / 2), V2(R, -L / 2 + 0.0015), V2(R, L / 2 - 0.0015), V2(R - 0.002, L / 2), V2(0.0205, L / 2)], 56).rotateZ(-Math.PI / 2).translate(0, ry, rz), paper, 'bathPaperRoll', s);
+    add(new THREE.CylinderGeometry(0.0205, 0.0205, L, 32, 1, true).rotateZ(Math.PI / 2).translate(0, ry, rz), new THREE.MeshStandardMaterial({ name: 'cardboardTube', color: 0x9c8266, roughness: 1, side: THREE.DoubleSide }), 'bathPaperTube', s).userData.static = true;
+    // the loose sheet: off the front of the roll, straight down past the hood, with a little curl
+    const NX = 12, NY = 26, len = 0.128, sg = new THREE.PlaneGeometry(L - 0.002, len, NX, NY), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), d = len / 2 - sp.getY(i), k = d / len; sp.setXYZ(i, x + 0.004 * k * k, ry - d + 0.004 + (k > 0.98 ? 0.0012 * Math.sin(x * 900) : 0), rz + R + 0.0008 - 0.010 * k * k + 0.0030 * k * Math.sin(x * 46 + k * 3)); } sg.computeVertexNormals();
+    const sheet = add(sg, paper, 'bathPaperSheet', s);
+    const lift = new Actuator({ duration: 0.6, ease: ease.inOut, apply: (t) => { hood.rotation.x = -t * 1.25; } });
+    registerInteractable([cover, roll, sheet], { id: 'bath.paper', label: 'Toilet paper (under its splash hood)', group: 'Bath', action: () => lift.toggle(), state: () => (lift.target > 0.5 ? 'Hood lifted' : 'Covered'), verb: () => (lift.target > 0.5 ? 'Lower hood' : 'Lift hood') }); }
 
   // ---------------------------------------------------------------- shower drain: chrome ring, perforated strainer (3074, 3094)
   const D = V(-1.038, M.pan, -0.392);

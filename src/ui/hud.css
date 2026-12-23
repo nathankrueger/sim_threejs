@@ -118,3 +118,7 @@ body.is-touch #hud .helpbox .desk { display: none; }
 .scroll-fades.fade-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px)); mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px)); }
 .scroll-fades.fade-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x, 24px)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x, 24px)), transparent); }
 .scroll-fades.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px), #000 calc(100% - var(--fade-x, 24px)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-x, 24px), #000 calc(100% - var(--fade-x, 24px)), transparent); }
+
+/* a newer build is on the server (new-build.js) */
+#hud .stamp .newbuild { pointer-events: auto; font: 600 11px/1.3 inherit; font-family: inherit; color: #06131d; background: #8fd0ff; border: 0; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+#hud .stamp .newbuild:hover { background: #b9e2ff; }

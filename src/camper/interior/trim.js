@@ -15,7 +15,7 @@ export function buildTrim(ctx) {
   // half-round felt soffits over both upper runs, domed ends (5576, 3085, 3103); the rear column has none
   const soffit = (x0, x1, yBot, face, dir) => {
     const m = new THREE.Mesh(bolster(x0, x1, { yBot, yTop: K.CEIL + 0.002, face, dir, bulge: 0.125 }), felt); m.name = 'soffitBolster'; m.castShadow = m.receiveShadow = true; root.add(m);
-    slab(root, [x0 + 0.004, yBot + 0.001, dir < 0 ? face + 0.022 : -K.zR + 0.003], [x1 - 0.004, K.CEIL - 0.003, dir < 0 ? K.zR - 0.003 : face - 0.022], felt, { tile: 0.5, cast: false });   // closes the box behind it
+    slab(root, [x0 + 0.004, yBot + 0.001, dir < 0 ? face + 0.022 : -K.zR + 0.003], [x1 - 0.004, K.CEIL + 0.005, dir < 0 ? K.zR - 0.003 : face - 0.022], felt, { tile: 0.5, cast: false });   // closes the box behind it
   };
   soffit(K.partX[1] + 0.004, K.bulkX - 0.006, K.upperTop, K.UF, -1);
   const DU = ctx.dinetteUppers;

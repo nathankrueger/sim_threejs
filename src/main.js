@@ -1,6 +1,7 @@
 // Entry point: build the world, then the rig (truck + camper shell + interior).
 // Parts are imported dynamically and isolated so one broken part never takes
 // down the others. ?only=truck,camperExterior limits which parts load.
+import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
 import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
@@ -52,8 +53,9 @@ const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() 
   .catch((e) => { console.info('[gi] not used:', e.message); window.__giReady = 'off'; });
 
 if (!params.has('nohud')) buildHUD(app);
+if (!params.has('nohud')) watchBuild(app, document.querySelector('#hud .stamp'));
 if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
-if (params.has('view')) app.setView(params.get('view'));
+if (params.has('view')) app.setView(params.get('view')); else if (!params.has('nohud')) restorePlace(app);
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');

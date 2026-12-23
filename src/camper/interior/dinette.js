@@ -2,7 +2,7 @@
 // all-wood bench boxes standing on the wing-height vinyl platform, black / grey channel-stitched
 // cushions, a round-cornered table on ONE cream folding leg, rear-bench aisle face = flush drawer +
 // round register, front-bench aisle face = one black converter faceplate (furnace grille left,
-// breakers behind a drop-down cover right) + round vent, two round speakers on the front bench's
+// breakers behind a side-hinged door right) + round vent, two round speakers on the front bench's
 // table side, front seat lifts to the water-heater bay, Greystokes panel around the EXIT window,
 // arched black valance, two identical thin lift-up uppers wall to wall, and the animated
 // conversion to the 40×75 bed (leg folds flat, table drops onto cleats, cushions crosswise, 3103).
@@ -23,6 +23,9 @@ export const DINETTE = {
 const BZ = -K.basement;                    // basement wall line (inner face)
 
 /** three-band channel cushion as a group; `turn` rotates the stitched face (about z) from +y */
+/** rounded rectangle as a Shape, lower left corner at x, y */
+const roundedPath = (x, y, w, h, r) => { const p = new THREE.Shape(); p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.quadraticCurveTo(x + w, y, x + w, y + r); p.lineTo(x + w, y + h - r); p.quadraticCurveTo(x + w, y + h, x + w - r, y + h); p.lineTo(x + r, y + h); p.quadraticCurveTo(x, y + h, x, y + h - r); p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y); return p; };
+
 export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, seed = 1 }) {
   const g = new THREE.Group(); g.userData.mergeKids = true;
   const { sheet, side } = channelCushion(w, h, len, { channels, flip, seed });
@@ -91,30 +94,62 @@ export function buildDinette(ctx) {
   grille.add(meshBox(0.136, 0.148, 0.004, lmat('blackMatte'), [0, 0, 0.0015], { cast: false }));
   for (let k = 0; k < 13; k++) { const v = meshBox(0.13, 0.004, 0.006, lmat('black'), [0, -0.066 + k * 0.011, 0.005], { cast: false }); v.rotation.x = -0.45; grille.add(v); }
   ctx.furnaceGrille = grille;
-  // breaker section
+  {
+  // breaker section (3105, 3106): a recess behind a door hinged on its rear edge, next to the grille. Inside: three twin breakers in a
+  // row at the top, the blade fuses in a column on the left, the maker's label below; the circuit chart is stuck inside the door
   const bp = new THREE.Group(); bp.name = 'breakerPanel'; bp.position.set(0.082, 0, PZ); cp.add(bp);
-  bp.add(meshBox(0.142, 0.156, 0.004, new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.6 }), [0, 0, 0.0015], { cast: false }));
-  const brk = [['main', '30 MAIN'], ['converter', '15 CONV'], ['kitchen', '15 KITCHEN/MICRO'], ['fridge', '15 FRIDGE'], ['wh', '15 WTR HTR'], ['ac', '20 A/C']];
+  const PBW = 0.146, PBH = 0.158, plateIn = new THREE.MeshStandardMaterial({ name: 'breakerBay', color: 0x0c0c0d, roughness: 0.6 });
+  bp.add(meshBox(PBW, PBH, 0.004, plateIn, [0, 0, 0.0015], { cast: false }));
+  { // dead-front plate with the fuse slot cut out of it
+    const sh = roundedPath(-PBW / 2 + 0.004, -PBH / 2 + 0.004, PBW - 0.008, PBH - 0.008, 0.006), slot = roundedPath(-0.0625, -0.066, 0.0175, 0.112, 0.001); sh.holes.push(slot);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0022, bevelEnabled: false }); g.translate(0, 0, 0.0052); bp.add(new THREE.Mesh(g, plateBlack)); }
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const sticker = (parent, w, h, t, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; m.userData.noPick = true; parent.add(m); return m; };
+  const brk = [['main', '30', 'MAIN'], ['converter', '15', 'CONVERTER'], ['kitchen', '15', 'KITCHEN/TV/MICROWAVE'], ['fridge', '15', 'FRIDGE BENCH'], ['wh', '15', 'WTR HEATER'], ['ac', '20', 'AIR CONDITIONER']];
   let coverAct;
-  brk.forEach(([k, nm], i) => {
-    const bx = -0.052 + (i % 2) * 0.024, by = 0.05 - Math.floor(i / 2) * 0.045;
-    const t = meshBox(0.02, 0.04, 0.006, new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.4 }), [bx, by, 0.0055], { cast: false }); bp.add(t);
-    const toggle = meshBox(0.008, 0.012, 0.004, new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.4 }), [bx, by + 0.005, 0.010], { cast: false }); toggle.userData.noMerge = true; bp.add(toggle);
-    registerInteractable([t, toggle], {
-      id: `power.breaker.${k}`, label: `Breaker ${nm}`, group: 'Power',
-      action: () => { ctx.breakers[k] = !ctx.breakers[k]; playSfx('latch', bp, { zone: 'camper' }); },
-      state: () => (ctx.breakers[k] ? 'ON' : 'OFF (tripped)'), verb: () => (ctx.breakers[k] ? 'Switch off' : 'Reset'),
-      enabled: () => (coverAct.value > 0.6 ? true : 'Open the breaker panel cover first'),
-    });
-    app.onUpdate(() => { toggle.position.y = by + (ctx.breakers[k] ? 0.008 : -0.008); });
-  });
-  for (let i = 0; i < 8; i++) bp.add(meshBox(0.006, 0.012, 0.006, new THREE.MeshStandardMaterial({ color: [0x3a8ee6, 0xe0c020, 0xd03030, 0x30a050][i % 4], roughness: 0.4 }), [0.005 + i * 0.008, -0.056, 0.0065], { cast: false }));
-  bp.add(meshBox(0.056, 0.075, 0.002, new THREE.MeshStandardMaterial({ color: 0xf0eee8, roughness: 0.6 }), [0.036, 0.03, 0.0045], { cast: false }));
-  const coverPivot = new THREE.Group(); coverPivot.position.set(0, -0.078, 0.014); bp.add(coverPivot);
-  const cover = meshBox(0.143, 0.157, 0.006, new THREE.MeshStandardMaterial({ color: 0x121213, roughness: 0.45 }), [0, 0.079, 0.003], { r: 0.003 }); coverPivot.add(cover);
-  coverPivot.add(meshBox(0.115, 0.125, 0.002, new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.6 }), [0, 0.079, -0.0005], { cast: false }));   // breaker table sticker inside the cover (3106)
-  coverAct = new Actuator({ duration: 0.6, ease: ease.inOutCubic, apply: (t) => { coverPivot.rotation.x = t * 1.75; }, onArrive: (tg) => playSfx(tg ? 'click' : 'thunk', bp, { zone: 'camper', volume: 0.4 }) });
-  registerInteractable(cover, { id: 'power.breakerCover', label: 'Breaker / converter panel cover', group: 'Power', action: () => coverAct.toggle(), state: () => (coverAct.target > 0.5 ? 'Open' : 'Closed'), verb: () => (coverAct.target > 0.5 ? 'Close' : 'Open') });
+  const X0 = -0.0245, twin = 0.0315, top = 0.0360;                                                                              // three twin breakers, 28 mm wide, under the top edge
+  for (let k = 0; k < 3; k++) {
+    const x = X0 + k * twin, body = meshBox(0.0285, 0.066, 0.0065, new THREE.MeshStandardMaterial({ name: 'breakerBody', color: 0x171718, roughness: 0.42 }), [x, top, 0.0100], { cast: false, r: 0.0008 }); bp.add(body);
+    sticker(bp, 0.0270, 0.0645, tex(216, 516, (c, W, H) => { c.fillStyle = '#19191a'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.fillStyle = '#c9c9c6';
+      for (const i of [0, 1]) { const cx = W * (0.27 + 0.46 * i); c.font = '26px Arial'; c.fillText('On/I', cx, 34); c.font = 'bold 34px Arial'; c.fillText(brk[k * 2 + i][1], cx, 74); c.font = '26px Arial'; c.fillText('Off/O', cx, 214); }
+      c.font = 'bold 26px Arial'; c.fillText('E\u00b7T\u00b7N', W * 0.34, 252); c.font = '15px Arial'; c.textAlign = 'left'; ['BD' + (brk[k * 2][1] + brk[k * 2 + 1][1]), 'Types BR, BD', '120/240 V~', 'HACR Type', '2-Pole Unit', 'E129'].forEach((t, i) => c.fillText(t, 26, 278 + i * 20)); c.font = '24px Arial'; c.fillText('CSA  UL', 26, 440); }), x, top, 0.01345);
+    for (const i of [0, 1]) {
+      const [key, amp, nm] = brk[k * 2 + i], tx = x + (i ? 0.0062 : -0.0062), ty = top + 0.0180;
+      const slot = meshBox(0.0098, 0.0150, 0.0008, plateIn, [tx, ty, 0.01385], { cast: false }), toggle = meshBox(0.0090, 0.0048, 0.0062, new THREE.MeshStandardMaterial({ name: 'breakerToggle', color: 0x34342f, roughness: 0.35 }), [tx, ty, 0.0168], { cast: false, r: 0.0009 }); toggle.userData.noMerge = true; bp.add(slot, toggle);
+      registerInteractable([slot, toggle], {
+        id: `power.breaker.${key}`, label: `Breaker ${amp} A ${nm}`, group: 'Power',
+        action: () => { ctx.breakers[key] = !ctx.breakers[key]; playSfx('latch', bp, { zone: 'camper' }); },
+        state: () => (ctx.breakers[key] ? 'ON' : 'OFF (tripped)'), verb: () => (ctx.breakers[key] ? 'Switch off' : 'Reset'),
+        enabled: () => (coverAct.value > 0.6 ? true : 'Open the breaker panel door first'),
+      });
+      app.onUpdate(() => { toggle.position.y = ty + (ctx.breakers[key] ? 0.0040 : -0.0040); });
+    }
+  }
+  // blade fuses in their holder: five 15 A blue, 7.5 A brown, 10 A red, 15 A blue; two empty places above, some below (3106)
+  const fuseM = { b: 0x3f74c4, n: 0x7a3a1c, r: 0xb3211d }, fy = (i) => 0.0280 - i * 0.0082;
+  'bbbbnrb'.split('').forEach((c, i) => { bp.add(meshBox(0.0150, 0.0052, 0.0050, new THREE.MeshPhysicalMaterial({ name: 'fuse_' + c, color: fuseM[c], roughness: 0.25, transparent: true, opacity: 0.92 }), [-0.0538, fy(i) - 0.006, 0.0070], { cast: false, r: 0.0012 })); });
+  { const brass = mat('stainlessDark'); for (const i of [-3.0, -2.2, -1.2, -0.4, 6.9, 7.8]) for (const s2 of [-1, 1]) bp.add(meshBox(0.0048, 0.0022, 0.0034, brass, [-0.0538 + s2 * 0.0042, fy(i) - 0.006, 0.0056], { cast: false })); }
+  { const led = meshBox(0.0135, 0.0105, 0.0024, new THREE.MeshPhysicalMaterial({ name: 'fusePcb', color: 0x14603a, roughness: 0.35 }), [-0.0520, 0.0620, 0.0086], { cast: false }); bp.add(led); }
+  sticker(bp, 0.0560, 0.0530, tex(672, 636, (c, W, H) => { c.fillStyle = '#efece2'; c.fillRect(0, 0, W, H); c.fillStyle = '#191919'; c.textAlign = 'center'; c.font = 'bold 24px Arial'; c.fillText('324L', 90, 40); c.beginPath(); c.arc(90, 88, 34, 0, 7); c.lineWidth = 5; c.stroke(); c.font = 'bold 34px Arial'; c.fillText('UL', 90, 100); c.font = '20px Arial'; c.fillText('LISTED', 90, 146);
+    c.font = '25px Arial'; ['Progressive Dynamics, Inc.', 'Power Converter', 'System', 'PD4045KA'].forEach((t, i) => c.fillText(t, 380, 40 + i * 28)); c.font = '19px Arial'; ['Panel Rating: 120V, 60 Hz, 30 A', 'Input: 105-130 VAC, 50-60 Hz, 725W', 'Output: 13.6 VDC, 45A', 'Class CTL Distribution Panelboard', 'Type 1 Enclosure (Indoor)'].forEach((t, i) => c.fillText(t, 370, 152 + i * 24));
+    const block = (t, y) => { c.font = 'bold 30px Arial'; c.fillText(t, W / 2, y); c.fillStyle = '#777'; for (let k = 0; k < 3; k++) c.fillRect(40 + k * 14, y + 12 + k * 16, W - 80 - k * 28, 6); c.fillStyle = '#191919'; }; block('WARNING', 292); block('CAUTION:', 380); block('AVERTISSEMENT', 468); block('ATTENTION:', 556); }), 0.0135, -0.0365, 0.00785);
+  bp.add(new THREE.Mesh(new THREE.SphereGeometry(0.0030, 16, 8).scale(1, 1, 0.5).translate(-0.0175, -0.0235, 0.0075), mat('brass')));
+  bp.add(meshBox(0.0085, 0.0115, 0.0070, plateBlack, [0.0655, -0.0065, 0.0085], { cast: false, r: 0.0010 }), meshBox(0.0040, 0.0040, 0.0074, mat('stainlessDark'), [0.0655, -0.0065, 0.0090], { cast: false }));         // catch
+  const coverPivot = new THREE.Group(); coverPivot.position.set(-PBW / 2 - 0.0005, 0, 0.0150); bp.add(coverPivot);
+  const cover = meshBox(PBW, PBH + 0.001, 0.0035, plateBlack, [PBW / 2, 0, 0.0022], { r: 0.0016 }); coverPivot.add(cover);
+  for (const [w, h, x, y] of [[PBW - 0.006, 0.0025, PBW / 2, PBH / 2 - 0.002], [PBW - 0.006, 0.0025, PBW / 2, -PBH / 2 + 0.002], [0.0025, PBH - 0.004, PBW - 0.002, 0], [0.0025, PBH - 0.004, 0.003, 0]]) coverPivot.add(meshBox(w, h, 0.0045, plateBlack, [x, y, -0.0010], { cast: false }));   // stiffening rim behind it
+  coverPivot.add(meshBox(0.005, 0.003, 0.005, plateBlack, [PBW - 0.012, -0.0065, -0.002], { cast: false }));
+  const chart = tex(740, 1100, (c, W, H) => { // the circuit chart exactly as filled in (3106)
+    c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#141414'; c.fillRect(0, 0, W, 74); c.fillStyle = '#f3f1ea'; c.textAlign = 'center'; c.font = 'bold 30px Arial'; c.fillText('120VAC Branch Circuits', 192, 48); c.font = 'bold 26px Arial'; c.fillText('12VDC Branch Circuits', 560, 48);
+    c.strokeStyle = '#141414'; c.lineWidth = 4; const L = [['30A', ['MAIN']], ['15A', ['CONVERTER']], ['15A', ['KITCHEN/TV/', 'MICROWAVE (opt)']], ['15A', ['FRIDGE BENCH']], ['15A', ['WTR HEATER.']], ['20A', ['AIR', 'CONDITIONER (opt.)']]], R = [[[''], 'A'], [[''], 'A'], [['RH Bunk &', 'Kitchen Lights'], '15A'], [['Ceiling Lighting', '& Fan'], '15A'], [['LH Bunk & Dinette', 'Lights, Wtr Htr.'], '15A'], [['Water Pump'], '15A'], [['Furnace'], '7.5A'], [['USB'], '10A'], [['Rear & Side', 'Awnings'], '15A']];
+    const rh = 79; c.fillStyle = '#141414'; for (let i = 0; i < 12; i++) { const y = 74 + i * rh, m = y + rh / 2 + 10; c.beginPath(); c.moveTo(0, y + rh); c.lineTo(W, y + rh); c.stroke(); c.textAlign = 'center';
+      if (L[i]) { c.font = 'bold 36px Arial'; c.fillText(L[i][0], 48, m); const t = L[i][1]; c.font = `bold ${t.length > 1 ? 23 : 31}px Arial`; t.forEach((q, k) => c.fillText(q, 232, t.length > 1 ? m - 16 + k * 27 : m)); }
+      c.font = '18px Arial'; c.fillText(String(i + 1), 390, y + 22); if (R[i]) { const t = R[i][0]; c.font = `bold ${t.length > 1 ? 23 : 28}px Arial`; t.forEach((q, k) => c.fillText(q, 520, t.length > 1 ? m - 16 + k * 27 : m)); c.font = 'bold 32px Arial'; c.fillText(R[i][1], 688, m); } }
+    for (const x of [98, 372, 640]) { c.beginPath(); c.moveTo(x, 74); c.lineTo(x, 74 + 12 * rh); c.stroke(); } c.textAlign = 'right'; c.font = '24px Arial'; c.fillText('RDEC300 1024', W - 16, H - 20); });
+  sticker(coverPivot, 0.092, 0.137, chart, PBW / 2 + 0.006, -0.001, 0.0003, Math.PI);
+  coverAct = new Actuator({ duration: 0.6, ease: ease.inOutCubic, apply: (t) => { coverPivot.rotation.y = -t * 1.95; }, onArrive: (tg) => playSfx(tg ? 'click' : 'thunk', bp, { zone: 'camper', volume: 0.4 }) });
+  registerInteractable(cover, { id: 'power.breakerCover', label: 'Breaker / fuse panel door', group: 'Power', action: () => coverAct.toggle(), state: () => (coverAct.target > 0.5 ? 'Open' : 'Closed'), verb: () => (coverAct.target > 0.5 ? 'Close' : 'Open') });
+  }
 
   // ---------------------------------------------------------------- cushions (3102–3105, 3085): channels run the length of the bench,
   // black / light grey / black along it; the seats fill the whole bench and the backs stand on them
@@ -223,17 +258,16 @@ export function buildDinette(ctx) {
   const up6 = makeRun(root, '+z', UFz);
   faceFrame(up6, fx0, fx1, UB - 0.010, UT, ux.map(([a, b]) => [a + 0.012, b - 0.012, UB + 0.014, UT - 0.014]));
   const uDepth = UFz - K.zL - 0.032;                                      // stops short of the window's trim frame
-  ux.forEach(([a, b], i) => {
-    hollowBox(up6, a + 0.012, b - 0.012, UB + 0.014, UT - 0.014, uDepth, { shelves: [] });
-    liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { len: 0.16, fromBottom: 0.032 } });
-  });
+  // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Struts at the outer ends
+  hollowBox(up6, ux[0][0] + 0.012, ux[1][1] - 0.012, UB + 0.014, UT - 0.014, uDepth, { mat: ply() });
+  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, strut: [i ? 1 : -1], pull: { fromBottom: 0.032 } }));
   slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   dishes(up6, ux[0][0] + 0.03, UB + 0.026, uDepth);   // 3109: bowls + plates in the dinette upper
   ctx.dinetteUppers = { x: [fx0, fx1], bottom: UB - 0.0245, top: UT, face: UFz, window: win.x };
 
   // ---------------------------------------------------------------- Greystokes wall panel around the EXIT window, platform to uppers (3104, 3110)
-  const px0 = K.bathX1 + 0.001, px1 = K.bulkX - 0.001, py0 = deckY, py1 = K.CEIL - 0.004;
+  const px0 = K.bathX1 + 0.001, px1 = K.bulkX - 0.001, py0 = deckY, py1 = K.CEIL + 0.005;
   const shp = new THREE.Shape([new THREE.Vector2(px0, py0), new THREE.Vector2(px1, py0), new THREE.Vector2(px1, py1), new THREE.Vector2(px0, py1)]);
   const wo = 0.045;                          // the window's trim flange (~65 mm) laps over the panel edge
   shp.holes.push(new THREE.Path([new THREE.Vector2(win.x[0] - wo, win.y[0] - wo), new THREE.Vector2(win.x[0] - wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[0] - wo)]));

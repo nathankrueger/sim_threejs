@@ -34,10 +34,10 @@ export function buildBath(ctx) {
     else slab(root, [x0, y0, z0], [x1, y1, z1], m, { tile: 0.9, grain: 'y' });
   };
   const zP = K.dinetteAisleZ;                                          // pantry face = bench aisle face
-  wall2(K.bathX1 - 0.012, K.bathX1, K.zL, zP - 0.003, wp, K.F + 0.006, K.CEIL - 0.003);      // dinette-facing wallpaper face, out to the pantry's front edge
+  wall2(K.bathX1 - 0.012, K.bathX1, K.zL, zP - 0.003, wp, K.F + 0.006, K.CEIL + 0.005);      // dinette-facing wallpaper face, out to the pantry's front edge
   // aisle wall: dark wood panels either side of the opening and over it (3072, 3093)
   const zw = [B.z1 + 0.002, K.bathZ], woodWall = (xa, xb, ya, yb) => slab(root, [xa, ya, zw[0]], [xb, yb, zw[1]], ply(), { grain: 'y' });
-  woodWall(B.x0, B.door[0], K.F, K.CEIL - 0.002); woodWall(B.door[1], B.pantry[0], K.F, K.CEIL - 0.002); woodWall(B.door[0], B.door[1], B.doorTop, K.CEIL - 0.002);
+  woodWall(B.x0, B.door[0], K.F, K.CEIL + 0.005); woodWall(B.door[1], B.pantry[0], K.F, K.CEIL + 0.005); woodWall(B.door[0], B.door[1], B.doorTop, K.CEIL + 0.005);
   for (const [xa, xb] of [[B.door[0] - 0.03, B.door[0] + 0.004], [B.door[1] - 0.004, B.door[1] + 0.03]]) slab(root, [xa, SILL, K.bathZ], [xb, B.doorTop, K.bathZ + 0.010], wood(), { grain: 'y' });
   // two-track wood sill just above the carpet: inner rail, groove the door rolls in, outer rail
   const sx1 = B.pantry[0] - 0.002, sx0 = B.x0 + 0.004;
@@ -72,7 +72,7 @@ export function buildBath(ctx) {
   const doorZ = K.bathZ + 0.03;
   const closedX = (B.door[0] + B.door[1]) / 2, openX = closedX - (B.door[1] - B.door[0]) + 0.04;   // slides REARWARD to open, parks over the bath wall clear of the entry frame
   const doorY = doorBot + dH / 2;
-  { const x0 = K.xR + 0.012, x1 = B.pantry[0] - 0.002, vg = hangValance(root, valance(x1 - x0, { depth: 0.098, hEnd: 0.235, hMid: 0.165, flat: 0.05 }), [(x0 + x1) / 2, K.CEIL - 0.004, K.bathZ + 0.0005], 0, 'bathDoorValance'); vg.userData.static = true; }
+  { const x0 = K.xR + 0.012, x1 = B.pantry[0] - 0.002, vg = hangValance(root, valance(x1 - x0, { depth: 0.098, hEnd: 0.235, hMid: 0.165, flat: 0.05 }), [(x0 + x1) / 2, K.CEIL + 0.005, K.bathZ + 0.0005], 0, 'bathDoorValance'); vg.userData.static = true; }
   const slide = new Actuator({
     duration: 0.9, ease: ease.inOutCubic,
     apply: (t) => slider.position.set(closedX + (openX - closedX) * t, doorY, doorZ),
@@ -88,8 +88,8 @@ export function buildBath(ctx) {
   // plain face to the floor; proud two-panel overlay door from 0.25 m up, the opening's sill just above that (3094, 3072)
   const po = [px0 + 0.041, px1 - 0.033, K.F + 0.27, pTop - 0.018];
   hollowBox(pr, po[0] - 0.010, po[1] + 0.010, po[2] - 0.010, po[3] + 0.010, pDepth, { mat: wp });
-  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL - 0.003, [po]).name = 'spicePantryFace';
-  slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, K.CEIL - 0.003, zP - 0.0195], ply(), { grain: 'y' }).name = 'spicePantrySide';
+  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL + 0.005, [po]).name = 'spicePantryFace';
+  slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, K.CEIL + 0.005, zP - 0.0195], ply(), { grain: 'y' }).name = 'spicePantrySide';
   // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
   let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.08 - (pTop + po[2] - 0.018) / 2;
   const spDoor = hingedDoor({ run: pr, x0: po[0] - 0.013, x1: po[1] + 0.013, y0: po[2] - 0.018, y1: pTop, hinge: 'left', rail: 0.048, mid: pMid, maxAngle: THREE.MathUtils.degToRad(100), id: 'bath.spicePantry', label: 'Spice cabinet door (by the bath)', group: 'Kitchen', pull: { len: 0.128, vertical: true, x: pw - 0.024, y: pMid }, enabled: () => (rack && (rack.act.target > 0.5 || rack.act.value > 0.02) ? 'Push the spice rack back in first' : true) });

@@ -79,11 +79,16 @@ export function buildFridge(ctx) {
     // inner liner + gasket
     const inner = meshBox(w - 0.05, dh - 0.05, 0.02, liner, [-w / 2, 0, -0.008], { cast: false }); pivot.add(inner);
     const gasket = meshBox(w - 0.02, dh - 0.02, 0.004, new THREE.MeshStandardMaterial({ color: 0x5a5c5e, roughness: 0.8 }), [-w / 2, 0, -0.002], { cast: false }); pivot.add(gasket);
-    // vertical grip on the free (left) edge
-    // (6518: a flat black plate, 5 cm wide, with a finger groove, toward the other door)
-    const gh = Math.min(0.34, dh * 0.62), gy = withBins ? dh / 2 - gh / 2 - 0.03 : -dh / 2 + gh / 2 + 0.03, gx = -w + 0.036;
-    const grip = new THREE.Mesh(mergeAt([[boxGeo(0.016, gh, 0.018, { r: 0.004 }), [-0.017, 0, 0]], [boxGeo(0.022, gh, 0.014, { r: 0.004 }), [0.014, 0, -0.002]], [boxGeo(0.05, 0.05, 0.016, { r: 0.004 }), [0, gh / 2 - 0.025, -0.001]], [boxGeo(0.05, 0.05, 0.016, { r: 0.004 }), [0, -gh / 2 + 0.025, -0.001]], [boxGeo(0.02, gh - 0.08, 0.004), [-0.004, 0, -0.006]]]), satin);
-    grip.position.set(gx, gy, 0.052); grip.castShadow = true; pivot.add(grip);
+    // handle: a flat angular black loop, 5.5 x 19 cm, with a finger slot. Its outer edge lies on the door's free edge, the inner one stands
+    // 3 cm off the glass; low on the freezer door, high on the fridge door, so the two sit close together (5576, 3076, 6518)
+    const gh = 0.190, gw = 0.056, gy = withBins ? dh / 2 - gh / 2 - 0.026 : -dh / 2 + gh / 2 + 0.026, tilt = 0.50;
+    const rr = (o, x0, y0, x1, y1, rl, rq) => { o.moveTo(x0 + rl, y0); o.lineTo(x1 - rq, y0); o.quadraticCurveTo(x1, y0, x1, y0 + rq); o.lineTo(x1, y1 - rq); o.quadraticCurveTo(x1, y1, x1 - rq, y1); o.lineTo(x0 + rl, y1); o.quadraticCurveTo(x0, y1, x0, y1 - rl); o.lineTo(x0, y0 + rl); o.quadraticCurveTo(x0, y0, x0 + rl, y0); return o; };
+    const loop = rr(new THREE.Shape(), 0, -gh / 2, gw, gh / 2, 0.0015, 0.0065); loop.holes.push(rr(new THREE.Path(), 0.0135, -gh / 2 + 0.027, 0.0315, gh / 2 - 0.027, 0.0012, 0.0012));
+    const lg = new THREE.ExtrudeGeometry(loop, { depth: 0.0062, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 3, curveSegments: 8 }); lg.rotateY(-tilt);
+    const foot = new THREE.Shape(); foot.moveTo(0, 0); foot.lineTo(gw * Math.cos(tilt) - 0.004, 0); foot.lineTo(gw * Math.cos(tilt) - 0.004, gw * Math.sin(tilt) - 0.001); foot.closePath();        // closed ends under the loop
+    const fg = new THREE.ExtrudeGeometry(foot, { depth: 0.020, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 2 }).rotateX(Math.PI / 2);
+    const grip = new THREE.Mesh(mergeAt([[lg, [0, 0, 0.0012]], ...[gh / 2 - 0.0035, -gh / 2 + 0.0235].map((y) => [fg, [0.0015, y, 0.0005]])]), new THREE.MeshPhysicalMaterial({ name: 'fridgeHandle', color: 0x0d0d0e, roughness: 0.34, specularIntensity: 0.8 })); grip.name = 'fridgeHandle';
+    grip.position.set(-w + 0.0025, gy, 0.0402); grip.castShadow = true; pivot.add(grip);
     // hinge pin on the outer corner
     { const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.034, 14), mat('satinNickel')); pin.position.set(0.004, withBins ? dh / 2 - 0.012 : dh / 2 - 0.017, 0.044); pivot.add(pin); }
     if (withBins) {

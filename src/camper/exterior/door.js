@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { roundedRectShape, frameGeometry } from '../../core/geom.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { roundedRectShape, frameGeometry, rbox } from '../../core/geom.js';
+import { PleatShade } from './pleat-shade.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -112,17 +114,18 @@ export function buildDoor(app, group) {
   // and red lock lever on the inside (3125–3127)
   const latch = outerLatch(); latch.g.position.set(-w / 2 + 0.0575, 0.938, 0.0084); door.add(latch.g);
   const inLatch = innerLatch(); inLatch.g.position.set(-w / 2 + 0.103, 0.978, -dt - 0.0002); inLatch.g.rotation.y = Math.PI; door.add(inLatch.g);
-  // louvered blinds over both door windows (inside face)
-  const blindMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1e, roughness: 0.6 });
-  for (const wd of [winUp, winLo]) {
-    const bf = new THREE.Mesh(frameGeometry(WF.w, WF.h, 0.062, 0.014, { r: 0.055, rIn: 0.03 }), blindMat);
-    bf.position.set(0, wd.cy, -dt - 0.006); door.add(bf);
-    const lh = WF.h - 0.124, nS = Math.round(lh / 0.024);
-    for (let i = 0; i < nS; i++) {
-      const sl = new THREE.Mesh(new THREE.BoxGeometry(WF.w - 0.118, 0.022, 0.003), blindMat);
-      sl.position.set(0, wd.cy - lh / 2 + 0.012 + i * (lh - 0.024) / (nS - 1), -dt - 0.01); sl.rotation.x = 0.5; door.add(sl);
-    }
-  }
+  // pleated cloth shades in black frames over both windows (3092, 3093, 3108); each slides up and down on its own (user)
+  const blindMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1e, roughness: 0.6 }), cordMat = new THREE.MeshStandardMaterial({ name: 'shadeCord', color: 0x8c8a84, roughness: 0.8 }), shadeParts = [];
+  [[winUp, 'upper', 'Up'], [winLo, 'lower', 'Lo']].forEach(([wd, nm, key]) => {
+    const bf = new THREE.Mesh(frameGeometry(WF.w, WF.h, 0.062, 0.014, { r: 0.055, rIn: 0.03 }), blindMat); bf.position.set(0, wd.cy, -dt - 0.006); door.add(bf);
+    const lw = WF.w - 0.112, lh = WF.h - 0.118, top = wd.cy + lh / 2, zs = -dt + 0.0015, sh = new PleatShade({ w: lw, h: lh - 0.012 });
+    sh.mesh.name = 'doorShade' + key; sh.mesh.position.set(0, top, zs); sh.mesh.rotation.y = Math.PI; door.add(sh.mesh);
+    const rail = new THREE.Mesh(mergeGeometries([rbox(lw, 0.013, 0.012, blindMat, { r: 0.003 }).geometry, rbox(0.052, 0.007, 0.011, blindMat, { r: 0.0025 }).geometry.translate(0, 0.001, -0.009)].map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; })), blindMat); rail.name = 'doorShadeRail' + key; rail.position.set(0, top, zs - 0.004); rail.castShadow = true; door.add(rail);
+    for (const x of [-lw * 0.31, lw * 0.31]) { const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0006, lh, 6), cordMat), tab = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 10, 8), cordMat); cord.position.set(x, wd.cy, zs - 0.0005); tab.position.set(x, top - 0.006, zs - 0.0125); door.add(cord, tab); }
+    const act = new Actuator({ duration: 1.1, ease: ease.inOut, value: 0, apply: (t) => { rail.position.y = top + sh.set(t) - 0.006; }, onStart: () => playSfx('whoosh', sh.mesh, { zone: 'camper', volume: 0.2 }), onArrive: () => playSfx('click', sh.mesh, { zone: 'camper', volume: 0.25 }) });
+    markDynamic(sh.mesh, rail); shadeParts.push(sh.mesh, rail);
+    registerInteractable([sh.mesh, rail], { id: 'door.shade' + key, label: `Door shade (${nm} window)`, group: 'Entry', action: () => act.toggle(), state: () => (act.target > 0.5 ? 'Up (window open to view)' : 'Down'), verb: () => (act.target > 0.5 ? 'Pull down' : 'Push up') });
+  });
   let locked = false;
   const lockAct = new Actuator({ duration: 0.25, ease: ease.inOut, apply: (t) => { inLatch.lock.rotation.z = -0.62 + t * 1.45; for (const p of latch.plugs) p.rotation.z = -t * Math.PI / 2; } });
   // both paddles swing out for a moment when the door is opened
@@ -184,6 +187,7 @@ export function buildDoor(app, group) {
     panel((divX + sw / 2 - bar) / 2, bandY, sw / 2 - bar - divX, bandH),
     panel(0, (0.28 + railL) / 2, sw - 2 * bar, railL - 0.28 - bar / 2),
   ];
+  for (const m of meshes) m.userData.noPick = true;        // you see through the screen, so the cursor goes through it too: shades, latch, outside
   const divider = addBar(divX, bandY, 0.016, bandH + 0.006, railD - 0.004);
   scrBars.push(divider);
   const slideTrackW = divX - (-sw / 2 + bar) + 0.012;

@@ -17,6 +17,7 @@ import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
 import { buildScenery } from './scenery.js';
 import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
+import { HeadSpace } from './headspace.js';
 import { stepWalker, WALK } from './walker.js';
 
 const _rigInv = new THREE.Matrix4(), _rigP = new THREE.Vector3();
@@ -254,12 +255,13 @@ export class App {
       keys[e.code] = true;
       if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
       if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleCrouch();
-      if (e.code === 'KeyV') this.toggleWalk();
+      if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleMouse();
       if (e.code === 'KeyF') this.toggleTruckSeat();
       if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.renderer.domElement; this._onLock?.(this.locked); });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });   // a screenshot or another window swallows the key-up: don't walk on by yourself
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.renderer.domElement; if (this.locked) this._wantLock = 0; this._onLock?.(this.locked); });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.walk.yaw -= e.movementX * 0.0022;
@@ -295,7 +297,24 @@ export class App {
     if (v.mode === 'orbit') { this.camera.position.set(...v.pos); this.orbit.target.set(...v.target); this.orbit.update(); }
   }
 
-  requestLock() { if (this.isTouch) return; this.renderer.domElement.requestPointerLock?.(); }   // touch: drag-to-look instead
+  /** Capture the mouse for looking around. Browsers refuse for about a second after Esc, so keep asking for a moment. (Touch: drag-to-look instead.) */
+  requestLock() {
+    if (this.isTouch) return;
+    const el = this.renderer.domElement, until = (this._wantLock = performance.now() + 2200);
+    const ask = () => {
+      if (this._wantLock !== until || this.locked || this.mode === 'orbit') return;
+      if (performance.now() > until) { this._wantLock = 0; return; }
+      try { el.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: asked again below */ }
+      setTimeout(ask, 180);
+    };
+    ask();
+  }
+
+  /** V: let go of the mouse, or take it again. You stay exactly where you are, looking the same way. */
+  toggleMouse() {
+    if (this.mode === 'orbit') { this.toggleWalk(); return; }                // from the orbit view: back to walking
+    if (this.locked || this._wantLock) { this._wantLock = 0; document.exitPointerLock?.(); } else this.requestLock();
+  }
 
   // ---------------- getting in/out of the truck ----------------
   _truckDoors() {
@@ -342,15 +361,19 @@ export class App {
   /** C while walking: crouch down (look under the table, into low cabinets); C again stands up. */
   toggleCrouch() { if (this.mode === 'walk') this.walk.crouch = !this.walk.crouch; }
 
-  /** Toggle free walking: drops you on the ground (or camper floor) where the camera is. */
+  /** The Walk / Orbit button. Orbit remembers where you stood; walking again puts you back there, looking the same way. */
   toggleWalk() {
     const eye = this.walk.eye;
     const rig = new THREE.Vector3(0.6, 0, 0);
     if (this.mode === 'walk') {
-      const p = this.camera.position;
+      const p = this.camera.position, w = this.walk;
+      this._stood = { pos: p.toArray(), feet: w.feet, eyeNow: w.eyeNow, crouch: w.crouch, yaw: w.yaw, pitch: w.pitch };
       this.setMode('orbit', { pos: [p.x, Math.max(p.y, 1.8), p.z], target: [rig.x, 1.6, rig.z] });
       this.orbit.target.set(rig.x, 1.6, rig.z); this.orbit.update();
       return;
+    }
+    if (this._stood) {
+      const { pos, yaw, pitch, ...rest } = this._stood; this.setMode('walk', { pos }); Object.assign(this.walk, rest, { yaw, pitch, lag: 0, vy: 0 }); this.requestLock(); return;
     }
     const p = this.camera.position.clone();
     const I = CAMPER.interior;
@@ -420,6 +443,15 @@ export class App {
     return Math.min(y, 2.5 + (3.262 - x) / 0.8435 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
   }
 
+  /** Walker rule 6: the head-room map of the camper (headspace.js), built the first time you walk in it. World ↔ rig like the rest of the walker. */
+  _headSpace(p, inv, inside) {
+    if (!inside) return null;
+    const I = CAMPER.interior, hs = (this._heads ||= new HeadSpace(this.root, { min: new THREE.Vector3(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02) }, this.pointInCut));
+    if (!hs.ready) { hs.build(); console.info(`[headspace] ${hs.ms.toFixed(0)} ms, ${hs.movers.length} moving parts`); }
+    const q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); hs.aim(c.x, c.y, c.z);
+    return { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
+  }
+
   _colliderBox(c) {
     if (c.object) { c.world.copy(c.box).applyMatrix4(c.object.matrixWorld); return c.world; }
     return c.box;
@@ -457,7 +489,7 @@ export class App {
       const b = this._colliderBox(c); boxes.push({ min: b.min, max: b.max, walkable: c.walkable, solid: c.solid, climb: c.climb });
     }
     const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag }, move.x, move.z, {
-      boxes,
+      boxes, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY),
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
       topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x) : Infinity; },
       // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat

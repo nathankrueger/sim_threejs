@@ -31,26 +31,31 @@ export function buildToilet(ctx, { x, z, floorY }) {
     egg(0.70, 0.134, { dz: -0.012 }), egg(0.735, 0.142, { dz: -0.010 }), egg(0.790, 0.170, { dz: -0.007 }), egg(0.835, 0.196, { dz: -0.004 }), egg(0.840, 0.2005, { dz: -0.004 }),    // lower tier
     egg(0.868, 0.2035, { dz: -0.003 }), egg(0.880, 0.208, { dz: -0.003 }), egg(0.925, 0.250), egg(0.957, 0.298), egg(0.960, 0.3025),                                         // main bowl
     egg(0.976, 0.3050), egg(0.984, 0.310), egg(0.990, 0.340), egg(0.982, 0.3475), egg(0.962, 0.3500),                                                                       // rim
-    oval(0.126, 0.158, 0.3500, 0.040), oval(0.119, 0.151, 0.3470, 0.040), oval(0.116, 0.148, 0.338, 0.040), oval(0.112, 0.143, 0.300, 0.036), oval(0.098, 0.124, 0.250, 0.026), oval(0.072, 0.090, 0.205, 0.008), oval(0.048, 0.058, 0.180, -0.008), oval(0.037, 0.043, 0.172, -0.014), oval(0.035, 0.041, 0.150, -0.014),
+    oval(0.126, 0.158, 0.3500, 0.040), oval(0.119, 0.151, 0.3470, 0.040), oval(0.116, 0.148, 0.338, 0.040), oval(0.112, 0.143, 0.300, 0.036), oval(0.098, 0.124, 0.250, 0.026), oval(0.072, 0.090, 0.205, 0.008), oval(0.050, 0.054, 0.1815, -0.010), oval(0.0435, 0.0440, 0.1762, -0.012), oval(0.0425, 0.0425, 0.1735, -0.012), oval(0.0425, 0.0425, 0.1640, -0.012),
   ]), porcelain);
   ped.castShadow = ped.receiveShadow = true;
   g.add(ped);
-  // a little water over the valve
-  const WY = 0.182;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.052, 32), new THREE.MeshPhysicalMaterial({ color: 0xc8dde6, roughness: 0.02, transparent: true, opacity: 0.7, depthWrite: false }));
-  water.rotation.x = -Math.PI / 2; water.scale.set(1, 1.2, 1); water.position.set(0, WY, -0.010); water.userData.noPick = true;
-  g.add(water);
-  // ball valve (dark disc at the bottom of the bowl) — rotates open when flushing
-  const ballPivot = new THREE.Group(); ballPivot.position.set(0, 0.158, -0.014); g.add(ballPivot);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.4 }));
-  ball.rotation.x = Math.PI; ballPivot.add(ball);
-  // swirl (spiral texture spinning during rinse)
-  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
-  const sg = sc.getContext('2d'); sg.translate(64, 64);
-  for (let i = 0; i < 6; i++) { sg.rotate(Math.PI / 3); sg.strokeStyle = 'rgba(255,255,255,0.8)'; sg.lineWidth = 5; sg.beginPath(); for (let a = 0; a < 3; a += 0.1) sg.lineTo(Math.cos(a) * a * 18, Math.sin(a) * a * 18); sg.stroke(); }
-  const swirlTex = new THREE.CanvasTexture(sc);
-  const swirl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 32), new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  swirl.rotation.x = -Math.PI / 2; swirl.position.set(0, 0.215, 0.010); swirl.userData.noPick = true; g.add(swirl);
+  // ball valve (3074): closed, a white dished disc fills the round outlet with a thin black seal round it; the pedal swings it
+  // out of the way and the whole outlet is one round black hole
+  const OY = 0.1700, OZ = -0.012, OR = 0.0425, PY = 0.112;
+  const well = new THREE.Mesh(new THREE.LatheGeometry([[OR, 0.1642], [OR + 0.0015, 0.160], [0.062, 0.146], [0.0665, 0.118], [0.058, 0.084], [0.034, 0.066], [0, 0.062]].map(([r, y]) => new THREE.Vector2(r, y)), 56), new THREE.MeshBasicMaterial({ color: 0x020202, side: THREE.DoubleSide }));
+  well.name = 'toiletOutlet'; well.position.z = OZ; g.add(well);
+  const seal = new THREE.Mesh(new THREE.TorusGeometry(OR - 0.0008, 0.0016, 10, 72).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'toiletSeal', color: 0x0b0b0c, roughness: 0.55 })); seal.position.set(0, OY + 0.0006, OZ); g.add(seal);
+  const ballPivot = new THREE.Group(); ballPivot.position.set(0, PY, OZ); ballPivot.userData.dynamic = true; g.add(ballPivot);
+  const by = OY - PY, ball = new THREE.Mesh(new THREE.LatheGeometry([[0, by - 0.0045], [0.018, by - 0.0040], [0.032, by - 0.0020], [0.0385, by - 0.0002], [0.0400, by - 0.0012], [0.0406, by - 0.0040], [0.0400, by - 0.012], [0, by - 0.013]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 56), porcelain); ball.name = 'toiletBall'; ball.receiveShadow = true; ballPivot.add(ball);
+  // the bit of water that stands on the ball
+  const water = new THREE.Mesh(new THREE.CircleGeometry(0.0375, 48).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xc8dde6, roughness: 0.02, transparent: true, opacity: 0.35, depthWrite: false })); water.position.set(0, OY - 0.0008, OZ); water.userData.noPick = true; water.userData.noMerge = true; g.add(water);
+  // rinse: a sheet of water circling down the bowl from under the rim
+  const film = (() => {
+    const rows = [[0.1145, 0.1460, 0.334, 0.040], [0.1125, 0.1435, 0.312, 0.038], [0.1100, 0.1400, 0.292, 0.035], [0.1030, 0.1305, 0.266, 0.030], [0.0945, 0.1195, 0.244, 0.024], [0.0820, 0.1030, 0.220, 0.014], [0.0690, 0.0860, 0.2035, 0.006], [0.0560, 0.0660, 0.1885, -0.004], [0.0470, 0.0500, 0.1800, -0.010], [0.0425, 0.0425, 0.1745, -0.012]], M = 72, pos = [], uv = [], idx = [];
+    rows.forEach(([rx, rz, y, dz], r) => { for (let i = 0; i <= M; i++) { const a = i / M * Math.PI * 2, k = 0.985; pos.push(rx * k * Math.sin(a), y + 0.0012, rz * k * Math.cos(a) + dz); uv.push(i / M * 3, r / (rows.length - 1)); if (r && i) { const c = r * (M + 1) + i, d = c - M - 1; idx.push(d - 1, c - 1, d, d, c - 1, c); } } });
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx); fg.computeVertexNormals();
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x2 = c.getContext('2d'); x2.fillStyle = '#000'; x2.fillRect(0, 0, 256, 256);
+    let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) { const x0 = R() * 256, y0 = R() * 256, len = 60 + R() * 130, w = 1 + R() * 6; x2.strokeStyle = `rgba(255,255,255,${0.10 + R() * 0.30})`; x2.lineWidth = w; x2.lineCap = 'round'; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { x2.beginPath(); x2.moveTo(x0 + ox, y0 + oy); x2.quadraticCurveTo(x0 + ox + len * 0.6, y0 + oy + len * 0.10, x0 + ox + len, y0 + oy + len * 0.34); x2.stroke(); } }
+    const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    const m = new THREE.Mesh(fg, new THREE.MeshPhysicalMaterial({ name: 'toiletRinse', color: 0xe6f1f5, alphaMap: tx, transparent: true, opacity: 0, roughness: 0.08, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.noPick = true; m.userData.noMerge = true; g.add(m); return m;
+  })();
 
   // seat + lid (hinged at the back)
   const HZ = -0.176, sh = (r) => r.map(([a, b, c]) => [a, b, c - HZ]);
@@ -96,13 +101,11 @@ export function buildToilet(ctx, { x, z, floorY }) {
     const f = flushing;
     const press = f < 0.25 ? f / 0.25 : f < 1.6 ? 1 : Math.max(0, 1 - (f - 1.6) / 0.3);
     pedalPivot.rotation.x = press * 0.28;
-    ballPivot.rotation.x = press * 1.3;                     // valve opens
-    const drain = seg(f, 0.3, 1.2), refill = seg(f, 1.8, 3.0);
-    water.position.y = WY - drain * 0.016 + refill * 0.016;
-    water.material.opacity = 0.7 * (1 - drain * 0.8 + refill * 0.8);
-    swirl.material.opacity = rinse ? Math.sin(seg(f, 0.15, 1.9) * Math.PI) * 0.6 : 0;
-    swirl.rotation.z = -t * 9;
-    if (f > 3.1) { flushing = 0; pedalPivot.rotation.x = 0; ballPivot.rotation.x = 0; water.position.y = WY; water.material.opacity = 0.7; swirl.material.opacity = 0; }
+    const open = seg(press, 0, 1), turn = open * open * (3 - 2 * open);
+    ballPivot.position.y = PY - 0.013 * Math.min(1, turn * 5); ballPivot.rotation.x = -turn * 2.0; ball.visible = turn < 0.93;      // drops off its seal, swings back out of the outlet
+    water.visible = turn < 0.02; water.material.opacity = 0.35 * seg(f, 2.0, 3.0);
+    const flow = rinse ? Math.sin(seg(f, 0.12, 2.5) * Math.PI) ** 0.6 : 0; film.visible = flow > 0.01; film.material.opacity = flow * 0.75; film.material.alphaMap.offset.set(-t * 1.9, t * 0.55);
+    if (f > 3.1) { flushing = 0; pedalPivot.rotation.x = 0; ballPivot.rotation.x = 0; ballPivot.position.y = PY; ball.visible = water.visible = true; water.material.opacity = 0.35; film.visible = false; }
   });
   return { group: g };
 }

@@ -200,7 +200,7 @@ export const OPENINGS = {
   },
   // Exterior compartments: wall + door rectangle (x along body, y absolute)
   compartments: {
-    propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.06, CAMPER.wingBottomY + 0.68] },
+    propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.025, CAMPER.wingBottomY + 0.645] },
     fridgeAccess:{ wall: 'right', x: [-1.10, -0.67],  y: [CAMPER.wingBottomY + 0.18, CAMPER.wingBottomY + 0.62] },
     battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
     generator:   { wall: 'right', x: [xr(3.4), xr(36)],  y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.035] },   // fills the lower body (2824, 9458)

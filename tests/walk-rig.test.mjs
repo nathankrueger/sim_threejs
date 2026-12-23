@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openRig } from './rig.mjs';
 
-test('walking into the real camper', { timeout: 100000 }, async (t) => {
+test('walking into the real camper', { timeout: 170000 }, async (t) => {
   const rig = await openRig();
   t.after(() => rig.close());
   const run = (fn, arg) => rig.page.evaluate(fn, arg);
@@ -80,6 +80,25 @@ test('walking into the real camper', { timeout: 100000 }, async (t) => {
       for (let i = 0; i < 9000; i++) { if (i % 25 === 0) { T.w.yaw = T.rnd() * 6.283; T.w.joy = { x: 0, y: -1, run: T.rnd() < 0.3 }; } T.app._updateWalk([1 / 60, 0.05][i & 1]); const p = T.app.camera.position; if ((T.w.feet < T.C.floorY - 0.001 || p.x < T.I.xRear || Math.abs(p.z) > T.I.zRight || p.x > T.C.noseTipX) && bad.length < 3) bad.push([p.x, T.w.feet, p.z].map((v) => +v.toFixed(2))); }
       T.w.joy = null; return bad; });
     assert.deepEqual(r, []);
+  });
+  await t.test('your head is never inside anything drawn: aisle, bench, under the bed header, on the pillows, standing or crouched', async () => {
+    const r = await run(async () => {
+      const { app, w, C, I, L } = T, THREE = await import('/node_modules/.vite/deps/three.js'), ray = new THREE.Raycaster(), bad = [], mTop = C.bedPlatformY + L.ZONES.mattress.thickness, dirs = [];
+      for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) dirs.push(new THREE.Vector3(x, y, z).normalize());
+      const parts = []; app.root.updateMatrixWorld(true); app.parts.camperInterior.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && !m.userData.noPick) parts.push(m); });
+      const sides = new Map(); for (const m of parts) for (const mt of [m.material].flat()) if (mt && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }
+      const starts = [[-1.2, C.floorY, 0.12], [0.55, C.wingFloorY + 0.006, 0.15], [1.7, mTop, 0.0], [2.3, mTop, 0.3], [2.4, mTop, -0.35]]; let checks = 0, least = 9, t0 = performance.now();
+      for (let k = 0; k < 60 && bad.length < 6 && performance.now() - t0 < 40000; k++) {
+        const s0 = starts[k % starts.length]; app.setMode('walk', { pos: [s0[0], s0[1] + (s0[1] > 2 ? 0.45 : w.eye), s0[2]], target: [3, 2.6, 0] }); w.feet = s0[1]; if (s0[1] > 2) w.eyeNow = 0.45; w.crouch = k % 3 === 0;
+        const a = T.rnd() * 6.283; for (let i = 0; i < 130; i++) {
+          if (i % 30 === 0) { w.yaw = i ? T.rnd() * 6.283 : a; w.joy = { x: 0, y: -1, run: k % 4 === 0 }; } app._updateWalk([1 / 60, 1 / 30, 0.05][k % 3]);
+          if (i < 12 || i % 13) continue; const p = app.camera.position; if (p.x < I.xRear + 0.1) break; checks++;
+          for (const d of dirs) { ray.set(p, d); ray.far = 0.3; ray.near = 0; const h = ray.intersectObjects(parts, false).find((q) => q.object.visible); if (h) { least = Math.min(least, h.distance); if (h.distance < 0.05) { bad.push({ at: p.toArray().map((v) => +v.toFixed(2)), feet: +w.feet.toFixed(2), crouch: w.crouch, near: +h.distance.toFixed(3), what: h.object.name || h.object.parent?.name }); break; } } }
+        }
+      }
+      for (const [m, v] of sides) m.side = v; w.joy = null; w.crouch = false; return { bad, checks, least: +least.toFixed(3), ms: app._heads?.ms, movers: app._heads?.movers.length };
+    });
+    assert.deepEqual(r.bad, []); assert.ok(r.checks > 150, `only ${r.checks} positions checked`); console.log(`   head: ${r.checks} positions, nearest surface ${r.least} m, map ${Math.round(r.ms)} ms, ${r.movers} moving parts`);
   });
   await t.test('down the aisle and up onto the bed, then back out the door to the ground', async () => {
     const r = await run(() => { T.set('door.entry', /^open/i); T.set('door.screen', /^open/i); const z = 0.15, bed = T.walk({ from: [-1.9, T.C.floorY, z], to: [5, z], secs: 6 }), out = T.walk({ from: [-1.2, T.C.floorY, 0.1], to: [-9, 0.07], secs: 4 }); return { bed, out, bedY: T.C.bedPlatformY }; });

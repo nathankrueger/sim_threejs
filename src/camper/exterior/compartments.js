@@ -66,12 +66,12 @@ function propane(app, group) {
   const s = OC.propane;
   let trayRef = null;
   // The sealed locker sits inside the kitchen base: its box stops 4 mm short
-  // of the forward base drawer (x 0.92) and under the countertop (top 2.172).
+  // of the forward base drawer (x 0.92) and under the forward drawer's box (top 2.101).
   // Two Ø0.311 cylinders in line need ≥ 0.32 m clear width and must pass the
   // flange hole, so the box keeps x 0.924–1.244 (photo 5965: snug fit, ~6 cm
   // headroom above the collars).
   const ac = (s.x[0] + s.x[1]) / 2, yc = (s.y[0] + s.y[1]) / 2;
-  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: -(s.y[1] - s.y[0]) / 2 + 0.008, y1: 2.172 - yc };
+  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: -(s.y[1] - s.y[0]) / 2 + 0.008, y1: 2.101 - yc };
   const H = buildHatch(app, group, s, { id: 'propane', label: 'Propane closet', hinge: 'right', depth: 0.635, r: 0.045, latches: 1, latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.05, -0.02]], box,
     beforeToggle: (act) => { if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1400); return false; } return true; },
     louvered: [-1, 1].map((k) => ({ w: 0.105, h: 0.075, n: 3, x: k * 0.062, y: (s.y[1] - s.y[0]) / 2 - 0.085 })) });
@@ -104,7 +104,7 @@ function propane(app, group) {
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0x111111 }));
   knob.rotation.x = Math.PI / 2; knob.position.z = 0.047; reg.add(knob);
   // nests between the two collars (photo 5965), below the countertop
-  const yR = yT + 0.43;
+  const yR = yT + 0.425;
   reg.position.set(0, yR, -0.3155);
   reg.rotation.y = Math.PI / 2; // dial + indicator face forward (+x), toward the opened door
   tray.add(reg);
