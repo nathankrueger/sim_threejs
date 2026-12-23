@@ -13,6 +13,7 @@ import { patch } from './loft.js';
 import { fillet } from './sculpt.js';
 import { buildGlovebox } from './bins.js';
 import { buildDashTop } from './dash-top.js';
+import { buildDashEnds } from './dash-end.js';
 import { DM, ss, lerp, label, labelMat, labelMesh, skin, sweepRows, knob, vent, std } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 export { label, labelMesh } from './dash-kit.js';
@@ -202,18 +203,15 @@ export function buildDash(root, screens, out) {
   const LP = new THREE.CatmullRomCurve3([[3.60, 1.331], [3.402, 1.330], [3.392, 1.321], [3.388, 1.300], [3.384, 1.240], [3.388, 1.180], [3.402, 1.125], [3.435, 1.078], [3.50, 1.045], [3.70, 1.025]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(720);
   const xL = (y) => { let i = 82; while (i < 718 && LP[i].y > y) i++; const p = LP[i - 1], q = LP[i], t = (p.y - y) / (p.y - q.y || 1); return p.x + (q.x - p.x) * Math.min(1, Math.max(0, t)); };
   const low = (z0, z1, name, yMax = 2) => {
-    const P = LP.filter((p, i) => p.y <= yMax && (i % 24 === 0 || i === 720)); if (yMax < 2) P.unshift(new THREE.Vector3(xL(yMax), yMax, 0));
+    const P = LP.filter((p, i) => p.y <= yMax && (i % (i > 60 && i < 250 ? 6 : 24) === 0 || i === 720)); if (yMax < 2) P.unshift(new THREE.Vector3(xL(yMax), yMax, 0));
     const Z = [0, 0.004, 0.010, 0.020, 0.10, 0.30].filter((d) => d < (z1 - z0) / 2), zs = [...Z.map((d) => z0 + d), ...Z.reverse().map((d) => z1 - d)];
-    return add(new THREE.Mesh(patch((u, v) => { const z = zs[Math.round(u * (zs.length - 1))], i = Math.min(P.length - 1, Math.round(v * (P.length - 1))), e = 0.012 * (1 - ss(z0, z0 + 0.02, z) * ss(z1, z1 - 0.02, z)); return [P[i].x + e, P[i].y, z]; }, zs.length - 1, P.length - 1), tanDS()), g, 0, 0, 0, name);
+    return add(new THREE.Mesh(patch((u, v) => { const z = zs[Math.round(u * (zs.length - 1))], i = Math.min(P.length - 1, Math.round(v * (P.length - 1))), e = 0.012 * (1 - ss(z0, z0 + 0.02, z) * ss(z1, z1 - 0.02, z)); const d = ss(0.795, 0.835, Math.abs(z)), x = P[i].x + e; return [Math.min(x, P[i].y > 1.2 ? lerp(3.61, 3.470, d) : lerp(3.72, 3.572, d)), Math.min(1.3304, Math.max(P[i].y, lerp(1.0, 1.0378, d))), z]; }     // at the doors it ends behind the separate end piece (dash-end.js)
+    , zs.length - 1, P.length - 1), tanDS()), g, 0, 0, 0, name);
   };
   function tanDS() { const m = std('dashTanDS', {}); if (!m.userData.set) { m.copy(tan); m.name = 'dashTanDS'; m.side = THREE.DoubleSide; m.userData = { set: true }; } return m; }
   low(-HW, -0.250, 'lowerDashL');
   const Y_SEAM = 1.088; low(0.256, HW, 'lowerDashRUnder', Y_SEAM - 0.0006);
-  // end panels: close the dash off at both doors; tan up to the pad with the side demister grille in it (7874, 5490)
-  const endPanel = (pts, m, name) => { for (const sd of [-1, 1]) { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), eg = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 8 }); add(new THREE.Mesh(eg, m), g, 0, 0, sd > 0 ? HW - 0.008 : -HW, name).castShadow = true; } };
-  endPanel([[3.930, 1.506], [3.62, 1.507], [3.500, 1.513], [3.468, 1.508], [3.468, 1.476], [3.930, 1.470]], DM.pad(), 'dashEndUpper');
-  endPanel([[3.930, 1.468], [3.470, 1.474], [3.450, 1.312], [3.404, 1.303], [3.396, 1.290], [3.392, 1.240], [3.396, 1.180], [3.410, 1.127], [3.442, 1.082], [3.505, 1.050], [3.705, 1.030], [3.930, 1.030]], tan, 'dashEndLower');
-  for (const s of [-1, 1]) { const v = add(labelMesh(label('endvent' + s, 240, 300, (c, W, H) => { c.save(); if (s < 0) { c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.moveTo(56, 12); c.lineTo(W - 8, 30); c.lineTo(W - 34, H - 10); c.lineTo(10, H - 26); c.closePath(); c.fillStyle = '#8f795f'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#6d5b46'; c.stroke(); c.clip(); c.fillStyle = '#0b0a09'; for (let i = 0; i < 8; i++) { c.beginPath(); const x = 30 + i * 25; c.moveTo(x + 30, 34); c.lineTo(x + 42, 36); c.lineTo(x + 8, H - 36); c.lineTo(x - 4, H - 38); c.fill(); } c.restore(); }), 0.072, 0.090), g, 3.560, 1.345, s * (HW + 0.0026), 'endVent'); v.rotation.y = s > 0 ? 0 : Math.PI; }
+  buildDashEnds(g, { xL, HW, tan });                             // the ends at the doors (dash-end.js)
   // glovebox: the passenger's knee panel is cut open for it (bins.js)
   out.glovebox = buildGlovebox(g, { xL, z0: 0.256, z1: HW, yTop: 1.327, ySeam: Y_SEAM, tan });
 

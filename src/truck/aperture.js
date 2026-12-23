@@ -108,7 +108,7 @@ export function buildApertures(root, cab, mats) {
     };
     post(FX - 0.092, FX + 0.055, y0 + 0.02, 1.300, 0.872, 0.936, paintDS, 'hingePost'); post(BP - 0.066, BP + 0.014, y0 + 0.02, beltAt(BP) + 0.06, 0.872, 0.936, paintDS, 'bPost'); post(X0 - 0.01, CX + 0.016, y0 + 0.02, beltAt(CX) + 0.01, 0.872, 0.936, paintDS, 'latchPost');
     post(BP - 0.060, BP + 0.010, floorY - 0.01, beltAt(BP) + 0.06, 0.846, 0.884, blackDS, 'bPostTrim'); post(X0 - 0.02, CX + 0.022, floorY - 0.01, beltAt(CX) + 0.045, 0.846, 0.884, blackDS, 'cPostTrim');
-    box(FX - 0.094, FX + 0.180, floorY - 0.02, 1.045, 0.836 + K, 0.856 + K, black, 'kickPanel', 0.008);
+    box(FX - 0.094, FX + 0.180, floorY - 0.02, 1.045, 0.836 + K, 0.856 + K, black, 'kickPanel', 0.008); box(FX - 0.172, FX - 0.088, floorY - 0.02, 1.031, 0.822 + K, 0.840 + K, black, 'kickPanel', 0.008);      // it reaches back under the dash end's tan piece (5490)
     // seal around each opening (up to the window line; the frame seal carries on behind the pillar trims)
     const seal = (xa, xb, ya, yb, zt) => { const p = fillet([[xa, ya], [xa, floorY + 0.016], [xb, floorY + 0.016], [xb, yb]], [0, 0.06, 0.06, 0], 8, false); const o = new THREE.Mesh(bead(dense(p, 0.15).map(([x, y]) => [x, y, -lean(zt, y)]), 0.0078, { seg: 7, per: 1.2 }), PM.pocket()); o.name = 'openingSeal'; g.add(o); };
     seal(BP + 0.020, FX - 0.098, beltAt(BP) + 0.01, 1.26, 0.8445); pillarTrims(g, cab, mats); seal(CX + 0.024, BP - 0.074, beltAt(CX) - 0.005, beltAt(BP) + 0.01, 0.8445);

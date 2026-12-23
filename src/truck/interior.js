@@ -57,7 +57,7 @@ const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name =
 function fitToBody(group) {
   const v = new THREE.Vector3(), Z0 = 0.62, inv = new THREE.Matrix4(); group.updateMatrixWorld(true);
   group.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes.position) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
+    if (!o.isMesh || !o.geometry?.attributes.position || o.userData.placed) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
     o.geometry = o.userData.fine ? o.geometry.clone() : subdivide(o.geometry, 0.045); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
     inv.copy(o.matrixWorld).invert();
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = Math.abs(v.z), k = Math.min(1, (skinY(v.y) - 0.070 - Z0) / (0.875 - Z0)); if (a > Z0 && k < 1) { v.z = Math.sign(v.z) * (Z0 + (a - Z0) * k); v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z); } }
@@ -114,7 +114,7 @@ export function buildInterior(app, root, { cab }) {
     }
   }
   // firewall / toe board
-  const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 1.72), carpet); toe.position.set(3.18, floorY + 0.22, 0); toe.rotation.z = 0.6; gs.add(toe);
+  const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 1.60), carpet); toe.position.set(3.18, floorY + 0.22, 0); toe.rotation.z = 0.6; gs.add(toe);
 
   // -------------------------------------------------------------- dash (dash.js)
   const screens = buildScreens(app);
