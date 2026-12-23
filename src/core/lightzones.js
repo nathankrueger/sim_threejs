@@ -20,7 +20,8 @@
 // Zoning uses the camera-independent world position (from viewMatrix), so it
 // is correct in every render pass: mirrors, probe faces and the main view.
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
-import { lampUniforms, LAMP_GLSL, LAMP_SLOTS, installLampShadows } from './lampshadows.js';
+import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
+import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
@@ -28,7 +29,7 @@ import { lzExplode } from './explode.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 import { lzOutGain, selfGain, signalGain } from './outgain.js';
 
-const PROBE_SIZE = 256, SPOT_SLOTS = 24;
+const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
 
 const shared = {
@@ -50,9 +51,8 @@ const shared = {
   ...lampUniforms,
   lzNicheMin: { value: new THREE.Vector3(9, 9, 9) }, lzNicheMax: { value: new THREE.Vector3(9, 9, 9) },
   lzWellMin: { value: new THREE.Vector3(9, 9, 9) }, lzWellMax: { value: new THREE.Vector3(9, 9, 9) },
-  lzLampSize: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector4()) },
+  ...dataUniforms,
   lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
-  lzSpotSize: { value: Array.from({ length: SPOT_SLOTS }, () => new THREE.Vector4()) },
   lzCellMin: { value: new THREE.Vector3(9, 9, 9) }, lzCellMax: { value: new THREE.Vector3(9, 9, 9) }, lzCellOut: { value: new THREE.Vector4(0, 0, 0, -1) }, lzCellDoor: { value: new THREE.Vector4() },
   lzOutGain,
   lzExplode,
@@ -80,9 +80,7 @@ uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
 uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x0, x1, y0, y1): two in the passenger side, two in the driver side
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
-uniform vec4 lzLampSize[ ${LAMP_SLOTS} ];   // xyz: half the size of the lens (rig axes), w: how bright the lens looks, negative for a dome lamp
-uniform vec4 lzSpotSize[ ${SPOT_SLOTS} ];
-uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
+${DATA_GLSL}uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
 int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
@@ -106,7 +104,7 @@ int lzInWall( vec3 w, vec3 n ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = mat3( lzWorldToRig ) * n;
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
-  if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && abs( p.z ) < lzBoxMax[ 0 ].z ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
+  if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && p.z > ${(OPENINGS.entryDoor.frameZ[0] - 0.03).toFixed(3)} && p.z < ${(OPENINGS.entryDoor.frameZ[1] + 0.03).toFixed(3)} && p.y < ${(OPENINGS.entryDoor.frameTopY + 0.03).toFixed(3)} ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
   if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
     vec4 o = lzWin[ i ]; if ( ( i < 2 ) == ( p.z > 0.0 ) && p.x > o.x && p.x < o.y && p.y > o.z && p.y < o.w ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals
   }
@@ -115,8 +113,8 @@ int lzInWall( vec3 w, vec3 n ) {
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 // A dome light is a 27 cm lens facing down, not a glowing point: hardly any light goes up at the ceiling it hangs on, and
 // right beside it the light spreads instead of rising without limit (3079, 3093). tracer.c lampE() uses the same numbers.
-float lzLampLobe( int i, vec3 w, vec3 l ) {
-  if ( i >= ${LAMP_SLOTS} || lzLampSize[ i ].w >= 0.0 ) return 1.0;
+float lzLampLobe( float look, vec3 w, vec3 l ) {
+  if ( look >= 0.0 ) return 1.0;
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
   return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
 }
@@ -133,6 +131,13 @@ float lzCellPass( vec3 w, vec3 l ) {
   return smoothstep( - 0.004, 0.012, min( e.x, min( e.y, e.z ) ) );
 }
 ${GI_GLSL}
+// Beside the open skylight there is ten times the light of the rest of the room, and the wood and wallpaper there burned out to white. A phone holds
+// such places back on their own (local tone mapping): up to a normal white wall nothing changes, beyond it the light is rolled off. lzReflCap is 1.4 / exposure.
+vec3 lzHeld( vec3 e ) {
+  if ( lzFragZone != 1 ) return e;
+  float x = dot( e, vec3( 0.2126, 0.7152, 0.0722 ) ) * ${(1.4 / Math.PI).toFixed(5)} / lzReflCap, o = x - 1.1;
+  return o > 0.0 ? e * ( ( 1.1 + o / ( 1.0 + o / 0.6 ) ) / x ) : e;
+}
 //LAMPS
 #ifdef USE_ENVMAP
 uniform samplerCube lzEnvA;
@@ -189,13 +194,17 @@ function patchChunks(lampShadows) {
   const loop = (T, t, N) => `
 #if ( ${N} > 0 ) && defined( RE_Direct )
 	${T} ${t};
-	for ( int i = 0; i < ${N}; i ++ ) {
-		${t} = ${t}s[ i ];
-		if ( ${t}.color.r + ${t}.color.g + ${t}.color.b <= 0.0 ) continue;
+	for ( int k = 0; k < int( ${T === 'PointLight' ? 'lzLampN.x' : 'lzLampN.y'} ); k ++ ) {
+		int i = ${T === 'PointLight' ? 'k' : 'k + int( lzLampN.x )'};
+		vec4 lzT = lzRow( i, 3 ); if ( int( lzT.x ) != lzFragZone ) continue;
+		vec4 lzP = lzRow( i, 0 ), lzQ = lzRow( i, 1 );
+		${t}.position = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz; ${t}.color = lzQ.rgb; ${t}.distance = lzP.w; ${t}.decay = lzQ.w;
+		${T === 'SpotLight' ? 'vec4 lzK = lzRow( i, 5 ); spotLight.direction = normalize( ( viewMatrix * vec4( lzRow( i, 4 ).xyz, 0.0 ) ).xyz ); spotLight.coneCos = lzK.x; spotLight.penumbraCos = lzK.y;' : ''}
 		get${T}Info( ${t}, geometryPosition, directLight );
-		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
-		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( i, lzFragWorld, lzViewToWorld( pointLight.position ) );\n\t\tif ( i == int( lzCellOut.w ) ) directLight.color *= lzCellPass( lzFragWorld, lzViewToWorld( pointLight.position ) );' : ''}
-		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( i, lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
+		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
+		vec4 lzL = lzRow( i, 2 );
+		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzFragWorld, lzP.xyz );\n\t\tif ( lzT.z > 0.5 ) directLight.color *= lzCellPass( lzFragWorld, lzP.xyz );' : ''}
+		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
 		#ifdef STANDARD
 		vec3 lzS = reflectedLight.directSpecular;
 		#ifdef USE_CLEARCOAT
@@ -205,7 +214,6 @@ function patchChunks(lampShadows) {
 		${re}
 		#ifdef STANDARD
 		{ // a lamp has the size of its lens: shiny things mirror that shape, never brighter than the lens itself, instead of a glaring dot
-			vec4 lzL = i < ${T === 'PointLight' ? LAMP_SLOTS : SPOT_SLOTS} ? ${T === 'PointLight' ? 'lzLampSize' : 'lzSpotSize'}[ i ] : vec4( 0.0 );
 			vec3 lzTop = ${t}.color / max( max( ${t}.color.r, ${t}.color.g ), max( ${t}.color.b, 1e-6 ) ) * abs( lzL.w );
 			vec3 lzTo = ${t}.position - geometryPosition;
 			reflectedLight.directSpecular = lzS + lzLensSpecular( lzTo, lzL.xyz, geometryNormal, geometryViewDir, material.roughness, material.specularColorBlended, material.specularF90, directLight.color, lzTop );
@@ -247,7 +255,7 @@ function patchChunks(lampShadows) {
   const irr = 'vec3 worldNormal = transformNormalByInverseViewMatrix( normal, viewMatrix );';
   const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
   if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
-  ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return giIrradiance( lzFragWorld, worldNormal, lzFragZone );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
+  ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return lzHeld( giIrradiance( lzFragWorld, worldNormal, lzFragZone ) );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
   ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
 					vec3 lzG = giIrradiance( lzFragWorld, reflectVec, 1 ) * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
@@ -309,7 +317,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz30|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz33|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -356,6 +364,7 @@ export function installLightZones(app, { probes = true } = {}) {
     if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
   });
   sweep();
+  let late = false; app.scene.addEventListener('childadded', () => { late = true; });      // the photo ground arrives later: unpatched, it glared white through the door for its first 90 frames
   // size and look of every lamp's lens, in the order in which the renderer collects the lights; a light without a lens (the glow of the burners) has no mirror image
   const lensBox = new THREE.Box3(), partBox = new THREE.Box3(), toRig = new THREE.Matrix4();
   const lensSize = (o) => {
@@ -364,12 +373,15 @@ export function installLightZones(app, { probes = true } = {}) {
     for (const l of u.lenses || []) { if (!l.geometry) continue; l.geometry.boundingBox || l.geometry.computeBoundingBox(); lensBox.union(partBox.copy(l.geometry.boundingBox).applyMatrix4(toRig.multiplyMatrices(inv, l.matrixWorld))); }
     return (u.lensHalf = lensBox.isEmpty() ? new THREE.Vector3() : lensBox.getSize(new THREE.Vector3()).multiplyScalar(0.5));
   };
-  let cell = null;
+  // the lamps, looked up again now and then (some are built late); which of them are on is written for every picture
+  let cell = null; const points = [], spots = [], zv = new THREE.Vector3(), nicheIn = (w) => { zv.copy(w); app.root.worldToLocal(zv); const a = shared.lzNicheMin.value, b = shared.lzNicheMax.value; return zv.x > a.x && zv.y > a.y && zv.z > a.z && zv.x < b.x && zv.y < b.y && zv.z < b.z; };
+  const lampZone = (w) => (shared.lzExplode.value > 0.5 || nicheIn(w) ? 0 : app.zoneOf(w));
   const softLamps = () => {
-    const P = shared.lzLampSize.value, S = shared.lzSpotSize.value; let n = 0, k = 0;
-    const put = (v, o) => { const h = lensSize(o), glow = o.userData.lenses?.length ? o.userData.lensGlow : 0; v.set(h.x, h.y, h.z, o.userData.soft ? -Math.max(glow, 0.01) : glow); };
-    app.scene.traverseVisible((o) => { if (o.isPointLight) { if (n < LAMP_SLOTS) put(P[n], o); const c = o.userData.cell; if (c) { cell = c; shared.lzCellMin.value.fromArray(c.min); shared.lzCellMax.value.fromArray(c.max); shared.lzCellOut.value.set(...c.out, n); } n++; } else if (o.isSpotLight) { if (k < SPOT_SLOTS) put(S[k], o); k++; } });
+    points.length = spots.length = 0;
+    app.scene.traverse((o) => { if (o.isPointLight) points.push(o); else if (o.isSpotLight) spots.push(o); else return; lensSize(o);
+      const c = o.userData.cell; if (c) { cell = c; shared.lzCellMin.value.fromArray(c.min); shared.lzCellMax.value.fromArray(c.max); shared.lzCellOut.value.set(...c.out, 0); } });
   };
+  const before = app.scene.onBeforeRender; app.scene.onBeforeRender = function (...a) { before.apply(this, a); writeLamps(points, spots, lampZone); };
   softLamps();
   let frame = 0;
   app.onUpdate(() => {
@@ -378,7 +390,7 @@ export function installLightZones(app, { probes = true } = {}) {
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
     app.root.updateMatrix();
     shared.lzWorldToRig.value.copy(app.root.matrix).invert();
-    if (++frame % 90 === 0) { sweep(); softLamps(); } // materials created later (clones, dynamic parts)
+    if (++frame % 90 === 0 || late) { late = false; sweep(); softLamps(); } // materials created later (clones, dynamic parts)
   });
   if (!app.lite && app.parts?.camperInterior) try { app.lampShadows = installLampShadows(app); } catch (e) { console.error('[lampshadows] failed', e); }
   if (probes) app.probes = installProbes(app);

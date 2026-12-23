@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 350** · screenshots sent: **203** · videos sent: **4** · as of message 495, 2026-12-23 14:25
+**Fixes suggested by human: 362** · screenshots sent: **210** · videos sent: **4** · as of message 516, 2026-12-23 15:10
 
-That is 350 corrections in 495 messages over 4 days (19, 20, 22 and 23 December 2026). 304 of the 495 messages, or 61%, contain at least one.
+That is 362 corrections in 516 messages over 4 days (19, 20, 22 and 23 December 2026). 316 of the 516 messages, or 61%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 295 |
-| fixed?: probably, but nothing on record proves it | 51 |
+| fixed: the code, the notes or a commit shows it | 303 |
+| fixed?: probably, but nothing on record proves it | 55 |
 | in progress: being worked on, or not yet committed | 3 |
 | open: not started | 1 |
-| **Total** | **350** |
+| **Total** | **362** |
 
 ## By day
 
@@ -27,33 +27,33 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 14:25) | 271 | 136 | 212 |
-| **Total** | **495** | **203** | **350** |
+| Wed 23 Dec (until 15:10) | 292 | 143 | 224 |
+| **Total** | **516** | **210** | **362** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 43 | – |
+| Cabinets and drawers | 45 | – |
+| Camper shell, roof and trim | 40 | – |
 | Truck body | 39 | – |
-| Camper shell, roof and trim | 38 | – |
-| Lights and lighting | 32 | – |
-| Camera, walking, performance | 22 | 2 |
+| Lights and lighting | 34 | – |
+| Camera, walking, performance | 23 | 2 |
 | Entry and screen door | 22 | – |
-| Kitchen | 20 | – |
+| Kitchen | 21 | – |
 | Buttons and controls (UI) | 19 | – |
 | Windows and skylight | 18 | – |
 | Bath | 14 | – |
-| Bed and cabover | 13 | – |
+| Bed and cabover | 14 | – |
+| Dots, dashes and shimmer | 14 | 1 |
 | Dinette | 13 | 1 |
-| Dots, dashes and shimmer | 13 | 1 |
 | Propane and outside hatches | 11 | – |
 | Truck cab | 10 | – |
-| Build and hosting | 8 | – |
-| Engine and sound | 6 | – |
+| Build and hosting | 9 | – |
+| Engine and sound | 7 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **350** | **4** |
+| **Total** | **362** | **4** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 350 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 362 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -441,7 +441,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 329 | 12-23 13:50 | 454 | weird jagged thing | Camper shell, roof and trim | fixed |
 | 330 | 12-23 13:51 | 455 | these lights are dark red, not highlighter pink | Lights and lighting | fixed |
 | 331 | 12-23 13:52 | 458 | you got rid of the . .. ... i still like that | Buttons and controls (UI) | fixed |
-| 332 | 12-23 13:52 | 461 | phone hung at 26s for about 5-10s | Camera, walking, performance | in progress |
+| 332 | 12-23 13:52 | 461 | phone hung at 26s for about 5-10s | Camera, walking, performance | fixed? |
 | 333 | 12-23 13:53 | 462 | get in button shows when i enter the bed area on phone | Buttons and controls (UI) | fixed? |
 | 334 | 12-23 13:55 | 464 | the top controls on the phone need a little work | Buttons and controls (UI) | fixed |
 | 335 | 12-23 13:55 | 465 | i also don't see the zoom indicator on the phone | Buttons and controls (UI) | fixed? |
@@ -460,9 +460,21 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 348 | 12-23 14:16 | 487 | evil dots | Dots, dashes and shimmer | fixed |
 | 349 | 12-23 14:21 | 490 | looks mildly unnartural | Dinette | fixed |
 | 350 | 12-23 14:22 | 492 | what in tarnation are these lil ears | Entry and screen door | fixed |
+| 351 | 12-23 14:28 | 496 | for the pump it runs like brrr brrr ------------ brr brr ---------- brr brrr | Engine and sound | fixed |
+| 352 | 12-23 14:31 | 497 | this is stil wrong | Camper shell, roof and trim | fixed |
+| 353 | 12-23 14:32 | 498 | fridge face is gltiched and glowing neon in some frames | Kitchen | fixed |
+| 354 | 12-23 14:32 | 499 | lighting seems regressed in this build | Lights and lighting | fixed |
+| 355 | 12-23 14:33 | 500 | i was seeing strange lighting inside the cab in a few instances | Lights and lighting | fixed? |
+| 356 | 12-23 14:34 | 501 | jaggies | Dots, dashes and shimmer | fixed? |
+| 357 | 12-23 14:34 | 502 | i need speedup with same quality | Camera, walking, performance | in progress |
+| 358 | 12-23 14:43 | 508 | the little pull tag here is not on the joint its next to the joint to pin the tv from moving during transit | Bed and cabover | fixed |
+| 359 | 12-23 14:45 | 509 | these pistons are the same color as the handles, bronzed | Cabinets and drawers | fixed |
+| 360 | 12-23 14:47 | 513 | this should not be bright, its like the clock, it's lcd grey | Cabinets and drawers | fixed |
+| 361 | 12-23 14:57 | 514 | shoot haven;t seen this one myself. this is on friends android | Build and hosting | fixed? |
+| 362 | 12-23 15:01 | 515 | there should be a small gap here | Camper shell, roof and trim | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=495` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=516` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **495** (2026-12-23 14:25).
+Last message covered: **516** (2026-12-23 15:10).

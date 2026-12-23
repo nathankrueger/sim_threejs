@@ -54,7 +54,7 @@ export function activate(id, extraIndex = -1) {
 
 let flashFn = () => {};
 export function setFlashHandler(fn) { flashFn = fn; }
-export function flash(msg) { flashFn(msg); }
+export function flash(msg, seconds) { flashFn(msg, seconds); }
 
 const movedFromRest = (o) => { const r = o.userData.rest; if (!r) return false; const n = [...o.position, ...o.quaternion, ...o.scale]; return n.some((v, i) => Math.abs(v - r[i]) > 1e-3); };
 /**

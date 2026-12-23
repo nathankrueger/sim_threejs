@@ -121,7 +121,7 @@ export const CAMPER = {
   // Square: its front edge drops straight down, flush with the taillights (9458, 2824, 5683). The 21.5" in
   // drawing 5421 is the depth INTO the picture (wing overhang), not a slope.
   rearLower: {
-    frontX: TRUCK.bed.rearX - 0.040,
+    frontX: TRUCK.bed.rearX - 0.075,        // 4 cm behind the taillights (5683, 2824, 9458: 1.5 to 6 cm, leaning; user)
   },
   // Patio bumper + steps (rear)
   bumper: {

@@ -716,6 +716,12 @@ export class App {
     r.setRenderTarget(null);
     await done;
     console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
+    // a shader the graphics chip refuses leaves everything drawn with it out of the picture, without a word: say so, with the chip's own reason
+    const gl = r.getContext(), bad = r.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS));
+    if (bad.length) {
+      const p = bad[0], why = [gl.getProgramInfoLog(p.program), gl.getShaderInfoLog(p.vertexShader), gl.getShaderInfoLog(p.fragmentShader)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+      this.refused = `${bad.length} of ${r.info.programs.length} shaders refused (values ${gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)}, varyings ${gl.getParameter(gl.MAX_VARYING_VECTORS)}, pictures ${gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)}): ${why}`; console.error('[compile] ' + this.refused);
+    }
   }
 
   start() {

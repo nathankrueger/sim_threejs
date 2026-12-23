@@ -158,8 +158,10 @@ export function noiseLoop({ type = 'pink', filters = [{ type: 'lowpass', frequen
 export function bufferLoop(fill, seconds, { level = 0, gain = 0.5, ...srcOpts } = {}) {
   const c = audioCtx(), src = new Source(srcOpts), n = Math.round(c.sampleRate * seconds), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = fill(i / c.sampleRate, i);
-  const s = c.createBufferSource(); s.buffer = b; s.loop = true; const lvl = c.createGain(); lvl.gain.value = level * gain; s.connect(lvl).connect(src.input); s.start();
-  return { source: src, node: s, level: lvl, setLevel(v, tc = 0.03) { lvl.gain.setTargetAtTime(v * gain, c.currentTime, tc); }, setRate(r, tc = 0.1) { s.playbackRate.setTargetAtTime(r, c.currentTime, tc); } };
+  const start = () => { const q = c.createBufferSource(); q.buffer = b; q.loop = true; return q; }; let s = start(); const lvl = c.createGain(); lvl.gain.value = level * gain; s.connect(lvl).connect(src.input); s.start();
+  return { source: src, get node() { return s; },
+    /** from the top again */ restart() { const q = start(); q.playbackRate.value = s.playbackRate.value; q.connect(lvl); q.start(); s.stop(); s.disconnect(); s = q; },
+    level: lvl, setLevel(v, tc = 0.03) { lvl.gain.setTargetAtTime(v * gain, c.currentTime, tc); }, setRate(r, tc = 0.1) { s.playbackRate.setTargetAtTime(r, c.currentTime, tc); } };
 }
 
 /** Looping oscillator (hums, motor whine). */

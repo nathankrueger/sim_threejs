@@ -14,6 +14,7 @@ export default defineConfig(({ command }) => ({
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
   // (with several servers running, for tests and screenshots, that made page loads fail with 504)
   optimizeDeps: { include: ['three', 'three/addons/controls/OrbitControls.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/loaders/HDRLoader.js', 'three/addons/math/OBB.js', 'three/addons/modifiers/TessellateModifier.js', 'three/addons/objects/Reflector.js', 'three/addons/postprocessing/EffectComposer.js', 'three/addons/postprocessing/GTAOPass.js', 'three/addons/postprocessing/OutlinePass.js', 'three/addons/postprocessing/OutputPass.js', 'three/addons/postprocessing/Pass.js', 'three/addons/postprocessing/RenderPass.js', 'three/addons/postprocessing/ShaderPass.js', 'three/addons/postprocessing/UnrealBloomPass.js', 'three/addons/utils/BufferGeometryUtils.js'] },
+  build: { rollupOptions: { input: { main: 'index.html', about: 'about/index.html' } } },      // the simulator and the about page (/about/)
   server: { https },
   preview: { https },
 }));

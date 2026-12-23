@@ -77,7 +77,7 @@ function lineIntersect(p, d, q, e) {
   const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / den;
   return new THREE.Vector2(p.x + d.x * t, p.y + d.y * t);
 }
-function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {} } = {}) {
+function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, column = null } = {}) {
   const P = corners.map(([x, y]) => new THREE.Vector2(x, y)), n = P.length;
   const dir = P.map((p, i) => P[(i + 1) % n].clone().sub(p).normalize());
   const nrm = dir.map((d) => new THREE.Vector2(d.y, -d.x));
@@ -87,7 +87,7 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {} }
     for (const t of dense[i] || []) f.push(t);
     return f.sort((a, b) => a - b);
   });
-  return (inset) => {
+  return (inset, phi = 0) => {
     const pts = [], out = [], edge = []; // edge = fractional edge index (for blending radii)
     const I = P.map((p, i) => { const q = (i - 1 + n) % n; return lineIntersect(P[q].clone().addScaledVector(nrm[q], -inset[q]), dir[q], p.clone().addScaledVector(nrm[i], -inset[i]), dir[i]); });
     const F = P.map((_, i) => {
@@ -98,9 +98,21 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {} }
       const cen = A.clone().addScaledVector(nrm[q], convex ? -rho : rho);
       return { A, B, cen, rho, convex, ang, q };
     });
+    if (column) { F[0].A = new THREE.Vector2(I[0].x, P[0].y + column.r); F[0].B = new THREE.Vector2(P[0].x + column.R, I[0].y); }
     for (let i = 0; i < n; i++) {
       const f = F[i], a0 = Math.atan2(f.A.y - f.cen.y, f.A.x - f.cen.x), da = f.convex ? f.ang : -f.ang;
       const segs = Math.max(2, Math.ceil(arcSeg * f.ang / (Math.PI / 2)));
+      if (column && i === 0) {
+        // The rear bottom corner of the lower body: a big vertical rounding (R) standing on a small rounded bottom edge (r) that runs round it. Going down
+        // the rear, under the edge and forward along the bottom, the rows sweep that rolled edge; `zi` = how far in from the side. Blending the two
+        // radii instead left a crescent-shaped lip in the corner (user, 2026-12-23).
+        const { R, r } = column, H = Math.PI / 2, t = 1 - phi / H;
+        for (let s = 0; s < 28; s++) {
+          const a = s / 28, L = a <= 0.5 ? [0, 2 * a * H] : [(2 * a - 1) * H, H], turn = H + t * (L[0] - H), roll = t * L[1], q = R - r * (1 - Math.cos(roll));
+          const p = new THREE.Vector2(P[0].x + R - q * Math.cos(turn), P[0].y + r * (1 - Math.sin(roll))); p.zi = R - q * Math.sin(turn);
+          pts.push(p); out.push(new THREE.Vector2(-Math.cos(L[1]), -Math.sin(L[1]))); edge.push([f.q, i, a]);
+        }
+      } else
       for (let s = 0; s < segs; s++) {
         const a = a0 + da * (s / segs), c = Math.cos(a), sn = Math.sin(a);
         pts.push(new THREE.Vector2(f.cen.x + c * f.rho, f.cen.y + sn * f.rho));
@@ -135,8 +147,8 @@ export function clipCell(poly, x0, x1, y0, y1) {
 
 /** Contoured body geometry (indexed, welded by the caller) + its outer outline. */
 export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, cell = 0.06, dense } = {}) {
-  const outline = outlineBuilder(corners, cornerRadii, { dense });
-  const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))));
+  const outline = outlineBuilder(corners, cornerRadii, { dense, column: { R: edgeRadii.at(-1), r: edgeRadii[0] } });
+  const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
   const base = rings[0], N = base.pts.length;
   const zFix = [-1.05, -1, -0.9, -0.8, -0.72, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, -0.5, -0.488, -0.47, -0.452, -0.44, -0.35, -0.25, -0.125,
@@ -148,7 +160,7 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, 
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i];
     const side = (s, k) => {
       const phi = (k / nPhi) * Math.PI / 2, p = rings[k].pts[i];
-      const z = s * (bodyHalfWidth(p.x, p.y) - R * (1 - Math.sin(phi))), f = relief(p, n, z).r * Math.cos(phi);
+      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), f = relief(p, n, z).r * Math.cos(phi);
       pos.push(p.x + n.x * f, p.y + n.y * f, z);
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);

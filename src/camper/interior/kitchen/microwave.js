@@ -52,7 +52,8 @@ export function buildMicrowave(ctx) {
   // ---- door: one sheet of black glass between a brushed top strip and a deeper bottom strip, hinged on the left
   const pivot = new THREE.Group(); pivot.position.set(-W / 2, 0, 0); g.add(pivot);
   const top = H * 0.092, bot = H * 0.118, gy0 = -H / 2 + bot, gy1 = H / 2 - top, gh = gy1 - gy0, wx = [dW * 0.135, dW * 0.865], wy = [gy0 + gh * 0.17, gy1 - gh * 0.17];
-  pivot.add(meshBox(dW, top, TK, steel, [dW / 2, H / 2 - top / 2, -TK / 2], { r: 0.004 }), meshBox(dW, bot, TK, steel, [dW / 2, -H / 2 + bot / 2, -TK / 2], { r: 0.004 }), meshBox(0.003, gh, TK - 0.001, steel, [0.0015, (gy0 + gy1) / 2, -TK / 2]));
+  const LAP = 0.0065;      // the strips run on behind the glass, so that it ends on flat steel: their rounded inner edge, a pixel wide, broke up into dashes (user)
+  pivot.add(meshBox(dW, top + LAP, TK, steel, [dW / 2, H / 2 - (top + LAP) / 2, -TK / 2], { r: 0.004 }), meshBox(dW, bot + LAP, TK, steel, [dW / 2, -H / 2 + (bot + LAP) / 2, -TK / 2], { r: 0.004 }), meshBox(0.003, gh, TK - 0.001, steel, [0.0015, (gy0 + gy1) / 2, -TK / 2]));
   const frameShape = (z0, d, m, name) => { const s = new THREE.Shape([[0.003, gy0], [dW, gy0], [dW, gy1], [0.003, gy1]].map((q) => new THREE.Vector2(...q))); s.holes.push(new THREE.Path([[wx[0], wy[0]], [wx[0], wy[1]], [wx[1], wy[1]], [wx[1], wy[0]]].map((q) => new THREE.Vector2(...q)))); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), m); q.position.z = z0; q.name = name; pivot.add(q); return q; };
   const back = frameShape(-TK, 0.026, std({ name: 'mwDoorBack', color: 0x2a2b2d, roughness: 0.55 }), 'mwDoorBack');
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.003, gh), new THREE.MeshPhysicalMaterial({ name: 'mwGlass', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, side: THREE.DoubleSide, map: (() => {
@@ -61,7 +62,7 @@ export function buildMicrowave(ctx) {
     const [a, b2, w, h] = [X(wx[0]), Y(wy[1]), (wx[1] - wx[0]) * k, (wy[1] - wy[0]) * k]; x.clearRect(a, b2, w, h); x.fillStyle = 'rgba(16,16,17,0.90)'; x.fillRect(a, b2, w, h); const p = 8; x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,0.55)'; for (let j = 0; j * p < h; j++) for (let i = 0; i * p < w; i++) { x.beginPath(); x.arc(a + (i + (j % 2) / 2) * p + 3, b2 + j * p + 4, 2.5, 0, 7); x.fill(); } x.globalCompositeOperation = 'source-over';
     x.fillStyle = '#cfd2d3'; x.textAlign = 'center'; x.font = '700 50px "Times New Roman", serif'; x.fillText('CONTOURE', X(dW * 0.515), c.height - 34);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; })() }));
-  sheet.position.set(0.003 + (dW - 0.003) / 2, (gy0 + gy1) / 2, -0.0008); sheet.name = 'mwGlass'; pivot.add(sheet);
+  sheet.position.set(0.003 + (dW - 0.003) / 2, (gy0 + gy1) / 2, 0.0006); sheet.name = 'mwGlass'; pivot.add(sheet);
   for (const y of [0.05, -0.05]) pivot.add(meshBox(0.004, 0.012, 0.016, lmat('black'), [dW - 0.012, y, -TK - 0.006], { cast: false }));                // the two latch hooks
   const door = new Actuator({ duration: 0.55, ease: ease.out, apply: (t) => { pivot.rotation.y = -t * 1.62; }, onStart: (tg) => playSfx(tg ? 'latch' : 'click', g, { zone: 'camper', volume: 0.5 }), onArrive: (tg) => { if (!tg) playSfx('thunk', g, { zone: 'camper', volume: 0.4 }); } });
 

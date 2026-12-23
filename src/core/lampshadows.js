@@ -8,25 +8,21 @@ import { CAMPER, ZONES } from '../layout.js';
 
 const IDS = ['int.ceiling1', 'int.ceiling2', 'int.ceiling3', 'int.ceiling4', 'int.kitchenUnder', 'int.dinetteUnder', 'int.bath', 'int.caboverL', 'int.cabover'];
 const GRID = 3, TILE = 1024, HALF = 75 * Math.PI / 180, T = Math.tan(HALF), NEAR = 0.035, FAR = 2.7, LAYER = 7;
-export const LAMP_SLOTS = 48;                       // point lights the shader can look up
 
 export const lampUniforms = {
   lzLampMap: { value: null },
   lzLampOn: { value: 0 },
-  lzLampTile: { value: new Float32Array(LAMP_SLOTS).fill(-1) },          // tile of point light i, −1 = casts none
   lzLampPos: { value: IDS.map(() => new THREE.Vector3(0, -100, 0)) },    // rig space
 };
 
-/** GLSL: how much of point light i reaches this spot (needs lzWorldToRig, lzBathMin/Max) */
+/** GLSL: how much of the lamp that owns shadow tile k (−1 = none) reaches this spot (needs lzWorldToRig, lzBathMin/Max) */
 export const LAMP_GLSL = /* glsl */`
 uniform highp sampler2DShadow lzLampMap;
 uniform float lzLampOn;
-uniform float lzLampTile[ ${LAMP_SLOTS} ];
 uniform vec3 lzLampPos[ ${IDS.length} ];
 bool lzInBath( vec3 p ) { return all( greaterThan( p, lzBathMin ) ) && all( lessThan( p, lzBathMax ) ); }
-float lzLampShadow( int i, vec3 w, vec3 n ) {
-  if ( lzLampOn < 0.5 || i >= ${LAMP_SLOTS} ) return 1.0;
-  int k = int( lzLampTile[ i ] ); if ( k < 0 ) return 1.0;
+float lzLampShadow( int k, vec3 w, vec3 n ) {
+  if ( lzLampOn < 0.5 || k < 0 ) return 1.0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, l = lzLampPos[ k ], q = p - l;
   float d = - q.y, far = length( q );
   float room = lzInBath( p ) == lzInBath( l ) ? 1.0 : 0.0;                          // above the lamp's view the bath walls still count
@@ -67,8 +63,7 @@ export function installLampShadows(app) {
       const c = b.getCenter(new THREE.Vector3()); if (box.containsPoint(c)) o.layers.enable(LAYER);
     });
   };
-  // which slot of three's point light array each lamp sits in (scene order, as the renderer collects them)
-  const slots = () => { const t = lampUniforms.lzLampTile.value.fill(-1); let n = 0; app.scene.traverseVisible((o) => { if (!o.isPointLight) return; const k = lamps.find((q) => q.f.light === o); if (k && n < LAMP_SLOTS) t[n] = k.i; n++; }); };
+  for (const k of lamps) k.f.light.userData.shadowTile = k.i;             // shaderdata.js hands it to the shader
   const p = new THREE.Vector3(), q = new THREE.Quaternion();
   const draw = (k) => {
     k.f.light.getWorldPosition(p); cam.position.copy(p); app.root.getWorldQuaternion(q);
@@ -81,14 +76,14 @@ export function installLampShadows(app) {
     try { r.setRenderTarget(rt); r.render(s, cam); } finally { s.background = bg; s.overrideMaterial = om; r.setRenderTarget(prev); r.autoClear = ac; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu; lampUniforms.lzLampMap.value = depth; }
     k.dirty = false;
   };
-  app.root.updateMatrixWorld(true); mark(); slots(); lampUniforms.lzLampOn.value = 1;
+  app.root.updateMatrixWorld(true); mark(); lampUniforms.lzLampOn.value = 1;
   let clock = 0, wasMoving = false, turn = 0;
   app.onUpdate((dt) => {
-    clock += dt; if (clock > 2) { clock = 0; mark(); slots(); }
+    clock += dt; if (clock > 2) { clock = 0; mark(); }
     const moving = app.moving > 0; if (moving || wasMoving) for (const k of lamps) k.dirty = true; wasMoving = moving;   // one more round once things have settled
     let drawn = 0;
     for (const k of lamps) { const on = k.f.light.intensity > 0; if (on && !k.on) { draw(k); drawn++; } k.on = on; }        // just switched on: this very frame
     if (!drawn) for (let n = 0; n < lamps.length; n++) { const k = lamps[(turn + n) % lamps.length]; if (k.on && k.dirty) { draw(k); turn = (turn + n + 1) % lamps.length; break; } }   // otherwise one tile per frame
   });
-  return { rt, lamps, slots };
+  return { rt, lamps };
 }

@@ -1,5 +1,5 @@
 // ~24" Jensen LED TV on a double-jointed arm, bolted to the wood box beside the bed opening (3086, 3087, 3089, 3090): a black steel plate with
-// six pan-head screws and a pull rod, two square tubes stacked one over the other, a bracket plate on the back of the TV, and a webbing strap at
+// six pan-head screws and a pull rod, two square tubes stacked one over the other, a bracket plate on the back of the TV, and a locking pin with a webbing strap by
 // the elbow. Stowed (3090) both tubes lie flat along the box, elbow toward the opening, screen toward the bed. The box stands proud of the wall,
 // so in every pose the arm and the TV stay in front of the drape. Left out: the owner's cables and streaming stick.
 import * as THREE from 'three';
@@ -46,9 +46,17 @@ export function buildTV(ctx) {
   const arm1 = new THREE.Group(); base.add(arm1); const t1 = tube(arm1, L1, 0, 1);
   const elbow = new THREE.Group(); elbow.position.set(L1, 0, 0); arm1.add(elbow);
   const arm2 = new THREE.Group(); elbow.add(arm2); const t2 = tube(arm2, L2, TU + 0.002, -1); bolt(elbow, 0, 0, TU * 1.5 + 0.0025, -TU / 2 - 0.0005); put(elbow, cyl(0.0135, 0.002, zinc, 24), 0, TU / 2 + 0.001, 0);
-  // webbing strap with a brass eyelet, hanging from the elbow's bolt
-  { const st = new THREE.PlaneGeometry(0.024, 0.165, 1, 14), q = st.attributes.position; for (let i = 0; i < q.count; i++) { const v = (0.0825 - q.getY(i)) / 0.165; q.setZ(i, 0.006 * Math.sin(v * 3.4)); q.setX(i, q.getX(i) * (v < 0.12 ? 0.55 + v * 3.75 : 1)); } st.computeVertexNormals();
-    const strap = new THREE.Mesh(st, new THREE.MeshStandardMaterial({ name: 'tvStrap', color: 0x141416, roughness: 0.95, side: THREE.DoubleSide })); put(elbow, strap, 0.012, -0.122, 0.004); put(elbow, new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0019, 10, 24), mat('brass')), 0.012, -0.0500, 0.0055); put(elbow, new THREE.Mesh(new THREE.TorusGeometry(0.0080, 0.0008, 8, 24).rotateY(1.2), zinc), 0.008, -0.0400, 0.003); }
+  // locking pin: 5 cm from the elbow a pin stands upright through the lower tube and into the one above it, so the folded arm cannot move on the
+  // road. A wire ring under it carries the webbing strap by a brass eyelet; you pull the strap down to draw the pin (3084, 3086; user)
+  const PIN = { x: L1 - 0.050, draw: 0.046 }, pin = new THREE.Group(); pin.name = 'tvPin'; pin.position.x = PIN.x; arm1.add(pin);
+  put(pin, cyl(0.0034, TU + 0.030, zinc, 16), 0, 0.0025, 0); put(pin, cyl(0.0046, 0.0040, black, 16), 0, TU / 2 + 0.0145, 0); put(pin, cyl(0.0058, 0.0035, zinc, 20), 0, -TU / 2 - 0.0030, 0); put(pin, cyl(0.0042, 0.0070, zinc, 16), 0, -TU / 2 - 0.0085, 0);
+  put(arm1, cyl(0.0068, 0.0012, dark, 24), PIN.x, TU / 2 + 0.0004, 0); put(arm1, cyl(0.0068, 0.0012, dark, 24), PIN.x, -TU / 2 - 0.0004, 0);      // the holes' rims
+  put(pin, new THREE.Mesh(new THREE.TorusGeometry(0.0100, 0.0009, 8, 32).rotateY(1.25), zinc), 0.0008, -TU / 2 - 0.0185, 0.001);
+  const strapG = new THREE.Group(); strapG.position.y = -TU / 2 - 0.0225; pin.add(strapG); const LEN = 0.150; let strap;
+  { const st = new THREE.PlaneGeometry(0.024, LEN, 2, 18), q = st.attributes.position; for (let i = 0; i < q.count; i++) { const v = (LEN / 2 - q.getY(i)) / LEN; q.setZ(i, 0.007 * Math.sin(v * 3.4) + 0.002 * Math.sin(v * 9)); q.setX(i, q.getX(i) * (v < 0.10 ? 0.62 + v * 3.8 : 1) + 0.004 * v * v); q.setY(i, -v * LEN); } st.computeVertexNormals();
+    strap = put(strapG, new THREE.Mesh(st, new THREE.MeshStandardMaterial({ name: 'tvStrap', color: 0x141416, roughness: 0.95, side: THREE.DoubleSide })), 0, 0.0065, 0); strap.name = 'tvStrap';
+    put(strapG, new THREE.Mesh(new THREE.TorusGeometry(0.0066, 0.0021, 12, 28), mat('brass')), 0, -0.0055, 0.0022).name = 'tvEyelet'; }
+  const pinSet = (t) => { pin.position.y = -PIN.draw * t; strap.scale.y = 1 - t * PIN.draw / LEN; };                  // drawn, the strap bunches up on the cabinet below
   // TV end: pivot under the upper tube, tilt block, slotted bracket plate on four screws
   const head = new THREE.Group(); head.position.set(L2, TU + 0.002, 0); arm2.add(head);
   put(head, cyl(0.0125, 0.050, dark, 28), 0, -0.0430, 0); bolt(head, 0, 0, TU / 2 + 0.0005, -0.0690);
@@ -98,10 +106,20 @@ export function buildTV(ctx) {
       cur.a0 = lerp(from.a0, to.a0, a); cur.a1 = lerp(from.a1, to.a1, b); cur.psi = lerp(from.psi, to.psi, b); cur.tilt = lerp(from.tilt, to.tilt, t);
       applyPose(cur);
     },
-    onArrive: () => playSfx('click', tv, { zone: 'camper', volume: 0.4 }),
+    onArrive: (t) => { playSfx('click', tv, { zone: 'camper', volume: 0.4 }); if (t && pinAct) pinAct.set(0); },      // the pin goes back into its hole (3084)
+  });
+  // the pin: folded away, the arm stays put until you have pulled it
+  const pinAct = new Actuator({ duration: 0.35, ease: ease.inOut, apply: pinSet, onStart: () => playSfx('click', pin, { zone: 'camper', volume: 0.5 }) });
+  const locked = () => poseName === 'stowed' && !move.moving && pinAct.target < 0.5;
+  registerInteractable([strap, ...pin.children.filter((o) => o.isMesh)], {
+    id: 'tv.pin', label: 'TV locking pin', group: G,
+    action: () => { if (poseName !== 'stowed') { flash('The pin locks the arm only when the TV is folded away'); return; } pinAct.toggle(); },
+    state: () => (poseName !== 'stowed' ? 'Resting in the arm' : pinAct.target > 0.5 ? 'Pulled: the TV can swing out' : 'In: the TV is locked'), verb: () => (pinAct.target > 0.5 ? 'Push back in' : 'Pull down'),
   });
   const goPose = (name) => {
     if (name === poseName && !move.moving) return;
+    if (locked()) { flash('Pull the strap under the arm first: its pin locks the TV'); playSfx('thunk', tv, { zone: 'camper', volume: 0.25 }); return; }
+    if (name === 'stowed') pinAct.set(1);                                  // out of the way while the arm folds over it
     from = { ...cur }; to = { ...POSES[name] }; poseName = name;
     move.set(0, { instant: true }); move.set(1);
     playSfx('drawer', tv, { zone: 'camper', volume: 0.3 });
@@ -109,7 +127,7 @@ export function buildTV(ctx) {
   registerInteractable([plate, t1, t2, body], {
     id: 'tv.arm', label: 'TV swing arm', group: G,
     action: () => goPose(poseName === 'stowed' ? 'opening' : 'stowed'),
-    state: () => POSES[poseName].label + (move.moving ? ' (moving)' : ''),
+    state: () => POSES[poseName].label + (move.moving ? ' (moving)' : locked() ? ' · locked by its pin' : ''),
     verb: () => (poseName === 'stowed' ? 'Swing out' : 'Stow against the box'),
     extra: [{ label: 'Stow', action: () => goPose('stowed') }, { label: 'In opening', action: () => goPose('opening') }, { label: 'Face bed', action: () => goPose('bed') }],
   });

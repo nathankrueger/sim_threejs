@@ -47,7 +47,8 @@ function doorWall(ctx) {
   const sc = mount(-1.815, K.F + 0.752);
   sc.add(plate(0.165, 0.11, 0.012, 0.008, dark));
   label(sc, 'GO POWER!', -0.06, 0.044, { w: 0.03, size: 13, color: '#9ab' }); label(sc, '30 AMP SOLAR CONTROLLER', 0.02, 0.044, { w: 0.07, size: 11, color: '#bbb' });
-  const scl = lcd(0.062, 0.034, 248, 136, { glow: 0.6 }); scl.mat.color = new THREE.Color(0x9fb094); scl.mesh.position.set(0, 0.012, 0.0012); sc.add(scl.mesh);
+  const scl = lcd(0.062, 0.034, 248, 136, { glow: 0 }); Object.assign(scl.mat, { map: scl.tex, emissiveMap: null, roughness: 0.42 }); scl.mat.color.setHex(0xffffff); scl.mat.emissive.setHex(0);      // a grey LCD lit by the room only, like the clock (3122; user)
+  scl.mesh.position.set(0, 0.012, 0.0012); sc.add(scl.mesh);
   const scBtns = ['▼', '▲', 'ENTER', 'BACK'].map((t, i) => { const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.004, 14).rotateX(Math.PI / 2), mat0(0x2b2b2b)); bb.position.set(-0.03 + i * 0.02, -0.026, 0.002); sc.add(bb); label(sc, t, -0.03 + i * 0.02, -0.038, { w: 0.018, size: 13, color: '#aaa' }); return bb; });
   const SCREENS = ['battery', 'solar', 'charge', 'soc'];
   let scr = 0;
@@ -133,8 +134,7 @@ function doorWall(ctx) {
   app.onUpdate((dt) => {
     acc += dt; if (acc < 0.3) return; acc = 0;
     const c = scl.ctx, on = has12V();
-    scl.mat.emissiveIntensity = on ? 0.6 : 0;
-    c.fillStyle = on ? '#a9b99c' : '#222'; c.fillRect(0, 0, 248, 136);
+    c.fillStyle = '#8b8d80'; c.fillRect(0, 0, 248, 136);
     if (on) {
       const S = SCREENS[scr];
       const big = S === 'battery' ? sys.battery.volts.toFixed(1) : S === 'solar' ? String(Math.round(sys.solarWatts)) : S === 'charge' ? (sys.solarWatts / 13.6).toFixed(1) : String(Math.round(sys.battery.soc * 100));

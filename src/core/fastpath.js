@@ -12,9 +12,9 @@ const SHARED = /^(lz|gi|exK|cut|pointLights|spotLights|directionalLights|hemisph
 const SAMPLER = new Set([0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc5, 0x8dc4, 0x8dca, 0x8dd2, 0x8dcb, 0x8dd3, 0x8dcc, 0x8dd4, 0x8dcf, 0x8dd7]);      // these pick a texture unit and must be set every time
 
 export function installFastPath(app) {
-  const r = app.renderer, scene = app.scene, known = new WeakSet(); let turn = 1, count = -1;
+  const r = app.renderer, scene = app.scene, known = new WeakSet(); let turn = 1, count = -1, off = false;
   const samplers = (u) => (u.seq ? u.seq.some(samplers) : SAMPLER.has(u.activeInfo?.type ?? u.type));
-  const once = (u) => { const set = u.setValue; let last = 0; u.setValue = function (gl, v, tex) { if (last === turn) return; last = turn; set.call(this, gl, v, tex); }; };
+  const once = (u) => { const set = u.setValue; let last = 0; u.setValue = function (gl, v, tex) { if (last === turn && !off) return; last = turn; set.call(this, gl, v, tex); }; };
   const learn = () => {
     const L = r.info.programs; let all = true;
     for (const p of L) { if (known.has(p)) continue; if (!p.isReady()) { all = false; continue; } known.add(p); for (const u of p.getUniforms().seq) if (SHARED.test(String(u.id)) && !samplers(u)) once(u); }
@@ -32,5 +32,5 @@ export function installFastPath(app) {
     if (settled < 3 && ++settled === 3) still();
     scene.updateMatrixWorld();
   };
-  app.fast = { get turn() { return turn; }, learn };
+  app.fast = { get turn() { return turn; }, learn, set off(v) { off = v; } };      // off: everything is sent every time, to compare pictures (scripts/lossless.mjs)
 }

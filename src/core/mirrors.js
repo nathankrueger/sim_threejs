@@ -33,8 +33,9 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
     const far = wp.distanceTo(camera.position); if (shader) m.material.uniforms.color.value.setScalar(1 - THREE.MathUtils.smoothstep(far, maxDist - 0.8, maxDist));
     if (far > maxDist) { pic.value = plain; return; }
     pic.value = rt.texture;
-    // nothing has moved and you stand still: the last picture is still right. Black glass is faint: while you move, every second frame will do
-    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; if (camera.projectionMatrix.elements[0] !== seen[32]) same = false; if (same || (shader && f - lastFrame < 2 && now - drawn < 100)) return; seen.set(e); seen.set(g, 16); seen[32] = camera.projectionMatrix.elements[0]; drawn = now; }
+    // nothing has moved and you stand still: the last picture is still right. The moment anything moves it is drawn again: only the part of the screen
+    // under the glass is ever filled in, so an older picture seen from a new place showed leftover memory in neon colours (user)
+    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; if (camera.projectionMatrix.elements[0] !== seen[32]) same = false; if (same) return; seen.set(e); seen.set(g, 16); seen[32] = camera.projectionMatrix.elements[0]; drawn = now; }
     if (occluded(app, camera.position, wp)) return;   // e.g. medicine cabinet behind the closed bath door
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;

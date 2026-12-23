@@ -49,6 +49,7 @@ export function buildHUD(app) {
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
       <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> (or the gear) opens Controls, <b>▤</b> Systems.</p>
       <p>Every control is also in the list behind the <b>gear</b> button in the top bar, grouped by area.</p>
+      <p><a href="/about/" target="_blank" rel="noopener">About this simulator</a>: what went into it, and every correction.</p>
       <button class="closehelp">Got it</button>
     </div>`;
   document.body.appendChild(root);
@@ -203,11 +204,11 @@ export function buildHUD(app) {
 
   // Toasts
   const toasts = root.querySelector('.toasts');
-  setFlashHandler((msg) => {
+  setFlashHandler((msg, seconds = 2.6) => {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     toasts.appendChild(t);
-    setTimeout(() => t.classList.add('out'), 2600);
-    setTimeout(() => t.remove(), 3200);
+    setTimeout(() => t.classList.add('out'), seconds * 1000);
+    setTimeout(() => t.remove(), seconds * 1000 + 600);
   });
   if (app.isTouch) buildTouch(app, root);
   return root;

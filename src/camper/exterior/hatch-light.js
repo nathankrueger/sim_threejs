@@ -5,51 +5,41 @@
 // baked outdoor light in front of it, plus a little bounce off the lining. The result fades softly toward the back.
 import * as THREE from 'three';
 import { rng } from '../../core/noise.js';
+import { put, BOX, BOXES } from '../../core/shaderdata.js';
 
-const N = 10;
-const U = {
-  hbInv: { value: Array.from({ length: N }, () => new THREE.Matrix4()) },   // rig → opening frame (x right, y up, z out)
-  hbMin: { value: Array.from({ length: N }, () => new THREE.Vector3(9, 9, 9)) },
-  hbMax: { value: Array.from({ length: N }, () => new THREE.Vector3(9, 9, 9)) },
-  hbRect: { value: Array.from({ length: N }, () => new THREE.Vector3(1, 1, 0)) },   // half width, half height, bounce
-  hbAt: { value: Array.from({ length: N }, () => new THREE.Vector3()) },            // where the light in front of the opening is read (rig space)
-  hbLamp: { value: Array.from({ length: N }, () => new THREE.Vector4()) },          // rgb: light of the box's own lamp thrown back by its walls; w: 1 = gloss only mirrors the outdoors where the opening is, and the bounce counts most at the back
-  hbN: { value: 0 },
-};
+// Its numbers travel in the shared data picture, one row per box (core/shaderdata.js).
+const N = BOXES, U = { hbN: { value: 0 } }, lampOf = Array.from({ length: N }, () => new THREE.Vector4());
 const GLSL = /* glsl */`
-uniform mat4 hbInv[ ${N} ];
-uniform vec3 hbMin[ ${N} ];
-uniform vec3 hbMax[ ${N} ];
-uniform vec3 hbRect[ ${N} ];
-uniform vec3 hbAt[ ${N} ];
-uniform vec4 hbLamp[ ${N} ];
 uniform int hbN;
+#define hbRow( i, c ) lzRow( ${BOX} + i, c )
+vec3 hbTo( int i, vec3 p ) { return vec3( dot( hbRow( i, 0 ), vec4( p, 1.0 ) ), dot( hbRow( i, 1 ), vec4( p, 1.0 ) ), dot( hbRow( i, 2 ), vec4( p, 1.0 ) ) ); }        // rig → opening frame (x right, y up, z out)
+vec3 hbDir( int i, vec3 d ) { return vec3( dot( hbRow( i, 0 ).xyz, d ), dot( hbRow( i, 1 ).xyz, d ), dot( hbRow( i, 2 ).xyz, d ) ); }
 vec3 hbEdge( vec3 a, vec3 b ) { float t = acos( clamp( dot( a, b ), -0.9999, 0.9999 ) ); return cross( a, b ) * ( t / max( sin( t ), 1e-3 ) ); }
 vec3 hbIrradiance( vec3 w, vec3 n ) {
   mat3 R = mat3( lzWorldToRig );
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, nr = R * n, open = giIrradiance( w, n, 0 );
   for ( int i = 0; i < hbN; i ++ ) {
-    vec3 q = ( hbInv[ i ] * vec4( p, 1.0 ) ).xyz;
-    if ( any( lessThan( q, hbMin[ i ] ) ) || any( greaterThan( q, hbMax[ i ] ) ) ) continue;
-    vec2 h = hbRect[ i ].xy; float z = max( - q.z, 0.004 );
+    vec3 q = hbTo( i, p );
+    if ( any( lessThan( q, hbRow( i, 3 ).xyz ) ) || any( greaterThan( q, hbRow( i, 4 ).xyz ) ) ) continue;
+    vec4 rect = hbRow( i, 5 ), lamp = hbRow( i, 7 ); vec2 h = rect.xy; float z = max( - q.z, 0.004 );
     vec3 a = normalize( vec3( - h.x - q.x, - h.y - q.y, z ) ), b = normalize( vec3( h.x - q.x, - h.y - q.y, z ) );
     vec3 c = normalize( vec3( h.x - q.x, h.y - q.y, z ) ), d = normalize( vec3( - h.x - q.x, h.y - q.y, z ) );
     vec3 F = ( hbEdge( a, b ) + hbEdge( b, c ) + hbEdge( c, d ) + hbEdge( d, a ) ) * 0.1591549;
-    float l = min( length( F ), 1.0 ), f = max( ( l * l + dot( F, mat3( hbInv[ i ] ) * nr ) ) / ( l + 1.0 ), 0.0 );
-    vec3 dir = transpose( mat3( hbInv[ i ] ) ) * ( F / max( l, 1e-4 ) );
-    vec3 E = giIrradiance( transpose( R ) * ( hbAt[ i ] - lzWorldToRig[ 3 ].xyz ), transpose( R ) * dir, 0 );
-    return mix( E * ( f + hbRect[ i ].z * ( hbLamp[ i ].w > 0.5 ? 1.0 - 0.65 * l : 0.25 + 0.75 * l ) ) + hbLamp[ i ].rgb * ( 0.8 + 0.2 * nr.y ), open, smoothstep( 0.0, 0.08, q.z ) );
+    float l = min( length( F ), 1.0 ), f = max( ( l * l + dot( F, hbDir( i, nr ) ) ) / ( l + 1.0 ), 0.0 );
+    vec3 g = F / max( l, 1e-4 ), dir = hbRow( i, 0 ).xyz * g.x + hbRow( i, 1 ).xyz * g.y + hbRow( i, 2 ).xyz * g.z;
+    vec3 E = giIrradiance( transpose( R ) * ( hbRow( i, 6 ).xyz - lzWorldToRig[ 3 ].xyz ), transpose( R ) * dir, 0 );
+    return mix( E * ( f + rect.z * ( lamp.w > 0.5 ? 1.0 - 0.65 * l : 0.25 + 0.75 * l ) ) + lamp.rgb * ( 0.8 + 0.2 * nr.y ), open, smoothstep( 0.0, 0.08, q.z ) );
   }
   return open;
 }
 float hbGloss( vec3 w, vec3 r ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   for ( int i = 0; i < hbN; i ++ ) {
-    vec3 q = ( hbInv[ i ] * vec4( p, 1.0 ) ).xyz;
-    if ( any( lessThan( q, hbMin[ i ] ) ) || any( greaterThan( q, hbMax[ i ] ) ) ) continue;
-    if ( hbLamp[ i ].w < 0.5 || q.z > 0.0 ) return 1.0;
-    vec3 d = mat3( hbInv[ i ] ) * ( mat3( lzWorldToRig ) * r );
-    vec2 e = abs( q.xy + d.xy * ( - q.z / max( d.z, 0.02 ) ) ) - hbRect[ i ].xy;
+    vec3 q = hbTo( i, p );
+    if ( any( lessThan( q, hbRow( i, 3 ).xyz ) ) || any( greaterThan( q, hbRow( i, 4 ).xyz ) ) ) continue;
+    if ( hbRow( i, 7 ).w < 0.5 || q.z > 0.0 ) return 1.0;
+    vec3 d = hbDir( i, mat3( lzWorldToRig ) * r );
+    vec2 e = abs( q.xy + d.xy * ( - q.z / max( d.z, 0.02 ) ) ) - hbRow( i, 5 ).xy;
     return mix( 1.0, 0.1, smoothstep( -0.05, 0.12, max( e.x, e.y ) ) );
   }
   return 1.0;
@@ -74,13 +64,13 @@ export function registerBox(app, root, w, h, box, bounce = 0.05, ownGloss = fals
   const i = U.hbN.value; if (i >= N) { console.warn('hatch light: too many boxes'); return -1; }
   app.root.updateMatrixWorld(true);
   const m = new THREE.Matrix4().copy(app.root.matrixWorld).invert().multiply(root.matrixWorld);
-  U.hbInv.value[i].copy(m).invert();
-  U.hbMin.value[i].set(box.x0 - 0.03, box.y0 - 0.03, -box.depth - 0.03); U.hbMax.value[i].set(box.x1 + 0.03, box.y1 + 0.03, 0.09);
-  U.hbRect.value[i].set(w / 2, h / 2, bounce); U.hbAt.value[i].set(0, 0, 0.12).applyMatrix4(m); U.hbN.value = i + 1; U.hbLamp.value[i].w = ownGloss ? 1 : 0;
+  const e = m.clone().invert().elements, at = new THREE.Vector3(0, 0, 0.12).applyMatrix4(m), r = BOX + i; for (let k = 0; k < 3; k++) put(r, k, e[k], e[k + 4], e[k + 8], e[k + 12]);
+  put(r, 3, box.x0 - 0.03, box.y0 - 0.03, -box.depth - 0.03); put(r, 4, box.x1 + 0.03, box.y1 + 0.03, 0.09); put(r, 5, w / 2, h / 2, bounce); put(r, 6, at.x, at.y, at.z);
+  lampOf[i].w = ownGloss ? 1 : 0; put(r, 7, 0, 0, 0, lampOf[i].w); U.hbN.value = i + 1;      // 7: light of the box's own lamp thrown back by its walls; w: 1 = gloss only mirrors the outdoors where the opening is, and the bounce counts most at the back
   return i;
 }
 /** Light of a lamp inside box i after its first bounce, the same everywhere in the box (linear r, g, b; 0 = lamp off). */
-export function boxFill(i, r, g, b) { if (i >= 0) { const v = U.hbLamp.value[i]; v.x = r; v.y = g; v.z = b; } }
+export function boxFill(i, r, g, b) { if (i >= 0) { put(BOX + i, 7, r, g, b, lampOf[i].w); } }
 
 const wrapped = new Map();
 /** The same material, lit through the opening of the compartment it is in (outside: ordinary outdoor light). */

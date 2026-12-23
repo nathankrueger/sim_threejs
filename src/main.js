@@ -12,7 +12,9 @@ import { installFastPath } from './core/fastpath.js';
 import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './core/slim.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
+import { warmUp } from './core/warmup.js';
 import { loadSurfaces } from './core/textures.js';
+import { flash } from './core/interact.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
@@ -71,10 +73,12 @@ if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchConte
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
-try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
+try { await within(app.precompile(), 60000); } catch (e) { console.warn('[precompile]', e.message); }
+if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app); } catch (e) { console.error('[warmup] failed', e); }
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
 window.__ready = true;
+if (app.refused && !params.has('nohud')) flash(`This device can't draw everything. Please send a picture of this: ${app.refused}`, 60);

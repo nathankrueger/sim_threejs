@@ -327,10 +327,10 @@ export function plumbing(app, group) {
   const z0 = D.bh.position.z; blackV = new Actuator({ duration: 0.7, ease: ease.inOut, apply: (t) => { D.bh.position.z = z0 + t * 0.074; } });
   greyV = new Actuator({ duration: 0.7, ease: ease.inOut, apply: (t) => { D.gh.position.y = D.gh.userData.y + t * 0.046; } });
   const rush = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1100 }, { type: 'peaking', frequency: 300, Q: 0.8, gain: 5 }], gain: 0.5, object: outlet, zone: 'outside' });
-  // the pump's rattle: brr-brr-brr-brr. Nine strokes a second, each a short burst of motor buzz (54 Hz and its overtones) and knocking plastic that dies away,
+  // the pump's rattle: brr-brr. Seven strokes a second, always from the start of a stroke, each a short burst of motor buzz (54 Hz and its overtones) and knocking plastic that dies away,
   // carried by the floor it is screwed to, so it is heard all through the camper (user)
-  let hiss = 0; const rattle = bufferLoop((t) => {
-    const p = (t * 9) % 1, env = 0.16 + 0.84 * Math.min(1, p / 0.07) * Math.exp(-p * 2.6), w = 2 * Math.PI * 54 * t; hiss += (Math.random() * 2 - 1 - hiss) * 0.16;
+  let hiss = 0, ran = false; const rattle = bufferLoop((t) => {
+    const p = (t * 7) % 1, env = 0.16 + 0.84 * Math.min(1, p / 0.07) * Math.exp(-p * 2.6), w = 2 * Math.PI * 54 * t; hiss += (Math.random() * 2 - 1 - hiss) * 0.16;
     let b = 0; for (let k = 1; k <= 11; k++) b += Math.sin(w * k + k * k * 0.7) / Math.pow(k, 0.72) * (k % 2 ? 1 : 0.75);
     return Math.tanh((b * 0.36 + hiss * 1.9 + Math.sin(2 * Math.PI * 171 * t) * Math.exp(-p * 9) * 0.7) * env * 0.9) * 0.62; }, 1, { gain: 0.95, object: pu.P, zone: 'any', refDistance: 2.4, rolloff: 0.9 });
   app.onUpdate((dt) => {
@@ -338,6 +338,7 @@ export function plumbing(app, group) {
     const flowing = (blackV.target > 0.5 && sys.black > 0.05) || (greyV.target > 0.5 && sys.grey > 0.05), pr = sys.pumpRunning, on = has12V();
     if (blackV.target > 0.5) dumpTank('black', true, dt);
     if (greyV.target > 0.5) dumpTank('grey', true, dt);
+    if (pr && !ran) rattle.restart(); ran = pr;
     rush.setLevel(flowing ? 1 : 0, 0.3); rattle.setLevel(pr ? 1 : 0, pr ? 0.018 : 0.045); if (pr) rattle.setRate(1.07 - 0.13 * sys.pressure);      // it labours as the pressure comes up
     pu.P.position.x = pr ? Math.sin(tt * 190) * 0.0008 : 0;                          // on its rubber feet
     ab.ledMat.emissiveIntensity = (tt % 2) < 0.12 ? 3 : 0; ctl.ledMat.emissiveIntensity = on ? 1.6 : 0; lamp.press(H.hb);

@@ -14,6 +14,8 @@ Everything is procedural: geometry is built in code, textures are generated on c
 |---|---|---|
 | Core (shared — don't edit casually) | `src/core/*`, `src/ui/*`, `src/layout.js`, `src/main.js` | renderer, sky/time of day, post, camera modes, picking, HUD, materials/textures, lights API, audio engine, systems sim |
 | Truck | `src/truck/**`, `src/audio/diesel.js` | F-350 exterior, interior, wheels, truck lights, engine start + diesel sound, writes `app.vehicleLights` |
+| Tie-downs | `src/truck/tiedowns.js` | Torklift receivers and plates, FastGun turnbuckles, and the steel tabs under the camper they hook into (3061, 6070, 0232) |
+| About page | `about/index.html`, `src/about/**` | `/about/`: `docs/EFFORT.md` and `docs/CORRECTIONS.md` rendered as they were at build time |
 | Camper shell + penetrations | `src/camper/exterior/**` | fiberglass shell (outer gelcoat **and** inner wall/ceiling/floor substrate with openings), decals, every window unit (frame, sash, stays, blind + screen cassette), Heki skylight (incl. interior blinds + crank), both roof fans (lid, blades, interior trim), roof AC (shroud + ceiling assembly), entry door + screen door, cab-thru window, all exterior compartments + contents, awnings, jacks, ladder, bumper/steps, exterior lights, speakers, utility fittings, solar/antenna/vents |
 | Camper interior | `src/camper/interior/**` | floor coverings, cabinets/drawers, kitchen (sink, faucet, range + glass cover, oven, hood), fridge, dinette + bed conversion, cabover bed, wet bath (toilet, shower, sink, medicine cabinet), TV + arm, radio, monitor panel, thermostat, furnace, water-heater switch, wall controls, all interior lights + switches, ceiling soffits/trim |
 
@@ -146,6 +148,13 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 
 ## Performance rules
+**The owner wants speed with the same picture.** Every shortcut must be lossless: `node scripts/lossless.mjs [out-dir]` draws ten views with each shortcut on and off and compares them pixel by pixel. Run it after touching any of these:
+- `fastpath.js`: values shared by all materials (lamps, zones, baked light) go to each shader once per render instead of once per material; positions are worked out once per frame. `?nofast` turns it off.
+- `detailcull.js`: every mesh belongs to a room (camper, cab, engine bay, truck, one per compartment). A closed engine bay or compartment is not drawn at all; meshes too small to see are skipped. `?nocull` turns it off.
+- `mirrors.js`: a mirror keeps its picture only while nothing at all has moved. Never reuse it otherwise: only the screen area under the glass is filled in, the rest is leftover memory (it glowed in neon colours once).
+- `warmup.js`: pictures, shapes and shaders go to the graphics chip in small slices behind the loading screen, so that the first frame does not freeze. `?nowarm` skips it.
+- `slim.js` (phones only): smaller pictures, plainer materials, and the page's own copies are let go once the chip has them.
+
 - Merge static geometry that shares a material (`mergeGeometries`).
 - Avoid thousands of tiny meshes.
 - Only the sun casts shadows, plus at most one spot light per module.

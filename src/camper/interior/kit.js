@@ -278,10 +278,10 @@ function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
     span(arm[0], A, C); span(arm[1], C, B);
   };
 }
-/** Gas strut of a lift-up door: black body on a ball stud in the cabinet side, bright rod to a ball on the door's bracket (3091, 3109). */
+/** Gas strut of a lift-up door: body on a ball stud in the cabinet side, slimmer rod to a ball on the door's bracket, all bronze like the handles (3091, 3109; user). */
 function gasStrut(run, pivot, { side, wall, px, h, y1 }) {
   const dn = Math.min(0.19, h * 0.60), d = Math.min(0.075, h * 0.25), bz = -0.015, xs = wall - side * 0.013, A = new THREE.Vector3(xs, y1 - dn, -0.046), B = new THREE.Vector3(), X = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
-  const closed = Math.hypot(dn - d, 0.046 + bz), body = closed * 0.86, black = lmat('blackMatte'), steel = mat('stainless');
+  const closed = Math.hypot(dn - d, 0.046 + bz), body = closed * 0.86, black = mat('oilRubbedBronze'), steel = black;
   const stud = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0030, 0.0030, 0.013, 12).rotateZ(Math.PI / 2), [xs + side * 0.0065, A.y, A.z]], [new THREE.SphereGeometry(0.0052, 16, 12), A.toArray()], [new THREE.CylinderGeometry(0.0075, 0.0075, 0.0015, 18).rotateZ(Math.PI / 2), [wall - side * 0.0008, A.y, A.z]]]), steel); stud.userData.static = true; run.add(stud);
   // bracket on the back of the door: a plate with a lug that carries the ball
   const bx = xs - pivot.position.x; pivot.add(new THREE.Mesh(mergeAt([[boxGeo(0.030, 0.040, 0.0016, { r: 0.0007 }), [bx - side * 0.008, -d, -0.0008]], [boxGeo(0.0018, 0.022, 0.017, { r: 0.0006 }), [bx + side * 0.0065, -d, -0.0085]], [new THREE.CylinderGeometry(0.0028, 0.0028, 0.0075, 12).rotateZ(Math.PI / 2), [bx + side * 0.0032, -d, bz]], [new THREE.SphereGeometry(0.0050, 16, 12), [bx, -d, bz]], ...[-1, 1].map((s) => [new THREE.CylinderGeometry(0.0032, 0.0032, 0.0008, 12).rotateX(Math.PI / 2), [bx - side * 0.012, -d + s * 0.012, -0.0019]])]), steel));
