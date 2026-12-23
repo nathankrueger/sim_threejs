@@ -25,9 +25,9 @@ import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { GI_GLSL, giUniforms } from './gi.js';
-import { lzOutGain, selfGain } from './outgain.js';
+import { lzOutGain, selfGain, signalGain } from './outgain.js';
 
-const PROBE_SIZE = 256;
+const PROBE_SIZE = 256, SPOT_SLOTS = 24;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
 
 const shared = {
@@ -49,7 +49,9 @@ const shared = {
   ...lampUniforms,
   lzNicheMin: { value: new THREE.Vector3(9, 9, 9) }, lzNicheMax: { value: new THREE.Vector3(9, 9, 9) },
   lzWellMin: { value: new THREE.Vector3(9, 9, 9) }, lzWellMax: { value: new THREE.Vector3(9, 9, 9) },
-  lzLampSoft: { value: new Float32Array(LAMP_SLOTS) },
+  lzLampSize: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector4()) },
+  lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  lzSpotSize: { value: Array.from({ length: SPOT_SLOTS }, () => new THREE.Vector4()) },
   lzOutGain,
 };
 
@@ -70,8 +72,10 @@ uniform vec3 lzWellMax;
 centroid varying vec3 vLzView;
 uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
+uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x0, x1, y0, y1): two in the passenger side, two in the driver side
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
-uniform float lzLampSoft[ ${LAMP_SLOTS} ];
+uniform vec4 lzLampSize[ ${LAMP_SLOTS} ];   // xyz: half the size of the lens (rig axes), w: how bright the lens looks, negative for a dome lamp
+uniform vec4 lzSpotSize[ ${SPOT_SLOTS} ];
 int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
@@ -94,14 +98,16 @@ int lzInWall( vec3 w, vec3 n ) {
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && abs( p.z ) < lzBoxMax[ 0 ].z ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
-  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y && p.x > lzBoxMin[ 0 ].x && p.x < lzBoxMax[ 1 ].x ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals (their thin edges showed as white dashes)
+  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
+    vec4 o = lzWin[ i ]; if ( ( i < 2 ) == ( p.z > 0.0 ) && p.x > o.x && p.x < o.y && p.y > o.z && p.y < o.w ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals
+  }
   return 0;
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 // A dome light is a 27 cm lens facing down, not a glowing point: hardly any light goes up at the ceiling it hangs on, and
 // right beside it the light spreads instead of rising without limit (3079, 3093). tracer.c lampE() uses the same numbers.
 float lzLampLobe( int i, vec3 w, vec3 l ) {
-  if ( i >= ${LAMP_SLOTS} || lzLampSoft[ i ] < 0.5 ) return 1.0;
+  if ( i >= ${LAMP_SLOTS} || lzLampSize[ i ].w >= 0.0 ) return 1.0;
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
   return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
 }
@@ -169,7 +175,24 @@ function patchChunks(lampShadows) {
 		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
 		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( i, lzFragWorld, lzViewToWorld( pointLight.position ) );' : ''}
 		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( i, lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
+		#ifdef STANDARD
+		vec3 lzS = reflectedLight.directSpecular;
+		#ifdef USE_CLEARCOAT
+		vec3 lzC = clearcoatSpecularDirect;
+		#endif
+		#endif
 		${re}
+		#ifdef STANDARD
+		{ // a lamp has the size of its lens: shiny things mirror that shape, never brighter than the lens itself, instead of a glaring dot
+			vec4 lzL = i < ${T === 'PointLight' ? LAMP_SLOTS : SPOT_SLOTS} ? ${T === 'PointLight' ? 'lzLampSize' : 'lzSpotSize'}[ i ] : vec4( 0.0 );
+			vec3 lzTop = ${t}.color / max( max( ${t}.color.r, ${t}.color.g ), max( ${t}.color.b, 1e-6 ) ) * abs( lzL.w );
+			vec3 lzTo = ${t}.position - geometryPosition;
+			reflectedLight.directSpecular = lzS + lzLensSpecular( lzTo, lzL.xyz, geometryNormal, geometryViewDir, material.roughness, material.specularColorBlended, material.specularF90, directLight.color, lzTop );
+			#ifdef USE_CLEARCOAT
+			clearcoatSpecularDirect = lzC + lzLensSpecular( lzTo, lzL.xyz, geometryClearcoatNormal, geometryViewDir, material.clearcoatRoughness, material.clearcoatF0, material.clearcoatF90, directLight.color, lzTop );
+			#endif
+		}
+		#endif
 	}
 #endif
 `;
@@ -178,6 +201,22 @@ function patchChunks(lampShadows) {
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
   lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
+  // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
+  { const at = lf.indexOf(re, lf.indexOf(di)); if (at < 0) throw new Error('directional light layout changed');
+    lf = lf.slice(0, at) + `#if UNROLLED_LOOP_INDEX > 0 && defined( STANDARD )
+		{ vec3 lzS = reflectedLight.directSpecular;
+		#ifdef USE_CLEARCOAT
+		vec3 lzC = clearcoatSpecularDirect;
+		#endif
+		${re}
+		vec3 lzT = directLight.color * 0.8 + 1e-6, lzD = reflectedLight.directSpecular - lzS; reflectedLight.directSpecular = lzS + lzD / ( 1.0 + lzD / lzT );
+		#ifdef USE_CLEARCOAT
+		lzD = clearcoatSpecularDirect - lzC; clearcoatSpecularDirect = lzC + lzD / ( 1.0 + lzD / lzT );
+		#endif
+		}
+		#else
+		${re}
+		#endif` + lf.slice(at + re.length); }
   // baked GI already contains the sky/hemisphere ambient, with walls in the way
   const am = 'vec3 iblIrradiance = vec3( 0.0 );';
   if (!lf.includes(am)) throw new Error('ambient layout changed');
@@ -210,7 +249,22 @@ function patchChunks(lampShadows) {
     if (at > 0) ep = ep.slice(0, at) + 'return envMapColor.rgb * envMapIntensity * lzOcc;' + ep.slice(at + 'return envMapColor.rgb * envMapIntensity;'.length);
   }
   if (!ep.includes('* lzOcc')) throw new Error('getIBLRadiance layout changed');
-  return { lf, ep, glsl: GLSL.replace('//LAMPS', lampShadows ? LAMP_GLSL : '') };
+  // Mirror image of a lamp's lens, a box with half size h: aim at the point of the lens nearest to the mirrored line of sight, and spread the light
+  // over the lens (Karis, "Real Shading in Unreal Engine 4", representative point). Kept under what the lens itself looks like in that mirror.
+  const LENS = `
+vec3 lzLensSpecular( vec3 to, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, float f90, vec3 light, vec3 top ) {
+	if ( top.r + top.g + top.b <= 0.0 ) return vec3( 0.0 );
+	mat3 m = mat3( lzWorldToRig ) * transpose( mat3( viewMatrix ) );
+	vec3 l = m * to, r = m * reflect( - v, n ); float d = max( length( l ), 0.01 ), a = pow2( max( rough, 0.045 ) );
+	vec3 q = l + clamp( dot( l, r ) * r - l, - h, h ), u = l / d, s = h * sqrt( max( 1.0 - u * u, 0.0 ) ) / ( 2.0 * d );
+	vec3 w = normalize( q * m ), hv = normalize( w + v );
+	float nl = saturate( dot( n, w ) ), nv = saturate( dot( n, v ) ), k = a * a * a / ( ( a + s.x ) * ( a + s.y ) * ( a + s.z ) );
+	vec3 f = F_Schlick( f0, f90, saturate( dot( v, hv ) ) ), x = light * f * ( nl * k * V_GGX_SmithCorrelated( a, nl, nv ) * D_GGX( a, saturate( dot( n, hv ) ) ) );
+	vec3 lim = top * f + 1e-6;
+	return x / ( 1.0 + x / lim );
+}
+`;
+  return { lf, ep, LENS, glsl: GLSL.replace('//LAMPS', lampShadows ? LAMP_GLSL : '') };
 }
 
 function patchMaterial(m) {
@@ -225,12 +279,13 @@ function patchMaterial(m) {
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
+      .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + chunks.LENS)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz23|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz25|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -255,6 +310,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
+  ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; shared.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
   shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
   shared.lzWellMin.value.set(0.030, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.660, C.wingBottomY + 0.05, 0.885);
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
@@ -276,8 +332,19 @@ export function installLightZones(app, { probes = true } = {}) {
     if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
   });
   sweep();
-  // which of three's point lights are dome lamps (scene order, as the renderer collects them)
-  const softLamps = () => { const t = shared.lzLampSoft.value.fill(0); let n = 0; app.scene.traverseVisible((o) => { if (!o.isPointLight) return; if (n < LAMP_SLOTS) t[n] = o.userData.soft ? 1 : 0; n++; }); };
+  // size and look of every lamp's lens, in the order in which the renderer collects the lights; a light without a lens (the glow of the burners) has no mirror image
+  const lensBox = new THREE.Box3(), partBox = new THREE.Box3(), toRig = new THREE.Matrix4();
+  const lensSize = (o) => {
+    const u = o.userData; if (u.lensHalf) return u.lensHalf;
+    lensBox.makeEmpty(); const inv = app.root.matrixWorld.clone().invert();
+    for (const l of u.lenses || []) { if (!l.geometry) continue; l.geometry.boundingBox || l.geometry.computeBoundingBox(); lensBox.union(partBox.copy(l.geometry.boundingBox).applyMatrix4(toRig.multiplyMatrices(inv, l.matrixWorld))); }
+    return (u.lensHalf = lensBox.isEmpty() ? new THREE.Vector3() : lensBox.getSize(new THREE.Vector3()).multiplyScalar(0.5));
+  };
+  const softLamps = () => {
+    const P = shared.lzLampSize.value, S = shared.lzSpotSize.value; let n = 0, k = 0;
+    const put = (v, o) => { const h = lensSize(o), glow = o.userData.lenses?.length ? o.userData.lensGlow : 0; v.set(h.x, h.y, h.z, o.userData.soft ? -Math.max(glow, 0.01) : glow); };
+    app.scene.traverseVisible((o) => { if (o.isPointLight) { if (n < LAMP_SLOTS) put(P[n], o); n++; } else if (o.isSpotLight) { if (k < SPOT_SLOTS) put(S[k], o); k++; } });
+  };
   softLamps();
   let frame = 0;
   app.onUpdate(() => {
@@ -446,7 +513,7 @@ function installProbes(app) {
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
-    r.toneMappingExposure = written; selfGain.value = (app.photoEnv?.active ? 0.30 : 1) / Math.max(0.05, written);
+    r.toneMappingExposure = written; signalGain.value = 1 / Math.max(0.05, written * lzOutGain.value); selfGain.value = (app.photoEnv?.active ? 0.30 : 1) / Math.max(0.05, written);
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });

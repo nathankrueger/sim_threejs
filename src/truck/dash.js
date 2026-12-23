@@ -12,6 +12,7 @@ import { slab, shapeFrom } from './body-cab.js';
 import { patch } from './loft.js';
 import { fillet } from './sculpt.js';
 import { buildGlovebox } from './bins.js';
+import { buildDashTop } from './dash-top.js';
 import { DM, ss, lerp, label, labelMat, labelMesh, skin, sweepRows, knob, vent, std } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 export { label, labelMesh } from './dash-kit.js';
@@ -51,7 +52,7 @@ export function buildDash(root, screens, out) {
   surf(sweepRows(IN, [[-0.0014, -0.008], [-0.0014, 0.0030], [-0.0004, 0.0047], [0.0012, 0.0052], [0.0028, 0.0047], [0.0037, 0.0030], [0.0037, -0.004]]), [0, 0, 1], TM.chrome(), 'podAccent');
   surf(sweepRows(IN, [[-0.0014, 0.0010], [-0.0014, -0.0160]]), (p) => { const o = outward(p); return [-o[0], -o[1], 0]; }, DM.satin(), 'podReveal');
   // soft spine: a stitched band behind the frame, sinking into the pad toward the glass
-  const SP = [[0.0335, -0.0725], [0.0362, -0.0732], [0.0386, -0.0762], [0.0394, -0.0815], [0.0394, -0.1000], [0.0390, -0.1300], [0.0370, -0.1650], [0.0310, -0.2100], [0.0200, -0.2600], [0.0050, -0.3100], [-0.0140, -0.3500], [-0.0300, -0.3750]];
+  const SP = [[0.0335, -0.0725], [0.0362, -0.0732], [0.0386, -0.0762], [0.0394, -0.0815], [0.0394, -0.1000], [0.0372, -0.1006], [0.0340, -0.1012]];        // dash-top.js goes on from c = -0.100
   surf(sweepRows(IN, SP), outward, DM.pad(), 'podSpine');
   { const L = sweepRows(IN, [[0.0398, -0.0985]]).map((r) => r[0]), len = [0]; for (let i = 1; i < L.length; i++) len.push(len[i - 1] + Math.hypot(...L[i].map((v, k) => v - L[i - 1][k])));
     const at = (s) => { let i = 1; while (i < L.length - 1 && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1]); return L[i].map((v, k) => lerp(L[i - 1][k], v, t)); }, T = len[len.length - 1], n = Math.round(T / 0.0078);
@@ -59,39 +60,7 @@ export function buildDash(root, screens, out) {
     for (let i = 0; i < n; i++) { const a = new THREE.Vector3(...at((T * (i + 0.18)) / n)), b = new THREE.Vector3(...at((T * (i + 0.82)) / n)); m4.compose(a.clone().add(b).multiplyScalar(0.5), q.setFromUnitVectors(up, b.sub(a).normalize()), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); }
     im.name = 'spineStitch'; F.add(im); }
 
-  // -------------------------------------------------- pads either side of it
-  const gx = (z) => 3.916 + 0.04 * (1 - Math.min(1, (z / 0.83) ** 2));
-  const BASE = [[3.80, 1.5125], [3.70, 1.5160], [3.60, 1.5200], [3.54, 1.5232]];
-  const secEnd = (z) => { const e = 0.010 * ss(0.80, 0.872, Math.abs(z)); return [[gx(z), 1.509], ...BASE.map(([x, y]) => [x, y - e]), [3.505, 1.5248 - e], [3.492, 1.5254 - e], [3.4910, 1.5254 - e], [3.4895, 1.5254 - e], [3.4840, 1.5252 - e], [3.4760, 1.5243 - e], [3.4700, 1.5220 - e], [3.4665, 1.5185 - e], [3.4650, 1.5130 - e], [3.4650, 1.5000], [3.4660, 1.4850], [3.4680, 1.4760], [3.4860, 1.4720]]; };
-  const secRoll = (z) => { const r = 0.004 * (1 - ss(0.225, 0.30, z)) + 0.004 * ss(0.635, 0.6549, z); return [[gx(z), 1.509], ...BASE, [3.505, 1.5250], [3.4905, 1.5264], [3.4893, 1.5247], [3.4880, 1.5266], [3.4740, 1.5262], [3.4600, 1.5236], [3.4480, 1.5176], [3.4412 + r, 1.5086], [3.4390 + r, 1.4980], [3.4406 + r, 1.4872], [3.4462, 1.4788], [3.4560, 1.4738], [3.4860, 1.4722]]; };
-  const secMid = (z) => [[gx(z), 1.509], [3.80, 1.5125], [3.72, 1.5155], [3.68, 1.5160], ...Array.from({ length: 14 }, (_, i) => [3.665 - i * 0.0005, 1.508 - i * 0.002])];
-  const rows = []; const st = (z, f) => rows.push(f(z).map(([x, y]) => [x, y, z]));
-  for (const z of [-0.872, -0.850, -0.825, -0.80, -0.75, -0.70, -0.64, -0.605]) st(z, secEnd);
-  for (let i = 0; i <= 12; i++) st(-0.604 + (0.808 * i) / 12, secMid);
-  for (const z of [0.206, 0.25, 0.30, 0.38, 0.46, 0.54, 0.60, 0.635, 0.648, 0.6545]) st(z, secRoll);
-  for (const z of [0.6555, 0.70, 0.75, 0.80, 0.825, 0.850, 0.872]) st(z, secEnd);
-  surf(rows, [0, 1, 0], DM.pad(), 'dashPad', g);
-  /** height of the upper surface at (x, z) */
-  const line = (P, x) => { for (let i = 1; i < P.length; i++) if ((P[i - 1][0] - x) * (P[i][0] - x) <= 0) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0] || 1)); return 1.51; };
-  const spineTop = SP.slice(3).map(([d, c]) => toW(0, 0.248 + d, c));
-  const top = (x, z) => Math.max(line([[gx(z), 1.509], ...BASE, [3.49, 1.5258]], x), z > -0.60 && z < 0.21 && x < 3.77 ? line(spineTop, x) : 0);
-  const lay = (x, z, lift, yaw = 0) => { const h = new THREE.Group(), dy = (top(x + 0.04, z) - top(x - 0.04, z)) / 0.08; h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, dy, 0).normalize(), new THREE.Vector3(-dy, 1, 0).normalize())); h.rotateZ(yaw); h.position.set(x, top(x, z) + lift, z); g.add(h); return h; };
-  // airbag lid seam on the passenger pad: along the roll, then back to the corner of the glass
-  { const P = [[3.4892, 0.632], [3.4925, 0.645], [3.515, 0.676], [3.60, 0.742], [3.72, 0.800], [3.84, 0.826]], N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
-    surf(P.map(([x, z], i) => [-1, 1].map((s) => { const X = x + N[i][0] * 0.0009 * s, Z = z + N[i][1] * 0.0009 * s; return [X, top(X, Z) + 0.0005, Z]; })), [0, 1, 0], DM.seam(), 'airbagSeam', g); }
-  { const o = add(labelMesh(label('airbagPad', 260, 50, (c) => { c.font = '600 34px Arial'; c.fillStyle = 'rgba(8,8,9,0.8)'; c.letterSpacing = '4px'; c.fillText('AIRBAG', 130, 26); }), 0.034, 0.0065), lay(3.525, 0.560, 0.0008), 0, 0, 0, 'airbagText'); o.receiveShadow = true; }
-  // head-up display well in front of the driver, speaker / tray box in the middle (0111, 7664)
-  {
-    const trap = (w0, w1, d, r) => fillet([[-w0 / 2, -d / 2], [w0 / 2, -d / 2], [w1 / 2, d / 2], [-w1 / 2, d / 2]], r, 6), h = lay(3.612, -0.425, 0.009), W = trap(0.372, 0.320, 0.124, 0.022), I = trap(0.292, 0.262, 0.066, 0.010).map(([x, y]) => [x, y + 0.012]);
-    const s = shapeFrom(W); s.holes.push(poly(I)); plate(s, 0, 0.024, 0.006, DM.satin(), 'hudFrame', h, 3);
-    surf([...I, I[0]].map(([x, y]) => [[x, y, -0.004], [x * 0.985, y * 0.97, -0.020]]), (p) => [-p[0], -p[1], 0.3], DM.dull(), 'hudWell', h); plate(shapeFrom(trap(0.296, 0.266, 0.070, 0.008).map(([x, y]) => [x, y + 0.012])), -0.0155, 0.004, 0, DM.piano(), 'hudGlass', h);
-  }
-  {
-    const h = lay(3.655, 0.028, 0.010), o = fillet([[-0.170, -0.056], [0.170, -0.056], [0.195, 0.052], [-0.195, 0.052]], [0.02, 0.02, 0.03, 0.03], 6); plate(shapeFrom(o), 0, 0.030, 0.007, DM.satin(), 'speakerBox', h, 3);
-    add(labelMesh(label('perfTop', 760, 170, (c, W, H) => { c.beginPath(); c.moveTo(30, H - 14); c.lineTo(W - 30, H - 14); c.quadraticCurveTo(W, H / 2, W - 24, 10); c.lineTo(24, 10); c.quadraticCurveTo(0, H / 2, 30, H - 14); c.clip(); c.fillStyle = '#111214'; c.fillRect(0, 0, W, H); c.fillStyle = '#34363a'; for (let x = 0; x < W; x += 9) c.fillRect(x, 0, 3.2, H); }), 0.336, 0.062), h, 0, 0.012, 0.0006, 'speakerGrille');
-    const sen = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 20, 8), DM.piano()); sen.scale.z = 0.55; add(sen, h, 0.028, -0.034, 0.0008, 'sunSensor'); const sr = new THREE.Mesh(new THREE.TorusGeometry(0.0105, 0.0011, 6, 28), DM.frame()); add(sr, h, 0.028, -0.034, 0.0008, 'sunSensorRing');
-  }
-  for (const s of [-1, 1]) add(labelMesh(label('demist' + s, 560, 150, (c, W, H) => { c.save(); if (s > 0) { c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.moveTo(6, H * 0.72); c.quadraticCurveTo(W * 0.45, 0, W - 8, H * 0.16); c.quadraticCurveTo(W * 0.62, H, 6, H * 0.72); c.clip(); c.fillStyle = '#0c0c0d'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a3b3e'; c.lineWidth = 5; for (let x = 0; x < W + 80; x += 13) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x - 50, H); c.stroke(); } c.restore(); }), 0.180, 0.050), lay(3.690, s * 0.760, 0.0008, s * 0.22), 0, 0, 0, 'demisterGrille');
+  buildDashTop(g, { FX, FY, sT, cT, d: 0.0394, c: -0.1000, label, labelMesh });
 
   // ------------------------------------------------------------- pod faces
   const CO = { a: -0.4240, b: 0.1430, w: 0.356, h: 0.166, r: 0.056 };
@@ -138,9 +107,11 @@ export function buildDash(root, screens, out) {
   const swoop = (P, c0) => P.map(([a, b]) => [a, b, c0(a, b)]);
   const dense = (P, st2) => { const o = [P[0]]; for (let i = 1; i < P.length; i++) { const k = Math.max(1, Math.ceil(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / st2)); for (let j = 1; j <= k; j++) o.push([lerp(P[i - 1][0], P[i][0], j / k), lerp(P[i - 1][1], P[i][1], j / k)]); } return o; };
   {
-    const R = [...fillet([[0.6555, 0.190], [0.832, 0.190], [0.832, 0.042], [0.300, 0.042]], [0, 0.036, 0.044, 0], 10, false), ...dense([[0.290, 0.0418], [0.262, 0.0384], [0.234, 0.0346], [0.215, 0.0340], [-0.196, 0.0340], [-0.236, 0.0340]], 0.05).map((p) => p)];
+    const R = [...fillet([[0.6500, 0.190], [0.832, 0.190], [0.832, 0.042], [0.300, 0.042]], [0, 0.036, 0.044, 0], 10, false), ...dense([[0.290, 0.0418], [0.262, 0.0384], [0.234, 0.0346], [0.215, 0.0340], [-0.196, 0.0340], [-0.236, 0.0340]], 0.05).map((p) => p)];
     const tail = [[-0.244, 0.034], [-0.250, 0.034], [-0.2545, 0.034], [-0.2570, 0.034], [-0.2580, 0.034]]; R.push(...tail);
     surf(sweepRows(swoop(R, (a, b) => (b > 0.06 ? 0 : 0.010 * ss(0.300, 0.225, a) - 0.070 * (1 - Math.sqrt(Math.max(0, 1 - ((-0.216 - Math.min(a, -0.216)) / 0.042) ** 2))))), SEC, 1), (p) => (p[1] > 0.12 ? [0, 0.2, 1] : [0, -0.2, 1]), DM.brushed(), 'dashBand');
+    // its inner end, closed: a brushed cap where it butts against the roll of the pad (7875)
+    { const cap = shapeFrom(SEC.filter((p, i) => !i || p !== SEC[i - 1]).map(([n, c]) => [c, 0.190 + n])), q = new THREE.ShapeGeometry(cap); q.rotateY(-Math.PI / 2); const o = add(new THREE.Mesh(q, DM.brushed()), F, 0.6500, 0, 0, 'dashBandEnd'); o.material = Object.assign(DM.brushed().clone(), { side: THREE.DoubleSide, name: 'dashBrushedDS' }); }
     const Lp = fillet([[-0.6555, 0.190], [-0.832, 0.190], [-0.832, 0.042], [-0.560, 0.042]], [0, 0.036, 0.044, 0], 10, false); Lp.push([-0.540, 0.042], [-0.526, 0.042], [-0.517, 0.042], [-0.512, 0.042], [-0.5105, 0.042]);
     surf(sweepRows(swoop(Lp, (a, b) => (b > 0.06 ? 0 : -0.060 * (1 - Math.sqrt(Math.max(0, 1 - ((Math.max(a, -0.552) + 0.552) / 0.042) ** 2))))), SEC, -1), (p) => (p[1] > 0.12 ? [0, 0.2, 1] : [0, -0.2, 1]), DM.brushed(), 'dashBand');
   }

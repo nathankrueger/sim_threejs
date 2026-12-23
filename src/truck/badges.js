@@ -139,10 +139,11 @@ export function fx4(P, flip, xc, yTop) {
   const U = 0.00212, X0 = flip ? xc + 73.5 * U : xc - 73.5 * U, at = (L) => L.map(([x, y]) => [X0 + (flip ? -1 : 1) * x * U, yTop + (y - 34) * U]), out = [], add = (polys, h, m, n) => out.push([film(P, polys.map((q) => ({ outer: at(q[0]), holes: (q[1] || []).map(at) })), h), m, n]);
   const F = [[5.2, 6.8], [17, 6.8], [17, 15.4], [46, 15.4], [46, 19.2], [17, 19.2], [17, 23.4], [46, 23.4], [46, 28], [6.8, 28]];
   const Xs = [[59, 27.4], [69.5, 27.4], [77.6, 21.8], [84.5, 27.4], [94.8, 27.4], [84.2, 19], [94.5, 10.8], [83.2, 10.8], [77.4, 15.6], [69.4, 10.8], [58, 10.8], [70.8, 19]];
-  const four = [[103, 13.2], [130.5, 13.2], [130.5, 6.2], [143.5, 6.2], [144.8, 15], [144.8, 29.6], [126, 29.6], [103, 20.4]], eye = [[[108.5, 17.6], [130, 17.6], [130, 25.2]]];
+  const four = [[103, 13.2], [130.5, 13.2], [130.5, 6.2], [144.2, 6.2], [144.6, 13.0], [147.4, 13.6], [147.4, 18.6], [144.8, 19.2], [144.8, 29.6], [126, 29.6], [103, 20.4]], eye = [[[108.5, 17.6], [130, 17.6], [130, 25.2]]];
   const all = [F, Xs, four], fat = (d) => all.map((q) => [grow(q, d)]), txt = [];
   for (const [w, x] of [['OFF', 80], ['ROAD', 110]]) for (const q of line(w, 7.1, 5.0, 2.0, 1.3, 1.2, 1.35)) { const mv = (L) => L.map(([a, b]) => [a + x, b - 4.2]); txt.push([mv(q.outer), q.holes.map(mv)]); }
   add(fat(5.0), 0.0006, TM.decalSilver(), 'fx4Outline'); add([...fat(3.3), [[[101, 14.8], [103, 14.8], [103, 17], [101, 17]]]], 0.0014, TM.blackOut(), 'fx4Line'); add(fat(2.2), 0.0022, TM.decalSilver(), 'fx4Border');
-  add([[grow(eye[0], -0.2)]], 0.0030, TM.blackOut(), 'fx4Eye'); add([[F], [Xs]], 0.0030, TM.badgeRed(), 'fx4Red'); add([[[[134.5, 8.2], [142.6, 8.2], [143.2, 28], [134.5, 28]]]], 0.0030, TM.charcoal(), 'fx4Shade');
+  add([[grow(eye[0], -0.2)]], 0.0030, TM.blackOut(), 'fx4Eye'); add([[F], [Xs]], 0.0030, TM.badgeRed(), 'fx4Red'); // the right half of the 4's stem is a mid-grey panel; the light crossbar passes over it and ends in a small nub on the right (5683, 9458, 6810)
+  add([[[[136.9, 5.6], [145.2, 5.6], [145.5, 14.4], [136.9, 14.4]]], [[[136.9, 18.4], [145.6, 18.4], [145.6, 30.4], [136.9, 30.4]]]], 0.0030, TM.decalGrey(), 'fx4Shade');
   add(txt, 0.0010, TM.decalSilver(), 'fx4OffRoad'); return out;
 }

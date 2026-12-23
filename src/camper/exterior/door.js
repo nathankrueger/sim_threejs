@@ -203,9 +203,11 @@ export function buildDoor(app, group) {
   const bandY = (railL + railU) / 2, bandH = railU - railL - rb;
   const meshes = [
     panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar),
-    panel((divX + sw / 2 - bar) / 2, bandY, sw / 2 - bar - divX, bandH),
     panel(0, (0.28 + railL) / 2, sw - 2 * bar, railL - 0.28 - rb / 2),
   ];
+  // black plastic beside the slide panel, toward the hinges (user; 3124 and 5603 show screen there)
+  const fixed = rbox(sw / 2 - bar - divX + 0.006, bandH + 0.006, 0.004, new THREE.MeshStandardMaterial({ name: 'screenPlastic', color: 0x26282a, roughness: 0.6 }), { r: 0.001 });
+  fixed.name = 'screenFixedPanel'; fixed.position.set((divX + sw / 2 - bar) / 2, bandY, 0.001); fixed.castShadow = fixed.receiveShadow = true; scr.add(fixed); scrBars.push(fixed);
   for (const m of meshes) m.userData.noPick = true;        // you see through the screen, so the cursor goes through it too: shades, latch, outside
   const divider = addBar(divX, bandY, 0.016, bandH + 0.006, railD - 0.004);
   scrBars.push(divider);
@@ -221,8 +223,14 @@ export function buildDoor(app, group) {
   // slim curved pull near the hinge-side edge, a short finger rib at the other
   const slideKnob = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.052, 0.002], [0.003, -0.036, -0.012], [0.004, 0, -0.016], [0.003, 0.036, -0.012], [0, 0.052, 0.002]].map((p) => new THREE.Vector3(...p))), 24, 0.0045, 10), mat('plasticBlack'));
   slideKnob.position.set(slideTrackW / 2 - 0.045, 0.012, -0.004); slide.add(slideKnob);
-  // pressed ridge: down along the latch-side edge, then round the cut-out to the bottom (3123)
-  const ridge = [[lx + 0.016, SY * 0.42], [lx + 0.016, ly + 0.112], ...latchCurve(0.0125, 12).slice(1).map(([a, b]) => [lx + a, ly + b])], slideRib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ridge.map(([a, b]) => new THREE.Vector3(a, b, 0)), false, 'centripetal'), 70, 0.0034, 10).scale(1, 1, 0.75), slide.material); slideRib.position.z = -0.0042; slideRib.castShadow = slideRib.receiveShadow = true; slide.add(slideRib);
+  // pressed ridge (3124, 3123): straight down beside the stile, a tight corner, level toward the hinge side, then round the cut-out, ending just above the rail
+  const RO = 0.0105, RR = 0.0032, rc = 0.007, rx = lx + 0.0085, arc = latchCurve(RO, 40).slice(1), ry = ly + arc[0][1];
+  const ridge = [[rx, SY * 0.46], [rx, ry + rc]];
+  for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.PI / 2; ridge.push([rx + rc * (1 - Math.cos(t)), ry + rc * (1 - Math.sin(t))]); }
+  for (const [a, b] of arc) if (a > 0.0085 + rc + 0.003 && b > RR + 0.004) ridge.push([lx + a, ly + b]);
+  const rp = new THREE.CurvePath(); for (let k = 1; k < ridge.length; k++) rp.add(new THREE.LineCurve3(new THREE.Vector3(...ridge[k - 1], 0), new THREE.Vector3(...ridge[k], 0)));
+  const slideRib = new THREE.Mesh(new THREE.TubeGeometry(rp, 180, RR, 12).scale(1, 1, 0.75), slide.material); slideRib.position.z = -0.0042; slideRib.castShadow = slideRib.receiveShadow = true; slide.add(slideRib);
+  for (const q of [ridge[0], ridge[ridge.length - 1]]) { const e = new THREE.Mesh(new THREE.SphereGeometry(RR, 14, 10).scale(1, 1, 0.75), slide.material); e.position.set(...q, -0.0042); slide.add(e); }
   const sLatch = screenLatch(new THREE.MeshStandardMaterial({ name: 'screenLatch', color: 0x1b1c1d, roughness: 0.62, metalness: 0.0 })); sLatch.g.rotation.y = Math.PI; sLatch.g.position.set(-sw / 2 + bar - 0.002, railL + rb / 2 - 0.002, -railD / 2 + 0.002); scr.add(sLatch.g);
   // black catch on the main door that the screen door hooks onto, just above the lever latch (3125–3127)
   const tie = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRectShape(0.026, 0.022, 0.006), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 2 }), black);

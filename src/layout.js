@@ -187,7 +187,7 @@ export const OPENINGS = {
     // rectified from 8489 (driver) and 5546 (passenger) against the seam moulding and its step; the frames (5 cm round each opening) stay clear of
     // the moulding: cabover windows 6 cm above it, the two big ones behind the diagonal step. Inside: 3077, 3091, 2338
     kitchen:       { wall: 'right', x: [-0.355, 0.285], y: [2.455, 2.835], kind: 'S4' },   // top edge right under the uppers
-    dinetteExit:   { wall: 'left',  x: [-0.485, 0.481], y: [2.445, 2.978], kind: 'S4', exit: true },   // trim 1.08 m wide, 15 cm from the bath wall (3077 rectified); top edge behind the valance
+    dinetteExit:   { wall: 'left',  x: [-0.435, 0.531], y: [2.445, 2.978], kind: 'S4', exit: true },   // trim 1.08 m wide. Inside (3077) its rear edge is 15 cm from the bath wall, outside (5683, fitted to the shell) it sits 3 to 16 cm further forward: set between the two (user: toward the front)
     caboverRight:  { wall: 'right', x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
     caboverLeft:   { wall: 'left',  x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
     cabThru:       { wall: 'front', z: [-0.030, 0.330], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },

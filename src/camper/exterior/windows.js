@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape, cylinderBetween } from '../../core/geom.js';
+import { frameGeometry, roundedRectShape, cylinderBetween, rbox } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -119,7 +119,10 @@ function buildS4(app, group, id, label, spec) {
   root.add(inner);
   // flat cream trim: ~65 mm wide, 10 mm proud, small chamfer, screw caps every ~150 mm
   // (photos 6178, 3110, 3112). The blind cassettes hide inside the wall depth.
-  const trimMat = cream();
+  // everything on the room side of the glass: plain off-white plastic rails and black stays as in 3077 and 3079 (bright metal here broke up into dots),
+  // and no direct sun on parts this thin (the shadow map is too coarse for them)
+  const cabin = (m, o = {}) => { const c = m.clone(); Object.assign(c, o); c.userData = { ...m.userData, noSun: true, lzPatched: false }; return c; };
+  const trimMat = cabin(cream()), railMat = cabin(cream(), { name: 'blindRail', roughness: 0.62 }); railMat.color.multiplyScalar(0.90); const gripMat = cabin(railMat, { name: 'blindGrip' }); gripMat.color.multiplyScalar(0.86);
   const ow = w + 0.114, oh = h + 0.114, bv = 0.004;
   const fShape = roundedRectShape(ow - 2 * bv, oh - 2 * bv, 0.026);
   fShape.holes.push(roundedRectShape(w - 0.016 + 2 * bv, h - 0.016 + 2 * bv, 0.016, { path: true }));
@@ -136,9 +139,9 @@ function buildS4(app, group, id, label, spec) {
   const capG = new THREE.CylinderGeometry(0.0042, 0.0046, 0.0012, 14); capG.rotateX(-Math.PI / 2); // flat: domes glint as dots
   for (const [cx, cy] of caps) { const c = new THREE.Mesh(capG, trimMat); c.position.set(cx, cy, -0.0098); inner.add(c); }
   // slim cassettes at head and sill, inside the opening
-  const bar = (yy, hh, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, hh, 0.02), m); g.position.set(0, yy, 0.01); g.castShadow = true; inner.add(g); return g; };
+  const bar = (yy, hh, m) => { const g = rbox(w - 0.012, hh, 0.02, m, { r: 0.0035 }); g.position.set(0, yy, 0.01); g.castShadow = true; inner.add(g); return g; };
   bar(h / 2 - 0.011, 0.016, trimMat);
-  bar(-h / 2 + 0.011, 0.016, mat('trimAluminum'));
+  bar(-h / 2 + 0.011, 0.016, railMat);
   const openH = h - 0.042; // travel between the cassettes
   const top = h / 2 - 0.022, bottom = -h / 2 + 0.022;
 
@@ -147,20 +150,19 @@ function buildS4(app, group, id, label, spec) {
   scr.position.z = 0.014;
   scr.renderOrder = 3;
   inner.add(scr);
-  const scrRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.018, 0.014, 0.01), cream());
+  const scrRail = rbox(w - 0.018, 0.014, 0.01, railMat, { r: 0.003 });
   scrRail.position.z = 0.0145;
   inner.add(scrRail);
-  { const clip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.012), mat('plasticGrey')); clip.position.set(0, -0.002, -0.013); scrRail.add(clip); }
-  scrRail.material = mat('trimAluminum');
+  { const clip = rbox(0.07, 0.012, 0.012, gripMat, { r: 0.003 }); clip.position.set(0, -0.002, -0.013); scrRail.add(clip); }
 
   // pleated shade (pulls up)
   const pleats = new Pleats(w - 0.012, openH, Math.round(openH / 0.017), pleatMat());
   pleats.mesh.position.set(0, bottom, 0.002);
   inner.add(pleats.mesh);
-  const shRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.018, 0.014, 0.012), mat('trimAluminum'));
+  const shRail = rbox(w - 0.018, 0.014, 0.012, railMat, { r: 0.003 });
   shRail.position.z = 0.0025;
   inner.add(shRail);
-  const grip2 = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.009), mat('plasticGrey'));
+  const grip2 = rbox(0.085, 0.016, 0.009, gripMat, { r: 0.003 });
   grip2.position.set(0, 0.001, -0.0095); shRail.add(grip2);
 
   // latches on the sash's bottom edge, inside (photos 3110–3112): EXIT = 3 red levers, else 2 black
@@ -192,7 +194,7 @@ function buildS4(app, group, id, label, spec) {
   }
 
   // friction stays (both sides)
-  const stayMat = mat('chrome');
+  const stayMat = cabin(mat('plasticBlack'), { name: 'windowStay', roughness: 0.55 });
   // gas struts: body + chrome rod on each side, one instanced draw per part
   const stays = [];
   const strutBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.1, 14), mat('plasticBlack'), 2);

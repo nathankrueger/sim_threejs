@@ -22,7 +22,7 @@ const noseX = (y) => (y <= 2.5 ? 3.262 : 3.262 - 0.8435 * (y - 2.5));
 /** upholstered valance group: black board, grey liner behind the arch, grey piping */
 export function hangValance(root, v, pos, ry, name) {
   const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
-  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valanceLeather')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valancePiping')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
   return vg;
 }
 
@@ -189,15 +189,20 @@ export function buildBed(ctx) {
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
   const trackY = oT - 0.002;
   // bed side of the wall above the opening (2802): a wood rail with its screw holes, the drape's ivory track along its lower edge, one short
-  // post from the rail up to the ceiling, a row of screws in the wallpaper, and the pale bead where wall and ceiling meet
-  { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = oz1 + T + 0.001, yR = oT + 0.0125, yT = yR + 0.056;
+  // post from the rail up to the ceiling, three screws in the wallpaper, and the pale bead where wall and ceiling meet. All placed by working out
+  // where 2802 was taken from: post 48 mm wide on the driver side of the middle, holes every 35 cm, rail 30 mm above a 25 mm track
+  { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = oz1 + T + 0.001, yR = oT + 0.0185, yT = yR + 0.030;
     slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], wood(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
-    slab(root, [E - 0.003, yT - 0.002, 0.062], [E + 0.0185, K.CEIL + 0.004, 0.140], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
-    const tr = new THREE.Shape([[0, 0.0125], [0.021, 0.0125], [0.021, 0.0098], [0.0245, 0.0085], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
+    slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.CEIL + 0.004, -0.111], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
+    const tr = new THREE.Shape([[0, 0.0185], [0.021, 0.0185], [0.021, 0.0155], [0.0245, 0.0142], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
     const tg = new THREE.ExtrudeGeometry(tr, { depth: zb - za - 0.004, bevelEnabled: false }), tm = new THREE.Mesh(tg, ivory); tm.name = 'drapeTrack'; tm.position.set(E + 0.0010, oT, za + 0.002); tm.castShadow = tm.receiveShadow = true; root.add(tm);
-    const hole = new THREE.CylinderGeometry(0.0042, 0.0042, 0.0012, 18).rotateZ(Math.PI / 2), head = new THREE.SphereGeometry(0.0040, 14, 8).scale(0.45, 1, 1), hz = [-0.62, -0.30, 0.02, 0.34, 0.60], sz = [-0.66, -0.42, -0.17, 0.20, 0.41, 0.58];
-    root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0190, yR + 0.030, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', color: 0x120d09, roughness: 1 })));
-    root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0006, yT + 0.012, z]])), mat('stainless'))); }
+    // sunk screws: a shallow brown hole, shaded at the top, with a dull screw at the bottom; small round-head screws in the wallpaper, no brighter than the paper
+    const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hq = hc.getContext('2d'), lg = hq.createLinearGradient(0, 0, 0, 64);
+    lg.addColorStop(0, '#2c221a'); lg.addColorStop(0.45, '#4a3b2f'); lg.addColorStop(1, '#7d6a58'); hq.fillStyle = lg; hq.fillRect(0, 0, 64, 64); hq.fillStyle = '#5d554c'; hq.beginPath(); hq.arc(34, 38, 13, 0, 7); hq.fill(); hq.strokeStyle = '#30281f'; hq.lineWidth = 4; hq.beginPath(); hq.moveTo(28, 44); hq.lineTo(40, 32); hq.stroke();
+    const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace;
+    const hole = new THREE.CircleGeometry(0.0043, 20).rotateY(Math.PI / 2), head = new THREE.SphereGeometry(0.0028, 14, 8).scale(0.42, 1, 1), hz = [-0.700, -0.354, -0.006, 0.349, 0.696], sz = [0.040, 0.274, 0.475];
+    root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0194, yR + 0.016, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', map: ht, roughness: 0.9 })));
+    root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0004, yT + 0.006, z]])), new THREE.MeshStandardMaterial({ name: 'wallScrew', color: 0x8a857b, roughness: 0.5, metalness: 0.4 }))); }
   { const bead = new THREE.MeshStandardMaterial({ name: 'jointBead', color: 0xd9d5ca, roughness: 0.5 }), b = 0.0105; for (const [x0, x1] of [[E - 0.003, E + b], [WX - b, WX + 0.003]]) slab(root, [x0, K.CEIL - 0.0095, -zW + 0.004], [x1, K.CEIL + 0.006, zW - 0.004], bead, { r: 0.003, cast: false }).name = 'ceilingBead'; }
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.012 });   // parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });

@@ -87,6 +87,13 @@ void main() {`); };   // see-through double-sided glass is drawn in two passes; 
   c.customProgramCacheKey = () => key.call(m) + '|outdoors'; return c;
 }
 
+/** Same material, always lit as part of the cab: for the dash's far edge, which runs on under the windshield past the zone's box. */
+export function indoors(m) {
+  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
+  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define lzZoneW( w ) ( 2 )\nvoid main() {'); };
+  c.customProgramCacheKey = () => key.call(m) + '|indoors'; return c;
+}
+
 export const TM = {
   // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
   // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
@@ -112,6 +119,7 @@ export const TM = {
   figureBlack: () => once('figureBlack', () => outdoors(new THREE.MeshStandardMaterial({ name: 'figureBlack', color: 0x1b1c1e, roughness: 0.55 }))),
   badgeRed: () => once('badgeRed', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'badgeRed', color: 0xc01a22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
   decalSilver: () => once('decalSilver', () => new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 0.35 })),
+  decalGrey: () => once('decalGrey', () => new THREE.MeshStandardMaterial({ color: 0x86898f, roughness: 0.42, metalness: 0.35 })),
   satinBlack: () => once('satinBlack', () => new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.42, metalness: 0.2 })),
   underbody: () => once('underbody', () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.75, metalness: 0.3 })),
   frameBlack: () => once('frameBlack', () => new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.55, metalness: 0.35 })),

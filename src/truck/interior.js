@@ -4,13 +4,12 @@
 // seats (seats.js), door trims (attached to door groups), overhead console, visors.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { D, ghZ, backX, skinY } from './dims.js';
 import { TM, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
 import { shapeFrom, roundedBoxGeo, roofY, WSC, shell, topT, cornerDrop } from './body-cab.js';
-import { frameAt } from './sculpt.js';
+import { frameAt, subdivide } from './sculpt.js';
 import { buildDash, buildWheel, buildColumn } from './dash.js';
 import { skin } from './dash-kit.js';
 import { buildScreens } from './screens.js';
@@ -59,7 +58,7 @@ function fitToBody(group) {
   const v = new THREE.Vector3(), Z0 = 0.62, inv = new THREE.Matrix4(); group.updateMatrixWorld(true);
   group.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes.position) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
-    o.geometry = new TessellateModifier(0.045, 7).modify(o.geometry.clone()); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
+    o.geometry = o.userData.fine ? o.geometry.clone() : subdivide(o.geometry, 0.045); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
     inv.copy(o.matrixWorld).invert();
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = Math.abs(v.z), k = Math.min(1, (skinY(v.y) - 0.070 - Z0) / (0.875 - Z0)); if (a > Z0 && k < 1) { v.z = Math.sign(v.z) * (Z0 + (a - Z0) * k); v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z); } }
     P.needsUpdate = true; o.geometry.computeBoundingSphere();
@@ -73,7 +72,7 @@ function keepBehindSkin(root, names, d = 0.018) {
   root.traverse((o) => {
     if (!o.isMesh || !(names.includes(o.name) || names.includes(o.material?.name))) return;
     let P = o.geometry.attributes.position, near = false; for (let i = 0; i < P.count && !near; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); near = v.x < 1.82; } if (!near) return;
-    if (P.count < 1200) { o.geometry = new TessellateModifier(0.035, 7).modify(o.geometry.clone()); P = o.geometry.attributes.position; }
+    if (P.count < 1200) { o.geometry = subdivide(o.geometry, 0.035); P = o.geometry.attributes.position; }
     inv.copy(o.matrixWorld).invert(); let moved = false;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.x > 1.84 || v.y < 1.50) continue; const sg = Math.sign(v.z) || 1;

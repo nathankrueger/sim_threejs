@@ -2,7 +2,7 @@
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
 import { lzOutGain } from './outgain.js';
-import { setLampDaylight } from './lights.js';
+import { setLampDaylight, tickSignals } from './lights.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -702,6 +702,7 @@ export class App {
       this._shadowClock += dt;
       if (moving || this._shadowDirty || this._shadowClock > 0.5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
       for (const f of this.updaters) f(dt, this.time);
+      tickSignals();
       tickSystems(dt, { sunElevation: this.sunElevation });
       if (this.mode === 'orbit') this.orbit.update(); else this._updateWalk(dt);
       setListenerZone(this._listenerZone());

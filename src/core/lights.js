@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { registerInteractable, changed } from './interact.js';
 import { emissiveMat } from './materials.js';
+import { signalGain } from './outgain.js';
 
 const fixtures = new Map();
 /** Lamps indoors, as the picture sees them: by day the eye is set for daylight, and the same lamp adds far less to the room (user). 1 at night. */
@@ -29,6 +30,7 @@ const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
  *  register                  false to skip HUD/click registration (e.g. brake lights driven by code)
  *  on                        initial state
  *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightzones.js, tracer.c)
+ *  signal                    signal lamp outside: lensGlow is how bright the lens looks on the picture, whatever the exposure (tickSignals)
  *  castShadow                (spot only, use sparingly)
  */
 export function createLight(o) {
@@ -36,7 +38,7 @@ export function createLight(o) {
     id, label = id, group = 'Lights', parent, position = [0, 0, 0], kind = 'point',
     color = 0xfff1dc, intensity = 3, distance = 6, decay = 2, angle = Math.PI / 3, penumbra = 0.6,
     target = null, lenses = [], lensColor = color, lensGlow = 2.5, clickTargets = null,
-    register = true, on = false, castShadow = false, lensBase = null, soft = false,
+    register = true, on = false, castShadow = false, lensBase = null, soft = false, signal = false,
   } = o;
   let light = null;
   if (kind !== 'none') {
@@ -54,7 +56,7 @@ export function createLight(o) {
         light = new THREE.PointLight(color, 0, distance, decay);
       }
       light.position.set(...position);
-      light.userData.fixtureId = id; light.userData.soft = soft;
+      light.userData.fixtureId = id; light.userData.soft = soft; light.userData.lenses = lenses; light.userData.lensGlow = lensGlow;
       parent.add(light);
     }
   }
@@ -62,13 +64,13 @@ export function createLight(o) {
   for (const l of lenses) l.material = lensMat;
 
   const fx = {
-    id, label, light, lensMat, on: false, intensity, lensGlow, dim: 1,
+    id, label, light, lensMat, signal, on: false, intensity, lensGlow, dim: 1,
     set(v) {
       const was = this.on;
       this.on = !!v;
       const k = this.on ? this.dim : 0;
       if (this.light) this.light.intensity = this.intensity * k * (INDOORS.test(this.id) ? lampDay : 1);
-      this.lensMat.emissiveIntensity = this.lensGlow * k * (INDOORS.test(this.id) ? Math.sqrt(lampDay) : 1);
+      this.lensMat.emissiveIntensity = this.lensGlow * k * (INDOORS.test(this.id) ? Math.sqrt(lampDay) : this.signal ? signalGain.value : 1);
       if (was !== this.on) changed(); // only notify the UI on real state changes
       return this;
     },
@@ -88,6 +90,14 @@ export function createLight(o) {
     });
   }
   return fx;
+}
+
+let lastGain = 1;
+/** every frame: signal lamps follow the exposure */
+export function tickSignals() {
+  if (Math.abs(signalGain.value / lastGain - 1) < 0.01) return;
+  lastGain = signalGain.value;
+  for (const f of fixtures.values()) if (f.signal && f.on) f.lensMat.emissiveIntensity = f.lensGlow * f.dim * lastGain;
 }
 
 export function getLight(id) { return fixtures.get(id); }

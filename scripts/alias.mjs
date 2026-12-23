@@ -1,18 +1,19 @@
 // Finds dotted, dashed and sparkling lines whatever causes them: every view is drawn as the app draws it and once more 16 times finer; where
 // the normal picture has a pixel much brighter than the fine one says it should be, the picture is breaking up.
-//   node scripts/alias.mjs [--rig=camper|truck|out] [--n=30] [--out=DIR] [--open=id,id] [--time=0.5] [--only=camperExterior,camperInterior]
+//   node scripts/alias.mjs [--rig=camper|truck|out] [--n=30] [--out=DIR] [--open=id,id] [--time=0.5] [--view='x,y,z@tx,ty,tz;…'] [--only=camperExterior,camperInterior]
 import { openRig } from '../tests/rig.mjs';
 import fs from 'node:fs';
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; })), where = opt.rig || 'camper', W = 960, H = 600;
 const only = opt.only || (where === 'truck' ? 'truck' : where === 'camper' ? 'camperExterior,camperInterior' : ''), t0 = Date.now();
 const rig = await openRig(`&photo&noao&nobloom&nomirror&q=high${only ? '&only=' + only : ''}`, { width: W, height: H }).catch((e) => { if (!only) throw e; return null; }) ?? await openRig('&photo&noao&nobloom&nomirror&q=high', { width: W, height: H }); const p = rig.page; if (opt.out) fs.mkdirSync(opt.out, { recursive: true });
 await p.waitForFunction(() => window.__photoReady, null, { timeout: 60000 });
-const r = await p.evaluate(async ({ where, N, W, H, PICS, OPEN, TIME, LEFT }) => {
+console.log(`page ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+const r = await p.evaluate(async ({ where, N, W, H, PICS, OPEN, TIME, LEFT, VIEW }) => {
   const app = window.__app, THREE = await import('/node_modules/.vite/deps/three.js'), { TRUCK: T } = await import('/src/layout.js'), r = app.renderer, wait = (ms) => new Promise((k) => setTimeout(k, ms)), K = 4;
-  const pts = where === 'camper' ? [[-1.6, 2.95, 0.1], [-1.0, 3.0, 0.1], [-0.3, 3.0, 0.05], [0.3, 2.95, 0.1], [0.75, 2.95, 0.1], [0.2, 2.45, 0.1], [1.9, 2.85, 0.0], [2.4, 2.8, -0.3], [-1.3, 2.8, -0.75]]
+  const pts = VIEW.length ? VIEW : where === 'camper' ? [[-1.6, 2.95, 0.1], [-1.0, 3.0, 0.1], [-0.3, 3.0, 0.05], [0.3, 2.95, 0.1], [0.75, 2.95, 0.1], [0.2, 2.45, 0.1], [1.9, 2.85, 0.0], [2.4, 2.8, -0.3], [-1.3, 2.8, -0.75]]
     : where === 'truck' ? [[2.9, T.roofY - 0.28, 0.45], [2.9, T.roofY - 0.28, -0.45], [3.5, T.roofY - 0.32, 0.42], [3.5, T.roofY - 0.32, -0.42]] : [[-5, 1.7, 2.4], [-5, 1.7, -2.6], [-1, 1.7, 5], [2.5, 1.7, 5], [6.5, 1.7, 4], [9.5, 1.7, 0.5], [6.5, 1.7, -4.2], [1.5, 1.7, -5], [-2, 1.7, -5], [14, 1.7, 7]];
   const dirs = [[1, -0.1, 0], [-1, -0.1, 0], [0, -0.05, 1], [0, -0.05, -1], [0.7, 0.35, 0.7], [0.7, 0.35, -0.7], [-0.7, 0.35, 0.7], [-0.7, 0.35, -0.7], [0.7, -0.7, 0.7], [-0.7, -0.7, 0.7], [0.7, -0.7, -0.7], [-0.7, -0.7, -0.7]], views = [];
-  for (const q of pts) if (where === 'out') for (const y of [0.9, 2.2]) views.push([q, [Math.max(-1.5, Math.min(4.4, q[0] * 0.55)), y, 0]]); else for (const d of dirs) views.push([q, q.map((c, i) => c + d[i])]);
+  if (VIEW.length) for (const v of VIEW) views.push([v.slice(0, 3), v.slice(3)]); else for (const q of pts) if (where === 'out') for (const y of [0.9, 2.2]) views.push([q, [Math.max(-1.5, Math.min(4.4, q[0] * 0.55)), y, 0]]); else for (const d of dirs) views.push([q, q.map((c, i) => c + d[i])]);
   const step = Math.max(1, views.length / N), pick = []; for (let i = 0; i < views.length; i += step) pick.push(views[Math.floor(i)]);
   if (TIME !== 0.5) app.setTimeOfDay(TIME); { const { activate } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js'); for (const id of OPEN) { activate(id); for (let i = 0; i < 150; i++) tickActuators(0.02); } } app._shadowDirty = true;
   const cam = new THREE.PerspectiveCamera(66, W / H, 0.03, 200), lo = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, samples: 4 }), hi = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, samples: 4 }), a = new Float32Array(W * H * 4), b = new Float32Array(W * H * 4), out = [], pics = [], ray = new THREE.Raycaster(), nd = new THREE.Vector2(); let total = 0, seen = 0; const t0 = performance.now(), tally = new Map();
@@ -30,7 +31,7 @@ const r = await p.evaluate(async ({ where, N, W, H, PICS, OPEN, TIME, LEFT }) =>
     if (PICS) { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = ((H - 1 - y) * W + x) * 4, z = (y * W + x) * 4; for (let j = 0; j < 3; j++) { const v = Math.max(0, a[q + j]) * ex; im.data[z + j] = 255 * (v / (v + 0.6)) ** 0.6; } im.data[z + 3] = 255; } g.putImageData(im, 0, 0); g.strokeStyle = '#f0f'; for (const [x, y] of spots) { g.beginPath(); g.arc(x, H - 1 - y, 6, 0, 7); g.stroke(); } g.fillStyle = '#ff0'; g.font = '16px sans-serif'; g.fillText(`${n}  ${pos} > ${rec.at}  ${rec.names[0]}`, 8, 20); rec.pic = pics.push(c.toDataURL('image/png')) - 1; }
   }
   return { total, seen, all: pick.length, pics, out: out.sort((x, y) => y.n - x.n), tally: [...tally].sort((x, y) => y[1] - x[1]).slice(0, 22) };
-}, { where, N: +(opt.n || 30), W, H, PICS: !!opt.out, OPEN: opt.open ? String(opt.open).split(',') : [], TIME: +(opt.time || 0.5), LEFT: Math.max(20000, 88000 - (Date.now() - t0)) });
+}, { where, N: +(opt.n || 30), W, H, PICS: !!opt.out, OPEN: opt.open ? String(opt.open).split(',') : [], TIME: +(opt.time || 0.5), VIEW: opt.view ? String(opt.view).split(';').map((v) => v.split(/[,@]/).map(Number)) : [], LEFT: Math.max(12000, 58000 - (Date.now() - t0)) });
 if (opt.out) r.out.slice(0, 9).forEach((o, i) => fs.writeFileSync(`${opt.out}/${i}.png`, Buffer.from(r.pics[o.pic].split(',')[1], 'base64')));
 await rig.close();
 for (const o of r.out.slice(0, 10)) console.log(`${o.n} px  from ${o.pos} toward ${o.at}: ${o.names.join(', ')}`);

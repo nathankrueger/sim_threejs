@@ -192,3 +192,23 @@ export function gridOn(P, na, nb) {
   for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, c = a + na + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
 }
+
+/**
+ * Every edge longer than `max` halved until none is left. Whether an edge is split depends on its length alone, so the triangles on
+ * both sides of it split alike and no pinholes open (three's TessellateModifier leaves some, seen as dark dots). Returns a new geometry.
+ */
+export function subdivide(g, max) {
+  const names = Object.keys(g.attributes), at = Object.fromEntries(names.map((k) => [k, { n: g.attributes[k].itemSize, v: Array.from(g.attributes[k].array) }])), p = at.position.v, m2 = max * max;
+  let I = g.index ? Array.from(g.index.array) : Array.from({ length: g.attributes.position.count }, (_, i) => i), count = g.attributes.position.count;
+  const long = (a, b) => (p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 1] - p[b * 3 + 1]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2 > m2;
+  for (let pass = 0; pass < 12; pass++) {
+    const mid = new Map(), cut = (a, b) => { if (!long(a, b)) return -1; const lo = Math.min(a, b), hi = Math.max(a, b), k = lo * 4194304 + hi; let m = mid.get(k); if (m === undefined) { m = count++; mid.set(k, m); for (const q of names) { const { n, v } = at[q]; for (let i = 0; i < n; i++) v.push((v[a * n + i] + v[b * n + i]) / 2); } } return m; }, out = [];
+    for (let t = 0; t < I.length; t += 3) {
+      let a = I[t], b = I[t + 1], c = I[t + 2], x = cut(a, b), y = cut(b, c), z = cut(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0);
+      if (!n) out.push(a, b, c); else if (n === 3) out.push(a, x, z, x, b, y, z, y, c, x, y, z);
+      else { while (n === 1 ? x < 0 : z >= 0) [a, b, c, x, y, z] = [b, c, a, y, z, x]; if (n === 1) out.push(a, x, c, x, b, c); else out.push(x, b, y, a, x, y, a, y, c); }
+    }
+    I = out; if (!mid.size) break;
+  }
+  const o = new THREE.BufferGeometry(); for (const k of names) o.setAttribute(k, new THREE.Float32BufferAttribute(at[k].v, at[k].n)); o.setIndex(I); return o;
+}

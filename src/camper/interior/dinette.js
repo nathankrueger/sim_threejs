@@ -282,9 +282,10 @@ export function buildDinette(ctx) {
   const wallPanel = new THREE.Mesh(pg, ply()); wallPanel.name = 'dinetteWallPanel'; wallPanel.receiveShadow = true; root.add(wallPanel);
 
   // ---------------------------------------------------------------- arched black valance between the cabinet and the window (2340, 3077, 3112)
-  const v = valance(win.x[1] - win.x[0] + 0.235, { depth: 0.125, hEnd: 0.16, hMid: 0.078 });
+  // 3077, 3112: black leather board 14 cm high at the ends and 5 cm in the middle, one piped arch, and behind it a grey board with a straight lower edge
+  const v = valance(win.x[1] - win.x[0] + 0.205, { depth: 0.122, hEnd: 0.138, hMid: 0.050, straight: true });
   const vg = new THREE.Group(); vg.name = 'dinetteValance'; vg.userData.static = true; vg.position.set((win.x[0] + win.x[1]) / 2, UB - 0.0255, zW + 0.0105); root.add(vg);
-  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valanceLeather')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valancePiping')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
 
   return { conv, table, seatAct };
 }

@@ -49,7 +49,7 @@ export function buildSmokeAlarm({ app, root }) {
   const floor = add(moulded(inset(Array.from({ length: 120 }, (_, i) => rim(i * 3))), [[(FLOOR - 0.4) * mm, 0.0004], [FLOOR * mm, 0]], size), faceM);
   // the raised right part of the face, cut out along the teardrop
   const a0 = -119, a1 = 105.5, tip = (a) => rim(a).map((v) => v / mm), curve = new THREE.CatmullRomCurve3([tip(a1), [-4.4, 41], [5.2, 17], [9.6, -3], [7.2, -22], [-2.6, -37], [-15, -45.6], tip(a0)].map(([x, y]) => new THREE.Vector3(x * mm, y * mm, 0)), false, 'centripetal').getPoints(44).map((p) => [p.x, p.y]).slice(1, -1);
-  const plate = add(moulded(inset([...Array.from({ length: 77 }, (_, i) => rim(a0 + (a1 - a0) * i / 76)), ...curve]), [[(FLOOR - 0.2) * mm, 0], [(FLOOR + 0.3) * mm, 0.0001], [(FLOOR + 1.0) * mm, 0.0006], [(FLOOR + 1.6) * mm, 0.0013], [DEEP * mm, 0.0024]], size, { crease: 0.6 }), faceM);
+  const plate = add(moulded(inset([...Array.from({ length: 77 }, (_, i) => rim(a0 + (a1 - a0) * i / 76)), ...curve]), [[(FLOOR - 0.2) * mm, 0], [(FLOOR + 0.3) * mm, 0.0001], [(FLOOR + 1.0) * mm, 0.0006], [(FLOOR + 1.6) * mm, 0.0013], [DEEP * mm, 0.0024]], size, { crease: 0.3 }), faceM);
   // push button in the far end of the teardrop, a dark gap round it
   const B = [[-43, -24.2], [-41.6, -31], [-36, -39.4], [-27, -44], [-17, -41.4], [-9.4, -34.4], [-11.6, -28.2]].map(([x, y]) => new THREE.Vector3(x * mm, y * mm, 0)), ring = (grow) => inset(inset(new THREE.CatmullRomCurve3(B, true, 'catmullrom', 0.35).getPoints(56).slice(0, 56).map((p) => [p.x, p.y]))(-grow * mm));
   add(moulded(ring(0.55), [[(FLOOR - 0.3) * mm, 0], [(FLOOR + 0.06) * mm, 0]], [1, 1]), new THREE.MeshStandardMaterial({ color: 0x3a352f, roughness: 0.9 }));

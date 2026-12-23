@@ -120,7 +120,7 @@ export function cushionVinyl(tone, seam) {
  * Upholstered board across the top of a window. Local frame: x along the wall, y up (0 = top),
  * z out of the wall (0 = wall). Returns { board, liner, piping }.
  */
-export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04 } = {}) {
+export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false } = {}) {
   const hw = w / 2, arc = (end, mid, s, inset) => {
     s.moveTo(-hw + inset, 0); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
     s.bezierCurveTo(-hw * 0.62, -mid - (end - mid) * 0.12, -hw * 0.34, -mid, 0, -mid);
@@ -135,10 +135,11 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
     [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [hw - 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
     [boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]],
   ]);
-  const liner = ext(arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
+  const plain = () => { const s = new THREE.Shape(), a = hw - 0.026; s.moveTo(-a, 0); s.lineTo(-a, 0.003 - hEnd); s.lineTo(a, 0.003 - hEnd); s.lineTo(a, 0); s.closePath(); return s; };
+  const liner = ext(straight ? plain() : arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
   // piping follows the arch along the front lower edge
-  const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y + 0.002, depth - 0.006));
-  const piping = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.0042, 8, false);
+  const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
+  const piping = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.0052, 12, false);
   return { board, liner, piping };
 }
 

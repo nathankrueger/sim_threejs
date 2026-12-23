@@ -29,17 +29,22 @@ export function buildLights(ctx) {
     if (fx.lensMat) { const t = lensTextures(); Object.assign(fx.lensMat, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
+  // Dinette reader (3077): flat round nickel base with a small black push button, a short six-sided stem, and a small spot, dark behind, that
+  // widens into a bright ribbed collar round the lens
   const reader = (id, label, pos, target, group = 'Lights') => {
-    const g = new THREE.Group(); g.userData.static = true; g.position.set(...pos); root.add(g);
-    const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.012, 24), mat('satinNickel')); puck.position.y = -0.006; g.add(puck);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8), mat('satinNickel')); stem.position.y = -0.035; g.add(stem);
-    const dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)).normalize();
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.045, 18), mat('satinNickel'));
-    head.position.set(0, -0.065, 0); head.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); g.add(head);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.016, 18), new THREE.MeshStandardMaterial());
-    lens.position.copy(head.position).addScaledVector(dir, 0.0235); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
+    const g = new THREE.Group(); g.userData.static = true; g.name = 'dinetteReader'; g.position.set(...pos); root.add(g);
+    const nickel = mat('satinNickel'), black = lmat('black'), put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const turn = (P, n = 36) => new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), n);
+    const base = put(turn([[0, -0.0145], [0.0325, -0.0145], [0.0352, -0.0135], [0.0360, -0.0115], [0.0360, 0]]), nickel);
+    const btn = put(new THREE.BoxGeometry(0.0075, 0.0055, 0.003), black); btn.position.set(Math.sin(0.42) * 0.0362, -0.0088, Math.cos(0.42) * 0.0362); btn.rotation.y = 0.42;
+    const stem = put(new THREE.CylinderGeometry(0.0050, 0.0050, 0.027, 6), nickel); stem.position.y = -0.0275;
+    const joint = new THREE.Vector3(0, -0.047, 0), dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)).sub(joint).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), at = (t) => joint.clone().addScaledVector(dir, t);
+    const ball = put(new THREE.SphereGeometry(0.0062, 16, 12), nickel); ball.position.copy(joint);
+    const body = put(turn([[0.0170, -0.0200], [0.0140, 0.0060], [0.0128, 0.0090], [0, 0.0095]]), black); body.quaternion.copy(q); body.position.copy(at(0.006));
+    const collar = put(turn([[0.0184, -0.0345], [0.0206, -0.0345], [0.0210, -0.0330], [0.0204, -0.0300], [0.0206, -0.0285], [0.0196, -0.0255], [0.0198, -0.0240], [0.0188, -0.0210], [0.0168, -0.0195]]), mat('chrome')); collar.quaternion.copy(q); collar.position.copy(at(0.006));
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0184, 28), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0400)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
     const local = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos));
-    return createLight({ id, label, group, parent: g, position: [lens.position.x, lens.position.y, lens.position.z], kind: 'spot', target: [local.x, local.y, local.z], angle: 0.5, penumbra: 0.7, color: 0xfff0dc, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, head] });
+    return createLight({ id, label, group, parent: g, position: lens.position.toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xfff0dc, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, collar, base, btn] });
   };
   // Bed reader (3079, 3083, 3089): a satin steel puck screwed to the linen wall in the corner between the window trim and the sloping
   // nose, a short arm, a small spot with a bright collar, and a black USB cord hanging from the puck.
@@ -70,8 +75,8 @@ export function buildLights(ctx) {
   const du = DU.x, duY = DU.bottom - 0.001;
   const dw = DU.window || [-0.60, 0.41];                    // a swivel reader at each end of the uppers, in the corners, the dome under the joint between the two doors (3077)
   L.dinetteUnder = dome('int.dinetteUnder', 'Dinette under-cabinet light', [(DU.x[0] + DU.x[1]) / 2 - 0.075, duY, -0.955], { intensity: 0.6, distance: 2.6 });
-  L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [DU.x[0] + 0.190, duY, -0.935], [DU.x[0] + 0.42, K.tableTop, -0.72]);
-  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.170, duY, -0.935], [DU.x[1] - 0.42, K.tableTop, -0.72]);
+  L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [DU.x[0] + 0.091, duY, K.DUF - 0.046], [DU.x[0] + 0.40, K.tableTop, -0.70]);
+  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.295, duY, K.DUF - 0.046], [DU.x[1] - 0.52, K.tableTop, -0.70]);
   // two in the cabover, one over each side window, long axis across, on the flat strip between the padded rib and the side wall (3079, 3085, 3089)
   for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.2, 3.2612, side * 0.955], { rotY: Math.PI / 2, tilt: -0.085, group: 'Bed', intensity: 0.7, distance: 3.2 });
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {      // in the corner under the two valances, clear of both

@@ -98,6 +98,7 @@ const defs = {
     const s = T.leatherette('steelgrey', '#585b5f');
     return noSun(new THREE.MeshPhysicalMaterial({ name: 'valanceLining', color: 0x3b3d41, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.56 }));
   },
+  valancePiping: () => noSun(new THREE.MeshStandardMaterial({ name: 'valancePiping', color: 0x55504b, roughness: 0.9, envMapIntensity: 0.35 })),
   leatherBlack: () => {
     const s = T.leatherette('black', '#1c1c1d');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x444444) });

@@ -4,11 +4,10 @@
 // negative Z scale on their group (three.js flips culling automatically).
 import * as THREE from 'three';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, BAND, bandY, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
 import { TM, outdoors } from './mats.js';
 import { patch } from './loft.js';
-import { relief, fillet, dense, lerp, frameAt, wrapOn, gridOn } from './sculpt.js';
+import { relief, fillet, dense, lerp, frameAt, wrapOn, gridOn, subdivide } from './sculpt.js';
 import { powerStroke } from './badges.js';
 import { roundedRectShape } from '../core/geom.js';
 import { buildTowMirror } from './tow-mirror.js';
@@ -201,7 +200,7 @@ export function buildCab(root) {
     if (kind === 'front') {                                       // matte sail: front edge parallel to the shut line, carries the mirror (2772, 6271)
       const hl = holeF.length - 1, tipI = holeF.findIndex((p) => p[0] > F.tip[0] - 0.030), edge = offPath(holeF, -0.0035).slice(tipI, hl), X1 = F.hole[F.hole.length - 1][0] - 0.0025, yb = (x) => beltAt(x) - M + 0.0025;
       const sl = [[sailX(1.34), yb(F.foot)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
-      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = new TessellateModifier(0.020, 5).modify(sail.geometry), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y)); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
+      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = subdivide(sail.geometry, 0.020), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y)); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
     }
     const glassMat = outdoors(kind === 'front' ? TM.glassSide() : TM.glassPrivacy());   // rear doors: darker factory privacy glass
     const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

@@ -1,19 +1,19 @@
-// Dometic low-profile rooftop AC (shroud with rear grille) + ceiling assembly
-// (intake grille, adjustable louvers, selector knobs). Reacts to sys.acRunning
-// (thermostat-driven): louvers open, interior fan + exterior compressor/fan
+// Dometic low-profile rooftop AC (shroud with rear grille) + the unit on the
+// ceiling (geometry in ac-ceiling.js). Reacts to sys.acRunning
+// (thermostat-driven): side outlets open, interior fan + exterior compressor/fan
 // sound, cold-air mist from the vents.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
-import { Smoother } from '../../core/anim.js';
+import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { sys, has120V, setLoad } from '../../core/systems.js';
 import { roundQuad, ringLoft, labelPlane } from './util.js';
 import { roofYAt } from './shell.js';
 import { mergeGeometries } from '../../core/geom.js';
-import { markDynamic } from './merge.js';
+import { PLACE, buildCeilingUnit } from './ac-ceiling.js';
 
 const C = CAMPER;
 
@@ -53,40 +53,9 @@ export function buildAC(app, group) {
   const base = rbox(Lx - 0.10, 0.03, 0.62, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), { r: 0.01 });
   base.position.set(x, yR + 0.013, z); root.add(base);
 
-  // ---- ceiling assembly ----
-  const cx = A.ceilingSizeX, cz = A.ceilingSizeZ;
-  const yC = C.ceilingY;
-  const ceil = new THREE.Group(); ceil.position.set(x, yC, z); root.add(ceil);
-  const housing = rbox(cx, 0.07, cz, mat('plasticWhite'), { r: 0.025 });
-  housing.position.y = -0.038; housing.name = 'acCeilingHousing'; ceil.add(housing);
-  // center intake grille (slots)
-  const intake = labelPlane(cx * 0.55, cz * 0.6, (g, W, Hh) => {
-    g.fillStyle = '#f1f0ec'; g.fillRect(0, 0, W, Hh);
-    g.fillStyle = '#7d7f82'; for (let i = 0; i < 16; i++) g.fillRect(W * 0.08, Hh * (0.08 + i * 0.054), W * 0.84, Hh * 0.025);
-  }, { pxPerM: 1400 });
-  intake.rotation.x = Math.PI / 2; intake.position.y = -0.0765; ceil.add(intake);
-  // two selector knobs
-  const knobs = [];
-  for (const kz of [-0.06, 0.06]) {
-    const k = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.018, 20), new THREE.MeshStandardMaterial({ color: 0x3a3b3d, roughness: 0.5 }));
-    k.position.set(cx / 2 - 0.06, -0.078, kz); ceil.add(k); knobs.push(k);
-  }
-  // louvers on both long sides
-  // 8 louvers, one instanced draw; they tilt open while the blower runs
-  const louvers = [];
-  const louvInst = new THREE.InstancedMesh(new THREE.BoxGeometry(cx * 0.7, 0.004, 0.018), mat('plasticWhite'), 8);
-  louvInst.castShadow = louvInst.receiveShadow = true; louvInst.name = 'acLouvers';
-  ceil.add(louvInst); markDynamic(louvInst);
-  const _lo = new THREE.Object3D();
-  const setLouvers = (r) => {
-    louvers.forEach(({ p, s }, i) => { _lo.position.copy(p); _lo.rotation.set(s * (0.15 + r * 0.6), 0, 0); _lo.updateMatrix(); louvInst.setMatrixAt(i, _lo.matrix); });
-    louvInst.instanceMatrix.needsUpdate = true;
-  };
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) louvers.push({ p: new THREE.Vector3(0, -0.071, s * (cz / 2 - 0.035 - i * 0.022)), s });
-    const slot = new THREE.Mesh(new THREE.PlaneGeometry(cx * 0.72, 0.1), new THREE.MeshStandardMaterial({ color: 0x1b1b1b }));
-    slot.rotation.x = Math.PI / 2; slot.position.set(0, -0.0705, s * (cz / 2 - 0.068)); ceil.add(slot);
-  }
+  // ---- ceiling unit (ac-ceiling.js): stands 7 cm ahead of the roof unit's middle, measured in 3076 ----
+  const cx = 0.6, cz = 0.536, ceil = new THREE.Group(); ceil.position.set(PLACE.x, C.ceilingY - 0.0005, PLACE.z); root.add(ceil);
+  const unit = buildCeilingUnit(ceil);
   // cold-air mist particles
   const N = 60;
   const pg = new THREE.BufferGeometry();
@@ -102,13 +71,23 @@ export function buildAC(app, group) {
   const hum = toneLoop({ type: 'sawtooth', frequency: 60, gain: 0.05, filter: { type: 'lowpass', frequency: 300 }, object: ceil, zone: 'camper' });
   const outside = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 900 }, { type: 'peaking', frequency: 120, Q: 1, gain: 7 }], gain: 0.5, object: shroud, zone: 'outside', refDistance: 2 });
   const run = new Smoother(0, 1.5);
-  setLouvers(0); louvInst.computeBoundingSphere();
-  let lastLouv = 0;
+  // the side outlets turn open while the blower runs; doors and outlets can also be moved by hand
+  const part = (id, label, mesh, move, auto = () => 0) => {
+    const act = new Actuator({ duration: 0.45, ease: ease.inOut, onArrive: () => playSfx('click', ceil, { zone: 'camper', volume: 0.4 }) }); let shown = -1;
+    registerInteractable(mesh, { id, label, group: 'Climate', action: () => act.toggle(), state: () => (act.target > 0.5 || auto() > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open') });
+    return () => { const k = Math.max(ease.inOut(act.value), auto()); if (Math.abs(k - shown) > 1e-4) { shown = k; move(k); } };
+  };
+  const moving = [
+    part('ac.door.front', 'AC air door, bed end', unit.front, (k) => unit.door('front', k)), part('ac.door.rear', 'AC air door, entry end', unit.rear, (k) => unit.door('rear', k)),
+    part('ac.outlet.driver', 'AC side outlet, driver side', unit.driver, (k) => unit.drum('driver', k), () => run.value), part('ac.outlet.passenger', 'AC side outlet, passenger side', unit.passenger, (k) => unit.drum('passenger', k), () => run.value),
+  ];
+  let turned = -1;
   app.onUpdate((dt) => {
     run.target = sys.acRunning ? 1 : 0;
     const r = run.tick(dt);
     blower.setLevel(r); hum.setLevel(r); outside.setLevel(r);
-    if (Math.abs(r - lastLouv) > 1e-4) { setLouvers(r); lastLouv = r; }
+    for (const f of moving) f();
+    const k = sys.thermostat.mode === 'cool' ? 1 : 0; if (k !== turned) { turned = k; unit.knob(0, Math.PI / 2 + (k ? 0.9 : 0)); unit.knob(1, Math.PI / 2 - 0.35); }
     setLoad('ac', 0); // 120V appliance (runs off shore/generator)
     mist.material.opacity = r * 0.16;
     for (let i = 0; i < N; i++) {
@@ -129,7 +108,7 @@ export function buildAC(app, group) {
       if (!has120V()) flash('AC needs 120V — plug in shore power or run the generator');
     }
   };
-  registerInteractable([housing, intake, ...knobs], {
+  registerInteractable(unit.fixed, {
     id: 'ac.ceiling', label: 'Air conditioner (ceiling unit)', group: 'Climate',
     action: toggle,
     state: () => (sys.acRunning ? `Cooling → ${sys.thermostat.setF}°F` : sys.thermostat.mode === 'cool' ? (has120V() ? 'Satisfied' : 'No 120V') : 'Off'),

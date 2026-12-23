@@ -11,6 +11,7 @@ import { rbox } from '../../core/geom.js';
 import { plateauAt } from './contour.js';
 import { markDynamic } from './merge.js';
 import { porchLight } from './porch-light.js';
+import { signalGain } from '../../core/outgain.js';
 
 const C = CAMPER;
 
@@ -20,12 +21,27 @@ function markerLens(w = 0.1, h = 0.05) {
   const base = rbox(w + 0.010, h + 0.010, 0.006, mat('plasticWhite'), { r: 0.003 }); base.position.z = 0.003; g.add(base);
   const skin = (i, z) => roundQuad(-w / 2 + i, w / 2 - i, h / 2 - i, h / 2 - i, 0.010, 0.010, { arc: 5, side: 2, end: 2 }).map(([x, y]) => [x, z, y]);
   const lens = new THREE.Mesh(ringLoft([skin(0, 0), skin(0, 0.013), skin(0.003, 0.019), skin(0.010, 0.024)], { crown: 0.002, capSteps: 2 }).rotateX(Math.PI / 2), mat('amberLens'));
+  const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / w + 0.5; uv[i * 2 + 1] = P.getY(i) / h + 0.5; }
+  lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   lens.position.z = 0.005; g.add(lens);
   return { g, lens };
 }
 
+const radial = (w, h, stops) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.scale(w / 2, h / 2); const q = g.createRadialGradient(1, 1, 0, 1, 1, 1); for (const [t, col] of stops) q.addColorStop(t, col); g.fillStyle = q; g.fillRect(0, 0, 2, 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+const lampSpot = () => radial(128, 64, [[0, '#ffffff'], [0.30, '#f0e6dc'], [0.75, '#a89a90'], [1, '#867a70']]);
+/** Light spilling from a lit marker onto the white shell round it: a soft patch that adds to the picture. */
+function spill() {
+  const m = new THREE.MeshBasicMaterial({ color: 0x000000, map: radial(128, 128, [[0, '#ffffff'], [0.22, '#b0b0b0'], [0.45, '#585858'], [0.7, '#202020'], [1, '#000000']]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return { on: false, mat: m, at(g, w = 0.46, h = 0.30) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.z = 0.0015; q.name = 'markerSpill'; q.raycast = () => {}; q.castShadow = q.receiveShadow = false; g.add(q); } };
+}
+
 export function buildLights(app, group) {
-  const amber = [], red = [];
+  const amber = [], red = [], halo = spill();
   // --- cabover nose: 3 center + 2 corners near the top of the sloped face ---
   const N = C.noseProfile;
   const p7 = new THREE.Vector3(N.tip.x, N.tip.y, 0), p8 = new THREE.Vector3(N.upperFront.x, N.upperFront.y, 0);
@@ -37,7 +53,7 @@ export function buildLights(app, group) {
     group.add(g); return g;
   };
   for (const [t, z] of [[0.8, -0.23], [0.8, 0], [0.8, 0.23], [0.74, -1.0], [0.74, 1.0]]) {
-    const m = markerLens(); noseAt(t, z).add(m.g); amber.push(m.lens);
+    const m = markerLens(), at = noseAt(t, z); at.add(m.g); halo.at(at, Math.abs(z) > 0.9 ? 0.30 : 0.46); amber.push(m.lens);
   }
   // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
@@ -58,11 +74,12 @@ export function buildLights(app, group) {
   for (const wall of ['right', 'left']) { const w = onWall(wall, -1.975, 1.575, 0); // small rounded lens in a slim bezel (2824, 9458)
     const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
     const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
-  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, lensGlow: 2.4, lensBase: 0xdc7c0c });
-  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, lensGlow: 2.4, lensBase: 0x8a0a0a, register: false });
-  markDynamic(markers.lensMat, markersRed.lensMat);
+  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.15, lensBase: 0xdc7c0c });
+  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, signal: true, lensGlow: 0.8, lensBase: 0x8a0a0a, register: false });
+  markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
+  markDynamic(markers.lensMat, markersRed.lensMat, halo.mat);
   const baseSet = markers.set.bind(markers);
-  markers.set = (v) => { baseSet(v); markersRed.set(v); return markers; };
+  markers.set = (v) => { baseSet(v); markersRed.set(v); halo.on = !!v; return markers; };
   markers.set(false);
 
   // --- oval LED stop/tail/turn lamps ---
@@ -86,14 +103,15 @@ export function buildLights(app, group) {
   app.onUpdate((dt, t) => {
     const V = app.vehicleLights;
     if (V.running !== lastRunning) { lastRunning = V.running; getLight('ext.markers')?.set(V.running); }
-    const blink = (t % 0.7) < 0.38;
+    const blink = (t % 0.7) < 0.38, sg = signalGain.value;
+    halo.mat.visible = halo.on; if (halo.on) halo.mat.color.setRGB(0.115 * sg, 0.032 * sg, 0.002 * sg);
     for (const tl of tails) {
       const turn = (tl.side < 0 ? V.left : V.right) || V.hazard;
       let k = V.running ? 0.55 : 0;
       if (V.brake) k = 3.2;
       if (turn) k = blink ? 3.2 : (V.running ? 0.55 : 0);
-      if (tl.lens) tl.lensMat.emissiveIntensity = k;
-      if (tl.led) tl.led.material.color.setRGB(0.16 + k * 0.28, 0.01 + k * 0.03, 0.01);
+      if (tl.lens) tl.lensMat.emissiveIntensity = k * 0.9 * sg;
+      if (tl.led) tl.led.material.color.setRGB(k ? k * 0.5 * sg : 0.02, k * 0.035 * sg, 0.002);
     }
   });
 
