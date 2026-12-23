@@ -29,18 +29,18 @@ export function buildLights(ctx) {
     if (fx.lensMat) { const t = lensTextures(); Object.assign(fx.lensMat, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
-  // Dinette reader (3077): flat round nickel base with a small black push button, a short six-sided stem, and a small spot, dark behind, that
+  // Dinette reader (3077; all silver: user): flat round nickel base with a small push button, a short six-sided stem, and a small spot that
   // widens into a bright ribbed collar round the lens
   const reader = (id, label, pos, target, group = 'Lights') => {
     const g = new THREE.Group(); g.userData.static = true; g.name = 'dinetteReader'; g.position.set(...pos); root.add(g);
-    const nickel = mat('satinNickel'), black = lmat('black'), put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const nickel = mat('satinNickel'), put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     const turn = (P, n = 36) => new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), n);
     const base = put(turn([[0, -0.0145], [0.0325, -0.0145], [0.0352, -0.0135], [0.0360, -0.0115], [0.0360, 0]]), nickel);
-    const btn = put(new THREE.BoxGeometry(0.0075, 0.0055, 0.003), black); btn.position.set(Math.sin(0.42) * 0.0362, -0.0088, Math.cos(0.42) * 0.0362); btn.rotation.y = 0.42;
+    const btn = put(new THREE.BoxGeometry(0.0075, 0.0055, 0.003), nickel); btn.position.set(Math.sin(0.42) * 0.0362, -0.0088, Math.cos(0.42) * 0.0362); btn.rotation.y = 0.42;
     const stem = put(new THREE.CylinderGeometry(0.0050, 0.0050, 0.027, 6), nickel); stem.position.y = -0.0275;
     const joint = new THREE.Vector3(0, -0.047, 0), dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)).sub(joint).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), at = (t) => joint.clone().addScaledVector(dir, t);
     const ball = put(new THREE.SphereGeometry(0.0062, 16, 12), nickel); ball.position.copy(joint);
-    const body = put(turn([[0.0170, -0.0200], [0.0140, 0.0060], [0.0128, 0.0090], [0, 0.0095]]), black); body.quaternion.copy(q); body.position.copy(at(0.006));
+    const body = put(turn([[0.0170, -0.0200], [0.0140, 0.0060], [0.0128, 0.0090], [0, 0.0095]]), nickel); body.quaternion.copy(q); body.position.copy(at(0.006));
     const collar = put(turn([[0.0184, -0.0345], [0.0206, -0.0345], [0.0210, -0.0330], [0.0204, -0.0300], [0.0206, -0.0285], [0.0196, -0.0255], [0.0198, -0.0240], [0.0188, -0.0210], [0.0168, -0.0195]]), mat('chrome')); collar.quaternion.copy(q); collar.position.copy(at(0.006));
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0184, 28), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0400)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
     const local = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos));
@@ -56,9 +56,9 @@ export function buildLights(ctx) {
     const puck = put(lathe([[0.0365, 0], [0.0365, 0.0105], [0.0355, 0.0130], [0.0320, 0.0150], [0.0200, 0.0178], [0.0080, 0.0188], [0, 0.0190]]), nickel, W(0, 0, 0), wallQ);
     for (const u of [-0.016, 0.016]) put(new THREE.CylinderGeometry(0.0030, 0.0030, 0.002, 14), mat('chrome'), W(u, 0.004, 0.0186), wallQ);
     const joint = W(0.040, 0.016, 0.050); bar(W(0.006, 0.006, 0.014), joint, 0.0048, nickel); put(new THREE.SphereGeometry(0.0075, 18, 12), nickel, joint);
-    // spot: black cap, slim body, wide collar round the reflector; aimed at the pillow
+    // spot: rounded cap, slim body (all silver: user), wide collar round the reflector; aimed at the pillow
     const dir = new THREE.Vector3(...target).sub(joint).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), at = (t) => joint.clone().addScaledVector(dir, t);
-    const cap = put(lathe([[0, 0.012], [0.0120, 0.0115], [0.0135, 0.009], [0.0138, -0.002]].reverse(), 32), black, at(0), q), body = put(lathe([[0.0138, 0], [0.0160, -0.030], [0.0165, -0.036], [0.0215, -0.040], [0.0222, -0.043], [0.0222, -0.055], [0.0208, -0.057], [0.0195, -0.055], [0.0120, -0.040], [0, -0.038]].reverse(), 40), nickel, at(0), q);
+    const cap = put(lathe([[0, 0.012], [0.0120, 0.0115], [0.0135, 0.009], [0.0138, -0.002]].reverse(), 32), nickel, at(0), q), body = put(lathe([[0.0138, 0], [0.0160, -0.030], [0.0165, -0.036], [0.0215, -0.040], [0.0222, -0.043], [0.0222, -0.055], [0.0208, -0.057], [0.0195, -0.055], [0.0120, -0.040], [0, -0.038]].reverse(), 40), nickel, at(0), q);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0190, 32), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0535)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
     // cord: plug under the puck, a loose fall to the ledge, then along the wall into the corner
     put(new THREE.BoxGeometry(0.0085, 0.017, 0.0065), black, W(0, -0.0440, 0.0075));

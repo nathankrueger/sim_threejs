@@ -711,6 +711,7 @@ export class App {
   }
 
   start() {
+    this._homeDist ||= this.camera.position.distanceTo(this.orbit.target);
     const loop = () => {
       this.timer.update();
       const rawDt = this.timer.getDelta(), dt = Math.min(0.05, rawDt);

@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 308** · screenshots sent: **178** · videos sent: **3** · as of message 418, 2026-12-23 13:15
+**Fixes suggested by human: 309** · screenshots sent: **178** · videos sent: **3** · as of message 419, 2026-12-23 13:18
 
-That is 308 corrections in 418 messages over 4 days (19, 20, 22 and 23 December 2026). 262 of the 418 messages, or 63%, contain at least one.
+That is 309 corrections in 419 messages over 4 days (19, 20, 22 and 23 December 2026). 263 of the 419 messages, or 63%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 261 |
-| fixed?: probably, but nothing on record proves it | 41 |
+| fixed: the code, the notes or a commit shows it | 263 |
+| fixed?: probably, but nothing on record proves it | 40 |
 | in progress: being worked on, or not yet committed | 5 |
 | open: not started | 1 |
-| **Total** | **308** |
+| **Total** | **309** |
 
 ## By day
 
@@ -27,8 +27,8 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 13:15) | 194 | 111 | 170 |
-| **Total** | **418** | **178** | **308** |
+| Wed 23 Dec (until 13:18) | 195 | 111 | 171 |
+| **Total** | **419** | **178** | **309** |
 
 ## By area
 
@@ -37,7 +37,7 @@ How things are counted:
 | Cabinets and drawers | 40 | – |
 | Truck body | 36 | 2 |
 | Camper shell, roof and trim | 30 | – |
-| Lights and lighting | 27 | – |
+| Lights and lighting | 28 | – |
 | Entry and screen door | 20 | – |
 | Camera, walking, performance | 18 | – |
 | Kitchen | 17 | – |
@@ -53,7 +53,7 @@ How things are counted:
 | Engine and sound | 5 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **308** | **6** |
+| **Total** | **309** | **6** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-31 of the 308 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+31 of the 309 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -413,11 +413,12 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 304 | 12-23 13:10 | 414 | these don't quite go the whole width. | Cabinets and drawers | fixed |
 | 305 | 12-23 13:11 | 415 | tire to frame gap seems a little high (sits too high) | Truck body | in progress |
 | 306 | 12-23 13:11 | 415 | too much air between the left and right side lol. There's a truck under there! | Truck body | in progress |
-| 307 | 12-23 13:12 | 416 | a click of the mouse roller down should reset it. | Buttons and controls (UI) | fixed? |
+| 307 | 12-23 13:12 | 416 | a click of the mouse roller down should reset it. | Buttons and controls (UI) | fixed |
 | 308 | 12-23 13:13 | 417 | one door being open on the fridge removes the reflection from the other. they are independent... | Kitchen | fixed |
+| 309 | 12-23 13:18 | 419 | these lights are all silver, there's no black on them... | Lights and lighting | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=418` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=419` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **418** (2026-12-23 13:15).
+Last message covered: **419** (2026-12-23 13:18).
