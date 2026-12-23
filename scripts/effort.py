@@ -5,9 +5,10 @@ import json, os, re, glob, subprocess, collections
 from datetime import datetime
 base = os.path.expanduser('~/.claude/projects/' + re.sub(r'[^A-Za-z0-9]', '-', os.getcwd()))
 C = collections.Counter
-# API prices in US$ per million tokens: input, cache write kept 5 minutes, cache write kept 1 hour, cache read, output. No surcharge for long prompts.
+# API prices in US$ per million tokens: input, cache write kept 5 minutes, cache write kept 1 hour, cache read, output. No surcharge for long prompts,
+# except Haiku 5.5: the row is for prompts up to 100,000 tokens (ours stay under 25,000), longer ones cost five times as much.
 # From https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-23. A model that is missing here is reported, not guessed: add its row.
-PRICES = {'claude-opus-5-6': (4, 5, 8, 0.20, 20), 'claude-opus-5-5': (4, 5, 8, 0.20, 20)}
+PRICES = {'claude-opus-5-6': (4, 5, 8, 0.20, 20), 'claude-opus-5-5': (4, 5, 8, 0.20, 20), 'claude-haiku-5-5': (0.10, 0.125, 0.20, 0.01, 0.50)}
 KINDS = ['Read for the first time, not cached', 'Written to the cache (kept 5 minutes)', 'Written to the cache (kept 1 hour)', 'Re-read from the cache', 'Written by Claude (thinking included)']
 def read(files):
     u, tools, use, times = {}, C(), set(), []

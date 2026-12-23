@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 364** · screenshots sent: **211** · videos sent: **4** · as of message 524, 2026-12-23 16:35
+**Fixes suggested by human: 364** · screenshots sent: **211** · videos sent: **4** · as of message 525, 2026-12-23 16:38
 
-That is 364 corrections in 524 messages over 4 days (19, 20, 22 and 23 December 2026). 318 of the 524 messages, or 61%, contain at least one.
+That is 364 corrections in 525 messages over 4 days (19, 20, 22 and 23 December 2026). 318 of the 525 messages, or 61%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -27,8 +27,8 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 16:35) | 300 | 144 | 226 |
-| **Total** | **524** | **211** | **364** |
+| Wed 23 Dec (until 16:38) | 301 | 144 | 226 |
+| **Total** | **525** | **211** | **364** |
 
 ## By area
 
@@ -477,6 +477,6 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=524` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=525` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **524** (2026-12-23 16:35).
+Last message covered: **525** (2026-12-23 16:38).
