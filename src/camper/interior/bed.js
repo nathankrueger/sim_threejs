@@ -131,7 +131,7 @@ export function buildBed(ctx) {
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
   // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
   // lean back on the window trim (~92°). Both open the same papered cavity, down to the platform.
-  const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.118]];
+  const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.098]];
   for (const side of [-1, 1]) {
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
     const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;

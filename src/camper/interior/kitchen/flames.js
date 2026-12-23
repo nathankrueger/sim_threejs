@@ -28,7 +28,7 @@ export function burnerFlames(burners, { y, r }) {
         vec3 q = base + dir * len * ( 0.80 * ( t + 0.05 ) - 0.22 * ( t + 0.05 ) * ( t + 0.05 ) ) + vec3( 0.0, len * ( 0.16 * ( t + 0.05 ) + 0.62 * ( t + 0.05 ) * ( t + 0.05 ) ), 0.0 );
         p += dir.zyx * vec3( 1.0, 0.0, -1.0 ) * sin( time * 11.0 + ph * 2.0 ) * 0.0010 * t;
         vec4 mv = modelViewMatrix * vec4( p, 1.0 ); vec3 ax = ( modelViewMatrix * vec4( q - p, 0.0 ) ).xyz, sd = normalize( cross( ax, mv.xyz ) );
-        mv.xyz += sd * position.x * 0.0052 * ( 0.55 + 0.75 * t );
+        mv.xyz += sd * position.x * 0.0060 * ( 0.55 + 0.75 * t );
         vF = vec2( position.x, t ); vL = f; vS = step( 0.02, f ); gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform float selfGain; varying vec2 vF; varying float vL, vS;
@@ -38,7 +38,7 @@ export function burnerFlames(burners, { y, r }) {
         float cone = smoothstep( 0.0, 0.16, 0.46 * ( 1.0 - t / 0.50 ) * w - u ) * smoothstep( 0.0, 0.05, t );                   // sharp inner cone
         float rim = cone * ( 0.55 + 0.45 * smoothstep( 0.24, 0.02, 0.46 * ( 1.0 - t / 0.50 ) * w - u ) );                       // brightest along its skin
         float mantle = exp( - pow( u / ( 0.62 * sqrt( max( 1.0 - t, 0.0 ) ) + 0.05 ), 2.0 ) * 1.8 ) * pow( 1.0 - t, 0.9 ) * smoothstep( 0.0, 0.10, t );
-        vec3 c = vec3( 0.16, 0.46, 1.00 ) * rim * 0.85 + vec3( 0.035, 0.085, 0.62 ) * mantle * 0.55 + vec3( 0.16, 0.05, 0.40 ) * mantle * t * 0.35;
+        vec3 c = vec3( 0.16, 0.46, 1.00 ) * rim * 1.25 + vec3( 0.035, 0.085, 0.62 ) * mantle * 0.95 + vec3( 0.16, 0.05, 0.40 ) * mantle * t * 0.35;
         gl_FragColor = vec4( c * selfGain * ( 0.75 + 0.25 * vL ), 1.0 );
       }`,
   });

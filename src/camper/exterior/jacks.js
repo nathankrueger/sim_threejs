@@ -16,9 +16,10 @@ const C = CAMPER;
 export function buildJacks(app, group) {
   const hw = BODY.seamHalf - 0.008;
   const white = mat('powderWhite');
+  const JZ = 1.160;      // front posts: 12.6 cm ahead of the front wall, outer face about flush with the camper's side (5546, 5420, 8489)
   const defs = [
-    { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX + 0.070, z: -(hw + 0.045), top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
-    { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX + 0.070, z: hw + 0.045, top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
+    { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX + 0.126, z: -JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },
+    { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX + 0.126, z: JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },
     { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.078, z: -1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
     { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.078, z: 1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
   ];
@@ -37,18 +38,18 @@ export function buildJacks(app, group) {
     // bolted mounting plates between tube and body
     const rear = d.id[0] === 'R', s = Math.sign(d.z);
     if (!rear) { // swing-out bracket (3061): a channel on the post, a long hinge pin with its spring at the bottom, a tall plate on the front wall's corner
-      const y0 = C.wingBottomY + 0.020, y1 = C.wingBottomY + 0.330, ym = (y0 + y1) / 2, xF = C.frontWallX, zp = d.z - s * 0.012;
-      const arm = rbox(0.072, y1 - y0, 0.030, white, { r: 0.004 }); arm.position.set(d.x - 0.034, ym, zp - s * 0.004); g.add(arm);
+      const y0 = C.wingBottomY + 0.020, y1 = C.wingBottomY + 0.330, ym = (y0 + y1) / 2, xF = C.frontWallX, zp = s * (hw - 0.052);
+      const arm = rbox(d.x - xF - 0.020, y1 - y0, 0.026, white, { r: 0.004 }); arm.position.set((d.x + xF) / 2, ym, zp); g.add(arm);
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, y1 - y0 + 0.055, 18), mat('brass')); pin.position.set(xF + 0.006, ym, zp - s * 0.012); g.add(pin);
       for (let i = 0; i < 5; i++) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, (y1 - y0) / 5 - 0.004, 20), i % 2 ? mat('steelGalv') : white); k.position.set(xF + 0.006, y0 + (i + 0.5) * (y1 - y0) / 5, zp - s * 0.012); g.add(k); }
       for (const y of [y1 + 0.014, y0 - 0.012]) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.008, 6), mat('steelGalv')); n.position.set(xF + 0.006, y, zp - s * 0.012); g.add(n); }
       { // the plate it hangs on is one bent sheet: down the front wall, round the bottom edge and back under the camper (3061; user)
         const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = y1 + 0.030, xO = xF + 0.0015, back = 0.150, V = (x, y) => new THREE.Vector2(x, y), arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
         const sh = new THREE.Shape([V(xO, yT), ...arc(R), V(xO - back, yB), V(xO - back, yB - T), ...arc(R + T).reverse(), V(xO + T, yT)]);
-        const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 }), wallP = new THREE.Mesh(pg, white); wallP.name = 'jackPlate'; wallP.position.z = d.z - s * 0.105 - 0.054; wallP.castShadow = wallP.receiveShadow = true; g.add(wallP);
+        const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 }), wallP = new THREE.Mesh(pg, white); wallP.name = 'jackPlate'; wallP.position.z = s * (hw - 0.064) - 0.054; wallP.castShadow = wallP.receiveShadow = true; g.add(wallP);
         const gus = new THREE.Shape([V(xO - 0.030, yB - T), V(xO - back + 0.004, yB - T), V(xO - back + 0.004, yB - 0.016), V(xO - back + 0.030, yB - 0.040), V(xO - 0.046, yB - 0.040)]);      // low stiffening flange along its outer edge, rear corner clipped
-        const gg = new THREE.ExtrudeGeometry(gus, { depth: 0.005, bevelEnabled: false }), gm = new THREE.Mesh(gg, white); gm.position.z = d.z - s * 0.056 - 0.0025; gm.castShadow = true; g.add(gm); }
-      for (const dy of [-0.095, -0.01, 0.075, 0.150]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.007, 6).rotateZ(Math.PI / 2), mat('steelGalv')); b.position.set(xF + 0.0105, ym + dy, d.z - s * 0.150); g.add(b); }
+        const gg = new THREE.ExtrudeGeometry(gus, { depth: 0.005, bevelEnabled: false }), gm = new THREE.Mesh(gg, white); gm.position.z = s * (hw - 0.012) - 0.0025; gm.castShadow = true; g.add(gm); }
+      for (const dy of [-0.095, -0.01, 0.075, 0.150]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.007, 6).rotateZ(Math.PI / 2), mat('steelGalv')); b.position.set(xF + 0.0105, ym + dy, s * (hw - 0.100)); g.add(b); }
     }
     if (rear) for (const by of rear ? [d.top - 0.16, d.bottom + 0.3] : [d.top - 0.1, C.wingBottomY + 0.14]) {
       const p = rear ? rbox(0.05, 0.26, 0.012, white, { r: 0.003 }) : rbox(0.012, 0.22, 0.05, white, { r: 0.003 });

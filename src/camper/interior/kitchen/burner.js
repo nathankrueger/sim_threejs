@@ -34,7 +34,7 @@ function materials() {
     alu: new THREE.MeshStandardMaterial({ name: 'burnerAlu', color: 0xb9bcbe, metalness: 0.85, roughness: 0.4 }),
     body: new THREE.MeshStandardMaterial({ name: 'burnerBody', color: 0x101011, roughness: 0.6 }),
     plate: new THREE.MeshStandardMaterial({ name: 'igniterPlate', color: 0x6f6350, metalness: 0.7, roughness: 0.42 }),
-    ceramic: new THREE.MeshPhysicalMaterial({ name: 'igniterCeramic', color: 0xf2f0ea, roughness: 0.28 }),
+    ceramic: new THREE.MeshPhysicalMaterial({ name: 'igniterCeramic', color: 0xb9b5aa, roughness: 0.28 }),
   });
 }
 export function burnerMeshes() {
