@@ -69,7 +69,7 @@ export function buildHatch(app, group, spec, opts) {
     : markDynamic(new THREE.Mesh(ringSweep(w, h, r, [[-0.0062, 0], [-0.0003, 0]]), opts.gasketMat ?? mat('rubberBlack')));
   gasket.position.z = flat ? 0.0095 : 0.0062; gasket.name = 'hatchGasket.' + opts.id; root.add(gasket);
   // tub (dark molded liner)
-  const tub = new THREE.Group();
+  const tub = new THREE.Group(); tub.name = 'hatchBox.' + opts.id;
   tub.position.z = -0.004;
   tub.quaternion.copy(root.userData.plumb); // the box behind stays plumb with the cabinetry
   root.add(tub);
@@ -163,5 +163,6 @@ export function buildHatch(app, group, spec, opts) {
     state: () => (act.target > 0.5 ? 'Open' : 'Closed'),
     verb: () => (act.target > 0.5 ? 'Close' : 'Unlock & open'),
   });
+  tub.userData.hatch = act;                                    // detailcull.js: shut, its contents are not drawn
   return { root, tub, door: doorGroup, act, w, h, depth, hb, box: { x0: X0, x1: X1, y0: Y0, y1: Y1 } };
 }

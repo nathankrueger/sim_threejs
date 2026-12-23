@@ -280,8 +280,8 @@ function sensorNode(B) {
   wire(k, M.wBlack, [[0.0150, ay, az], [0.0250, ay, az - 0.0006], [0.0330, ay - 0.002, az + 0.0060], [0.0290, ay - 0.001, az + 0.0125], [0.0170, yb + 0.0085, az + 0.0160], [0.0075, ly + 0.0060, lz - 0.0220], [0.0055, ly + 0.0042, lz - 0.0135]], 0.0007, 40);
   wire(k, M.wYellow, [[0.0158, yb + 0.0050, -0.0070], [0.0160, yb + 0.0056, 0.0000], [0.0164, yb + 0.0044, 0.0080], [0.0166, yb, 0.0110]], 0.0010, 18); wire(k, M.wBlue, [[0.0135, yb + 0.0050, -0.0070], [0.0136, yb + 0.0050, 0.0010], [0.0142, yb + 0.0030, 0.0090], [0.0143, yb, 0.0105]], 0.0010, 18);
   wire(k, M.wRed, [[0.0165, yb, 0.0255], [0.0185, yb + 0.0032, 0.0252], [0.0225, yb + 0.0030, 0.0250], [0.0243, yb, 0.0250]], 0.0009, 14); wire(k, M.wBlack, [[0.0165, yb, 0.0215], [0.0195, yb + 0.0040, 0.0205], [0.0225, yb, 0.0220]], 0.0009, 14); wire(k, M.wRed, [[0.0236, yb, -0.0130], [0.0222, yb + 0.0050, -0.0130], [0.0205, yb + 0.0064, -0.0130]], 0.0008, 10);
-  // supply: red and black leave under the near edge, turn round on the floor and run to the loom behind the drain
-  for (const [m, d] of [[M.wRed, 0], [M.wBlack, 0.0036]]) wire(k, m, [[-0.0040 + d, y0 - 0.0006, 0.0330], [-0.0010 + d, 0.0026, 0.0420], [0.0060 + d, 0.0012, 0.0475 + d], [0.0010, 0.0012, 0.0530 + d], [-0.0230, 0.0012, 0.0490 + d], [-0.0345 - d, 0.0012, 0.0280], [-0.0400 - d, 0.0012, -0.0350], [-0.0480 - d, 0.0012, -0.0950], [-0.0620, 0.0060 + d, -0.1440], [-0.0640, 0.0080 + d, -0.1520]], 0.0010, 70);
+  // it runs on a battery of its own (user): the red and black lead only curl round the near edge and back under the board, where the battery lies. No wire leaves it
+  for (const [m, d] of [[M.wRed, 0], [M.wBlack, 0.0036]]) wire(k, m, [[-0.0040 + d, y0 - 0.0006, 0.0330], [-0.0012 + d, 0.0030, 0.0415], [0.0046 + d, 0.0018, 0.0448 + d * 0.6], [0.0086 + d * 0.5, 0.0016, 0.0405], [0.0070 + d * 0.5, 0.0020, 0.0320]], 0.0009, 26);
   const parts = k.build(N, 'ab01Parts');
   const ledMat = new THREE.MeshStandardMaterial({ color: 0xd8dcea, emissive: 0x2a62ff, emissiveIntensity: 0, roughness: 0.35 }); markDynamic(ledMat);
   const led = put(N, slab(0.0036, 0.0005, 0.0036, 0.0016, 0.0001), ledMat, new THREE.Matrix4().makeTranslation(lx, ly + 0.0030, lz + 0.0068), 'ab01Led');
@@ -340,7 +340,7 @@ export function plumbing(app, group) {
     if (greyV.target > 0.5) dumpTank('grey', true, dt);
     rush.setLevel(flowing ? 1 : 0, 0.3); rattle.setLevel(pr ? 1 : 0, pr ? 0.018 : 0.045); if (pr) rattle.setRate(1.07 - 0.13 * sys.pressure);      // it labours as the pressure comes up
     pu.P.position.x = pr ? Math.sin(tt * 190) * 0.0008 : 0;                          // on its rubber feet
-    ab.ledMat.emissiveIntensity = on && ((tt % 2) < 0.12) ? 3 : 0; ctl.ledMat.emissiveIntensity = on ? 1.6 : 0; lamp.press(H.hb);
+    ab.ledMat.emissiveIntensity = (tt % 2) < 0.12 ? 3 : 0; ctl.ledMat.emissiveIntensity = on ? 1.6 : 0; lamp.press(H.hb);
   });
   const needHose = () => (hoseOn ? true : 'Remove the sewer cap and connect the hose first (sewer outlet, rear driver corner)');
   const dump = (id, label, key, name, V, targets) => registerInteractable(targets, {
@@ -367,7 +367,7 @@ export function plumbing(app, group) {
   });
   registerInteractable(ab.targets, {
     id: 'plumbing.ab017', label: 'AB01-7 board (yours)', group: 'Water',
-    action: () => flash('AB01-7: custom board — heartbeat LED blinking'), state: () => (has12V() ? 'Powered' : 'No power'), verb: () => 'Inspect',
+    action: () => flash('AB01-7: custom board — heartbeat LED blinking'), state: () => 'On its own battery', verb: () => 'Inspect',
   });
   // the quarter-turn valves on the water lines: handle along the pipe = open; the drain is shut
   for (const [key, [id, label]] of Object.entries(pex5)) {

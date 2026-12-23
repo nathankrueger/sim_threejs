@@ -16,7 +16,7 @@ export function buildHUD(app) {
   root.innerHTML = `
     <div class="bar top">
       <div class="title"><b>Northern Lite 10-2EXCD LE</b><span>Wet Bath · 2025 F-350 DRW Lariat 6.7L HO</span><span class="stamp">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></div>
-      <div class="vwrap"><div class="views"></div></div>
+      <div class="vwrap"><div class="views"></div><select class="viewsel" aria-label="Camera views"><option value="">📷 Views</option></select></div>
       <button class="todbtn" title="Time of day">☀︎</button>
       <div class="tod"><label>☀︎ <input type="range" min="0" max="1" step="0.001" value="${app.timeOfDay}"></label><span class="todlbl"></span></div>
       <button class="sysbtn" title="Show or hide system stats" aria-label="System stats"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="1" y="8" width="3.4" height="6.5" rx="1"/><rect x="6.3" y="4.5" width="3.4" height="10" rx="1"/><rect x="11.6" y="1.5" width="3.4" height="13" rx="1"/></svg></button>
@@ -54,12 +54,15 @@ export function buildHUD(app) {
   document.body.appendChild(root);
 
   // Views
-  const views = root.querySelector('.views');
+  const views = root.querySelector('.views'), vsel = root.querySelector('.viewsel');
   for (const [k, v] of Object.entries(VIEWS)) {
     const b = document.createElement('button');
     b.textContent = v.label; b.onclick = () => { resumeAudio(); app.setView(k); };
     views.appendChild(b);
+    const o = document.createElement('option'); o.value = k; o.textContent = v.label; vsel.appendChild(o);
   }
+  // phones: the same views as a drop-down. It goes back to its title, so the same view can be picked again
+  vsel.onchange = () => { const k = vsel.value; vsel.selectedIndex = 0; vsel.blur(); if (k) { resumeAudio(); app.setView(k); } };
   // one scrolling row whose buttons dissolve at whichever edge has more past it
   watchFades(views, 'x');
   dragScroll(views);
@@ -85,12 +88,12 @@ export function buildHUD(app) {
   // Explode demo: the button opens and closes, the slider holds it anywhere in between
   { const X = app.explode, btn = root.querySelector('.boombtn'), box = root.querySelector('.boom'), txt = box.querySelector('.btxt'), sl = box.querySelector('input'), back = box.querySelector('.bback'), n = (v) => v.toLocaleString('en-US');
     if (!X) btn.remove(); else {
-      btn.onclick = () => { resumeAudio(); if (X.active) X.close(); else X.toggle(); };
-      back.onclick = () => { resumeAudio(); X.toggle(); }; box.querySelector('.bx').onclick = () => X.close();
-      addEventListener('keydown', (e) => { if (e.code === 'Escape' && X.active) X.close(); });      // Esc or the button up top leaves the mode; the slider never does (user)
+      btn.onclick = () => { resumeAudio(); if (X.active) X.close(true); else X.toggle(); };
+      back.onclick = () => { resumeAudio(); X.toggle(); }; box.querySelector('.bx').onclick = () => X.close(true);
+      addEventListener('keydown', (e) => { if (e.code === 'Escape' && X.active) X.close(true); });      // Esc or the button up top leaves the mode; the slider never does (user)
       sl.oninput = () => X.set(parseFloat(sl.value));
       X.onChange = () => {
-        const on = X.busy || X.active; box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy);
+        const on = X.busy || (X.active && !X.fast); box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy);
         txt.textContent = X.busy ? `Counting the shapes… ${Math.round((X.progress || 0) * 100)}%` : `${n(X.parts)} separate shapes, made of ${n(X.tris)} triangles`;
         if (document.activeElement !== sl) sl.value = X.k; back.textContent = X.to > 0 ? 'Put it back together' : 'Take it apart';
       };

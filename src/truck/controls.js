@@ -301,7 +301,7 @@ export function buildControls(app, root, parts) {
     doorsOpen: () => doorOpen('fl') || doorOpen('fr'),
     boardsOut: (s) => boardAct[s > 0 ? 'right' : 'left'].value > 0.8,   // both sides move together
     setBoardMode(m) { boardMode = m; syncBoards(); },
-    engine: E, diesel,
+    engine: E, diesel, hoodAct: act.hood,
   };
 }
 

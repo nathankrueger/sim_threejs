@@ -62,7 +62,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0e12; color: var(--dim); z-index: 20; font-size: 14px; transition: opacity .6s; }
 #loading.done { opacity: 0; pointer-events: none; }
 #loading .lbox { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-#loading .what { min-height: 1.3em; }
+#loading .line { min-height: 1.3em; }
+/* .  ..  ...  opacity only, so the browser keeps animating it while the page is busy compiling shaders */
+#loading .dots b { font-weight: inherit; animation: dot1 1.6s step-end infinite; will-change: opacity; }
+#loading .dots b:nth-child(2) { animation-name: dot2; }
+#loading .dots b:nth-child(3) { animation-name: dot3; }
+@keyframes dot1 { 0%, 100% { opacity: 1; } }
+@keyframes dot2 { 0% { opacity: 0; } 33.3%, 100% { opacity: 1; } }
+@keyframes dot3 { 0% { opacity: 0; } 66.6%, 100% { opacity: 1; } }
 #loading .secs { width: 120px; height: 30px; margin-top: -6px; }
 /* turning is done by the graphics card, so it keeps going while the page is busy building */
 #loading .spin { width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.14); border-top-color: #7fd4ff; animation: lspin 0.9s linear infinite; will-change: transform; }
@@ -89,10 +96,13 @@ body.is-touch { -webkit-user-select: none; user-select: none; -webkit-touch-call
 @media (max-width: 820px) {
   #hud .bar.top { top: calc(5px + env(safe-area-inset-top)); left: 5px; right: 5px; padding: 4px 5px; gap: 5px; border-radius: 10px; }
   #hud .title { display: none; }
-  #hud .views button { padding: 6px 9px; font-size: 13px; }
+  #hud { --bh: 38px; }
+  #hud .views { display: none; }
+  #hud .viewsel { display: block; width: 100%; }
   #hud button { padding: 6px 9px; }
-  #hud .walkbtn .lbl { display: none; }
-  #hud .todbtn { display: inline-block; }
+  #hud .walkbtn .lbl, #hud .boombtn .lbl { display: none; }
+  #hud .bar.top > button { width: 40px; }
+  #hud .todbtn { display: inline-flex; }
   #hud .tod { display: none; position: absolute; top: calc(100% + 6px); right: 0; left: 0; padding: 8px 12px; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px; }
   #hud .tod.show { display: flex; }
   #hud .tod label { flex: 1; display: flex; gap: 8px; align-items: center; } #hud .tod input { width: 100%; }
@@ -135,3 +145,20 @@ body.is-touch #hud .helpbox .desk { display: none; }
 #hud .zoomlbl { position: fixed; right: 20px; bottom: 18px; padding: 3px 9px; border-radius: 9px; background: rgba(12, 14, 17, 0.42); color: rgba(255, 255, 255, 0.82); font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.7s ease; pointer-events: none; z-index: 3; }
 #hud .zoomlbl.on { opacity: 1; transition-duration: 0.12s; }
 #hud .panel.boom .bx { padding: 4px 10px; font-size: 16px; line-height: 1; }
+
+/* everything in the top bar has one height */
+#hud { --bh: 30px; }
+#hud .bar.top button, #hud .bar.top select { height: var(--bh); padding-top: 0; padding-bottom: 0; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; }
+#hud .bar.top .todbtn { display: none; }
+#hud .bar.top .viewsel { display: none; }
+#hud .bar.top .viewsel { background: rgba(255, 255, 255, 0.07); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 0 8px; font: inherit; }
+#hud .bar.top .viewsel option { color: #111; }
+#hud .bar.top .lbl { margin: 0; }
+@media (max-width: 820px) {
+  #hud { --bh: 38px; }
+  #hud .bar.top > button { width: 40px; padding: 0; font-size: 16px; }
+  #hud .bar.top .viewsel { display: block; font-size: 15px; }
+  #hud .bar.top .todbtn { display: inline-flex; }
+}
+/* the thumb's corner is full on a phone: the zoom readout sits under the bar there */
+body.is-touch #hud .zoomlbl { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(var(--bar, 52px) + 10px); font-size: 14px; }

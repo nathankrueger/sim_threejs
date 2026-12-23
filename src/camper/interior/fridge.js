@@ -111,7 +111,7 @@ export function buildFridge(ctx) {
       state: () => (act.target > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open'),
     });
     if (!app.lite) { act.glass = darkGlass(app, w - 0.012, dh - 0.012); act.glass.position.set(-w / 2, 0, 0.0406); act.glass.visible = false; pivot.add(act.glass); }     // the door's own reflection, wherever it swings
-    return act;
+    act.pivot = pivot; return act;
   };
   const freezer = mkDoor(split + 0.003, yt - RIM.t - 0.002, 'kitchen.freezerDoor', 'Freezer door', false);
   const fridge = mkDoor(yb + RIM.b + 0.002, split - 0.003, 'kitchen.fridgeDoor', 'Fridge door', true);
@@ -126,6 +126,7 @@ export function buildFridge(ctx) {
   const lens = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, fZ - 0.1, -0.16], { cast: false });
   run.add(lens);
   const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.24, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
+  if (fl.light) fl.light.userData.cell = { min: [-(x1 - T), fA, K.KF], max: [-(x0 + T), fZ, K.KF + D], out: [0, 0, -1], hinge: [-HX, K.KF - 0.004, DW], angle: () => fridge.pivot.rotation.y };      // rig axes (the run is turned round): its light leaves only through its own doorway
   ctx.onFridgeDoor = (id, open) => { if (id === 'kitchen.fridgeDoor') fl.set(open && has12V()); };
 
   // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)

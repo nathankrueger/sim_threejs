@@ -188,9 +188,14 @@ export function buildBed(ctx) {
   // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
   const clRun = makeRun(root, '+z', -zIn), clTop = 3.285;
   const clx = [cx0 + 0.046, cx1 - 0.022], cl0 = mTop + 0.17, cl1 = 3.12, clDepth = zW - zIn - 0.004;
-  faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]).name = 'closetFace';
+  const face = faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]); face.name = 'closetFace';
+  // it runs right up to the ceiling and follows its slope, with the pale bead along the joint (3081, 3085; user)
+  const upTo = (m, wx) => { const p = m.geometry.attributes.position, u = m.geometry.attributes.uv, y = m.position.y; for (let i = 0; i < p.count; i++) if (p.getY(i) + y > clTop - 0.004) { const d = app._ceilingAt(wx(p.getX(i))) + 0.003 - clTop; p.setY(i, p.getY(i) + d); } p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); };
+  upTo(face, (x) => x);
   hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
-  slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], ply(), { grain: 'y' }).name = 'closetSide';
+  { const sd = slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], ply(), { grain: 'y' }); sd.name = 'closetSide'; upTo(sd, (x) => x + cx1 - 0.007); }
+  { const b = new THREE.MeshStandardMaterial({ name: 'jointBead', color: 0xd9d5ca, roughness: 0.5 }), h = 0.0075, bar = (len, x, z, along, tilt) => { const m = slab(root, [x - (along ? len / 2 : h / 2), 0, z - (along ? h / 2 : len / 2)], [x + (along ? len / 2 : h / 2), h, z + (along ? h / 2 : len / 2)], b, { r: 0.002, cast: false }); m.position.y = app._ceilingAt(x) - h / 2 + 0.001; m.rotation.z = tilt; m.name = 'ceilingBead'; };
+    const t = Math.atan((app._ceilingAt(cx1) - app._ceilingAt(cx0)) / (cx1 - cx0)); bar(cx1 - cx0, (cx0 + cx1) / 2, -zIn + h / 2, true, t); bar(zW - zIn - 0.004, cx1 + h / 2, -(zW + zIn) / 2, false, t); }
   hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)

@@ -20,8 +20,8 @@ export function buildJacks(app, group) {
   const defs = [
     { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX + 0.126, z: -JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },
     { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX + 0.126, z: JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },
-    { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.078, z: -1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
-    { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.078, z: 1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
+    { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.078, z: -1.13, top: C.seam.rearY - 0.14, bottom: C.bumper.topY - 0.129 - 0.165 },
+    { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.078, z: 1.13, top: C.seam.rearY - 0.14, bottom: C.bumper.topY - 0.129 - 0.165 },
   ];
   const jacks = [];
   for (const d of defs) {
@@ -31,6 +31,7 @@ export function buildJacks(app, group) {
     const outer = rbox(0.065, len, 0.065, white, { r: 0.008 });
     outer.position.set(d.x, (d.top + d.bottom) / 2, d.z);
     g.add(outer);
+    { const col = rbox(0.078, 0.040, 0.078, white, { r: 0.007 }); col.position.set(d.x, d.bottom + 0.018, d.z); g.add(col); }     // short sleeve round the bottom of the tube, all four (8489, 5683, 1370, 2824)
     // flared collar + round motor can on top (photo 1370)
     const head = rbox(0.09, 0.1, 0.09, white, { r: 0.018 }); head.position.set(d.x, d.top + 0.03, d.z); g.add(head);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.17, 24), white); cap.position.set(d.x, d.top + 0.15, d.z); g.add(cap);
@@ -51,7 +52,7 @@ export function buildJacks(app, group) {
         const gg = new THREE.ExtrudeGeometry(gus, { depth: 0.005, bevelEnabled: false }), gm = new THREE.Mesh(gg, white); gm.position.z = s * (hw - 0.012) - 0.0025; gm.castShadow = true; g.add(gm); }
       for (const dy of [-0.095, -0.01, 0.075, 0.150]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.007, 6).rotateZ(Math.PI / 2), mat('steelGalv')); b.position.set(xF + 0.0105, ym + dy, s * (hw - 0.100)); g.add(b); }
     }
-    if (rear) for (const by of rear ? [d.top - 0.16, d.bottom + 0.3] : [d.top - 0.1, C.wingBottomY + 0.14]) {
+    if (rear) for (const by of rear ? [d.top - 0.16, C.yB + 0.12] : [d.top - 0.1, C.wingBottomY + 0.14]) {
       const p = rear ? rbox(0.05, 0.26, 0.012, white, { r: 0.003 }) : rbox(0.012, 0.22, 0.05, white, { r: 0.003 });
       p.position.set(d.x + (rear ? 0.032 : 0), by, d.z - s * (rear ? 0.02 : 0.036)); g.add(p);
       const w = rear ? rbox(0.008, 0.28, 0.12, white, { r: 0.002 }) : rbox(0.12, 0.24, 0.008, white, { r: 0.002 });
@@ -72,7 +73,7 @@ export function buildJacks(app, group) {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
     pad.position.set(d.x, -0.53, d.z); pad.visible = false; leg.add(pad);
     const groundY = 0.03;
-    const retractedFoot = d.bottom - 0.03, deployedFoot = groundY + 0.02;
+    const retractedFoot = d.bottom - 0.022, deployedFoot = groundY + 0.02;
     const act = new Actuator({
       duration: 7.5, ease: ease.linear,
       apply: (t) => {

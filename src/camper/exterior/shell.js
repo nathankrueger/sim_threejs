@@ -43,8 +43,8 @@ export function outerProfile() {
     ],
     radii: [0.032, 0.030, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.07],
     // rounding of the edge between each profile face and the side panels
-    // the lower rear body has only a tight edge along its bottom: the plumbing door's frame lies flat to within 13 mm of it (5683; user)
-    edges: [BODY.rLow, BODY.rBottom, BODY.rBottom, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
+    // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
+    edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 

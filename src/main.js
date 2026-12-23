@@ -8,6 +8,7 @@ import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/q
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
+import { installFastPath } from './core/fastpath.js';
 import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './core/slim.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
@@ -60,7 +61,7 @@ const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() 
 if (!params.has('nohud')) buildHUD(app);
 if (!params.has('nohud')) watchBuild(app, document.querySelector('#hud .stamp'));
 if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
-if (params.has('view')) app.setView(params.get('view')); else if (!params.has('nohud')) restorePlace(app);
+if (params.has('view')) app.setView(params.get('view')); else if (!params.has('nohud') && !restorePlace(app)) app.startWalking();
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');
@@ -71,6 +72,7 @@ say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
+if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();

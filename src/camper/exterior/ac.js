@@ -71,7 +71,7 @@ export function buildAC(app, group) {
   const hum = toneLoop({ type: 'sawtooth', frequency: 60, gain: 0.05, filter: { type: 'lowpass', frequency: 300 }, object: ceil, zone: 'camper' });
   const outside = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 900 }, { type: 'peaking', frequency: 120, Q: 1, gain: 7 }], gain: 0.5, object: shroud, zone: 'outside', refDistance: 2 });
   const run = new Smoother(0, 1.5);
-  // the side outlets turn open while the blower runs; doors and outlets can also be moved by hand
+  // the side flaps swing up while the blower runs; doors and flaps can also be moved by hand
   const part = (id, label, mesh, move, auto = () => 0) => {
     const act = new Actuator({ duration: 0.45, ease: ease.inOut, onArrive: () => playSfx('click', ceil, { zone: 'camper', volume: 0.4 }) }); let shown = -1;
     registerInteractable(mesh, { id, label, group: 'Climate', action: () => act.toggle(), state: () => (act.target > 0.5 || auto() > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open') });
@@ -79,7 +79,7 @@ export function buildAC(app, group) {
   };
   const moving = [
     part('ac.door.front', 'AC air door, bed end', unit.front, (k) => unit.door('front', k)), part('ac.door.rear', 'AC air door, entry end', unit.rear, (k) => unit.door('rear', k)),
-    part('ac.outlet.driver', 'AC side outlet, driver side', unit.driver, (k) => unit.drum('driver', k), () => run.value), part('ac.outlet.passenger', 'AC side outlet, passenger side', unit.passenger, (k) => unit.drum('passenger', k), () => run.value),
+    part('ac.outlet.driver', 'AC side flap, driver side', unit.driver, (k) => unit.flap('driver', k), () => run.value), part('ac.outlet.passenger', 'AC side flap, passenger side', unit.passenger, (k) => unit.flap('passenger', k), () => run.value),
   ];
   let turned = -1;
   app.onUpdate((dt) => {

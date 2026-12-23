@@ -61,7 +61,7 @@ export function buildLights(app, group) {
     const g = new THREE.Group();
     const base = rbox(w + 0.01, h + 0.01, 0.006, mat('redLens'), { r: 0.003 }); base.position.z = 0.003; g.add(base);
     const lens = rbox(w, h, d, mat('redLens'), { r: Math.min(w, h) * 0.3 }); lens.position.z = d / 2 + 0.004; g.add(lens);
-    red.push(base, lens); return g;
+    red.push(lens); return g;                                   // only the lens lights up, not the plate it sits on
   };
   { const xa = C.rearWallX + 0.036, y0 = C.roofY - 0.046;      // middle of the plateau's rear ramp
     const slope = Math.atan2(plateauAt(C.rearWallX + 0.046, 0) - plateauAt(C.rearWallX + 0.026, 0), 0.02);
@@ -74,8 +74,8 @@ export function buildLights(app, group) {
   for (const wall of ['right', 'left']) { const w = onWall(wall, -1.975, 1.575, 0); // small rounded lens in a slim bezel (2824, 9458)
     const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
     const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
-  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.15, lensBase: 0xdc7c0c });
-  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, signal: true, lensGlow: 0.8, lensBase: 0x8a0a0a, register: false });
+  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
+  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff0a05, signal: true, lensGlow: 0.26, lensBase: 0x5c0707, register: false });
   markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
   markDynamic(markers.lensMat, markersRed.lensMat, halo.mat);
   const baseSet = markers.set.bind(markers);
@@ -104,7 +104,7 @@ export function buildLights(app, group) {
     const V = app.vehicleLights;
     if (V.running !== lastRunning) { lastRunning = V.running; getLight('ext.markers')?.set(V.running); }
     const blink = (t % 0.7) < 0.38, sg = signalGain.value;
-    halo.mat.visible = halo.on; if (halo.on) halo.mat.color.setRGB(0.115 * sg, 0.032 * sg, 0.002 * sg);
+    halo.mat.visible = halo.on; if (halo.on) halo.mat.color.setRGB(0.170 * sg, 0.047 * sg, 0.003 * sg);
     for (const tl of tails) {
       const turn = (tl.side < 0 ? V.left : V.right) || V.hazard;
       let k = V.running ? 0.55 : 0;

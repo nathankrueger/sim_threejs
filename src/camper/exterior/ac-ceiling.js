@@ -3,8 +3,8 @@
 //   5576 shows the end toward the bed and the driver side, 3103 the underside from close by.
 //   measured: 536 x 600 mm, barrel-shaped outline; flat underside narrowest in the middle; perforated return grille across the
 //   front; two knobs on a plate with five slots either side; an air door with a finger notch in both end faces, 164 mm wide;
-//   a swivelling outlet drum 171 mm long let into each side. Depth 72 mm from 5576.
-//   inferred: wording and ticks on the plate (only two short dark lines can be seen), how far doors and drums open, what is behind them.
+//   a flap 171 mm long let into each side, hinged along its top edge (user). Depth 72 mm from 5576.
+//   inferred: wording and ticks on the plate (only two short dark lines can be seen), how far doors and flaps open, what is behind them.
 // Millimetres, seen from below as in 3076: x to the driver side, y toward the front, z down from the ceiling.
 import * as THREE from 'three';
 import { arcs, rrect, inset, moulded } from '../../core/moulded.js';
@@ -12,11 +12,11 @@ import { mergeGeometries } from '../../core/geom.js';
 import { markDynamic } from './merge.js';
 
 export const PLACE = { x: 0.322, z: 0.008 };                      // centre of the unit in the room
-const mm = 0.001, DEEP = 72, DOOR = 82, VENT = [-94, 77], AXIS = [226, 20], SHARE = THREE.MathUtils.smoothstep;
+const mm = 0.001, DEEP = 72, DOOR = 82, VENT = [-94, 77], SHARE = THREE.MathUtils.smoothstep;
 // the wall between ceiling and underside: [share of the way in, depth]; ends stand up steeply, sides bulge out, dip and climb to the underside
 const END = [[0, -1], [0, 4], [0.01, 8], [0.04, 14], [0.09, 20], [0.13, 28], [0.19, 38], [0.27, 48], [0.36, 56], [0.47, 62], [0.59, 66.5], [0.72, 69.6], [0.85, 71.3], [0.94, 71.9], [1, DEEP]];
 const FLANK = [[0, -1], [0, 7], [0, 16], [0.03, 26], [0.09, 36], [0.18, 45], [0.28, 52], [0.40, 57], [0.53, 60], [0.65, 61], [0.735, 60.6], [0.82, 62.5], [0.90, 67], [0.96, 71], [1, DEEP]];
-const DR = [2, 9], VR = [1, 9];                                    // rows covered by the doors and by the drums
+const DR = [2, 9], VR = [1, 9];                                    // rows covered by the end doors and by the side flaps
 
 const outer = { half: (y) => 268 - 0.000251 * y * y + 0.0254 * y, end: (x, s) => (s > 0 ? 300 - 9 * (x / 200) ** 2 : -300 + 14 * (x / 200) ** 2), r: 62 };
 const under = { half: (y) => 200 + 32 * Math.min(1.1, Math.abs(y - 10) / 232) ** 1.7, end: (x, s) => (s > 0 ? 272 - 7 * (x / 200) ** 2 : -268 + 10 * (x / 200) ** 2), r: 38 };
@@ -51,7 +51,7 @@ export function buildCeilingUnit(host) {
   const white = new THREE.MeshStandardMaterial({ color: 0xeeece6, roughness: 0.46 }), dark = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.95 }), duct = new THREE.MeshStandardMaterial({ color: 0x24211d, roughness: 0.95, side: THREE.DoubleSide });
   const add = (geo, m, to = u) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
 
-  // ---- the skin as one grid, so that doors and drums keep its exact shape and shading ----
+  // ---- the skin as one grid, so that doors and flaps keep its exact shape and shading ----
   const A = turn(outer), B = turn(under), N = A.P.length, R = END.length, grid = [];
   for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) {
     const [x0, y0] = A.P[i], [x1, y1] = B.P[i], side = A.tag[i] === 'r' || A.tag[i] === 'l' ? 1 - SHARE(Math.abs(y0 + 8), 98, 150) : 0, k = END[j][0] + (FLANK[j][0] - END[j][0]) * side, d = END[j][1] + (FLANK[j][1] - END[j][1]) * side; grid.push([x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, d]);
@@ -111,23 +111,22 @@ export function buildCeilingUnit(host) {
   };
   const funnel = (loop, to) => { const pos = [], b = loop.map(to), c0 = b.reduce((a, p) => a.map((s, k) => s + p[k] / b.length), [0, 0, 0]); loop.forEach((p, k) => { const n = (k + 1) % loop.length; pos.push(...p, ...b[k], ...loop[n], ...loop[n], ...b[k], ...b[n], ...b[k], ...c0, ...b[n]); }); return flat(g3(pos)); };
   const hung = (geo, at) => { const h = new THREE.Group(); h.position.set(...at.map((v) => v * mm)); u.add(h); markDynamic(h); return { h, m: add(geo.translate(...at.map((v) => -v * mm)), white, h) }; };
-  const doors = {}, drums = {};
+  const doors = {}, flaps = {};
   for (const [key, s] of [['f', 1], ['b', -1]]) {
     const p = patch(key, (at, W, H) => { for (let i = 0; i < W; i++) { const x = at(i, H - 1).p[0], h = Math.abs(x) < 17 ? 8.5 * Math.sqrt(1 - (x / 17) ** 2) : 0; if (h <= 0) continue; const a = at(i, H - 1), b = at(i, H - 2), L = Math.hypot(...a.p.map((v, k) => v - b.p[k])), t = Math.min(0.94, h / L); a.p = a.p.map((v, k) => v + (b.p[k] - v) * t); } });   // finger notch in the lower edge
     add(funnel(p.loop, ([x, y, z]) => [x * 0.97, s * 222, Math.min(z, 58)]), duct); const yh = Math.max(...p.loop.map((o) => s * o[1])); doors[key] = { ...hung(p.g, [0, s * (yh - 2.4), 8]), s };
     { const e = outer.end(0, s) - s * 24, sc = []; for (let i = 0; i < 12; i++) { const a = -20 + i * 40 / 12, b = a + 40 / 12, f = (x) => e + s * 9 * (x / 20) ** 2, P = [[a, f(a), 46], [b, f(b), 46], [b, f(b), 63], [a, f(a), 63]]; for (const k of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) sc.push(...P[k]); } add(flat(g3(sc)).translate(0, -s * (yh - 2.4) * mm, -8 * mm), white, doors[key].h); }   // the hollow for the fingertip, part of the door
   }
   for (const [key, s] of [['r', 1], ['l', -1]]) {
-    const p = patch(key), fins = [-60, -26, 9, 43].map((y) => { const f = new THREE.CylinderGeometry(35 * mm, 35 * mm, 1.8 * mm, 28, 1, false, -0.45, Math.PI * 0.95); return f.translate(0, y * mm, 0); });
-    add(funnel(p.loop, ([x, y, z]) => [s * 180, y, Math.min(56, Math.max(4, z))]), duct); const d = hung(p.g, [s * AXIS[0], 0, AXIS[1]]); drums[key] = { ...d, s };
-    const v = add(mergeGeometries(fins), new THREE.MeshStandardMaterial({ color: 0xc9c7c0, roughness: 0.6, side: THREE.DoubleSide }), d.h); if (s < 0) v.rotation.y = Math.PI / 2;
+    const p = patch(key), xh = Math.max(...p.loop.map((o) => s * o[0])), zh = Math.min(...p.loop.map((o) => o[2]));
+    add(funnel(p.loop, ([x, y, z]) => [s * 180, y, Math.min(56, Math.max(4, z))]), duct); flaps[key] = { ...hung(p.g, [s * (xh - 2.4), 0, zh + 1]), s };     // hinged along its upper edge, swings out and up like an overhead cabinet (user)
   }
   { const J = canvas(64, 4, 1), j = J.g, q = j.createLinearGradient(0, 0, 64, 0); [[0, 0], [0.3, 0.05], [0.42, 0.35], [0.47, 0.8], [0.53, 0.8], [0.58, 0.35], [0.7, 0.05], [1, 0]].forEach(([t, v]) => q.addColorStop(t, `rgba(38,34,29,${v})`)); j.fillStyle = q; j.fillRect(0, 0, 64, 4);
     const m = add(mergeGeometries(joints), new THREE.MeshStandardMaterial({ map: J.t, transparent: true, depthWrite: false, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.castShadow = false; m.userData.noCast = m.userData.noPick = true; m.name = 'acJoints'; }
   return {
-    fixed: [body, grille, panel, ...knobs.map((k) => k.m)], front: doors.f.m, rear: doors.b.m, driver: drums.r.m, passenger: drums.l.m,
+    fixed: [body, grille, panel, ...knobs.map((k) => k.m)], front: doors.f.m, rear: doors.b.m, driver: flaps.r.m, passenger: flaps.l.m,
     door: (which, k) => { const d = which === 'front' ? doors.f : doors.b; d.h.rotation.x = -d.s * k * 0.80; },
-    drum: (which, k) => { const d = which === 'driver' ? drums.r : drums.l; d.h.rotation.y = -d.s * k * 0.84; },
+    flap: (which, k) => { const d = which === 'driver' ? flaps.r : flaps.l; d.h.rotation.y = d.s * k * 1.15; },
     knob: (n, a) => { knobs[n].h.rotation.z = a; },
   };
 }

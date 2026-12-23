@@ -25,7 +25,7 @@ export function buildLighting(app, root, parts) {
   L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xf2f6ff, lensGlow: 2.1, lensBase: 0xe8e8e6 });   // frosted light guides
   L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 2.0, lensBase: 0xa3a8ad });   // modest: stays under the bloom threshold
   L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || [])], lensColor: 0xff8a10, signal: true, lensGlow: 0.85, lensBase: 0x7a4a10 });
-  L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff1208, signal: true, lensGlow: 0.75, lensBase: 0xb01018 });
+  L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff0a05, signal: true, lensGlow: 0.34, lensBase: 0xb01018 });
   L.brake = createLight({ ...common, id: 'truck.brake', parent: root, kind: 'none', lenses: [...bed.lamps.brake, ...bed.lamps.chmsl], lensColor: 0xff1208, signal: true, lensGlow: 3.0, lensBase: 0xa50e15 });
   L.cargo = createLight({ ...common, id: 'truck.cargo', parent: root, kind: 'none', lenses: bed.lamps.cargo || [], lensColor: 0xffffff, lensGlow: 7, lensBase: 0x3a3a3c });
   L.reverse = createLight({ ...common, id: 'truck.reverse', parent: root, kind: 'point', position: [-1.25, 1.1, 0], color: 0xffffff, intensity: 6, distance: 7, lenses: bed.lamps.reverse, lensColor: 0xffffff, lensGlow: 6, lensBase: 0x0b0a0b });

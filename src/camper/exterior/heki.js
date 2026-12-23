@@ -86,7 +86,8 @@ export function buildHeki(app, group) {
   const ceilAt = x <= cx0 ? C.ceilingY : C.ceilingY + (cy1 - C.ceilingY) * ((x - cx0) / (cx1 - cx0));
   inner.position.y = ceilAt - yR - 0.004;
   root.add(inner);
-  const ifs = roundedRectShape(sx + 0.136, sz + 0.136, 0.058); ifs.holes.push(roundedRectShape(sx + 0.006, sz + 0.006, 0.020, { path: true }));
+  const HR = 0.036;                                                        // corner radius of the opening before its rounded lip (3078)
+  const ifs = roundedRectShape(sx + 0.136, sz + 0.136, 0.058); ifs.holes.push(roundedRectShape(sx + 0.006, sz + 0.006, HR, { path: true }));
   const ifg = new THREE.ExtrudeGeometry(ifs, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: 0, bevelSegments: 6, curveSegments: 12 });
   ifg.rotateX(Math.PI / 2); ifg.translate(0, -0.012, 0);                  // rounded lip toward the bed, back against the ceiling
   const iframe = new THREE.Mesh(ifg, mat('plasticWhite')); iframe.castShadow = iframe.receiveShadow = true;
@@ -101,13 +102,15 @@ export function buildHeki(app, group) {
   const vents = [vent(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), vent(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), vent(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)];
   // light-shaft lining: closes the cut through the roof sandwich between the inner frame and the
   // outer curb (without it you looked sideways out through the roof edge and the dome seemed open)
+  // one continuous wall with rounded corners, flush with the opening of the inner frame (3078)
   {
-    const y0 = inner.position.y - 0.02, y1 = 0.045, hh = y1 - y0, t = 0.006;
-    const lining = mat('plasticWhite');
-    for (const s2 of [-1, 1]) {
-      const a = new THREE.Mesh(new THREE.BoxGeometry(t, hh, sz - 0.006), lining); a.position.set(s2 * (sx / 2 - 0.004 - t / 2), y0 + hh / 2, 0); a.name = 'hekiShaft'; root.add(a);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(sx - 0.006, hh, t), lining); b.position.set(0, y0 + hh / 2, s2 * (sz / 2 - 0.004 - t / 2)); b.name = 'hekiShaft'; root.add(b);
-    }
+    const y0 = inner.position.y - 0.013, y1 = 0.045, P = roundedRectShape(sx - 0.0184, sz - 0.0184, HR - 0.012).getPoints(8), Q = P.filter((p, i) => p.distanceTo(P[(i + 1) % P.length]) > 1e-5);
+    const pos = [], nor = [], idx = [], n = Q.length, c = HR - 0.012, hx = sx / 2 - 0.0092 - c, hz = sz / 2 - 0.0092 - c;
+    for (const p of Q) { const dx = Math.sign(p.x) * Math.max(0, Math.abs(p.x) - hx), dz = Math.sign(p.y) * Math.max(0, Math.abs(p.y) - hz), l = Math.hypot(dx, dz) || 1; for (const y of [y0, y1]) { pos.push(p.x, y, p.y); nor.push(-dx / l, 0, -dz / l); } }
+    const area = Q.reduce((s2, p, i) => { const q = Q[(i + 1) % n]; return s2 + p.x * q.y - q.x * p.y; }, 0);
+    for (let i = 0; i < n; i++) { const a = i * 2, d = ((i + 1) % n) * 2; idx.push(...(area > 0 ? [a, d, a + 1, d, d + 1, a + 1] : [a, a + 1, d, d, a + 1, d + 1])); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 2)); g.setIndex(idx);
+    const wall = new THREE.Mesh(g, mat('plasticWhite')); wall.name = 'hekiShaft'; wall.castShadow = wall.receiveShadow = true; root.add(wall);
   }
   // bow handle, pivoted on the lid's sides halfway back; it lies flat under the glass when the lid is shut
   const handle = new THREE.Group(); handle.name = 'hekiHandle';

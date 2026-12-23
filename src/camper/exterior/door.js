@@ -201,7 +201,8 @@ export function buildDoor(app, group) {
   const divX = 0; // opening / screen divider
   const bandY = (railL + railU) / 2, bandH = railU - railL - rb;
   const meshes = [
-    panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar),
+    (() => { const m = panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar), W = sw / 2 - bar + 0.003, y0 = -(sh - railU - bar) / 2, y1 = (sh - railU) / 2 - bar + 0.003, r = 0.079, q = new THREE.Shape(); q.moveTo(-W, y0); q.lineTo(W, y0); q.lineTo(W, y1 - r); q.quadraticCurveTo(W, y1, W - r, y1); q.lineTo(-W + r, y1); q.quadraticCurveTo(-W, y1, -W, y1 - r); q.closePath();      // round at the top like the frame: its square corners stuck out as little ears (user)
+      const g = new THREE.ShapeGeometry(q, 16), P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / (2 * W) + 0.5, P.getY(i) / (y1 - y0) + 0.5); m.geometry = g; return m; })(),
     panel(0, (0.28 + railL) / 2, sw - 2 * bar, railL - 0.28 - rb / 2),
   ];
   // black plastic beside the slide panel, toward the hinges (user; 3124 and 5603 show screen there)

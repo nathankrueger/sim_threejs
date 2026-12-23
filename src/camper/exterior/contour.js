@@ -15,7 +15,7 @@ export const BODY = {
   tumble: 0.0294,           // upper mold lean-in per metre of height
   draft: 0.012,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
-  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.012, rFront: 0.06,   // edge radii
+  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.06,   // edge radii
   shelfDrop: 0.034, plateau: 0.05,
   rearProud: 0.018,
 };
@@ -92,7 +92,7 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {} }
     const I = P.map((p, i) => { const q = (i - 1 + n) % n; return lineIntersect(P[q].clone().addScaledVector(nrm[q], -inset[q]), dir[q], p.clone().addScaledVector(nrm[i], -inset[i]), dir[i]); });
     const F = P.map((_, i) => {
       const q = (i - 1 + n) % n, convex = dir[q].x * dir[i].y - dir[q].y * dir[i].x > 0;
-      const avg = (inset[q] + inset[i]) / 2, rho = convex ? Math.max(0.002, radii[i] - avg) : radii[i] + avg;
+      const avg = (inset[q] + inset[i]) / 2, rho = convex ? Math.max(0.010, radii[i] - Math.min(inset[q], inset[i])) : radii[i] + avg;      // two edges rounded differently: the corner keeps the radius of the smaller one, else the surface folds
       const ang = Math.acos(THREE.MathUtils.clamp(dir[q].dot(dir[i]), -1, 1)), t = rho * Math.tan(ang / 2);
       const A = I[i].clone().addScaledVector(dir[q], -t), B = I[i].clone().addScaledVector(dir[i], t);
       const cen = A.clone().addScaledVector(nrm[q], convex ? -rho : rho);
@@ -134,7 +134,7 @@ export function clipCell(poly, x0, x1, y0, y1) {
 }
 
 /** Contoured body geometry (indexed, welded by the caller) + its outer outline. */
-export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 8, cell = 0.06, dense } = {}) {
+export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, cell = 0.06, dense } = {}) {
   const outline = outlineBuilder(corners, cornerRadii, { dense });
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))));
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));

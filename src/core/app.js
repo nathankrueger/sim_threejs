@@ -56,6 +56,7 @@ export class App {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
+    r.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug') || !!import.meta.env?.DEV;      // asking after every shader makes the browser wait for each one
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     // the rig is static most of the time: re-render the sun shadow map only when something moves
@@ -259,6 +260,7 @@ export class App {
     c.enableDamping = true; c.dampingFactor = 0.08;
     c.minDistance = 0.4; c.maxDistance = 60;
     c.maxPolarAngle = Math.PI * 0.495;
+    { let was = 0; c.addEventListener('change', () => { const d = c.getDistance(); if (this.isTouch && was && Math.abs(d / was - 1) > 0.004) this._zoomed(); was = d; }); }      // pinching in the outside view
     c.update();
 
     // walk / seat look state
@@ -342,6 +344,7 @@ export class App {
   }
   _nearestTruckDoor(maxDist = 1.8) {
     const p = this.camera.position;
+    if (this.zoneOf?.(p) === 1 || (this.walk.feet ?? 0) > 0.9) return null;      // in the camper: its bed lies right above the truck's doors (user)
     let best = null, bd = maxDist;
     for (const d of this._truckDoors()) { const dist = Math.hypot(p.x - d.x, p.z - d.z); if (dist < bd) { bd = dist; best = d; } }
     return best;
@@ -405,6 +408,11 @@ export class App {
     this.setMode('walk', { pos, target: [rig.x, 1.5, rig.z] });
     this.walk.feet = pos[1] - eye;
     this.requestLock();
+  }
+
+  /** Where you begin: on foot, a few steps off the driver's rear corner, looking at the rig (user). */
+  startWalking() {
+    this.setMode('walk', { pos: [-4.6, this.walk.eye, -4.9], target: [0.5, 1.75, 0] }); this.walk.feet = 0;
   }
 
   /** Register a collider box (world space unless `local` object given). */
@@ -569,7 +577,7 @@ export class App {
     el.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
         touches.set(e.pointerId, [e.clientX, e.clientY]);
-        if (pinch) { const d = spread(); if (pinch.d0 > 10) this.setZoom(pinch.z0 * d / pinch.d0); return; }
+        if (pinch) { const d = spread(); if (pinch.d0 > 10) { this.setZoom(pinch.z0 * d / pinch.d0); this._zoomed(); } return; }
       }
       if (this.locked) return;
       if (e.pointerType === 'touch' && !drag) return;   // no hover on touch screens
@@ -716,9 +724,9 @@ export class App {
       this.timer.update();
       const rawDt = this.timer.getDelta(), dt = Math.min(0.05, rawDt);
       this.time += dt;
-      const moving = this.moving = tickActuators(dt);
+      const moving = this.moving = tickActuators(dt); if (moving) this._stirred = true;
       this._shadowClock += dt;
-      if (moving || this._shadowDirty || this._shadowClock > 0.5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
+      if (moving || this._shadowDirty || this._shadowClock > 5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
       for (const f of this.updaters) f(dt, this.time);
       tickSignals();
       tickSystems(dt, { sunElevation: this.sunElevation });
@@ -731,6 +739,7 @@ export class App {
         const d = this.composer.readBuffer.depthTexture;
         if (this.gtao.gtaoMaterial.uniforms.tDepth.value !== d) { this.gtao.depthTexture = d; this.gtao.gtaoMaterial.uniforms.tDepth.value = d; this.gtao.pdMaterial.uniforms.tDepth.value = d; }
       }
+      this.beforeFrame?.();                                  // fastpath.js
       this.composer.render(dt);
       this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;

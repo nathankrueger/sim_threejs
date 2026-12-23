@@ -53,6 +53,7 @@ const shared = {
   lzLampSize: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector4()) },
   lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   lzSpotSize: { value: Array.from({ length: SPOT_SLOTS }, () => new THREE.Vector4()) },
+  lzCellMin: { value: new THREE.Vector3(9, 9, 9) }, lzCellMax: { value: new THREE.Vector3(9, 9, 9) }, lzCellOut: { value: new THREE.Vector4(0, 0, 0, -1) }, lzCellDoor: { value: new THREE.Vector4() },
   lzOutGain,
   lzExplode,
   lzReflCap: { value: 1e6 },
@@ -81,6 +82,7 @@ uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 uniform vec4 lzLampSize[ ${LAMP_SLOTS} ];   // xyz: half the size of the lens (rig axes), w: how bright the lens looks, negative for a dome lamp
 uniform vec4 lzSpotSize[ ${SPOT_SLOTS} ];
+uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
 int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
@@ -117,6 +119,18 @@ float lzLampLobe( int i, vec3 w, vec3 l ) {
   if ( i >= ${LAMP_SLOTS} || lzLampSize[ i ].w >= 0.0 ) return 1.0;
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
   return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
+}
+// The lamp in the fridge lights the fridge and what can be seen from it through its doorway. Without this it shone through the shelf and the closed
+// freezer door, whose rounded edges then glittered in dots (user, 2026-12-23).
+float lzCellPass( vec3 w, vec3 l ) {
+  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, c = ( lzWorldToRig * vec4( l, 1.0 ) ).xyz, o = lzCellOut.xyz;
+  if ( all( greaterThan( p, lzCellMin - 0.004 ) ) && all( lessThan( p, lzCellMax + 0.004 ) ) ) return 1.0;
+  { vec2 d = vec2( cos( lzCellDoor.w ), - sin( lzCellDoor.w ) ), n = vec2( d.y, - d.x ), P = p.xz - lzCellDoor.xy, C = c.xz - lzCellDoor.xy; float u = dot( n, C ) - 0.034, v = dot( n, P ) - 0.034;      // behind the open door
+    if ( v > 0.0 && u < 0.0 ) { float k = dot( d, mix( C, P, u / ( u - v ) ) ); if ( k > - 0.012 && k < lzCellDoor.z + 0.004 ) return 0.0; } }
+  float face = dot( o, o.x + o.y + o.z > 0.0 ? lzCellMax : lzCellMin ), a = dot( o, c ) - face, b = dot( o, p ) - face;
+  if ( b <= 0.0 ) return 0.0;
+  vec3 h = mix( c, p, a / ( a - b ) ), e = min( h - lzCellMin, lzCellMax - h ) + abs( o );
+  return smoothstep( - 0.004, 0.012, min( e.x, min( e.y, e.z ) ) );
 }
 ${GI_GLSL}
 //LAMPS
@@ -180,7 +194,7 @@ function patchChunks(lampShadows) {
 		if ( ${t}.color.r + ${t}.color.g + ${t}.color.b <= 0.0 ) continue;
 		get${T}Info( ${t}, geometryPosition, directLight );
 		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
-		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( i, lzFragWorld, lzViewToWorld( pointLight.position ) );' : ''}
+		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( i, lzFragWorld, lzViewToWorld( pointLight.position ) );\n\t\tif ( i == int( lzCellOut.w ) ) directLight.color *= lzCellPass( lzFragWorld, lzViewToWorld( pointLight.position ) );' : ''}
 		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( i, lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
 		#ifdef STANDARD
 		vec3 lzS = reflectedLight.directSpecular;
@@ -207,7 +221,7 @@ function patchChunks(lampShadows) {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
   // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
   { const at = lf.indexOf(re, lf.indexOf(di)); if (at < 0) throw new Error('directional light layout changed');
     lf = lf.slice(0, at) + `#if UNROLLED_LOOP_INDEX > 0 && defined( STANDARD )
@@ -295,7 +309,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz27|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz30|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -350,14 +364,16 @@ export function installLightZones(app, { probes = true } = {}) {
     for (const l of u.lenses || []) { if (!l.geometry) continue; l.geometry.boundingBox || l.geometry.computeBoundingBox(); lensBox.union(partBox.copy(l.geometry.boundingBox).applyMatrix4(toRig.multiplyMatrices(inv, l.matrixWorld))); }
     return (u.lensHalf = lensBox.isEmpty() ? new THREE.Vector3() : lensBox.getSize(new THREE.Vector3()).multiplyScalar(0.5));
   };
+  let cell = null;
   const softLamps = () => {
     const P = shared.lzLampSize.value, S = shared.lzSpotSize.value; let n = 0, k = 0;
     const put = (v, o) => { const h = lensSize(o), glow = o.userData.lenses?.length ? o.userData.lensGlow : 0; v.set(h.x, h.y, h.z, o.userData.soft ? -Math.max(glow, 0.01) : glow); };
-    app.scene.traverseVisible((o) => { if (o.isPointLight) { if (n < LAMP_SLOTS) put(P[n], o); n++; } else if (o.isSpotLight) { if (k < SPOT_SLOTS) put(S[k], o); k++; } });
+    app.scene.traverseVisible((o) => { if (o.isPointLight) { if (n < LAMP_SLOTS) put(P[n], o); const c = o.userData.cell; if (c) { cell = c; shared.lzCellMin.value.fromArray(c.min); shared.lzCellMax.value.fromArray(c.max); shared.lzCellOut.value.set(...c.out, n); } n++; } else if (o.isSpotLight) { if (k < SPOT_SLOTS) put(S[k], o); k++; } });
   };
   softLamps();
   let frame = 0;
   app.onUpdate(() => {
+    if (cell) shared.lzCellDoor.value.set(...cell.hinge, cell.angle());
     // the rig hangs directly off the scene, so its local matrix is its world matrix
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
     app.root.updateMatrix();
@@ -486,7 +502,7 @@ function installProbes(app) {
     // the probe for the zone the camera is in refreshes every few seconds (doors, shades, curtains)
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
-    if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4) { zp.idle = 0; zp.todo = 1; } }
+    if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4 && (app._stirred || zp.idle > 60)) { zp.idle = 0; zp.todo = 1; app._stirred = false; } }      // only after something moved: six extra pictures of the room every four seconds were felt
     // at most one capture step per frame, camera's zone first
     const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
     const p = order.find((x) => x.todo > 0 || x.face >= 0);

@@ -58,8 +58,8 @@ export function channelCushion(w, h, len, { channels = 8, bands = [0.335, 0.665]
       for (const c of cuts) o -= 0.0026 * Math.exp(-(((q.z - c) / 0.0032) ** 2)) * edge;                         // the band seams
       o += 0.005 * (1 - (x / hw) ** 2) * (1 - (q.z / hl) ** 4) + 0.0022 * (vnoise(x * 8 + seed * 7, q.z * 5 + seed) - 0.5);     // crowned foam, a little uneven
     } else o += 0.0024 * (vnoise(x * 11 + seed * 3, q.v * 9) - 0.5) * low;
-    // the sewn corners stand out as small ears (3104, 3085)
-    const cz = Math.max(0, q.nz * Math.sign(q.z)), ear = 0.0045 * Math.exp(-(((q.y - (hh - Rz * 0.35)) / 0.018) ** 2)) * Math.exp(-(((Math.abs(q.z) - hl + Rz * 0.35) / 0.018) ** 2)) * smooth(Math.abs(x), hw - 0.03, hw);
+    // the sewn corners pinch the round edge by a hair, no more (3085; user)
+    const cz = Math.max(0, q.nz * Math.sign(q.z)), ear = 0.0009 * Math.exp(-(((q.y - (hh - Rz * 0.35)) / 0.026) ** 2)) * Math.exp(-(((Math.abs(q.z) - hl + Rz * 0.35) / 0.026) ** 2)) * smooth(Math.abs(x), hw - 0.04, hw);
     const m = o - k * lerp(0.12, 1, smooth(q.y, -hh + 0.002, hh - Rz)), a = (i * np + j) * 3;     // square at the bottom hem, rounded at the top seam
     pos[a] = x + Math.sign(x) * ear; pos[a + 1] = q.y + q.ny * m + ear; pos[a + 2] = q.z + q.nz * m + Math.sign(q.z) * ear * cz;
     uv[(i * np + j) * 2] = (x - s0) / pitch; uv[(i * np + j) * 2 + 1] = q.v / pitch;

@@ -117,7 +117,7 @@ export function installExplode(app) {
     app.orbit.autoRotate = true; app.orbit.autoRotateSpeed = 0.45;
   }
   function leave() {
-    st.active = false; K[0] = 0; lzExplode.value = 0; for (const e of list) { e.mesh.geometry = e.own; e.mesh.frustumCulled = e.cull; }
+    st.active = st.fast = false; K[0] = 0; lzExplode.value = 0; for (const e of list) { e.mesh.geometry = e.own; e.mesh.frustumCulled = e.cull; }
     app.orbit.autoRotate = saved.auto; app.orbit.autoRotateSpeed = saved.speed; app._shadowDirty = true;
   }
   app.renderer.domElement.addEventListener('pointerdown', () => { if (st.active) app.orbit.autoRotate = false; });
@@ -125,12 +125,12 @@ export function installExplode(app) {
   /** open or close; the first time the shapes are counted and sorted, a few seconds */
   st.toggle = async () => {
     if (st.busy) return;
-    if (st.active || st.to > 0) { st.to = st.to > 0 ? 0 : 1; st.hold = false; tell(); return; }
+    if (st.active || st.to > 0) { st.to = st.to > 0 ? 0 : 1; st.hold = st.fast = false; tell(); return; }
     if (!st.ready) { st.busy = true; st.progress = 0; tell(); try { await prepare((p) => { st.progress = p; tell(); }); } catch (e) { console.error('[explode]', e); list.length = 0; st.busy = false; tell(); return; } st.busy = false; }
-    st.to = 1; st.hold = false; enter(); tell();
+    st.to = 1; st.hold = st.fast = false; enter(); tell();
   };
   /** put it back together and leave the mode */
-  st.close = () => { if (st.active) { st.to = 0; st.hold = false; tell(); } };
+  st.close = (fast = false) => { if (st.active) { st.to = 0; st.hold = false; st.fast = fast; tell(); } };      // fast: three times the speed, the panel goes at once (user)
   /** the slider */
   st.set = (k) => { if (!st.active) return; st.hold = true; st.k = st.to = k; tell(); };
 
@@ -138,7 +138,7 @@ export function installExplode(app) {
   app.onUpdate((dt) => {
     if (!st.active) return;
     if (app.mode !== 'orbit' && st.to > 0) { st.to = 0; st.hold = false; }                                             // walking off puts it back together
-    if (!st.hold && st.k !== st.to) { st.k = st.to > st.k ? Math.min(st.to, st.k + dt / OPEN) : Math.max(st.to, st.k - dt / SHUT); tell(); }
+    if (!st.hold && st.k !== st.to) { st.k = st.to > st.k ? Math.min(st.to, st.k + dt / OPEN) : Math.max(st.to, st.k - dt / SHUT * (st.fast ? 3 : 1)); tell(); }
     if (K[0] !== st.k) { K[0] = st.k; app._shadowDirty = true; }
     if (st.k <= 0 && st.to <= 0 && !st.hold) { leave(); tell(); }                                                      // slid back to nothing by hand, the mode stays open (user)
   });

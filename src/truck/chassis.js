@@ -1,14 +1,15 @@
 // Underbody: frame, axles, springs, driveline, tank, spare (underbody.js), exhaust (exhaust.js),
-// power running boards (animated), mud flaps (mudflaps.js), Torklift tie-downs +
-// FastGun spring turnbuckles reaching up to the camper.
+// power running boards (animated), mud flaps (mudflaps.js), Torklift tie-downs with
+// their FastGun turnbuckles reaching up to the camper (tiedowns.js).
 import * as THREE from 'three';
 import { D } from './dims.js';
-import { TM, decalMat } from './mats.js';
-import { cylinderBetween, tube } from '../core/geom.js';
+import { TM } from './mats.js';
+import { cylinderBetween } from '../core/geom.js';
 import { CAMPER } from '../layout.js';
 import { buildExhaust } from './exhaust.js';
 import { buildMudflaps } from './mudflaps.js';
 import { buildUnderbody, UM } from './underbody.js';
+import { buildTiedowns } from './tiedowns.js';
 
 const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
 
@@ -64,80 +65,6 @@ export function buildChassis(root) {
   // --------------------------------------------------- mud flaps (mudflaps.js)
   buildMudflaps(g);
 
-  // --------------------------------------- Torklift tie-downs + FastGuns
-  // Torklift frame-mounted tie-downs: black powder-coated brackets bolt to the frame
-  // rails UNDER the truck; only the square receiver tube pokes out — under the bed
-  // just behind the cab (front pair) and under the rear bumper corners (rear pair,
-  // photos 0232 / 6070). A tie-down insert with a loop is pinned in each receiver,
-  // and a Torklift FastGun (stainless spring-loaded turnbuckle with a quick-release
-  // handle) runs from that loop up to the camper's tie-down bracket.
-  const td = new THREE.Group(); td.name = 'tiedowns'; g.add(td);
-  const powder = new THREE.MeshStandardMaterial({ color: 0x0e0e0f, metalness: 0.3, roughness: 0.55 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xcfd2d4, metalness: 0.92, roughness: 0.22 });
-  const label = decalMat('torkliftLabel', 256, 96, (c, w, h) => {
-    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, w, h); c.fillStyle = '#111';
-    c.font = 'bold 30px Arial'; c.textAlign = 'center'; c.fillText('TIEDOWNS', w / 2, 38);
-    c.font = 'bold 20px Arial'; c.fillText('TORKLIFT', w / 2, 64); c.font = '13px Arial'; c.fillText('INTERNATIONAL', w / 2, 84);
-  });
-  const anchors = [
-    { name: 'front', x: 1.29, y: 0.555, zEnd: 0.985, top: [CAMPER.frontWallX - 0.06, CAMPER.wingBottomY + 0.02, 1.2] },
-    { name: 'rear', x: -1.225, y: 0.47, zEnd: 0.975, top: [CAMPER.rearLower.frontX - 0.06, CAMPER.rearLowerBottomY + 0.12, 1.2] },
-  ];
-  for (const s of [1, -1]) {
-    for (const a of anchors) {
-      const grp = new THREE.Group(); grp.name = 'torklift_' + a.name; if (s < 0) grp.scale.z = -1; td.add(grp);
-      const zf = D.frameHalfW + 0.035;
-      // frame bracket (bolted to the rail's outer face, under the truck) + receiver tube
-      const px = a.name === 'rear' ? a.x + 0.045 : a.x, plate = box(0.22, 0.17, 0.012, powder, px, a.y + 0.04, zf + 0.0075, grp);   // the rear one stays behind the bumper's face plate.name = 'torkliftPlate';
-      for (const [dx, dy] of [[-0.075, 0.09], [0.075, 0.09], [-0.075, -0.01], [0.075, -0.01]]) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 6), powder); bolt.name = 'bolt';
-        bolt.rotation.x = Math.PI / 2; bolt.position.set(px + dx, a.y + dy, zf + 0.018); grp.add(bolt);
-      }
-      const tubeLen = a.zEnd - zf + 0.012;               // tube starts inside the frame rail
-      const rcv = box(0.058, 0.058, tubeLen, powder, a.x, a.y, a.zEnd - tubeLen / 2, grp); rcv.name = 'torkliftReceiver';
-      const gus = box(0.012, 0.09, tubeLen * 0.55, powder, a.x, a.y + 0.06, zf + tubeLen * 0.28, grp); gus.name = 'torkliftGusset';
-      if (a.name === 'rear') {
-        const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.038), label); lab.name = 'torkliftLabel';
-        lab.rotation.y = -Math.PI / 2; lab.position.set(a.x - 0.0305, a.y, a.zEnd - 0.09); if (s < 0) lab.scale.x = -1; grp.add(lab);
-      }
-      // receiver mouth (dark inside) + pinned insert with a loop
-      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.044), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-      mouth.name = "receiverMouth"; mouth.position.set(a.x, a.y, a.zEnd + 0.0025); grp.add(mouth);
-      const ins = box(0.042, 0.042, 0.11, powder, a.x, a.y, a.zEnd + 0.01, grp); ins.name = 'tiedownInsert';
-      const pin = cylinderBetween([a.x, a.y + 0.04, a.zEnd - 0.03], [a.x, a.y - 0.04, a.zEnd - 0.03], 0.006, steel); pin.name = 'receiverPin'; grp.add(pin);
-      const loopC = [a.x, a.y + 0.03, a.zEnd + 0.075];
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 24), steel); loop.name = 'tiedownLoop';
-      loop.position.set(...loopC); loop.rotation.y = Math.PI / 2; grp.add(loop);
-      // FastGun: lower hook, threaded rod, stainless spring housing, quick-release lever, upper rod + hook
-      const A = new THREE.Vector3(loopC[0], loopC[1] + 0.022, loopC[2]), B = new THREE.Vector3(...a.top);
-      const dir = B.clone().sub(A).normalize();
-      const P = (k) => A.clone().lerp(B, k).toArray();
-      const side = new THREE.Vector3(1, 0, 0).cross(dir).normalize();
-      const hook = (C, upward) => {                        // J-hook around a pin at C
-        const pts = [];
-        for (let i = 0; i <= 14; i++) {
-          const t = (i / 14) * Math.PI * 1.35, c = Math.cos(t), sn = Math.sin(t);
-          const p = new THREE.Vector3(...C).addScaledVector(dir, (upward ? 1 : -1) * -0.016 * c).addScaledVector(side, 0.016 * sn);
-          pts.push(p.toArray());
-        }
-        return tube(pts, 0.005, steel, { segments: 24, radial: 8 });
-      };
-      const h0 = hook(A.toArray(), true); h0.name = 'fastgunHook'; grp.add(h0);
-      const L = A.distanceTo(B), kk = (m) => m / L;
-      const parts = [
-        [kk(0.016), kk(0.17), 0.0065, steel, 'fastgunRod'],
-        [kk(0.17), kk(0.47), 0.019, steel, 'fastgunHousing'],
-        [kk(0.165), kk(0.185), 0.022, steel, 'fastgunCap'],
-        [kk(0.455), kk(0.475), 0.022, steel, 'fastgunCap'],
-        [kk(0.47), 1 - kk(0.016), 0.0065, steel, 'fastgunRod'],
-      ];
-      for (const [k0, k1, r, m, nm] of parts) { const c = cylinderBetween(P(k0), P(k1), r, m); c.name = nm; grp.add(c); }
-      // quick-release lever folded along the housing
-      const lv0 = new THREE.Vector3(...P(kk(0.46))).addScaledVector(side, 0.027), lv1 = new THREE.Vector3(...P(kk(0.3))).addScaledVector(side, 0.027);
-      const lever = cylinderBetween(lv0.toArray(), lv1.toArray(), 0.007, steel); lever.name = 'fastgunLever'; lever.scale.x = 1; grp.add(lever);
-      const grip = cylinderBetween(lv1.toArray(), new THREE.Vector3(...P(kk(0.26))).addScaledVector(side, 0.024).toArray(), 0.01, powder); grip.name = 'fastgunGrip'; grp.add(grip);
-      const h1 = hook(B.toArray(), false); h1.name = 'fastgunHook'; grp.add(h1);
-    }
-  }
+  buildTiedowns(g);                                      // Torklift tie-downs + FastGun turnbuckles
   return out;
 }

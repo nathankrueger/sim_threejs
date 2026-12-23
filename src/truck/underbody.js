@@ -98,7 +98,7 @@ function frame(root) {
     box(-1.10, 0.80, 0.895, CEIL, ZF - 0.060, ZF - 0.012, UM.frame(), 'bedMountRail', g);
     for (const x of [-0.98, -0.30, 0.45]) box(x - 0.045, x + 0.045, 0.800, 0.905, ZF, ZF + 0.030, UM.frame(), 'bedMountBracket', g);
     // plate from the rail down to the rear tie-down's receiver
-    box(-1.230, -1.120, 0.590, 0.760, ZF, ZF + 0.008, UM.frame(), 'tiedownHanger', g);
+    box(-1.091, -0.981, 0.520, 0.760, ZF, ZF + 0.008, UM.frame(), 'tiedownHanger', g);
   });
   for (const x of [5.0, 3.8, 2.95]) box(x - 0.04, x + 0.04, 0.545, 0.655, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
   for (const [x, y0, y1] of [[0.455, 0.592, 0.830], [-0.30, 0.790, 0.890], [-1.18, 0.730, 0.830]]) box(x - 0.045, x + 0.045, y0, y1, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);

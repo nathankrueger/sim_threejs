@@ -92,7 +92,7 @@ export function buildTowMirror(key) {
     add(fold, bar(soft(-0.010, 0.052, 0.036, 0.038, 0.009, 0.003), y), P, 'mirrorSleeve');
     add(fold, bar(soft(0.0535, SLEEVE, 0.0375, 0.0395, 0.010, 0.004), y), P, 'mirrorSleeveCap');                                         // its outer half is a separate cover (6271)
     add(fold, bar([[0.048, 0.033, 0.035, 0.008], [0.058, 0.033, 0.035, 0.008]], y), bezel(), 'mirrorSleeveGap', false);
-    add(tele, bar([[-0.036, 0.0235, 0.0265, 0.007], [INNER + 0.030, 0.0235, 0.0265, 0.007]], y), P, 'mirrorTube');                       // slides in the sleeve: 4.8 cm still inside it when fully out
+    add(tele, bar([[-0.022, 0.0235, 0.0265, 0.007], [INNER + 0.030, 0.0235, 0.0265, 0.007]], y), P, 'mirrorTube');                       // slides in the sleeve: 3.4 cm still inside it when fully out, its end hidden in the knuckle when fully in (user)
     add(tele, bar(soft(INNER - 0.020, INNER + 0.034, 0.0320, 0.0350, 0.010, 0.005), y), P, 'mirrorCollar');
   }
 
