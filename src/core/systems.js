@@ -79,7 +79,7 @@ export function tickSystems(dt, { sunElevation = 0.5 } = {}) {
     hot += w.gpm * w.hotFrac;
     const g = (w.gpm * dt) / 60;
     if (!sys.cityWater) sys.fresh = Math.max(0, sys.fresh - g);
-    sys[w.drain] = Math.min(CAPACITY[w.drain + 'Gal'], sys[w.drain] + g);
+    if (CAPACITY[w.drain + 'Gal']) sys[w.drain] = Math.min(CAPACITY[w.drain + 'Gal'], sys[w.drain] + g);      // the outdoor shower drains onto the ground
   }
   sys.pumpRunning = !sys.cityWater && sys.pumpOn && gpmTotal > 0 && sys.fresh > 0.05 && has12V();
   if (sys.fresh <= 0.05 && !sys.cityWater) sys._water.clear();

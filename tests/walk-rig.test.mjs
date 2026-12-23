@@ -56,6 +56,25 @@ test('walking into the real camper', { timeout: 100000 }, async (t) => {
     });
     assert.ok(r.down < 1.05 && r.down > 0.8, `crouched eye height ${r.down}`); assert.ok(r.up > 1.5 && Math.abs(r.again - r.up) < 0.03, `standing ${r.up}, after ${r.again}`); assert.ok(Math.abs(r.feet - r.floor) < 0.02, `feet at ${r.feet}`);
   });
+  await t.test('on the bed your head stays inside the camper, right up to the nose, and C lies you down', async () => {
+    const r = await run(async () => {
+      const { app, w, C, I, L } = T, THREE = app.camera.position.constructor, mTop = C.bedPlatformY + L.ZONES.mattress.thickness, bad = [], ray = new (await import('/node_modules/.vite/deps/three.js')).Raycaster(), o = new THREE(2.0, mTop + 0.45, 0), d = new THREE(), shell = []; let far = -9, lowest = 9, highest = 0;
+      app.root.traverse((m) => { if (m.isMesh && /^(ceiling|nose|innerWall|camperShell)/.test(m.name)) shell.push(m); });
+      for (let k = 0; k < 160 && bad.length < 5; k++) {
+        const crouch = k % 3 === 0, dt = [1 / 60, 1 / 30, 0.05, 0.2][k % 4], a = k < 50 ? (T.rnd() - 0.5) * 0.9 : T.rnd() * 6.283;
+        { const x = 1.7 + T.rnd() * 0.9; app.setMode('walk', { pos: [x, mTop + 0.45, (T.rnd() - 0.5) * 0.8], target: [3, mTop + 0.45, 0] }); w.feet = mTop; w.eyeNow = 0.45; w.lag = 0; }   // every run starts on the bed
+        w.crouch = crouch; w.yaw = Math.atan2(-Math.cos(a), -Math.sin(a)); w.joy = { x: 0, y: -1, run: k % 5 === 0 };
+        for (let s = 0; s < 1.6; s += dt) {
+          app._updateWalk(dt); const p = app.camera.position; if (p.x < 1.45) continue; const wall = 2.5 + (3.262 - p.x) / 0.8435, sq = (wall - p.y) * 0.645;                       // felt slope at the head of the bed, square distance to it
+          far = Math.max(far, p.x); if (crouch) lowest = Math.min(lowest, p.y - w.feet); else highest = Math.max(highest, p.y - w.feet);
+          let hit = false; if (s + dt >= 1.6) { d.copy(p).sub(o); const dist = d.length(); ray.set(o, d.normalize()); ray.far = dist; hit = dist > 0.05 && ray.intersectObjects(shell, false).length > 0; }     // at the end of each walk: nothing between the middle of the bed and your eyes
+          if (sq < 0.08 || hit || app.zoneOf(p) !== 1) { bad.push({ p: p.toArray().map((v) => +v.toFixed(2)), sq: +sq.toFixed(3), hit: !!hit, zone: app.zoneOf(p), crouch, dt }); break; }
+        }
+      }
+      w.joy = null; w.crouch = false; return { bad, far: +far.toFixed(2), lowest: +lowest.toFixed(2), highest: +highest.toFixed(2), shell: shell.length };
+    });
+    assert.deepEqual(r.bad, []); assert.ok(r.shell > 3, `only ${r.shell} shell parts checked`); assert.ok(r.far > 2.8, `could not get near the nose: x=${r.far}`); assert.ok(r.lowest < r.highest - 0.12, `crouched ${r.lowest}, kneeling ${r.highest}`);
+  });
   await t.test('wandering anywhere inside for minutes never drops you below the floor or out through a wall', async () => {
     const r = await run(() => { const bad = []; T.app.setMode('walk', { pos: [-1.6, T.C.floorY + T.w.eye, 0.1], target: [5, 2.9, 0.1] }); T.w.feet = T.C.floorY; T.set('door.entry', /^closed/i);
       for (let i = 0; i < 9000; i++) { if (i % 25 === 0) { T.w.yaw = T.rnd() * 6.283; T.w.joy = { x: 0, y: -1, run: T.rnd() < 0.3 }; } T.app._updateWalk([1 / 60, 0.05][i & 1]); const p = T.app.camera.position; if ((T.w.feet < T.C.floorY - 0.001 || p.x < T.I.xRear || Math.abs(p.z) > T.I.zRight || p.x > T.C.noseTipX) && bad.length < 3) bad.push([p.x, T.w.feet, p.z].map((v) => +v.toFixed(2))); }

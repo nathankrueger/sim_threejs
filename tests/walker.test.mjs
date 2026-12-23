@@ -61,3 +61,12 @@ test('low furniture is stood on, never sunk into', () => {
   const world = { boxes: [ground, box(-2, 0, -1, 1, 0.28, 1, { walkable: true }), box(1, 0, -1, 2, 0.58, 1, { solid: true })] }, s = start(0, 0.28);
   walk(s, 3, 0, world, 0.5, 1 / 60, (q) => assert.ok(q.x < 1 || q.y >= 0.58, `sank into it at x=${q.x.toFixed(2)}, feet ${q.y.toFixed(2)}`)); assert.equal(s.y, 0.58);
 });
+test('your head never goes through a sloping wall, standing, kneeling or crouched, at any speed', () => {
+  // a bed under a roof that comes down to it at x = 2: 45 degrees
+  const topAt = (x) => 2 - x, bed = box(-3, -0.5, -1, 4, 0, 1, { walkable: true });
+  for (const crouch of [false, true]) for (const dt of [1 / 120, 1 / 30, 0.25]) for (const v of [0.5, 3, 6]) {
+    const world = { boxes: [bed], topAt, eyeAt: (x) => { const up = Math.min(WALK.eye, Math.max(WALK.low, topAt(x))); return crouch ? Math.max(WALK.low, up * 0.6) : up; } };
+    const s = walk(start(-1, 0), v, 0, world, 8 / v, dt, (q) => assert.ok(q.y + q.eyeNow - q.lag <= topAt(q.x) + 1e-6, `head ${(q.y + q.eyeNow - q.lag).toFixed(2)} above the roof ${topAt(q.x).toFixed(2)} at x=${q.x.toFixed(2)}`));
+    assert.ok(s.x > 1.4 && s.x <= 2 - WALK.low + 1e-6, `ended at x=${s.x.toFixed(2)}`);
+  }
+});

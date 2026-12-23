@@ -13,6 +13,7 @@ import { labelPlane, onWall } from './util.js';
 import { createLight } from '../../core/lights.js';
 import { markDynamic } from './merge.js';
 import { hondaEU2200i } from './generator.js';
+import { exteriorShower } from './driver-fittings.js';
 
 const OC = OPENINGS.compartments;
 
@@ -416,7 +417,7 @@ function plumbing(app, group) {
 function waterHeater(app, group) {
   const s = OC.waterHeater;
   const yMid = (s.y[0] + s.y[1]) / 2; // the box stays under the front bench seat (y 1.925)
-  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.42, r: 0.03, latches: 1, box: { y1: 1.80 - yMid },
+  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.42, r: 0.03, latches: 1, box: { y0: 1.612 - yMid, y1: 1.80 - yMid }, flangeGrow: 0.014, flangeWidth: 0.012, gasketMat: mat('hatchPlastic'),
     latchPos: [[0.02, (s.y[1] - s.y[0]) / 2 - 0.035]], openAngle: 1.62,
     louvered: { w: 0.1, h: 0.1, n: 5, x: -(s.x[1] - s.x[0]) / 2 + 0.09, y: 0.04 } });
   const w = H.w, h = H.h, T = H.tub;
@@ -425,15 +426,6 @@ function waterHeater(app, group) {
   meshG.position.set(0.07, 0.035, 0.013); H.door.add(meshG);
   const plate = labelPlane(w - 0.08, h * 0.42, (g, W, Hh) => { g.fillStyle = '#d8d6cf'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#c8161d'; g.fillRect(W * 0.35, Hh * 0.08, W * 0.3, Hh * 0.1); g.fillStyle = '#222'; g.font = `${Hh * 0.06}px Arial`; for (let i = 0; i < 9; i++) g.fillText('FOR YOUR SAFETY READ BEFORE LIGHTING — SUBURBAN SW6DE ' + '. '.repeat(i), 6, Hh * (0.28 + i * 0.075)); }, { pxPerM: 1800 });
   plate.rotation.y = Math.PI; plate.position.set(0, h * 0.2, -0.0135); H.door.add(plate);
-  // round white ports + orange cap just forward of the WH door
-  const portsHost = onWall(s.wall, s.x[1] + 0.07, (s.y[0] + s.y[1]) / 2, 0);
-  group.add(portsHost);
-  const portMat = mat('plasticWhite');
-  for (const [py, r] of [[0.1, 0.034], [0.0, 0.028]]) {
-    const ring = lathe([[0, 0], [r, 0], [r, 0.01], [r * 0.8, 0.016], [0, 0.016]], portMat, { segments: 24 }); ring.rotation.x = Math.PI / 2; ring.position.y = py; portsHost.add(ring);
-  }
-  const orange = lathe([[0, 0], [0.022, 0], [0.022, 0.014], [0.016, 0.02], [0, 0.02]], new THREE.MeshStandardMaterial({ color: 0xe0651b, roughness: 0.5 }), { segments: 20 });
-  orange.rotation.x = Math.PI / 2; orange.position.y = -0.09; portsHost.add(orange);
   const fTop = 1.9 - yMid, fBot = -h / 2 + 0.015;
   const face = rbox(w - 0.03, fTop - fBot, 0.01, new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.5 }), { r: 0.006 });
   face.position.set(0, (fTop + fBot) / 2, -0.06); T.add(face);
@@ -476,32 +468,6 @@ function waterHeater(app, group) {
     id: 'waterHeater.prv', label: 'Pressure-relief valve', group: 'Water',
     action: () => { lever.rotation.x = -0.8; playSfx('whoosh', prv, { zone: 'outside', volume: 0.5 }); setTimeout(() => { lever.rotation.x = 0; }, 900); },
     state: () => '', verb: () => 'Lift lever (test)',
-  });
-  return H;
-}
-
-// ---------------------------------------------------------------------------
-// Fresh-water fill: square hatch with pyramid lid (photo 3060), fill spout + cap inside
-function freshFill(app, group) {
-  const s = { ...OC.plugAccess, y: [1.72, 1.94] }; // height from photo 5683: clear below the seam molding
-  const H = buildHatch(app, group, s, { id: 'freshFill', label: 'Fresh water fill hatch', hinge: 'top', depth: 0.042, r: 0.03, latches: 0, latchPos: [], cutDepth: 0.02 }); // shallow: the wet bath's wall is right behind it
-  const pyr = new THREE.Mesh(new THREE.ConeGeometry(Math.min(H.w, H.h) * 0.6, 0.03, 4, 1), mat('hatchPlastic'));
-  pyr.rotation.x = Math.PI / 2; pyr.rotation.y = Math.PI / 4; pyr.scale.set(H.w / Math.min(H.w, H.h), 1, H.h / Math.min(H.w, H.h));
-  pyr.position.z = 0.022; H.door.add(pyr);
-  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.006, 12), mat('chrome')); screw.rotation.x = Math.PI / 2; screw.position.z = 0.038; H.door.add(screw);
-  const spout = lathe([[0, 0], [0.032, 0], [0.032, 0.017], [0.026, 0.021], [0, 0.021]], mat('plasticWhite'), { segments: 24 });
-  spout.rotation.x = Math.PI / 2; spout.position.set(0, -0.01, -0.0405); H.tub.add(spout);
-  const capPiv = markDynamic(new THREE.Group()); capPiv.position.set(0, 0.02, -0.0205); H.tub.add(capPiv);
-  const cap = lathe([[0, 0], [0.036, 0], [0.036, 0.012], [0.03, 0.016], [0, 0.016]], new THREE.MeshStandardMaterial({ color: 0x1f5fb0, roughness: 0.45 }), { segments: 24 });
-  cap.rotation.x = Math.PI / 2; cap.position.set(0, -0.03, 0); capPiv.add(cap);
-  const lbl = labelPlane(0.05, 0.012, (g, W, Hh) => { g.fillStyle = '#1f5fb0'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#fff'; g.font = `bold ${Hh * 0.75}px Arial`; g.fillText('WATER', 4, Hh * 0.8); }, { pxPerM: 4000 });
-  lbl.position.set(0, -0.034, 0.0185); capPiv.add(lbl);
-  const capAct = new Actuator({ duration: 0.6, ease: ease.outBack, apply: (t) => { capPiv.rotation.x = -t * 1.9; } });
-  registerInteractable([cap, spout, lbl], {
-    id: 'water.freshFill', label: 'Fresh water fill (gravity)', group: 'Water',
-    action: () => { if (H.act.target < 0.5) { flash('Open the fill hatch first'); return; } playSfx('click', H.root, { zone: 'outside' }); capAct.toggle(); },
-    state: () => (capAct.target > 0.5 ? 'Cap off' : 'Capped') + ` · fresh ${sys.fresh.toFixed(1)} gal`, verb: () => (capAct.target > 0.5 ? 'Cap it' : 'Uncap'),
-    extra: [{ label: 'Fill tank', action: () => { if (capAct.target < 0.5) { flash('Open the hatch and uncap the fill first'); return; } sys.fresh = 36; flash('Fresh tank filled — 36 gal'); } }],
   });
   return H;
 }
@@ -565,7 +531,7 @@ export function buildCompartments(app, group) {
     generator: generator(app, group),
     plumbing: plumbing(app, group),
     waterHeater: waterHeater(app, group),
-    freshFill: freshFill(app, group),
+    shower: exteriorShower(app, group),
     underStairs: underStairs(app, group),
   };
 }

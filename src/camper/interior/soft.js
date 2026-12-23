@@ -329,7 +329,7 @@ export function twinDome(L = 0.27, W = 0.114) {
     return build(P, I);
   };
   // push button: a collar on the crest and a dished cap
-  const top = -RIM - H, button = new THREE.LatheGeometry([[0.0079, 0.0012], [0.0079, -0.0006], [0.0072, -0.0013], [0.0062, -0.0013], [0.0060, -0.0008], [0.0058, -0.0034], [0.0052, -0.0042], [0.0040, -0.0040], [0, -0.0033]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+  const top = -RIM - H, button = new THREE.LatheGeometry([[0.0079, 0.0012], [0.0079, -0.0006], [0.0072, -0.0013], [0.0062, -0.0013], [0.0060, -0.0008], [0.0058, -0.0034], [0.0052, -0.0042], [0.0040, -0.0040], [0, -0.0033]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 32);
   button.translate(0, top, 0); return { base, lenses: [lens(-1), lens(1)], button };
 }
 

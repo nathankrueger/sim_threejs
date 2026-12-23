@@ -332,7 +332,7 @@ function seamInterruptions() {
     const zz = s > 0 ? [hw - 0.12, hw + 0.2] : [-hw - 0.2, -hw + 0.12];
     z.push({ min: [x0 - flange - 0.006, y0 - flange, zz[0]], max: [x1 + flange + 0.006, y1 + flange, zz[1]] });
   };
-  for (const [k, c] of Object.entries(OPENINGS.compartments)) if (k !== 'plugAccess' && (c.wall === 'right' || c.wall === 'left')) // (fill hatch sits below the seam)
+  for (const [k, c] of Object.entries(OPENINGS.compartments)) if (k !== 'shower' && (c.wall === 'right' || c.wall === 'left')) // (fill hatch sits below the seam)
     side(c.wall, c.x[0], c.x[1], c.y[0], c.y[1], 0.035);
   for (const w of Object.values(OPENINGS.windows)) if (w.wall === 'right' || w.wall === 'left') side(w.wall, w.x[0], w.x[1], w.y[0], w.y[1], 0.05);
   return z;

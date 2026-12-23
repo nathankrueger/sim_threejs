@@ -59,7 +59,7 @@ export function buildKitchenCabinets(ctx) {
   const [sd0, sd1] = L(KITCHEN.sinkSecX[0] + 0.02, KITCHEN.stileX[0] - 0.012);     // the drawer is narrower than the doors: WH switches sit beside it
   const [fx0, fx1] = L(KITCHEN.fwdX[0] + 0.02, KITCHEN.fwdX[1] - 0.045);
   const drawerY = [yUnder - 0.125, yUnder - 0.02];
-  const doorY = [yKick + 0.03, drawerY[0] - 0.03];
+  const doorY = [K.W + 0.004, drawerY[0] - 0.03];                  // the doors stop 28 cm above the carpet: one flat cabinet floor level with their bottom edge, a plain panel below (3103, 3101; user)
   faceFrame(base, bx0, bx1, yKick, yUnder, [
     [sd0, sd1, drawerY[0], drawerY[1]], [sx0, sx1, doorY[0], doorY[1]],
     [fx0, fx1, drawerY[0], drawerY[1]],
@@ -75,17 +75,21 @@ export function buildKitchenCabinets(ctx) {
     const trap = new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.019, 14, false), abs); trap.name = 'sinkTrap'; base.add(trap);
     for (const [y, z] of [[top - 0.02, 0], [low + 0.012, 0], [low + 0.018, -2 * r]]) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.018, 12), abs); nut.position.set(px, y, pz + z); base.add(nut); } }
   for (const [dx, c] of [[-0.06, 0xc0392b], [0.06, 0x2e6fb5]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-    p.position.set((sx0 + sx1) / 2 + dx, K.W + 0.2, -0.5); base.add(p);
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+    p.position.set((sx0 + sx1) / 2 + dx, K.W + 0.180, -0.5);                                  // up out of the cabinet floor base.add(p);
   }
   // not a drawer: a tilt-out sink front, hinged along its bottom edge, with a sponge tray on its back (user, 3107)
   const tilt = tipDoor({ run: base, x0: sd0 - 0.012, x1: sd1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, id: 'kitchen.sinkDrawer', label: 'Sink tilt-out tray (sponge)', group: G, maxAngle: THREE.MathUtils.degToRad(40), pull: { len: 0.128, centered: true } });
   spongeTray(tilt.pivot, drawerY[1] - drawerY[0] + 0.024, sd1 - sd0);
   const sw = (sx1 - sx0) / 2, dh = doorY[1] - doorY[0];
-  hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.07 } });
-  hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.07 } });
+  hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.31 } });
+  hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { len: 0.096, vertical: true, y: dh / 2 - 0.31 } });
   drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, depth: 0.5, boxX: [lx0 + 0.016, fx1 - 0.013], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G, contents: utensils });
   slab(base, [bx0, K.F, -0.035], [bx1, yKick, -0.02], lmat('blackMatte'), { cast: false });
+  { // round black register in the panel under the doors (3101, 3103)
+    const v = new THREE.Group(), r = 0.048; v.name = 'kitchenVent'; v.userData.static = true; v.position.set(-0.330, K.F + 0.125, 0.002); base.add(v);
+    v.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.17, 12, 44), lmat('black'))); const f = new THREE.Mesh(new THREE.CircleGeometry(r, 36), lmat('blackMatte')); f.position.z = 0.0012; v.add(f);
+    for (let i = -3; i <= 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(r * 1.84 * Math.sqrt(1 - (i / 3.7) ** 2), r * 0.07, r * 0.2), lmat('black')); l.position.set(0, i * r * 0.26, r * 0.13); l.rotation.x = -0.5; v.add(l); } }
 
   // range bay: frame + drawer below the oven (shallow — below the wing floor)
   const [rx0, rx1] = L(...KITCHEN.rangeX);

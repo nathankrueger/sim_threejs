@@ -205,15 +205,17 @@ export const OPENINGS = {
     battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
     generator:   { wall: 'right', x: [xr(3.4), xr(36)],  y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.035] },   // fills the lower body (2824, 9458)
     plumbing:    { wall: 'left',  x: [xr(9.5), xr(26.5)], y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.105] },   // (5683)
-    waterHeater: { wall: 'left',  x: [frontWallX - 0.55, frontWallX - 0.14], y: [CAMPER.wingBottomY + 0.05, CAMPER.wingBottomY + 0.38] },
-    plugAccess:  { wall: 'left',  x: [xr(23),  xr(35)],  y: [CAMPER.wingBottomY + 0.22, CAMPER.wingBottomY + 0.46] },
+    waterHeater: { wall: 'left',  x: [0.800, 1.184], y: [CAMPER.wingBottomY + 0.018, CAMPER.wingBottomY + 0.402] },   // flush square Suburban door (3061, 8489)
+    shower:      { wall: 'left',  x: [-1.485, -1.167],   y: [CAMPER.wingBottomY + 0.179, CAMPER.wingBottomY + 0.401] },   // outdoor shower (8489, 3060)
     underStairs: { wall: 'rear',  z: [-0.42, 0.40],      y: [CAMPER.yB - 0.02, CAMPER.yB + 0.24] },
   },
   // Driver-side utilities (fixed fittings, not doors)
   utilities: {
-    furnaceVent:  { wall: 'left', x: xr(62), y: CAMPER.wingBottomY + 0.24 },
-    freshFill:    { wall: 'left', x: xr(50), y: CAMPER.wingBottomY + 0.24 },
-    cityWater:    { wall: 'left', x: xr(41), y: CAMPER.wingBottomY + 0.24 },
+    // along the wall from 8489 (rectified with the water-heater door and the lower body's front edge; it puts the plumbing door within 1 cm)
+    freshFill:    { wall: 'left', x: 1.268,  y: CAMPER.wingBottomY + 0.343 },   // gravity fill, in front of the water heater (3061)
+    furnaceVent:  { wall: 'left', x: -0.173, y: CAMPER.wingBottomY + 0.182 },
+    shoreInlet:   { wall: 'left', x: -0.539, y: CAMPER.wingBottomY + 0.176 },
+    cityWater:    { wall: 'left', x: -1.063, y: CAMPER.wingBottomY + 0.186 },
     sewerOutlet:  { x: CAMPER.rearWallX + 0.25, z: -0.95, y: CAMPER.rearLowerBottomY - 0.05 },
   },
   speakers: [ // passenger side exterior speakers

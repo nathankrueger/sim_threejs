@@ -50,7 +50,7 @@ export function buildDinette(ctx) {
 
   // ---------------------------------------------------------------- bench boxes: all Greystokes wood
   const aisle = makeRun(root, '+z', zA);
-  const rDrawer = [R.x0 + 0.055, R.x0 + 0.375, K.F + 0.205, base - 0.035];
+  const rDrawer = [R.x0 + 0.055, R.x0 + 0.548, K.F + 0.205, base - 0.035];
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
   faceFrame(aisle, Fr.x0, X1, deckY, base, []).name = 'frontBenchFace';
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
@@ -183,7 +183,6 @@ export function buildDinette(ctx) {
   const tablePose = (y) => table.position.set(tcx, y - TT / 2, tzc);
   tablePose(K.tableTop);
   // cleats on the bench panels carry the table as a bed (3104)
-  for (const x of [tableX[0] + 0.006, tableX[1] - 0.006]) slab(root, [x - 0.011, base - TT - 0.022, zW + 0.02], [x + 0.011, base - TT - 0.001, zA - 0.03], wood(), { cast: false, grain: 'z' });
   const tableCollider = { on: true };
   // reaches into both benches so there is no pocket to fall into at the wall; as a bed the same span is solid at deck height
   solid(app, [R.x1 - 0.05, deckY + 0.01, zW - 0.02], [Fr.x0 + 0.05, K.tableTop + 0.01, tz1], { enabled: () => tableCollider.on });

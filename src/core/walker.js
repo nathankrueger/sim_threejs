@@ -8,9 +8,11 @@
 //   3. Being pushed out of one box never shoves you into or through another: a move that doesn't end
 //      free, right next to where it started, is refused.
 //   4. Inside the cabin your feet are never below the cabin floor (world.floorAt), whatever else fails.
+//   5. Your head never goes through a ceiling or a sloping wall: the camera is never above world.topAt, and a place too
+//      low to fit into even lying down can't be entered.
 //
 // Boxes: { min:{x,y,z}, max:{x,y,z}, walkable, solid, climb }.  y is up, metres.
-export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
+export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, low: 0.30, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
 
 const inXZ = (b, x, z, m = 0) => x >= b.min.x - m && x <= b.max.x + m && z >= b.min.z - m && z <= b.max.z + m;
 const riseOf = (b) => (b.climb ? WALK.climbUp : WALK.stepUp);
@@ -69,11 +71,12 @@ function overlaps(boxes, x, z, y, height) {
 /**
  * Advance the walker. s = { x, y (feet), z, vy, eyeNow, lag }, mutated and returned.
  * mx, mz: wanted horizontal move this frame. world: { boxes, floorAt(x,z) -> lowest allowed feet height
- * (or -Infinity), eyeAt(x,z,y) -> eye height that fits there }.
+ * (or -Infinity), eyeAt(x,z,y) -> eye height that fits there, topAt(x,z) -> highest place for the camera (or Infinity) }.
  * The camera belongs at y + eyeNow - lag (lag = how far it still trails a step up).
  */
 export function stepWalker(s, mx, mz, world, dt, jump = false) {
   s.lag ||= 0;
+  const fits = (x, z) => !world.topAt || world.topAt(x, z) - s.y >= WALK.low - 1e-6;
   const { boxes } = world, n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / WALK.substep)), h = dt / n;
   for (let i = 0; i < n; i++) {
     const height = (s.eyeNow ?? WALK.eye) + 0.1, x0 = s.x, z0 = s.z, wasFree = !overlaps(boxes, x0, z0, s.y, height), reach = Math.hypot(mx, mz) / n + 0.02;
@@ -83,6 +86,7 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
       pushOut(p, boxes, s.y, height);
       if (wasFree && (Math.hypot(p.x - x0, p.z - z0) > reach || overlaps(boxes, p.x, p.z, s.y, height))) continue;   // rule 3
       if ((ax || az) && underFloor(boxes, p.x, p.z, s.y, height) && !underFloor(boxes, x0, z0, s.y, height)) continue;
+      if ((ax || az) && !fits(p.x, p.z) && fits(x0, z0)) continue;                         // rule 5: too low there, even lying down
       s.x = p.x; s.z = p.z; break;
     }
     const g = groundAt(boxes, s.x, s.z, s.y);
@@ -96,5 +100,6 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
   s.lag = Math.min(1.1, s.lag) * Math.exp(-dt * (s.lag > 0.5 ? 7 : 14)); if (Math.abs(s.lag) < 1e-3) s.lag = 0;
   const eye = world.eyeAt ? world.eyeAt(s.x, s.z, s.y) : WALK.eye;
   s.eyeNow = (s.eyeNow ?? WALK.eye) + (eye - (s.eyeNow ?? WALK.eye)) * Math.min(1, dt * 6);
+  if (world.topAt) s.eyeNow = Math.min(s.eyeNow, world.topAt(s.x, s.z) - s.y + s.lag);     // rule 5, at once: no gliding through the ceiling
   return s;
 }

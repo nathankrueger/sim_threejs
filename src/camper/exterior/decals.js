@@ -140,17 +140,17 @@ export function buildDecals(app, group) {
     wallDecal(group, wall, a, y, w, h, (g, W, H) => {
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
       g.fillStyle = headColor; g.fillRect(0, 0, W, H * 0.3);
-      g.fillStyle = '#fff'; g.font = `bold ${H * 0.2}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(head, W / 2, H * 0.16);
+      g.fillStyle = '#fff'; g.font = `bold ${H * 0.2}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(head, W / 2, H * 0.16, W * 0.9);
       g.fillStyle = '#222'; g.font = `${H * 0.085}px Arial`;
-      body.forEach((t, i) => g.fillText(t, W / 2, H * (0.42 + i * 0.12)));
+      body.forEach((t, i) => g.fillText(t, W / 2, H * (0.42 + i * 0.12), W * 0.92));
     }, { pxPerM: 2400 });
   const P = OPENINGS.compartments.propane;
   sticker('right', P.x[0] - 0.05, P.y[0] + 0.18, 0.045, 0.06, 'DANGER', ['LP GAS', 'CYLINDERS', 'SHUT OFF', 'WHEN', 'REFUELING']);
   sticker('right', P.x[0] - 0.05, P.y[0] + 0.1, 0.045, 0.06, 'DANGER', ['DO NOT', 'STORE', 'GASOLINE', 'IN THIS', 'COMPT.']);
   const WH = OPENINGS.compartments.waterHeater;
-  sticker('left', WH.x[0] - 0.05, WH.y[0] + 0.12, 0.05, 0.08, 'WARNING', ['WATER HEATER', 'HOT SURFACES', 'TURN OFF', 'BEFORE', 'SERVICING'], '#e3a500');
-  sticker('left', OPENINGS.utilities.freshFill.x, OPENINGS.utilities.freshFill.y + 0.075, 0.07, 0.03, 'POTABLE WATER', ['ONLY'], '#1d5fae');
-  sticker('left', OPENINGS.utilities.cityWater.x, OPENINGS.utilities.cityWater.y + 0.07, 0.07, 0.03, 'CITY WATER', ['FILL'], '#1d5fae');
+  // two red DANGER labels low beside the water heater (3061)
+  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.110, 0.050, 0.052, 'DANGER', ['ALL PILOT LIGHTS,', 'APPLIANCES AND IGNITERS', 'MUST BE TURNED OFF', 'BEFORE REFUELING.']);
+  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.052, 0.050, 0.052, 'DANGER', ['TOUTES LES VEILLEUSES', 'DOIVENT ÊTRE ÉTEINTES', 'AVANT DE FAIRE', 'LE PLEIN.']);
   sticker('rear', -0.81, 1.9, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
   return {};
 }

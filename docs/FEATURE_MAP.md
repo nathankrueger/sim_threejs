@@ -109,10 +109,10 @@ Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, d
 | Generator cubby | passenger side, rear lower section, big door with lock | 1370, 6070, brochure p.7, product photo from the user (2026-12-23) | Honda EU2200i standing lengthwise, its black control face looking out of the cubby (on the ground in 8330) |
 | Plumbing / valve closet | driver side, rear lower section, tall door with 2 latches | 8489, 5421 → inside: 2701 | 3" black-tank gate valve (T-handle), grey valve, SHURflo pump, PEX manifold, your custom PCB labelled **AB01-7** |
 | Water heater cover | driver side, front, louvered door | 8489, 5421 | Suburban 6 gal heater face, burner window, electric element |
-| Plug access | driver side, square hatch with a pyramid lid | 8489, 5421 | shore-power cord / plug |
+| Outdoor shower | driver side, square lid marked SHOWER | 3060, 8489, reference picture from the user (2026-12-23) | white box: faucet bar with clear H and C knobs, hand shower tucked above the faucet, hose looped round it |
 | Under-stairs long box | rear wall base, behind the folding step | 5813 | long horizontal hatch (sewer hose, chocks) |
 
-Also on the driver side (8489): fresh-water fill (chrome locking cap), city-water inlet, round furnace exhaust/intake vents, sewer outlet under the rear corner (5911).
+Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the water heater, chrome 30 A inlet, city-water inlet, round furnace exhaust/intake vents, sewer outlet under the rear corner (5911).
 
 ## 4. Lights — modeled individually with their own switches (more than 10 in the camper)
 **Interior:**

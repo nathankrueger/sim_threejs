@@ -61,8 +61,8 @@ export function buildTV(ctx) {
   led.rotation.y = Math.PI / 2; led.position.set(0.0215, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);
 
   // ---- pose blending
-  const cur = { ...POSES.opening };
-  let from = { ...cur }, to = { ...cur }, poseName = 'opening';
+  const cur = { ...POSES.stowed };                                       // starts stowed (user)
+  let from = { ...cur }, to = { ...cur }, poseName = 'stowed';
   const applyPose = (p) => {
     arm1.rotation.y = p.a0;
     arm2.rotation.y = p.a1 - p.a0;

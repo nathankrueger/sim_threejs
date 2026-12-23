@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, tube, cylinderBetween, extrudeProfile } from '../../core/geom.js';
+import { rbox, tube, cylinderBetween, extrudeProfile, roundedRectShape } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -62,23 +62,39 @@ export function buildBumper(app, group) {
   const beam = rbox(0.09, 0.07, 1.9, white, { r: 0.008 }); beam.position.set(xW - 0.2, yT - th - 0.034, 0); root.add(beam);
   for (const z of [-0.62, 0.74]) { const gs = plate([[0.03, 0], [depth - 0.16, 0], [0.12, -0.09], [0.03, -0.09]], 0.008, white); gs.position.set(xW, yT - th + 0.004, z); root.add(gs); }
 
-  // ---------- removable 3rd step (3057, 5813): platform with grip pad, side plates with
-  // trapezoid windows, and a tall back frame that hooks over the under-stairs hatch ----------
-  const stepW = 0.6, stepD = 0.265, stepH = 0.225;
+  // ---------- removable 3rd step (3057, 5813): a white powder-coated stand (tread, slanted side plates with a rounded window, feet) with
+  // one flat plate welded to its back: an upside-down U with rounded corners whose rail ends 2 cm BELOW the door frame. Two small
+  // blocks with thumbscrews at the U's upper corners hold it to the wall; a rubber bumper sits at each end of the tread ----------
+  const stepW = 0.617, stepD = 0.265, TT = 0.207, stepH = TT - 0.017, railTop = 0.353;      // heights above the deck: tread top, rail top (door frame starts at 0.373)
   const stool = markDynamic(new THREE.Group()); stool.name = 'removableStep';
   root.add(stool);
-  const tTop = rbox(stepD, 0.034, stepW, white, { r: 0.01 }); tTop.position.set(0, stepH, 0); stool.add(tTop);
-  const tPad = new THREE.Mesh(new THREE.BoxGeometry(stepD - 0.055, 0.004, stepW - 0.07), tread); tPad.position.set(-0.008, stepH + 0.0185, 0); stool.add(tPad);
-  const stoolParts = [tTop, tPad];
+  const stoolParts = [], put = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; stool.add(m); stoolParts.push(m); return m; };
+  const HW = stepW / 2, back = stepD / 2, front = -stepD / 2, slant = 0.29 * stepD;
+  const roundPoly = (pts, r, n = 5) => pts.flatMap((q, i) => { // corners of a closed polygon rounded by r
+    const A = pts[(i + pts.length - 1) % pts.length], B = pts[(i + 1) % pts.length], u = [A[0] - q[0], A[1] - q[1]], v = [B[0] - q[0], B[1] - q[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), P0 = [q[0] + u[0] / lu * r, q[1] + u[1] / lu * r], P1 = [q[0] + v[0] / lv * r, q[1] + v[1] / lv * r];
+    return Array.from({ length: n + 1 }, (_, k) => { const t = k / n, w = 1 - t; return [w * w * P0[0] + 2 * w * t * q[0] + t * t * P1[0], w * w * P0[1] + 2 * w * t * q[1] + t * t * P1[1]]; }); });
+  put(rbox(stepD, 0.038, stepW, white, { r: 0.009, seg: 4 }), 0, TT - 0.019, 0, 'stepTread');
+  { const sh = roundedRectShape(stepD - 0.047, stepW - 0.052, 0.016), g = new THREE.ExtrudeGeometry(sh, { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }); g.rotateX(-Math.PI / 2); put(new THREE.Mesh(g, tread), -0.0115, TT - 0.0002, 0, 'stepPad'); }
   for (const s of [-1, 1]) {
-    const side = plate([[-stepD / 2 + 0.005, 0.002], [stepD / 2 - 0.045, 0.002], [stepD / 2, stepH + 0.004], [-stepD / 2 + 0.005, stepH + 0.004]], 0.022, white,
-      [[[-stepD / 2 + 0.045, 0.045], [stepD / 2 - 0.085, 0.045], [stepD / 2 - 0.055, stepH - 0.045], [-stepD / 2 + 0.045, stepH - 0.045]]]);
-    side.position.z = s * (stepW / 2 - 0.011); stool.add(side); stoolParts.push(side);
-    const up = rbox(0.022, 0.2, 0.03, white, { r: 0.004 }); up.position.set(stepD / 2 - 0.014, stepH + 0.09, s * (stepW / 2 - 0.035)); stool.add(up);
-    const lat = rbox(0.03, 0.022, 0.045, white, { r: 0.005 }); lat.position.set(stepD / 2 - 0.028, stepH + 0.16, s * 0.2); stool.add(lat);
+    const side = plate([[front + 0.004, TT - 0.012], [front + slant, 0.001], [back - 0.002, 0.001], [back - 0.002, TT - 0.012]].map((q) => [-q[0], q[1]]), 0.007, white,
+      [roundPoly([[front + 0.066, TT * 0.80], [front + slant + 0.036, TT * 0.25], [back - 0.047, TT * 0.25], [back - 0.047, TT * 0.80]].map((q) => [-q[0], q[1]]), 0.015)], 0.0018);
+    put(side, 0, 0, s * (HW - 0.0035), 'stepSide');
+    const L = Math.hypot(slant, TT - 0.030), leg = rbox(0.006, L, 0.046, white, { r: 0.0025 }); leg.rotation.z = Math.atan2(slant, TT - 0.030);        // the side plate's front edge is folded inward
+    put(leg, front + slant / 2 + 0.0035, (TT - 0.030) / 2, s * (HW - 0.0235), 'stepLegFlange');
+    put(rbox(stepD - slant - 0.004, 0.006, 0.042, white, { r: 0.0025 }), (front + slant + back) / 2, 0.003, s * (HW - 0.0215), 'stepFoot');
+    const by = railTop - 0.024, bz = s * (HW - 0.082), bx = back - 0.008;
+    put(rbox(0.011, 0.033, 0.050, white, { r: 0.0025 }), bx - 0.0050, by, bz, 'stepWallBlock');
+    const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.0030, 0.0030, 0.020, 14).rotateZ(Math.PI / 2), mat('stainless')); put(scr, bx - 0.0190, by, bz, 'stepThumbscrew');
+    put(rbox(0.0085, 0.0165, 0.0050, mat('stainless'), { r: 0.0022, seg: 3 }), bx - 0.0280, by, bz, 'stepThumbscrewWing').rotation.x = 0.5;
+    const bump = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.0085], [0.0050, 0.0085], [0.0056, 0.0112], [0.0080, 0.0112], [0.0092, 0.0098], [0.0098, 0]].map(([r, y]) => V2(r, y)).reverse(), 26), mat('rubberBlack')); put(bump, front + stepD * 0.72, TT - 0.0004, s * (HW - 0.0165), 'stepBumper');
   }
-  const top = rbox(0.022, 0.03, stepW - 0.04, white, { r: 0.004 }); top.position.set(stepD / 2 - 0.014, stepH + 0.182, 0); stool.add(top); stoolParts.push(top);
-  const onBumperPos = new THREE.Vector3(xW - 0.012 - stepD / 2, yT + 0.002, zc), groundPos = new THREE.Vector3(xW - depth - 0.75, 0.008, zc + 0.95);
+  { // back plate: 40 mm wide all round, 8 mm thick, one piece
+    const o = [[-HW, TT - 0.034], [-HW, railTop], [HW, railTop], [HW, TT - 0.034]], i = [[HW - 0.040, TT - 0.034], [HW - 0.040, railTop - 0.040], [-HW + 0.040, railTop - 0.040], [-HW + 0.040, TT - 0.034]];
+    const cut = (pts, r) => { const c = roundPoly(pts, r), n = c.length / 4; return [pts[0], ...c.slice(n, 3 * n), pts[3]]; }, sh = new THREE.Shape([...cut(o, 0.017), ...cut(i, 0.015)].map(([z, y]) => V2(z, y)));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: -0.0015, bevelSegments: 3 }); g.rotateY(Math.PI / 2); g.scale(1, 1, 1);
+    put(new THREE.Mesh(g, white), back - 0.0065, 0, 0, 'stepBackPlate');
+  }
+  const onBumperPos = new THREE.Vector3(xW - 0.034 - stepD / 2, yT + 0.001, zc), groundPos = new THREE.Vector3(xW - depth - 0.75, 0.008, zc + 0.95);
   const stepAct = new Actuator({
     duration: 1.6, ease: ease.inOut, value: 1,
     apply: (t) => { const p = groundPos.clone().lerp(onBumperPos, t); p.y += Math.sin(t * Math.PI) * 0.35; stool.position.copy(p); stool.rotation.y = (1 - t) * 0.5; },

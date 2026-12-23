@@ -22,7 +22,7 @@
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
 import { lampUniforms, LAMP_GLSL, LAMP_SLOTS, installLampShadows } from './lampshadows.js';
 import * as THREE from 'three';
-import { CAMPER, ZONES, TRUCK } from '../layout.js';
+import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 
@@ -46,6 +46,7 @@ const shared = {
   lzBathMin: { value: new THREE.Vector3() }, lzBathMax: { value: new THREE.Vector3() },
   ...giUniforms,
   ...lampUniforms,
+  lzNicheMin: { value: new THREE.Vector3(9, 9, 9) }, lzNicheMax: { value: new THREE.Vector3(9, 9, 9) },
   lzLampSoft: { value: new Float32Array(LAMP_SLOTS) },
 };
 
@@ -59,6 +60,8 @@ uniform vec3 lzBoxMax[ 3 ];
 uniform vec4 lzPlanes[ 3 ];
 uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
+uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
+uniform vec3 lzNicheMax;
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 uniform float lzLampSoft[ ${LAMP_SLOTS} ];
 int lzFragZone = 0;
@@ -67,6 +70,7 @@ vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - vi
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
 int lzZoneW( vec3 w ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
+  if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y ? 0 : 1;                                   // camper, below the cabover
   if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
        && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
@@ -194,7 +198,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz13|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz14|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -220,6 +224,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
+  { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
@@ -394,7 +399,8 @@ function installProbes(app) {
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
         // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
         const door = 1 - THREE.MathUtils.smoothstep(app.root.worldToLocal(bathP.copy(app.camera.position)).distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
-        target = Math.min(open, 1.5) + Math.max(0, open - 1.5) * door;
+        const shade = THREE.MathUtils.clamp(Math.sqrt(0.17 / Math.max(1e-4, seen * b0)), 0.9, 1.55);         // the white camper's shady side is lifted, a sunny view left alone
+        target = app.photoEnv?.active === false ? Math.min(open, 1.5) + Math.max(0, open - 1.5) * door : Math.max(shade, Math.min(open, shade) + Math.max(0, open - shade) * door);
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture

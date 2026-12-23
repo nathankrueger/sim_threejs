@@ -46,20 +46,20 @@ export function buildHatch(app, group, spec, opts) {
   else addCut('hatch.' + opts.id, [outer, yc, a], [opts.cutDepth ?? 0.03, h / 2 - 0.004, w / 2 - 0.004], r, 0);
 
   // flange (molded white frame)
-  const fl = new THREE.Mesh(frameGeometry(w + 0.07, h + 0.07, 0.045, 0.016, { r: r + 0.03, rIn: r }), mat('hatchPlastic'));
+  const fl = new THREE.Mesh(frameGeometry(w + (opts.flangeGrow ?? 0.07), h + (opts.flangeGrow ?? 0.07), opts.flangeWidth ?? 0.045, 0.016, { r: r + (opts.flangeGrow ?? 0.06) / 2, rIn: r }), mat('hatchPlastic'));
   fl.position.z = 0.005; // back face recessed 3 mm into the gelcoat (no coplanar faces)
   fl.name = 'hatchFlange.' + opts.id; fl.castShadow = true; fl.receiveShadow = true;
   root.add(fl);
   // black gasket: the thin dark line all round every door (photos 2824, 1370)
-  const gasket = new THREE.Mesh(frameGeometry(w + 0.001, h + 0.001, 0.009, 0.012, { r: r + 0.002, rIn: Math.max(0.01, r - 0.006) }), mat('rubberBlack'));
+  const gasket = new THREE.Mesh(frameGeometry(w + 0.001, h + 0.001, 0.009, 0.012, { r: r + 0.002, rIn: Math.max(0.01, r - 0.006) }), opts.gasketMat ?? mat('rubberBlack'));
   gasket.position.z = 0.0095; gasket.name = 'hatchGasket.' + opts.id; root.add(gasket);
   // tub (dark molded liner)
   const tub = new THREE.Group();
   tub.position.z = -0.004;
   tub.quaternion.copy(root.userData.plumb); // the box behind stays plumb with the cabinetry
   root.add(tub);
-  const liner = new THREE.MeshStandardMaterial({ color: 0x232323, roughness: 0.85, side: THREE.DoubleSide });
-  const backMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
+  const liner = new THREE.MeshStandardMaterial({ color: opts.lining ?? 0x232323, roughness: 0.85, side: THREE.DoubleSide });
+  const backMat = new THREE.MeshStandardMaterial({ color: opts.lining ?? 0x1b1b1b, roughness: 0.9 });
   // liner walls sit 8 mm inside the cut so they never share a plane with
   // furniture the interior builds tight around the locker. opts.box narrows
   // the box behind the wall (local x0/x1/y0/y1) where cabinetry needs room:
@@ -112,7 +112,7 @@ export function buildHatch(app, group, spec, opts) {
   door.name = 'hatchDoor.' + opts.id;
   doorGroup.add(door);
   // inner face (aluminum-backed insulation look)
-  const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial({ color: 0xb9bcbf, metalness: 0.6, roughness: 0.55 }));
+  const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial(opts.insideColor ? { color: opts.insideColor, roughness: 0.5 } : { color: 0xb9bcbf, metalness: 0.6, roughness: 0.55 }));
   inside.rotation.y = Math.PI; inside.position.z = -0.0155; doorGroup.add(inside);
   const clickables = [door];
   for (const lv of [opts.louvered || []].flat()) {

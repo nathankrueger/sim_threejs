@@ -413,6 +413,13 @@ export class App {
     return x <= x0 ? C.ceilingY : C.ceilingY + (y1 - C.ceilingY) * Math.min(1, (x - x0) / (x1 - x0));
   }
 
+  /** Highest the camera may be at x inside the camper: clear of the ceiling, the valance across the nose and the sloping wall at the head of the bed. */
+  _headTopAt(x) {
+    let y = this._ceilingAt(x) - 0.12;
+    if (x > 2.45 && x < 2.95) y = Math.min(y, 3.02);                     // valance at x 2.65–2.80 hangs to 3.04 (bed.js)
+    return Math.min(y, 2.5 + (3.262 - x) / 0.8435 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
+  }
+
   _colliderBox(c) {
     if (c.object) { c.world.copy(c.box).applyMatrix4(c.object.matrixWorld); return c.world; }
     return c.box;
@@ -441,7 +448,6 @@ export class App {
 
     this._ensureSafetyFloors();
     if ((w.eyeNow ?? w.eye) < 1.2) move.multiplyScalar(0.45);            // crouching, or crawling on the cabover mattress
-    const tall = w.crouch ? WALK.crouch : w.eye;
     const I = CAMPER.interior, C = CAMPER, inv = _rigInv.copy(this.root.matrixWorld).invert(), local = (x, y, z) => _rigP.set(x, y, z).applyMatrix4(inv);
     const inCabin = (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight; }, cabinNow = inCabin(cam.position.x, cam.position.z);
     const boxes = [];
@@ -453,8 +459,9 @@ export class App {
     const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag }, move.x, move.z, {
       boxes,
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
-      // headroom: kneel under the cabover ceiling
-      eyeAt: (x, z, y) => { const p = local(x, y, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._ceilingAt(p.x) - y - 0.12, 0.45, tall) : tall; },
+      topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x) : Infinity; },
+      // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
+      eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
     }, dt, k.Space);
     w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);

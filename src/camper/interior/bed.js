@@ -113,17 +113,13 @@ export function buildBed(ctx) {
     const w = OPENINGS.windows[key];
     hangValance(root, valance(w.x[1] - w.x[0] + 0.17, { depth: 0.125, hEnd: 0.155, hMid: 0.075 }), [(w.x[0] + w.x[1]) / 2 - 0.012, w.y[1] + 0.128, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
   }
-  // Two low padded ribs under the ceiling, from the bed opening to about mid-bed (3085, 3079, 3089): a soft ridge a hand
-  // wide and 3 cm deep, steeper on its outer side, that sinks back into the ceiling at the front.
+  // Two low padded ribs under the ceiling (3079 rectified with the lamp and the valance; 3085, 8408): from the bed opening to 14 cm before
+  // the valance, where they end round. A steep inner side, a crest 7 cm further out, then a long soft slope back into the ceiling.
   for (const s of [-1, 1]) {
-    const x0 = E + 0.002, x1 = 2.50, NX = 60, NS = 18, half = 0.062, pos = [], uv = [], idx = [], sm = THREE.MathUtils.smoothstep;
+    const x0 = E + 0.002, x1 = 2.512, NX = 60, prof = [[0, 0], [0.004, 0.0035], [0.010, 0.0120], [0.017, 0.0195], [0.027, 0.0235], [0.042, 0.0258], [0.058, 0.0272], [0.069, 0.0275], [0.078, 0.0262], [0.090, 0.0218], [0.104, 0.0155], [0.120, 0.0092], [0.138, 0.0042], [0.158, 0.0012], [0.176, 0]], pos = [], uv = [], idx = [], M1 = prof.length;
     for (let i = 0; i <= NX; i++) {
-      const x = x0 + (x1 - x0) * (1 - (1 - i / NX) ** 1.7), u = Math.min(1, (x1 - x) / 0.11), end = Math.sqrt(Math.max(0, 1 - (1 - u) * (1 - u))), zc = s * (0.600 - 0.045 * i / NX), w = half * (0.25 + 0.75 * end);
-      for (let j = 0; j <= NS; j++) {
-        const t = -1 + 2 * j / NS, side = t * s, q = side > 0 ? 1 - sm(side, 0.04, 0.92) : 1 - sm(-side, 0.02, 1), z = zc + t * w;
-        pos.push(x, app._ceilingAt(x) + 0.0015 - 0.031 * end * q, z); uv.push(x / 0.8, z / 0.8);
-        if (i && j) { const A = (i - 1) * (NS + 1) + j - 1, B = A + 1, C = i * (NS + 1) + j - 1, D = C + 1; idx.push(A, C, B, B, C, D); }
-      }
+      const x = x0 + (x1 - x0) * (1 - (1 - i / NX) ** 1.8), u = Math.min(1, (x1 - x) / 0.075), end = Math.sqrt(Math.max(0, 1 - (1 - u) ** 2)), zc = 0.069, y = app._ceilingAt(x) + 0.0024;
+      prof.forEach(([d, h], j) => { const z = s * (0.608 + zc + (d - zc) * (0.30 + 0.70 * end)); pos.push(x, y - 0.0008 - h * end * 0.94, z); uv.push(x / 0.8, z / 0.8); if (i && j) { const A = (i - 1) * M1 + j - 1, B = A + 1, C = i * M1 + j - 1, D = C + 1; if (s > 0) idx.push(A, C, B, B, C, D); else idx.push(A, B, C, B, D, C); } });
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     add(g, matTiled('ceilingFelt', 1, 1), 'cabCeilingRib').castShadow = false;       // the ceiling's own cloth, same scale

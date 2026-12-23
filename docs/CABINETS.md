@@ -74,6 +74,9 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - No closet on the passenger side of the bed opening. That's where the TV is, with a small cubby underneath it.
 - The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).
 
+## Sink cabinet (user, 2026-12-23; 3103, 3101)
+The two doors end about 28 cm above the carpet, level with one flat cabinet floor. Below them is a plain panel with a round black vent. No raised floor or step inside.
+
 ## No shelves anywhere (user, 2026-12-23)
 No cabinet has shelves: wardrobe, pantry, uppers, cubbies and closet are each one open space. The only shelves in the camper are inside the mirrored medicine cabinet (3075) and the fridge (6518); the spice cabinet has its pull-out rack. The wardrobe has a slotted black hanging rail across the top (3071).
 

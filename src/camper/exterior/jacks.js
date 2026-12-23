@@ -17,8 +17,8 @@ export function buildJacks(app, group) {
   const hw = BODY.seamHalf - 0.008;
   const white = mat('powderWhite');
   const defs = [
-    { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX - 0.04, z: -(hw + 0.07), top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
-    { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX - 0.04, z: hw + 0.07, top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
+    { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX + 0.070, z: -(hw + 0.045), top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
+    { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX + 0.070, z: hw + 0.045, top: C.seam.rearY + 0.15, bottom: C.wingBottomY - 0.62 },
     { id: 'RL', label: 'Rear left (driver) jack', x: C.rearWallX - 0.078, z: -1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
     { id: 'RR', label: 'Rear right (passenger) jack', x: C.rearWallX - 0.078, z: 1.13, top: C.seam.rearY - 0.14, bottom: C.yB - 0.18 },
   ];
@@ -36,7 +36,16 @@ export function buildJacks(app, group) {
     const crown = new THREE.Mesh(new THREE.SphereGeometry(0.034, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); crown.scale.y = 0.25; crown.position.set(d.x, d.top + 0.235, d.z); g.add(crown);
     // bolted mounting plates between tube and body
     const rear = d.id[0] === 'R', s = Math.sign(d.z);
-    for (const by of rear ? [d.top - 0.16, d.bottom + 0.3] : [d.top - 0.1, C.wingBottomY + 0.14]) {
+    if (!rear) { // swing-out bracket (3061): a channel on the post, a long hinge pin with its spring at the bottom, a tall plate on the front wall's corner
+      const y0 = C.wingBottomY + 0.020, y1 = C.wingBottomY + 0.330, ym = (y0 + y1) / 2, xF = C.frontWallX, zp = d.z - s * 0.012;
+      const arm = rbox(0.072, y1 - y0, 0.030, white, { r: 0.004 }); arm.position.set(d.x - 0.034, ym, zp - s * 0.004); g.add(arm);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, y1 - y0 + 0.055, 18), mat('brass')); pin.position.set(xF + 0.006, ym, zp - s * 0.012); g.add(pin);
+      for (let i = 0; i < 5; i++) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, (y1 - y0) / 5 - 0.004, 20), i % 2 ? mat('steelGalv') : white); k.position.set(xF + 0.006, y0 + (i + 0.5) * (y1 - y0) / 5, zp - s * 0.012); g.add(k); }
+      for (const y of [y1 + 0.014, y0 - 0.012]) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.008, 6), mat('steelGalv')); n.position.set(xF + 0.006, y, zp - s * 0.012); g.add(n); }
+      const wallP = rbox(0.008, y1 - y0 + 0.070, 0.110, white, { r: 0.003 }); wallP.position.set(xF + 0.004, ym - 0.018, d.z - s * 0.105); g.add(wallP);
+      for (const [dy, dz] of [[-0.14, 0.085], [-0.04, 0.085], [0.07, 0.085], [0.15, 0.085]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.007, 6).rotateZ(Math.PI / 2), mat('steelGalv')); b.position.set(xF + 0.0105, ym - 0.018 + dy, d.z - s * (0.065 + dz)); g.add(b); }
+    }
+    if (rear) for (const by of rear ? [d.top - 0.16, d.bottom + 0.3] : [d.top - 0.1, C.wingBottomY + 0.14]) {
       const p = rear ? rbox(0.05, 0.26, 0.012, white, { r: 0.003 }) : rbox(0.012, 0.22, 0.05, white, { r: 0.003 });
       p.position.set(d.x + (rear ? 0.032 : 0), by, d.z - s * (rear ? 0.02 : 0.036)); g.add(p);
       const w = rear ? rbox(0.008, 0.28, 0.12, white, { r: 0.002 }) : rbox(0.12, 0.24, 0.008, white, { r: 0.002 });

@@ -1,6 +1,5 @@
-// Driver-side fittings (photo 8489): furnace exhaust/intake vent with heat
-// shimmer when the furnace runs, locking fresh-water fill, city-water inlet;
-// passenger-side exterior speakers.
+// Utilities outside: the furnace vent's shimmer and roar, the shore-power cord and pedestal (the fittings themselves are in
+// driver-fittings.js), exterior speakers and the range-hood vent on the passenger side.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
@@ -11,6 +10,7 @@ import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
+import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 
 const U = OPENINGS.utilities;
 
@@ -29,17 +29,8 @@ function shimmerMaterial() {
 }
 
 export function buildUtilities(app, group) {
-  // ---- furnace vent: hood + two stacked round grilles ----
-  const fv = onWall('left', U.furnaceVent.x, U.furnaceVent.y, 0);
-  group.add(fv);
-  const plate = rbox(0.1, 0.17, 0.012, mat('plasticWhite'), { r: 0.012 }); plate.position.z = 0.009; fv.add(plate);
-  const hood = rbox(0.09, 0.02, 0.05, mat('plasticWhite'), { r: 0.006 }); hood.position.set(0, 0.075, 0.03); fv.add(hood);
-  const grilles = [];
-  for (const yy of [0.025, -0.04]) {
-    const g = lathe([[0, 0], [0.03, 0], [0.032, 0.012], [0.028, 0.02], [0, 0.02]], new THREE.MeshStandardMaterial({ color: 0x3c3d3f, roughness: 0.6 }), { segments: 24 });
-    g.rotation.x = Math.PI / 2; g.position.set(0, yy, 0.012); fv.add(g); grilles.push(g);
-    for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.003, 0.004), new THREE.MeshStandardMaterial({ color: 0x111111 })); s.position.set(0, yy - 0.02 + i * 0.01, 0.034); fv.add(s); }
-  }
+  // ---- furnace vent (driver-fittings.js) with its heat shimmer and roar ----
+  const { g: fv, targets: fvParts } = furnaceVent(group);
   const shimmer = markDynamic(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), shimmerMaterial()));
   shimmer.position.set(0, 0.32, 0.06); shimmer.userData.noPick = true; fv.add(shimmer);
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 600 }], gain: 0.35, object: fv, zone: 'outside', refDistance: 1 });
@@ -50,41 +41,30 @@ export function buildUtilities(app, group) {
     shimmer.visible = shimmer.material.uniforms.uAmp.value > 0.01;
     roar.setLevel(on ? 1 : 0, 0.5);
   });
-  registerInteractable([plate, hood, ...grilles], {
+  registerInteractable(fvParts, {
     id: 'furnace.vent', label: 'Furnace exhaust / intake', group: 'Climate',
     action: () => flash(sys.furnaceRunning ? 'Furnace burning — hot exhaust!' : 'Furnace off — set the thermostat to HEAT'),
     state: () => (sys.furnaceRunning ? 'Exhausting' : 'Idle'), verb: () => 'Inspect',
   });
 
   // ---- 30 A shore power inlet with chrome flip lid (photo 3060) + cord to the campsite pedestal ----
-  const si = onWall('left', U.freshFill.x, U.freshFill.y, 0);
-  group.add(si);
-  const siBase = rbox(0.1, 0.1, 0.012, mat('plasticWhite'), { r: 0.015 }); siBase.position.z = 0.009; si.add(siBase);
-  const inlet = lathe([[0, 0], [0.036, 0], [0.036, 0.022], [0.03, 0.026], [0, 0.026]], mat('plasticGrey'), { segments: 24 });
-  inlet.rotation.x = Math.PI / 2; inlet.position.z = 0.012; si.add(inlet);
-  const face = labelPlane(0.05, 0.05, (g, W, Hh) => { g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(W / 2, Hh / 2, W / 2 - 2, 0, 7); g.fill(); g.fillStyle = '#ddd'; for (const [x, y] of [[0.35, 0.4], [0.65, 0.4], [0.5, 0.7]]) { g.fillRect(W * x - 3, Hh * y - 7, 6, 14); } }, { pxPerM: 3000 });
-  face.position.z = 0.0385; si.add(face);
-  const lidPiv = new THREE.Group(); lidPiv.position.set(0, 0.045, 0.042); si.add(lidPiv);
-  const lid = lathe([[0, 0], [0.042, 0], [0.042, 0.008], [0.036, 0.012], [0, 0.012]], mat('chrome'), { segments: 28 });
-  lid.rotation.x = Math.PI / 2; lid.position.set(0, -0.045, 0); lidPiv.add(lid);
-  const lidAct = new Actuator({ duration: 0.5, ease: ease.outBack, apply: (t) => { lidPiv.rotation.x = -t * 1.95; } });
-  markDynamic(lidPiv);
+  const { g: si, act: lidAct, targets: siParts } = shoreInlet(group);
   const pedestal = new THREE.Group();
   const post = rbox(0.28, 0.9, 0.22, new THREE.MeshStandardMaterial({ color: 0x5d6b52, roughness: 0.7 }), { r: 0.02 }); post.position.y = 0.45; pedestal.add(post);
   const pcap = rbox(0.32, 0.06, 0.26, new THREE.MeshStandardMaterial({ color: 0x4b5743, roughness: 0.6 }), { r: 0.02 }); pcap.position.y = 0.93; pedestal.add(pcap);
   const pbox = rbox(0.18, 0.2, 0.03, mat('plasticGrey'), { r: 0.01 }); pbox.position.set(0, 0.68, 0.12); pedestal.add(pbox);
   const pedLbl = labelPlane(0.16, 0.06, (g, W, Hh) => { g.fillStyle = '#ccc'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.35}px Arial`; g.fillText('B103  30A', 6, Hh * 0.62); }, { pxPerM: 2000 });
   pedLbl.position.set(0, 0.84, 0.112); pedestal.add(pedLbl);
-  const pedX = U.freshFill.x - 0.6, pedZ = -1.22 - 2.6;
+  const pedX = U.shoreInlet.x - 0.6, pedZ = -1.22 - 2.6;
   pedestal.position.set(pedX, 0, pedZ); // receptacle + site label face the camper (+Z)
   pedestal.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   group.add(pedestal);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0xd8b21a, roughness: 0.55 });
-  const plugMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.6 });
+  const plugMat = new THREE.MeshStandardMaterial({ name: 'plugRed', color: 0xb23a1c, roughness: 0.5 });      // the red adapter on the yellow cord in 3060
   const CORD_R = 0.011, GROUND = 0.006, REST = GROUND + CORD_R + 0.002; // campsite pad top + radius + 2 mm
   // twist-lock connector in the inlet (grip ring + strain relief), cord leaves it
   // horizontally and hangs under its own weight
-  const a0 = U.freshFill.x, y0 = U.freshFill.y, zW = -1.22;
+  const a0 = U.shoreInlet.x, y0 = U.shoreInlet.y, zW = -1.22;
   const plugEnd = new THREE.Group();
   { const body = lathe([[0, 0], [0.031, 0], [0.032, 0.008], [0.032, 0.062], [0.026, 0.072], [0.017, 0.084], [0.014, 0.11], [0, 0.11]], plugMat, { segments: 28 });
     body.rotation.x = -Math.PI / 2; plugEnd.add(body);
@@ -116,7 +96,7 @@ export function buildUtilities(app, group) {
   markDynamic(cord, plugEnd, pedPlug);
   cord.visible = plugEnd.visible = pedPlug.visible = sys.shorePower;
   group.add(cord, plugEnd);
-  registerInteractable([inlet, face, lid, siBase, cord, ...plugEnd.children, ...pedPlug.children, post, pbox], {
+  registerInteractable([...siParts, cord, ...plugEnd.children, ...pedPlug.children, post, pbox], {
     id: 'power.shore', label: 'Shore power (30 A inlet)', group: 'Power',
     action: () => {
       if (!sys.shorePower) { lidAct.open(); playSfx('click', si, { zone: 'outside' }); setTimeout(() => { sys.shorePower = true; cord.visible = plugEnd.visible = pedPlug.visible = true; playSfx('latch', si, { zone: 'outside' }); }, 550); return; }
@@ -125,17 +105,7 @@ export function buildUtilities(app, group) {
     state: () => (sys.shorePower ? 'Plugged in (30 A)' : 'Unplugged'), verb: () => (sys.shorePower ? 'Unplug & close lid' : 'Flip lid & plug in'),
   });
 
-  // ---- city water inlet ----
-  const cw = onWall('left', U.cityWater.x, U.cityWater.y, 0);
-  group.add(cw);
-  const cwf = lathe([[0, 0], [0.042, 0], [0.042, 0.008], [0.034, 0.014], [0, 0.014]], mat('chrome'), { segments: 24 }); cwf.rotation.x = Math.PI / 2; cwf.position.z = 0.003; cw.add(cwf);
-  const rec = new THREE.Mesh(new THREE.CircleGeometry(0.025, 20), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); rec.position.z = 0.0145; cw.add(rec);
-  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 14), mat('brass')); thread.rotation.x = Math.PI / 2; thread.position.z = 0.02; cw.add(thread);
-  registerInteractable([cwf, rec, thread], {
-    id: 'water.city', label: 'City water inlet', group: 'Water',
-    action: () => { sys.cityWater = !sys.cityWater; playSfx('latch', cw, { zone: 'outside' }); },
-    state: () => (sys.cityWater ? 'Hose connected (pressurized)' : 'Not connected'), verb: () => (sys.cityWater ? 'Disconnect hose' : 'Connect hose'),
-  });
+  buildDriverFittings(app, group);
 
   // ---- exterior speakers (passenger side; positions rectified from photo 2824) ----
   for (const [sx, sy] of [[-1.41, 2.256], [0.255, 2.253]]) {

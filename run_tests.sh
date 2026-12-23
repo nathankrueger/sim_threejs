@@ -6,7 +6,8 @@
 #   ./run_tests.sh --list           names of the suites
 #   ./run_tests.sh -v               also print the full output of suites that pass
 #
-# All but `walker` open the simulator in headless Chrome on the GPU. Exits 1 if anything fails.
+# All but `walker` open the simulator in headless Chrome on the GPU. A suite that hangs is stopped after 4 minutes.
+# Exits 1 if anything fails.
 set -uo pipefail
 
 cd "$(dirname "$0")" || exit 1
@@ -20,10 +21,11 @@ for f in tests/*.test.mjs; do                       # a suite nobody put in a gr
 done
 
 VERBOSE=0
+LIMIT=240                                            # seconds one suite may take before it is stopped and counts as failed
 WORDS=()
 for arg in "$@"; do
   case "$arg" in
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     --list) printf '%s\n' ${GROUPS_OF_SUITES[*]}; exit 0 ;;
     -v|--verbose) VERBOSE=1 ;;
     -*) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;
@@ -53,7 +55,8 @@ run_group() {
   for s in "$@"; do
     wanted "$s" || continue
     t0=$SECONDS
-    node --test --test-reporter=tap "tests/$s.test.mjs" > "$LOGS/$s.log" 2>&1; rc=$?
+    timeout -k 10 "$LIMIT" node --test --test-reporter=tap "tests/$s.test.mjs" > "$LOGS/$s.log" 2>&1; rc=$?
+    (( rc == 124 || rc == 137 )) && echo "# stopped: still running after $LIMIT s (a hung browser, or a very busy computer)" >> "$LOGS/$s.log"
     pass="$(sed -n 's/^# pass //p' "$LOGS/$s.log")"; fail="$(sed -n 's/^# fail //p' "$LOGS/$s.log")"
     if (( rc == 0 )); then printf '  ok    %-13s %3s passed            %3ds\n' "$s" "${pass:-?}" $((SECONDS - t0))
     else printf '  FAIL  %-13s %3s passed %3s failed %3ds\n' "$s" "${pass:-0}" "${fail:-?}" $((SECONDS - t0)); touch "$LOGS/$s.failed"; fi
