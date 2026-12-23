@@ -443,12 +443,17 @@ export class App {
     return Math.min(y, 2.5 + (3.262 - x) / 0.8435 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
   }
 
-  /** Walker rule 6: the head-room map of the camper (headspace.js), built the first time you walk in it. World ↔ rig like the rest of the walker. */
-  _headSpace(p, inv, inside) {
-    if (!inside) return null;
+  /** The head-room map of the camper (headspace.js); main.js builds it behind the loading screen. */
+  prepareHeadSpace() {
     const I = CAMPER.interior, hs = (this._heads ||= new HeadSpace(this.root, { min: new THREE.Vector3(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02) }, this.pointInCut));
     if (!hs.ready) { hs.build(); console.info(`[headspace] ${hs.ms.toFixed(0)} ms, ${hs.movers.length} moving parts`); }
-    const q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); hs.aim(c.x, c.y, c.z);
+    return hs;
+  }
+
+  /** Walker rule 6 in the walker's own (world) coordinates. */
+  _headSpace(p, inv, inside) {
+    if (!inside) return null;
+    const hs = this.prepareHeadSpace(), q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); hs.aim(c.x, c.y, c.z);
     return { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
   }
 

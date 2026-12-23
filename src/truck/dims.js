@@ -49,9 +49,10 @@ export const D = {
   cabBackX: TRUCK.cabBackX,
   windshield: { bx: ws.x, by: ws.y, tx: wt.x, ty: wt.y, bw: 0.83, tw: 0.78 },
   tumble: 0.17,
-  // ---- bed
+  // ---- bed. The rail runs level with the side windows' lower edge (drawing 5419, 6810, 9458: 1.41 to 1.44 m; the layout had it 9 cm higher)
+  bed: { ...TRUCK.bed, railY: 1.445 },
   bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.155, bedBotY: 0.6,
-  flareX: [-0.99, 1.07], flareTopY: 1.29,
+  flareX: [-0.99, 0.95], flareTopY: 1.29,
   rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.815, botY: 0.53 }, // Ford: rear overhang 52.0"
   // ---- running boards / frame
   boardX: [TRUCK.rearDoorX + 0.04, TRUCK.frontDoorX - 0.1],
@@ -91,6 +92,9 @@ export function sideS(y) {
 export const GH = { z0: -0.040 };                   // outward offset at the belt pivot (D.beltY)
 export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble);
 
+/** Front fender's top edge and shoulder radius: level and tight where the A-pillar stands on it, broad over the wheel (9458, 1957). */
+export const fenderTopY = (x) => (x >= D.hoodRearX ? hoodTopY(x) : hoodTopY(D.hoodRearX) - (D.hoodRearX - x) * 0.03) - 0.008;
+export const fenderR = (x) => 0.012 + 0.066 * ssd(3.80, 4.12, x) - 0.018 * ssd(4.55, 5.0, x);
 /** Painted outer surface of the doors and pillars: sideS below the belt, then parallel to the glass, 15 mm outside it. */
 const YG = 1.4635, SKIN_OUT = D.cabHalfW + sideS(YG) - ghZ(YG);
 export const skinY = (y) => (y <= YG ? D.cabHalfW + sideS(y) : ghZ(y) + SKIN_OUT);

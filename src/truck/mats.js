@@ -71,10 +71,28 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); c
   return m;
 }
 
+/**
+ * Same material, lit as an outdoor surface on its front faces. The cab's light zone is a plain box that reaches past the
+ * leaned-in greenhouse, which made its outside mirror the dark cabin instead of the sky and trees.
+ */
+export function outdoors(m) {
+  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
+  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/gl_FrontFacing/g, 'cabOuter').replace('void main() {', `#ifdef FLIP_SIDED
+#define cabOuter false
+#else
+#define cabOuter gl_FrontFacing
+#endif
+#define lzZoneW( w ) ( cabOuter ? 0 : 2 )
+void main() {`); };   // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
+  c.customProgramCacheKey = () => key.call(m) + '|outdoors'; return c;
+}
+
 export const TM = {
   // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
   // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
   paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
+  // cab and front clip: panels inside or next to the cab's light-zone box
+  paintOut: () => once('paintOut', () => outdoors(TM.paint())),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
   paintUnder: () => once('paintUnder', () => new THREE.MeshStandardMaterial({ name: 'paintUnder', color: 0x1a2946, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })),      // inside of the hood: base coat, no clear
   hoodBlanket: () => once('hoodBlanket', () => new THREE.MeshStandardMaterial({ name: 'hoodBlanket', color: 0x17181a, roughness: 0.96, side: THREE.DoubleSide })),
@@ -87,6 +105,12 @@ export const TM = {
   rubber: () => mat('rubberBlack'),
   // textured black plastic (bumper lower, cladding)
   texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82 })),
+  charcoal: () => once('charcoal', () => new THREE.MeshStandardMaterial({ color: 0x2c2d30, roughness: 0.56 })),   // moulded grey of the fender vent and its figures (0230)
+  badgeSilver: () => once('badgeSilver', () => new THREE.MeshStandardMaterial({ color: 0xd4d5d6, metalness: 0.5, roughness: 0.34 })),   // satin silver: stays light whatever it reflects (5484, 1957)
+  badgeChrome: () => once('badgeChrome', () => new THREE.MeshStandardMaterial({ color: 0xeceef0, metalness: 0.88, roughness: 0.12, side: THREE.DoubleSide })),   // plated plastic: keeps some light of its own, so the figures read against it (2772, 9458)
+  figureBlack: () => once('figureBlack', () => new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 })),
+  badgeRed: () => once('badgeRed', () => new THREE.MeshPhysicalMaterial({ color: 0xc01a22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 })),
+  decalSilver: () => once('decalSilver', () => new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 0.35 })),
   satinBlack: () => once('satinBlack', () => new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.42, metalness: 0.2 })),
   underbody: () => once('underbody', () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.75, metalness: 0.3 })),
   frameBlack: () => once('frameBlack', () => new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.55, metalness: 0.35 })),
@@ -97,8 +121,8 @@ export const TM = {
   // Privacy-tinted side/rear glass and lightly tinted windshield
   glassTint: () => once('glassTint', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x0b0d0f, roughness: 0.04, transparent: true, opacity: 0.8, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false }))),
   glassFront: () => once('glassFront', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
-  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.84, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
-  glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.52, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.44, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.20, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
   reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
@@ -253,36 +277,6 @@ export function drawFordScript(g, w, h, color = '#ffffff') {
   g.restore();
 }
 
-export function powerstrokeBadgeMat() {
-  return decalMat('ps', 1024, 160, (g, w, h) => {
-    g.font = 'italic 900 130px "Arial Black", Arial, sans-serif'; g.textBaseline = 'middle';
-    g.lineWidth = 10; g.strokeStyle = '#d8d8d8'; g.strokeText('6.7L', 20, h / 2 + 4);
-    g.fillStyle = '#d4171e'; g.fillText('6.7L', 20, h / 2 + 4);
-    g.fillStyle = '#e8e8e8'; g.fillRect(330, 32, 680, 4); g.fillRect(330, 128, 680, 3);
-    g.font = 'italic 900 70px Arial, sans-serif'; g.fillStyle = '#1a1a1a'; g.strokeStyle = '#eee'; g.lineWidth = 3;
-    g.strokeText('POWER STROKE', 345, 80); g.fillText('POWER STROKE', 345, 80);
-    g.font = 'italic bold 26px Arial'; g.fillStyle = '#ddd'; g.fillText('TURBO DIESEL', 560, 118);
-  }, { metal: 0.6, rough: 0.25 });
-}
-
-export function fx4Mat() {   // bright red letters in a broad silver outline, OFF ROAD under the 4 (5546, 9458)
-  return decalMat('fx4', 512, 220, (g, w, h) => {
-    g.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.lineWidth = 24; g.strokeStyle = '#1b1d22'; g.strokeText('FX4', 24, 100);
-    g.lineWidth = 17; g.strokeStyle = '#dfe2e6'; g.strokeText('FX4', 24, 100);
-    g.lineWidth = 5; g.strokeStyle = '#3a0d10'; g.strokeText('FX4', 24, 100);
-    g.fillStyle = '#d3222a'; g.fillText('FX4', 24, 100);
-    g.font = 'italic 900 34px Arial'; g.fillStyle = '#dfe2e6'; g.fillText('OFF ROAD', 214, 194);
-  }, { metal: 0.1, rough: 0.35 });
-}
-
-export function lariatMat() {
-  return decalMat('lariat', 512, 96, (g, w, h) => {
-    g.font = 'bold 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#cfd3d7'; g.fillText('LARIAT', w / 2, h / 2);
-  }, { metal: 0.9, rough: 0.2 });
-}
-
 /** Stamped "SUPER DUTY" in body colour — rendered as a subtle lighter glossy layer. */
 export function superDutyStampMat() {
   return decalMat('sdstamp', 1024, 128, (g, w, h) => {
@@ -298,15 +292,6 @@ export function dashSuperDutyMat() {
     g.fillStyle = 'rgba(214,218,224,0.55)'; g.fillText('SUPER DUTY', w / 2, h / 2 + 4);
     g.fillStyle = 'rgba(14,14,16,0.96)'; g.fillText('SUPER DUTY', w / 2, h / 2 + 1);
   }, { metal: 0.5, rough: 0.35 });
-}
-
-export function f350StripMat() {
-  return decalMat('f350', 128, 512, (g, w, h) => {
-    g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2);
-    g.font = 'italic 900 92px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#2a2b2e'; g.fillText('F-350', 0, 4);
-    g.restore();
-  }, { metal: 0.8, rough: 0.2 });
 }
 
 export function plateMat(text = 'SIM 350') {   // generic placeholder plate

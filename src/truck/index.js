@@ -27,8 +27,8 @@ export function buildTruck(app) {
 
   const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
   const front = buildFront(sub('frontClip'));
-  const cab = buildCab(sub('cab'), { badgePS: front.badgePS });
-  const bed = buildBed(sub('bed'));
+  const cab = buildCab(sub('cab'));
+  const bed = buildBed(sub('bed'), cab);
   const wheels = buildWheels(g);
   const chassis = buildChassis(g);
   const engineBay = buildEngineBay(g, front);

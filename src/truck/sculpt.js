@@ -77,7 +77,7 @@ function build(pos, nor, idx, uvScale = 2.5) {
  * k × k near its boundary and wherever fine(x, y) says so, no T-junctions); the rolled edge is a separate band of
  * rings that follows the contour exactly, so lips stay clean on diagonals. Normals are analytic.
  */
-export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022 } = {}) {
+export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012 } = {}) {
   const loops = [outer, ...holes], sd = sdf(loops);
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
@@ -122,7 +122,7 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
       const [ix, iy] = N[i], r = roll; let q = 0;
       const push = (d, dn, c, s) => { const x = p[0] + ix * d, y = p[1] + iy * d, [a, b] = grad(x, y); let u = a * s - ix * c, v = b * s - iy * c; const l = Math.hypot(u, v, s) || 1; pos.push(x, y, -(nf(x, y) - dn)); nor.push(u / l, v / l, -s / l); q++; };
       if (wall) { const nb = typeof to === 'function' ? to(p[0], p[1]) : to, top = nf(p[0], p[1]) - r; const il = Math.hypot(ix, iy); pos.push(p[0], p[1], -Math.min(top, nb)); nor.push(-ix / il, -iy / il, 0); q++; }
-      if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, 0.00012, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), 0.00015, 0, 1); }   // runs on just under the field, so narrow tips stay closed else push(0, 0, 0, 1);
+      if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, tuck, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), tuck * 1.25, 0, 1); }   // runs on just under the field, so narrow tips stay closed else push(0, 0, 0, 1);
       R = q;
     });
     for (let i = 0; i < n; i++) for (let j = 0; j < R - 1; j++) { const a = base + i * R + j, b = base + ((i + 1) % n) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -162,4 +162,30 @@ export function stitches(p, n, r = 0.0006, fill = 0.62) {
     for (let k = 0; k < 4; k++) { const a0 = base + k, a1 = base + ((k + 1) % 4); idx.push(a0, a1, a0 + 4, a1, a1 + 4, a0 + 4); }
   }
   return build(pos, nor, idx);
+}
+
+/** Frame of a surface P(s, t): point, unit tangent along s, unit tangent up, outward normal. */
+export function frameAt(P, s, t, h) {
+  const a = P(s - h, t), b = P(s + h, t), c = P(s, t - h), d = P(s, t + h), S = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), T = new THREE.Vector3(d[0] - c[0], d[1] - c[1], d[2] - c[2]), N = S.clone().cross(T).normalize();
+  return [S, N.clone().cross(S), N];
+}
+/** Lay a relief() onto the surface P(s, t): its x, y become s, t and its height stands along the outward normal. */
+export function wrapOn(g, P, h = 0.0015) {
+  const p = g.attributes.position, n = g.attributes.normal, I = g.index.array;
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i), t = p.getY(i), d = p.getZ(i), q = P(s, t), [S, T, N] = frameAt(P, s, t, h), a = n.getX(i), b = n.getY(i), c = -n.getZ(i);
+    p.setXYZ(i, q[0] - N.x * d, q[1] - N.y * d, q[2] - N.z * d); n.setXYZ(i, S.x * a + T.x * b + N.x * c, S.y * a + T.y * b + N.y * c, S.z * a + T.z * b + N.z * c);
+  }
+  for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; }
+  return g;
+}
+/** Regular grid over P(a, b), a and b in 0..1, with the surface's own normals; faces along Pa × Pb. */
+export function gridOn(P, na, nb) {
+  const pos = [], nor = [], idx = [], e = 1e-3, c01 = (v) => Math.min(1, Math.max(0, v));
+  for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
+    const a = i / na, b = j / nb, q = P(a, b), A0 = P(c01(a - e), b), A1 = P(c01(a + e), b), B0 = P(a, c01(b - e)), B1 = P(a, c01(b + e));
+    const N = new THREE.Vector3(A1[0] - A0[0], A1[1] - A0[1], A1[2] - A0[2]).cross(new THREE.Vector3(B1[0] - B0[0], B1[1] - B0[1], B1[2] - B0[2])).normalize(); pos.push(...q); nor.push(N.x, N.y, N.z);
+  }
+  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, c = a + na + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
 }

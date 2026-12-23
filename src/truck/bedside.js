@@ -7,10 +7,11 @@ import { D } from './dims.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const XR = D.bedRearOuterX, XF = D.bedFrontOuterX, YB = D.bedBotY, YR = D.bed.railY, Z0 = D.bedOuterHalfW;
 export const BS = {
-  shoulder: YR - 0.178, slope: 0.066,          // shoulder height; the ledge slopes up from it to the bed side
+  shoulder: YR - 0.160, slope: 0.050,          // shoulder height; the ledge slopes up from it to the bed side (5683, 6810, 9458)
   crease: 0.845,                                // lower body crease
-  front: D.flareX[1], rear: D.flareX[0], edgeF: 0.095, edgeR: 0.170,
-  lip: { a: D.rearArch.a, top: D.rearArch.top, da: 0.125, dt: 0.252, n: 2.35, tier: 0.47 },
+  front: D.flareX[1], rear: D.flareX[0], edgeF: 0.026, edgeR: 0.170,
+  corner: 0.075, lead: 0.36, step: 0.30,                       // front end: a 5 cm step, then a flat face opening outward over 36 cm to the wheel (9575, 7811, 1957)
+  lip: { a: D.rearArch.a, top: D.rearArch.top, da: 0.125, dt: 0.176, n: 2.35, tier: 0.47 },
   bulge: D.flareHalfW - Z0 - 0.060, lip1: 0.050, lip2: 0.010,
 };
 const L = BS.lip;
@@ -24,22 +25,29 @@ function qAt(x, y) {
 }
 /** Outward position of the skin at (x, y). */
 export function bedZ(x, y) {
-  let z = Z0;
-  if (y > 1.33) { const d = y - 1.33; z -= 0.045 * d + 0.34 * d * d; }                                                      // lean-in below the rail
-  if (y < BS.crease) { const d = BS.crease - y; z -= 0.075 * d + 0.10 * d * d; } else z -= 0.010 * Math.exp(-(((y - BS.crease - 0.045) / 0.045) ** 2));   // crease: tucked under, faint hollow above
+  let z = Z0; const q = qAt(x, y), k = clamp((q - 0.80) / 0.20);                                                             // the crease's ledge fades out on the flare
+  if (y > YR - 0.105) { const d = y - YR + 0.105; z -= 0.045 * d + 0.34 * d * d; }                                                      // lean-in below the rail
+  if (y < BS.crease) { const d = BS.crease - y; z -= 0.075 * d + 0.10 * d * d; } else z -= 0.010 * k * k * (3 - 2 * k) * Math.exp(-(((y - BS.crease - 0.045) / 0.045) ** 2));   // crease: tucked under, faint hollow above
+  { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab
   // bulge: distance in from its rounded outline
   const top = BS.shoulder + BS.slope, tx = Math.min((x - BS.rear) / BS.edgeR, (BS.front - x) / BS.edgeF), ty = (top - y) / BS.slope;
-  if (tx > 0 && ty > 0) { // steep, softly rounded ends; an almost flat ledge that breaks crisply at the shoulder
+  const R = BS.corner, dx = BS.front - x, dy = top - y;
+  if (dx > 0 && dy > 0 && dx < R && dy < R) { // rounded upper front corner (6810, 9458)
+    const d = R - Math.hypot(R - dx, R - dy), w = Math.atan2(R - dy, R - dx) / (Math.PI / 2), wd = BS.edgeF + (BS.slope - BS.edgeF) * clamp(w / 0.55) ** 2 * (3 - 2 * clamp(w / 0.55)), u = clamp(d / wd), e = (1 - (1 - u) ** 2.3) * (1 - w) + (0.72 * u + 0.28 * u * u * (3 - 2 * u)) * w, l = Math.min(1, dx / BS.lead);
+    if (d > 0) z += BS.bulge * e * (BS.step + (1 - BS.step) * (1 - (1 - l) ** 1.5));
+  } else if (tx > 0 && ty > 0) { // steep, softly rounded ends; an almost flat ledge that breaks crisply at the shoulder
     const ux = 1 - (1 - Math.min(1, tx)) ** 2.3, ty1 = Math.min(1, ty), uy = 0.72 * ty1 + 0.28 * ty1 * ty1 * (3 - 2 * ty1);
-    const t = clamp(1 - Math.hypot(1 - ux, 1 - uy)); z += BS.bulge * t;
+    const t = clamp(1 - Math.hypot(1 - ux, 1 - uy)), l = Math.min(1, (BS.front - x) / BS.lead); z += BS.bulge * t * (BS.step + (1 - BS.step) * (1 - (1 - l) ** 1.5));
   }
-  const q = qAt(x, y);
   if (q < 1) { // flare: the outer tier leans out and catches the sky, the inner one stands upright
     const t1 = clamp((1 - q) / (1 - L.tier)), t2 = clamp((L.tier - q) / L.tier), e = 0.07;
     z += BS.lip1 * ((Math.sqrt(t1 * t1 + e * e) - e) / (Math.sqrt(1 + e * e) - e)) * (1.10 - 0.10 * t1) + BS.lip2 * t2;
   }
   return z;
 }
+/** Bed-side step ahead of the wheel (6810, 9575, 5683): black surround, open below. The skin is left out behind it. */
+export const STEP = { x: [1.038, 1.398], y: [0.583, 0.785], slope: [1.310, 0.735] };       // top edge drops from slope[0] to slope[1] at the cab end
+const inStep = (x, y) => x > STEP.x[0] + 0.024 && x < STEP.x[1] - 0.016 && y < 0.768 - Math.max(0, x - 1.300) * 0.52;
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
 export const NOTCH = { x: XR + 0.118, y: YR - 0.600 };
 const bottomY = (x) => (x < NOTCH.x - 1e-4 ? NOTCH.y : YB);
@@ -49,7 +57,7 @@ const span = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step))
 /** Skin plus its return flanges (wheel opening, bottom edge, both ends). */
 export function bedSideGeometry() {
   const A0 = L.a, A1 = L.a + L.da;
-  const xs = uniq([...span(XR, XF, 0.04), NOTCH.x - 0.0004, NOTCH.x, ...Array.from({ length: 27 }, (_, k) => BS.rear + BS.edgeR * (k / 26) ** 1.7), ...Array.from({ length: 22 }, (_, k) => BS.front - BS.edgeF * (k / 21) ** 1.7), ...span(-0.36, 0.36, 0.02),
+  const xs = uniq([...span(XR, XF, 0.04), NOTCH.x - 0.0004, NOTCH.x, ...Array.from({ length: 27 }, (_, k) => BS.rear + BS.edgeR * (k / 26) ** 1.7), ...Array.from({ length: 16 }, (_, k) => BS.front - BS.edgeF * (k / 15) ** 1.7), ...span(BS.front - BS.lead, BS.front - 0.09, 0.014), ...span(BS.front - 0.09, BS.front - BS.edgeF, 0.004), ...span(STEP.x[0] - 0.02, STEP.x[1] + 0.012, 0.0095), ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8), ...span(-0.36, 0.36, 0.02),
     ...[-1, 1].flatMap((s) => [...span(0.36, A0 - 0.03, 0.012), ...span(A0 - 0.03, A1 + 0.006, 0.0045)].map((v) => s * v))]);
   const top = BS.shoulder + BS.slope, cols = xs.map((x) => {
     const c = []; for (let i = 0; i <= 9; i++) c.push(archLine(x, L.tier * i / 9)); for (let i = 1; i <= 10; i++) c.push(archLine(x, L.tier + (1 - L.tier) * i / 10));
@@ -63,7 +71,7 @@ export function bedSideGeometry() {
   xs.forEach((x, i) => cols[i].forEach((y) => {
     pos.push(x, y, bedZ(x, y)); v.set(-(bedZ(x + h, y) - bedZ(x - h, y)) / (2 * h), -(bedZ(x, y + h) - bedZ(x, y - h)) / (2 * h), 1).normalize(); nor.push(v.x, v.y, v.z); uv.push(x, y);
   }));
-  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = a + nr; if (cols[i][j + 1] - cols[i][j] > 1e-6 || cols[i + 1][j + 1] - cols[i + 1][j] > 1e-6) idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = a + nr; if (inStep((xs[i] + xs[i + 1]) / 2, (cols[i][j] + cols[i][j + 1]) / 2)) continue; if (cols[i][j + 1] - cols[i][j] > 1e-6 || cols[i + 1][j + 1] - cols[i + 1][j] > 1e-6) idx.push(a, b, a + 1, a + 1, b, b + 1); }
   // rolled edge and flange along the bottom and around the wheel opening
   const roll = 0.009, steps = [[0, 0], [0.35, 0.10], [0.75, 0.42], [1, 1], [1, 9]];
   const path = xs.map((x, i) => [x, cols[i][0]]), base = pos.length / 3;

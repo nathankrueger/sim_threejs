@@ -1,0 +1,134 @@
+// Badges and trim with lettering, all real relief traced from photos: fender vent with F-350 and LARIAT (9458 square-on,
+// 0230, 2772, 1957, 6271), 6.7L POWER STROKE TURBO DIESEL on the front doors (5484 rectified, 9458), FX4 OFF ROAD on the
+// bed side (5683, 9458, 6810). Every part returns [geometry, material, name] laid onto a body surface P(x, y) → [x, y, z]
+// in right-side convention; `flip` = left side, where lettering has to run the other way along x.
+import * as THREE from 'three';
+import { TM } from './mats.js';
+import { D } from './dims.js';
+import { relief, fillet, dense, lerp, ss, wrapOn, gridOn, frameAt } from './sculpt.js';
+
+// ---------------------------------------------------------------- letters
+/** Squared block letters with cut corners: outline and holes in a box w × h, vertical strokes s, horizontal strokes t, corner c. */
+function glyph(ch, w, h, s, t, c) {
+  const m = (h - t) / 2, M = (h + t) / 2, box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], G = {
+    A: [[[0, 0], [s, 0], [s, h * 0.27], [w - s, h * 0.27], [w - s, 0], [w, 0], [w, h - c], [w - c, h], [c, h], [0, h - c]], [box(s, h * 0.27 + t, w - s, h - t)]],
+    B: [[[0, 0], [w - c, 0], [w, c], [w, m - c * 0.2 + t * 0.2], [w - c * 0.6, h / 2], [w, M + c * 0.2 - t * 0.2], [w, h - c], [w - c, h], [0, h]], [box(s, t, w - s, m), box(s, M, w - s, h - t)]],
+    D: [[[0, 0], [w - c, 0], [w, c], [w, h - c], [w - c, h], [0, h]], [box(s, t, w - s, h - t)]],
+    E: [[[0, 0], [w, 0], [w, t], [s, t], [s, m], [w * 0.93, m], [w * 0.93, M], [s, M], [s, h - t], [w, h - t], [w, h], [0, h]], []],
+    F: [[[0, 0], [s, 0], [s, h * 0.36], [w * 0.93, h * 0.36], [w * 0.93, h * 0.36 + t], [s, h * 0.36 + t], [s, h - t], [w, h - t], [w, h], [0, h]], []],
+    I: [box(0, 0, s, h), []],
+    K: [[[0, 0], [s, 0], [s, h * 0.36], [s + w * 0.12, h * 0.46], [w - s * 1.15, 0], [w, 0], [w * 0.60, h * 0.55], [w * 0.98, h], [w - s * 1.15, h], [s, h * 0.60], [s, h], [0, h]], []],
+    L: [[[0, 0], [w, 0], [w, t], [s, t], [s, h], [0, h]], []],
+    O: [[[c, 0], [w - c, 0], [w, c], [w, h - c], [w - c, h], [c, h], [0, h - c], [0, c]], [box(s, t, w - s, h - t)]],
+    P: [[[0, 0], [s, 0], [s, h * 0.34], [w - c, h * 0.34], [w, h * 0.34 + c], [w, h - c], [w - c, h], [0, h]], [box(s, h * 0.34 + t, w - s, h - t)]],
+    R: [[[0, 0], [s, 0], [s, h * 0.34], [w * 0.52, h * 0.34], [w - s * 1.1, 0], [w, 0], [w * 0.86, h * 0.34], [w, h * 0.34 + c], [w, h - c], [w - c, h], [0, h]], [box(s, h * 0.34 + t, w - s, h - t)]],
+    S: [[[0, 0], [w - c, 0], [w, c], [w, M - c], [w - c, M], [s, M], [s, h - t], [w, h - t], [w, h], [c, h], [0, h - c], [0, m + c], [c, m], [w - s, m], [w - s, t], [0, t]], []],
+    T: [[[(w - s) / 2, 0], [(w + s) / 2, 0], [(w + s) / 2, h - t], [w, h - t], [w, h], [0, h], [0, h - t], [(w - s) / 2, h - t]], []],
+    U: [[[c, 0], [w - c, 0], [w, c], [w, h], [w - s, h], [w - s, t], [s, t], [s, h], [0, h], [0, c]], []],
+    W: [[[w * 0.15, 0], [w * 0.40, 0], [w * 0.50, h * 0.52], [w * 0.60, 0], [w * 0.85, 0], [w, h], [w - s, h], [w * 0.735, h * 0.34], [w * 0.60, h], [w * 0.40, h], [w * 0.265, h * 0.34], [s, h], [0, h]], []],
+    3: [[[0, 0], [w - c, 0], [w, c], [w, h / 2 - t * 0.28], [w - c * 0.45, h / 2], [w, h / 2 + t * 0.28], [w, h - c], [w - c, h], [c * 0.8, h], [0, h - c * 0.8], [0, h - t], [w - s, h - t], [w - s, M], [w * 0.14, M], [w * 0.14, m], [w - s, m], [w - s, t], [0, t]], []],
+    5: [[[0, 0], [w - c, 0], [w, c], [w, M - c], [w - c, M], [s, M], [s, h - t], [w, h - t], [w, h], [0, h], [0, m], [w - s, m], [w - s, t], [0, t]], []],
+  };
+  G[0] = G.O; return G[ch];
+}
+/** Text as polygon sets; widths per letter (default w). Returns [{ outer, holes }] with x from 0. */
+function line(text, w, h, s, t, c, gap, widths = {}) {
+  let x = 0; const out = []; for (const ch of text) { if (ch === ' ') { x += widths[' '] ?? w * 0.45; continue; } const cw = widths[ch] ?? (ch === 'I' ? s : w), [o, H] = glyph(ch, cw, h, s, t, c), mv = (P) => P.map(([a, b]) => [a + x, b]); out.push({ outer: mv(o), holes: H.map(mv) }); x += cw + gap; }
+  out.width = x - gap; return out;
+}
+/** Closed polygon moved outward by d (mitred, sharp tips limited). */
+function grow(P, d) {
+  let A = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }); const sg = A > 0 ? 1 : -1, n = P.length;
+  return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], N = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [sg * (v[1] - u[1]) / l, -sg * (v[0] - u[0]) / l]; }, u = N(a, p), v = N(p, b), k = Math.max(0.55, 1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + (u[0] + v[0]) * d / k, p[1] + (u[1] + v[1]) * d / k]; });
+}
+
+/** Raised piece: flat top at height h with a small rolled edge, walls down to `base`. */
+export const raised = (P, outer, holes, h, { roll = 0.0006, base = 0, cell = 0.008, k = 2 } = {}) => wrapOn(relief(outer, holes, () => h, { cell, k, roll, skirt: base, holeSkirt: base, step: 0.02 }), P);
+/** Paper-thin piece (printed film, small lettering): triangulated outline, no edges. */
+function film(P, polys, h) {
+  const pos = [], nor = [], idx = [];
+  for (const { outer, holes = [] } of polys) {
+    const v2 = (L) => dense(L, 0.010, true).map(([x, y]) => new THREE.Vector2(x, y)),   // short edges: the film follows the body's curve
+       o = v2(outer), H = holes.map(v2); if (THREE.ShapeUtils.isClockWise(o)) o.reverse(); H.forEach((q) => { if (!THREE.ShapeUtils.isClockWise(q)) q.reverse(); });
+    const base = pos.length / 3; for (const p of [o, ...H].flat()) { const q = P(p.x, p.y), N = frameAt(P, p.x, p.y, 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); nor.push(N.x, N.y, N.z); }
+    for (const t of THREE.ShapeUtils.triangulateShape(o, H)) idx.push(...t.map((i) => base + i));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
+}
+
+// ------------------------------------------------------------ fender vent
+// Coordinates: x forward from the front door's shut line, y world height. Traced on 9458 (square-on), detail from 0230 and 6271.
+const VX = D.fenderRearX - 0.0015;
+const VENT = fillet([[0.0015, 0.8000], [0.0500, 0.8000], [0.1345, 0.9850], [0.1345, 1.1500], [0.1310, 1.3620], [0.0015, 1.3635]], [0.001, 0.010, 0.07, 0, 0.044, 0.001], 9);
+const PLATE = [[0.0035, 0.8120], [0.0395, 0.8120], [0.0475, 0.9450], [0.0535, 1.0360], [0.0922, 1.1070], [0.0918, 1.3020], [0.0035, 1.3030]];   // chrome: narrow foot, step, wide head for the figures
+const PLATE_R = [0, 0.0015, 0, 0.026, 0.018, 0.019, 0];
+const plateEdge = fillet(PLATE, PLATE_R, 8, false);
+const xOn = (L, y, pick) => { let b = null; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; if ((p[1] <= y) !== (q[1] <= y)) { const x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]); b = b === null ? x : pick(b, x); } } return b ?? 0; };
+const plateX = (y) => xOn(plateEdge, y, Math.max), ventX = (y) => xOn(VENT, y, Math.max);
+const SLOTS = [[1.285, 1.257], [1.248, 1.219], [1.186, 1.158], [1.151, 1.104], [1.097, 1.053], [1.046, 1.011], [0.977, 0.953], [0.946, 0.903], [0.893, 0.861]];   // two, four and three openings between solid bridges
+/** Where the fender's skin has to be cut away behind the vent (x forward of the shut line). */
+export const ventOpening = (x, y) => { const u = x - VX; return y < 1.292 && y > 0.856 && u > plateX(y) - 0.013 && u < ventX(y) - 0.0035; };
+
+export function fenderVent(P0, flip) {
+  const P = (u, y) => P0(VX + u, y), out = [], add = (g, m, n) => out.push([g, m, n]);
+  const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
+  const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; for (let i = 1; i < outer.length; i++) d = Math.min(d, seg([x, y], outer[i - 1], outer[i])); return d; };
+  const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
+  const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
+  add(wrapOn(relief(grow(VENT, 0.0022), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.satinBlack(), 'fenderVentGasket');
+  // moulded frame: bevelled rim along the front, flat field, a bridge between the openings
+  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
+  // behind each opening: black mesh in front, a smooth ramp climbing rearward (0230)
+  for (const s of SLOTS) {
+    const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), n = Math.max(6, Math.round((y1 - y0) / 0.0009));
+    const Q = (h) => (a, b) => { const y = lerp(y0, y1, b), x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2], d = h(a, y); return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; };
+    add(gridOn((a, b) => Q((t) => lerp(-0.0010, -0.0160, t / 0.46))(a * 0.46, b), 4, 6), TM.charcoal(), 'fenderVentRamp');
+    add(gridOn((a, b) => Q((t, y) => -0.0155 + 0.0026 * Math.abs(((y / 0.0050) % 1) * 2 - 1))(0.44 + a * 0.56, b), 4, n), TM.texBlack(), 'fenderVentMesh');
+  }
+  // chrome plate: flat face, broad bevel round its free edges
+  const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8120]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
+  const H0 = 0.0086, H1 = 0.0122;
+  add(film(P, [{ outer: inn }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
+  { const pos = [], idx = [], lay = [[L, 0.0040], [L, H0], [L, H0], [inn, H1]]; for (const [Q, h] of lay) for (const p of Q) { const q = P(p[0], p[1]), N = frameAt(P, p[0], p[1], 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); } const n = L.length;
+    for (const r of [0, 2]) for (let i = 0; i < n - 1; i++) { const a = r * n + i, b = a + n; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, TM.badgeChrome(), 'fenderPlateBevel'); }
+  // F 3 5 0 stacked down the plate, upright and wide
+  const turn = (poly, u0, w) => poly.map(([x, y]) => [flip ? u0 + w - x : u0 + x, y]), W = 0.0573, HH = 0.0376;
+  [['F', 1.2920], ['3', 1.2470], ['5', 1.2045], ['0', 1.1605]].forEach(([ch, top]) => { const [o, hs] = glyph(ch, W, HH, 0.0155, 0.0086, 0.0068), at = (q) => turn(q, 0.0135, W).map(([x, y]) => [x, y + top - HH]); add(raised(P, at(o), hs.map(at), H1 + 0.0036, { roll: 0.0009, base: H1 - 0.001, cell: 0.007, k: 2 }), TM.figureBlack(), 'fenderF350'); });
+  // LARIAT in chrome on a gloss black band
+  add(raised(P, [[0.0035, 1.3065], [0.1225, 1.3065], [0.1225, 1.3275], [0.0035, 1.3275]], [], 0.0092, { roll: 0.0005, base: 0.006, cell: 0.012 }), TM.satinBlack(), 'lariatBand');
+  const T = line('LARIAT', 0.0128, 0.0118, 0.0030, 0.0025, 0.0026, 0.0021);
+  for (const q of T) { const at = (L2) => turn(L2, 0.0085, T.width).map(([x, y]) => [x, y + 1.3111]); add(raised(P, at(q.outer), q.holes.map(at), 0.0106, { roll: 0.0003, base: 0.0088, cell: 0.004, k: 1 }), TM.badgeSilver(), 'lariat'); }
+  return out;
+}
+
+// ----------------------------------------------- 6.7L POWER STROKE TURBO DIESEL
+// Millimetres on the badge, x along the reading direction, y down from its top (5484 rectified to the size read off 9458).
+export function powerStroke(P0, flip) {
+  const X0 = flip ? 3.670 : 3.332, Y0 = 0.737, P = P0, mm = (L) => L.map(([x, y]) => [X0 + (flip ? -1 : 1) * x / 1000, Y0 - y / 1000]), out = [], add = (g, m, n) => out.push([g, m, n]);
+  const plate = [[9, 5.2], [20, 0.6], [100.5, 0.6], [100.5, 9.6], [338, 9.6], [338, 34], [229.5, 34], [229.5, 40.6], [60.2, 40.6], [60.2, 36.4], [49.5, 40.6], [19.5, 40.6], [8, 35.6]];
+  const eye = [[24.5, 12.7], [48, 12.7], [55.5, 10.4], [62, 12.3], [86.3, 12.3], [79, 28], [61.4, 28], [61, 18.2], [48.6, 14.6], [24.5, 14.6]], bar = [[23, 26], [45.4, 26], [45.4, 28.2], [23, 28.2]];
+  add(raised(P, mm(grow(plate, 1.1)), [eye, bar].map((h) => mm(grow(h, -0.5))), 0.0012, { roll: 0.0004, cell: 0.02 }), TM.satinBlack(), 'badgePowerStrokeBase');
+  add(raised(P, mm(plate), [mm(eye), mm(bar)], 0.0034, { roll: 0.0006, base: 0.0006, cell: 0.012 }), TM.badgeSilver(), 'badgePowerStroke');
+  const seven = [[12, 7], [21, 3.1], [97.6, 3.1], [98.4, 10], [88.5, 38], [77.4, 38], [88.6, 10], [62, 10], [54.3, 7.2], [52.8, 10.2], [20.5, 10.8], [22.2, 16.6], [48.2, 16.6], [58.6, 19.9], [58.2, 33.2], [48, 38], [20, 38], [10.6, 34]];
+  const red = [[seven, [[[21.6, 23.8], [47.6, 23.8], [47.6, 30.2], [21.6, 30.2]]]], [[[62, 30.4], [73.6, 30.4], [73, 38], [62, 38]], []], [[[102, 13.4], [113.6, 13.4], [106.6, 29.8], [126, 29.8], [126, 38], [93, 38]], []]];
+  for (const [o, h] of red) add(raised(P, mm(o), h.map(mm), 0.0040, { roll: 0.0003, base: 0.003, cell: 0.010 }), TM.badgeRed(), 'badge67L');
+  const text = (s, x, yb, w, h, st, tt, c, gap, W, H, m, n) => { for (const q of line(s, w, h, st, tt, c, gap, W)) { const at = (L) => mm(L.map(([a, b]) => [x + a, yb - b])); if (H) add(raised(P, at(q.outer), q.holes.map(at), H, { roll: 0.0003, base: 0.003, cell: 0.007 }), m, n); else out.small.push({ outer: at(q.outer), holes: q.holes.map(at) }); } };
+  text('POWER STROKE', 128.5, 31, 15.6, 18, 5.0, 4.5, 2.6, 2.0, { W: 21, ' ': 5.2, K: 17 }, 0.0044, TM.charcoal(), 'badgeLetters');
+  out.small = []; text('TURBO DIESEL', 131, 38.2, 7.1, 4.6, 1.25, 1.0, 0.9, 1.35, { ' ': 3.4 }); add(film(P, out.small, 0.00355), TM.satinBlack(), 'badgeSmallLetters'); delete out.small;
+  return out;
+}
+
+// ------------------------------------------------------------------ FX4 OFF ROAD
+/** Printed film (5683): units of 2.19 mm, x along the reading direction, y up; F reaches below the X and the 4. */
+export function fx4(P, flip, xc, yTop) {
+  const U = 0.00212, X0 = flip ? xc + 73.5 * U : xc - 73.5 * U, at = (L) => L.map(([x, y]) => [X0 + (flip ? -1 : 1) * x * U, yTop + (y - 34) * U]), out = [], add = (polys, h, m, n) => out.push([film(P, polys.map((q) => ({ outer: at(q[0]), holes: (q[1] || []).map(at) })), h), m, n]);
+  const F = [[5.2, 6.8], [17, 6.8], [17, 15.4], [46, 15.4], [46, 19.2], [17, 19.2], [17, 23.4], [46, 23.4], [46, 28], [6.8, 28]];
+  const Xs = [[59, 27.4], [69.5, 27.4], [77.6, 21.8], [84.5, 27.4], [94.8, 27.4], [84.2, 19], [94.5, 10.8], [83.2, 10.8], [77.4, 15.6], [69.4, 10.8], [58, 10.8], [70.8, 19]];
+  const four = [[103, 13.2], [130.5, 13.2], [130.5, 6.2], [143.5, 6.2], [144.8, 15], [144.8, 29.6], [126, 29.6], [103, 20.4]], eye = [[[108.5, 17.6], [130, 17.6], [130, 25.2]]];
+  const all = [F, Xs, four], fat = (d) => all.map((q) => [grow(q, d)]), txt = [];
+  for (const [w, x] of [['OFF', 80], ['ROAD', 110]]) for (const q of line(w, 7.1, 5.0, 2.0, 1.3, 1.2, 1.35)) { const mv = (L) => L.map(([a, b]) => [a + x, b - 4.2]); txt.push([mv(q.outer), q.holes.map(mv)]); }
+  add(fat(5.0), 0.0006, TM.decalSilver(), 'fx4Outline'); add([...fat(3.3), [[[101, 14.8], [103, 14.8], [103, 17], [101, 17]]]], 0.0014, TM.satinBlack(), 'fx4Line'); add(fat(2.2), 0.0022, TM.decalSilver(), 'fx4Border');
+  add([[grow(eye[0], -0.2)]], 0.0030, TM.satinBlack(), 'fx4Eye'); add([[F], [Xs]], 0.0030, TM.badgeRed(), 'fx4Red'); add([[[[134.5, 8.2], [142.6, 8.2], [143.2, 28], [134.5, 28]]]], 0.0030, TM.charcoal(), 'fx4Shade');
+  add(txt, 0.0010, TM.decalSilver(), 'fx4OffRoad'); return out;
+}

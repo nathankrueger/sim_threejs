@@ -62,6 +62,7 @@ say('Loading the forest');
 await within(Promise.all([photo, gi]), 20000);
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
+try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 try { await within(app.precompile(), 25000); } catch (e) { console.warn('[precompile]', e.message); }
 app.start();
 document.getElementById('loading').classList.add('done');

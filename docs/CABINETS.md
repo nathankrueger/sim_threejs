@@ -74,8 +74,16 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - No closet on the passenger side of the bed opening. That's where the TV is, with a small cubby underneath it.
 - The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).
 
-## Sink cabinet (user, 2026-12-23; 3103, 3101)
-The two doors end about 28 cm above the carpet, level with one flat cabinet floor. Below them is a plain panel with a round black vent. No raised floor or step inside.
+## Measured fronts (2026-12-23; 3092, 3103, 6178, 5603, 3101)
+- One pull everywhere: 16 cm between its feet, gunmetal, stepped feet. No longer or shorter ones.
+- All drawer fronts are plain slabs with the grain across; only doors have a frame and panel.
+- Counter front, range → bed: sink tray 50 cm wide over a pair of doors (59 cm for both), water-heater switches beside the tray, 9 cm of panel, forward drawer 52 cm, full-width box.
+- Sink doors, the drawer under the oven and its neighbours end 20 cm above the floor. The panel runs down to the carpet; no toe kick.
+- Inside the sink cabinet the floor is flat and just above the camper's floor (user).
+- Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
+- Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
+- Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).
+- Dinette uppers: one open space behind both doors, no partition (user; 3109), dark ply inside.
 
 ## No shelves anywhere (user, 2026-12-23)
 No cabinet has shelves: wardrobe, pantry, uppers, cubbies and closet are each one open space. The only shelves in the camper are inside the mirrored medicine cabinet (3075) and the fridge (6518); the spice cabinet has its pull-out rack. The wardrobe has a slotted black hanging rail across the top (3071).

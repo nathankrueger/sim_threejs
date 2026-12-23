@@ -160,3 +160,14 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 
 - **Fridge (3108, 6518):** black glass doors mirror the cabin while both are shut; groceries follow 6518 with plain labels (`interior/fridge-food.js`).
 - **Truck dash (7875, 5806, 5490, 0111, 1527):** `dash.js`, `dash-kit.js`, `dash-icons.js`, `dash-wheel.js`. `truck.upperGlovebox` opens from the button under the right vent; its hinge and inside are inferred.
+
+## Corrections from the user and the photos, 2026-12-23
+- Fuse panel door: hinged on its rear edge, next to the furnace grille, swings sideways (3105, 3106).
+- Removable step: hangs behind two small catches that stay on the camper wall (3057; user).
+- Bed opening: low only in the middle; the sill steps up on both sides, over the counter end and over the dinette bench (3105, 3085; user).
+- Toilet: white ball with a thin black seal; flushing leaves a full round black hole (3074; user).
+- Toilet paper: under a white curved splash hood on the rear corner of the bath (3073, 3074; user).
+- Entry door windows: dark pleated cloth shades that slide up and down, wide folds at the top, gathered at the bottom (3092, 3093; user).
+- Range hood: light painted underside, hexagon of slots, one long strip light behind the front lip, warm-white like a fluorescent tube (6178, 2338; user).
+- Fridge and freezer handles: small angular loops, 19 cm tall, close to the split between the doors (5576, 3076, 6518).
+- Keys: V only frees or takes the mouse; orbit is on its button (user).

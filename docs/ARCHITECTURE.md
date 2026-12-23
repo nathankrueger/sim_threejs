@@ -91,6 +91,7 @@ Everything is procedural: geometry is built in code, textures are generated on c
 - The bath reflects its own baked light, not the cabin probe. In there, a roughness under 0.1 means chrome.
 
 ## Walking (`core/walker.js`)
+- `src/core/headspace.js` maps everything drawn in the camper (static parts in a 4 cm grid, moving parts as live boxes); the walker keeps the camera 10 cm clear of it, so new furniture needs no special head-room rules.
 - Pure physics, no three.js: `stepWalker(state, mx, mz, world, dt, jump)`, sub-stepped to 5 cm. Floors are solid from below, pushes that do not end free are refused, and feet never go below `world.floorAt` in the cabin.
 
 ## Device bus — cross-module wiring (`app.devices[id]`)
