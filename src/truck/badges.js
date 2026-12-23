@@ -44,14 +44,28 @@ function grow(P, d) {
 
 /** Raised piece: flat top at height h with a small rolled edge, walls down to `base`. */
 export const raised = (P, outer, holes, h, { roll = 0.0006, base = 0, cell = 0.008, k = 2 } = {}) => wrapOn(relief(outer, holes, () => h, { cell, k, roll, skirt: base, holeSkirt: base, step: 0.02 }), P);
-/** Paper-thin piece (printed film, small lettering): triangulated outline, no edges. */
+/** Split every triangle edge longer than `max` at its middle until none is left: neighbours split alike, so no gaps. */
+function finer(pts, tris, max) {
+  for (let pass = 0; pass < 12; pass++) {
+    const mid = new Map(), cut = (a, b) => { const p = pts[a], q = pts[b]; if (Math.hypot(p.x - q.x, p.y - q.y) <= max) return -1; const k = a < b ? a * 1e6 + b : b * 1e6 + a; let m = mid.get(k); if (m === undefined) { m = pts.length; pts.push(new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2)); mid.set(k, m); } return m; }, out = [];
+    for (const [a, b, c] of tris) {
+      const m = [cut(a, b), cut(b, c), cut(c, a)], n = m.filter((v) => v >= 0).length;
+      if (!n) out.push([a, b, c]); else if (n === 3) out.push([a, m[0], m[2]], [m[0], b, m[1]], [m[2], m[1], c], [m[0], m[1], m[2]]);
+      else { let [p, q, r] = [a, b, c], [x, y, z] = m; while (n === 1 ? x < 0 : z >= 0) [p, q, r, x, y, z] = [q, r, p, y, z, x]; if (n === 1) out.push([p, x, r], [x, q, r]); else out.push([x, q, y], [p, x, y], [p, y, r]); }
+    }
+    tris = out; if (!mid.size) break;
+  }
+  return tris;
+}
+/** Paper-thin piece (printed film, small lettering, flat faces): triangulated outline, no edges. */
 function film(P, polys, h) {
   const pos = [], nor = [], idx = [];
   for (const { outer, holes = [] } of polys) {
     const v2 = (L) => dense(L, 0.010, true).map(([x, y]) => new THREE.Vector2(x, y)),   // short edges: the film follows the body's curve
        o = v2(outer), H = holes.map(v2); if (THREE.ShapeUtils.isClockWise(o)) o.reverse(); H.forEach((q) => { if (!THREE.ShapeUtils.isClockWise(q)) q.reverse(); });
-    const base = pos.length / 3; for (const p of [o, ...H].flat()) { const q = P(p.x, p.y), N = frameAt(P, p.x, p.y, 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); nor.push(N.x, N.y, N.z); }
-    for (const t of THREE.ShapeUtils.triangulateShape(o, H)) idx.push(...t.map((i) => base + i));
+    const base = pos.length / 3, V = [o, ...H].flat(), tris = finer(V, THREE.ShapeUtils.triangulateShape(o, H), 0.0125);   // points inside too: long triangles would cut straight through the curve
+    for (const p of V) { const q = P(p.x, p.y), N = frameAt(P, p.x, p.y, 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); nor.push(N.x, N.y, N.z); }
+    for (const t of tris) idx.push(...t.map((i) => base + i));
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
 }
@@ -75,9 +89,9 @@ export function fenderVent(P0, flip) {
   const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; for (let i = 1; i < outer.length; i++) d = Math.min(d, seg([x, y], outer[i - 1], outer[i])); return d; };
   const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
-  add(wrapOn(relief(grow(VENT, 0.0022), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
-  // moulded frame: bevelled rim along the front, flat field, a bridge between the openings
-  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
+  add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
+  // moulded frame: bevelled rim along the front, flat field (let in 4 mm under the plate), a bridge between the openings
+  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8120, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
   // behind each opening: black mesh in front, a smooth ramp climbing rearward (0230)
   for (const s of SLOTS) {
     const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), n = Math.max(6, Math.round((y1 - y0) / 0.0009));

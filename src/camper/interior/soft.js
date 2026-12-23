@@ -130,9 +130,10 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
   const ext = (s, d, bev, z) => { const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 28 }); g.translate(0, 0, z + bev); return worldUV(g, 0.5); };
   const board = mergeAt([
     [ext(arc(hEnd, hMid, new THREE.Shape(), 0), 0.026, 0.008, depth - 0.026)],
-    [boxGeo(0.024, hEnd, depth - 0.02, { r: 0.007, tile: 0.5 }), [-hw + 0.0125, -hEnd / 2 - 0.0005, (depth - 0.02) / 2]],
-    [boxGeo(0.024, hEnd, depth - 0.02, { r: 0.007, tile: 0.5 }), [hw - 0.0125, -hEnd / 2 - 0.0005, (depth - 0.02) / 2]],
-    [boxGeo(w - 0.05, 0.012, depth - 0.022, { tile: 0.5 }), [0, -0.0065, (depth - 0.022) / 2]],
+    // the ends and the top reach into the front board, so its back edge shows no groove: the leather is wrapped round in one piece (3079)
+    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [-hw + 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
+    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [hw - 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
+    [boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]],
   ]);
   const liner = ext(arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
   // piping follows the arch along the front lower edge

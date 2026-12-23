@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { GI_GLSL, giUniforms } from './gi.js';
-import { lzOutGain } from './outgain.js';
+import { lzOutGain, selfGain } from './outgain.js';
 
 const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
@@ -177,7 +177,7 @@ function patchChunks(lampShadows) {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
   // baked GI already contains the sky/hemisphere ambient, with walls in the way
   const am = 'vec3 iblIrradiance = vec3( 0.0 );';
   if (!lf.includes(am)) throw new Error('ambient layout changed');
@@ -216,6 +216,7 @@ function patchChunks(lampShadows) {
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
+  if (m.userData.noSun) (m.defines ||= {}).LZ_NOSUN = 1;          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(m, shader, renderer);
@@ -445,7 +446,7 @@ function installProbes(app) {
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
-    r.toneMappingExposure = written;
+    r.toneMappingExposure = written; selfGain.value = (app.photoEnv?.active ? 0.30 : 1) / Math.max(0.05, written);
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });

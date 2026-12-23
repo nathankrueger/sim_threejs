@@ -4,6 +4,7 @@
 // negative Z scale on their group (three.js flips culling automatically).
 import * as THREE from 'three';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
 import { TM, outdoors } from './mats.js';
 import { patch } from './loft.js';
@@ -159,7 +160,8 @@ export function buildCab(root) {
   // the moulding's section: a satin rubber bead standing 1 mm proud of the paint, falling away to the glass (7811)
   const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[0, -0.008], [0, PO - 0.0030], [0.0010, PO - 0.0006], [0.0035, PO + 0.0011], [0.0090, PO + 0.0011], [0.0135, PO - 0.0010], [0.0165, PO - 0.0046], [0.0181, PO - 0.0110], [0.0196, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
   const plane = (hx) => (pts) => pts.map(([X, Y]) => [X - hx, (Y - Yp) / ct]);
-  const mould = (P, sg, name) => { const N = offPath(P, sg); return sweep(P.length, (i) => [[P[i][0], P[i][1], 0], [N[i][0] - P[i][0], N[i][1] - P[i][1], 0], [0, 0, 1]], PROF, blkSatin, name); };
+  const dip = (Y) => { const y = Yp + Y * ct; return (skinY(y) - ghZ(y) - (skinY(1.7) - ghZ(1.7))) * ct; };   // below the belt the door skin leaves the glass's plane: what lies on it follows (front window's dropped sill)
+  const mould = (P, sg, name) => { const N = offPath(P, sg); return sweep(P.length, (i) => [[P[i][0], P[i][1], dip(P[i][1])], [N[i][0] - P[i][0], N[i][1] - P[i][1], 0], [0, 0, 1]], PROF, blkSatin, name); };
   const geo = {};                                               // left and right doors share their sheet metal
   for (const k of ['front', 'rear']) { const d = defs[k], hx = d.handle; geo[k] = sheet(d.paint, (x, y) => [x, y, skinY(y)], { holes: [cup(hx)], holeSkirt: -0.024, fine: (x, y) => Math.abs(y - SIDE.yL) < 0.012 || Math.abs(y - SIDE.yS) < 0.012 }); geo[k + 'Strap'] = strap(hx); geo[k + 'Cup'] = wrapOn(relief(cup(hx, 0.004), [], () => -0.0235, { cell: 0.02, roll: 0.001, skirt: -0.026 }), (x, y) => [x, y, skinY(y)]); }
 
@@ -186,7 +188,7 @@ export function buildCab(root) {
     if (kind === 'front') {                                       // matte sail: front edge parallel to the shut line, carries the mirror (2772, 6271)
       const hl = holeF.length - 1, tipI = holeF.findIndex((p) => p[0] > F.tip[0] - 0.030), edge = offPath(holeF, -0.0035).slice(tipI, hl), X1 = F.hole[F.hole.length - 1][0] - 0.0025, yb = (x) => beltAt(x) - M + 0.0025;
       const sl = [[sailX(1.34), yb(F.foot)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
-      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; upper.add(sail);
+      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = new TessellateModifier(0.020, 5).modify(sail.geometry), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y)); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
     }
     const glassMat = outdoors(kind === 'front' ? TM.glassSide() : TM.glassPrivacy());   // rear doors: darker factory privacy glass
     const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

@@ -11,13 +11,15 @@ import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { Actuator, ease, seg, Smoother } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
-import { createLight } from '../../../core/lights.js';
+import { createLight, lampDaylight } from '../../../core/lights.js';
+import { selfGain } from '../../../core/outgain.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
 import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
 import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
 import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
+import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
@@ -74,15 +76,7 @@ export function buildRange(ctx) {
   g.add(grate);
 
   // ---------------------------------------------------------------- burners, flames, electrodes
-  const flameGeo = new THREE.ConeGeometry(0.0042, 0.022, 6, 1, true); flameGeo.translate(0, 0.011, 0);
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xa8c8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const N = 22;
-  const flames = new THREE.InstancedMesh(flameGeo, flameMat, BURNERS.length * N);
-  const cores = new THREE.InstancedMesh(flameGeo, coreMat, BURNERS.length * N);
-  flames.frustumCulled = cores.frustumCulled = false;
-  flames.userData.noPick = cores.userData.noPick = true;
-  g.add(flames, cores);
+  const fire = burnerFlames(BURNERS, { y: PAN + PORT_Y, r: BURNERS[0].r + 0.0005 }); g.add(fire.mesh);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xdfe9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const sparks = [];
   const state = { burners: [], oven: null, coverT: 0, coverMoving: false, leakTime: 0, igniting: 0, lit: 0 };
@@ -310,7 +304,6 @@ export function buildRange(ctx) {
 
   // ---------------------------------------------------------------- per-frame
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const tilt = new THREE.Quaternion();
   let sparkClock = 0;
   app.onUpdate((dt, t) => {
     const lp = hasPropane();
@@ -340,22 +333,10 @@ export function buildRange(ctx) {
       b.knob.knob.rotation.y += (knobAngle(b.level) - b.knob.knob.rotation.y) * Math.min(1, dt * 12);
       b.knob.ringMat.emissive.setHex(b.gas ? 0xff1a1a : 0x2a5cff);
       b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? 2.0 : knobLights.on ? 0.9 : 0) : 0;
-      // flames
-      for (let k = 0; k < N; k++) {
-        const a = (k / N) * Math.PI * 2;
-        const rr = b.r + 0.0005;
-        const flick = 0.85 + 0.25 * Math.sin(t * 31 + k * 2.3 + i * 5) * Math.sin(t * 17 + k);
-        const h = f * flick;
-        pos.set(b.x + Math.cos(a) * rr, PAN + PORT_Y, b.z + Math.sin(a) * rr);
-        tilt.setFromAxisAngle(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), -0.9 + 0.3 * (1 - f));
-        if (h > 0.01) scl.set(1, 0.5 + h * 0.9, 1); else scl.setScalar(0);          // off = gone (a flattened flame still glowed as a dot)
-        m4.compose(pos, tilt, scl); flames.setMatrixAt(i * N + k, m4);
-        if (h > 0.01) scl.set(0.55, 0.25 + h * 0.4, 0.55); else scl.setScalar(0);
-        m4.compose(pos, tilt, scl); cores.setMatrixAt(i * N + k, m4);
-      }
+      fire.set(i, f);
       i++;
     }
-    flames.instanceMatrix.needsUpdate = true; cores.instanceMatrix.needsUpdate = true;
+    fire.tick(t);
     state.lit = lit;
     // oven
     if (oven.lit && !lp) oven.lit = false;
@@ -364,7 +345,7 @@ export function buildRange(ctx) {
     oven.tempF += ((ovenBurning ? 520 : 70) - oven.tempF) * dt * (ovenBurning ? 0.05 : 0.02);
     oven.glow.target = oven.lit ? Math.min(1, (oven.tempF - 70) / 300) : 0; oven.glow.tick(dt);
     cav.material.emissiveIntensity = oven.glow.value * 0.35;
-    ovenFlame.material.opacity = ovenBurning ? 0.8 + Math.sin(t * 40) * 0.1 : 0;
+    ovenFlame.material.opacity = ovenBurning ? Math.min(1, (0.8 + Math.sin(t * 40) * 0.1) * selfGain.value) : 0;
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
     ovenKnob.ringMat.emissive.setHex(oven.gas ? 0xff1a1a : 0x2a5cff);
@@ -374,7 +355,10 @@ export function buildRange(ctx) {
     // unlit-gas timer (seconds)
     state.leakTime = unlitGas > 0 ? state.leakTime + dt : 0;
     // light + sound
-    glow.light.intensity = lit * 0.07 + (state.igniting > 0 ? 0.02 : 0);
+    { // the light comes from the burners that burn: under their caps, so it falls on the pan and up through the grate, weak against daylight (user)
+      let sx = 0, sz = 0, sw = 0; for (const b of state.burners) { const w = b.flame.value; sx += b.x * w; sz += b.z * w; sw += w; }
+      if (sw > 0.01) glow.light.position.set(sx / sw, PAN + PORT_Y + 0.004, sz / sw);
+      glow.light.intensity = (Math.min(1.6, sw) * 0.0085 + (state.igniting > 0 ? 0.002 : 0)) * lampDaylight(); }
     hiss.setLevel(Math.min(1, unlitGas * 0.6 + lit * 0.12));
     roar.setLevel(Math.min(1, lit * 0.45));
     ovenRoar.setLevel(ovenBurning ? 0.5 : 0);

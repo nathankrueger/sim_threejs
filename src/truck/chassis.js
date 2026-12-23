@@ -60,7 +60,7 @@ export function buildChassis(root) {
   }
 
   // --------------------------------------------- fuel tank (48 gal, midship)
-  const tank = box(1.05, 0.34, 0.58, new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.2, roughness: 0.7 }), 1.05, 0.57, -0.6, g);
+  const tank = box(0.875, 0.34, 0.58, new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.2, roughness: 0.7 }), 0.9625, 0.57, -0.6, g);   // ends behind the cab: its rounded rear corner leaves no room beside it
   // DEF tank (driver side, behind cab)
   box(0.36, 0.25, 0.24, TM.texBlack(), 1.85, 0.56, -0.72, g);
 

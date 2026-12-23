@@ -10,6 +10,7 @@ const fixtures = new Map();
 /** Lamps indoors, as the picture sees them: by day the eye is set for daylight, and the same lamp adds far less to the room (user). 1 at night. */
 let lampDay = 1;
 const INDOORS = /^(int\.|truck\.(dome|map))/;
+export const lampDaylight = () => lampDay;
 export function setLampDaylight(k) { if (Math.abs(k - lampDay) < 0.004) return; lampDay = k; for (const f of fixtures.values()) if (INDOORS.test(f.id)) f.set(f.on); }
 let realLightCount = 0;
 const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)

@@ -22,7 +22,7 @@ const noseX = (y) => (y <= 2.5 ? 3.262 : 3.262 - 0.8435 * (y - 2.5));
 /** upholstered valance group: black board, grey liner behind the arch, grey piping */
 export function hangValance(root, v, pos, ry, name) {
   const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
-  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherBlack')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valanceLeather')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
   return vg;
 }
 

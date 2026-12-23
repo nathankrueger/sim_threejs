@@ -284,7 +284,7 @@ export function buildDinette(ctx) {
   // ---------------------------------------------------------------- arched black valance between the cabinet and the window (2340, 3077, 3112)
   const v = valance(win.x[1] - win.x[0] + 0.235, { depth: 0.125, hEnd: 0.16, hMid: 0.078 });
   const vg = new THREE.Group(); vg.name = 'dinetteValance'; vg.userData.static = true; vg.position.set((win.x[0] + win.x[1]) / 2, UB - 0.0255, zW + 0.0105); root.add(vg);
-  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherBlack')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valanceLeather')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
 
   return { conv, table, seatAct };
 }

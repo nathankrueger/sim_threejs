@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { gelGloss } from './gloss.js';
 
+const noSun = (m) => { m.userData.noSun = true; return m; };
 const lib = new Map();
 /** Repeats per authored UV tile, so each offline surface lands at its real size (scripts/tex/gen.mjs): walls and ceiling are mapped at 0.9 / 0.8 m per tile, planks at 2.4 m, wood at 0.6 m. */
 const DENSITY = { wallpaper: 0.9 / 0.40, ceilingFelt: 0.8 / 0.40, vinylPlank: 2.4 / 1.24 };
@@ -88,6 +89,15 @@ const defs = {
   counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.7 }), T.surface('counter'), 1, 1),
   wallpaper: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84 }), T.surface('linen'), DENSITY.wallpaper, DENSITY.wallpaper),
   ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
+  // the black padded accents of the camper (window valances, bed valances, over the bath door): one smooth leather everywhere, only a hint of grain (user; 3079, 3093)
+  valanceLeather: () => {
+    const s = T.leatherette('black', '#1c1c1d');
+    return noSun(new THREE.MeshPhysicalMaterial({ name: 'valanceLeather', color: 0x19191b, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.50, sheen: 0.18, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x3a3a3c) }));
+  },
+  valanceLining: () => {
+    const s = T.leatherette('steelgrey', '#585b5f');
+    return noSun(new THREE.MeshPhysicalMaterial({ name: 'valanceLining', color: 0x3b3d41, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.56 }));
+  },
   leatherBlack: () => {
     const s = T.leatherette('black', '#1c1c1d');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x444444) });

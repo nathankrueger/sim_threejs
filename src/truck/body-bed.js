@@ -68,8 +68,10 @@ export function buildBed(root, cab) {
   const bedIn = new THREE.Group(); bedIn.name = 'bedInterior'; root.add(bedIn); // open-topped box (camper sits here)
   const bl = TM.bedliner();
   // closures below the bed floor at the front (behind the cab) and the rear sill above the bumper
-  const frontLower = new THREE.Mesh(new THREE.BoxGeometry(0.03, D.bed.floorY - D.bedBotY, 2 * D.bedOuterHalfW - 0.03), TM.underbody());
-  frontLower.position.set(D.bedFrontOuterX - 0.015, (D.bed.floorY + D.bedBotY) / 2, 0); root.add(frontLower);
+  // (cut to the bed sides' own section and corner rounding, so neither comes out through the paint)
+  const mirrored = (R) => [...R, ...R.slice().reverse().map(([z, v]) => [-z, v])], plateOf = (P, d) => new THREE.ExtrudeGeometry(shapeFrom(P), { depth: d, bevelEnabled: false });
+  const fl = plateOf(mirrored(Array.from({ length: 9 }, (_, i) => { const y = D.bedBotY + (D.bed.floorY - D.bedBotY) * i / 8; return [bedZ(D.bedFrontOuterX - 0.0015, y) - 0.004, y]; })), 0.030); fl.rotateY(-Math.PI / 2);   // z across, then x along the depth
+  const frontLower = new THREE.Mesh(fl, TM.underbody()); frontLower.name = 'bedFrontLower'; frontLower.position.x = D.bedFrontOuterX - 0.0015; root.add(frontLower);
   const sill = new THREE.Mesh(new THREE.BoxGeometry(0.04, D.bed.floorY + 0.015 - D.rearBumper.topY + 0.01, 2 * D.bedOuterHalfW - 0.03), paint);
   sill.position.set(D.bedRearOuterX + 0.02, (D.bed.floorY + 0.015 + D.rearBumper.topY - 0.01) / 2, 0); root.add(sill);
   const floor = new THREE.Mesh(new THREE.BoxGeometry(D.bed.frontX - D.bed.rearX, 0.03, 2 * D.bed.innerHalfWidth), bl);
@@ -93,19 +95,21 @@ export function buildBed(root, cab) {
   out.lamps.chmsl.push(put(raised(hdr, bar(-0.078, 0.078, 0.0145, 0.004), [], 0.0108, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'chmsl'));
   out.lamps.cargo = [-1, 1].map((s) => put(raised(hdr, bar(...[s * 0.086, s * 0.188].sort((p, q) => p - q), 0.0145, 0.004), [], 0.0106, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'cargoLampLens'));
   // underside of bed
-  const under = new THREE.Mesh(new THREE.BoxGeometry(xf - xr - 0.006, 0.005, 2 * D.bedOuterHalfW - 0.01), TM.underbody());   // 3 mm above the closures' bottoms
+  const ug = plateOf(mirrored(Array.from({ length: 81 }, (_, i) => { const x = xr + 0.003 + (xf - xr - 0.006) * i / 80; return [Math.min(D.bedOuterHalfW - 0.005, bedZ(x, yb + 0.004) - 0.003), x]; })), 0.005); ug.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, -(xf + xr) / 2, 0, 0, 1, -0.0025, 1, 0, 0, 0, 0, 0, 0, 1));   // (z, x) outline laid flat
+  const under = new THREE.Mesh(ug, TM.underbody());   // 3 mm above the closures' bottoms
   under.name = 'bedUnderside'; under.position.set((xf + xr) / 2, yb + 0.0055, 0); root.add(under);
 
   // ------------------------------------------------------------- fuel door
   // (6810, 5683: 26 x 21 cm, its middle at 1.01 m, almost flush)
   const FH = [1.322, 1.012], fz = bedZ(1.19, FH[1]), fd = new THREE.Group(); fd.position.set(FH[0], FH[1], -fz); root.add(fd); // hinge at front edge
   const fdoor = new THREE.Group(); fdoor.scale.z = -1; fd.add(fdoor);
-  const fpanel = slab(roundedRectShape(0.252, 0.202, 0.030, { cx: -0.128 }), 0.006, 0.0012, paint, 2);
-  fpanel.position.z = 0.0026; fdoor.add(fpanel);
-  const pocket = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(0.262, 0.212, 0.034)), TM.satinBlack());   // a dark line round the closed door
-  pocket.name = 'fuelPocket'; pocket.rotation.y = Math.PI; pocket.position.set(FH[0] - 0.128, FH[1], -fz - 0.0012); root.add(pocket);
+  // both pressed to the bed side's own curve
+  const fSkin = (x, y) => [x, y, bedZ(FH[0] + x, FH[1] + y) - fz], fRect = (g) => fillet([[-0.254 - g, -0.101 - g], [-0.002 + g, -0.101 - g], [-0.002 + g, 0.101 + g], [-0.254 - g, 0.101 + g]], 0.030 + g, 8);
+  const fpanel = new THREE.Mesh(wrapOn(relief(fRect(0), [], () => 0.0034, { cell: 0.016, k: 2, roll: 0.0012, skirt: -0.0040, step: 0.012 }), fSkin), paint); fpanel.name = 'fuelDoor'; fpanel.castShadow = fpanel.receiveShadow = true; fdoor.add(fpanel);
+  const pocket = new THREE.Mesh(wrapOn(relief(fRect(0.005), [], () => 0.0008, { cell: 0.016, k: 2, roll: 0.0002, skirt: -0.0010, step: 0.012 }), fSkin), TM.satinBlack());   // a dark line round the closed door
+  pocket.name = 'fuelPocket'; pocket.scale.z = -1; pocket.position.copy(fd.position); root.add(pocket);
   const capless = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.005, 24), TM.gloss());
-  capless.name = 'caplessFiller'; capless.rotation.x = Math.PI / 2; capless.position.set(FH[0] - 0.128, FH[1], -fz); root.add(capless);
+  capless.name = 'caplessFiller'; capless.rotation.x = Math.PI / 2; capless.position.set(FH[0] - 0.128, FH[1], -fz + 0.0009); root.add(capless);
   out.fuelDoor = fd; out.fuelPanel = fpanel;
 
   // ---------------------------------------------------------- rear bumper
