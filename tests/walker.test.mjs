@@ -70,3 +70,12 @@ test('your head never goes through a sloping wall, standing, kneeling or crouche
     assert.ok(s.x > 1.4 && s.x <= 2 - WALK.low + 1e-6, `ended at x=${s.x.toFixed(2)}`);
   }
 });
+
+test('next to something the head cannot be in, the camera comes to rest and stays there (no shaking)', () => {
+  for (const [a, b] of [[0.10, 0.52], [0.95, 1.30], [1.45, 3.00]]) for (const dt of [1 / 144, 1 / 60, 1 / 30, 0.05]) {      // solid between heights a and b over the floor
+    const solid = (y, r) => y + r > a && y - r < b, head = { near: (x, y, z, r) => solid(y, r), clear: (x, y, z, r, lo, hi) => { for (let d = 0; d < 3; d += 0.01) { if (y - d >= lo && y - d <= hi && !solid(y - d, r)) return y - d; if (y + d >= lo && y + d <= hi && !solid(y + d, r)) return y + d; } return null; } };
+    const s = { x: 0, y: 0, z: 0, vy: 0, eyeNow: 1.62, lag: 0 }, floor = { min: { x: -5, y: -1, z: -5 }, max: { x: 5, y: 0, z: 5 }, walkable: true, solid: false }, world = { boxes: [floor], head, eyeAt: () => 0.45 + 0.6 * (a > 0.5) }, ys = [];
+    for (let i = 0; i < 400; i++) { stepWalker(s, 0, 0, world, dt); if (i >= 300) ys.push(s.y + s.eyeNow - s.lag); }
+    assert.ok(Math.max(...ys) - Math.min(...ys) < 1e-6, `shakes by ${(Math.max(...ys) - Math.min(...ys)).toFixed(4)} m (solid ${a}..${b}, dt ${dt.toFixed(3)})`); assert.ok(!solid(ys.at(-1), 0.1), `rests inside the solid at ${ys.at(-1)}`);
+  }
+});

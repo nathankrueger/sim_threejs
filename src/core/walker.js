@@ -106,11 +106,18 @@ export function stepWalker(s, mx, mz, world, dt, jump = false) {
   s.eyeNow = (s.eyeNow ?? WALK.eye) + (eye - (s.eyeNow ?? WALK.eye)) * Math.min(1, dt * 6);
   if (world.topAt) s.eyeNow = Math.min(s.eyeNow, world.topAt(s.x, s.z) - s.y + s.lag);     // rule 5, at once: no gliding through the ceiling
   if (H) { // rule 6
-    const lo = s.y + WALK.low * 0.6, hi = Math.max(s.y + WALK.eye, s.y + s.eyeNow - s.lag) + 0.02, want = s.y + s.eyeNow - s.lag;
-    const free = (x, z) => H.clear(x, want, z, WALK.head, lo, Math.min(hi, world.topAt ? world.topAt(x, z) + 1e-6 : Infinity));
+    const lo = s.y + WALK.low * 0.6, want = s.y + s.eyeNow - s.lag, top = (x, z) => Math.min(Math.max(s.y + WALK.eye, want) + 0.02, world.topAt ? world.topAt(x, z) + 1e-6 : Infinity);
+    const free = (x, z) => {
+      const hi = top(x, z); if (want <= hi && !H.near(x, want, z, WALK.head)) return want;
+      // keep the height the head already has if that is still clear, and creep from there toward the wanted one: standing still, it stays perfectly still
+      let y = from.cam; if (y < lo || y > hi || H.near(x, y, z, WALK.head)) return H.clear(x, want, z, WALK.head, lo, hi);
+      const dir = Math.sign(want - y); let left = Math.min(Math.abs(want - y), dt * 1.6);
+      for (const step of [0.04, 0.015, 0.005]) while (left >= step && y + dir * step >= lo && y + dir * step <= hi && !H.near(x, y + dir * step, z, WALK.head)) { y += dir * step; left -= step; }
+      return y;
+    };
     let y = free(s.x, s.z);
     if (y === null && wasOpen && (s.x !== from.x || s.z !== from.z)) { // no room there: slide along one axis, or stay
-      for (const [x, z] of [[s.x, from.z], [from.x, s.z], [from.x, from.z]]) { y = free(x, z); if (y !== null) { s.x = x; s.z = z; break; } }
+      for (const [x, z] of [[s.x, from.z], [from.x, s.z]]) { y = free(x, z); if (y !== null) { s.x = x; s.z = z; break; } }
       if (y === null) { s.x = from.x; s.z = from.z; y = from.cam; }                                // nothing fits: exactly where you were
     }
     if (y === null && wasOpen) y = from.cam;

@@ -100,10 +100,11 @@ export function buildBed(ctx) {
     for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0016); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
     add(mergeAt(geos), new THREE.MeshStandardMaterial({ name: 'duvetButton', color: 0x8f8a8a, roughness: 0.35 }), 'duvetButtons');
   }
-  // two plain black shams with a flat stitched hem, no quilting (user), leaning back on the striped sleeping pillows (3085, 3083)
-  const black = clothMat('black');
-  [[-0.345, 4, 0.03], [0.330, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.45, 0.66, 0.13, { seed, nx: 14, nz: 16 }), stripe, 'pillowBack'); q.rotation.set(0, yaw, 0.10); q.position.set(3.000, mTop + 0.078, z); });
-  [[-0.322, 3, 0.035], [0.350, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.47, 0.67, 0.155, { seed, flange: 0.034 }), black, 'pillow'); q.rotation.set(0, yaw, 0.70); q.position.set(2.860, mTop + 0.215, z); });
+  // two plump black shams, plain cloth inside a loose flat border (user: a seam round the edge, no pleats), leaning back on two cream
+  // sleeping pillows that lie flat against the nose (3083, 3085: cream shows in the gap between them)
+  const black = clothMat('black'), cream = clothMat('cream');
+  [[-0.350, 4, 0.03], [0.345, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.44, 0.66, 0.165, { seed, rest: 0.8 }), cream, 'pillowBack'); q.rotation.set(0, yaw, 0.05); q.position.set(3.005, mTop + 0.072, z); });
+  [[-0.366, 3, 0.03], [0.372, 8, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.50, 0.70, 0.185, { seed, flange: 0.042, rest: 0.2 }), black, 'pillow'); q.rotation.set(0, yaw, 0.74); q.position.set(2.815, mTop + 0.232, z); });
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [3.262, P, -zW + 0.003], [3.27, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
@@ -112,7 +113,8 @@ export function buildBed(ctx) {
   hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.185, hMid: 0.095, flat: 0.10 }), [2.80, 3.222, 0], -Math.PI / 2, 'noseValance');
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];
-    hangValance(root, valance(w.x[1] - w.x[0] + 0.17, { depth: 0.125, hEnd: 0.155, hMid: 0.075 }), [(w.x[0] + w.x[1]) / 2 - 0.012, w.y[1] + 0.128, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
+    const va = w.x[0] - 0.085, vb = Math.min(w.x[1] + 0.085, 2.65 - 0.030);        // stops 3 cm short of the nose valance (its front board stands at x 2.65), wallpaper shows between them (3079)
+    hangValance(root, valance(vb - va, { depth: 0.125, hEnd: 0.155, hMid: 0.075 }), [(va + vb) / 2, w.y[1] + 0.128, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
   }
   // Two low padded ribs under the ceiling (3079 rectified with the lamp and the valance; 3085, 8408): from the bed opening to 14 cm before
   // the valance, where they end round. A steep inner side, a crest 7 cm further out, then a long soft slope back into the ceiling.

@@ -223,38 +223,41 @@ export function clothMat(kind) {
       return [0, 1, 2].map((c) => lerp(w[c], lerp(g[c], w[c], fl + 0.10 * weft[(x * 5 + (y >> 2) * 31) % 512]), a) * t).concat([0, 0.9]);
     }, { roughness: false }).map;
     map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
-  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else { color = 0x1c1c1f; rough = 1; k = 0.45; }
+  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x1c1c1f; rough = 1; k = 0.45; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
-  const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'sheet' || kind === 'black' ? THREE.FrontSide : THREE.DoubleSide, vertexColors: kind === 'stripe' }); m.normalScale.set(k, k);
+  const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);
   _cloth.set(kind, m); return m;
 }
 
 /**
- * Pillow, w (x, short side) × d (z) lying flat, t thick, filling slumped toward -x. `flange` = flat hem all round
- * and `seams` = quilting lines across the short side (black shams: 5 lines, 9 cm apart: 3085, 3083).
+ * A stuffed pillow, w (x, short side) × d (z) lying flat, t thick in the middle: full almost to its edges, rounded sides, a seam all the way
+ * round with a few puckers, corners pulled in. Closed all round. `flange` = loose flat border sewn outside the seam (the black shams, 3083, 3085).
+ * `rest` flattens the underside where it lies on something (0…1).
  */
-export function pillow(w, d, t, { seams = 0, pitch = 0.09, flange = 0, seed = 1, nx = 30, nz = 34 } = {}) {
-  const a = w / 2 - flange, b = d / 2 - flange, line = Array.from({ length: seams }, (_, i) => (i - (seams - 1) / 2) * pitch), zs = [], xs = [];
-  const fl = flange ? [flange, flange * 0.5] : [];
-  xs.push(...fl.map((f) => -a - f)); for (let i = 0; i <= nx; i++) xs.push(-a * Math.cos((i / nx) * Math.PI) * 0.25 + 0.75 * lerp(-a, a, i / nx)); xs.push(...fl.map((f) => a + f).reverse());
-  const zi = []; for (let i = 0; i <= nz; i++) zi.push(-b * Math.cos((i / nz) * Math.PI) * 0.25 + 0.75 * lerp(-b, b, i / nz));
-  for (const l of line) for (const o of [-0.012, -0.004, 0, 0.004, 0.012]) zi.push(l + o);
-  zi.sort((p, q) => p - q); zs.push(...fl.map((f) => -b - f), ...zi.filter((z, i) => !i || z - zi[i - 1] > 0.002), ...fl.map((f) => b + f).reverse());
-  const pos = [], uv = [], shade = [], idx = [], n = xs.length, m = zs.length;
-  for (const sg of [1, -1]) {
-    const base = pos.length / 3;
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-      const x = xs[i], z = zs[j], u = clamp(x / a, -1, 1), v = clamp(z / b, -1, 1), hem = Math.max(Math.abs(x) - a, Math.abs(z) - b, 0);
-      const full = Math.pow(Math.max(0, (1 - Math.pow(Math.abs(u), 2.4)) * (1 - Math.pow(Math.abs(v), 2.6))), 0.5) * (1 - 0.16 * u);
-      let q = 1; for (const l of line) q = Math.min(q, 0.90 + 0.10 * (1 - Math.exp(-Math.abs(z - l) / 0.007)));
-      const wr = 0.16 * (vnoise(x * 7 + seed * 5, z * 6 + seed) - 0.5) + 0.07 * (vnoise(x * 19 + seed, z * 17) - 0.5);
-      const flop = 0.020 * (vnoise(x * 6 + seed * 3, z * 6 + 4) - 0.5) * (hem ? 0.4 + hem / flange : 0.4 * Math.max(u * u, v * v));
-      const pin = 1 - 0.05 * (1 - v * v) * u * u, pin2 = 1 - 0.06 * (1 - u * u) * v * v;
-      pos.push(x * pin, sg * (t / 2 * full * (q + wr) + 0.0014) + flop, z * pin2); uv.push(z, x); shade.push(1, 1, 1);
-      if (i && j) { const A = base + (i - 1) * m + j - 1, B = A + 1, C = base + i * m + j - 1, D = C + 1; if (sg > 0) idx.push(A, B, C, B, D, C); else idx.push(A, C, B, B, C, D); }
-    }
+export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz = 48 } = {}) {
+  const a = w / 2 - flange, b = d / 2 - flange, pos = [], uv = [], col = [], idx = [], sm = (x) => x * x * (3 - 2 * x);
+  const line = (n) => Array.from({ length: n + 1 }, (_, i) => Math.sin((i / n - 0.5) * Math.PI) * 0.62 + (i / n * 2 - 1) * 0.38), us = line(nx), vs = line(nz), W = nz + 1;                    // denser toward the seams
+  // the seam outline: long sides bow in a little, corners stay out and are rounded
+  const place = (u, v) => { const k = 0.045; let x = a * u * (1 - k * (1 - v * v) * u * u), z = b * v * (1 - k * 0.8 * (1 - u * u) * v * v); const c = Math.max(0, Math.abs(u) - 0.86) / 0.14 * Math.max(0, Math.abs(v) - 0.86) / 0.14; return [x * (1 - 0.055 * c), z * (1 - 0.045 * c)]; };
+  const loft = (u, v) => Math.pow(Math.max(0, 1 - Math.abs(u) ** 3.4), 0.52) * Math.pow(Math.max(0, 1 - Math.abs(v) ** 4.2), 0.50);
+  for (const sg of [1, -1]) for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+    const u = us[i], v = vs[j], [x, z] = place(u, v), f = loft(u, v), e = 1 - Math.max(Math.abs(u), Math.abs(v)), side = Math.abs(u) > Math.abs(v) ? v * b : u * a;
+    const soft = 1 + 0.10 * (vnoise(x * 5 + seed * 7, z * 4 + seed * 3 + sg) - 0.5) + 0.05 * (vnoise(x * 13 + seed, z * 11 - sg * 4) - 0.5) + 0.05 * (1 - u) * 0.5;       // filling is never even; a bit fuller at the lower side
+    const pucker = 0.0042 * Math.exp(-e / 0.10) * Math.min(1, e * 26) * (Math.sin(side * 105 + 5 * vnoise(side * 9 + seed, sg + 2)) + 0.5 * Math.sin(side * 61 + seed));                                          // gathers running in from the seam
+    let y = sg * (t / 2 * f * soft) + pucker * sg; if (sg < 0) { const flat = -t / 2 * (1 - 0.30 * rest); if (y < flat) y = flat + (y - flat) * (1 - rest); }
+    pos.push(x, y, z); uv.push(z, x); const q = 1 - 0.30 * Math.exp(-e / 0.035); col.push(q, q, q);
+    if (i && j) { const o = sg > 0 ? 0 : (nx + 1) * W, A = o + (i - 1) * W + j - 1, B = A + 1, C = A + W, D = C + 1; if (sg > 0) idx.push(A, B, C, B, D, C); else idx.push(A, C, B, B, C, D); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // sew the two faces together: the bottom's rim uses the top's rim points
+  const o2 = (nx + 1) * W, rim = new Map(); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (!i || !j || i === nx || j === nz) rim.set(o2 + i * W + j, i * W + j); for (let k = 0; k < idx.length; k++) if (rim.has(idx[k])) idx[k] = rim.get(idx[k]);
+  if (flange) { // border: two layers of cloth, 3 mm apart, sagging and waving a little outside the seam
+    const loop = []; for (let j = 0; j < nz; j++) loop.push([us[0], vs[j]]); for (let i = 0; i < nx; i++) loop.push([us[i], vs[nz]]); for (let j = nz; j > 0; j--) loop.push([us[nx], vs[j]]); for (let i = nx; i > 0; i--) loop.push([us[i], vs[0]]);
+    const n = loop.length, rows = 5, base = pos.length / 3, ring = 2 * (rows + 1);
+    loop.forEach(([u, v]) => { const [x, z] = place(u, v), U = Math.abs(u) > 0.9999 ? Math.sign(u) : u * (1 + 0), V = Math.abs(v) > 0.9999 ? Math.sign(v) : v, ex = (w / 2) * U * (1 - 0.02 * (1 - V * V)), ez = (d / 2) * V * (1 - 0.015 * (1 - U * U)), al = u * a * 1.3 + v * b;
+      for (const sg of [1, -1]) for (let r = 0; r <= rows; r++) { const k = r / rows, wave = 0.0075 * sm(k) * (Math.sin(al * 21 + seed * 2) + 0.6 * Math.sin(al * 37 + seed)) - 0.010 * k * k * (rest > 0.5 ? 1 : 0.4); pos.push(x + (ex - x) * k, wave + sg * 0.0016 * (r === rows ? 0 : 1), z + (ez - z) * k); uv.push(z + (ez - z) * k, x + (ex - x) * k); const q = r ? 0.98 : 0.70; col.push(q, q, q); } });
+    for (let i = 0; i < n; i++) { const p = base + i * ring, q = base + ((i + 1) % n) * ring; for (let r = 0; r < rows; r++) { idx.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1); const m = rows + 1; idx.push(p + m + r, q + m + r, p + m + r + 1, q + m + r, q + m + r + 1, p + m + r + 1); } }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
 

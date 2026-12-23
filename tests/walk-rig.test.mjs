@@ -96,9 +96,11 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
           for (const d of dirs) { ray.set(p, d); ray.far = 0.3; ray.near = 0; const h = ray.intersectObjects(parts, false).find((q) => q.object.visible); if (h) { least = Math.min(least, h.distance); if (h.distance < 0.05) { bad.push({ at: p.toArray().map((v) => +v.toFixed(2)), feet: +w.feet.toFixed(2), crouch: w.crouch, near: +h.distance.toFixed(3), what: h.object.name || h.object.parent?.name }); break; } } }
         }
       }
-      for (const [m, v] of sides) m.side = v; w.joy = null; w.crouch = false; return { bad, checks, least: +least.toFixed(3), ms: app._heads?.ms, movers: app._heads?.movers.length };
+      // standing still anywhere on the bed, also with your nose in the pillows: the camera must not move at all
+      let shake = 0; for (const x of [2.55, 2.65, 2.75, 2.85]) for (const z of [-0.5, -0.32, 0, 0.33, 0.5]) for (const c of [false, true]) { app.setMode('walk', { pos: [x, mTop + 0.5, z], target: [3.2, mTop + 0.4, z] }); w.feet = mTop; w.eyeNow = 0.5; w.crouch = c; w.joy = null; for (let i = 0; i < 90; i++) app._updateWalk(1 / 60); let lo = 9, hi = -9; for (let i = 0; i < 40; i++) { app._updateWalk(1 / 60); lo = Math.min(lo, app.camera.position.y); hi = Math.max(hi, app.camera.position.y); } shake = Math.max(shake, hi - lo); }
+      for (const [m, v] of sides) m.side = v; w.joy = null; w.crouch = false; return { shake, bad, checks, least: +least.toFixed(3), ms: app._heads?.ms, movers: app._heads?.movers.length };
     });
-    assert.deepEqual(r.bad, []); assert.ok(r.checks > 150, `only ${r.checks} positions checked`); console.log(`   head: ${r.checks} positions, nearest surface ${r.least} m, map ${Math.round(r.ms)} ms, ${r.movers} moving parts`);
+    assert.ok(r.shake < 0.0005, `camera shakes by ${r.shake} m while standing still on the bed`); assert.deepEqual(r.bad, []); assert.ok(r.checks > 150, `only ${r.checks} positions checked`); console.log(`   head: ${r.checks} positions, nearest surface ${r.least} m, map ${Math.round(r.ms)} ms, ${r.movers} moving parts`);
   });
   await t.test('down the aisle and up onto the bed, then back out the door to the ground', async () => {
     const r = await run(() => { T.set('door.entry', /^open/i); T.set('door.screen', /^open/i); const z = 0.15, bed = T.walk({ from: [-1.9, T.C.floorY, z], to: [5, z], secs: 6 }), out = T.walk({ from: [-1.2, T.C.floorY, 0.1], to: [-9, 0.07], secs: 4 }); return { bed, out, bedY: T.C.bedPlatformY }; });
