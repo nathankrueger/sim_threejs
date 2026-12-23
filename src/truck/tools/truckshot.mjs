@@ -14,7 +14,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const W = jobs[0].w || 1280, H = jobs[0].h || 720;
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on('console', (m) => { const t = m.text(); if (!t.includes('[vite]') && (m.type() === 'error' || m.type() === 'warning' || t.includes('[diesel]'))) console.log(`[${m.type()}] ${t}`); });
-page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
+page.on('pageerror', (e) => console.log(`[pageerror] ${e.stack}`));
 await page.goto(`${url}?nohud&q=${process.env.Q || 'high'}&${qs}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
 for (const j of jobs) {

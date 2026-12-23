@@ -67,7 +67,7 @@ export function buildControls(app, root, parts) {
   for (const [k, d] of Object.entries(cab.doors)) {
     const travel = d.H - 0.05;
     act['win.' + k] = new Actuator({ duration: 3.2, ease: ease.linear, apply: (t) => { d.glass.position.y = -t * travel; } });
-    registerInteractable(d.windowSwitch, {
+    registerInteractable([d.windowSwitch, cab.doors.fl.windowSwitches?.[k]].filter(Boolean), {   // the driver's door carries a switch for every window
       id: 'truck.window.' + k, label: winNames[k], group: G,
       action: () => { if (!ignitionOn() && !accessoryDelay()) { flash('Windows need the ignition on (push START once without the brake).'); return; } playSfx('switch', d.windowSwitch, { zone: 'cab' }); act['win.' + k].toggle(); },
       state: () => (act['win.' + k].value < 0.02 ? 'Up' : act['win.' + k].value > 0.98 ? 'Down' : `${Math.round(act['win.' + k].value * 100)}% down`),
@@ -87,6 +87,15 @@ export function buildControls(app, root, parts) {
       state: () => `${fold.isOpen ? 'Folded' : 'Open'} · ${tele.isOpen ? 'Extended' : 'In'}`,
       verb: () => (tele.isOpen ? 'Retract' : 'Telescope out'),
       extra: [{ label: 'Fold', action: () => fold.toggle() }],
+    });
+  }
+
+  if (cab.doors.fl.mirrorFoldButton) {                           // power-fold button on the driver's door (photo 5491)
+    const both = ['fl', 'fr'].map((k) => act['mirror.fold.' + k]);
+    registerInteractable(cab.doors.fl.mirrorFoldButton, {
+      id: 'truck.mirrorFold', label: 'Power-fold mirrors', group: G,
+      action: () => { playSfx('switch', cab.doors.fl.mirrorFoldButton, { zone: 'cab' }); const to = both.some((a) => !a.isOpen) ? 1 : 0; both.forEach((a) => a.set(to)); },
+      state: () => (both.every((a) => a.isOpen) ? 'Folded' : 'Open'), verb: () => (both.every((a) => a.isOpen) ? 'Unfold' : 'Fold'),
     });
   }
 
@@ -115,7 +124,7 @@ export function buildControls(app, root, parts) {
     registerInteractable(v, { id: 'truck.visor.' + (i ? 'right' : 'left'), label: (i ? 'Passenger' : 'Driver') + ' sun visor', group: G, action: () => a.toggle(), state: () => (a.isOpen ? 'Down' : 'Up'), verb: () => (a.isOpen ? 'Flip up' : 'Flip down') });
   });
   if (interior.glovebox) {
-    act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = t * 1.05; } });
+    act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = t * 1.0; } });
     registerInteractable(interior.glovebox, { id: 'truck.glovebox', label: 'Glovebox', group: G, action: () => act.glove.toggle(), state: () => (act.glove.isOpen ? 'Open' : 'Closed'), verb: () => (act.glove.isOpen ? 'Close' : 'Open') });
   }
 

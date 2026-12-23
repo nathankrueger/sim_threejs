@@ -1,0 +1,165 @@
+// Sculpting tools for moulded interior parts. Everything is authored as (x, y, n): x forward, y up,
+// n = how far the surface stands off its base plane toward the cabin. Output is right-side convention
+// (n becomes -z), so left-hand parts reuse the same geometry through their group's negative z scale.
+import * as THREE from 'three';
+
+export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const lerp = (a, b, t) => a + (b - a) * t;
+/** depth lost to a quarter-round edge of radius r at distance d from it */
+export const edge = (d, r) => (d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, d)) ** 2)));
+
+/** Round polygon corners; radius shared or per corner. */
+export function fillet(pts, radii, seg = 6, closed = true) {
+  const n = pts.length, out = [];
+  for (let i = 0; i < n; i++) {
+    if (!closed && (i === 0 || i === n - 1)) { out.push(pts[i]); continue; }
+    const p0 = pts[(i - 1 + n) % n], p = pts[i], p1 = pts[(i + 1) % n], r = Array.isArray(radii) ? radii[i] : radii;
+    const ax = p0[0] - p[0], ay = p0[1] - p[1], bx = p1[0] - p[0], by = p1[1] - p[1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+    const ux = ax / la, uy = ay / la, vx = bx / lb, vy = by / lb, th = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy)));
+    if (!(r > 0) || Math.abs(th - Math.PI) < 1e-3) { out.push(p); continue; }
+    const dd = Math.min(r / Math.tan(th / 2), la * 0.49, lb * 0.49), rr = dd * Math.tan(th / 2);
+    const mx = ux + vx, my = uy + vy, lm = Math.hypot(mx, my), cd = rr / Math.sin(th / 2), cx = p[0] + (mx / lm) * cd, cy = p[1] + (my / lm) * cd;
+    const a0 = Math.atan2(p[1] + uy * dd - cy, p[0] + ux * dd - cx); let da = Math.atan2(p[1] + vy * dd - cy, p[0] + vx * dd - cx) - a0;
+    while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    for (let k = 0; k <= seg; k++) { const an = a0 + (da * k) / seg; out.push([cx + rr * Math.cos(an), cy + rr * Math.sin(an)]); }
+  }
+  return out;
+}
+/** Subdivide long edges. */
+export function dense(pts, step = 0.02, closed = false) {
+  const out = [], n = pts.length, m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let j = 0; j < k; j++) out.push([a[0] + (b[0] - a[0]) * (j / k), a[1] + (b[1] - a[1]) * (j / k)]);
+  }
+  if (!closed) out.push(pts[n - 1]);
+  return out;
+}
+/** n points evenly spaced along a polyline */
+export function resample(pts, n) {
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(...pts[i].map((v, k) => v - pts[i - 1][k])));
+  const out = [], T = L[L.length - 1]; let j = 1;
+  for (let i = 0; i < n; i++) { const s = (T * i) / (n - 1); while (j < pts.length - 1 && L[j] < s) j++; const t = (s - L[j - 1]) / (L[j] - L[j - 1] || 1); out.push(pts[j].map((v, k) => pts[j - 1][k] + (v - pts[j - 1][k]) * Math.min(1, Math.max(0, t)))); }
+  return out;
+}
+/** signed distance to a closed polygon set (positive inside) */
+export function sdf(loops) {
+  const S = []; for (const L of loops) L.forEach((p, i) => { const q = L[(i + 1) % L.length]; const dx = q[0] - p[0], dy = q[1] - p[1]; S.push(p[0], p[1], dx, dy, dx * dx + dy * dy || 1); });
+  const F = new Float64Array(S), n = F.length;
+  return (x, y) => {
+    let m = 1e9, c = false;
+    for (let i = 0; i < n; i += 5) {
+      const ax = F[i], ay = F[i + 1], dx = F[i + 2], dy = F[i + 3], px = x - ax, py = y - ay;
+      if ((ay > y) !== (ay + dy > y) && x < (dx * py) / dy + ax) c = !c;
+      let t = (px * dx + py * dy) / F[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ey = py - dy * t, e = ex * ex + ey * ey; if (e < m) m = e;
+    }
+    m = Math.sqrt(m); return c ? m : -m;
+  };
+}
+
+function build(pos, nor, idx, uvScale = 2.5) {
+  // wind every triangle to agree with its normals
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const s = (uy * vz - uz * vy) * (nor[a] + nor[b] + nor[c]) + (uz * vx - ux * vz) * (nor[a + 1] + nor[b + 1] + nor[c + 1]) + (ux * vy - uy * vx) * (nor[a + 2] + nor[b + 2] + nor[c + 2]);
+    if (s < 0) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; }
+  }
+  const g = new THREE.BufferGeometry(), uv = new Float32Array((pos.length / 3) * 2);
+  for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { uv[j] = pos[i] * uvScale; uv[j + 1] = (pos[i + 1] + pos[i + 2]) * uvScale; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+
+/**
+ * A moulded skin: polygon with holes, displaced by nf(x, y), edges rolled over with radius `roll` and closed by
+ * a side wall (`skirt` = n where the wall ends; per loop, null = none). The field is an adaptive grid (cells split
+ * k × k near its boundary and wherever fine(x, y) says so, no T-junctions); the rolled edge is a separate band of
+ * rings that follows the contour exactly, so lips stay clean on diagonals. Normals are analytic.
+ */
+export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022 } = {}) {
+  const loops = [outer, ...holes], sd = sdf(loops);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
+  const pos = [], nor = [], idx = [], ids = new Map(), dc = new Map();
+  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = sd(x0 + i * hx, y0 + j * hy) - roll; dc.set(q, d); } return d; };
+  const grad = (x, y) => { const e = 0.0005; return [-(nf(x + e, y) - nf(x - e, y)) / (2 * e), -(nf(x, y + e) - nf(x, y - e)) / (2 * e)]; };
+  const put = (key, x, y) => {
+    let v = ids.get(key); if (v !== undefined) return v;
+    const [a, b] = grad(x, y), l = Math.hypot(a, b, 1); pos.push(x, y, -nf(x, y)); nor.push(a / l, b / l, -1 / l); v = pos.length / 3 - 1; ids.set(key, v); return v;
+  };
+  const V = (i, j) => put(j * W + i, x0 + i * hx, y0 + j * hy);
+  const tri = (P) => {
+    const o = [];
+    for (let q = 0; q < 3; q++) {
+      const a = P[q], b = P[(q + 1) % 3], da = dist(...a), db = dist(...b);
+      if (da >= 0) o.push(V(...a));
+      if ((da >= 0) !== (db >= 0)) {
+        const ka = a[1] * W + a[0], kb = b[1] * W + b[0], [lo, hi, dl, dh] = ka < kb ? [a, b, da, db] : [b, a, db, da], t = dl / (dl - dh);
+        o.push(put(`${Math.min(ka, kb)}_${Math.max(ka, kb)}`, x0 + (lo[0] + (hi[0] - lo[0]) * t) * hx, y0 + (lo[1] + (hi[1] - lo[1]) * t) * hy));
+      }
+    }
+    for (let q = 1; q < o.length - 1; q++) idx.push(o[0], o[q], o[q + 1]);
+  };
+  const reach = Math.hypot(hx, hy) * k * 0.5, isFine = new Uint8Array((nx + 2) * (ny + 2)), at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny ? 0 : isFine[j * nx + i]);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const cx = x0 + (i + 0.5) * k * hx, cy = y0 + (j + 0.5) * k * hy; isFine[j * nx + i] = Math.abs(sd(cx, cy) - roll) < reach || (fine && fine(cx, cy)) ? 1 : 0; }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const I = i * k, J = j * k;
+    if (at(i, j)) { for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const p = [I + a, J + b], q = [I + a + 1, J + b], r = [I + a + 1, J + b + 1], s = [I + a, J + b + 1]; if ((a + b) & 1) { tri([p, q, r]); tri([p, r, s]); } else { tri([p, q, s]); tri([q, r, s]); } } continue; }
+    if (dist(I, J) < 0) continue;
+    const ring = [], side = (f, from, to) => { const m = f ? k : 1; for (let q = 0; q < m; q++) ring.push([from[0] + ((to[0] - from[0]) * q) / m, from[1] + ((to[1] - from[1]) * q) / m]); };
+    side(at(i, j - 1), [I, J], [I + k, J]); side(at(i + 1, j), [I + k, J], [I + k, J + k]); side(at(i, j + 1), [I + k, J + k], [I, J + k]); side(at(i - 1, j), [I, J + k], [I, J]);
+    if (ring.length === 4) { const v = ring.map((p) => V(...p)); idx.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
+    else { const c = put(`c${i}_${j}`, x0 + (I + k / 2) * hx, y0 + (J + k / 2) * hy), v = ring.map((p) => V(...p)); for (let q = 0; q < v.length; q++) idx.push(c, v[q], v[(q + 1) % v.length]); }
+  }
+  // rolled edge + side wall, ring by ring along each contour
+  const A = [0, 0.25, 0.5, 0.75, 1].map((t) => (t * Math.PI) / 2);
+  loops.forEach((L, li) => {
+    const to = li === 0 ? skirt : holeSkirt, P = dense(L, step, true).filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-5; }), n = P.length, base = pos.length / 3;
+    const N = P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], q = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, u = q(a, p), v = q(p, b); let x = u[0] + v[0], y = u[1] + v[1]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const m = 1 / Math.max(0.55, Math.abs(x * u[0] + y * u[1])), e = 0.0008 / m; x *= m; y *= m; return sd(p[0] + x * e, p[1] + y * e) > sd(p[0] - x * e, p[1] - y * e) ? [x, y] : [-x, -y]; });
+    let R = 0; const wall = to !== null && to !== undefined;
+    P.forEach((p, i) => {
+      const [ix, iy] = N[i], r = roll; let q = 0;
+      const push = (d, dn, c, s) => { const x = p[0] + ix * d, y = p[1] + iy * d, [a, b] = grad(x, y); let u = a * s - ix * c, v = b * s - iy * c; const l = Math.hypot(u, v, s) || 1; pos.push(x, y, -(nf(x, y) - dn)); nor.push(u / l, v / l, -s / l); q++; };
+      if (wall) { const nb = typeof to === 'function' ? to(p[0], p[1]) : to, top = nf(p[0], p[1]) - r; const il = Math.hypot(ix, iy); pos.push(p[0], p[1], -Math.min(top, nb)); nor.push(-ix / il, -iy / il, 0); q++; }
+      if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, 0.00012, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), 0.00015, 0, 1); }   // runs on just under the field, so narrow tips stay closed else push(0, 0, 0, 1);
+      R = q;
+    });
+    for (let i = 0; i < n; i++) for (let j = 0; j < R - 1; j++) { const a = base + i * R + j, b = base + ((i + 1) % n) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  });
+  return build(pos, nor, idx);
+}
+
+/** Skin over rows of (x, y, n) points (rows[i][j]); smooth normals, `out` = a reference point the surface faces away from. */
+export function loft(rows, { closed = false, flip = false } = {}) {
+  const R = rows.length, C = rows[0].length, pos = [], idx = [];
+  for (const r of rows) for (const p of r) pos.push(p[0], p[1], -p[2]);
+  for (let i = 0; i < R - 1; i++) for (let j = 0; j < (closed ? C : C - 1); j++) { const a = i * C + j, b = i * C + ((j + 1) % C), c = a + C, d = b + C; if (flip) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const uv = new Float32Array((pos.length / 3) * 2); for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { uv[j] = pos[i] * 2.5; uv[j + 1] = (pos[i + 1] + pos[i + 2]) * 2.5; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+/** Flat cap over a planar-ish ring of (x, y, n) points (fan around the centroid). */
+export function cap(ring, dir) {
+  const c = [0, 0, 0]; ring.forEach((p) => p.forEach((v, k) => { c[k] += v / ring.length; }));
+  const pos = [], nor = [], idx = [], d = Math.hypot(...dir), N = [dir[0] / d, dir[1] / d, -dir[2] / d];
+  for (const p of [c, ...ring]) { pos.push(p[0], p[1], -p[2]); nor.push(...N); }
+  for (let i = 0; i < ring.length; i++) idx.push(0, 1 + i, 1 + ((i + 1) % ring.length));
+  return build(pos, nor, idx);
+}
+/** Round bead along (x, y, n) points. */
+export function bead(pts, r, { seg = 6, closed = false, tension = 0.1, per = 2 } = {}) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2])), closed, 'catmullrom', tension);
+  return new THREE.TubeGeometry(c, Math.max(2, Math.round(pts.length * per)), r, seg, closed);
+}
+/** Saddle stitching baked into one geometry: n short threads along p(t) → (x, y, n). */
+export function stitches(p, n, r = 0.0006, fill = 0.62) {
+  const pos = [], nor = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), U = new THREE.Vector3(), V = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const a = p((i + (1 - fill) / 2) / n), b = p((i + (1 + fill) / 2) / n); A.set(a[0], a[1], -a[2]); B.set(b[0], b[1], -b[2]); T.subVectors(B, A).normalize(); U.set(0, 0, 1).cross(T).normalize(); V.crossVectors(T, U);
+    const base = pos.length / 3;
+    for (const P of [A, B]) for (let k = 0; k < 4; k++) { const an = (k / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(an), s = Math.sin(an), nx = U.x * c + V.x * s, ny = U.y * c + V.y * s, nz = U.z * c + V.z * s; pos.push(P.x + nx * r, P.y + ny * r, P.z + nz * r); nor.push(nx, ny, nz); }
+    for (let k = 0; k < 4; k++) { const a0 = base + k, a1 = base + ((k + 1) % 4); idx.push(a0, a1, a0 + 4, a1, a1 + 4, a0 + 4); }
+  }
+  return build(pos, nor, idx);
+}

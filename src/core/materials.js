@@ -147,11 +147,11 @@ const defs = {
   },
   tireSidewall: () => new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.82 }),
   leatherTan: () => {
-    const s = T.leatherette('tan', '#b58c5f');
+    const s = T.leatherette('tan', '#aa9074');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
   },
   leatherTanPerforated: () => {
-    const s = T.leatherette('tanperf', '#b58c5f', { perforated: true });
+    const s = T.leatherette('tanperf', '#aa9074', { perforated: true });
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
   },
   leatherTruckBlack: () => {
@@ -159,7 +159,7 @@ const defs = {
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1) });
   },
   dashBlack: () => new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.78 }),
-  dashTan: () => new THREE.MeshStandardMaterial({ color: 0xb79367, roughness: 0.7 }),
+  dashTan: () => new THREE.MeshStandardMaterial({ color: 0xaa9276, roughness: 0.7 }),
   dashTrimMetal: () => new THREE.MeshStandardMaterial({ color: 0x5a5c60, metalness: 0.85, roughness: 0.35 }),
   headliner: () => new THREE.MeshStandardMaterial({ color: 0x2b2a29, roughness: 0.95 }),
   floorMat: () => new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }),

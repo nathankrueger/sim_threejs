@@ -10,6 +10,7 @@ import { mat } from '../core/materials.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { patch } from './loft.js';
+import { buildGlovebox } from './bins.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const cache = new Map();
@@ -37,12 +38,13 @@ const atlas = (() => {
     },
   };
 })();
-const label = (key, w, h, draw) => atlas.add(w, h, draw);
+export const label = (key, w, h, draw) => atlas.add(w, h, draw);
 /** plane for an atlas entry (or a plain material) */
-function labelMesh(l, w, h) { const g = new THREE.PlaneGeometry(w, h); if (l.m) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, l.u0 + (l.u1 - l.u0) * uv.getX(i), l.v0 + (l.v1 - l.v0) * uv.getY(i)); } return new THREE.Mesh(g, l.m || l); }
+export function labelMesh(l, w, h) { const g = new THREE.PlaneGeometry(w, h); if (l.m) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, l.u0 + (l.u1 - l.u0) * uv.getX(i), l.v0 + (l.v1 - l.v0) * uv.getY(i)); } return new THREE.Mesh(g, l.m || l); }
 
 export function buildDash(root, screens, out) {
   const g = new THREE.Group(); g.name = 'dash'; root.add(g);
+  const HW = 0.870;                                             // half width: ends 1 cm inside the closed door panels
   const TAU = 0.12, FX = 3.392, FY = 1.30;                      // face plane: 7° rake, origin on the centreline
   const add = (m, parent, x = 0, y = 0, z = 0, name = '') => { m.position.set(x, y, z); if (name) m.name = name; m.receiveShadow = true; parent.add(m); return m; };
   const frame = (x, y, z, tau) => {
@@ -67,15 +69,15 @@ export function buildDash(root, screens, out) {
 
   // --------------------------------------------------------------- upper pad
   const brow = (z) => ss(-0.70, -0.60, z) * ss(-0.15, -0.25, z);                                   // raised hood over the cluster
-  const lipX = (z) => 3.392 - 0.026 * brow(z) + 0.05 * Math.pow(ss(0.80, 0.96, Math.abs(z)), 1.5), lipY = (z) => 1.543 + 0.012 * brow(z) - 0.012 * ss(0.8, 0.96, Math.abs(z));
+  const lipX = (z) => 3.392 - 0.026 * brow(z) + 0.05 * Math.pow(ss(0.73, 0.885, Math.abs(z)), 1.5), lipY = (z) => 1.543 + 0.012 * brow(z) - 0.012 * ss(0.73, 0.885, Math.abs(z));
   const padSec = (z) => {                                                                          // windshield → top → rolled lip → tucked underside
     const x = lipX(z), y = lipY(z);
     const gx = 3.916 + 0.04 * (1 - Math.min(1, (z / 0.83) ** 2));
     return [[gx, 1.509], [3.80, 1.512], [3.68, 1.527], [3.56, y - 0.004], [x + 0.10, y + 0.0045], [x + 0.045, y + 0.006], [x + 0.022, y + 0.004], [x + 0.008, y - 0.003], [x + 0.001, y - 0.013], [x + 0.002, y - 0.022], [x + 0.010, y - 0.029], [x + 0.05, y - 0.031], [3.62, 1.505]];
   };
   const padPt = (z, v) => { const s = padSec(z), k = v * (s.length - 1), i = Math.min(s.length - 2, Math.floor(k)), t = k - i, a = s[Math.max(0, i - 1)], b = s[i], c = s[i + 1], d = s[Math.min(s.length - 1, i + 2)]; const f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); return [f(0), f(1), z]; };
-  add(new THREE.Mesh(patch((u, v) => padPt(-0.955 + 1.91 * u, v), 180, 60, { flip: false }), pad()), g, 0, 0, 0, 'dashPad').castShadow = true;
-  for (const v of [4.55 / 12, 4.95 / 12]) seams.push([(t) => { const z = -0.93 + 1.86 * t, p = padPt(z, v); return [p[0], p[1] + 0.0008, z]; }, 230]);
+  add(new THREE.Mesh(patch((u, v) => padPt(-HW - 0.002 + (2 * HW + 0.004) * u, v), 180, 60, { flip: false }), pad()), g, 0, 0, 0, 'dashPad').castShadow = true;
+  for (const v of [4.55 / 12, 4.95 / 12]) seams.push([(t) => { const z = -0.855 + 1.71 * t, p = padPt(z, v); return [p[0], p[1] + 0.0008, z]; }, 230]);
   // HUD projector slot in front of the driver + centre speaker tray (photo 0111)
   const flat = (x, z, tilt) => { const f = new THREE.Group(); f.position.set(x, 0, z); g.add(f); f.rotation.set(-Math.PI / 2, 0, 0); f.rotation.order = 'ZXY'; f.rotation.set(-Math.PI / 2 , 0, -Math.PI / 2); f.userData.tilt = tilt; return f; };
   const yTop = (x, z) => { let y = 1.5; for (let v = 0; v < 0.45; v += 0.004) { const p = padPt(z, v); if (p[0] <= x) { y = p[1]; break; } } return y; };
@@ -89,12 +91,12 @@ export function buildDash(root, screens, out) {
 
   // ------------------------------------------------------------- black face
   const cl = { a0: -0.586, a1: -0.254, b0: 0.060, b1: 0.214 };
-  const face = box(-0.945, 0.945, 0.030, 0.234, 0.012);
-  const vents = [{ a0: -0.836, a1: -0.692, b0: 0.112, b1: 0.198, n: 5 }, { a0: -0.236, a1: -0.186, b0: 0.080, b1: 0.206, n: 9 }, { a0: 0.150, a1: 0.226, b0: 0.092, b1: 0.206, n: 7 }, { a0: 0.752, a1: 0.896, b0: 0.112, b1: 0.198, n: 5 }];
+  const face = box(-HW, HW, 0.030, 0.234, 0.012);
+  const vents = [{ a0: -0.807, a1: -0.663, b0: 0.112, b1: 0.198, n: 5 }, { a0: -0.236, a1: -0.186, b0: 0.080, b1: 0.206, n: 9 }, { a0: 0.150, a1: 0.226, b0: 0.092, b1: 0.206, n: 7 }, { a0: 0.710, a1: 0.854, b0: 0.112, b1: 0.198, n: 5 }];
   face.holes.push(hole(cl.a0, cl.a1, cl.b0, cl.b1, 0.034));
   for (const v of vents) face.holes.push(hole(v.a0, v.a1, v.b0, v.b1, 0.007));
   plate(face, 0, 0.022, 0.003, satin(), 'dashFace');
-  add(new THREE.Mesh(new THREE.PlaneGeometry(1.86, 0.2), cavity()), F, 0, 0.132, -0.055, 'dashCavityBack');
+  add(new THREE.Mesh(new THREE.PlaneGeometry(1.70, 0.2), cavity()), F, 0, 0.132, -0.055, 'dashCavityBack');
   // vaned vents: chrome-edged frame, tilted horizontal vanes, thumb tab
   for (const v of vents) {
     const w = v.a1 - v.a0, h = v.b1 - v.b0, cx = (v.a0 + v.a1) / 2, cy = (v.b0 + v.b1) / 2;
@@ -143,16 +145,16 @@ export function buildDash(root, screens, out) {
   // -------------------------------------------- brushed ledge + SUPER DUTY
   const ledge = (a0, a1, name) => {
     const P = [[-0.004, 0.0385], [0.0105, 0.0385], [0.0125, 0.0375], [0.0335, 0.0155], [0.0345, 0.0130], [0.0335, 0.0065], [0.030, 0.002], [0.018, -0.001], [-0.004, -0.001]];
-    const m = new THREE.Mesh(patch((u, v) => { const a = a0 + (a1 - a0) * u, k = v * (P.length - 1), i = Math.min(P.length - 2, Math.floor(k)), t = k - i, e = ss(a0, a0 + 0.012, a) * ss(a1, a1 - 0.012, a); return [a, P[i][1] + (P[i + 1][1] - P[i][1]) * t, (P[i][0] + (P[i + 1][0] - P[i][0]) * t) * (0.35 + 0.65 * e)]; }, 90, 24), TM.brushedDS ? TM.brushedDS() : brushed());
+    const m = new THREE.Mesh(patch((u, v) => { const a = a0 + (a1 - a0) * u, k = v * (P.length - 1), i = Math.min(P.length - 2, Math.floor(k)), t = k - i, e = ss(a0, a0 + 0.012, a) * ss(a1, a1 - 0.075, a); return [a, P[i][1] + (P[i + 1][1] - P[i][1]) * t, (P[i][0] + (P[i + 1][0] - P[i][0]) * t) * (0.35 + 0.65 * e)]; }, 90, 24), TM.brushedDS ? TM.brushedDS() : brushed());
     m.material.side = THREE.DoubleSide; return add(m, F, 0, 0, 0, name);
   };
-  ledge(-0.245, 0.945, 'dashLedge');
+  ledge(-0.245, HW, 'dashLedge');
   decal(dashSuperDutyMat(), 0.34, 0.0215, 0.60, 0.0270, 0.0236, 'dashSuperDuty').rotation.x = -0.81;
 
   // ------------------------------------------------------------ HVAC stack
   plate(box(-0.246, 0.252, -0.215, 0.026, 0.012), 0.0, 0.06, 0.006, satin(), 'stackBody');
   // passenger upper bin: lid reveal
-  { const s = box(0.272, 0.735, 0.052, 0.222, 0.012); s.holes.push(hole(0.2738, 0.7332, 0.0538, 0.2202, 0.0105)); plate(s, 0.0006, 0.004, 0, cavity(), 'upperBinReveal'); }
+  { const s = box(0.272, 0.695, 0.052, 0.222, 0.012); s.holes.push(hole(0.2738, 0.6932, 0.0538, 0.2202, 0.0105)); plate(s, 0.0006, 0.004, 0, cavity(), 'upperBinReveal'); }
   plate(box(-0.176, 0.146, -0.094, -0.004, 0.012), 0.005, 0.012, 0.003, piano(), 'hvacPanel');
   const kn = [[-0.088, -0.0195, 0.0165], [0.050, -0.0195, 0.0165], [-0.134, -0.066, 0.0215], [0.104, -0.066, 0.0215]];
   for (const [a, b, r] of kn) { const k = knob(a, b, r, r * 1.05, F); k.position.z = 0.005; decal(label('kcap' + (r > 0.02 ? (a < 0 ? 'L' : 'R') : a < 0 ? 'V' : 'T'), 96, 96, (c) => { c.font = 'bold 26px Arial'; c.fillText(r > 0.02 ? '70°' : a < 0 ? 'VOL' : 'TUNE', 48, 50); }), r * 1.3, r * 1.3, a, b, 0.0056 + r * 1.05, 'knobCap'); }
@@ -182,28 +184,26 @@ export function buildDash(root, screens, out) {
 
   // -------------------------------------------- tan lower dash + glovebox
   const tan = mat('dashTan');
-  const low = (z0, z1, name) => {
-    const P = [[3.60, 1.330], [3.402, 1.330], [3.392, 1.322], [3.388, 1.300], [3.384, 1.240], [3.388, 1.180], [3.402, 1.125], [3.435, 1.078], [3.50, 1.045], [3.70, 1.025]];
-    return add(new THREE.Mesh(patch((u, v) => { const z = z0 + (z1 - z0) * u, k = v * (P.length - 1), i = Math.min(P.length - 2, Math.floor(k)), t = k - i, e = 0.012 * (1 - ss(z0, z0 + 0.02, z) * ss(z1, z1 - 0.02, z)), a = P[i], b = P[i + 1]; return [a[0] + (b[0] - a[0]) * t + e, a[1] + (b[1] - a[1]) * t, z]; }, 40, 36), tanDS()), g, 0, 0, 0, name);
+  // profile of the lower dash (front edge of the knee panel, rolling under): one smooth curve for both sides
+  const LP = new THREE.CatmullRomCurve3([[3.60, 1.331], [3.402, 1.330], [3.392, 1.321], [3.388, 1.300], [3.384, 1.240], [3.388, 1.180], [3.402, 1.125], [3.435, 1.078], [3.50, 1.045], [3.70, 1.025]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(720);
+  const xL = (y) => { let i = 82; while (i < 718 && LP[i].y > y) i++; const p = LP[i - 1], q = LP[i], t = (p.y - y) / (p.y - q.y || 1); return p.x + (q.x - p.x) * Math.min(1, Math.max(0, t)); };
+  const low = (z0, z1, name, yMax = 2) => {
+    const P = LP.filter((p, i) => p.y <= yMax && (i % 14 === 0 || i === 720)); if (yMax < 2) P.unshift(new THREE.Vector3(xL(yMax), yMax, 0));
+    return add(new THREE.Mesh(patch((u, v) => { const z = z0 + (z1 - z0) * u, i = Math.min(P.length - 1, Math.round(v * (P.length - 1))), e = 0.012 * (1 - ss(z0, z0 + 0.02, z) * ss(z1, z1 - 0.02, z)); return [P[i].x + e, P[i].y, z]; }, 40, P.length - 1), tanDS()), g, 0, 0, 0, name);
   };
   function tanDS() { if (!cache.has('tanDS')) { const m = tan.clone(); m.name = 'dashTanDS'; m.side = THREE.DoubleSide; cache.set('tanDS', m); } return cache.get('tanDS'); }
-  low(0.256, 0.945, 'lowerDashR'); low(-0.945, -0.250, 'lowerDashL');
+  low(-HW, -0.250, 'lowerDashL');
+  const Y_SEAM = 1.088; low(0.256, HW, 'lowerDashRUnder', Y_SEAM - 0.0006);
   // end panels: close the dash off at both doors (with a door open you could look into an empty shell)
-  const endPanel = (pts, m, name) => { for (const sd of [-1, 1]) { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), eg = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 8 }); add(new THREE.Mesh(eg, m), g, 0, 0, sd > 0 ? 0.936 : -0.944, name).castShadow = true; } };
+  const endPanel = (pts, m, name) => { for (const sd of [-1, 1]) { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), eg = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 8 }); add(new THREE.Mesh(eg, m), g, 0, 0, sd > 0 ? HW - 0.008 : -HW, name).castShadow = true; } };
   endPanel([[3.930, 1.512], [3.62, 1.512], [3.46, 1.522], [3.425, 1.528], [3.402, 1.335], [3.930, 1.335]], satin(), 'dashEndUpper');
   endPanel([[3.930, 1.333], [3.404, 1.333], [3.396, 1.300], [3.392, 1.240], [3.396, 1.180], [3.410, 1.127], [3.442, 1.082], [3.505, 1.050], [3.705, 1.030], [3.930, 1.030]], tan, 'dashEndLower');
-  // glovebox: bottom-hinged door in a dark reveal, black pull
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.196, 0.496), cavity()), g, 3.3855, 1.2, 0.61, 'gloveboxReveal').rotation.z = -0.03;
-  const hinge = new THREE.Group(); hinge.position.set(3.386, 1.106, 0.61); hinge.name = 'glovebox'; g.add(hinge);
-  const gf = new THREE.Group(); gf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))); hinge.add(gf);
-  add(slab(roundedRectShape(0.488, 0.188, 0.018, { cy: 0.095 }), 0.02, 0.006, tan, 3), gf, 0, 0, 0.007, 'gloveboxDoor');
-  { const rs = roundedRectShape(0.062, 0.036, 0.012, { cx: -0.17, cy: 0.155 }); add(slab(rs, 0.006, 0.002, satin(), 2), gf, 0, 0, 0.0092, 'gloveboxPull'); add(slab(roundedRectShape(0.044, 0.016, 0.006, { cx: -0.17, cy: 0.151 }), 0.004, 0.0012, piano(), 2), gf, 0, 0, 0.0108, 'gloveboxLatch'); }
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.46), std('gloveboxBin', { color: 0x0c0c0c, roughness: 0.95, side: THREE.BackSide })), g, 3.515, 1.2, 0.61, 'gloveboxBin');
-  out.glovebox = hinge;
+  // glovebox: the passenger's knee panel is cut open for it (bins.js)
+  out.glovebox = buildGlovebox(g, { xL, z0: 0.256, z1: HW, yTop: 1.327, ySeam: Y_SEAM, tan });
   // driver knee bolster: contrast seam, headlamp switch panel left of the wheel
-  seams.push([(t) => [3.3855, 1.296, -0.93 + 0.66 * t], 84], [(t) => [3.3865, 1.304, 0.275 + 0.65 * t], 82]);
+  seams.push([(t) => [3.3855, 1.296, -0.86 + 0.59 * t], 75], [(t) => [3.3865, 1.304, 0.275 + 0.58 * t], 73]);
   { const N = seams.reduce((a, q) => a + q[1], 0); stitch((t) => { let k = t * N; for (const [f, n] of seams) { if (k < n) return f(k / n); k -= n; } const [f] = seams[seams.length - 1]; return f(1); }, N, g, 'dashStitching'); }
-  const H = frame(3.3805, 1.225, -0.80, -0.02);
+  const H = frame(3.3805, 1.225, -0.745, -0.02);
   plate(roundedRectShape(0.135, 0.085, 0.012), 0.006, 0.014, 0.004, satin(), 'lampPanel', H);
   const hk = knob(-0.028, 0, 0.019, 0.017, H); hk.position.z = 0.006; hk.name = 'headlampKnob'; out.controls.headlightKnob = hk;
   decal(label('lamps', 128, 128, (c) => { c.lineWidth = 5; c.beginPath(); c.arc(74, 64, 20, -1.4, 1.4); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) { c.beginPath(); c.moveTo(24, 64 + i * 13); c.lineTo(62, 64 + i * 13); c.stroke(); } }), 0.02, 0.02, -0.028, 0, 0.0242, 'lampIcon', H);
