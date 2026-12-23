@@ -310,7 +310,7 @@ export function roundVent(r = 0.058) {
 // opening: no pale box edge shows inside the frame and no two faces share a plane.
 export const CARCASS_RECESS = 0.0196;
 export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null } = {}) {
-  const im = m || lmat('cabInterior'), paper = m && m === matTiled('wallpaper', 1, 1);
+  const im = m || matTiled('wallpaper', 1, 1), paper = im === matTiled('wallpaper', 1, 1);          // every cabinet in this camper is papered inside with the wall's linen (user; 3083, 3108)
   const box = (w, h, d) => boxGeo(w, h, d, paper ? { tile: 0.9 } : {});                  // papered cabinets carry the wall's linen at its real scale
   const g = new THREE.Group(); g.userData.static = true;
   const g0 = t - 0.0004;                                                                // walls stand behind the face frame, flush with the opening

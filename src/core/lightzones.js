@@ -48,6 +48,7 @@ const shared = {
   ...giUniforms,
   ...lampUniforms,
   lzNicheMin: { value: new THREE.Vector3(9, 9, 9) }, lzNicheMax: { value: new THREE.Vector3(9, 9, 9) },
+  lzWellMin: { value: new THREE.Vector3(9, 9, 9) }, lzWellMax: { value: new THREE.Vector3(9, 9, 9) },
   lzLampSoft: { value: new Float32Array(LAMP_SLOTS) },
   lzOutGain,
 };
@@ -64,6 +65,8 @@ uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
 uniform vec3 lzNicheMax;
+uniform vec3 lzWellMin;                    // the sink cabinet reaches down past the wing floor to the camper's own floor
+uniform vec3 lzWellMax;
 centroid varying vec3 vLzView;
 uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
@@ -77,7 +80,7 @@ bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && al
 int lzZoneW( vec3 w ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
-  if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y ? 0 : 1;                                   // camper, below the cabover
+  if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
   if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
        && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
        && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
@@ -226,7 +229,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz20|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz21|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -252,6 +255,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
+  shared.lzWellMin.value.set(0.030, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.660, C.wingBottomY + 0.05, 0.885);
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
@@ -260,8 +264,9 @@ export function installLightZones(app, { probes = true } = {}) {
 
   // same test in JS, world space -> 0 outside, 1 camper, 2 cab
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
+  const wa = shared.lzWellMin.value, wb = shared.lzWellMax.value, inWell = (q) => q.x > wa.x && q.y > wa.y && q.z > wa.z && q.x < wb.x && q.y < wb.y && q.z < wb.z;
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
-  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0)) return zp.y < W.x && Math.abs(zp.z) > W.y ? 0 : 1; return (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0)) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;
