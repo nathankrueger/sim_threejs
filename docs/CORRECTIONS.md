@@ -14,8 +14,8 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 303 |
-| fixed?: probably, but nothing on record proves it | 55 |
+| fixed: the code, the notes or a commit shows it | 304 |
+| fixed?: probably, but nothing on record proves it | 54 |
 | in progress: being worked on, or not yet committed | 3 |
 | open: not started | 1 |
 | **Total** | **362** |
@@ -465,7 +465,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 353 | 12-23 14:32 | 498 | fridge face is gltiched and glowing neon in some frames | Kitchen | fixed |
 | 354 | 12-23 14:32 | 499 | lighting seems regressed in this build | Lights and lighting | fixed |
 | 355 | 12-23 14:33 | 500 | i was seeing strange lighting inside the cab in a few instances | Lights and lighting | fixed? |
-| 356 | 12-23 14:34 | 501 | jaggies | Dots, dashes and shimmer | fixed? |
+| 356 | 12-23 14:34 | 501 | jaggies | Dots, dashes and shimmer | fixed |
 | 357 | 12-23 14:34 | 502 | i need speedup with same quality | Camera, walking, performance | in progress |
 | 358 | 12-23 14:43 | 508 | the little pull tag here is not on the joint its next to the joint to pin the tv from moving during transit | Bed and cabover | fixed |
 | 359 | 12-23 14:45 | 509 | these pistons are the same color as the handles, bronzed | Cabinets and drawers | fixed |

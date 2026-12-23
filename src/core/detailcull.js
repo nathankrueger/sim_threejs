@@ -14,7 +14,11 @@ import { cutList } from '../camper/exterior/util.js';
 
 const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5 };
 const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, fr: null, cones: [] };
-const _s = new THREE.Sphere(), _b = new THREE.Box3(), _m = new THREE.Matrix4();
+const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
+const _b = new THREE.Box3(), _m = new THREE.Matrix4();
+
+/** What the test needs to know about an object, in one place. `dirty`: it has moved, its sphere in the world has to be worked out again (fastpath.js says when). */
+export const note = (o) => (o._cull = { room: o.userData.room | 0, own: o.boundingSphere !== undefined || !o.geometry, keep: !!(o.isInstancedMesh || o.isSkinnedMesh || o.userData.noDetailCull), dirty: true, x: 0, y: 0, z: 0, r: 0, ball: new THREE.Sphere() });
 
 /** One pass over the rig: which room each mesh is in. Compartments get numbers of their own from 8 up. */
 function assignRooms(app) {
@@ -23,9 +27,10 @@ function assignRooms(app) {
   const outside = (o) => { const g = o.geometry; if (!g?.attributes.position || o.isInstancedMesh) return false; g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
     return _b.min.y > C.roofY + 0.005 || _b.min.z > C.halfWidth + 0.005 || _b.max.z < -C.halfWidth - 0.005 || _b.max.x < C.rearWallX - 0.002; };
   app.root.traverse((o) => { if (!o.isMesh) return;
-    const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower/.test(p.name));      // louvred or open to view: always drawn
+    const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower|underStairs/.test(p.name));      // louvred or open to view: always drawn
     if (box) { if (!inBox.has(box)) { inBox.set(box, 8 + boxes.length); boxes.push(box); } o.userData.room = inBox.get(box); return; }
-    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? ROOM.engine : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? ROOM.truck : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
+    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? ROOM.truck : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
+  app.root.traverse((o) => { if (o._cull) note(o); });      // rooms are known now
   return boxes;
 }
 
@@ -44,14 +49,14 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
   r.render = function (scene, camera) { // three asks its own frustum about every object first; the shadow map asks another one later
     const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
-    const room = object.userData.room | 0, on = cull.on && !cull.exact && room !== cull.spare; if (cull.main) cull.fr ||= this; if (on && cull.hidden[room]) return false;
-    if (!orig.call(this, object)) return false;
-    if (!cull.on || object.isInstancedMesh || object.isSkinnedMesh || object.userData.noDetailCull) return true;
-    const g = object.geometry;
-    if (!g || !g.boundingSphere) return true;
-    _s.copy(g.boundingSphere).applyMatrix4(object.matrixWorld);
-    if (_s.radius * cull.k <= _s.center.distanceTo(cull.cam) * minPx) return false;                         // projected radius below the limit in pixels
-    return !(on && cull.main && this === cull.fr && cull.through[room] && !lined(_s));
+    const c = object._cull || note(object), room = c.room, on = cull.on && !cull.exact && room !== cull.spare; if (cull.main) cull.fr ||= this; if (on && cull.hidden[room]) return false;
+    if (c.own) return orig.call(this, object);
+    const g = object.geometry, l = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere), m = l.center, w = c.ball;
+    if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); }
+    if (!this.intersectsSphere(w)) return false;
+    if (!cull.on || c.keep) return true;
+    if (w.radius * cull.k <= w.center.distanceTo(cull.cam) * minPx) return false;                         // projected radius below the limit in pixels
+    return !(on && cull.main && this === cull.fr && cull.through[room] && !lined(w));
   };
   const p = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Vector3(), ajar = (a) => !!a && (a.raw > 0 || a.moving); let boxes = null, holes = null;
   const pool = Array.from({ length: 12 }, () => Array.from({ length: 4 }, () => new THREE.Vector3()));

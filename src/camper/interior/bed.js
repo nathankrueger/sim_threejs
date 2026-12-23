@@ -158,10 +158,10 @@ export function buildBed(ctx) {
         [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz0 + t / 2]], [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz1 - t / 2]],
       ]), wp); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
     }
-    lids.forEach(([x0, x1], i) => {
+    lids.forEach(([x0, x1], i) => { // the front one opens as far as the sloping felt wall at its front corner allows
       const w = x1 - x0;
       const a = x0 + 0.002, b = x1 - 0.002;
-      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(i ? 80 : 92), pull: { len: 0.128, fromBottom: 0.045 } });
+      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: i ? Math.asin(Math.min(0.98, (2.5 + (3.262 - (b + 0.012)) / 0.8435 - nsTop - 0.014) / lidDepth)) : THREE.MathUtils.degToRad(92), pull: { len: 0.128, fromBottom: 0.045 } });
       for (const hx of [0.16, w - 0.16]) lid.pivot.add(meshBox(0.034, 0.016, 0.006, mat('satinNickel'), [hx - w / 2, -0.012, -0.022], { cast: false }));   // hinge leaves under the lid (3083)
       const [sz0, sz1] = lo(zi, zwall);
       solid(app, [x0, P, sz0], [x1, nsTop, sz1], { enabled: () => lid.act.value < 0.05 });
