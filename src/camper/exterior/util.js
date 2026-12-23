@@ -53,7 +53,7 @@ function injectCuts(shader) {
   Object.assign(shader.uniforms, cutUniforms);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nuniform mat4 cutRigInv;\ncentroid varying vec3 vCutPos;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutPos = (cutRigInv * modelMatrix * vec4(transformed, 1.0)).xyz;');
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutPos = (cutRigInv * modelMatrix * vec4(transformed - exOff, 1.0)).xyz;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\nuniform vec4 cutA[${CUT_MAX}];\nuniform vec4 cutB[${CUT_MAX}];\nuniform int cutN;\ncentroid varying vec3 vCutPos;`)
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + CUT_GLSL);

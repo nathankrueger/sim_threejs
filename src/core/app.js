@@ -299,6 +299,7 @@ export class App {
       this.walk.vy = 0;
       if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; this.walk.crouch = false; }
     }
+    if (mode === 'orbit') this._homeDist = this.camera.position.distanceTo(this.orbit.target);      // what a click of the wheel goes back to
     if (mode === 'orbit') this.zoom = 1;   // orbit zooms by dollying; walk/seat zoom is the field of view
     if (this.zoom !== undefined) this._applyFov();
     this._onMode?.(mode);
@@ -529,7 +530,21 @@ export class App {
     let pinch = null, gestured = false;
     const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     // walk / seat: mouse wheel and two-finger pinch change the field of view (orbit keeps dolly zoom)
-    el.addEventListener('wheel', (e) => { if (this.mode === 'orbit') return; e.preventDefault(); this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+    el.addEventListener('wheel', (e) => { this._zoomBack = false; if (this.mode === 'orbit') { requestAnimationFrame(() => this._zoomed()); return; } e.preventDefault(); this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0012)); this._zoomed(); }, { passive: false });
+    // a click of the wheel (pressed and let go without dragging) puts the zoom back
+    let mid = null;
+    el.addEventListener('mousedown', (e) => { if (e.button !== 1) return; e.preventDefault(); mid = { t: performance.now(), d: 0 }; });
+    addEventListener('mousemove', (e) => { if (mid) mid.d += Math.abs(e.movementX) + Math.abs(e.movementY); });
+    addEventListener('mouseup', (e) => { if (e.button !== 1 || !mid) return; if (mid.d < 8 && performance.now() - mid.t < 500) { this._zoomBack = true; this._zoomed(); } mid = null; });
+    this.onUpdate((dt) => {
+      if (!this._zoomBack) return;
+      const k = 1 - Math.exp(-dt / 0.09);
+      if (this.mode === 'orbit') {
+        const o = this.orbit, v = this.camera.position.clone().sub(o.target), d = v.length(), h = this._homeDist || d, n = Math.abs(d / h - 1) < 0.004 ? h : d + (h - d) * k;
+        this.camera.position.copy(o.target).addScaledVector(v, n / d); if (n === h) this._zoomBack = false;
+      } else { const z = Math.abs(this.zoom - 1) < 0.004 ? 1 : this.zoom + (1 - this.zoom) * k; this.setZoom(z); if (z === 1) this._zoomBack = false; }
+      this._zoomed();
+    });
     const lift = (e) => {
       if (e.pointerType !== 'touch') return;
       touches.delete(e.pointerId);
@@ -644,6 +659,8 @@ export class App {
       const want = s > 0.001 && this.quality !== 'mobile' && !this.lite ? Math.max(1, Math.round(Math.min(mid, 1.8, room) * 5) / 5) : 1; clearTimeout(this._boostT);
       if (want !== (this._boost || 1)) this._boostT = setTimeout(() => { this._boost = want; this.composer.setPixelRatio(this._pr * want); }, 220); }
   }
+  /** tells the page how far in the picture is zoomed: 1 = as the view started */
+  _zoomed() { this.onZoom?.(this.mode === 'orbit' ? (this._homeDist || 1) / Math.max(0.01, this.camera.position.distanceTo(this.orbit.target)) : this.zoom); }
   setZoom(z) { this.zoom = THREE.MathUtils.clamp(z, 0.45, 3.5); this._applyFov(); }
   /** screen NDC -> the NDC the camera rendered there (undoes the fisheye for picking) */
   _unwarp(x, y) {

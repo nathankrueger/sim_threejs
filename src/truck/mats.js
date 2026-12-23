@@ -90,7 +90,7 @@ void main() {`); };   // see-through double-sided glass is drawn in two passes; 
 /** Same material, always lit as part of the cab: for the dash's far edge, which runs on under the windshield past the zone's box. */
 export function indoors(m) {
   const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
-  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define lzZoneW( w ) ( 2 )\nvoid main() {'); };
+  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define lzZoneW( w ) ( lzExplode > 0.5 ? 0 : 2 )\nvoid main() {'); };
   c.customProgramCacheKey = () => key.call(m) + '|indoors'; return c;
 }
 

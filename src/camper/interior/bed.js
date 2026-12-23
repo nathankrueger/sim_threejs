@@ -84,9 +84,11 @@ export function buildBed(ctx) {
   const sx = DINETTE.front.x0, sz = [K.dinetteAisleZ + 0.001, K.KF - 0.001];
   // seven rows of tiles ACROSS the camper, joints where 3105 has them (scripts/tex/gen.mjs plank)
   layTiles(slab(root, [sx - 0.012, K.W - 0.006, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.002 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';
-  slab(root, [sx + 0.022, K.F + 0.006, sz[0]], [sx + 0.034, K.W - 0.0065, sz[1]], lmat('blackMatte'), { cast: false });      // dark reveal behind the drawer front
-  // one wood drawer spans the whole front, 6 mm reveal all round, pull centred on it
-  drawer({ run: makeRun(root, '-x', sx), x0: sz[0] + 0.005, x1: sz[1] - 0.005, y0: K.F + 0.026, y1: K.W - 0.013, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: {} });
+  // the drawer front covers the middle 71% of the riser, with a strip of plain wood on either side (2796); it lies on that face, under the tiles' edge
+  const sw = sz[1] - sz[0], dm = sw * 0.145, d0 = sz[0] + dm, d1 = sz[1] - dm, dy0 = K.F + 0.034, dy1 = K.W - 0.016, fa = sx + 0.0200, fb = fa + 0.012;
+  slab(root, [fa, K.F + 0.001, sz[0]], [fb, K.W - 0.0065, d0 + 0.020], ply(), { grain: 'y', cast: false }).name = 'stepFace'; slab(root, [fa, K.F + 0.001, d1 - 0.020], [fb, K.W - 0.0065, sz[1]], ply(), { grain: 'y', cast: false }).name = 'stepFace';
+  slab(root, [fa, K.F + 0.001, d0 + 0.020], [fb, dy0 + 0.012, d1 - 0.020], ply(), { grain: 'z', cast: false }).name = 'stepFace'; slab(root, [fa, dy1 - 0.012, d0 + 0.020], [fb, K.W - 0.0065, d1 - 0.020], ply(), { grain: 'z', cast: false }).name = 'stepFace';
+  drawer({ run: makeRun(root, '-x', sx), x0: d0, x1: d1, y0: dy0, y1: dy1, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: {} });
   walkable(app, [sx, K.F, sz[0]], [WX + 0.03, stepTop, sz[1]]);
 
   // ================================================================== platform, mattress, duvet, pillows

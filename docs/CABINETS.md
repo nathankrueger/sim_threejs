@@ -37,7 +37,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 | 18 | Passenger-side ledge under the window | lift-up lids | 2 lids — **confirmed symmetric with the driver side** | 3089, 3088, 3080 |
 | 19 | Small cubby under the TV (passenger front) — **confirmed; no closet on this side** | drop-front door | 1 door | 3080, 3089 |
 | 20 | Closet beside the bed (driver side, inside the bed opening) | hinged door | 1 door | 3081, 3085 |
-| 21 | Bed step | drawer | 1 drawer | 2796 |
+| 21 | Bed step | drawer | 1 drawer, plain wood on both sides | 2796 |
 | — | Over the bed | nothing | 0 | 3085 |
 
 ## Totals

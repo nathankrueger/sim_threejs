@@ -7,6 +7,7 @@ import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
+import { installExplode } from './core/explode.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { loadSurfaces } from './core/textures.js';
@@ -40,6 +41,7 @@ try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
 if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
+try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
 
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; };
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);

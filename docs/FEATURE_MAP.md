@@ -171,3 +171,8 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 - Range hood: light painted underside, hexagon of slots, one long strip light behind the front lip, warm-white like a fluorescent tube (6178, 2338; user).
 - Fridge and freezer handles: small angular loops, 19 cm tall, close to the split between the doors (5576, 3076, 6518).
 - Keys: V only frees or takes the mouse; orbit is on its button (user).
+
+## Demo and view controls
+
+- **Explode** (top bar, `src/core/explode.js`): every separate shape of the rig drifts outward over 20 seconds; a slider holds it anywhere in between, the button puts it back together, and the panel counts the shapes and triangles. Walking off also puts it back together.
+- **Zoom:** the wheel zooms, a click of the wheel resets it, and the current zoom shows at the bottom right for a moment (`app._zoomed`).

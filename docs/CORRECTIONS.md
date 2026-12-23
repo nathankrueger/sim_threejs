@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 300** · screenshots sent: **173** · videos sent: **3** · as of message 408, 2026-12-23 12:56
+**Fixes suggested by human: 308** · screenshots sent: **178** · videos sent: **3** · as of message 418, 2026-12-23 13:15
 
-That is 300 corrections in 408 messages over 4 days (19, 20, 22 and 23 December 2026). 255 of the 408 messages, or 62%, contain at least one.
+That is 308 corrections in 418 messages over 4 days (19, 20, 22 and 23 December 2026). 262 of the 418 messages, or 63%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 254 |
-| fixed?: probably, but nothing on record proves it | 40 |
+| fixed: the code, the notes or a commit shows it | 261 |
+| fixed?: probably, but nothing on record proves it | 41 |
 | in progress: being worked on, or not yet committed | 5 |
 | open: not started | 1 |
-| **Total** | **300** |
+| **Total** | **308** |
 
 ## By day
 
@@ -27,33 +27,33 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 12:56) | 184 | 106 | 162 |
-| **Total** | **408** | **173** | **300** |
+| Wed 23 Dec (until 13:15) | 194 | 111 | 170 |
+| **Total** | **418** | **178** | **308** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 38 | – |
-| Truck body | 34 | – |
+| Cabinets and drawers | 40 | – |
+| Truck body | 36 | 2 |
 | Camper shell, roof and trim | 30 | – |
 | Lights and lighting | 27 | – |
 | Entry and screen door | 20 | – |
 | Camera, walking, performance | 18 | – |
-| Kitchen | 16 | – |
-| Windows and skylight | 16 | – |
+| Kitchen | 17 | – |
+| Windows and skylight | 17 | – |
 | Bath | 14 | – |
 | Bed and cabover | 12 | 1 |
+| Buttons and controls (UI) | 12 | – |
 | Dinette | 12 | 1 |
-| Buttons and controls (UI) | 11 | – |
-| Dots, dashes and shimmer | 11 | 2 |
-| Truck cab | 10 | 1 |
+| Dots, dashes and shimmer | 12 | 1 |
+| Truck cab | 10 | – |
 | Propane and outside hatches | 9 | 1 |
 | Build and hosting | 8 | – |
 | Engine and sound | 5 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **300** | **6** |
+| **Total** | **308** | **6** |
 
 ## Repeat offenders
 
@@ -61,7 +61,7 @@ Faults reported three times or more.
 
 | Fault | Times | Messages |
 |---|---:|---|
-| Dots, dashes and shimmer where nothing should be | 9 | 91, 102, 127, 147, 297, 312, 332, 338, 347 |
+| Dots, dashes and shimmer where nothing should be | 14 | 91, 102, 127, 147, 297, 312, 332, 338, 347, 384, 385, 391, 398, 413 |
 | The camper's outside seam running straight through the door, the hatches and the speaker | 6 | 94, 96, 111, 121, 131, 134 |
 | Truck side windows with a shape Ford never drew | 5 | 83, 118, 153, 237, 281 |
 | No engine start / no diesel sound / wrong diesel sound | 4 | 24, 50, 70, 74 |
@@ -78,13 +78,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-31 of the 300 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+31 of the 308 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 32 times, in 32 messages. 23 of those messages contain a correction.
+"lol" was used 33 times, in 33 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -385,10 +385,10 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 276 | 12-23 11:26 | 379 | dash crap | Truck cab | fixed |
 | 277 | 12-23 11:27 | 380 | fish eye is all blurry | Camera, walking, performance | fixed |
 | 278 | 12-23 11:27 | 381 | also weird open thing | Truck cab | fixed |
-| 279 | 12-23 11:28 | 382 | right now it looks like a 2023 image model's nightmare hallucinaation. | Truck cab | in progress |
+| 279 | 12-23 11:28 | 382 | right now it looks like a 2023 image model's nightmare hallucinaation. | Truck cab | fixed |
 | 280 | 12-23 11:29 | 383 | looks too basic, add all the missing detail | Camper shell, roof and trim | fixed |
 | 281 | 12-23 11:30 | 384 | revenge of the weird dots | Dots, dashes and shimmer | in progress |
-| 282 | 12-23 11:31 | 385 | dot soup | Dots, dashes and shimmer | in progress |
+| 282 | 12-23 11:31 | 385 | dot soup | Dots, dashes and shimmer | fixed |
 | 283 | 12-23 11:32 | 386 | black door outline looking a little FATTTTT | Entry and screen door | fixed |
 | 284 | 12-23 11:33 | 387 | invivslbe truck claoking device -- apparently it wasn't just the wheels lol | Scenery | fixed |
 | 285 | 12-23 11:34 | 388 | circled parts look weird, the usual | Truck cab | fixed |
@@ -407,9 +407,17 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 298 | 12-23 12:51 | 405 | mini sun on the oven door, crazy ones on the door of the fridge. | Lights and lighting | fixed |
 | 299 | 12-23 12:51 | 405 | needs black plastinc on the left | Entry and screen door | fixed |
 | 300 | 12-23 12:51 | 405 | the little raised line part looks goofy, and goes off the bottom | Entry and screen door | fixed |
+| 301 | 12-23 13:00 | 409 | not pleated, it should be flat canvas surface | Windows and skylight | fixed |
+| 302 | 12-23 13:07 | 412 | this is a little too wide. look at photos n correct it | Cabinets and drawers | fixed |
+| 303 | 12-23 13:09 | 413 | more evil dotted dashed lines | Dots, dashes and shimmer | fixed |
+| 304 | 12-23 13:10 | 414 | these don't quite go the whole width. | Cabinets and drawers | fixed |
+| 305 | 12-23 13:11 | 415 | tire to frame gap seems a little high (sits too high) | Truck body | in progress |
+| 306 | 12-23 13:11 | 415 | too much air between the left and right side lol. There's a truck under there! | Truck body | in progress |
+| 307 | 12-23 13:12 | 416 | a click of the mouse roller down should reset it. | Buttons and controls (UI) | fixed? |
+| 308 | 12-23 13:13 | 417 | one door being open on the fridge removes the reflection from the other. they are independent... | Kitchen | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=408` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=418` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **408** (2026-12-23 12:56).
+Last message covered: **418** (2026-12-23 13:15).

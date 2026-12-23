@@ -1,6 +1,6 @@
 // Dometic S4-style hinged windows (top-hung, push-out on friction stays) with
-// the integrated cassette: flyscreen pulls DOWN from the top rail, pleated
-// insulating shade pulls UP from the bottom rail; when they meet they clip
+// the integrated cassette: flyscreen pulls DOWN from the top rail, flat canvas
+// heat-shield shade pulls UP from the bottom rail; when they meet they clip
 // together (any split, e.g. half & half). Plus the cab-thru slider.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
@@ -23,44 +23,35 @@ function acrylicMat() {
   });
 }
 const meshMat = () => new THREE.MeshStandardMaterial({ color: 0xd9cfb6, roughness: 0.9, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-const pleatMat = () => new THREE.MeshStandardMaterial({ color: 0xebe6da, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
-
-/** Pleated blind geometry updated in place. */
-class Pleats {
-  constructor(width, maxH, n = 36, material) {
-    this.w = width; this.n = n; this.maxH = maxH;
-    this.foldW = (maxH / n) * 1.04; // paper length per fold
-    const cols = 2;
-    this.cols = cols;
-    const rows = 2 * n + 1;
-    this.geo = new THREE.BufferGeometry();
-    this.pos = new Float32Array(rows * cols * 3);
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    const idx = [];
-    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
-      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
-      idx.push(a, b, e, a, e, d);
-    }
-    this.geo.setIndex(idx);
-    this.mesh = new THREE.Mesh(this.geo, material);
-    this.mesh.castShadow = true;
+/** Roller shade (3082; user: flat canvas with a heat shield): plain woven cloth, pale toward the room, aluminium-coated toward the glass. It unrolls from the sill. */
+const TILE = 0.032;
+let weaveTex = null;
+function weave() {
+  if (weaveTex) return weaveTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { // 32 threads each way, over and under
+    const over = ((x >> 2) + (y >> 2)) & 1, t = over ? (y & 3) : (x & 3), v = 243 - (t === 0 || t === 3 ? 13 : 0) - over * 5, k = (y * 128 + x) * 4;
+    im.data[k] = v; im.data[k + 1] = v - 2; im.data[k + 2] = v - 6; im.data[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); weaveTex = new THREE.CanvasTexture(c); weaveTex.colorSpace = THREE.SRGBColorSpace; weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping; weaveTex.anisotropy = 8;
+  return weaveTex;
+}
+class RollerShade {
+  constructor(width, cabin) {
+    this.w = width; this.mesh = new THREE.Group(); this.mesh.name = 'rollerShade';
+    const cloth = cabin(new THREE.MeshStandardMaterial({ name: 'shadeCanvas', color: 0xded9cd, map: weave(), roughness: 0.94 }));
+    const shield = new THREE.MeshStandardMaterial({ name: 'shadeHeatShield', color: 0xb4b8bb, roughness: 0.42, metalness: 0.7 });
+    this.front = new THREE.Mesh(new THREE.PlaneGeometry(width, 1).rotateY(Math.PI), cloth); this.back = new THREE.Mesh(new THREE.PlaneGeometry(width, 1), shield);
+    this.front.position.z = -0.0004; this.back.position.z = 0.0004;
+    for (const m of [this.front, this.back]) { m.castShadow = m.receiveShadow = true; this.mesh.add(m); }
     this.set(0);
   }
-  /** h = current extended height (from bottom rail up), grows upward from y=0. */
+  /** h = how far it is pulled up; the weave travels with the rail */
   set(h) {
-    const n = this.n, rows = 2 * n + 1;
-    const span = Math.max(0.018, h) / (2 * n); // stowed stack ≈ 18 mm, hidden in the cassette
-    const amp = Math.sqrt(Math.max(0, (this.foldW / 2) ** 2 - span ** 2));
-    for (let r = 0; r < rows; r++) {
-      const y = r * span, z = (r % 2) * amp;
-      for (let c = 0; c < this.cols; c++) {
-        const i = (r * this.cols + c) * 3;
-        this.pos[i] = (c / (this.cols - 1) - 0.5) * this.w; this.pos[i + 1] = y; this.pos[i + 2] = z;
-      }
-    }
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.computeVertexNormals();
-    this.geo.computeBoundingSphere();
+    for (const m of [this.front, this.back]) { m.scale.y = Math.max(0.001, h); m.position.y = h / 2; }
+    const uv = this.front.geometry.attributes.uv, p = this.front.geometry.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / TILE, p.getY(i) > 0 ? 0 : -h / TILE);
+    uv.needsUpdate = true;
   }
 }
 
@@ -119,10 +110,10 @@ function buildS4(app, group, id, label, spec) {
   root.add(inner);
   // flat cream trim: ~65 mm wide, 10 mm proud, small chamfer, screw caps every ~150 mm
   // (photos 6178, 3110, 3112). The blind cassettes hide inside the wall depth.
-  // everything on the room side of the glass: plain off-white plastic rails and black stays as in 3077 and 3079 (bright metal here broke up into dots),
+  // everything on the room side of the glass: matte silver-grey rails (3113, 3112) and black stays, no bright metal (it broke up into dots),
   // and no direct sun on parts this thin (the shadow map is too coarse for them)
   const cabin = (m, o = {}) => { const c = m.clone(); Object.assign(c, o); c.userData = { ...m.userData, noSun: true, lzPatched: false }; return c; };
-  const trimMat = cabin(cream()), railMat = cabin(cream(), { name: 'blindRail', roughness: 0.62 }); railMat.color.multiplyScalar(0.90); const gripMat = cabin(railMat, { name: 'blindGrip' }); gripMat.color.multiplyScalar(0.86);
+  const trimMat = cabin(cream()), railMat = cabin(new THREE.MeshStandardMaterial({ color: 0x9da1a5, roughness: 0.60, metalness: 0.10 }), { name: 'blindRail' }), gripMat = cabin(new THREE.MeshStandardMaterial({ color: 0x8d9398, roughness: 0.62 }), { name: 'blindGrip' });
   const ow = w + 0.114, oh = h + 0.114, bv = 0.004;
   const fShape = roundedRectShape(ow - 2 * bv, oh - 2 * bv, 0.026);
   fShape.holes.push(roundedRectShape(w - 0.016 + 2 * bv, h - 0.016 + 2 * bv, 0.016, { path: true }));
@@ -150,20 +141,27 @@ function buildS4(app, group, id, label, spec) {
   scr.position.z = 0.014;
   scr.renderOrder = 3;
   inner.add(scr);
-  const scrRail = rbox(w - 0.018, 0.014, 0.01, railMat, { r: 0.003 });
+  // rails: a long extrusion with a raised rib along its middle, softened edges (3113)
+  const railG = (hh, d, rib) => { const s = new THREE.Shape([[0, -hh / 2], [d * 0.72, -hh / 2], [d, -hh / 2 + d * 0.22], [d, -rib], [d + 0.0016, -rib + 0.0012], [d + 0.0016, rib - 0.0012], [d, rib], [d, hh / 2 - d * 0.22], [d * 0.72, hh / 2], [0, hh / 2]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: w - 0.018, bevelEnabled: false }); g.translate(0, 0, -(w - 0.018) / 2); return g.rotateY(Math.PI / 2).translate(0, 0, d / 2); };
+  const railMesh = (g) => { const m = new THREE.Mesh(g, railMat); m.castShadow = m.receiveShadow = true; return m; };
+  const scrRail = railMesh(railG(0.0145, 0.010, 0.0028));
   scrRail.position.z = 0.0145;
   inner.add(scrRail);
-  { const clip = rbox(0.07, 0.012, 0.012, gripMat, { r: 0.003 }); clip.position.set(0, -0.002, -0.013); scrRail.add(clip); }
+  // the clip (3113, 3114): on the screen's rail a broad tongue that tips out over the seam, on the shade's rail a tray between two upright wings
+  const put = (g, to, x, y, z, rx = 0) => { g.position.set(x, y, z); g.rotation.x = rx; g.castShadow = true; to.add(g); return g; };
+  put(rbox(0.050, 0.0170, 0.0060, gripMat, { r: 0.0028 }), scrRail, 0, 0.0005, -0.0090, 0.42); put(rbox(0.053, 0.0050, 0.0075, gripMat, { r: 0.0022 }), scrRail, 0, -0.0068, -0.0130);
 
-  // pleated shade (pulls up)
-  const pleats = new Pleats(w - 0.012, openH, Math.round(openH / 0.017), pleatMat());
-  pleats.mesh.position.set(0, bottom, 0.002);
-  inner.add(pleats.mesh);
-  const shRail = rbox(w - 0.018, 0.014, 0.012, railMat, { r: 0.003 });
+  // shade (pulls up)
+  const shadeCloth = new RollerShade(w - 0.012, cabin);
+  shadeCloth.mesh.position.set(0, bottom, 0.0025);
+  inner.add(shadeCloth.mesh);
+  const shRail = railMesh(railG(0.0145, 0.012, 0.0036));
   shRail.position.z = 0.0025;
   inner.add(shRail);
-  const grip2 = rbox(0.085, 0.016, 0.009, gripMat, { r: 0.003 });
-  grip2.position.set(0, 0.001, -0.0095); shRail.add(grip2);
+  put(rbox(0.080, 0.0065, 0.0050, gripMat, { r: 0.0015 }), shRail, 0, 0.0005, -0.0085);
+  for (const x of [-0.0385, 0.0385]) put(rbox(0.0062, 0.0175, 0.0135, gripMat, { r: 0.0026 }), shRail, x, 0.0005, -0.0120);
+  put(rbox(0.044, 0.0110, 0.0050, gripMat, { r: 0.0020 }), shRail, 0, 0.0010, -0.0105); put(rbox(0.050, 0.0048, 0.0110, gripMat, { r: 0.0021 }), shRail, 0, -0.0072, -0.0125);
 
   // latches on the sash's bottom edge, inside (photos 3110–3112): EXIT = 3 red levers, else 2 black
   const latchMat = spec.exit ? new THREE.MeshStandardMaterial({ color: 0xb3241e, roughness: 0.45 }) : mat('plasticBlack');
@@ -232,7 +230,7 @@ function buildS4(app, group, id, label, spec) {
       strutBody.instanceMatrix.needsUpdate = strutRod.instanceMatrix.needsUpdate = true;
     },
   });
-  markDynamic(hinge, scr, scrRail, pleats.mesh, shRail, latches.map((L) => L.lever), strutBody, strutRod);
+  markDynamic(hinge, scr, scrRail, shadeCloth.mesh, shRail, latches.map((L) => L.lever), strutBody, strutRod);
   const applyBlinds = () => {
     const sb = top - state.screen * openH; // screen bottom edge
     scr.scale.y = Math.max(0.001, top - sb);
@@ -240,8 +238,8 @@ function buildS4(app, group, id, label, spec) {
     scr.visible = state.screen > 0.002;
     scrRail.position.y = sb - 0.0075;
     const ph = state.shade * openH;
-    pleats.set(ph);
-    pleats.mesh.visible = state.shade > 0.012;
+    shadeCloth.set(ph);
+    shadeCloth.mesh.visible = state.shade > 0.012;
     shRail.position.y = bottom + ph + 0.0075;
   };
   (app.daylight ||= {})['win.' + id] = () => (1 - 0.94 * state.shade) * (1 - 0.2 * state.screen);
@@ -285,8 +283,8 @@ function buildS4(app, group, id, label, spec) {
     verb: () => (screenAct.target > 0.5 ? 'Roll screen up' : 'Pull screen down'),
     extra: [{ label: 'Half', action: () => ctl.screen(0.5) }],
   });
-  registerInteractable([pleats.mesh, shRail], {
-    id: `window.${id}.shade`, label: `${label} pleated shade`, group: 'Windows',
+  registerInteractable([shadeCloth.front, shadeCloth.back, shRail, ...shRail.children], {
+    id: `window.${id}.shade`, label: `${label} heat-shield shade`, group: 'Windows',
     action: () => ctl.shade(shadeAct.target > 0.5 ? 0 : 1),
     state: () => `${Math.round(shadeAct.target * 100)}% up`,
     verb: () => (shadeAct.target > 0.5 ? 'Lower shade' : 'Raise shade'),

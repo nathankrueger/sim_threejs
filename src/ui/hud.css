@@ -119,3 +119,16 @@ body.is-touch #hud .helpbox .desk { display: none; }
 /* a newer build is on the server (new-build.js) */
 #hud .stamp .newbuild { pointer-events: auto; font: 600 11px/1.3 inherit; font-family: inherit; color: #06131d; background: #8fd0ff; border: 0; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
 #hud .stamp .newbuild:hover { background: #b9e2ff; }
+
+/* Explode demo: a small bar at the bottom while the rig is apart */
+#hud .panel.boom { left: 50%; right: auto; top: auto; bottom: 22px; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); padding: 10px 14px 12px; pointer-events: auto; box-sizing: border-box; }
+#hud .panel.boom.hidden { display: none; }
+#hud .panel.boom .btxt { font-size: 13px; text-align: center; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+#hud .panel.boom .brow { display: flex; gap: 12px; align-items: center; }
+#hud .panel.boom.busy .brow { display: none; }
+#hud .panel.boom input { flex: 1; min-width: 0; }
+#hud .panel.boom button { white-space: nowrap; }
+
+/* zoom readout: bottom right, only while zooming */
+#hud .zoomlbl { position: fixed; right: 20px; bottom: 18px; padding: 3px 9px; border-radius: 9px; background: rgba(12, 14, 17, 0.42); color: rgba(255, 255, 255, 0.82); font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.7s ease; pointer-events: none; z-index: 3; }
+#hud .zoomlbl.on { opacity: 1; transition-duration: 0.12s; }

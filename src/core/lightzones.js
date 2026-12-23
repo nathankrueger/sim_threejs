@@ -24,6 +24,7 @@ import { lampUniforms, LAMP_GLSL, LAMP_SLOTS, installLampShadows } from './lamps
 import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
+import { lzExplode } from './explode.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 import { lzOutGain, selfGain, signalGain } from './outgain.js';
 
@@ -53,6 +54,8 @@ const shared = {
   lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   lzSpotSize: { value: Array.from({ length: SPOT_SLOTS }, () => new THREE.Vector4()) },
   lzOutGain,
+  lzExplode,
+  lzReflCap: { value: 1e6 },
 };
 
 /** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
@@ -60,6 +63,8 @@ export const LOBE = { up: '0.035', down: '1.0', from: -0.08, to: 0.80, near: '0.
 
 const GLSL = /* glsl */`
 uniform mat4 lzWorldToRig;
+uniform float lzReflCap;                   // brightest thing a surface indoors can mirror
+uniform float lzExplode;                   // the rig is taken apart (explode.js): every part is outdoors
 uniform vec3 lzBoxMin[ 3 ];
 uniform vec3 lzBoxMax[ 3 ];
 uniform vec4 lzPlanes[ 3 ];
@@ -82,6 +87,7 @@ vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
 int lzZoneW( vec3 w ) {
+  if ( lzExplode > 0.5 ) return 0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
@@ -94,6 +100,7 @@ int lzZoneW( vec3 w ) {
 // Things let into the walls (entry door, its shades and screen, window frames, stays and latches) have a side toward the room, and that
 // side is lit by the room. Lit as outdoors, their edges showed as rows of glaring dashes.
 int lzInWall( vec3 w, vec3 n ) {
+  if ( lzExplode > 0.5 ) return 0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = mat3( lzWorldToRig ) * n;
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
@@ -236,6 +243,9 @@ function patchChunks(lampShadows) {
 					float lzc = lzr < 0.1 ? 0.62 : 0.14;                  // chrome (roughness under 0.1) keeps the light and dark of its surroundings
 					lzR = lzb ? lzG * ( 1.0 - lzc + lzc * clamp( dot( lzR, vec3( 0.333 ) ) / max( lzA, 1e-4 ), 0.0, 2.5 ) ) : mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 7.0, 16.0, lzQ ) );
 				}
+				// the window itself is held back like a phone's HDR (lzOutGain), but the probe saw it at full strength: a mirror image never outshines the thing itself.
+				// Seen edge-on even black plastic mirrors well, and thin rims by the windows broke up into white dashes
+				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
 				return lzR; }
 			float lzOcc = 1.0;
 			if ( giOn > 0.5 ) { // reflections: indoors without a probe use the baked light; outdoors fade where the rig blocks the sky
@@ -285,7 +295,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz25|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz27|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -419,7 +429,7 @@ function installProbes(app) {
   const step = (p) => {
     const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
     const ac = r.autoClear, sm = r.shadowMap.autoUpdate;
-    const og = lzOutGain.value; lzOutGain.value = 1;           // the room's own reflections and light level keep the true brightness of the windows
+    const og = lzOutGain.value; lzOutGain.value = 1; const rc = shared.lzReflCap.value; shared.lzReflCap.value = 1e6;           // the room's own reflections and light level keep the true brightness of the windows
     mirrorState.frozen = true;
     try {
       if (p.face < 6) {
@@ -440,7 +450,7 @@ function installProbes(app) {
       }
     } finally {
       r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm;
-      mirrorState.frozen = false; lzOutGain.value = og;
+      mirrorState.frozen = false; lzOutGain.value = og; shared.lzReflCap.value = rc;
     }
   };
 
@@ -496,7 +506,7 @@ function installProbes(app) {
       const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.20 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
-        const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(5));
+        const w = THREE.MathUtils.smoothstep(Math.log((app.photoEnv?.active === false ? 0.10 : 0.20) * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(5));
         // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
         const door = 1 - THREE.MathUtils.smoothstep(app.root.worldToLocal(bathP.copy(app.camera.position)).distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
         const shade = THREE.MathUtils.clamp(Math.sqrt(0.10 / Math.max(1e-4, seen * b0)), 1, 1.45);          // close to the camper's shady side the picture is lifted; ordinary outdoor views stay as they are (exposure test)
@@ -513,7 +523,7 @@ function installProbes(app) {
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
-    r.toneMappingExposure = written; signalGain.value = 1 / Math.max(0.05, written * lzOutGain.value); selfGain.value = (app.photoEnv?.active ? 0.30 : 1) / Math.max(0.05, written);
+    r.toneMappingExposure = written; signalGain.value = 1 / Math.max(0.05, written * lzOutGain.value); shared.lzReflCap.value = 1.4 / Math.max(0.05, written); selfGain.value = (app.photoEnv?.active ? 0.30 : 1) / Math.max(0.05, written);
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });

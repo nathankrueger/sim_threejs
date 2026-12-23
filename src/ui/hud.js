@@ -21,6 +21,7 @@ export function buildHUD(app) {
       <div class="tod"><label>☀︎ <input type="range" min="0" max="1" step="0.001" value="${app.timeOfDay}"></label><span class="todlbl"></span></div>
       <button class="sysbtn" title="Show or hide system stats" aria-label="System stats"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="1" y="8" width="3.4" height="6.5" rx="1"/><rect x="6.3" y="4.5" width="3.4" height="10" rx="1"/><rect x="11.6" y="1.5" width="3.4" height="13" rx="1"/></svg></button>
       <button class="walkbtn" title="Walk around (V)">🚶 Walk</button>
+      <button class="boombtn" title="Take the whole rig apart, slowly: every shape it is built from drifts outward"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="4" height="4" rx=".8"/><path d="M1 1h4.2L3.9 2.3l1.7 1.7-1.1 1.1-1.7-1.7L1.5 4.7zM15 1v4.2l-1.3-1.3L12 5.6l-1.1-1.1 1.7-1.7L11.3 1zM1 15v-4.200l1.300 1.300L4 10.400l1.100 1.100-1.700 1.700L4.700 15zM15 15h-4.200l1.300-1.300-1.700-1.700 1.100-1.100 1.700 1.700 1.300-1.300z"/></svg><span class="lbl"> Explode</span></button>
       <button class="snd" title="Sound">🔊</button>
       <button class="ctlbtn" title="All controls" aria-label="All controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.2 2h3.6l.55 2.75c.6.2 1.16.46 1.68.78l2.34-1.55 2.55 2.55-1.55 2.34c.32.52.58 1.08.78 1.68L22 10.2v3.6l-2.75.55c-.2.6-.46 1.16-.78 1.68l1.55 2.34-2.55 2.55-2.34-1.55c-.52.32-1.08.58-1.68.78L13.8 22h-3.6l-.55-2.75a7.6 7.6 0 0 1-1.68-.78l-2.34 1.55-2.55-2.55 1.55-2.34a7.6 7.6 0 0 1-.78-1.68L2 13.8v-3.6l2.75-.55c.2-.6.46-1.16.78-1.68L3.98 5.63l2.55-2.55 2.34 1.55c.52-.32 1.08-.58 1.68-.78zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/></svg></button>
       <button class="help" title="Help">?</button>
@@ -33,12 +34,17 @@ export function buildHUD(app) {
       <div class="phead"><b>Systems</b><button class="syshide" title="Hide (bring it back with the bars button up top)">–</button></div>
       <div class="sysgrid"></div>
     </div>
+    <div class="panel boom hidden">
+      <div class="btxt"></div>
+      <div class="brow"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="How far apart"><button class="bback"></button></div>
+    </div>
     <div class="tip hidden"></div>
+    <div class="zoomlbl" aria-hidden="true"></div>
     <div class="cross hidden">+</div>
     <div class="toasts"></div>
     <div class="helpbox hidden">
       <h3>How to use <span class="stamp2">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></h3>
-      <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom. Hover anything — outlined items are interactive — click to use.</p>
+      <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom, press the wheel to reset it. Hover anything — outlined items are interactive — click to use.</p>
       <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b>. <b>V</b> (or a click) captures the mouse for looking around, <b>V</b> or <b>Esc</b> lets it go again; you stay where you are. <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, <b>C</b> crouch (and stand up again), aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. The <b>Orbit</b> button goes back to the outside view.</p>
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
       <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> (or the gear) opens Controls, <b>▤</b> Systems.</p>
@@ -72,6 +78,21 @@ export function buildHUD(app) {
   root.addEventListener('change', (e) => { if (e.target.type === 'range') e.target.blur(); }); root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) b.blur(); });
   const syncWalk = () => { walkBtn.innerHTML = app.mode === 'walk' ? '🛰<span class="lbl"> Orbit</span>' : '🚶<span class="lbl"> Walk</span>'; };
   syncWalk();
+
+  // how far the picture is zoomed: shows while the wheel turns, then fades
+  { const z = root.querySelector('.zoomlbl'); let off = 0; app.onZoom = (k) => { z.textContent = `${k < 9.95 ? k.toFixed(1) : Math.round(k)}×`; z.classList.add('on'); clearTimeout(off); off = setTimeout(() => z.classList.remove('on'), 900); }; }
+
+  // Explode demo: the button opens and closes, the slider holds it anywhere in between
+  { const X = app.explode, btn = root.querySelector('.boombtn'), box = root.querySelector('.boom'), txt = box.querySelector('.btxt'), sl = box.querySelector('input'), back = box.querySelector('.bback'), n = (v) => v.toLocaleString('en-US');
+    if (!X) btn.remove(); else {
+      btn.onclick = back.onclick = () => { resumeAudio(); X.toggle(); };
+      sl.oninput = () => X.set(parseFloat(sl.value));
+      X.onChange = () => {
+        const on = X.busy || X.active; box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy);
+        txt.textContent = X.busy ? `Counting the shapes… ${Math.round((X.progress || 0) * 100)}%` : `${n(X.parts)} separate shapes, made of ${n(X.tris)} triangles`;
+        if (document.activeElement !== sl) sl.value = X.k; back.textContent = X.to > 0 ? 'Put it back together' : 'Take it apart';
+      };
+    } }
 
   // Sound
   const snd = root.querySelector('.snd');

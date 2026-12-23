@@ -110,15 +110,16 @@ export function buildFridge(ctx) {
       id, label, group: G, action: () => act.toggle(),
       state: () => (act.target > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open'),
     });
+    if (!app.lite) { act.glass = darkGlass(app, w - 0.012, dh - 0.012); act.glass.position.set(-w / 2, 0, 0.0406); act.glass.visible = false; pivot.add(act.glass); }     // the door's own reflection, wherever it swings
     return act;
   };
   const freezer = mkDoor(split + 0.003, yt - RIM.t - 0.002, 'kitchen.freezerDoor', 'Freezer door', false);
   const fridge = mkDoor(yb + RIM.b + 0.002, split - 0.003, 'kitchen.fridgeDoor', 'Fridge door', true);
 
-  // both doors share one plane while they are shut: one real reflection for the pair (off while either one is open)
+  // both shut, the doors lie in one plane and share one reflection; with either one open, each door mirrors for itself (user)
   if (!app.lite) {
     const ga = yb + RIM.b + 0.008, gz = yt - RIM.t - 0.008, glass = darkGlass(app, DW - 0.012, gz - ga); glass.position.set(HX - DW / 2, (ga + gz) / 2, 0.0446); run.add(glass);
-    app.onUpdate(() => { glass.visible = freezer.raw < 0.001 && fridge.raw < 0.001; });
+    app.onUpdate(() => { const pair = freezer.raw < 0.001 && fridge.raw < 0.001; glass.visible = pair; freezer.glass.visible = fridge.glass.visible = !pair; });
   }
 
   // ---- interior light (lens on the right inner wall, 6518)

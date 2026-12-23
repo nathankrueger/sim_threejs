@@ -76,10 +76,10 @@ export function buildControls(app, root, parts) {
     });
   }
 
-  // ---------------------------------------------------------- tow mirrors
+  // ---------------------------------------------------------- tow mirrors (extended from the start: user)
   for (const k of ['fl', 'fr']) {
     const m = cab.mirrors[k];
-    const tele = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { m.tele.position.z = t * TRAVEL; } });
+    const tele = new Actuator({ duration: 2.2, ease: ease.inOut, value: 1, apply: (t) => { m.tele.position.z = t * TRAVEL; } });
     const fold = new Actuator({ duration: 2.4, ease: ease.inOut, apply: (t) => { m.fold.rotation.y = -t * 1.25; } });
     act['mirror.tele.' + k] = tele; act['mirror.fold.' + k] = fold;
     registerInteractable(m.fold, {
