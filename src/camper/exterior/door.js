@@ -257,7 +257,7 @@ export function buildDoor(app, group) {
   });
   const leverAct = new Actuator({ duration: 0.2, ease: ease.inOut, apply: (t) => { sLatch.lever.rotation.z = -t * 0.45; }, onArrive: (v) => { if (v === 1) leverAct.close(); }
   });
-  const slideAct = new Actuator({ duration: 0.5, ease: ease.inOut, apply: (t) => { slide.position.x = slideClosedX + t * (sw / 2 - bar - 0.004); } });
+  const slideAct = new Actuator({ duration: 0.5, ease: ease.inOut, value: 1, apply: (t) => { slide.position.x = slideClosedX + t * (sw / 2 - bar - 0.004); } });
 
   markDynamic(doorPivot, screenPivot, latch.paddle, inLatch.paddle, inLatch.lock, sLatch.lever, ...latch.plugs, slide);
   const api = {
@@ -270,6 +270,8 @@ export function buildDoor(app, group) {
       }
       if (app.devices['rear.grabHandle']?.folded?.()) { flash('Fold the grab handle out first'); return; }
       if (locked) { flash('Door is locked — turn the key in the latch, or flip the red lever inside'); return; }
+      // from inside, the latch can only be reached with the black panel slid to the left (user); outside there is a handle of its own
+      if (app.zoneOf?.(app.camera.position) === 1 && slideAct.target < 0.5) { flash('Slide the black panel to the left first: the latch is behind it'); return; }
       playSfx('latch', root, { zone: 'any' }); pullAct.open(); doorAct.open();
     },
     toggleScreen() {

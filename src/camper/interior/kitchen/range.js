@@ -15,6 +15,7 @@ import { createLight, lampDaylight } from '../../../core/lights.js';
 import { selfGain } from '../../../core/outgain.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
+import { roundedRectShape } from '../../../core/geom.js';
 import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
 import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
@@ -200,9 +201,9 @@ export function buildRange(ctx) {
   const inside = ovenInside({ w: OVEN.w, h: OVEN.h, d: OVEN.d }); inside.position.set(0, OVEN.y, -0.021); g.add(inside); inside.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; });
   { // the row of round holes in the sill below the mouth (3101)
     const c = [], hole = new THREE.CircleGeometry(0.0085, 24); for (let i = 0; i < 10; i++) c.push([hole, [(i - 4.5) * 0.0425, OVEN.y - 0.022, -0.0194]]); const m = new THREE.Mesh(mergeAt(c), new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 1 })); m.name = 'ovenSillHoles'; m.userData.noPick = true; g.add(m); }
-  // a pepperoni pizza on the rack (user; 5576 shows one coming out of this oven). The rack slides half out as the door comes down, so you see it.
+  // a pepperoni pizza on the rack (user; 5576 shows one coming out of this oven). It stays in there, door open or shut (user): the lamp shows it through the window.
   const shelf = new THREE.Group(); shelf.name = 'ovenShelf'; shelf.userData.noMerge = true; inside.add(shelf); if (inside.userData.rack) shelf.add(inside.userData.rack);
-  { const pie = pizza({ r: 0.145 }); pie.position.set(0.004, inside.userData.rackY, -0.205); pie.rotation.y = 0.4; pie.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; }); shelf.add(pie); shelf.userData.pie = pie; }
+  { const pie = pizza({ r: 0.145 }); pie.position.set(0.004, inside.userData.rackY, -0.168); pie.rotation.y = 0.4; pie.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; }); shelf.add(pie); shelf.userData.pie = pie; }
   // oven burner flame strip (visible through the bottom slots when lit)
   const ovenFlame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.006, 0.02), new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   ovenFlame.position.set(0, OVEN.y - 0.006, -0.25); ovenFlame.userData.noPick = true; g.add(ovenFlame);
@@ -210,11 +211,14 @@ export function buildRange(ctx) {
   // drop-down door: black glass with window + stainless bar handle
   const doorPivot = new THREE.Group(); doorPivot.position.set(0, ovenBot, 0.0); g.add(doorPivot);
   const dh = ovenTop - ovenBot;
-  const doorBody = new THREE.Mesh(boxGeo(W - 0.006, dh, 0.03, { r: 0.004 }), mat('glassBlack'));
+  // a real window: the door is open there behind two tinted panes, so the lit oven shows and the dark one looks black
+  const WIN = { w: 0.350, h: 0.206, y: dh * 0.52 + 0.012 };
+  const bodyG = (() => { const e = 0.0025, s = roundedRectShape(W - 0.006, dh, 0.004); s.holes.push(roundedRectShape(WIN.w, WIN.h, 0.012, { path: true, cx: 0, cy: WIN.y - dh / 2 })); const q = new THREE.ExtrudeGeometry(s, { depth: 0.03 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 3, curveSegments: 8 }); q.translate(0, 0, -0.015 + e); return q; })();
+  const doorBody = new THREE.Mesh(bodyG, mat('glassBlack'));
   doorBody.position.set(0, dh / 2, 0.0); doorPivot.add(doorBody);
-  const winMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0a0a, roughness: 0.05, transparent: true, opacity: 0.5, clearcoat: 1, depthWrite: false });
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), winMat);
-  win.position.set(0, dh * 0.55, 0.0165); doorPivot.add(win);
+  const winMat = new THREE.MeshPhysicalMaterial({ name: 'ovenWindow', color: 0x040405, roughness: 0.05, transparent: true, opacity: 0.44, clearcoat: 1, depthWrite: false });
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(WIN.w + 0.012, WIN.h + 0.012), winMat);
+  win.position.set(0, WIN.y, 0.0146); doorPivot.add(win);
   const HY = dh - 0.034, HZ = 0.039;                       // bar: its middle 34 mm under the top of the door, its back 24 mm off the glass (6178)
   const handle = ovenHandle({ w: W - 0.030 }); handle.position.set(0, HY, HZ); doorPivot.add(handle);
   doorPivot.add(footStrip({ w: W - 0.008, z: 0.015 }), doorInside({ w: W - 0.008, h: dh, z: -0.015 }));
@@ -229,7 +233,7 @@ export function buildRange(ctx) {
   const setOvenLight = (on) => { ovenLight.set(on); ovenLightRef.on = on; ovenBulb.material.emissiveIntensity = on ? 1.5 : 0; };
   const ovenDoor = new Actuator({
     duration: 0.8, ease: ease.inOutCubic,
-    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; shelf.position.z = 0.150 * THREE.MathUtils.smoothstep(t, 0.55, 1); },      // towels keep hanging straight down (3101)
+    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; },      // towels keep hanging straight down (3101)
     onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); },
     onArrive: (tg) => { if (tg === 0) playSfx('thunk', g, { zone: 'camper' }); },
   });
@@ -346,7 +350,9 @@ export function buildRange(ctx) {
     const ovenBurning = oven.lit && oven.tempF < oven.setF + 5;          // thermostat cycling
     oven.tempF += ((ovenBurning ? 520 : 70) - oven.tempF) * dt * (ovenBurning ? 0.05 : 0.02);
     oven.glow.target = oven.lit ? Math.min(1, (oven.tempF - 70) / 300) : 0; oven.glow.tick(dt);
-    inside.userData.wall.emissiveIntensity = oven.glow.value * 0.020;
+    { // with its lamp on the whole oven is softly lit, brightest where the enamel is open to the lamp, and the picture looks the same by day and by night
+      const w = inside.userData.wall, k = Math.pow(2.2 / Math.max(0.5, app.renderer.toneMappingExposure), 0.55), hot = oven.glow.value * 0.020, lamp = ovenLightRef.on ? 0.040 * k : 0;
+      w.emissive.setHex(lamp > hot ? 0xffcf98 : 0xff5a10); w.emissiveIntensity = Math.max(hot, lamp); if (ovenLightRef.on) ovenLight.light.intensity = 0.024 * k; }
     ovenFlame.material.opacity = ovenBurning ? Math.min(1, (0.8 + Math.sin(t * 40) * 0.1) * selfGain.value) : 0;
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);

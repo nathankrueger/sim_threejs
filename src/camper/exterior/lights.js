@@ -37,7 +37,7 @@ const lampSpot = () => radial(128, 64, [[0, '#ffffff'], [0.30, '#f0e6dc'], [0.75
 /** Light spilling from a lit marker onto the white shell round it: a soft patch that adds to the picture. */
 function spill() {
   const m = new THREE.MeshBasicMaterial({ color: 0x000000, map: radial(128, 128, [[0, '#ffffff'], [0.22, '#b0b0b0'], [0.45, '#585858'], [0.7, '#202020'], [1, '#000000']]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  return { on: false, mat: m, at(g, w = 0.46, h = 0.30) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.z = 0.0015; q.name = 'markerSpill'; q.raycast = () => {}; q.castShadow = q.receiveShadow = false; g.add(q); } };
+  return { on: false, mat: m, at(g, w = 0.46, h = 0.30) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.z = 0.0015; q.name = 'markerSpill'; q.raycast = () => {}; q.userData.noPick = true; q.castShadow = q.receiveShadow = false; g.add(q); } };
 }
 
 export function buildLights(app, group) {

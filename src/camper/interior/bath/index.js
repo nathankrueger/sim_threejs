@@ -99,11 +99,7 @@ export function buildBath(ctx) {
   // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
   let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.08 - (pTop + po[2] - 0.018) / 2;
   const spDoor = hingedDoor({ run: pr, x0: po[0] - 0.013, x1: po[1] + 0.013, y0: po[2] - 0.018, y1: pTop, hinge: 'left', rail: 0.048, mid: pMid, maxAngle: THREE.MathUtils.degToRad(100), id: 'bath.spicePantry', label: 'Spice cabinet door (by the bath)', group: 'Kitchen', pull: { len: 0.128, vertical: true, x: pw - 0.024, y: pMid }, enabled: () => (rack && (rack.act.target > 0.5 || rack.act.value > 0.02) ? 'Push the spice rack back in first' : true) });
-  for (const hy of [ph / 2 - 0.11, pMid + 0.03, -ph / 2 + 0.11]) {                    // chrome cup hinges on the back of the door
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.003, 24), mat('chrome')); cup.rotation.x = Math.PI / 2; cup.position.set(0.036, hy, -0.0016); spDoor.pivot.add(cup);
-    spDoor.pivot.add(meshBox(0.026, 0.013, 0.009, mat('chrome'), [0.029, hy, -0.0076]));
-  }
-  rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [po[2] + 0.055, po[2] + 0.29, po[2] + 0.73], yFloor: po[2] + 0.0003, yTop: po[3] - 0.03, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
+  rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [0, 0.5, 1].map((k) => po[2] + 0.055 + k * (po[3] - po[2] - 0.055 - 0.32)), yFloor: po[2] + 0.0003, yTop: po[3] - 0.03, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
 
   // ---------------------------------------------------------------- toilet on the platform's rear leg, facing forward (3073, 3074)
   buildToilet(ctx, { x: -1.640, z: -0.525, floorY: M.ledge });

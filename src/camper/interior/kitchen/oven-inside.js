@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { fbm, heightToNormal, makeNoise, rng } from '../../../core/noise.js';
 import { outline, rect, rolled, Solid } from './outline.js';
 
-const LEDGES = [75, 127, 180], ON = 1, BEAD = { r: 9.5, out: 8, z0: -26, back: 40 };   // ledge heights; the rack lies on the middle one
+const LEDGES = [75, 127, 180], ON = 0, BEAD = { r: 9.5, out: 8, z0: -26, back: 40 };   // ledge heights; the rack lies on the lowest one, where the window shows the pizza from above
 const RAIL = 2.2, WIRE = 1.6, FRONT = -36;                                             // radii of the frame and the rods; front rail behind the opening
 const RODS = [18.75, 56.25, 93.75, 131.25, 168.75, 198];                               // ± from the middle: twelve rods, the outer gaps smaller
 const TILE = 0.24, PIT = -14;                                                          // the floor drops 14 mm behind a flat border
@@ -38,7 +38,8 @@ function enamel() {
   for (let i = 0; i < 900; i++) { const x = R() * n, y = R() * n, s = 0.4 + R() * R() * 1.0; g.fillStyle = `rgba(150,142,130,${0.08 + 0.22 * R() * R()})`; g.beginPath(); g.ellipse(x, y, s, s * (0.5 + R() * 0.5), R() * 3, 0, 7); g.fill(); }
   const e = document.createElement('canvas'); e.width = e.height = n; e.getContext('2d').putImageData(new ImageData(heightToNormal(H, n, n, 0.05), n, n), 0, 0);
   const T = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  return new THREE.MeshStandardMaterial({ name: 'ovenEnamel', map: T(c, true), roughnessMap: T(q), normalMap: T(e), roughness: 1, metalness: 0, aoMap: shade(), emissive: 0xff5a10, emissiveIntensity: 0 });
+  const ao = shade();
+  return new THREE.MeshStandardMaterial({ name: 'ovenEnamel', map: T(c, true), roughnessMap: T(q), normalMap: T(e), roughness: 1, metalness: 0, aoMap: ao, emissiveMap: ao, emissive: 0xff5a10, emissiveIntensity: 0 });
 }
 
 /** Side walls, roof and back in one skin, the ledges pressed out of it. */

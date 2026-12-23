@@ -53,7 +53,7 @@ function drape({ x, w, front, back, R, pinch, room, th, seed, folds, amp, tile }
 export function ovenTowels({ R = 0.0150, room = 0.012 } = {}) {
   const g = new THREE.Group(); g.name = 'ovenTowels'; const W = waffle(), Y = terry();
   const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; o.userData.noPick = o.userData.noMerge = true; g.add(o); };      // the cursor goes through them to the oven door
-  add(drape({ x: -0.112, w: 0.215, front: 0.300, back: 0.235, R, pinch: 0.10, room, th: 0.0046, seed: 1.7, folds: 2.1, amp: 0.0085, tile: W.tile }), W.m);
-  add(drape({ x: 0.088, w: 0.200, front: 0.205, back: 0.165, R: R + 0.0004, pinch: 0.36, room, th: 0.0030, seed: 4.2, folds: 2.7, amp: 0.0120, tile: Y.tile }), Y.m);
+  add(drape({ x: -0.166, w: 0.128, front: 0.300, back: 0.235, R, pinch: 0.10, room, th: 0.0046, seed: 1.7, folds: 2.1, amp: 0.0085, tile: W.tile }), W.m);
+  add(drape({ x: 0.166, w: 0.118, front: 0.205, back: 0.165, R: R + 0.0004, pinch: 0.36, room, th: 0.0030, seed: 4.2, folds: 2.7, amp: 0.0120, tile: Y.tile }), Y.m);
   return g;
 }

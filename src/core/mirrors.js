@@ -15,19 +15,24 @@ export const mirrorState = { frozen: false, depth: 0, list: [] };
  * so its texture has to match the screen's resolution, whatever the mirror's own size. Only the part of
  * the screen the mirror covers is actually drawn (scissor), which keeps small mirrors cheap.
  */
-export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 3.5, shader = undefined } = {}) {
+export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = m.getRenderTarget(), wp = new THREE.Vector3(), c = new THREE.Vector3();
   let lastFrame = -1;
+  // A mirror that is not drawn for this view must not show the picture of an earlier one (the fridge kept showing the forest after the shades were
+  // closed: user). Seen in another mirror or in a light probe, or from too far away, it is a plain dark surface.
+  const plain = new THREE.DataTexture(new Uint8Array(shader ? [0, 0, 0, 255] : [5, 5, 5, 255]), 1, 1), pic = m.material.uniforms.tDiffuse; plain.needsUpdate = true;
   m.onBeforeRender = function (renderer, scene, camera) {
     // once per frame (outline passes render the scene again), never recursively, never while the probes
     // capture, and only when close enough to matter
-    if (mirrorState.frozen || mirrorState.depth > 0) return;
+    if (mirrorState.frozen || mirrorState.depth > 0) { pic.value = plain; return; }
     const f = app._frames || 0;
-    if (f === lastFrame) return;
+    if (f === lastFrame) { pic.value = rt.texture; return; }
     this.getWorldPosition(wp);
-    if (wp.distanceTo(camera.position) > maxDist) return;
+    const far = wp.distanceTo(camera.position); if (shader) m.material.uniforms.color.value.setScalar(1 - THREE.MathUtils.smoothstep(far, maxDist - 0.8, maxDist));
+    if (far > maxDist) { pic.value = plain; return; }
+    pic.value = rt.texture;
     if (occluded(app, camera.position, wp)) return;   // e.g. medicine cabinet behind the closed bath door
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
@@ -64,7 +69,7 @@ const GLASS = 8;   // layer: what black glass shows. Cabin only, a fraction of t
  * Black glass (fridge doors, 3108 and 6518): a faint but sharp reflection, stronger at a glancing angle.
  * It renders the cabin alone: interior parts, its walls and ceiling, the photo outside and the lamps.
  */
-export function darkGlass(app, w, h, { strength = 0.085, maxDist = 2.6 } = {}) {
+export function darkGlass(app, w, h, { strength = 0.085, maxDist = 6 } = {}) {
   const S = Reflector.ReflectorShader, shader = { name: 'DarkGlass', uniforms: THREE.UniformsUtils.clone(S.uniforms),
     vertexShader: S.vertexShader.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vEye;\nvarying vec3 vN;').replace('vUv = textureMatrix', 'vEye = - ( modelViewMatrix * vec4( position, 1.0 ) ).xyz; vN = normalMatrix * vec3( 0.0, 0.0, 1.0 );\n\t\t\tvUv = textureMatrix'),
     fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; varying vec4 vUv; varying vec3 vEye; varying vec3 vN;
@@ -72,7 +77,7 @@ export function darkGlass(app, w, h, { strength = 0.085, maxDist = 2.6 } = {}) {
       void main() {
         #include <logdepthbuf_fragment>
         float c = clamp( dot( normalize( vEye ), normalize( vN ) ), 0.0, 1.0 ), f = ${strength.toFixed(3)} + ${(1 - strength).toFixed(3)} * pow( 1.0 - c, 5.0 );
-        gl_FragColor = vec4( texture2DProj( tDiffuse, vUv ).rgb * f + color * 0.0, 1.0 );
+        gl_FragColor = vec4( texture2DProj( tDiffuse, vUv ).rgb * f * color, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` };
@@ -83,7 +88,11 @@ export function darkGlass(app, w, h, { strength = 0.085, maxDist = 2.6 } = {}) {
 function markGlass(app) {
   const inside = app.root.getObjectByName('camperInterior');
   inside?.traverse((o) => { if (o.isMesh && o.name !== 'darkGlass') o.layers.enable(GLASS); });
-  app.scene.traverse((o) => { if (o.isLight || /^(innerWall|ceiling|nose(Upper|Lower)|photoSky|entryDoor)/.test(o.name)) o.layers.enable(GLASS); });   // every light: a different light count would recompile the shaders
+  // The entry door, the screens and the windows with their shades belong to the outside parts but close the room off: without them the glass showed the
+  // forest behind them (user). Everything of the shell that reaches into the living space counts; merged parts have no names to go by.
+  const room = new THREE.Box3(new THREE.Vector3(-2.24, 1.32, -1.24), new THREE.Vector3(3.30, 3.42, 1.24)), b = new THREE.Box3(), inv = app.root.matrixWorld.clone().invert(), m4 = new THREE.Matrix4();
+  app.root.getObjectByName('camperExterior')?.traverse((o) => { if (!o.isMesh || o.userData.glassSeen || !o.geometry?.attributes?.position) return; o.userData.glassSeen = true; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (b.copy(o.geometry.boundingBox).applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)).intersectsBox(room)) o.layers.enable(GLASS); });
+  app.scene.traverse((o) => { if (o.isLight || /^(innerWall|ceiling|nose(Upper|Lower)|photoSky|photoGround|entryDoor)/.test(o.name)) o.layers.enable(GLASS); });   // every light: a different light count would recompile the shaders
 }
 
 /** Replace every mat('mirror') surface under root with a real mirror. */

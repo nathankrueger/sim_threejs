@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 309** · screenshots sent: **178** · videos sent: **3** · as of message 419, 2026-12-23 13:18
+**Fixes suggested by human: 317** · screenshots sent: **183** · videos sent: **3** · as of message 432, 2026-12-23 13:32
 
-That is 309 corrections in 419 messages over 4 days (19, 20, 22 and 23 December 2026). 263 of the 419 messages, or 63%, contain at least one.
+That is 317 corrections in 432 messages over 4 days (19, 20, 22 and 23 December 2026). 271 of the 432 messages, or 63%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 263 |
+| fixed: the code, the notes or a commit shows it | 270 |
 | fixed?: probably, but nothing on record proves it | 40 |
-| in progress: being worked on, or not yet committed | 5 |
+| in progress: being worked on, or not yet committed | 6 |
 | open: not started | 1 |
-| **Total** | **309** |
+| **Total** | **317** |
 
 ## By day
 
@@ -27,33 +27,33 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 13:18) | 195 | 111 | 171 |
-| **Total** | **419** | **178** | **309** |
+| Wed 23 Dec (until 13:32) | 208 | 116 | 179 |
+| **Total** | **432** | **183** | **317** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 40 | – |
+| Cabinets and drawers | 42 | – |
 | Truck body | 36 | 2 |
 | Camper shell, roof and trim | 30 | – |
-| Lights and lighting | 28 | – |
-| Entry and screen door | 20 | – |
-| Camera, walking, performance | 18 | – |
-| Kitchen | 17 | – |
+| Lights and lighting | 30 | – |
+| Entry and screen door | 21 | – |
+| Camera, walking, performance | 19 | 1 |
+| Kitchen | 18 | – |
 | Windows and skylight | 17 | – |
 | Bath | 14 | – |
-| Bed and cabover | 12 | 1 |
+| Bed and cabover | 12 | – |
 | Buttons and controls (UI) | 12 | – |
 | Dinette | 12 | 1 |
 | Dots, dashes and shimmer | 12 | 1 |
+| Propane and outside hatches | 10 | 2 |
 | Truck cab | 10 | – |
-| Propane and outside hatches | 9 | 1 |
 | Build and hosting | 8 | – |
 | Engine and sound | 5 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **309** | **6** |
+| **Total** | **317** | **7** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-31 of the 309 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+31 of the 317 corrections (10%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -100,6 +100,8 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "pillows look like raviloi lol, they have body." (23 December, message 308)
 - "grating looks a little fuckity" (23 December, message 319)
 - "looks horrible, you made it worse lol." (23 December, message 332)
+- "There's a truck under there!" (23 December, message 415)
+- "OK this is pretty goddamn impressive Claude" (23 December, message 428: not a correction, kept for morale)
 
 ## The log
 
@@ -400,7 +402,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 291 | 12-23 11:50 | 400 | d'oh, new bug | Camper shell, roof and trim | fixed |
 | 292 | 12-23 11:50 | 401 | looks a little off | Truck body | fixed |
 | 293 | 12-23 11:52 | 402 | screw heads are too pronoinced, and the vertical piece is too wide | Bed and cabover | fixed |
-| 294 | 12-23 11:53 | 403 | d'oh | Bed and cabover | in progress |
+| 294 | 12-23 11:53 | 403 | d'oh | Bed and cabover | fixed |
 | 295 | 12-23 11:59 | 404 | size of the trim above the dinette window looks too big | Dinette | fixed |
 | 296 | 12-23 11:59 | 404 | i feel like the window still needs to move towards the front of the cab | Dinette | fixed |
 | 297 | 12-23 11:59 | 404 | the small light towards the rear looks placed funnily | Lights and lighting | fixed |
@@ -416,9 +418,17 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 307 | 12-23 13:12 | 416 | a click of the mouse roller down should reset it. | Buttons and controls (UI) | fixed |
 | 308 | 12-23 13:13 | 417 | one door being open on the fridge removes the reflection from the other. they are independent... | Kitchen | fixed |
 | 309 | 12-23 13:18 | 419 | these lights are all silver, there's no black on them... | Lights and lighting | fixed |
+| 310 | 12-23 13:24 | 420 | please don't have the pizza slide out when the oven opens. | Kitchen | fixed |
+| 311 | 12-23 13:25 | 422 | with all shades (heat shield) covering windows this reflection would not happen... | Lights and lighting | fixed |
+| 312 | 12-23 13:26 | 423 | (picture only: the hinge of the spice cabinet in pieces) | Cabinets and drawers | fixed |
+| 313 | 12-23 13:27 | 424 | spread the 3 rows out better | Cabinets and drawers | fixed |
+| 314 | 12-23 13:28 | 425 | light comin in from edges of heatsheild when covering windows which is realistic and good, make it slightly less light | Lights and lighting | fixed |
+| 315 | 12-23 13:29 | 426 | door can only be opened with black slider to the left (such that latch is exposed for your hand). | Entry and screen door | fixed |
+| 316 | 12-23 13:31 | 427 | do better | Propane and outside hatches | in progress |
+| 317 | 12-23 13:32 | 432 | sometimes it gets very slow | Camera, walking, performance | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=419` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=432` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **419** (2026-12-23 13:18).
+Last message covered: **432** (2026-12-23 13:32).

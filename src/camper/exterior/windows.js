@@ -153,7 +153,7 @@ function buildS4(app, group, id, label, spec) {
   put(rbox(0.050, 0.0170, 0.0060, gripMat, { r: 0.0028 }), scrRail, 0, 0.0005, -0.0090, 0.42); put(rbox(0.053, 0.0050, 0.0075, gripMat, { r: 0.0022 }), scrRail, 0, -0.0068, -0.0130);
 
   // shade (pulls up)
-  const shadeCloth = new RollerShade(w - 0.012, cabin);
+  const shadeCloth = new RollerShade(w - 0.0075, cabin);
   shadeCloth.mesh.position.set(0, bottom, 0.0025);
   inner.add(shadeCloth.mesh);
   const shRail = railMesh(railG(0.0145, 0.012, 0.0036));

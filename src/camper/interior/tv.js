@@ -1,7 +1,7 @@
-// ~24" Jensen LED TV on a double-jointed articulating arm mounted on the
-// forward face of the kitchen bulkhead (photos 2796, 2802, 6178): stowed flat
-// facing the bed, pulled out & angled at the bed, or swung around into the
-// aisle facing the dinette. Wall plate → arm 1 → elbow → arm 2 → swivel/tilt head.
+// ~24" Jensen LED TV on a double-jointed arm, bolted to the wood box beside the bed opening (3086, 3087, 3089, 3090): a black steel plate with
+// six pan-head screws and a pull rod, two square tubes stacked one over the other, a bracket plate on the back of the TV, and a webbing strap at
+// the elbow. Stowed (3090) both tubes lie flat along the box, elbow toward the opening, screen toward the bed. The box stands proud of the wall,
+// so in every pose the arm and the TV stay in front of the drape. Left out: the owner's cables and streaming stick.
 import * as THREE from 'three';
 import { mat } from '../../core/materials.js';
 import { Actuator, ease, lerp } from '../../core/anim.js';
@@ -10,55 +10,75 @@ import { playSfx, noiseLoop, toneLoop } from '../../core/audio.js';
 import { has12V, setLoad } from '../../core/systems.js';
 import { K, lmat, meshBox, boxGeo, lcd } from './kit.js';
 import { ZONES } from '../../layout.js';
+import { roundedRectShape } from '../../core/geom.js';
 
 const D2R = Math.PI / 180;
+// a0, a1: directions of the two tubes, psi: where the screen faces (0 = the nose, 90° = the driver's side). Worked out so that nothing comes closer
+// than 12 mm to the box, the wall or the drape, on the way either
 const POSES = {
-  opening: { a0: 70 * D2R, a1: 78 * D2R, psi: 180 * D2R, tilt: 0, label: 'In the bed opening (facing the aisle)' },   // 3085, 2796, 3086
-  stowed:  { a0: 90 * D2R, a1: -90 * D2R, psi: 0, tilt: 0, label: 'Stowed flat against the wall' },
-  bed:     { a0: 20 * D2R, a1: 70 * D2R, psi: 45 * D2R, tilt: -0.08, label: 'Out — angled at bed' },
-  dinette: { a0: 70 * D2R, a1: 128 * D2R, psi: 145 * D2R, tilt: -0.05, label: 'Swung out — facing dinette' },
+  stowed:  { a0: 90 * D2R, a1: -90 * D2R, psi: 0, tilt: 0, label: 'Stowed flat against the box' },
+  opening: { a0: 51.7 * D2R, a1: 84.7 * D2R, psi: 143 * D2R, tilt: 0, label: 'In the bed opening (facing the aisle)' },   // 3085, 3086
+  bed:     { a0: -6.7 * D2R, a1: 88.6 * D2R, psi: 35 * D2R, tilt: -0.06, label: 'Out, angled at the bed' },               // 3087, 3089
 };
 
 export function buildTV(ctx) {
   const { app, root } = ctx;
   const G = 'Media';
-  const L1 = 0.24, L2 = 0.18;
-  const J0 = new THREE.Vector3(K.bedEdgeX + 0.018, K.PLAT + 0.64, 0.80);  // plate on the cabover side of the radio bulkhead next to the opening (3086), TV clears the cubby below (3089)
-  const black = lmat('black'), dark = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.45, metalness: 0.3 });
+  const L1 = 0.275, L2 = 0.210, B = ctx.tvBox, TU = 0.032;
+  const J0 = new THREE.Vector3(B.x + 0.030, K.PLAT + 0.64, 0.955);
+  const black = lmat('black'), dark = new THREE.MeshStandardMaterial({ name: 'tvSteel', color: 0x17181a, roughness: 0.46, metalness: 0.35 }), zinc = new THREE.MeshStandardMaterial({ name: 'tvBolt', color: 0x9a9c9e, roughness: 0.42, metalness: 0.7 });
+  const cyl = (r, h, m, n = 20) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, n), m), put = (to, o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+  /** bolt standing upright through a joint: hex head on top, nut and thread end below */
+  const bolt = (to, x, z, yt, yb) => { put(to, cyl(0.0078, 0.0055, zinc, 6), x, yt + 0.0027, z); put(to, cyl(0.0105, 0.0014, zinc, 24), x, yt - 0.0002, z); put(to, cyl(0.0078, 0.0075, zinc, 6), x, yb - 0.0040, z); put(to, cyl(0.0040, 0.0070, zinc, 12), x, yb - 0.0105, z); };
 
-  // wall plate
-  const plate = meshBox(0.012, 0.2, 0.09, dark, [J0.x - 0.006, J0.y, J0.z]);
-  root.add(plate);
+  // plate on the box: 18 × 11.7 cm, softened corners, lower edge bent outward, six screws, a pull rod with a ball on its far side
   const base = new THREE.Group(); base.position.copy(J0); root.add(base);
-  const knuckle = (r = 0.018, h = 0.05) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), dark);
-  base.add(knuckle(0.02, 0.07));
-  // arm 1
-  const arm1 = new THREE.Group(); base.add(arm1);
-  arm1.add(meshBox(L1, 0.032, 0.028, dark, [L1 / 2, 0.018, 0], { r: 0.008 }));
+  const px = B.x - J0.x, pw = 0.180, ph = 0.117;
+  const pg = new THREE.ExtrudeGeometry(roundedRectShape(pw, ph, 0.010), { depth: 0.0026, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelSegments: 2, curveSegments: 6 }).rotateY(Math.PI / 2);
+  const plate = put(root, new THREE.Mesh(pg, dark), B.x + 0.0006, J0.y - 0.010, J0.z + 0.003); plate.name = 'tvPlate';
+  put(root, new THREE.Mesh(boxGeo(0.010, 0.0024, pw - 0.02, { r: 0.0011 }), dark), B.x + 0.0060, J0.y - 0.010 - ph / 2 + 0.0010, J0.z + 0.003);
+  for (const y of [0.040, -0.034]) for (const z of [-0.068, 0.010, 0.066]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 18, 10).scale(0.5, 1, 1), zinc); put(root, s, B.x + 0.0036, J0.y - 0.010 + y, J0.z + 0.003 + z); }
+  { const y = J0.y - 0.008, z0 = J0.z + 0.003 + 0.084; put(root, cyl(0.0052, 0.006, zinc, 6), B.x + 0.0075, y, z0).rotation.z = Math.PI / 2; const rod = put(root, cyl(0.0024, 0.040, zinc, 12), B.x + 0.0245, y + 0.006, z0 + 0.012); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.80, 0.22, 0.45).normalize()); put(root, new THREE.Mesh(new THREE.SphereGeometry(0.0072, 18, 12), black), B.x + 0.0415, y + 0.0105, z0 + 0.0215); }
+  // hinge block: two lugs welded to the plate round the first pivot
+  put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -0.0215, 0); put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -0.0640, 0); put(base, cyl(0.0125, 0.040, dark, 28), 0, -0.0430, 0); bolt(base, 0, 0, 0.0165, -0.0670);
+  // square tubes: hollow, seen into at their free ends (3090)
+  const tube = (to, len, y, open) => { const x0 = -0.018, x1 = len + 0.018, g = new THREE.Mesh(boxGeo(x1 - x0, TU, TU, { r: 0.0022 }), dark); put(to, g, (x0 + x1) / 2, y, 0); const e = new THREE.Mesh(new THREE.PlaneGeometry(TU - 0.006, TU - 0.006).rotateY(open * Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020202 })); put(to, e, open > 0 ? x1 + 0.0003 : x0 - 0.0003, y, 0); return g; };
+  const arm1 = new THREE.Group(); base.add(arm1); const t1 = tube(arm1, L1, 0, 1);
   const elbow = new THREE.Group(); elbow.position.set(L1, 0, 0); arm1.add(elbow);
-  elbow.add(knuckle(0.019, 0.075));
-  // arm 2 (stacked lower)
-  const arm2 = new THREE.Group(); elbow.add(arm2);
-  arm2.add(meshBox(L2, 0.03, 0.026, dark, [L2 / 2, -0.018, 0], { r: 0.008 }));
-  const head = new THREE.Group(); head.position.set(L2, 0, 0); arm2.add(head);
-  head.add(knuckle(0.017, 0.06));
-  const tilt = new THREE.Group(); head.add(tilt);
-  tilt.add(meshBox(0.03, 0.1, 0.1, dark, [0.02, 0, 0]));
-  // TV
-  const tv = new THREE.Group(); tv.position.set(0.06, 0.0, 0); tilt.add(tv);
+  const arm2 = new THREE.Group(); elbow.add(arm2); const t2 = tube(arm2, L2, TU + 0.002, -1); bolt(elbow, 0, 0, TU * 1.5 + 0.0025, -TU / 2 - 0.0005); put(elbow, cyl(0.0135, 0.002, zinc, 24), 0, TU / 2 + 0.001, 0);
+  // webbing strap with a brass eyelet, hanging from the elbow's bolt
+  { const st = new THREE.PlaneGeometry(0.024, 0.165, 1, 14), q = st.attributes.position; for (let i = 0; i < q.count; i++) { const v = (0.0825 - q.getY(i)) / 0.165; q.setZ(i, 0.006 * Math.sin(v * 3.4)); q.setX(i, q.getX(i) * (v < 0.12 ? 0.55 + v * 3.75 : 1)); } st.computeVertexNormals();
+    const strap = new THREE.Mesh(st, new THREE.MeshStandardMaterial({ name: 'tvStrap', color: 0x141416, roughness: 0.95, side: THREE.DoubleSide })); put(elbow, strap, 0.012, -0.122, 0.004); put(elbow, new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0019, 10, 24), mat('brass')), 0.012, -0.0500, 0.0055); put(elbow, new THREE.Mesh(new THREE.TorusGeometry(0.0080, 0.0008, 8, 24).rotateY(1.2), zinc), 0.008, -0.0400, 0.003); }
+  // TV end: pivot under the upper tube, tilt block, slotted bracket plate on four screws
+  const head = new THREE.Group(); head.position.set(L2, TU + 0.002, 0); arm2.add(head);
+  put(head, cyl(0.0125, 0.050, dark, 28), 0, -0.0430, 0); bolt(head, 0, 0, TU / 2 + 0.0005, -0.0690);
+  const tilt = new THREE.Group(); tilt.position.y = -0.0340; head.add(tilt);
+  for (const z of [-0.012, 0.012]) put(tilt, meshBox(0.036, 0.040, 0.004, dark), 0.024, -0.006, z); { const kb = put(tilt, cyl(0.0062, 0.016, black, 16), 0.026, -0.006, 0.022); kb.rotation.x = Math.PI / 2; }
+  { const s = roundedRectShape(0.118, 0.118, 0.010); for (const [x, y] of [[0, 0.036], [0, -0.036], [0.036, 0], [-0.036, 0]]) s.holes.push(roundedRectShape(x ? 0.022 : 0.030, y ? 0.022 : 0.030, 0.006, { path: true, cx: x, cy: y })); const v = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0035, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 2, curveSegments: 6 }).rotateY(Math.PI / 2), dark); put(tilt, v, 0.043, 0, 0);
+    for (const y of [-0.050, 0.050]) for (const z of [-0.050, 0.050]) put(tilt, new THREE.Mesh(new THREE.SphereGeometry(0.0046, 16, 8).scale(0.5, 1, 1), zinc), 0.0426, y, z); }
+  // TV: thin gloss front frame, raised matte housing behind it with a stepped bay for the connectors, slots along its top
+  const tv = new THREE.Group(); tv.position.set(0.100, 0.0, 0); tilt.add(tv);
   const W = 0.556, H = 0.335;
-  const body = new THREE.Mesh(boxGeo(0.04, H, W, { r: 0.006 }), mat('plasticBlackGloss'));
+  const body = new THREE.Mesh(boxGeo(0.018, H, W, { r: 0.0055 }), mat('plasticBlackGloss'));
   body.castShadow = true;
   tv.add(body);
-  tv.add(meshBox(0.03, H * 0.6, W * 0.6, black, [-0.03, 0, 0]));
+  { const shell = new THREE.MeshStandardMaterial({ name: 'tvBack', color: 0x121314, roughness: 0.72 }), deep = new THREE.MeshStandardMaterial({ name: 'tvBay', color: 0x060607, roughness: 0.8 }), silver = new THREE.MeshStandardMaterial({ name: 'tvPorts', color: 0x8b8d8f, roughness: 0.55, metalness: 0.3 });
+    const hw = W / 2 - 0.022, hh = H / 2 - 0.018, s = new THREE.Shape([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => new THREE.Vector2(a, b)));      // x = world z, y up
+    s.holes.push(new THREE.Path([[-hw + 0.030, -0.036], [-hw + 0.030, 0.118], [-hw + 0.098, 0.118], [-hw + 0.098, -0.036]].map(([a, b]) => new THREE.Vector2(a, b))), new THREE.Path([[-hw + 0.120, -hh + 0.022], [-hw + 0.120, -hh + 0.066], [hw - 0.110, -hh + 0.066], [hw - 0.110, -hh + 0.022]].map(([a, b]) => new THREE.Vector2(a, b))));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.030, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 3 }).rotateY(-Math.PI / 2); g.translate(-0.006, 0, 0);     // local z of the shape → world -x (away from the screen)
+    put(tv, new THREE.Mesh(g, shell), 0, 0, 0); put(tv, meshBox(0.003, H - 0.03, W - 0.03, deep, [0, 0, 0], { cast: false }), -0.0160, 0, 0);
+    put(tv, meshBox(0.020, 0.146, 0.003, silver, [0, 0, 0], { cast: false }), -0.0270, 0.041, -hw + 0.097); for (const [y, h] of [[0.070, 0.016], [0.034, 0.012], [0.012, 0.012], [-0.012, 0.012]]) put(tv, meshBox(0.010, h, 0.0012, deep, [0, 0, 0], { cast: false }), -0.0280, y, -hw + 0.0950);
+    for (const z of [-0.012, 0.004, 0.020]) put(tv, cyl(0.0032, 0.006, zinc, 14), -0.0260, -hh + 0.0650, z);
+    const vc = document.createElement('canvas'); vc.width = 512; vc.height = 32; const q = vc.getContext('2d'); q.fillStyle = '#17181a'; q.fillRect(0, 0, 512, 32); q.fillStyle = '#030303'; for (let i = 0; i < 64; i++) q.fillRect(i * 8 + 2, 4, 3, 24); const vt = new THREE.CanvasTexture(vc); vt.anisotropy = 8; vt.colorSpace = THREE.SRGBColorSpace;
+    put(tv, new THREE.Mesh(new THREE.PlaneGeometry(W * 0.62, 0.011).rotateY(-Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'tvVents', map: vt, roughness: 0.8 })), -0.0433, hh - 0.020, 0); }
   const scr = lcd(W - 0.02, H - 0.028, 512, 300, { glow: 0.9 });
   scr.mesh.rotation.y = Math.PI / 2;
-  scr.mesh.position.set(0.0215, 0.004, 0);
+  scr.mesh.position.set(0.0095, 0.004, 0);
   tv.add(scr.mesh);
-  const logo = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#bbb'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('JENSEN', 64, 19); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.y = Math.PI / 2; m.position.set(0.0212, -H / 2 + 0.008, 0); m.userData.noPick = true; return m; })();
+  const logo = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#bbb'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('JENSEN', 64, 19); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.y = Math.PI / 2; m.position.set(0.0093, -H / 2 + 0.008, 0); m.userData.noPick = true; return m; })();
   tv.add(logo);
   const led = new THREE.Mesh(new THREE.CircleGeometry(0.002, 8), new THREE.MeshStandardMaterial({ color: 0x200000, emissive: 0xff2000, emissiveIntensity: 1.2 }));
-  led.rotation.y = Math.PI / 2; led.position.set(0.0215, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);
+  led.rotation.y = Math.PI / 2; led.position.set(0.0095, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);
 
   // ---- pose blending
   const cur = { ...POSES.stowed };                                       // starts stowed (user)
@@ -86,12 +106,12 @@ export function buildTV(ctx) {
     move.set(0, { instant: true }); move.set(1);
     playSfx('drawer', tv, { zone: 'camper', volume: 0.3 });
   };
-  registerInteractable([plate, arm1.children[0], arm2.children[0], body], {
+  registerInteractable([plate, t1, t2, body], {
     id: 'tv.arm', label: 'TV swing arm', group: G,
     action: () => goPose(poseName === 'stowed' ? 'opening' : 'stowed'),
     state: () => POSES[poseName].label + (move.moving ? ' (moving)' : ''),
-    verb: () => (poseName === 'stowed' ? 'Swing out' : 'Stow against the wall'),
-    extra: [{ label: 'Stow', action: () => goPose('stowed') }, { label: 'In opening', action: () => goPose('opening') }, { label: 'Face bed', action: () => goPose('bed') }, { label: 'Face dinette', action: () => goPose('dinette') }],
+    verb: () => (poseName === 'stowed' ? 'Swing out' : 'Stow against the box'),
+    extra: [{ label: 'Stow', action: () => goPose('stowed') }, { label: 'In opening', action: () => goPose('opening') }, { label: 'Face bed', action: () => goPose('bed') }],
   });
 
   // ---- power / screen content / sound

@@ -29,11 +29,12 @@ export function footStrip({ w, z }) {
 
 /** inside of the door (3101): raised frame, dark blue window, screws, side slots. w × h: door, z: its inside face (looks toward −z) */
 export function doorInside({ w, h, z }) {
-  const g = new THREE.Group(); g.name = 'ovenDoorInside'; const enamel = new THREE.MeshPhysicalMaterial({ name: 'ovenEnamel', color: 0x17140f, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }), cy = h * 0.52, fw = w * 0.80, fh = h * 0.66;
+  const g = new THREE.Group(); g.name = 'ovenDoorInside'; const enamel = new THREE.MeshPhysicalMaterial({ name: 'ovenEnamel', color: 0x17140f, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }), cy = h * 0.52 + 0.012, fw = w * 0.80, fh = h * 0.70;
   const ringG = (W2, H2, t, d, r) => { const s = roundedRectShape(W2, H2, r); s.holes.push(roundedRectShape(W2 - 2 * t, H2 - 2 * t, Math.max(0.004, r - t), { path: true })); const e = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.0035, bevelSize: 0.0035, bevelOffset: -0.0035, bevelSegments: 5, curveSegments: 12 }); e.rotateY(Math.PI); return e; };
-  const pan = boxGeo(w - 0.004, h - 0.004, 0.004, { r: 0.0018 });
+  const ps = roundedRectShape(w - 0.004, h - 0.004, 0.003); ps.holes.push(roundedRectShape(fw - 0.070, fh - 0.070, 0.010, { path: true, cx: 0, cy: cy - h / 2 }));
+  const pan = new THREE.ExtrudeGeometry(ps, { depth: 0.004, bevelEnabled: false, curveSegments: 8 }); pan.translate(0, 0, -0.002);
   g.add(new THREE.Mesh(mergeAt([[pan, [0, h / 2, z - 0.001]], [ringG(fw, fh, 0.026, 0.004, 0.022), [0, cy, z - 0.002]], [ringG(fw - 0.052, fh - 0.052, 0.010, 0.001, 0.012), [0, cy, z - 0.002]]]), enamel));
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.070, fh - 0.070).rotateY(Math.PI), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0d1a2c, roughness: 0.06, clearcoat: 1 })); glass.position.set(0, cy, z - 0.0042); g.add(glass);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.070, fh - 0.070).rotateY(Math.PI), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, cy, z - 0.0042); g.add(glass);
   const screws = []; for (const sx of [-1, 1]) for (const y of [0.040, h - 0.022]) screws.push([new THREE.SphereGeometry(0.0062, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, 0.42), [sx * (w / 2 - 0.045), y, z - 0.003]]);
   g.add(new THREE.Mesh(mergeAt(screws), mat('stainlessDark')));
   const slots = []; for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0008, 0.0052, 0.0150, { r: 0.0003 }), [sx * (w / 2 - 0.0002), h - 0.060 - i * 0.0115, z + 0.013]]);

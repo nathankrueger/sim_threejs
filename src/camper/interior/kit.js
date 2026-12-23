@@ -266,13 +266,16 @@ function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
   pivot.add(new THREE.Mesh(mergeAt(at.flatMap((k) => [[boxGeo(...sz(0.050, 0.0145, 0.0014), { r: 0.0006 }), along(k, CUP, -0.0007)], [cup, along(k, CUP, -0.0010)], ...[-1, 1].map((s) => [scr, along(k + s * 0.0195, CUP, -0.0017)])])), nick));
   // fixed mounting plates on the inner edge of the frame, inside the box
   const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + 0.0012, -0.046] : [x + side * (IN - 0.0012), y + k, -0.046]; return [boxGeo(...sz(0.017, 0.0024, 0.040), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; run.add(plate);
-  const arm = new THREE.Mesh(mergeAt(at.map((k) => [boxGeo(...sz(0.0105, 0.0048, 1), {}), lift ? [k, 0, 0.5] : [0, k, 0.5]])), nick); arm.name = 'hingeArms'; arm.userData.noMerge = arm.userData.qaIgnore = arm.userData.noBoundsCheck = true; arm.userData.noPick = true; arm.visible = false; run.add(arm);
-  const A = new THREE.Vector3(), B = new THREE.Vector3();
+  // the arm: from the plate straight out past the frame's edge, then across to the cup. In one straight piece it cut through the frame and came apart (user; 3072)
+  const mk = () => { const m = new THREE.Mesh(mergeAt(at.map((k) => [boxGeo(...sz(0.0105, 0.0046, 1), {}), lift ? [k, 0, 0.5] : [0, k, 0.5]])), nick); m.name = 'hingeArms'; m.userData.noMerge = m.userData.qaIgnore = m.userData.noBoundsCheck = m.userData.noPick = true; m.visible = false; m.receiveShadow = true; run.add(m); return m; };
+  const arm = [mk(), mk()], A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), OUT = 0.0195;      // OUT: the bend, clear of the frame's edge (doors overlap it by 13 mm)
+  const span = (m, P, Q) => { const u = lift ? Q.y - P.y : Q.x - P.x, w = Q.z - P.z, L = Math.hypot(u, w), e = 0.0016; m.position.copy(P); if (lift) { m.rotation.set(-Math.atan2(u, w), 0, 0); m.position.y -= (u / L) * e; } else { m.rotation.set(0, Math.atan2(u, w), 0); m.position.x -= (u / L) * e; } m.position.z -= (w / L) * e; m.scale.set(1, 1, L + 2 * e); };
   return (ang) => {
-    arm.visible = ang > 0.03; if (!arm.visible) return;
-    const s = Math.sin(ang), c = Math.cos(ang), d = CUP - 0.004, back = 0.004;       // the arm meets the cup just behind the door
-    if (lift) { A.set(x, y - IN - 0.0035, -0.034); B.set(x, pivot.position.y - d * c - back * s, pivot.position.z + d * s - back * c); arm.position.copy(A); const dy = B.y - A.y, dz = B.z - A.z; arm.rotation.set(-Math.atan2(dy, dz), 0, 0); arm.scale.set(1, 1, Math.hypot(dy, dz)); }
-    else { A.set(x + side * (IN + 0.0035), y, -0.034); B.set(pivot.position.x + side * (d * c + back * s), y, z + d * s - back * c); arm.position.copy(A); const dx = B.x - A.x, dz = B.z - A.z; arm.rotation.set(0, Math.atan2(dx, dz), 0); arm.scale.set(1, 1, Math.hypot(dx, dz)); }
+    const on = ang > 0.10; arm[0].visible = arm[1].visible = on; if (!on) return;
+    const s = Math.sin(ang), c = Math.cos(ang), d = CUP - 0.002, back = 0.0045, cz = Math.min(0.0060, d * s * 0.5 - 0.0045);       // the arm meets the cup just behind the door
+    if (lift) { A.set(x, y - OUT, -0.050); C.set(x, y - OUT, cz); B.set(x, pivot.position.y - d * c - back * s, pivot.position.z + d * s - back * c); }
+    else { A.set(x + side * OUT, y, -0.050); C.set(x + side * OUT, y, cz); B.set(pivot.position.x + side * (d * c + back * s), y, z + d * s - back * c); }
+    span(arm[0], A, C); span(arm[1], C, B);
   };
 }
 /** Gas strut of a lift-up door: black body on a ball stud in the cabinet side, bright rod to a ball on the door's bracket (3091, 3109). */
