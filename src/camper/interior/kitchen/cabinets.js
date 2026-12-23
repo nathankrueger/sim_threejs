@@ -94,7 +94,9 @@ export function buildKitchenCabinets(ctx) {
   faceFrame(base, rx0, rx1, yFoot, rangeBottom, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]]);
   carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.47);
   drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.44, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
-  { const v = roundVent(0.058); v.position.set(-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, K.F + 0.100, 0); base.add(v); }
+  // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
+  // doors meet (measured on 3103 from the doors' corners: 12.9 cm wide, middle 24.5 cm behind the left door's front edge)
+  for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
   // narrow stile between the range and the partition
   const st = L(...KITCHEN.stripX);
   faceFrame(base, st[0] + 0.002, st[1] - 0.001, yFoot, yUnder, []);

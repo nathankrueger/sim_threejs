@@ -37,7 +37,8 @@ float t = domeR;
 if ( dd.y < 0.0 ) { float tg = ${h.toFixed(3)} / max( - dd.y, 1e-4 ), k = domeR * 0.5, q = max( k - abs( tg - domeR ), 0.0 ) / k; t = min( tg, domeR ) - q * q * k * 0.25; }   // flat ground, easing up into the wall
 vec3 transformed = dd * t;
 if ( dd.y < 0.0 ) transformed.y = max( transformed.y, - ${h.toFixed(3)} );
-vDome = transformed;`);
+vDome = transformed;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.9999995;');            // always behind everything else: seen from far off, the photo's floor curves up in front of the tyres and the forest showed on them (user)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDome;\nuniform float evening;\nuniform vec3 evLight;\nuniform float lzOutGain;')
       .replace('#include <map_fragment>', `{ vec3 d = normalize( vDome );
   vec2 q = vec2( atan( d.z, d.x ) * 0.15915494309 + 0.5, asin( clamp( d.y, -1.0, 1.0 ) ) * 0.31830988618 + 0.5 );
@@ -50,7 +51,7 @@ vDome = transformed;`);
   }
   diffuseColor.rgb *= lzOutGain; }`);
   };
-  mat.customProgramCacheKey = () => 'photoDome3';
+  mat.customProgramCacheKey = () => 'photoDome4';
   const m = new THREE.Mesh(geo, mat); m.position.y = h - 0.02; m.frustumCulled = false; m.renderOrder = -2; m.name = 'photoSky'; hide(m);
   // The photo is only right seen from where it was taken: from anywhere else the trunks bend where its floor turns up into its walls. So the
   // forest comes along: within FREE metres of its middle you see it shift a little, beyond that its middle follows the camera.

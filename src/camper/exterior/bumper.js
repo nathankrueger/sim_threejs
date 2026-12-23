@@ -1,7 +1,7 @@
 // Rear patio deck and everything on it, dimensioned from photos 5813, 5597,
 // 1370, 3057, 8330 (rectified against the door frame): angled white deck with
 // grip pads and edge text, fold-up steps hinged to the deck edge (rear-steps.js),
-// removable 3rd step, ladder, chamfered grab handle, backup camera.
+// removable 3rd step, ladder, chamfered grab handle, backup camera (backup-camera.js).
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
@@ -9,9 +9,10 @@ import { rbox, tube, cylinderBetween, extrudeProfile, roundedRectShape } from '.
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { labelPlane } from './util.js';
+import { labelPlane, onWall } from './util.js';
 import { rearOut } from './contour.js';
 import { markDynamic } from './merge.js';
+import { backupCamera } from './backup-camera.js';
 import { buildRearSteps, fillet, gripMaterial, softEdges } from './rear-steps.js';
 
 const C = CAMPER;
@@ -211,13 +212,10 @@ export function buildBumper(app, group) {
     enabled: () => (grabAct.target < 0.5 || !app.devices['door.entry']?.isOpen?.() ? true : 'Close the entry door first'),
   });
 
-  // ---------- backup camera (left of the door top) + trailer-plug holder under the driver tail light ----------
-  const cam = new THREE.Group();
-  const base = rbox(0.03, 0.05, 0.09, blk, { r: 0.012 }); base.position.x = -0.012; cam.add(base);
-  const hood = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 12), blk); hood.scale.set(0.045, 0.03, 0.075); hood.position.set(-0.04, -0.004, 0); cam.add(hood);
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 18), mat('glassBlack')); lens.rotation.z = Math.PI / 2; lens.position.set(-0.084, -0.012, 0); cam.add(lens);
-  cam.add(tube([[-0.01, 0.02, 0.0], [-0.012, 0.05, -0.02], [-0.004, 0.06, -0.06]], 0.0035, blk, { segments: 14, radial: 6 }));
-  cam.position.set(xW - 0.002, 3.175, D.frameZ[0] - 0.09); root.add(cam);
+  // ---------- backup camera left of the door's top corner: 66 mm outside the frame, 50 mm below its top (5813, 5597) ----------
+  { const w = onWall('rear', D.frameZ[0] - 0.066, D.frameTopY - 0.050, 0); w.add(backupCamera()); root.add(w); }
+
+  // ---------- trailer-plug holder under the driver tail light ----------
   const ph = rbox(0.012, 0.03, 0.17, mat('plasticGrey'), { r: 0.004 }); ph.position.set(xw - 0.006, 1.085, -0.83); root.add(ph);
   const plug = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.045, 6, 14), blk); plug.rotation.x = Math.PI / 2; plug.position.set(xw - 0.032, 1.115, -0.835); root.add(plug);
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });

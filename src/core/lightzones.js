@@ -94,7 +94,7 @@ int lzInWall( vec3 w, vec3 n ) {
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && abs( p.z ) < lzBoxMax[ 0 ].z ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
-  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y && p.x > lzBoxMin[ 0 ].x && p.x < lzBoxMax[ 1 ].x ) return - sign( p.z ) * q.z > 0.3 ? 1 : 0;
+  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y && p.x > lzBoxMin[ 0 ].x && p.x < lzBoxMax[ 1 ].x ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals (their thin edges showed as white dashes)
   return 0;
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
@@ -152,7 +152,7 @@ function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.055 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -230,7 +230,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz21|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz23|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -393,7 +393,7 @@ function installProbes(app) {
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
 
   // outside stays about HOLD × its normal brightness, through the panes and through an open door alike
-  const HOLD = 1.9;
+  const HOLD = 1.5;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;

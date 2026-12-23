@@ -3,13 +3,14 @@
 // running lights; oval LED stop/tail/turn lamps reading app.vehicleLights;
 // rear + passenger porch lights.
 import * as THREE from 'three';
-import { CAMPER } from '../../layout.js';
+import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { createLight, getLight } from '../../core/lights.js';
 import { onWall, roundQuad, ringLoft } from './util.js';
 import { rbox } from '../../core/geom.js';
 import { plateauAt } from './contour.js';
 import { markDynamic } from './merge.js';
+import { porchLight } from './porch-light.js';
 
 const C = CAMPER;
 
@@ -97,16 +98,9 @@ export function buildLights(app, group) {
   });
 
   // --- porch lights ---
-  const porch = (id, label, wall, a, y, target) => {
-    const w = onWall(wall, a, y, 0);
-    const housing = rbox(0.16, 0.096, 0.036, mat('plasticBlack'), { r: 0.012 }); housing.position.z = 0.019; w.add(housing);
-    const chrome = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.064), mat('chrome')); chrome.position.z = 0.0385; w.add(chrome);
-    const lens = rbox(0.132, 0.068, 0.02, mat('clearLens'), { r: 0.008 }); lens.position.z = 0.046; w.add(lens);
-    for (let i = 0; i < 4; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.0016, 0.004), mat('clearLens')); rib.position.set(0, -0.024 + i * 0.016, 0.057); w.add(rib); }
-    group.add(w);
-    return createLight({ id, label, group: 'Lights', parent: w, position: [0, -0.03, 0.06], kind: 'spot', color: 0xfff0d6, intensity: 8, distance: 10, angle: 1.0, penumbra: 0.7, target, lenses: [lens], clickTargets: [lens, housing], lensGlow: 4 });
-  };
-  porch('ext.porch.rear', 'Rear porch light', 'rear', -0.505, 2.935, [0, -2.2, 1.6]);
-  porch('ext.porch.side', 'Passenger porch light', 'right', -1.41, 2.122, [0, -2.2, 1.4]); // under the rear speaker
+  // rear: 176 mm left of the door frame, 270 mm below its top (5813, 5597); side: 139 mm under the speaker's middle, 12 mm above the seam moulding (9458)
+  const D = OPENINGS.entryDoor, porch = (id, label, wall, a, y, target) => { const w = onWall(wall, a, y, 0); group.add(w); return porchLight(w, { id, label, target }); };
+  porch('ext.porch.rear', 'Rear porch light', 'rear', D.frameZ[0] - 0.176, D.frameTopY - 0.270, [0, -2.2, 1.6]);
+  porch('ext.porch.side', 'Passenger porch light', 'right', -1.41, 2.1175, [0, -2.2, 1.4]); // under the rear speaker
   return { markers };
 }

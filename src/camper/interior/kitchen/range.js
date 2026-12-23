@@ -21,6 +21,8 @@ import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
 import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
 import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
+import { ovenHandle, footStrip, doorInside } from './oven-front.js';
+import { ovenTowels } from './towels.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
 const DEPTH = 0.50;
@@ -32,6 +34,7 @@ const PAN = -0.052;                 // floor of the burner pan, 50 mm under the 
 const GRATE_Y = -0.002;             // grate top, just under the glass
 const COVER_Y = TOP;
 const PANE_D = 0.2;
+const OVEN = { w: 0.458, h: 0.300, d: 0.420, y: RANGE_BOTTOM + 0.072 };      // clear cavity, its floor 7 cm above the range's underside (3101)
 const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
 const BACK = -0.4135;               // back edge of the grate
 
@@ -57,7 +60,9 @@ export function buildRange(ctx) {
   const knobMetal = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.32 });
 
   // ---------------------------------------------------------------- body
-  slab(g, [-HW, RANGE_BOTTOM + 0.0015, -DEPTH], [HW, PAN - 0.026, -0.02], lmat('black'), { cast: false }).name = 'rangeBody';
+  // hollow: walls round the oven's cavity, a black enamel frame round its mouth (3101)
+  { const y0 = RANGE_BOTTOM + 0.0015, y1 = PAN - 0.026, cx = OVEN.w / 2 + 0.002, cy0 = OVEN.y - 0.002, cy1 = OVEN.y + OVEN.h + 0.002, blk = lmat('black'), zb = -0.022 - OVEN.d - 0.004;
+    for (const [a, b] of [[[-HW, y0, -DEPTH], [-cx, y1, -0.02]], [[cx, y0, -DEPTH], [HW, y1, -0.02]], [[-cx, y0, -DEPTH], [cx, cy0, -0.02]], [[-cx, cy1, -DEPTH], [cx, y1, -0.02]], [[-cx, cy0, -DEPTH], [cx, cy1, zb]]]) slab(g, a, b, blk, { cast: false }).name = 'rangeBody'; }
   // black top frame (one piece): front band over the knob panel, side rails, slotted vent rail at the back; the burner pan inside it
   buildFrame(g, { hole: HOLE, half: HW, back: BACK, z0: -DEPTH, z1: 0.008, top: TOP });
   buildPan(g, { hole: HOLE, pan: PAN, burners: BURNERS, back: BACK });
@@ -216,22 +221,25 @@ export function buildRange(ctx) {
   const winMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0a0a, roughness: 0.05, transparent: true, opacity: 0.5, clearcoat: 1, depthWrite: false });
   const win = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), winMat);
   win.position.set(0, dh * 0.55, 0.0165); doorPivot.add(win);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.44, 16), mat('satinNickel'));
-  handle.rotation.z = Math.PI / 2; handle.position.set(0, dh - 0.03, 0.055); doorPivot.add(handle);
-  for (const s of [-1, 1]) doorPivot.add(meshBox(0.014, 0.014, 0.04, mat('satinNickel'), [s * 0.2, dh - 0.03, 0.035]));
+  const HY = dh - 0.034, HZ = 0.039;                       // bar: its middle 34 mm under the top of the door, its back 24 mm off the glass (6178)
+  const handle = ovenHandle({ w: W - 0.030 }); handle.position.set(0, HY, HZ); doorPivot.add(handle);
+  doorPivot.add(footStrip({ w: W - 0.008, z: 0.015 }), doorInside({ w: W - 0.008, h: dh, z: -0.015 }));
+  const towels = ovenTowels(); towels.position.set(0, HY + 0.001, HZ + 0.0100); doorPivot.add(towels);
   const ovenLightRef = { on: false };
-  const ovenLight = createLight({ id: 'int.ovenLight', label: 'Oven light', group: 'Lights', parent: g, position: [0, ovenTop - 0.06, -0.2], kind: 'point', color: 0xffd9a0, intensity: 0.15, distance: 0.9, lenses: [], register: false });
+  // The lamp stands inside the oven and shines to the back and down only. As a bare point of light it shone through the oven's walls and lit the
+  // cabinets, the floor and the towels around it (user). It burns only when the switch is on (user), not when the door opens.
+  const ovenLight = createLight({ id: 'kitchen.ovenLamp', label: 'Oven light', group: 'Lights', parent: g, position: [0.10, ovenTop - 0.045, -0.055], kind: 'spot', target: [-0.03, ovenBot + 0.09, -0.36], angle: 1.02, penumbra: 0.65, color: 0xffd9a0, intensity: 0.10, distance: 0.62, lenses: [], register: false });
   const ovenBulb = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe0a0, emissiveIntensity: 0 }));
   ovenBulb.position.set(0.19, ovenTop - 0.05, -0.4); g.add(ovenBulb);
   let ovenLightManual = false; const knobLights = { on: false };
   const setOvenLight = (on) => { ovenLight.set(on); ovenLightRef.on = on; ovenBulb.material.emissiveIntensity = on ? 1.5 : 0; };
   const ovenDoor = new Actuator({
     duration: 0.8, ease: ease.inOutCubic,
-    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; },
-    onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); if (tg > 0) setOvenLight(true); },
-    onArrive: (tg) => { if (tg === 0) { playSfx('thunk', g, { zone: 'camper' }); setOvenLight(ovenLightManual); } },
+    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; },      // towels keep hanging straight down (3101)
+    onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); },
+    onArrive: (tg) => { if (tg === 0) playSfx('thunk', g, { zone: 'camper' }); },
   });
-  doorPivot.userData.entry = registerInteractable([doorBody, handle], {
+  doorPivot.userData.entry = registerInteractable([doorBody, ...handle.children], {
     id: 'kitchen.ovenDoor', label: 'Oven door', group: G,
     action: () => ovenDoor.toggle(), state: () => (ovenDoor.target > 0.5 ? 'Open' : 'Closed'), verb: () => (ovenDoor.target > 0.5 ? 'Close' : 'Open'),
   });
@@ -243,7 +251,7 @@ export function buildRange(ctx) {
   let rockPos = 0;
   registerInteractable([win, olr], {
     id: 'int.ovenLight', label: 'Range light switch (I knobs · II oven)', group: 'Lights',
-    action: () => { rockPos = (rockPos + 1) % 3; knobLights.on = rockPos === 1; ovenLightManual = rockPos === 2; olRock.rotation.x = [0, 0.22, -0.22][rockPos]; playSfx('switch', g, { zone: 'camper' }); setOvenLight(ovenLightManual || ovenDoor.target > 0.5); },
+    action: () => { rockPos = (rockPos + 1) % 3; knobLights.on = rockPos === 1; ovenLightManual = rockPos === 2; olRock.rotation.x = [0, 0.22, -0.22][rockPos]; playSfx('switch', g, { zone: 'camper' }); setOvenLight(ovenLightManual); },
     state: () => ['Off', 'I · knob lights', 'II · oven light'][rockPos], verb: () => ['Knob lights', 'Oven light', 'Turn off'][rockPos],
   });
 

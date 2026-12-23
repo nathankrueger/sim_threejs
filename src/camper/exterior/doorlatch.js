@@ -75,10 +75,15 @@ export function innerLatch() {
 }
 
 /** Screen-door lever latch in its quarter-round housing on the lower rail (3123, 3124). Faces +Z (into the camper). */
+const LW = 0.104, LH = 0.070;                              // right edge against the stile, bottom on the rail
+/** outline of the latch's surround, i metres inside its edge (below zero: outside). The slider's cut-out is drawn with the same curve, so the two fit. */
+const latchOutline = (i = 0) => { const s = new THREE.Shape(); s.moveTo(-LW + i, i); s.lineTo(-i, i); s.lineTo(-i, LH - i); s.lineTo(-0.040, LH - i); s.bezierCurveTo(-0.072, LH - i, -LW + i + 0.004, LH * 0.62, -LW + i, i); return s; };
+/** the curved edge as points [away from the stile, up], e metres outside the surround, from the stile down to the rail */
+export const latchCurve = (e, n = 28) => { const h = LH + e, w = LW + e, P = [[0, h], [0.040, h]], b = [[0.040, h], [0.072, h], [w - 0.004, LH * 0.62], [w, -e]]; for (let k = 1; k <= n; k++) { const t = k / n, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; P.push([0, 1].map((a) => b.reduce((q, v, m) => q + v[a] * c[m], 0))); } return P; };
 export function screenLatch(m) {
   const g = new THREE.Group(); g.name = 'screenLatch';
-  const W = 0.104, H = 0.070;                            // right edge against the stile, bottom on the rail
-  const outline = (i = 0) => { const s = new THREE.Shape(); s.moveTo(-W + i, i); s.lineTo(-i, i); s.lineTo(-i, H - i); s.lineTo(-0.040, H - i); s.bezierCurveTo(-0.072, H - i, -W + i + 0.004, H * 0.62, -W + i, i); return s; };
+  const outline = latchOutline;
+  { const lip = new THREE.Mesh(new THREE.ExtrudeGeometry(latchOutline(-0.007), { depth: 0.0014, bevelEnabled: false, curveSegments: 16 }), m); lip.position.z = -0.0020; lip.userData.noPick = true; g.add(lip); }      // a lip behind the slider's edge: no daylight along the curve
   const back = new THREE.Mesh(ext(outline(0), 0.0100, 0.0020), m); back.castShadow = true; g.add(back);
   const rim = outline(0.0015); rim.holes.push(new THREE.Path(outline(0.0075).getPoints(12))); const rimM = new THREE.Mesh(ext(rim, 0.0045), m); rimM.position.z = 0.0098; g.add(rimM);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0150, 0.0100, 28).rotateX(Math.PI / 2), m); hub.position.set(-0.0230, 0.0350, 0.0145); g.add(hub);
