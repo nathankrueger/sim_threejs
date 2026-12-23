@@ -14,6 +14,7 @@ import { playSfx } from '../../core/audio.js';
 import { sys, level, has12V } from '../../core/systems.js';
 import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt } from './kit.js';
 import { mat } from '../../core/materials.js';
+import { roundedRectShape } from '../../core/geom.js';
 import { worldUV } from './soft.js';
 import { KITCHEN } from './kitchen/cabinets.js';
 import { OPENINGS } from '../../layout.js';
@@ -146,17 +147,19 @@ function doorWall(ctx) {
 
   // CAMERA / LIGHT switch plate above the entry door (3071, 3093)
   { // felt-covered panel from the ceiling down to where the door frame starts to curve, cut out round it, four felt-grey buttons (3092, 3093, 5603)
-    const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2, W2 = (D.z[1] - D.z[0]) / 2 + 0.040, H = D.y[1] + 0.040, r = 0.136, z0 = K.bathZ + 0.001, z1 = K.KF - 0.004, yb = H - r - 0.012, top = K.CEIL + 0.004, a0 = zc - W2, a1 = zc + W2, V = (u, v) => [u, v];
+    const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2, W2 = (D.z[1] - D.z[0]) / 2 + 0.040, H = D.y[1] + 0.040, r = 0.136, z0 = K.bathZ + 0.001, z1 = K.KF - 0.010, yb = H - r - 0.012, top = K.CEIL + 0.004, a0 = zc - W2, a1 = zc + W2, V = (u, v) => [u, v];
     const sh = new THREE.Shape(); sh.moveTo(...V(z1, top)); sh.lineTo(z0, top); sh.lineTo(z0, yb); if (a0 > z0 + 0.004) sh.lineTo(a0, yb); else sh.lineTo(z0, yb); sh.lineTo(Math.max(a0, z0 + 0.0005), H - r); sh.quadraticCurveTo(a0, H, a0 + r, H); sh.lineTo(a1 - r, H); sh.quadraticCurveTo(a1, H, a1, H - r); sh.lineTo(a1, yb); sh.lineTo(z1, yb); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelOffset: -0.004, bevelSegments: 4, curveSegments: 22 }); g.rotateY(-Math.PI / 2); g.translate(K.xR + 0.0110, 0, 0); worldUV(g, 0.5);
     const felt = new THREE.Mesh(g, mat('ceilingFelt')); felt.name = 'doorFelt'; felt.castShadow = felt.receiveShadow = true; root.add(felt);
     const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x5d574c, roughness: 0.85 }), yh = (top + H) / 2;
-    root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0115, y, z]])), bm)); }
-  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0112, (K.CEIL + OPENINGS.entryDoor.y[1] + 0.04) / 2 + 0.004, (OPENINGS.entryDoor.z[0] + OPENINGS.entryDoor.z[1]) / 2 + 0.01); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
-  sp.add(plate(0.075, 0.05, 0.006, 0.005, lmat('black')));
-  const cam = rocker({ w: 0.014, h: 0.024 }); cam.group.position.set(-0.016, 0.003, 0.001); sp.add(cam.group);
-  const lit = rocker({ w: 0.014, h: 0.024 }); lit.group.position.set(0.016, 0.003, 0.001); sp.add(lit.group);
-  label(sp, 'CAMERA', -0.016, -0.019, { w: 0.022, size: 14 }); label(sp, 'LIGHT', 0.016, -0.019, { w: 0.02, size: 14 });
+    root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0146, y, z]])), bm)); }
+  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, (K.CEIL + OPENINGS.entryDoor.y[1] + 0.04) / 2 + 0.004, (OPENINGS.entryDoor.z[0] + OPENINGS.entryDoor.z[1]) / 2 + 0.01); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
+  // 9 × 8.5 cm black plate on top of the felt, raised rim, two wide rockers, printed names under them (3071, 3092)
+  sp.add(plate(0.092, 0.086, 0.009, 0.009, lmat('black')));
+  { const rimM = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const q = roundedRectShape(0.090, 0.084, 0.008); q.holes.push(roundedRectShape(0.080, 0.074, 0.005, { path: true })); return q; })(), { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 3, curveSegments: 10 }), lmat('black')); rimM.position.z = 0.0006; sp.add(rimM); }
+  const cam = rocker({ w: 0.027, h: 0.041 }); cam.group.position.set(-0.0195, 0.006, 0.0008); sp.add(cam.group);
+  const lit = rocker({ w: 0.027, h: 0.041 }); lit.group.position.set(0.0195, 0.006, 0.0008); sp.add(lit.group);
+  label(sp, 'CAMERA', -0.0195, -0.0235, { w: 0.036, size: 24, color: '#f2f2f0' }); label(sp, 'LIGHT', 0.0195, -0.0235, { w: 0.036, size: 24, color: '#f2f2f0' });
   let camOn = false;
   registerInteractable(cam.group, { id: 'entry.cameraSwitch', label: 'Backup camera power', group: 'Entry', action: () => { camOn = !camOn; playSfx('switch', sp, { zone: 'camper' }); app.devices.backupCamera?.power?.(camOn); }, state: () => (camOn ? 'On' : 'Off'), verb: () => 'Flip switch' });
   registerInteractable(lit.group, { id: 'entry.porchSwitch', label: 'Porch light switch (rear)', group: 'Entry', action: () => { playSfx('switch', sp, { zone: 'camper' }); const l = getLight('ext.porch.rear'); if (!l) { flash('Porch light not available yet'); return; } l.toggle(); }, state: () => (getLight('ext.porch.rear')?.on ? 'On' : 'Off'), verb: () => 'Flip switch' });

@@ -26,6 +26,14 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
     const r = await run(() => { T.set('door.entry', /^closed/i); return { ...T.walk({ from: [-2.6, 0.9, 0.07], to: [5, 0.07] }), rear: T.I.xRear }; });
     assert.ok(r.x < r.rear, `walked through the closed door to x=${r.x}`);
   });
+  await t.test('the two doors latch together: shut they only open as a pair, open the screen can be shut alone, and to shut both it must latch to the main door first (user, 2026-12-23)', async () => {
+    const r = await run(async () => {
+      const { activate, getInteractable } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js'), wait = (s) => { for (let i = 0; i < s * 50; i++) tickActuators(0.02); }, st = () => ['door.entry', 'door.screen'].map((id) => (/^open/i.test(getInteractable(id).state()) ? 'open' : 'shut')).join(' '), out = [st()];
+      const go = (id, s = 2.5) => { activate(id); wait(s); out.push(st()); };
+      go('door.screen'); go('door.entry'); go('door.entry'); go('door.screen'); go('door.entry'); go('door.screen'); go('door.entry'); return out;
+    });
+    assert.deepEqual(r, ['shut shut', 'open open', 'shut shut', 'open open', 'open shut', 'open shut', 'open open', 'shut shut']);
+  });
   await t.test('door and screen open', async () => {
     const s = await run(() => [T.set('door.entry', /^open/i), T.set('door.screen', /^open/i)]); assert.match(s[0], /open/i); assert.match(s[1], /open/i);
   });

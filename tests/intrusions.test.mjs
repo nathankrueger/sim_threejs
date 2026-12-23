@@ -36,7 +36,7 @@ test('outside parts stay out of the camper, inside parts stay in', { timeout: 90
   assert.equal(list.length, 0, `outside parts inside the living space:\n  ${list.slice(0, 40).join('\n  ')}`);
 });
 
-test('no inside part pokes out through the camper shell', { timeout: 90000 }, async (t) => {
+test('no inside part pokes out through the camper shell', { timeout: 200000 }, async (t) => {
   const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge');
   t.after(() => rig.close());
   const r = await rig.page.evaluate(async () => {

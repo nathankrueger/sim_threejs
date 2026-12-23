@@ -2,6 +2,7 @@
 // palette taken from an evening like IMG_1518: warm band at the horizon on the sun's side, violet above it, deep blue
 // overhead, broken clouds lit from below. three's Sky goes green at the horizon when the sun is low.
 import * as THREE from 'three';
+import { lzOutGain } from './outgain.js';
 import { makeNoise, fbm, clamp01 } from './noise.js';
 
 //        sun height°  overhead               middle                 horizon                glow at the sun         light on the forest
@@ -35,9 +36,9 @@ export class EveningSky extends THREE.Mesh {
   constructor() {
     super(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
       name: 'EveningSky', side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, horizon: { value: new THREE.Vector3() }, glow: { value: new THREE.Vector3() }, cloudMap: { value: clouds() }, night: { value: 0 } },
+      uniforms: { lzOutGain, sunDir: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, horizon: { value: new THREE.Vector3() }, glow: { value: new THREE.Vector3() }, cloudMap: { value: clouds() }, night: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main() { vD = normalize( position ); vec4 p = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position = p; }',
-      fragmentShader: `varying vec3 vD; uniform vec3 sunDir, zenith, mid, horizon, glow; uniform sampler2D cloudMap; uniform float night;
+      fragmentShader: `varying vec3 vD; uniform vec3 sunDir, zenith, mid, horizon, glow; uniform sampler2D cloudMap; uniform float night, lzOutGain;
         void main() {
           vec3 d = normalize( vD ); float h = max( d.y, 0.0 );
           float side = clamp( 0.5 + 0.5 * dot( normalize( d.xz + 1e-5 ), normalize( sunDir.xz + 1e-5 ) ), 0.0, 1.0 );   // clamped: pow() of −1e-8 is NaN
@@ -52,7 +53,7 @@ export class EveningSky extends THREE.Mesh {
           float cov = smoothstep( 0.52, 0.72, m ) * smoothstep( 0.015, 0.14, d.y ), thick = smoothstep( 0.55, 0.85, m );
           vec3 lit = mix( mid * 1.15, horizon * 1.25 + glow * 0.30, pow( side, 1.6 ) * exp( - h * 1.4 ) ), shade = mix( mid, zenith, 0.55 ) * 0.62;
           c = mix( c, mix( lit, shade, thick * 0.75 + 0.1 ), cov * ( 0.82 - 0.35 * night ) );
-          gl_FragColor = vec4( c, 1.0 );
+          gl_FragColor = vec4( c * lzOutGain, 1.0 );
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

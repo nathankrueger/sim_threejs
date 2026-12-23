@@ -1,0 +1,371 @@
+# Corrections: the running log
+
+**Fixes suggested by human: 254** · screenshots sent: **141** · videos sent: **3** · as of message 353, 2026-12-23 10:53
+
+That is 254 corrections in 353 messages over 4 days (19, 20, 22 and 23 December 2026). 217 of the 353 messages, or 61%, contain at least one.
+
+How things are counted:
+- **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
+- **Screenshots:** pictures pasted into messages. Four of them (messages 146, 239, 254 and 258) are pictures of the real part instead of the sim.
+- **Videos:** messages that point to a screen recording in `~/Documents` (109, 322 and 347).
+- **Reference photos of the real rig:** 129, plus 1 brochure PDF, in `_assets/`. They are not part of the screenshot number.
+
+## Where they stand
+
+| Status | Corrections |
+|---|---:|
+| fixed: the code, the notes or a commit shows it | 188 |
+| fixed?: probably, but nothing on record proves it | 41 |
+| in progress: being worked on, or not yet committed | 24 |
+| open: not started | 1 |
+| **Total** | **254** |
+
+## By day
+
+| Day | Messages | Screenshots | Corrections |
+|---|---:|---:|---:|
+| Sat 19 Dec | 158 | 43 | 90 |
+| Sun 20 Dec | 7 | 1 | 10 |
+| Tue 22 Dec | 59 | 23 | 38 |
+| Wed 23 Dec (until 10:53) | 129 | 74 | 116 |
+| **Total** | **353** | **141** | **254** |
+
+Busiest hour: Wed 23 Dec, 09:00 to 09:59, with 44 corrections. That is one every 1.4 minutes.
+
+## By area
+
+| Area | Corrections | Still in progress or open |
+|---|---:|---:|
+| Cabinets and drawers | 37 | – |
+| Truck body | 29 | – |
+| Camper shell, roof and trim | 26 | 1 |
+| Lights and lighting | 18 | 4 |
+| Camera, walking, performance | 17 | – |
+| Windows and skylight | 16 | 3 |
+| Bath | 14 | 1 |
+| Entry and screen door | 13 | 7 |
+| Kitchen | 13 | 2 |
+| Buttons and controls (UI) | 11 | 2 |
+| Bed and cabover | 10 | – |
+| Dinette | 9 | – |
+| Dots, dashes and shimmer | 9 | 4 |
+| Build and hosting | 8 | – |
+| Propane and outside hatches | 8 | 1 |
+| Truck cab | 6 | – |
+| Engine and sound | 5 | – |
+| Steps | 4 | – |
+| Scenery | 1 | – |
+| **Total** | **254** | **25** |
+
+## Repeat offenders
+
+Faults reported three times or more.
+
+| Fault | Times | Messages |
+|---|---:|---|
+| Dots, dashes and shimmer where nothing should be | 9 | 91, 102, 127, 147, 297, 312, 332, 338, 347 |
+| The camper's outside seam running straight through the door, the hatches and the speaker | 6 | 94, 96, 111, 121, 131, 134 |
+| Truck side windows with a shape Ford never drew | 5 | 83, 118, 153, 237, 281 |
+| No engine start / no diesel sound / wrong diesel sound | 4 | 24, 50, 70, 74 |
+| Cabinets that do not exist | 4 | 25, 38, 49, 97 |
+| Walking into the camper and falling through its floor | 4 | 117, 150, 162, 173 |
+| Entry door: corners and frame around the edge | 4 | 321, 324, 332, 340 |
+| Truck proportions | 3 | 35, 60, 304 |
+| Mud flaps | 3 | 48, 62, 306 |
+| The cubby under the TV | 3 | 99, 187, 316 |
+| Picture flashing to black | 3 | 161, 178, 193 |
+| The page still serving an old build | 3 | 164, 257, 259 |
+| Your head inside a pillow, a wall or the structure | 3 | 249, 270, 275 |
+| Standing still while vibrating up and down | 3 | 309, 314, 322 |
+
+## Things Claude made up
+
+31 of the 254 corrections (12%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+
+One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
+
+## Tone
+
+"lol" was used 27 times, in 27 messages. 23 of those messages contain a correction.
+
+## Greatest hits
+
+- "what is this white shit coming through the floor" (19 December, message 37)
+- "truck engine sounds like farting :D" (19 December, message 74)
+- "LOL what on earth is with the geometry of this window :D" (19 December, message 83)
+- "the side of the truck looks properly haggard" (19 December, message 110)
+- "the constant black flashing when moving or settling makes this whole thing feel like a dumpster fire" (22 December, message 193)
+- "door latch is disconneted from reality" (22 December, message 213)
+- "i'd like to see the build any day now" (23 December, message 260)
+- "i'm inside a pillow lol" (23 December, message 270)
+- "exhaust pipes are open on the inside, thats not how a muffler works :)" (23 December, message 307)
+- "pillows look like raviloi lol, they have body." (23 December, message 308)
+- "grating looks a little fuckity" (23 December, message 319)
+- "looks horrible, you made it worse lol." (23 December, message 332)
+
+## The log
+
+The first number counts corrections; the number in "Message" is what `scripts/messages.py` prints. Quotes are exact, typos included.
+
+| # | When | Message | What you said | Area | Status |
+|---:|---|---:|---|---|---|
+| 1 | 12-19 10:23 | 21 | stuck at buildin the rig | Build and hosting | fixed |
+| 2 | 12-19 10:25 | 22 | i don't see anything running at http://… | Build and hosting | fixed |
+| 3 | 12-19 10:32 | 24 | i cant start the truck | Engine and sound | fixed |
+| 4 | 12-19 10:32 | 25 | in the cab, there are too many cabinets | Cabinets and drawers · invented | fixed |
+| 5 | 12-19 10:32 | 28 | also the truck looks super fake lol | Truck body | fixed? |
+| 6 | 12-19 10:34 | 30 | also it keeps on going to Building the rig... halfway through me using it | Build and hosting | fixed? |
+| 7 | 12-19 10:34 | 32 | the propange tray (2 tanks) should slide out | Propane and outside hatches | fixed |
+| 8 | 12-19 10:37 | 33 | what are these weird slats | Camper shell, roof and trim · invented | fixed |
+| 9 | 12-19 10:37 | 35 | the dimensions of the hood vs the rest of the truck body looks way off | Truck body | fixed? |
+| 10 | 12-19 10:39 | 37 | what is this white shit coming through the floor | Camper shell, roof and trim | fixed |
+| 11 | 12-19 10:39 | 38 | your cabinets are just hallucinated | Cabinets and drawers · invented | fixed |
+| 12 | 12-19 10:39 | 38 | as is the bathroom door. | Bath · invented | fixed |
+| 13 | 12-19 10:40 | 40 | the privacy shade is only one piece, and it comes from the left (stowed) to the rifght | Bed and cabover | fixed? |
+| 14 | 12-19 10:41 | 41 | please no white logos on the tires | Truck body | fixed |
+| 15 | 12-19 10:41 | 43 | clicking the little triagnle icon does nothing | Buttons and controls (UI) | fixed |
+| 16 | 12-19 10:42 | 44 | what are these fake slats, remove please | Camper shell, roof and trim · invented | fixed |
+| 17 | 12-19 10:43 | 45 | the back deck stairs have a joint in the middle and fold up to rest on the deck | Steps | fixed |
+| 18 | 12-19 10:43 | 46 | the door grab handle (black) folds to sit flush with the back door | Entry and screen door | fixed |
+| 19 | 12-19 10:44 | 47 | wtf is this | Camper shell, roof and trim | fixed? |
+| 20 | 12-19 10:44 | 48 | why are there 3 mudflaps on 1 wheel, there's only one and it's in the back. | Truck body · invented | fixed |
+| 21 | 12-19 10:44 | 48 | the exhaust does not have chrome tips | Truck body · invented | fixed |
+| 22 | 12-19 10:44 | 48 | it is side exit, not rear exit | Truck body | fixed |
+| 23 | 12-19 10:46 | 49 | count the number of cabinets and do not hallucinate | Cabinets and drawers · invented | fixed |
+| 24 | 12-19 10:46 | 50 | i don't have any diesel noises | Engine and sound | fixed |
+| 25 | 12-19 10:47 | 53 | you made the handle fold dlat, but the wrong way | Entry and screen door | fixed |
+| 26 | 12-19 10:57 | 57 | is the server down | Build and hosting | fixed |
+| 27 | 12-19 10:58 | 60 | proportions of truck look super funny | Truck body | fixed? |
+| 28 | 12-19 10:58 | 62 | theres all these extra mudflaps lol | Truck body · invented | fixed |
+| 29 | 12-19 10:59 | 67 | the leather is too textured by far on the interior | Truck cab | fixed? |
+| 30 | 12-19 10:59 | 68 | stop serving https | Build and hosting | fixed |
+| 31 | 12-19 11:00 | 70 | i still want to start the truck and hear sweet turbodeisel noises | Engine and sound | fixed |
+| 32 | 12-19 11:01 | 71 | you need some kind of sanity check that there are no seams when everything is shut | Truck body | fixed? |
+| 33 | 12-19 11:02 | 72 | bathroom sliding door is opposite direction | Bath | fixed? |
+| 34 | 12-19 11:02 | 73 | toilet lid is opposite direction | Bath | fixed? |
+| 35 | 12-19 11:03 | 74 | truck engine sounds like farting :D | Engine and sound | fixed? |
+| 36 | 12-19 11:04 | 77 | the propange tanks aspect ratio is wrong | Propane and outside hatches | fixed? |
+| 37 | 12-19 11:06 | 80 | the handle that covers the door should cover about 1/3 to 1/2 of it | Entry and screen door | fixed? |
+| 38 | 12-19 11:06 | 82 | busted | Camera, walking, performance | fixed |
+| 39 | 12-19 11:08 | 83 | LOL what on earth is with the geometry of this window :D | Windows and skylight | fixed |
+| 40 | 12-19 11:11 | 84 | skylight opens backwards | Windows and skylight | fixed |
+| 41 | 12-19 11:13 | 91 | look at all the dots | Dots, dashes and shimmer | fixed? |
+| 42 | 12-19 11:14 | 93 | understairs box can't be opened with removable stair there | Propane and outside hatches | fixed |
+| 43 | 12-19 11:14 | 94 | whats this wierd horizontal white bar? | Camper shell, roof and trim | fixed |
+| 44 | 12-19 11:25 | 96 | wuts this | Camper shell, roof and trim | fixed |
+| 45 | 12-19 11:28 | 97 | this is fake | Cabinets and drawers · invented | fixed |
+| 46 | 12-19 11:30 | 98 | the support of the table is wrong | Dinette | fixed |
+| 47 | 12-19 11:30 | 98 | there's no step underneath the dinete | Dinette · invented | fixed |
+| 48 | 12-19 11:30 | 98 | the power converter is one black piece, not 2 | Dinette | fixed |
+| 49 | 12-19 11:30 | 99 | the under tv drawer opens into the bed -- its above the bed | Cabinets and drawers | fixed |
+| 50 | 12-19 11:30 | 100 | the two cabinets over the dinete are thin and skinny, study the photos. they are also dientical size | Cabinets and drawers | fixed |
+| 51 | 12-19 11:32 | 102 | weird artifacts shimmering everywhere | Dots, dashes and shimmer | fixed? |
+| 52 | 12-19 11:33 | 103 | radio is in wrong spot | Kitchen | fixed |
+| 53 | 12-19 11:34 | 104 | reading lamp is on wrong side (both sides) | Lights and lighting | fixed |
+| 54 | 12-19 11:34 | 105 | weird slats coming through the wall | Dinette | fixed? |
+| 55 | 12-19 11:35 | 106 | stove top sits nearly flat | Kitchen | fixed? |
+| 56 | 12-19 11:38 | 110 | the side of the truck looks properly haggard | Truck body | fixed? |
+| 57 | 12-19 11:41 | 111 | nope | Camper shell, roof and trim | fixed |
+| 58 | 12-19 11:41 | 114 | this is a staright flat surface | Truck body | fixed |
+| 59 | 12-19 11:42 | 115 | the logo on the tire is way too 3rd and large | Truck body | fixed |
+| 60 | 12-19 11:42 | 117 | i'm having trouble walking into the camper | Camera, walking, performance | fixed |
+| 61 | 12-19 11:43 | 118 | truck windows still look hilariously bad | Windows and skylight | fixed |
+| 62 | 12-19 11:44 | 119 | the tiedowns connect to the side of the frame as you drew them, they connect underneath the truck | Truck body | fixed |
+| 63 | 12-19 11:44 | 121 | seam doesn't go through the cabniet, lol | Camper shell, roof and trim | fixed |
+| 64 | 12-19 11:45 | 122 | what is ths mystery lite | Lights and lighting · invented | fixed? |
+| 65 | 12-19 11:46 | 123 | the solar panels should be lined up front to back the same | Camper shell, roof and trim | fixed? |
+| 66 | 12-19 11:46 | 124 | the bathroom fan opens manually -- its not motorized | Bath | fixed |
+| 67 | 12-19 11:46 | 126 | the skylight uses a bar to open it, not a hand crank | Windows and skylight | fixed |
+| 68 | 12-19 11:47 | 127 | still seeing lots of dots | Dots, dashes and shimmer | fixed? |
+| 69 | 12-19 11:47 | 128 | tree detail and scene detail is really bad | Scenery | fixed |
+| 70 | 12-19 11:48 | 130 | side steps open if any door open, its not either side independently | Truck body | fixed |
+| 71 | 12-19 12:03 | 131 | fix this alrady | Camper shell, roof and trim | fixed |
+| 72 | 12-19 12:09 | 134 | door is still having the seam go through it | Camper shell, roof and trim | fixed |
+| 73 | 12-19 12:15 | 137 | the skylight always looks open | Windows and skylight | fixed? |
+| 74 | 12-19 13:35 | 139 | this isn't a thing | Camper shell, roof and trim · invented | fixed? |
+| 75 | 12-19 13:36 | 140 | bathroom mirror is reflecting things outside the truck, lol | Bath | fixed? |
+| 76 | 12-19 13:36 | 141 | same for oven glass | Kitchen | fixed? |
+| 77 | 12-19 13:36 | 143 | the port window should be centered on the step. | Windows and skylight | fixed? |
+| 78 | 12-19 13:37 | 144 | this should sit flush | Cabinets and drawers | fixed? |
+| 79 | 12-19 13:38 | 145 | this does not look like my truck grill, please study and fix | Truck body | fixed |
+| 80 | 12-19 13:40 | 146 | the satellite antenna looks off. its simply a flat cylender with rounded edges. | Camper shell, roof and trim | fixed |
+| 81 | 12-19 13:42 | 147 | what are all these strange artifacts. please remove! | Dots, dashes and shimmer | fixed |
+| 82 | 12-19 13:43 | 148 | power cord goes into the ground | Camper shell, roof and trim | fixed |
+| 83 | 12-19 13:46 | 149 | screen door rests on the main door, right now it goes into it lol | Entry and screen door | fixed? |
+| 84 | 12-19 13:46 | 150 | also i cant reliably walk into the camper | Camera, walking, performance | fixed |
+| 85 | 12-19 13:47 | 152 | door is behind dinette... no lol | Cabinets and drawers | fixed? |
+| 86 | 12-19 13:48 | 153 | door window in the back is some funk shape, pleae fix | Windows and skylight | fixed |
+| 87 | 12-19 13:50 | 154 | these cabients are thinner (less tall, they fill the whole space wall to wall, and they are the same exact width. | Cabinets and drawers | fixed |
+| 88 | 12-19 13:53 | 155 | the cabinet doors open into the wall, then should rest on the wall. | Cabinets and drawers | fixed? |
+| 89 | 12-19 13:53 | 155 | also there is no cavity | Cabinets and drawers | fixed |
+| 90 | 12-19 13:53 | 156 | the sink depth is wrong, it should be a normal sink depth | Kitchen | fixed |
+| 91 | 12-20 07:36 | 159 | its super laggy right now | Camera, walking, performance | fixed |
+| 92 | 12-20 07:36 | 159 | does not work on phone. | Buttons and controls (UI) | fixed |
+| 93 | 12-20 08:10 | 161 | i see this happening sometimes when looking around, it just blacks out | Camera, walking, performance | fixed |
+| 94 | 12-20 08:31 | 162 | on phone if i try to walk intot he camper i fall to the floor (old issue). | Camera, walking, performance | fixed |
+| 95 | 12-20 08:48 | 163 | there's no sound on iphone. | Engine and sound | fixed |
+| 96 | 12-20 08:48 | 163 | The one under the dinette skinny cabinets has two parts and looks better. | Lights and lighting | fixed |
+| 97 | 12-20 08:48 | 163 | The ones along the central roof are too many | Lights and lighting · invented | fixed? |
+| 98 | 12-20 08:48 | 163 | one is inside th fan | Lights and lighting | fixed? |
+| 99 | 12-20 08:48 | 163 | the controls at the top are taking up too much screen realestate. | Buttons and controls (UI) | fixed |
+| 100 | 12-20 09:11 | 164 | build still shows 8:38am | Build and hosting | fixed |
+| 101 | 12-22 14:57 | 169 | on phone at some point it will get like 2x as fuzzy / jagged lines | Camera, walking, performance | fixed? |
+| 102 | 12-22 15:17 | 172 | this isn't working, the fade. | Buttons and controls (UI) | fixed |
+| 103 | 12-22 15:18 | 173 | i staill can;t walk into the back of the camper without falling into the floor fix that shit once and for all | Camera, walking, performance | fixed |
+| 104 | 12-22 15:18 | 174 | wrong | Cabinets and drawers | fixed? |
+| 105 | 12-22 15:19 | 175 | obscured, wrong | Cabinets and drawers | fixed? |
+| 106 | 12-22 15:23 | 178 | i'm getting a lot of black flashes when moving and looking around | Camera, walking, performance | fixed |
+| 107 | 12-22 15:23 | 180 | things like fridge door can only be closed from the "otuside" | Buttons and controls (UI) | fixed |
+| 108 | 12-22 15:24 | 182 | this is fake crap | Bath · invented | fixed |
+| 109 | 12-22 15:25 | 183 | extreme pixelation on mirror | Bath | fixed |
+| 110 | 12-22 15:26 | 184 | you hallucinated this bump under the dinete | Dinette · invented | fixed? |
+| 111 | 12-22 15:28 | 185 | this drawer pivots open (pivot / joint at bottom), its tiny just big enough to hold a sponge | Cabinets and drawers | fixed |
+| 112 | 12-22 15:29 | 186 | somehow the TV can no longer be stowed? | Bed and cabover | fixed |
+| 113 | 12-22 15:29 | 187 | the cabinet under the tv is all fucked up | Cabinets and drawers | fixed |
+| 114 | 12-22 15:32 | 193 | the constant black flashing when moving or settling makes this whole thing feel like a dumpster fire | Camera, walking, performance | fixed |
+| 115 | 12-22 15:33 | 195 | this is a full depth drawer not whatever this silly thing is | Cabinets and drawers | fixed |
+| 116 | 12-22 15:36 | 197 | on drawers i don;t want the rails selcted -- this goes for every drawer | Buttons and controls (UI) | fixed |
+| 117 | 12-22 15:36 | 198 | the stitiching on the dinette is super overdone | Dinette | fixed |
+| 118 | 12-22 15:37 | 200 | there is no pass through boot to the cab, you hallucinated that | Camper shell, roof and trim · invented | fixed |
+| 119 | 12-22 15:38 | 202 | the spice cabinet pulls out like the propane tray, not swings open. | Cabinets and drawers | fixed |
+| 120 | 12-22 15:38 | 205 | the stove burner looks like its on when it;s off | Kitchen | fixed |
+| 121 | 12-22 15:39 | 206 | these dots exists, but they are very suble and the same color as the main plastic surround | Windows and skylight | fixed? |
+| 122 | 12-22 15:39 | 207 | the truck is veyr darkly lit, like blackish | Lights and lighting | fixed |
+| 123 | 12-22 15:39 | 207 | whatever lighting this is on the back wall looks like doodoo | Lights and lighting | fixed |
+| 124 | 12-22 15:40 | 208 | no shelves in this | Cabinets and drawers · invented | fixed |
+| 125 | 12-22 15:40 | 208 | it goes deeper, like down to the base of the bed. | Cabinets and drawers | fixed |
+| 126 | 12-22 15:42 | 209 | shoyld not be hollow lol, close on the ends | Truck cab | fixed |
+| 127 | 12-22 15:43 | 210 | super bad lol | Camper shell, roof and trim | fixed |
+| 128 | 12-22 15:44 | 211 | no random yellow dot on propane tank | Propane and outside hatches · invented | fixed |
+| 129 | 12-22 15:46 | 212 | lighting is horrible | Lights and lighting | fixed |
+| 130 | 12-22 15:46 | 212 | bathroom looks nothing like reality | Bath | fixed |
+| 131 | 12-22 16:13 | 213 | door latch is disconneted from reality | Entry and screen door | fixed |
+| 132 | 12-22 16:17 | 214 | fix it | Kitchen | fixed |
+| 133 | 12-22 16:27 | 215 | there is a handle on this skylight, but not at all like your drew it lol | Windows and skylight | fixed |
+| 134 | 12-22 16:38 | 219 | this looks hilariously bad | Truck cab | fixed |
+| 135 | 12-22 16:39 | 220 | the glove box andcenter console open but have no depth and are useless as-is | Truck cab | fixed |
+| 136 | 12-22 16:39 | 221 | when i first enter the camper its dark, then i walk a tiny further and it's nicely lit | Lights and lighting | fixed |
+| 137 | 12-22 17:01 | 222 | you hallucinated an angle on the back of the camper | Camper shell, roof and trim · invented | fixed |
+| 138 | 12-22 17:01 | 222 | the part above the fender is colored / lighted really goofy | Truck body | fixed |
+| 139 | 12-23 07:51 | 225 | fix everything you know is wrong, this looks goofy: | Lights and lighting | fixed |
+| 140 | 12-23 07:51 | 226 | there is a tan column to the right of the cabinet in the bathroom | Bath | fixed |
+| 141 | 12-23 07:52 | 227 | the texture of the floor is uneven, it should be the "tiled look" only. | Camper shell, roof and trim | fixed |
+| 142 | 12-23 07:53 | 228 | there's a weird depression in the bathroom fibergass (circled) that should not be there | Bath · invented | fixed |
+| 143 | 12-23 07:54 | 229 | the microwave looks fake | Kitchen | fixed |
+| 144 | 12-23 07:54 | 229 | no cabinet has shevles, like not even one of them | Cabinets and drawers · invented | fixed |
+| 145 | 12-23 07:55 | 230 | the pillows on the bed are pleated, look for photos and remove them | Bed and cabover · invented | fixed |
+| 146 | 12-23 07:55 | 231 | these are too dramatic, look for photos they should be smaller | Camper shell, roof and trim | fixed |
+| 147 | 12-23 07:57 | 233 | extended mirrors float | Truck body | fixed |
+| 148 | 12-23 08:16 | 236 | fix these gaps | Truck body | fixed |
+| 149 | 12-23 08:16 | 236 | round the hood edge | Truck body | fixed |
+| 150 | 12-23 08:16 | 237 | shape of the window is random | Windows and skylight | fixed |
+| 151 | 12-23 08:16 | 237 | there's also some shit sticking out at the corner as highlighted | Truck body | fixed |
+| 152 | 12-23 08:17 | 238 | the a pillars | Truck cab | fixed |
+| 153 | 12-23 08:17 | 238 | chairs in the car look very amateur | Truck cab | fixed |
+| 154 | 12-23 08:18 | 239 | change the generator to look lke the face of this generator | Propane and outside hatches | fixed |
+| 155 | 12-23 08:18 | 240 | its facing out of the cubby, not sideways | Propane and outside hatches | fixed |
+| 156 | 12-23 08:21 | 241 | The partition between them doesn't exist inside the cubby | Cabinets and drawers · invented | fixed |
+| 157 | 12-23 08:25 | 243 | the little catch for the entry step is discontinuous and sits above / inside the door. | Steps | fixed |
+| 158 | 12-23 08:26 | 244 | make this bigger | Cabinets and drawers | fixed |
+| 159 | 12-23 08:27 | 245 | fix this silliness | Dinette | fixed |
+| 160 | 12-23 08:27 | 246 | there's no shelf / lifted floor in here | Cabinets and drawers · invented | fixed |
+| 161 | 12-23 08:29 | 248 | i can't crouch in the bed area | Camera, walking, performance | fixed |
+| 162 | 12-23 08:30 | 249 | if i walk to end of bed head is outside camper / in the wall. fix permanently | Camera, walking, performance | fixed |
+| 163 | 12-23 08:31 | 250 | light should be in the corner, not inside the above window trim | Lights and lighting | fixed |
+| 164 | 12-23 08:32 | 252 | i don't think tese ceiling trims end before the back wall | Camper shell, roof and trim | fixed |
+| 165 | 12-23 08:33 | 253 | this is a hallucinated mess. | Propane and outside hatches · invented | fixed |
+| 166 | 12-23 08:55 | 257 | build still says 8:18am | Build and hosting | fixed |
+| 167 | 12-23 08:58 | 258 | here's a picture under the hood, make the engine look right | Truck body | fixed |
+| 168 | 12-23 08:59 | 259 | i'm doing cmd shift r and still getting 8:18 built at :5173 and no favico | Build and hosting | fixed |
+| 169 | 12-23 09:06 | 261 | the strip of views should be draggable, the scroll is not intuitive | Buttons and controls (UI) | fixed |
+| 170 | 12-23 09:08 | 262 | look at the logo, why is it off center? | Camper shell, roof and trim | fixed |
+| 171 | 12-23 09:10 | 264 | they don't come off with the stair lol | Steps | fixed |
+| 172 | 12-23 09:11 | 265 | this opens with the hinge on the horizontal axis, not how you did it. | Dinette | fixed |
+| 173 | 12-23 09:12 | 266 | the handles are inthe wrong place | Cabinets and drawers | fixed |
+| 174 | 12-23 09:12 | 266 | they look jagged | Cabinets and drawers | fixed |
+| 175 | 12-23 09:12 | 266 | why is the floor so high, it should be near the floor height of the camper. | Cabinets and drawers | fixed |
+| 176 | 12-23 09:12 | 266 | there is no vent here, this is halluciantation | Cabinets and drawers · invented | fixed |
+| 177 | 12-23 09:14 | 269 | the bed was looking good but now its too wrinkly and there are some dark wrinkes lol | Bed and cabover | fixed |
+| 178 | 12-23 09:14 | 269 | there is a square depression in the cloth near the under tv cabinet. | Bed and cabover | fixed |
+| 179 | 12-23 09:15 | 270 | i'm inside a pillow lol | Camera, walking, performance | fixed |
+| 180 | 12-23 09:16 | 271 | fan looks nothing like this lol | Camper shell, roof and trim | fixed |
+| 181 | 12-23 09:16 | 273 | wardrobe by door has these silly huge handles :D | Cabinets and drawers | fixed |
+| 182 | 12-23 09:17 | 274 | glitching surround of cabinet | Cabinets and drawers | fixed |
+| 183 | 12-23 09:18 | 275 | my head is inside the structure lol | Camera, walking, performance | fixed |
+| 184 | 12-23 09:19 | 276 | cabinet door is inside the structure lol | Cabinets and drawers | fixed |
+| 185 | 12-23 09:20 | 278 | this partition doesn't exist | Cabinets and drawers · invented | fixed |
+| 186 | 12-23 09:20 | 278 | the joint isnt attachted to the wood even | Cabinets and drawers | fixed |
+| 187 | 12-23 09:21 | 279 | this is bunk as hell | Cabinets and drawers | fixed |
+| 188 | 12-23 09:23 | 281 | window shape is ridiculous. | Windows and skylight | fixed |
+| 189 | 12-23 09:23 | 281 | larialt / f350 logo look fake as hell. | Truck body | fixed |
+| 190 | 12-23 09:23 | 281 | there are weird hard corners coming out of the truck body. | Truck body | fixed |
+| 191 | 12-23 09:24 | 283 | the steps do not look like that lol | Steps | fixed |
+| 192 | 12-23 09:24 | 284 | i press v and have to press twice and it hcanges the camera and sometimes even where i am | Buttons and controls (UI) | fixed |
+| 193 | 12-23 09:25 | 287 | hood needs work | Truck body | fixed |
+| 194 | 12-23 09:27 | 288 | flushing the toilet is fake, the black opening hsould be a full circle | Bath | fixed |
+| 195 | 12-23 09:28 | 290 | this is a toilet paper holder, look at photos and fix. | Bath | fixed |
+| 196 | 12-23 09:29 | 291 | pantry door is too tall | Cabinets and drawers | fixed |
+| 197 | 12-23 09:29 | 291 | handle is in wrong place | Cabinets and drawers | fixed |
+| 198 | 12-23 09:29 | 291 | fridge / freezer handles are hallucinated and too big | Kitchen · invented | fixed |
+| 199 | 12-23 09:30 | 293 | fix the entry way to bed, use photos, make it real | Bed and cabover | fixed |
+| 200 | 12-23 09:47 | 295 | white corner seam looks wrong | Camper shell, roof and trim | fixed? |
+| 201 | 12-23 09:48 | 296 | what you drew as slats are actually pleat cloth that can go up and down: | Entry and screen door | fixed |
+| 202 | 12-23 09:50 | 297 | weird dots | Dots, dashes and shimmer | fixed? |
+| 203 | 12-23 09:50 | 297 | circular light under hood is wrong, its a long thing strip under the front edge. | Lights and lighting | fixed |
+| 204 | 12-23 09:50 | 297 | color temperature is more like flourescent (warm one) than the rest of the cab LEDs | Lights and lighting | fixed |
+| 205 | 12-23 09:53 | 298 | cabinet wood is bleeding through to range metal, please fix | Kitchen | fixed? |
+| 206 | 12-23 09:54 | 299 | this looks like doodoo | Propane and outside hatches | in progress |
+| 207 | 12-23 09:55 | 300 | northern lite font and size on the front of the rig look off | Camper shell, roof and trim | fixed |
+| 208 | 12-23 09:56 | 302 | v key still broken in my build | Buttons and controls (UI) | fixed |
+| 209 | 12-23 09:57 | 303 | windows relative to seam are wrong. use photos make it right | Windows and skylight | fixed |
+| 210 | 12-23 09:58 | 304 | truck width relative to camper width is wrong. | Truck body | fixed |
+| 211 | 12-23 09:58 | 304 | body corner at back of truck should be more rounded. | Truck body | fixed |
+| 212 | 12-23 09:58 | 304 | the place where the jack connects actually wraps under the caper not past the end | Camper shell, roof and trim | fixed |
+| 213 | 12-23 10:00 | 305 | make this logo look more real | Truck body | fixed |
+| 214 | 12-23 10:00 | 306 | flap doesnt just come out of the body, look at photos, make it just inside the fender and real | Truck body | fixed |
+| 215 | 12-23 10:01 | 307 | exhaust pipes are open on the inside, thats not how a muffler works :) | Truck body | fixed |
+| 216 | 12-23 10:11 | 308 | pillows look like raviloi lol, they have body. | Bed and cabover | fixed |
+| 217 | 12-23 10:11 | 308 | the pillow below is open o nthe side and hollow | Bed and cabover | fixed |
+| 218 | 12-23 10:12 | 309 | in that position its moving by itself up and down vibrating fast | Camera, walking, performance | fixed |
+| 219 | 12-23 10:12 | 311 | these things don't intersect | Bed and cabover | fixed |
+| 220 | 12-23 10:14 | 312 | dotted edges | Dots, dashes and shimmer | in progress |
+| 221 | 12-23 10:14 | 314 | i get the vibrating up and down standing in the bed too | Camera, walking, performance | fixed |
+| 222 | 12-23 10:15 | 315 | there's a wood piece here, find it in pics and replicate | Bed and cabover | fixed |
+| 223 | 12-23 10:16 | 316 | this drawer goes deep, like to the based of the bed | Cabinets and drawers | fixed |
+| 224 | 12-23 10:18 | 317 | placing of window is wrong | Windows and skylight | in progress |
+| 225 | 12-23 10:18 | 317 | size of window is too small. | Windows and skylight | fixed? |
+| 226 | 12-23 10:18 | 317 | lights are in the corners. | Lights and lighting | fixed |
+| 227 | 12-23 10:19 | 319 | grating looks a little fuckity | Kitchen | in progress |
+| 228 | 12-23 10:20 | 320 | door latches hallucinated | Bath · invented | fixed |
+| 229 | 12-23 10:20 | 321 | corner and round, what is this shit lol. | Entry and screen door | in progress |
+| 230 | 12-23 10:22 | 322 | you'll see more funny jumping up and down | Camera, walking, performance | fixed |
+| 231 | 12-23 10:24 | 324 | more door corner strangeness | Entry and screen door | in progress |
+| 232 | 12-23 10:25 | 325 | hallucination there's no middle hinge on the wardrobe | Cabinets and drawers · invented | fixed |
+| 233 | 12-23 10:25 | 326 | fridge handles lool better and more real, but they're too big, shrink them down a little | Kitchen | fixed |
+| 234 | 12-23 10:27 | 327 | these are rounded same as the other corners... look at images | Dinette | fixed |
+| 235 | 12-23 10:28 | 328 | make this more real | Bath | open |
+| 236 | 12-23 10:30 | 329 | these are behind the freezer door, just a little below where they're at | Kitchen | fixed |
+| 237 | 12-23 10:31 | 330 | controls is under the other pane it looks goofy. | Buttons and controls (UI) | in progress |
+| 238 | 12-23 10:32 | 332 | looks horrible, you made it worse lol. | Entry and screen door | in progress |
+| 239 | 12-23 10:32 | 332 | what are all the dashed lines and dots. | Dots, dashes and shimmer | in progress |
+| 240 | 12-23 10:32 | 332 | the door is rounded at the top, wtf. | Entry and screen door | in progress |
+| 241 | 12-23 10:33 | 334 | pleasts should cut down light significanty, screen not so | Windows and skylight | in progress |
+| 242 | 12-23 10:34 | 335 | look at photos, this is WAY wrong lol | Windows and skylight | in progress |
+| 243 | 12-23 10:35 | 337 | these lights are too potent in daytime | Lights and lighting | in progress |
+| 244 | 12-23 10:37 | 338 | what is this glitch | Dots, dashes and shimmer | in progress |
+| 245 | 12-23 10:38 | 339 | flaw | Kitchen | in progress |
+| 246 | 12-23 10:40 | 340 | door has black frame around the edge | Entry and screen door | in progress |
+| 247 | 12-23 10:41 | 341 | the door and screen open together -- the screen door latches to the main door. | Entry and screen door | in progress |
+| 248 | 12-23 10:45 | 342 | light is in ceiling | Lights and lighting | in progress |
+| 249 | 12-23 10:47 | 343 | this is hilariously bad | Entry and screen door | in progress |
+| 250 | 12-23 10:48 | 346 | controls pane is still messed up | Buttons and controls (UI) | in progress |
+| 251 | 12-23 10:51 | 347 | lots of jagged edges and dots | Dots, dashes and shimmer | in progress |
+| 252 | 12-23 10:52 | 351 | these are set in a little black panel, look at images, what happened here lol | Lights and lighting | in progress |
+| 253 | 12-23 10:53 | 352 | backup camera is a laugh | Camper shell, roof and trim | in progress |
+| 254 | 12-23 10:53 | 353 | make these lights look more real, looks bad | Lights and lighting | in progress |
+
+## For later sessions
+
+To append: run `python3 scripts/messages.py --since=353` from the repo folder, add one row per correction, update the statuses, then update the headline and every table so that they still add up to the number of rows.
+
+Last message covered: **353** (2026-12-23 10:53).

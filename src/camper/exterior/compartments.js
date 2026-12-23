@@ -13,114 +13,70 @@ import { labelPlane, onWall } from './util.js';
 import { createLight } from '../../core/lights.js';
 import { markDynamic } from './merge.js';
 import { hondaEU2200i } from './generator.js';
+import { cylinder20lb } from './lp-tank.js';
+import { pan, holdDown, slide, regulator, hoseTube } from './lp-rack.js';
+import { relight, boxMat } from './hatch-light.js';
 import { exteriorShower } from './driver-fittings.js';
 
 const OC = OPENINGS.compartments;
 
 // ---------------------------------------------------------------------------
-function cylinder20lb(label = 'MANCHESTER') {
-  // Standard 20 lb BBQ cylinder (photo 5965): Ø 12.25" (0.311 m), 18.25" overall.
-  // Squat black body about as tall as wide, short white domes, slim white
-  // collar ring with two hand cut-outs, short white foot ring.
-  const g = new THREE.Group();
-  const R = 0.311 / 2;
-  const yFoot = 0.035, yBody0 = 0.06, yBody1 = 0.36, yTop = 0.405, yCollar = 0.465;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 320;
-  const x = c.getContext('2d');
-  x.fillStyle = '#121212'; x.fillRect(0, 0, 1024, 320);
-  for (const off of [0, 512]) {
-    x.fillStyle = '#fff'; x.font = 'bold 66px Arial'; x.fillText(label, off + 52, 96);
-    x.fillStyle = '#c8161d'; x.font = 'bold 34px Arial'; x.fillText('TANK', off + 220, 134);
-    x.fillStyle = '#fff'; x.font = 'bold 52px Arial'; x.fillText('Grill', off + 200, 206); x.fillText('Cylinder', off + 150, 262);
-    x.fillStyle = '#f2f2f2'; x.fillRect(off + 40, 282, 430, 16); x.fillStyle = '#c8161d'; x.fillRect(off + 40, 298, 430, 6);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, yBody1 - yBody0, 48, 1, true), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 }));
-  body.position.y = (yBody0 + yBody1) / 2; body.castShadow = true; g.add(body);
-  const white = new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.4, side: THREE.DoubleSide });
-  const top = lathe([[R, yBody1], [R * 0.97, yBody1 + 0.022], [R * 0.82, yBody1 + 0.04], [0.06, yTop], [0, yTop + 0.002]].map(([r, y]) => [r, y]), white, { segments: 48 });
-  g.add(top);
-  const bot = lathe([[0, yFoot - 0.005], [R * 0.8, yFoot], [R * 0.97, yBody0 - 0.012], [R, yBody0]], white, { segments: 48 });
-  g.add(bot);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 0.88, yFoot, 40, 1, true), white); foot.position.y = yFoot / 2; g.add(foot);
-  // collar ring with two hand cut-outs
-  for (const t0 of [0.35, Math.PI + 0.35]) {
-    const arc = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, yCollar - (yTop - 0.015), 24, 1, true, t0, Math.PI - 0.7), white);
-    arc.position.y = (yCollar + yTop - 0.015) / 2; g.add(arc);
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.006, 6, 24, Math.PI - 0.7), white); lip.rotation.x = Math.PI / 2; lip.rotation.z = -t0 + Math.PI / 2 - (Math.PI - 0.7); lip.position.y = yCollar; g.add(lip);
-  }
-  // OPD valve inside the collar + triangular handwheel
-  const brass = mat('brass');
-  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.06, 14), brass);
-  valve.position.y = yTop + 0.025; g.add(valve);
-  const wheel = new THREE.Group();
-  const tri = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.014, 3), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5 }));
-  wheel.add(tri);
-  wheel.position.y = yTop + 0.06; g.add(wheel);
-  const outlet = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 10), brass);
-  outlet.rotation.z = Math.PI / 2; outlet.position.set(0.035, yTop + 0.02, 0); g.add(outlet);
-  return { g, wheel, valve, top: yTop + 0.07, body };
-}
-
+// Propane closet (photo 5965 open; 2824, 9458, 5546, 1370, 1957 shut). Cylinders: lp-tank.js, tray and regulator: lp-rack.js.
 function propane(app, group) {
-  const s = OC.propane;
+  // The door as it measures in 5965, 2824 and 9458 against the vinyl swoosh above it: opening 36 × 52 cm, its lower edge 4 cm above the wall's.
+  const s = { ...OC.propane, y: [CAMPER.wingBottomY + 0.043, CAMPER.wingBottomY + 0.561] };
   let trayRef = null;
   // The sealed locker sits inside the kitchen base: its box stops 4 mm short
   // of the forward base drawer (x 0.92) and under the forward drawer's box (top 2.101).
-  // Two Ø0.311 cylinders in line need ≥ 0.32 m clear width and must pass the
-  // flange hole, so the box keeps x 0.924–1.244 (photo 5965: snug fit, ~6 cm
-  // headroom above the collars).
-  const ac = (s.x[0] + s.x[1]) / 2, yc = (s.y[0] + s.y[1]) / 2;
-  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: -(s.y[1] - s.y[0]) / 2 + 0.008, y1: 2.101 - yc };
-  const H = buildHatch(app, group, s, { id: 'propane', label: 'Propane closet', hinge: 'right', depth: 0.635, r: 0.045, latches: 1, latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.05, -0.02]], box,
+  const ac = (s.x[0] + s.x[1]) / 2, yc = (s.y[0] + s.y[1]) / 2, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0];
+  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: 1.5922 - yc, y1: 2.101 - yc };
+  const H = buildHatch(app, group, s, { id: 'propane', label: 'Propane closet', hinge: 'right', depth: 0.635, r: 0.062, latches: 1, latchPos: [[-w / 2 + 0.043, 0.005]], box, back: 'stamped', flangeGrow: 0.048, ledge: 0.0058,
     beforeToggle: (act) => { if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1400); return false; } return true; },
-    louvered: [-1, 1].map((k) => ({ w: 0.105, h: 0.075, n: 3, x: k * 0.062, y: (s.y[1] - s.y[0]) / 2 - 0.085 })) });
-  { const am = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.018, 0.008, 24), mat('amberLens')); am.rotation.x = Math.PI / 2; am.position.set(0.11, -0.2, 0.014); H.door.add(am); }
-  // lower vent louvers too (propane lockers vent at the bottom)
-  // sliding tray
-  const tray = new THREE.Group();
-  H.tub.add(tray);
-  const tx = 0.0125; // cylinder axis (local x), centred in the flange hole
-  tray.position.x = tx;
-  const trayW = box.x1 - box.x0 - 0.012;
-  const trayPlate = rbox(trayW, 0.012, 0.63, mat('trimAluminum'), { r: 0.003 });
-  trayPlate.position.set((box.x0 + box.x1) / 2 - tx, -H.h / 2 + 0.03, -0.318);
-  tray.add(trayPlate);
-  const lip = rbox(trayW, 0.05, 0.012, mat('trimAluminum'), { r: 0.003 });
-  lip.position.set((box.x0 + box.x1) / 2 - tx, -H.h / 2 + 0.05, -0.012); tray.add(lip);
-  const pull = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), mat('chrome'));
-  pull.position.set(0, -H.h / 2 + 0.06, 0.0); pull.rotation.z = Math.PI; tray.add(pull);
-  const tA = cylinder20lb(), tB = cylinder20lb();
-  const yT = -H.h / 2 + 0.036; // cylinder foot on the tray plate
-  tA.g.position.set(0, yT, -0.472); // inner (A)
-  tB.g.position.set(0, yT, -0.159); // outer (B) — tanks touching, in line
-  tray.add(tA.g, tB.g);
-  // two-stage auto-changeover regulator between tanks
-  const reg = new THREE.Group();
-  const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 24), mat('plasticGrey'));
-  rb.rotation.x = Math.PI / 2; reg.add(rb);
-  const ind = new THREE.Mesh(new THREE.CircleGeometry(0.018, 20), new THREE.MeshStandardMaterial({ color: 0x20a040, roughness: 0.35 })); // mechanical flag, not a light
-  ind.position.z = 0.028; reg.add(ind);
-  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0x111111 }));
-  knob.rotation.x = Math.PI / 2; knob.position.z = 0.047; reg.add(knob);
-  // nests between the two collars (photo 5965), below the countertop
-  const yR = yT + 0.425;
-  reg.position.set(0, yR, -0.3155);
-  reg.rotation.y = Math.PI / 2; // dial + indicator face forward (+x), toward the opened door
-  tray.add(reg);
-  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.6 });
-  const yV = yT + 0.425; // POL outlet height
-  tray.add(tube([[0.06, yV, -0.472], [0.085, yV + 0.025, -0.41], [0.03, yR - 0.02, -0.345]], 0.007, hoseMat));
-  tray.add(tube([[0.06, yV, -0.159], [0.085, yV + 0.025, -0.22], [0.03, yR - 0.02, -0.286]], 0.007, hoseMat));
-  tray.add(tube([[-0.03, yR, -0.32], [-0.1, yR + 0.015, -0.42], [-0.13, yR + 0.025, -0.6]], 0.009, hoseMat));
-
-  markDynamic(tray, tA.wheel, tB.wheel, ind.material);
-  const trayAct = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { tray.position.z = t * 0.5; } });
+    louvered: [-1, 1].flatMap((k) => [{ w: 0.094, h: 0.087, n: 3, x: k * 0.061, y: h / 2 - 0.082 }, { w: 0.094, h: 0.060, n: 2, x: k * 0.061, y: -h / 2 + 0.050 }]) });
+  { // round orange reflector low on the hinge side, two half fields in a rim
+    const D = new THREE.Group(); D.position.set(0.090, -0.139, 0.0084); H.door.add(D);
+    const rim = lathe([[0, 0], [0.0285, 0], [0.0285, 0.0032], [0.0268, 0.0046], [0.0256, 0.0042], [0, 0.0042]], mat('amberLens'), { segments: 40 }); rim.rotation.x = Math.PI / 2; D.add(rim);
+    const lens = labelPlane(0.0512, 0.0512, (g, W, Hh) => { g.beginPath(); g.arc(W / 2, Hh / 2, W / 2 - 1, 0, 7); g.clip(); g.fillStyle = '#e8590a'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#c9430a'; g.fillRect(W / 2, 0, W / 2, Hh); g.strokeStyle = 'rgba(255,176,90,0.45)'; g.lineWidth = 1; for (let i = -W; i < W; i += 7) for (const d of [1, -1]) { g.beginPath(); g.moveTo(i, d > 0 ? 0 : Hh); g.lineTo(i + W, d > 0 ? Hh : 0); g.stroke(); } g.fillStyle = 'rgba(120,34,0,0.7)'; g.fillRect(W / 2 - 1.5, 0, 3, Hh); }, { pxPerM: 4000 });
+    lens.position.z = 0.0046; D.add(lens);
+  }
+  // Tray frame: x forward, y up from the pan, z out. The two axes lie in line behind the door.
+  const T = markDynamic(new THREE.Group()); H.tub.add(T);
+  const tx = 0.0125, yPan = 1.6245 - yc, zA = -0.4775, zB = -0.1585, zm = (zA + zB) / 2;
+  const tray = new THREE.Group(); tray.position.set(tx, yPan, 0); T.add(tray);
+  const P = pan(zA, zB); P.position.x = 0.0015; tray.add(P);
+  const tA = cylinder20lb({ seed: 5, open: 177, out: 203 }), tB = cylinder20lb({ seed: 23, open: 173, out: 157 });
+  tA.g.position.set(0, 0.0004, zA); tB.g.position.set(0, 0.0004, zB); tray.add(tA.g, tB.g);     // inner (A), outer (B), a finger apart
+  const hold = holdDown(0.112, 0.3868); hold.position.z = zm; tray.add(hold);
+  const R = regulator(), yR = -0.016; R.g.position.set(0, yR, zm); tray.add(R.g);
+  // pigtails: out of the coupling, up and over, back across the shoulder to the regulator (5965)
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.55 });
+  for (const [t, z, k] of [[tA, zA, -1], [tB, zB, 1]]) {
+    const a = t.tip, b = [R.inlet[0], R.inlet[1] + yR, zm + k * R.inlet[2]], d = t.dir;
+    const pig = new THREE.Mesh(hoseTube([[a.x, a.y, z + a.z], [a.x + d.x * 0.014, a.y + 0.006, z + a.z + d.z * 0.014], [-0.112, 0.4215, z + k * 0.060], [-0.122, 0.4060, z + k * 0.084], [-0.118, 0.3800, z + k * 0.090], [-0.108, 0.3690, z + k * 0.066], [-0.105, 0.3705, z + k * 0.018], [-0.104, 0.3630, z - k * 0.036], [b[0], b[1], b[2] + k * 0.016], b], 0.0062, 72, 10), rubber);
+    pig.castShadow = true; tray.add(pig);
+  }
+  const tag = labelPlane(0.030, 0.0135, (g, W, Hh) => { g.fillStyle = '#e4e4e0'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.30}px Arial`; g.fillText('MAX 350 PSIG', 5, Hh * 0.36); g.font = `${Hh * 0.19}px Arial`; g.fillText('LP-GAS HOSE  CGA 8.1', 5, Hh * 0.62); g.fillText('TYPE III  1/4 IN  ULC', 5, Hh * 0.86); }, { pxPerM: 5000 });
+  tag.geometry = new THREE.CylinderGeometry(0.0066, 0.0066, 0.024, 16, 1, true); tag.rotation.x = Math.PI / 2; tag.position.set(-0.1052, 0.3706, zA - 0.024); tray.add(tag);   // printed band round the hose
+  // slides, one on each side wall
+  const yS = -0.0108, sl = [slide(box.x0 - tx, -1, yS, -0.622, 0.598), slide(box.x1 - tx, 1, yS, -0.622, 0.598)], mids = markDynamic(new THREE.Group()), rails = new THREE.Group();
+  mids.position.set(tx, yPan, 0); rails.position.copy(mids.position); H.tub.add(mids, rails);
+  for (const q of sl) { rails.add(q.fixed); mids.add(q.mid); tray.add(q.run); }
+  // low-pressure hose: falls from the regulator and trails back along the rear side to the line at the inner end; the tray pulls it out with it
+  const hose = markDynamic(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0x131415, roughness: 0.62 }))); hose.name = 'lpSupplyHose'; hose.castShadow = true; H.tub.add(hose);
+  { const el = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 6), mat('brass')); el.rotation.x = Math.PI / 2; el.position.set(-0.1315, yPan + 0.036, -0.622); H.tub.add(el); }
+  const mix = THREE.MathUtils.lerp, layHose = (out) => {
+    const x = tx + R.outlet[0], y = yPan + yR, z = zm + out, k = THREE.MathUtils.smoothstep(z, -0.02, 0.13);
+    const g = hoseTube([[x, y + R.outlet[1], z], [x - 0.002, y + 0.115, z - 0.002], [mix(-0.126, -0.150, k), y + mix(0.076, 0.050, k), z - mix(0.018, 0.026, k)], [mix(-0.131, -0.160, k), y + mix(0.052, 0.014, k), z - mix(0.066, 0.092, k)], [mix(-0.1315, -0.158, k), y + mix(0.0515, 0.026, k), mix(z - 0.12, z - 0.180, k)], [-0.1315, y + 0.052, mix(z - 0.17, -0.075, k)], [-0.1315, y + 0.052, -0.612]], 0.0100, 64, 10);
+    hose.geometry.dispose(); hose.geometry = g;
+  };
+  relight(T); relight(rails); relight(mids); hose.material = boxMat(hose.material);
+  markDynamic(tA.wheel, tB.wheel, R.knob, R.flag);
+  const trayAct = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { T.position.z = t * 0.56; mids.position.z = t * 0.28; layHose(t * 0.56); } });
   trayRef = trayAct;
   const vA = new Actuator({ duration: 0.8, ease: ease.inOut, apply: (t) => { tA.wheel.rotation.y = t * Math.PI * 3; } });
   const vB = new Actuator({ duration: 0.8, ease: ease.inOut, apply: (t) => { tB.wheel.rotation.y = t * Math.PI * 3; } });
   vA.set(sys.propane.valveA ? 1 : 0, { instant: true }); vB.set(sys.propane.valveB ? 1 : 0, { instant: true });
-  registerInteractable([trayPlate, lip, pull, tA.body, tB.body, tA.g.children[1], tB.g.children[1]], {
+  registerInteractable([P, tA.body, tB.body, ...tA.shell, ...tB.shell], {
     id: 'propane.tray', label: 'Propane sliding tray (2 × 20 lb)', group: 'Compartments',
     action: () => { playSfx('drawer', H.root, { zone: 'outside' }); trayAct.toggle(); },
     state: () => (trayAct.target > 0.5 ? 'Out' : 'In'), verb: () => (trayAct.target > 0.5 ? 'Slide in' : 'Slide out'),
@@ -135,21 +91,22 @@ function propane(app, group) {
   });
   valveEntry('propane.valveA', 'Propane cylinder A (inner) valve', tA, vA, 'valveA');
   valveEntry('propane.valveB', 'Propane cylinder B (outer) valve', tB, vB, 'valveB');
-  registerInteractable([rb, knob, ind], {
+  registerInteractable([R.body, R.dial, R.cap, R.knob, R.window, R.flag], {
     id: 'propane.regulator', label: 'Auto-changeover regulator', group: 'Compartments',
     action: () => { sys.propane.active = sys.propane.active === 'a' ? 'b' : 'a'; playSfx('click', H.root, { zone: 'outside' }); },
     state: () => `Supplying from ${sys.propane.active.toUpperCase()} · indicator ${indicatorGreen() ? 'green' : 'red'}`,
     verb: () => 'Switch supply cylinder',
   });
   const indicatorGreen = () => { const p = sys.propane; return (p.active === 'a' ? p.a : p.b) > 0.01 && (p.active === 'a' ? p.valveA : p.valveB); };
-  app.onUpdate(() => { ind.material.color.setHex(indicatorGreen() ? 0x20a040 : 0xc02020); });
+  const lever = new Smoother(sys.propane.active === 'a' ? 1 : 0, 9);                    // the lever points at the cylinder in service (A = inner, −z)
+  app.onUpdate((dt) => { R.flag.material.color.setHex(indicatorGreen() ? 0x20a040 : 0xc02020); lever.target = sys.propane.active === 'a' ? 1 : 0; R.knob.rotation.y = lever.tick(dt) * Math.PI; });
   return H;
 }
 
 // ---------------------------------------------------------------------------
 function battery(app, group) {
   const s = OC.battery;
-  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
+  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, back: 'stamped', latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
     louvered: [{ w: 0.12, h: 0.075, n: 3, x: 0.02, y: 0.115 }, { w: 0.12, h: 0.05, n: 2, x: 0.02, y: -0.12 }] });
   const b = new THREE.Group();
   const grey = new THREE.MeshStandardMaterial({ color: 0x9a9fa5, roughness: 0.5 });
@@ -173,8 +130,7 @@ function battery(app, group) {
   for (const z of [-0.055]) { const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0xe6c21a })); lug.position.set(-0.06, 0.135, z); lug.rotation.x = Math.PI / 2; b.add(lug); }
   const neg = labelPlane(0.04, 0.012, (g, W, Hh) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#d0141a'; g.font = `bold ${Hh * 0.8}px Arial`; g.fillText('NEG', 4, Hh * 0.82); }, { pxPerM: 3000 });
   neg.position.set(0.02, 0.165, -0.09); neg.rotation.x = -0.6; b.add(neg);
-  b.position.y = -0.0;
-  H.tub.add(b);
+  H.tub.add(relight(b));
   registerInteractable([body, lid], {
     id: 'battery.lifepo4', label: 'LiFePO4 house battery', group: 'Power',
     action: () => flash(`House battery ${Math.round(sys.battery.soc * 100)}% · ${sys.battery.volts.toFixed(2)} V · ${sys.battery.amps >= 0 ? 'charging' : 'discharging'} ${Math.abs(sys.battery.amps).toFixed(1)} A`),
@@ -186,7 +142,7 @@ function battery(app, group) {
 // ---------------------------------------------------------------------------
 function fridgeAccess(app, group) {
   const s = OC.fridgeAccess;
-  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, latches: 1, cutDepth: 0.025,
+  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, latches: 1, cutDepth: 0.025, back: 'stamped',
     louvered: [-1, 0, 1].map((k) => ({ w: 0.112, h: 0.31, n: 14, x: k * 0.122, y: 0.028 })) });
   const w = H.w, h = H.h;
   const blk = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7, metalness: 0.3 });
@@ -214,6 +170,7 @@ function fridgeAccess(app, group) {
   caution.position.set(0.15, -0.02, -0.039); H.tub.add(caution);
   const lbl = labelPlane(0.08, 0.05, (g, W, Hh) => { g.fillStyle = '#ddd'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.18}px Arial`; g.fillText('DOMETIC', 6, Hh * 0.25); g.font = `${Hh * 0.12}px Arial`; g.fillText('2-WAY  LP / 120V', 6, Hh * 0.5); g.fillText('6.3 cu ft', 6, Hh * 0.72); }, { pxPerM: 2400 });
   lbl.position.set(0.11, -h / 2 + 0.07, -0.039); H.tub.add(lbl);
+  relight(H.tub);
   let tt = 0;
   app.onUpdate((dt) => { tt += dt; flame.scale.set(1 + Math.sin(tt * 31) * 0.08, 0.85 + Math.sin(tt * 17) * 0.15 + Math.sin(tt * 41) * 0.05, 1); });
   return H;
@@ -293,6 +250,10 @@ function plumbing(app, group) {
   const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: 0.5, r: 0.05, latches: 2,
     latchPos: [[(OC.plumbing.x[1] - OC.plumbing.x[0]) / 2 - 0.05, 0.12], [(OC.plumbing.x[1] - OC.plumbing.x[0]) / 2 - 0.05, -0.12]],
     onMove: (t) => bayLight?.set(t > 0.15) });
+  { // sticker on the back of the door, near the hinge (3064)
+    const st = labelPlane(0.088, 0.056, (g, W, Hh) => { g.fillStyle = '#ecebe8'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#e8861c'; g.fillRect(W * 0.05, Hh * 0.07, W * 0.9, Hh * 0.36); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.font = `bold ${Hh * 0.27}px Arial, sans-serif`; g.fillText('\u26A0 WARNING', W / 2, Hh * 0.35); g.font = `600 ${Hh * 0.125}px Arial, sans-serif`; g.fillText('DO NOT STORE COMBUSTIBLE', W / 2, Hh * 0.62, W * 0.92); g.fillText('MATERIAL IN THIS AREA', W / 2, Hh * 0.80, W * 0.92); }, { pxPerM: 3600 });
+    st.rotation.y = Math.PI; st.position.set(-(s.x[1] - s.x[0]) / 2 + 0.105, (s.y[1] - s.y[0]) / 2 - 0.066, -0.0133); H.door.add(st);
+  }
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('clearLens'));
   dome.rotation.x = -Math.PI / 2; dome.scale.set(1, 0.6, 1); dome.position.set((s.x[1] - s.x[0]) / 2 - 0.06, (s.y[1] - s.y[0]) / 2 - 0.05, -0.08);
   H.tub.add(dome);
@@ -418,14 +379,15 @@ function waterHeater(app, group) {
   const s = OC.waterHeater;
   const yMid = (s.y[0] + s.y[1]) / 2; // the box stays under the front bench seat (y 1.925)
   const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.42, r: 0.03, latches: 1, box: { y0: 1.612 - yMid, y1: 1.80 - yMid }, flangeGrow: 0.014, flangeWidth: 0.012, gasketMat: mat('hatchPlastic'),
-    latchPos: [[0.02, (s.y[1] - s.y[0]) / 2 - 0.035]], openAngle: 1.62,
+    latchPos: [[0.02, (s.y[1] - s.y[0]) / 2 - 0.035]], openAngle: 1.62, insideZ: -0.0128,
     louvered: { w: 0.1, h: 0.1, n: 5, x: -(s.x[1] - s.x[0]) / 2 + 0.09, y: 0.04 } });
   const w = H.w, h = H.h, T = H.tub;
   // mesh grille on the door (right part) + instruction plate on the inner face (photos 3061/3062)
   const meshG = labelPlane(0.17, 0.13, (g, W, Hh) => { g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, W, Hh); g.strokeStyle = '#b9bab6'; g.lineWidth = 3; for (let i = 0; i < W; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, Hh); g.stroke(); } for (let j = 0; j < Hh; j += 10) { g.beginPath(); g.moveTo(0, j); g.lineTo(W, j); g.stroke(); } }, { pxPerM: 1500 });
   meshG.position.set(0.07, 0.035, 0.013); H.door.add(meshG);
   const plate = labelPlane(w - 0.08, h * 0.42, (g, W, Hh) => { g.fillStyle = '#d8d6cf'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#c8161d'; g.fillRect(W * 0.35, Hh * 0.08, W * 0.3, Hh * 0.1); g.fillStyle = '#222'; g.font = `${Hh * 0.06}px Arial`; for (let i = 0; i < 9; i++) g.fillText('FOR YOUR SAFETY READ BEFORE LIGHTING — SUBURBAN SW6DE ' + '. '.repeat(i), 6, Hh * (0.28 + i * 0.075)); }, { pxPerM: 1800 });
-  plate.rotation.y = Math.PI; plate.position.set(0, h * 0.2, -0.0135); H.door.add(plate);
+  plate.rotation.set(0, Math.PI, Math.PI); plate.position.set(0, -h * 0.2, -0.0135);   // reads upright on the lowered door (3062)
+  H.door.add(plate);
   const fTop = 1.9 - yMid, fBot = -h / 2 + 0.015;
   const face = rbox(w - 0.03, fTop - fBot, 0.01, new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.5 }), { r: 0.006 });
   face.position.set(0, (fTop + fBot) / 2, -0.06); T.add(face);
@@ -450,6 +412,7 @@ function waterHeater(app, group) {
   const elec = rbox(0.06, 0.05, 0.025, mat('plasticGrey'), { r: 0.004 }); elec.position.set(0.02, -0.08, -0.04); T.add(elec);
   const lbl = labelPlane(0.1, 0.045, (g, W, Hh) => { g.fillStyle = '#f1efe9'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#123f8c'; g.font = `bold ${Hh * 0.24}px Arial`; g.fillText('SUBURBAN', 5, Hh * 0.3); g.fillStyle = '#222'; g.font = `${Hh * 0.15}px Arial`; g.fillText('SW6DE  6 gal', 5, Hh * 0.55); g.fillText('GAS / ELECTRIC', 5, Hh * 0.8); }, { pxPerM: 2600 });
   lbl.position.set(0.04, 0.06, -0.054); T.add(lbl);
+  relight(T);
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 700 }, { type: 'peaking', frequency: 120, Q: 1.2, gain: 6 }], gain: 0.4, object: face, zone: 'outside', refDistance: 1 });
   let tt = 0;
   app.onUpdate((dt) => {
@@ -476,9 +439,10 @@ function waterHeater(app, group) {
 function underStairs(app, group) {
   const s = OC.underStairs;
   let trayRef = null;
-  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 0.8, r: 0.035, latches: 2, openAngle: 1.3,
+  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 0.8, r: 0.035, latches: 2, openAngle: 1.3, back: 'smooth',
     beforeToggle: (act) => {
       if (act.target < 0.5 && app.devices['step.removable']?.onBumper?.()) { flash('Remove the 3rd step first'); return false; }
+      if (act.target < 0.5 && app.devices['rear.steps']?.folded?.()) { flash('Fold the rear steps down first'); return false; }          // folded up they lie on the deck, in the hatch's way
       if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1500); return false; }
       return true;
     } });
@@ -503,6 +467,7 @@ function underStairs(app, group) {
     enabled: () => {
       if (H.act.target < 0.5) return 'Lift the under-stairs hatch first';
       if (app.devices['step.removable']?.onBumper?.()) return 'Remove the 3rd step first';
+      if (app.devices['rear.steps']?.folded?.()) return 'Fold the rear steps down first';
       return true;
     },
   });

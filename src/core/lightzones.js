@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { GI_GLSL, giUniforms } from './gi.js';
+import { lzOutGain } from './outgain.js';
 
 const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
@@ -48,6 +49,7 @@ const shared = {
   ...lampUniforms,
   lzNicheMin: { value: new THREE.Vector3(9, 9, 9) }, lzNicheMax: { value: new THREE.Vector3(9, 9, 9) },
   lzLampSoft: { value: new Float32Array(LAMP_SLOTS) },
+  lzOutGain,
 };
 
 /** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
@@ -62,10 +64,12 @@ uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
 uniform vec3 lzNicheMax;
+uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 uniform float lzLampSoft[ ${LAMP_SLOTS} ];
 int lzFragZone = 0;
+bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
@@ -130,12 +134,20 @@ vec3 lzProbe( vec3 d, float lod, bool parallax ) {
 #endif
 `;
 
+// Edge smoothing (MSAA) runs the shader for pixels a triangle only partly covers, and by default hands it values taken at the pixel's middle,
+// which can lie past the triangle's edge: past a wall's edge the sun shines, so edges everywhere were strewn with bright dots. `centroid`
+// takes the values inside the covered part instead.
+const CENTROID = [[/(^|[^\w])varying (vec4 vDirectionalShadowCoord|vec4 vSpotLightCoord|vec3 vViewPosition|vec3 vWorldPosition)/g, '$1centroid varying $2']];
+const PLAIN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocentroid');      // the old way, for scripts/sundots.mjs to compare with
+export const centroid = (src) => PLAIN ? src : CENTROID.reduce((q, [a, b]) => q.replace(a, b), src);
+for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.ShaderChunk[k] = centroid(THREE.ShaderChunk[k]);
+
 let chunks = null;
 function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal );');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.055 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -160,7 +172,7 @@ function patchChunks(lampShadows) {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
   // baked GI already contains the sky/hemisphere ambient, with walls in the way
   const am = 'vec3 iblIrradiance = vec3( 0.0 );';
   if (!lf.includes(am)) throw new Error('ambient layout changed');
@@ -203,13 +215,15 @@ function patchMaterial(m) {
   m.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(m, shader, renderer);
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
-    shader.fragmentShader = shader.fragmentShader
+    shader.vertexShader = centroid(shader.vertexShader);
+    shader.fragmentShader = centroid(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\n' + chunks.glsl)
       .replace('#include <lights_fragment_begin>', chunks.lf)
-      .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
+      .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
+      .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz15|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz19|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -329,6 +343,7 @@ function installProbes(app) {
   const step = (p) => {
     const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
     const ac = r.autoClear, sm = r.shadowMap.autoUpdate;
+    const og = lzOutGain.value; lzOutGain.value = 1;           // the room's own reflections and light level keep the true brightness of the windows
     mirrorState.frozen = true;
     try {
       if (p.face < 6) {
@@ -349,7 +364,7 @@ function installProbes(app) {
       }
     } finally {
       r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm;
-      mirrorState.frozen = false;
+      mirrorState.frozen = false; lzOutGain.value = og;
     }
   };
 
@@ -368,11 +383,8 @@ function installProbes(app) {
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
 
-  // Window panes: a phone's HDR holds the view outside while it exposes for the dim room. Without it the iris that suits the
-  // room turns every window to milk. The panes grow denser as the exposure opens, so outside stays about HOLD × its normal brightness.
-  const PANES = new Set(['acrylicPane', 'doorGlass', 'hekiLid', 'frontWindowGlass', 'smokedLid', 'glassFront', 'glassSide', 'glassPrivacy', 'glassTint']), HOLD = 1.35, panes = new Set();
-  app.root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (PANES.has(m?.name) && m.transparent) { m.userData.baseOpacity ??= m.opacity; panes.add(m); } });
-  let paneK = 1;
+  // outside stays about HOLD × its normal brightness, through the panes and through an open door alike
+  const HOLD = 1.35;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
@@ -417,7 +429,7 @@ function installProbes(app) {
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
-    if (Math.abs(adapt / paneK - 1) > 0.01) { paneK = adapt; for (const m of panes) m.opacity = 1 - Math.min(1 - m.userData.baseOpacity, HOLD / adapt); }
+    lzOutGain.value = Math.min(1, HOLD / adapt);
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
       const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : z === 2 ? 0.15 : 0;
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;

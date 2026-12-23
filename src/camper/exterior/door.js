@@ -37,7 +37,7 @@ export function buildDoor(app, group) {
   const y0 = D.y[0];
   const xW = C.rearWallX;
   // hole in rear wall (outer + inner skins)
-  addCut('door', [xW + 0.02, y0 + h / 2, (z0 + z1) / 2], [0.07, h / 2 - 0.006, w / 2 - 0.006], 0.095, 0);          // a little smaller than the frame's opening: the wall runs on behind the frame, no slit
+  addCut('door', [xW + 0.02, y0 + h / 2 + 0.002, (z0 + z1) / 2], [0.07, h / 2 + 0.006, w / 2 + 0.008], 0.104, 0);          // its edge lies behind the frame outside and inside the liner: nothing white in the opening, and no slit
 
   // Door root in rear-wall frame: local +X = world +Z, +Z = outward (-X world)
   const root = new THREE.Group();
@@ -61,8 +61,8 @@ export function buildDoor(app, group) {
   frame.castShadow = true;
   root.add(frame);
   { // second, higher rib along the middle of the frame profile (5813)
-    const rs = new THREE.Shape(), a = 0.018, r = 0.145, W2 = fw / 2 - a, top = fh - a; rs.moveTo(-W2, -0.028); rs.lineTo(W2, -0.028); rs.lineTo(W2, top - r); rs.quadraticCurveTo(W2, top, W2 - r, top); rs.lineTo(-W2 + r, top); rs.quadraticCurveTo(-W2, top, -W2, top - r); rs.closePath();
-    const q = 0.024, ri = 0.125, X = W2 - q, Y = top - q, ip = new THREE.Path(); ip.moveTo(-X, -0.006); ip.lineTo(-X, Y - ri); ip.quadraticCurveTo(-X, Y, -X + ri, Y); ip.lineTo(X - ri, Y); ip.quadraticCurveTo(X, Y, X, Y - ri); ip.lineTo(X, -0.006); ip.closePath(); rs.holes.push(ip);
+    const rs = new THREE.Shape(), a = 0.009, r = 0.152, W2 = fw / 2 - a, top = fh - a; rs.moveTo(-W2, -0.028); rs.lineTo(W2, -0.028); rs.lineTo(W2, top - r); rs.quadraticCurveTo(W2, top, W2 - r, top); rs.lineTo(-W2 + r, top); rs.quadraticCurveTo(-W2, top, -W2, top - r); rs.closePath();
+    const q = 0.021, ri = 0.134, X = W2 - q, Y = top - q, ip = new THREE.Path(); ip.moveTo(-X, -0.006); ip.lineTo(-X, Y - ri); ip.quadraticCurveTo(-X, Y, -X + ri, Y); ip.lineTo(X - ri, Y); ip.quadraticCurveTo(X, Y, X, Y - ri); ip.lineTo(X, -0.006); ip.closePath(); rs.holes.push(ip);
     const rib = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 14 }), black);
     rib.position.set(frame.position.x, 0, 0.0215); rib.castShadow = rib.receiveShadow = true; rib.name = 'entryDoorFrameRib'; root.add(rib); }
   { // liner through the wall and the flange round it inside, both following the arch (3092, 3093): no straight boxes round a rounded opening
@@ -77,22 +77,33 @@ export function buildDoor(app, group) {
   sill.position.set(0, -0.01, -C.wallThickness / 2 + 0.01); root.add(sill);
 
   // --- main door (hinge on passenger edge = local +X side) ---
-  const hingeX = w / 2;
+  const hingeX = w / 2 + 0.028, hingeZ = 0.0245;      // the hinge runs along the outside of the door's own frame, not along the panel's edge (5813)
   const doorPivot = new THREE.Group();
   doorPivot.name = 'entryDoorPivot';
-  doorPivot.position.set(hingeX, 0, 0.012);
+  doorPivot.position.set(hingeX, 0, hingeZ);
   root.add(doorPivot);
   const door = new THREE.Group();
-  door.position.x = -hingeX;
+  door.position.set(-hingeX, 0, 0.012 - hingeZ);
   doorPivot.add(door);
   const dt = 0.045;
   // two identical windows, 0.38 × 0.65 m over their black frames, with a 0.24 m band between them (8489, 5813)
   const WF = { w: 0.376, h: 0.652 }, winUp = { w: 0.308, h: 0.584, cy: 1.319 }, winLo = { w: 0.308, h: 0.584, cy: 0.426 };
   const holes = [winUp, winLo].map((wd) => roundedRectShape(WF.w - 0.03, WF.h - 0.03, 0.045, { path: true, cx: 0, cy: wd.cy }));
-  const slab = new THREE.Mesh(slabGeo(w - 0.006, h - 0.006, dt, 0.09, holes), mat('gelcoat'));
-  slab.position.set(0, 0.003, -dt / 2 + 0.004);
+  const slab = new THREE.Mesh(slabGeo(w - 0.016, h - 0.016, dt, 0.09, holes), mat('gelcoat'));
+  slab.position.set(0, 0.008, -dt / 2 + 0.004);
   slab.castShadow = slab.receiveShadow = true;
   door.add(slab);
+  // the door's own black aluminium frame: wraps the panel's edge and laps 27 mm over the wall frame all round (5813; user)
+  const leaf = (() => {
+    const arch = (P, W2, y0, H, r) => { P.moveTo(-W2, y0); P.lineTo(W2, y0); P.lineTo(W2, H - r); P.quadraticCurveTo(W2, H, W2 - r, H); P.lineTo(-W2 + r, H); P.quadraticCurveTo(-W2, H, -W2, H - r); P.closePath(); return P; };
+    const ringG = (o, i, d, bv, z) => { const sh = arch(new THREE.Shape(), ...o); sh.holes.push(arch(new THREE.Path(), ...i)); const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * bv, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: 3, curveSegments: 20 }); g.translate(0, 0, z + bv); return g; };
+    const W2 = w / 2, g = mergeGeometries([
+      ringG([W2 - 0.0004, 0.0012, h - 0.0004, 0.098], [W2 - 0.0052, 0.0060, h - 0.0052, 0.093], 0.060, 0.0008, -0.0470),            // edge
+      ringG([W2 + 0.0260, 0.0012, h + 0.0260, 0.122], [W2 - 0.0046, 0.0066, h - 0.0046, 0.093], 0.0075, 0.0022, 0.0114),            // flange
+      ringG([W2 + 0.0200, 0.0070, h + 0.0200, 0.116], [W2 + 0.0070, 0.0100, h + 0.0070, 0.104], 0.0030, 0.0012, 0.0180),            // raised bead on it
+    ]);
+    const m = new THREE.Mesh(g, black); m.name = 'entryDoorLeafFrame'; m.castShadow = m.receiveShadow = true; door.add(m); return m;
+  })();
   // window frames + dark glass
   const glassMat = new THREE.MeshPhysicalMaterial({ name: 'doorGlass', color: 0x15181b, roughness: 0.05, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4, depthWrite: false });
   const winMeshes = [];
@@ -135,7 +146,7 @@ export function buildDoor(app, group) {
   // hinges: two slim black barrels set into the passenger side of the frame (5813)
   for (const hy of [0.375, 1.02]) for (let i = 0; i < 6; i++) {
     const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.0445, 14), black);
-    hg.position.set(hingeX + 0.029, hy + (i - 2.5) * 0.0465, 0.0245); root.add(hg);
+    hg.position.set(hingeX, hy + (i - 2.5) * 0.0465, hingeZ); root.add(hg);
   }
   // rubber seal ring (inner)
   const seal = new THREE.Mesh(frameGeometry(w - 0.02, h - 0.02, 0.012, 0.012, { r: 0.08, rIn: 0.07 }), mat('rubberBlack'));
@@ -153,7 +164,7 @@ export function buildDoor(app, group) {
   screenPivot.position.copy(doorPivot.position);
   root.add(screenPivot);
   const scr = new THREE.Group();
-  scr.position.set(-hingeX, 0.022, SCR_Z - doorPivot.position.z);
+  scr.position.set(-hingeX, 0.022, SCR_Z - hingeZ);
   screenPivot.add(scr);
   const sw = w - 0.03, sh = h - 0.038, bar = 0.038, st = 0.03;
   const railU = 0.998, railL = 0.750;   // cross rails: just under the upper window, just over the lower one (3123)
@@ -217,10 +228,11 @@ export function buildDoor(app, group) {
   // --- state ---
   const DOOR_OPEN = 1.85, SCREEN_OPEN = DOOR_OPEN; // fully open screen comes to rest against the open door
   root.userData.doorOpenAngle = DOOR_OPEN;
-  let linked = false;
-  let scrT = 0; // eased screen actuator value
-  // the screen can never pass the main door: it rides on it when linked and is
-  // pushed shut by it otherwise (same hinge axis, so equal angle = resting on it)
+  // The screen door latches to the main door (user). Shut, the two are always latched together, so they only open together. Once open, the
+  // screen's latch lets it go, and it can be shut on its own while the main door stays open. To shut both, the screen is first opened
+  // against the main door, where it latches, and then the pair is closed.
+  let linked = true;
+  let scrT = 1; // eased screen actuator value, used while it is unlatched
   const setScreen = () => { const d = doorPivot.rotation.y; screenPivot.rotation.y = linked ? d : Math.min(scrT * SCREEN_OPEN, d); };
   const doorAct = new Actuator({
     duration: 1.4, ease: ease.inOut,
@@ -228,9 +240,9 @@ export function buildDoor(app, group) {
     onArrive: (v) => { if (v === 0) playSfx('thunk', root, { zone: 'any', volume: 1 }); },
   });
   const screenAct = new Actuator({
-    duration: 1.1, ease: ease.inOut,
+    duration: 1.1, ease: ease.inOut, value: 1,
     apply: (t) => { scrT = t; setScreen(); },
-    onArrive: (v) => { if (v === 0) playSfx('click', root, { zone: 'any', volume: 0.8 }); },
+    onArrive: (v) => { if (v === 1) linked = true; playSfx('click', root, { zone: 'any', volume: 0.8 }); },      // back against the main door: it latches
   });
   const leverAct = new Actuator({ duration: 0.2, ease: ease.inOut, apply: (t) => { sLatch.lever.rotation.z = -t * 0.45; }, onArrive: (v) => { if (v === 1) leverAct.close(); }
   });
@@ -239,42 +251,34 @@ export function buildDoor(app, group) {
   markDynamic(doorPivot, screenPivot, latch.paddle, inLatch.paddle, inLatch.lock, sLatch.lever, ...latch.plugs, slide);
   const api = {
     isOpen: () => doorAct.target > 0.5,
-    screenOpen: () => screenAct.target > 0.5 || (linked && doorAct.target > 0.5),
+    screenOpen: () => doorAct.target > 0.5 && (linked || screenAct.target > 0.5),
     toggleDoor() {
-      if (doorAct.target < 0.5 && app.devices['rear.grabHandle']?.folded?.()) { flash('Fold the grab handle out first'); return; }
-      if (locked && doorAct.target < 0.5) { flash('Door is locked — turn the key in the latch, or flip the red lever inside'); return; }
-      if (doorAct.target > 0.5) { // closing
-        if (!linked && screenAct.target > 0.5) { screenAct.close(); setTimeout(() => doorAct.close(), 700); return; }
-        doorAct.close();
-      } else { playSfx('latch', root, { zone: 'any' }); pullAct.open(); doorAct.open(); }
+      if (doorAct.target > 0.5) {
+        if (!linked) { flash(screenAct.target > 0.5 ? 'Wait until the screen door has latched to the main door' : 'Open the screen door first: it latches to the main door, then the two close together'); return; }
+        doorAct.close(); return;
+      }
+      if (app.devices['rear.grabHandle']?.folded?.()) { flash('Fold the grab handle out first'); return; }
+      if (locked) { flash('Door is locked — turn the key in the latch, or flip the red lever inside'); return; }
+      playSfx('latch', root, { zone: 'any' }); pullAct.open(); doorAct.open();
     },
     toggleScreen() {
-      if (linked) { linked = false; }
-      if (doorAct.target < 0.5) { flash('Open the main door first — the screen door is behind it'); return; }
-      leverAct.open(); screenAct.toggle();
-    },
-    toggleLink() {
-      if (linked) { linked = false; screenAct.set(doorAct.value > 0.5 ? 1 : 0, { instant: true }); setScreen(); return; }
-      // can only clip together when both are in the same position
-      if (Math.abs(screenAct.target - doorAct.target) > 0.1) { flash('Close or open both doors to the same position to latch them together'); return; }
-      linked = true; playSfx('click', root, { zone: 'any' });
+      if (doorAct.target < 0.5) { api.toggleDoor(); return; }                 // shut, they are one: both open
+      if (linked) { linked = false; leverAct.open(); screenAct.close(); } else screenAct.toggle();
     },
   };
   app.devices['door.entry'] = { isOpen: api.isOpen, screenOpen: api.screenOpen, open: () => !api.isOpen() && api.toggleDoor(), close: () => api.isOpen() && api.toggleDoor() };
 
-  registerInteractable([slab, ...latch.pullMeshes, ...inLatch.pullMeshes, ...winMeshes, seal], {
+  registerInteractable([slab, leaf, ...latch.pullMeshes, ...inLatch.pullMeshes, ...winMeshes, seal], {
     id: 'door.entry', label: 'Entry door', group: 'Entry',
     action: () => api.toggleDoor(),
-    state: () => (doorAct.target > 0.5 ? 'Open' : 'Closed') + (linked ? ' · linked to screen' : ''),
-    verb: () => (doorAct.target > 0.5 ? 'Close' : 'Open'),
-    extra: [{ label: 'Link screen', action: () => api.toggleLink() }],
+    state: () => (doorAct.target > 0.5 ? 'Open' : 'Closed'),
+    verb: () => (doorAct.target > 0.5 ? (linked ? 'Close both doors' : 'Close') : 'Open both doors'),
   });
   registerInteractable([...scrBars, kick, ...meshes, tie, hook, ...sLatch.meshes], {
     id: 'door.screen', label: 'Screen door', group: 'Entry',
     action: () => api.toggleScreen(),
-    state: () => (api.screenOpen() ? 'Open' : 'Closed') + (linked ? ' · linked' : ''),
-    verb: () => (api.screenOpen() ? 'Close screen' : 'Open screen'),
-    enabled: () => (doorAct.target > 0.5 || linked ? true : 'Open the main door first — the screen door is behind it'),
+    state: () => (api.screenOpen() ? (linked ? 'Open · latched to the main door' : 'Open') : 'Closed'),
+    verb: () => (doorAct.target < 0.5 ? 'Open both doors' : api.screenOpen() ? 'Unlatch and close screen' : 'Open and latch to the main door'),
   });
   const setLock = () => { locked = !locked; lockAct.set(locked ? 1 : 0); playSfx('click', root, { zone: 'any' }); };
   registerInteractable(latch.keyMeshes, {

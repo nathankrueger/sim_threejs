@@ -67,7 +67,7 @@ export function buildKitchenCabinets(ctx) {
   // under the sink: one open space whose flat floor lies just above the camper's own floor (user), so it reaches below the wing
   // floor; its back stands where the truck's bed side begins. Open top, sides notched: the sink bowl hangs in it
   const sinkFloor = K.F + 0.020, sinkDeep = 0.372;
-  hollowBox(base, sx0, sx1, sinkFloor, drawerY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192 } });
+  hollowBox(base, sx0, sx1, sinkFloor, drawerY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192, back: K.CT - 0.256 } });   // the back stops below the drain, which hangs over it
   // forward drawer bay: a thin deck over the propane locker (compartments.js, top 2.101), closed in front below the drawer box
   hollowBox(base, fx0, fx1, 2.1060, drawerY[1], depth, { t: 0.0045 });
   slab(base, [fx0 - 0.004, drawerY[0] - 0.008, -0.031], [fx1 + 0.004, 2.1012, -0.0200], lmat('cabInterior'), { cast: false });
@@ -85,7 +85,7 @@ export function buildKitchenCabinets(ctx) {
   const tilt = tipDoor({ run: base, x0: sd0 - 0.012, x1: sd1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, id: 'kitchen.sinkDrawer', label: 'Sink tilt-out tray (sponge)', group: G, maxAngle: THREE.MathUtils.degToRad(40), pull: { centered: true } });
   spongeTray(tilt.pivot, drawerY[1] - drawerY[0] + 0.024, sd1 - sd0);
   const sw = (sx1 - sx0) / 2, dh = doorY[1] - doorY[0];
-  hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { vertical: true, x: sw + 0.010 - 0.028, y: dh / 2 + 0.012 - 0.287 } });
+  hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', maxAngle: THREE.MathUtils.degToRad(80), id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { vertical: true, x: sw + 0.010 - 0.028, y: dh / 2 + 0.012 - 0.287 } });
   hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { vertical: true, x: -(sw + 0.010 - 0.028), y: dh / 2 + 0.012 - 0.287 } });
   drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.012, y1: drawerY[1] + 0.012, depth: 0.46, boxX: [fx0 + 0.013, fx1 - 0.013], boxY: [2.1080, drawerY[1] - 0.004], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G });
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
@@ -138,11 +138,12 @@ export function buildKitchenCabinets(ctx) {
   // pantry: upper door hinged on its rear edge (viewer's right) + 3 Baltic-birch drawers
   hingedDoor({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + 0.012, hinge: 'right', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { vertical: true, x: -(px1 - px0 - 0.008 - 0.030), y: -(pUpperY[1] - pUpperY[0]) / 2 + 0.325 } });
   pDrawers.forEach(([a, b], i) => drawer({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: a - 0.012, y1: b + 0.012, depth: 0.5, boxX: [px0 + 0.028, px1 - 0.028], boxY: [Math.max(a, K.W) + 0.008, b - 0.045], id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry' }));
+  // (the right one stops where its pull would touch the entry door: 3071)
   // wardrobe: double doors meeting in the middle, the same pulls as everywhere, side by side at the seam (3068, 3092)
   const cw = (qx1 - qx0) / 2;
   const wh = wardY[1] - wardY[0];
   hingedDoor({ run: col, x0: qx0 + 0.006, x1: qx0 + cw - 0.002, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'left', id: 'entry.wardrobeL', label: 'Wardrobe door (left)', group: 'Entry', pull: { vertical: true, x: cw - 0.008 - 0.024, y: -wh / 2 + 0.385 } });
-  hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: -wh / 2 + 0.385 } });
+  hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', maxAngle: THREE.MathUtils.degToRad(66), id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: -wh / 2 + 0.385 } });
   hingedDoor({ run: col, x0: cb0 - 0.012, x1: cb1 + 0.012, y0: KITCHEN.cubby.y[0] - 0.012, y1: KITCHEN.cubby.y[1] + 0.012, hinge: 'left', id: 'entry.cubby', label: 'Remote cubby door', group: 'Entry', pull: { vertical: true, x: cb1 - cb0 + 0.024 - 0.030, y: 0.012 } });
   ctx.cubby = { run: col, x: [cb0, cb1], y: KITCHEN.cubby.y };
 

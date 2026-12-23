@@ -31,6 +31,8 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${e.stack}`));
 await page.goto(`${url}?nohud&q=${Q}${opt.qs ? "&" + opt.qs : ""}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
 if (opt.photo) await page.waitForFunction(() => window.__photoReady, null, { timeout: 400000 }).catch(() => console.warn('photo env not ready'));
+// --eval=js: run in the page once it is ready (app = window.__app)
+if (opt.eval) await page.evaluate(`(async (app) => { ${opt.eval} })(window.__app)`);
 await page.waitForFunction(() => window.__giReady === undefined || window.__giReady, null, { timeout: 60000 }).catch(() => console.warn('gi not ready'));
 
 for (const spec of specs) {

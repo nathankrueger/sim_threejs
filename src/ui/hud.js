@@ -39,7 +39,7 @@ export function buildHUD(app) {
     <div class="helpbox hidden">
       <h3>How to use <span class="stamp2">${typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'}</span></h3>
       <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom. Hover anything — outlined items are interactive — click to use.</p>
-      <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b>. <b>V</b> (or a click) captures the mouse for looking around, <b>V</b> or <b>Esc</b> lets it go again; you stay where you are. <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, <b>C</b> crouch (and stand up again), aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. <b>Esc</b> releases the mouse; <b>V</b> again returns to orbit.</p>
+      <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b>. <b>V</b> (or a click) captures the mouse for looking around, <b>V</b> or <b>Esc</b> lets it go again; you stay where you are. <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, <b>C</b> crouch (and stand up again), aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. The <b>Orbit</b> button goes back to the outside view.</p>
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
       <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> (or the gear) opens Controls, <b>▤</b> Systems.</p>
       <p>Every control is also in the list behind the <b>gear</b> button in the top bar, grouped by area.</p>
@@ -87,6 +87,8 @@ export function buildHUD(app) {
   const plist = root.querySelector('.plist'), search = root.querySelector('.search');
   watchFades(plist);
   const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
+  // panels hang below the top bar, however tall it gets (it wraps and grows with the browser's text size)
+  { const bar = root.querySelector('.bar.top'), fit = () => root.style.setProperty('--bar', `${Math.ceil(bar.getBoundingClientRect().bottom)}px`); new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
   // starts hidden on every device: the gear in the top bar shows and hides the list
   const cpanel = root.querySelector('.controls'), cbtn = root.querySelector('.ctlbtn'), folded = () => cpanel.classList.contains('min');
   new MutationObserver(() => { const on = !folded(); cbtn.classList.toggle('on', on); cbtn.setAttribute('aria-expanded', String(on)); if (on) schedule(); }).observe(cpanel, { attributes: true, attributeFilter: ['class'] });

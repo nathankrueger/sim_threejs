@@ -1,6 +1,7 @@
 // App core: renderer, scene, sky/sun/time-of-day, environment lighting,
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
+import { lzOutGain } from './outgain.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -170,7 +171,8 @@ export class App {
     if (!this._envDirty) return;
     if (this._photoLocksEnv) { this._envDirty = false; return; } // photographic HDRI owns the environment
     this._envDirty = false;
-    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000, { size: this.envSize }); // same size as the photo's: the size is baked into the shaders
+    const og = lzOutGain.value; lzOutGain.value = 1;       // the sky lights the scene at its true brightness, wherever the camera is
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000, { size: this.envSize }); lzOutGain.value = og; // same size as the photo's: the size is baked into the shaders
     if (this.envRT) this.envRT.dispose();
     this.envRT = rt;
     this.scene.environment = rt.texture;

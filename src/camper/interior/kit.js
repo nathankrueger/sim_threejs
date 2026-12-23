@@ -318,7 +318,7 @@ export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = n
   const z1 = -CARCASS_RECESS, d = depth - CARCASS_RECESS, zc = z1 - d / 2;
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const parts = [
-    dip && dip.y < y1 ? [box(w, dip.y - y0, t), [cx, (y0 + dip.y) / 2, -depth + t / 2]] : [box(w, h, t), [cx, cy, -depth + t / 2]],
+    dip && dip.y < y1 ? [box(w, (dip.back ?? dip.y) - y0, t), [cx, (y0 + (dip.back ?? dip.y)) / 2, -depth + t / 2]] : [box(w, h, t), [cx, cy, -depth + t / 2]],
     ...(noTop ? [] : [[box(w, t, d), [cx, y1 - t / 2, zc]]]),          // noTop: sink base (the counter is its top)
     [box(w, t, d), [cx, y0 + t / 2, zc]],
   ];

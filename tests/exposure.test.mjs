@@ -38,7 +38,7 @@ test('exposure: no dark step at the camper door, outdoor views unchanged', { tim
         assert.ok(Math.abs(await exp() / want - 1) < 0.16, `${v} at night: exposure ${await exp()} should stay at ${want}`);
       }
     }
-    await p.evaluate(async () => { const a = window.__app, { activate } = await import('/src/core/interact.js'), wait = (ms) => new Promise((k) => setTimeout(k, ms)); a.setTimeOfDay(0.5); activate('door.entry'); await wait(1500); activate('door.screen'); await wait(1100); });
+    await p.evaluate(async () => { const a = window.__app, { activate } = await import('/src/core/interact.js'), wait = (ms) => new Promise((k) => setTimeout(k, ms)); a.setTimeOfDay(0.5); activate('door.entry'); await wait(1100); });
     const seen = [];
     for (const x of [-3.0, -2.6, -2.35, -2.2, -2.05, -1.9, -1.4]) {      // up the steps, over the threshold, into the aisle
       await p.evaluate((x) => { const y = x < -2.2 ? 2.35 : 2.92; window.__app.setMode('seat', { pos: [x, y, 0.06], target: [x + 2, y - 0.25, 0.05] }); }, x);

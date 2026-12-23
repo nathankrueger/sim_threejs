@@ -22,11 +22,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .tod input { width: 130px; accent-color: var(--acc); }
 #hud .todlbl { min-width: 62px; font-variant-numeric: tabular-nums; }
 #hud .panel { position: fixed; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; z-index: 4; }
-#hud .controls { right: 8px; top: 56px; bottom: 10px; width: 340px; display: flex; flex-direction: column; }
+#hud .controls { right: 8px; top: calc(var(--bar, 48px) + 8px); bottom: 10px; width: 340px; display: flex; flex-direction: column; }
 #hud .controls.min { display: none; }
 #hud .phead { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 #hud .search { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 4px 8px; font: inherit; }
-#hud .plist { overflow: auto; padding: 6px; }
+#hud .plist { overflow: auto; padding: 6px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent; color-scheme: dark; }
 #hud .grp .gh { padding: 6px 8px; cursor: pointer; border-radius: 7px; font-weight: 600; display: flex; }
 #hud .grp .gh:hover { background: rgba(255,255,255,0.05); }
 #hud .grp .gh span { color: var(--dim); font-weight: 400; margin-left: auto; }

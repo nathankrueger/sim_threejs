@@ -6,6 +6,7 @@
 //    frays into the photo's own forest floor.
 //  - buildDebris(): stones and twigs (5597) as instanced meshes. Nothing collides.
 import * as THREE from 'three';
+import { lzOutGain } from './outgain.js';
 import { makeNoise, fbm, rng, clamp01 } from './noise.js';
 
 const CX = 1.3;                       // middle of the rig (world x)
@@ -26,7 +27,7 @@ export function photoDome(app, hdr, h) {
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), e = Math.asin(THREE.MathUtils.clamp(y, -1, 1)) / (Math.PI / 2), w = Math.sign(e) * Math.pow(Math.abs(e), 1.6) * Math.PI / 2, r = Math.hypot(p.getX(i), p.getZ(i)) || 1; p.setXYZ(i, p.getX(i) / r * Math.cos(w), Math.sin(w), p.getZ(i) / r * Math.cos(w)); } }
   // evening: > 0 relights the photo. Its sunshine is flattened toward plain bark, moss and rock, lit by `evLight`, and where its own
   // sky shines through the treetops it turns transparent, so the evening sky and the stars behind it show.
-  const uni = { domeR: { value: 22 }, evening: { value: 0 }, evLight: { value: new THREE.Vector3(1, 1, 1) } };
+  const uni = { lzOutGain, domeR: { value: 22 }, evening: { value: 0 }, evLight: { value: new THREE.Vector3(1, 1, 1) } };
   const mat = new THREE.MeshBasicMaterial({ map: hdr, depthWrite: false, side: THREE.BackSide, transparent: true, fog: false });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
@@ -37,7 +38,7 @@ if ( dd.y < 0.0 ) { float tg = ${h.toFixed(3)} / max( - dd.y, 1e-4 ), k = domeR 
 vec3 transformed = dd * t;
 if ( dd.y < 0.0 ) transformed.y = max( transformed.y, - ${h.toFixed(3)} );
 vDome = transformed;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDome;\nuniform float evening;\nuniform vec3 evLight;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDome;\nuniform float evening;\nuniform vec3 evLight;\nuniform float lzOutGain;')
       .replace('#include <map_fragment>', `{ vec3 d = normalize( vDome );
   vec2 q = vec2( atan( d.z, d.x ) * 0.15915494309 + 0.5, asin( clamp( d.y, -1.0, 1.0 ) ) * 0.31830988618 + 0.5 );
   diffuseColor *= textureLod( map, q, 0.0 );
@@ -46,9 +47,10 @@ vDome = transformed;`);
     float gap = smoothstep( 0.55, 1.6, l ) * smoothstep( 0.62, 0.86, c.b / max( c.g, 1e-4 ) ) * smoothstep( 0.0, 0.10, d.y );   // bright and not leaf-green: sky
     vec3 flatC = mix( vec3( l ), c, 0.72 ) * 0.60 / ( 0.30 + l );      // bark, moss and rock are dark: about 5–40 % reflective
     diffuseColor = vec4( flatC * evLight, 1.0 - gap * evening );
-  } }`);
+  }
+  diffuseColor.rgb *= lzOutGain; }`);
   };
-  mat.customProgramCacheKey = () => 'photoDome2';
+  mat.customProgramCacheKey = () => 'photoDome3';
   const m = new THREE.Mesh(geo, mat); m.position.y = h - 0.02; m.frustumCulled = false; m.renderOrder = -2; m.name = 'photoSky'; hide(m);
   app.onUpdate((dt) => {   // the wall stays well outside the camera, wherever it goes
     const c = app.camera.position, want = THREE.MathUtils.clamp(Math.hypot(c.x, c.y - h, c.z) * 1.55 + 4, 22, 200);

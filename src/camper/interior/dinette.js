@@ -263,7 +263,7 @@ export function buildDinette(ctx) {
   const uDepth = UFz - K.zL - 0.032;                                      // stops short of the window's trim frame
   // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Struts at the outer ends
   hollowBox(up6, ux[0][0] + 0.012, ux[1][1] - 0.012, UB + 0.014, UT - 0.014, uDepth, { mat: ply() });
-  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, strut: [i ? 1 : -1], pull: { fromBottom: 0.032 } }));
+  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: i ? b - 0.018 : b, y0: UB, y1: UT, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, strut: [i ? 1 : -1], pull: { fromBottom: 0.032 } }));
   slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   dishes(up6, ux[0][0] + 0.03, UB + 0.026, uDepth);   // 3109: bowls + plates in the dinette upper
