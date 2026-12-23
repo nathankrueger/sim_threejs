@@ -15,8 +15,8 @@ export const mirrorState = { frozen: false, depth: 0, list: [] };
  * so its texture has to match the screen's resolution, whatever the mirror's own size. Only the part of
  * the screen the mirror covers is actually drawn (scissor), which keeps small mirrors cheap.
  */
-export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 3.5 } = {}) {
-  const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4 });
+export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 3.5, shader = undefined } = {}) {
+  const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = m.getRenderTarget(), wp = new THREE.Vector3(), c = new THREE.Vector3();
   let lastFrame = -1;
@@ -57,6 +57,33 @@ function occluded(app, from, to) {
     if (_ray.intersectBox(b, _hit) && _hit.distanceTo(from) < dist - 0.1) return true;
   }
   return false;
+}
+
+const GLASS = 8;   // layer: what black glass shows. Cabin only, a fraction of the scene's draw calls
+/**
+ * Black glass (fridge doors, 3108 and 6518): a faint but sharp reflection, stronger at a glancing angle.
+ * It renders the cabin alone: interior parts, its walls and ceiling, the photo outside and the lamps.
+ */
+export function darkGlass(app, w, h, { strength = 0.085, maxDist = 2.6 } = {}) {
+  const S = Reflector.ReflectorShader, shader = { name: 'DarkGlass', uniforms: THREE.UniformsUtils.clone(S.uniforms),
+    vertexShader: S.vertexShader.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vEye;\nvarying vec3 vN;').replace('vUv = textureMatrix', 'vEye = - ( modelViewMatrix * vec4( position, 1.0 ) ).xyz; vN = normalMatrix * vec3( 0.0, 0.0, 1.0 );\n\t\t\tvUv = textureMatrix'),
+    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; varying vec4 vUv; varying vec3 vEye; varying vec3 vN;
+      #include <logdepthbuf_pars_fragment>
+      void main() {
+        #include <logdepthbuf_fragment>
+        float c = clamp( dot( normalize( vEye ), normalize( vN ) ), 0.0, 1.0 ), f = ${strength.toFixed(3)} + ${(1 - strength).toFixed(3)} * pow( 1.0 - c, 5.0 );
+        gl_FragColor = vec4( texture2DProj( tDiffuse, vUv ).rgb * f + color * 0.0, 1.0 );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` };
+  const m = makeMirror(app, w, h, { maxDist, shader }); m.name = 'darkGlass'; { const own = m.getReflectionCamera; m.getReflectionCamera = function (c) { const k = own.call(this, c); k.layers.set(GLASS); return k; }; } m.userData.noPick = m.userData.noMerge = true;
+  if (!app._glassMarks) { app._glassMarks = true; let t = 1e9; app.onUpdate((dt) => { if ((t += dt) < 3) return; t = 0; markGlass(app); }); }
+  return m;
+}
+function markGlass(app) {
+  const inside = app.root.getObjectByName('camperInterior');
+  inside?.traverse((o) => { if (o.isMesh && o.name !== 'darkGlass') o.layers.enable(GLASS); });
+  app.scene.traverse((o) => { if (o.isLight || /^(innerWall|ceiling|nose(Upper|Lower)|photoSky|entryDoor)/.test(o.name)) o.layers.enable(GLASS); });   // every light: a different light count would recompile the shaders
 }
 
 /** Replace every mat('mirror') surface under root with a real mirror. */
