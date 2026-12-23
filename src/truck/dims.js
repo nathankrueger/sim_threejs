@@ -46,7 +46,6 @@ export const D = {
   sideGlassTopY: TRUCK.sideGlassTopY, roofRailY: TRUCK.sideGlassTopY + 0.03, roofRailHalfW: 0.872, roofHalfW: 0.8,
   frontDoor: [TRUCK.bPillarX + 0.002, TRUCK.frontDoorX],   // [rear edge, leading edge]; one 4 mm shut line at the B-pillar
   rearDoor: [TRUCK.rearDoorX, TRUCK.bPillarX - 0.002],
-  rearGlassRearX: 1.72,                                    // rear-door window trailing edge (drawing)
   cabBackX: TRUCK.cabBackX,
   windshield: { bx: ws.x, by: ws.y, tx: wt.x, ty: wt.y, bw: 0.83, tw: 0.78 },
   tumble: 0.17,
@@ -63,13 +62,13 @@ export const D = {
 const ssd = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /**
  * Belt line (bottom of the side glass / top of the door skins) at x. Rear door:
- * rises from the B-pillar toward the rear glass. Front door: level, then the
+ * rises 2 cm from the B-pillar (the kick at its rear end is part of GHO.rear). Front door: level, then the
  * Super Duty S-dip: a long soft one, 9–10 cm down over 46 cm, centred half a metre
  * ahead of the B-pillar (measured on 6810 outside and 5488 inside), then level to the mirror sail.
  */
 export function beltAt(x) {
-  const bp = TRUCK.bPillarX, gx = D.rearGlassRearX;
-  if (x <= bp) return beltR + (beltF - beltR) * Math.min(1, Math.max(0, (x - gx) / (bp - gx)));
+  const bp = TRUCK.bPillarX;
+  if (x <= bp) { const t = Math.min(1, (bp - x) / 0.72); return beltF + 0.019 * (1 - (1 - t) * (1 - t)); }   // 6810: 12 mm up in the first 30 cm, level from there to the kick
   return beltF - 0.012 * (x - bp) / (TRUCK.frontDoorX - bp) - 0.098 * ssd(2.86, 3.32, x);
 }
 
@@ -91,6 +90,46 @@ export function sideS(y) {
 /** Greenhouse (DLO) plane: every door frame, glass, B/C-pillar and A-pillar edge lies on it. */
 export const GH = { z0: -0.040 };                   // outward offset at the belt pivot (D.beltY)
 export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble);
+
+/** Painted outer surface of the doors and pillars: sideS below the belt, then parallel to the glass, 15 mm outside it. */
+const YG = 1.4635, SKIN_OUT = D.cabHalfW + sideS(YG) - ghZ(YG);
+export const skinY = (y) => (y <= YG ? D.cabHalfW + sideS(y) : ghZ(y) + SKIN_OUT);
+/** Outer face of the cab's back: upright to the bed rail, then leaning forward with the rear window (7 cm at the roof, drawing 5419). */
+export const backX = (y) => { const d = y - 1.44; return D.cabBackX + 0.142 * (d <= 0 ? 0 : d < 0.05 ? d * d / 0.1 : d - 0.025); };
+
+/** Path moved sideways by d (to the left of its direction of travel). */
+export function offPath(P, d) {
+  return P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [-(v[1] - u[1]) / l, (v[0] - u[0]) / l]; };
+    const u = i ? n(a, p) : n(p, b), v = i < P.length - 1 ? n(p, b) : u, k = Math.max(0.3, 1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + ((u[0] + v[0]) * d) / k, p[1] + ((u[1] + v[1]) * d) / k];
+  });
+}
+/** Quarter-turn-like corner of radius r at p1 between p0 and p2 (tangent points included). */
+function turn(p0, p1, p2, r, n = 12) {
+  const u = [p0[0] - p1[0], p0[1] - p1[1]], v = [p2[0] - p1[0], p2[1] - p1[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), c = (u[0] * v[0] + u[1] * v[1]) / lu / lv, h = Math.acos(c) / 2, t = r / Math.tan(h), m = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv], lm = Math.hypot(...m), C = [p1[0] + m[0] / lm * r / Math.sin(h), p1[1] + m[1] / lm * r / Math.sin(h)];
+  const A = [p1[0] + u[0] / lu * t, p1[1] + u[1] / lu * t], B = [p1[0] + v[0] / lv * t, p1[1] + v[1] / lv * t], a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(B[1] - C[1], B[0] - C[0]) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  return Array.from({ length: n + 1 }, (_, i) => [C[0] + r * Math.cos(a0 + da * i / n), C[1] + r * Math.sin(a0 + da * i / n)]);
+}
+/**
+ * Side view of the door windows, [x, y]. Traced on 6810 (camera solved from the wheels and the door shut lines; the B, C and
+ * door-bottom lines land within 3 cm) and checked against Ford's drawing 5419. `mould` = centre line of the 22 mm black
+ * reveal moulding from the B-pillar along the top and round the window; `cut` = door shut line above the belt,
+ * 42 mm outside it along the top. Both run away from the B-pillar.
+ */
+export const GHO = (() => {
+  const W = 0.011, GAP = 0.042, FX = TRUCK.frontDoorX, CX = TRUCK.rearDoorX, bp = TRUCK.bPillarX;
+  const xF = bp + 0.112, xR = bp - 0.137;                     // glass edges at the B-pillar: a 12 cm black panel on each door (6810, 7811)
+  // front: level at the pillar, bending over in one long curve into the A-pillar line (0.65)
+  const top = smooth([[bp + 0.002, 1.9180], [2.80, 1.9135], [2.90, 1.9035], [3.00, 1.8865], [3.08, 1.8660], [3.16, 1.8375], [3.24, 1.8005], [3.32, 1.7560], [3.42, 1.6930], [3.56, 1.6020]], 3);
+  const e = top[top.length - 1], c0 = offPath(top, GAP), ce = c0[c0.length - 1], K = [FX, ce[1] - 0.65 * (FX - ce[0])], cut = [...c0.slice(0, -1), ...turn(ce, K, [FX, 1.30], 0.15), [FX, 1.40]].filter((p, i, a) => !i || p[0] >= a[i - 1][0] - 1e-6);
+  const sail = offPath(cut, -(GAP - W));                       // edge of the paint round the window and the mirror sail
+  const front = { x: xF, mould: top, cut, hole: sail, tip: [3.516, 0], foot: 3.566 };
+  // rear: level top, 10 cm corner, upright rear edge, tight lower corner, then the belt kicks down over 15 cm
+  const kick = smooth([[1.6765, 1.5370], [1.7220, 1.5075], [1.7615, 1.4870], [1.8200, 1.4680], [1.8800, 1.4622], [1.9400, beltAt(1.94)]], 3), P0 = [1.6955, 1.9255], P1 = [1.6765, 1.5370];
+  const line = [[bp - 0.002, 1.9180], [2.20, 1.9235], [1.95, 1.9250], ...turn([1.95, 1.9250], P0, P1, 0.098), ...turn(P0, P1, kick[4], 0.034, 10), ...kick.slice(5)]; for (let x = 1.98; x < bp - 0.002; x += 0.04) line.push([x, beltAt(x)]); line.push([bp - 0.002, beltAt(bp - 0.002)]);
+  const rc = [[bp - 0.002, 1.9600], [2.20, 1.9655], [1.95, 1.9670], ...turn([1.95, 1.9670], [CX, 1.9675], [CX, 1.40], 0.105, 16), [CX, 1.40]];
+  return { W, front, rear: { x: xR, mould: line, cut: rc } };
+})();
 
 /**
  * Plan-view bow of the truck's nose (rearward offset, m, at half-width z), solved from

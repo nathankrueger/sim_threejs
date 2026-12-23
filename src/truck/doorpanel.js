@@ -10,7 +10,7 @@
 // (grille, map pocket, front end) repeats the front door's design, shortened.
 // Panel coordinates: x forward from the hinge, y world height, n inboard of the door's inner shell.
 import * as THREE from 'three';
-import { D, beltAt, ghZ } from './dims.js';
+import { D, beltAt, ghZ, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
 import { roundedRectShape } from '../core/geom.js';
@@ -234,7 +234,7 @@ function buildKit(kind, S, x1) {
   // door inner shell: painted steel with its rubber seal
   {
     const len = front ? 1.171 : 1.012, y0 = D.doorBotY + 0.016, pts = [[-len + 0.012, y0], [-0.012, y0]]; for (let i = 0; i <= 20; i++) { const x = lerp(-0.012, -len + 0.012, i / 20); pts.push([x, belt(x) - 0.024]); }
-    add(relief(fillet(pts, 0.03, 5), [], () => 0.0, { roll: 0.006, skirt: -0.035, cell: 0.12, k: 2, step: 0.09 }), TM.paint(), 'doorInnerShell');
+    add(relief(fillet(pts, 0.03, 5), [], () => 0.0, { roll: 0.006, skirt: (x, y) => Math.max(-0.035, base - skinY(y) + 0.012), cell: 0.12, k: 2, step: 0.09 }), TM.paint(), 'doorInnerShell');
     const q = 0.030, sp = fillet([[-len + q, y0 + q * 0.7], [-q, y0 + q * 0.7], [-q, belt(-q) - 0.03], [-len + q, belt(-len + q) - 0.03]], 0.05, 8, true); add(bead(dense(sp, 0.12, true).map(([x, y]) => [x, y, 0.004]), 0.0075, { closed: true, seg: 6, per: 1.2 }), PM.pocket(), 'doorSeal');
   }
   return K;
@@ -303,6 +303,6 @@ export function buildDoorPanel(key, d) {
   // maker's mark on the grille strip
   { const m = labelMesh(icon.bo(), 0.027, 0.0135); m.position.set(K.bo.x, K.bo.y, -K.bo.n); m.rotation.y = Math.PI; if (flip) m.scale.x = -1; m.name = 'grilleMark'; g.add(m); }
   // soft black sail inside the mirror mount (front doors), leaning with the window frame
-  if (kind === 'front' && d.sailPts) { const s = slab(shapeFrom(fillet(d.sailPts, [0.006, 0.012, 0.004, 0.05, 0.02], 8)), 0.050, 0.010, PM.upper(), 4); s.position.z = -0.012; s.name = 'sailTrim'; d.upper.add(s); }
+  if (kind === 'front' && d.sailPts) { const s = slab(shapeFrom(d.sailPts), 0.046, 0.008, PM.upper(), 4); s.position.z = -0.016; s.name = 'sailTrim'; d.upper.add(s); }
   return g;
 }

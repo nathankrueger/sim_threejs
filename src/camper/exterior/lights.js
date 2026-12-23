@@ -35,7 +35,7 @@ export function buildLights(app, group) {
     g.matrix.makeBasis(X, Y, Z).setPosition(p);
     group.add(g); return g;
   };
-  for (const [t, z] of [[0.8, -0.27], [0.8, 0], [0.8, 0.27], [0.74, -1.0], [0.74, 1.0]]) {
+  for (const [t, z] of [[0.8, -0.23], [0.8, 0], [0.8, 0.23], [0.74, -1.0], [0.74, 1.0]]) {
     const m = markerLens(); noseAt(t, z).add(m.g); amber.push(m.lens);
   }
   // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps

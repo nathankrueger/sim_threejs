@@ -134,9 +134,12 @@ export function buildFront(root) {
   const hood = new THREE.Mesh(hoodGeo, paint);
   hood.castShadow = hood.receiveShadow = true;
   hoodPivot.add(hood);
-  // insulated underside, following the hood's outline 3 cm below the skin
-  const under = new THREE.Mesh(patch((u, v) => { const p = hoodSurf(0.02 + 0.905 * u, (v - 0.5) * 2 * (D.hoodHalfW - 0.045)); return [p[0], p[1] - 0.03 - 0.006 * Math.sin(u * Math.PI * 9) ** 8, p[2]]; }, 60, 24, { flip: false }), TM.texBlackDS());
-  under.name = 'hoodUnderside'; hoodPivot.add(under);
+  // underside: inner panel in body colour, a flat rim with a stamped pan and ribs, and the black insulation blanket clipped into its middle
+  const zM = D.hoodHalfW - 0.030, pan = (u, z) => { const e = Math.min(u - 0.02, 0.925 - u) * 1.55, f = Math.min(e, zM - Math.abs(z)), inR = ss(0.075, 0.105, f), rib = Math.max(ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.50)), ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.16 - (u - 0.1) * 0.10))); return 0.030 - 0.017 * inR * (1 - 0.85 * rib); };
+  const under = new THREE.Mesh(patch((u, v) => { const uu = 0.02 + 0.905 * u, z = (v - 0.5) * 2 * zM, p = hoodSurf(uu, z); return [p[0], p[1] - pan(uu, z), p[2]]; }, 90, 110, { flip: false }), TM.paintUnder());
+  under.name = 'hoodUnderside'; under.receiveShadow = true; hoodPivot.add(under);
+  { const q = new THREE.Mesh(patch((u, v) => { const uu = 0.15 + 0.60 * u, w = 0.56 - 0.10 * u, z = (v - 0.5) * 2 * w, p = hoodSurf(uu, z), r = Math.min(Math.min(u, 1 - u) * 0.95, (0.5 - Math.abs(v - 0.5)) * 2 * w), puff = 0.007 * ss(0, 0.035, r) - 0.004 * Math.max(ss(0.012, 0, Math.abs(Math.abs(z) - 0.22)), ss(0.016, 0, Math.abs(u - 0.5))); return [p[0], p[1] - 0.0335 - puff, p[2]]; }, 60, 70, { flip: false }), TM.hoodBlanket()); q.name = 'hoodBlanket'; q.receiveShadow = true; hoodPivot.add(q);
+    for (const [u, z] of [[0.22, 0.44], [0.22, -0.44], [0.22, 0], [0.45, 0.42], [0.45, -0.42], [0.68, 0.36], [0.68, -0.36], [0.68, 0], [0.45, 0]]) { const p = hoodSurf(u, z), c = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 22), TM.satinBlack()); c.name = 'hoodClip'; c.position.set(p[0], p[1] - 0.0425, p[2]); hoodPivot.add(c); } }
   // HO heat-extractor vents near the hood's front corners (photos 2772/6271): recessed dark grilles
   // "SUPER DUTY" in raised body-colour letters across the hood's nose (photo 9575):
   // blocky italic letters extruded 3 mm and bent onto the curved lip surface.

@@ -6,6 +6,7 @@ import { setAudioEnabled, isAudioEnabled, resumeAudio } from '../core/audio.js';
 import { VIEWS } from '../layout.js';
 import { buildTouch } from './touch.js';
 import { watchFades } from './scroll-fades.js';
+import { dragScroll } from './drag-scroll.js';
 
 const GROUP_ORDER = ['Truck', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
 
@@ -54,7 +55,7 @@ export function buildHUD(app) {
   }
   // one scrolling row whose buttons dissolve at whichever edge has more past it
   watchFades(views, 'x');
-  views.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { views.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  dragScroll(views);
 
   // Time of day
   const tod = root.querySelector('.tod input'), todl = root.querySelector('.todlbl');

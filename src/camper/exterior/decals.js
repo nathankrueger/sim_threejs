@@ -100,8 +100,10 @@ export function buildDecals(app, group) {
   const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
   const nose = new THREE.Group();
   nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-  nose.position.copy(p7).lerp(p8, 0.44).addScaledVector(Z, -0.001).addScaledVector(X, 0.15);   // sits toward the driver side: N well inboard of the marker lamp, 'Lite' just past the other (2772, 8450)
-  nose.add(raised(noseWord(0.15), 0.013, undefined, 0.0025)); group.add(nose);
+// rectified from 2772 and 8450 with the five marker lamps and the seam: centred on the nose, 1.56 m from the N to the e, caps 13.7 cm, baseline at 27 % of the slope
+  const cap = 0.137, word = raised(noseWord(cap), 0.013, undefined, 0.0025); word.geometry.computeBoundingBox(); const wb = word.geometry.boundingBox, wide = 1.56 / (wb.max.x - wb.min.x);
+  word.scale.x = wide; word.position.x = -wide * (wb.min.x + wb.max.x) / 2;
+  nose.position.copy(p7).lerp(p8, 0.27).addScaledVector(Y, cap / 2).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
 
   // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {

@@ -1,7 +1,8 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
-import { decalTexture } from '../core/textures.js';
+import { decalTexture, generateSet } from '../core/textures.js';
+import { makeNoise, fbm } from '../core/noise.js';
 
 const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m.name ||= k; cache.set(k, m); } return cache.get(k); };   // named: lightzones.js finds the glass by name
@@ -75,6 +76,8 @@ export const TM = {
   // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
   paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
+  paintUnder: () => once('paintUnder', () => new THREE.MeshStandardMaterial({ name: 'paintUnder', color: 0x1a2946, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })),      // inside of the hood: base coat, no clear
+  hoodBlanket: () => once('hoodBlanket', () => new THREE.MeshStandardMaterial({ name: 'hoodBlanket', color: 0x17181a, roughness: 0.96, side: THREE.DoubleSide })),
   paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
   chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
   texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82, side: THREE.DoubleSide })),
@@ -114,7 +117,46 @@ export const TM = {
   }),
   amberLens: () => mat('amberLens'),
   redLens: () => mat('redLens'),
+  // seat upholstery (seats.js): UVs in metres across / along the panel
+  seatTan: () => once('seatTan', () => seatLeather('tan', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x8a6a48) })),
+  seatPerf: () => once('seatPerf', () => seatLeather('perf', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x8a6a48) })),
+  seatBlack: () => once('seatBlack', () => seatLeather('black')),
+  threadLight: () => once('threadLight', () => new THREE.MeshStandardMaterial({ color: 0xaeaca4, roughness: 0.8 })),
+  threadDark: () => once('threadDark', () => new THREE.MeshStandardMaterial({ color: 0x3a3129, roughness: 0.85 })),
+  seatPlastic: () => once('seatPlastic', () => new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.66 })),
+  webbing: () => once('webbing', () => new THREE.MeshStandardMaterial({ map: webbingTex(), roughness: 0.82, side: THREE.DoubleSide })),
+  buckleRed: () => once('buckleRed', () => new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.42 })),
 };
+
+/**
+ * Lariat seat leather. Grain: fine flat pebble of about 1.3 mm, barely raised (the owner found a coarser one too textured).
+ * Perforation read off photo 7874: 1 mm holes on a square 4.1 mm grid turned 45° to the seat, with a hole left out along
+ * short diagonals (8 / 5+2 / 5+2 runs), which repeats every 17.4 mm across and 34.8 mm along the seat.
+ */
+function seatLeather(kind, extra = {}) {
+  const P = 0.0041, TU = 3 * 3 * Math.SQRT2 * P, TV = 2 * 6 * Math.SQRT2 * P, W = kind === 'perf' ? 512 : 256, H = Math.round((W * TV) / TU), base = kind === 'black' ? [27, 27, 29] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', k = W / TU, mask = perf ? new Float32Array(W * H) : null;
+  if (perf) {
+    const GAP = [[8, 11], [4, 7, 10], [0, 3, 6]], R = 0.00052 * k;
+    for (let r = -40; r < 40; r++) for (let c = -40; c < 40; c++) {
+      const r3 = ((r % 3) + 3) % 3, q = (((c - (r - r3)) % 12) + 12) % 12; if (GAP[r3].includes(q)) continue;
+      const x = ((c + r) / Math.SQRT2) * P * k, y = ((c - r) / Math.SQRT2) * P * k; if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+      for (let j = Math.floor(y - R - 2); j <= y + R + 2; j++) for (let i = Math.floor(x - R - 2); i <= x + R + 2; i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - y), m = Math.min(1, Math.max(0, (R + 0.9 - d) / 1.8)), a = ((j % H) + H) % H * W + (((i % W) + W) % W); if (m > mask[a]) mask[a] = m; }
+    }
+  }
+  const s = generateSet('seat_' + kind, W, H, (u, v, x, y) => {
+    const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 40, freqY: 53, octaves: 2 })) * 3.2), h = mask ? mask[y * W + x] : 0, t = (0.975 + peb * 0.03) * (1 - 0.86 * h);
+    return [base[0] * t, base[1] * t, base[2] * t, peb * 0.35 * (1 - h) - h * 0.55, kind === 'black' ? 0.50 + 0.06 * (1 - peb) : 0.60 + 0.05 * (1 - peb) + 0.3 * h];
+  }, { normalStrength: W / 512 });
+  for (const t of [s.map, s.normalMap, s.roughnessMap]) { t.repeat.set(1 / TU, 1 / TV); t.anisotropy = 16; }
+  return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.22, 0.22), ...extra });
+}
+/** belt webbing: U across (0..1), V along in metres */
+function webbingTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1d1e20'; g.fillRect(0, 0, 128, 64);
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.28)'; g.fillRect(i * 8, 0, 3, 64); }
+  for (let j = 0; j < 16; j++) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, j * 4, 128, 1.4); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1, 40); return t;
+}
 
 /** Michelin LTX sidewall: U around the circumference, V radial (0 rim → 1 tread). Bump + roughness only. */
 function michelinSidewall() {

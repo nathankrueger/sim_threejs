@@ -1,20 +1,21 @@
 // Lariat interior: two-tone dash (black upper / tan lower) with SUPER DUTY
 // trim bar, 12" cluster + 12" SYNC screen (live canvases, see screens.js),
 // HUD, steering wheel/column/stalks, center stack (4 chrome knobs), console,
-// seats, door trims (attached to door groups), overhead console, visors.
+// seats (seats.js), door trims (attached to door groups), overhead console, visors.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, ghZ } from './dims.js';
+import { D, ghZ, backX } from './dims.js';
 import { TM, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
-import { shapeFrom, roundedBoxGeo, roofY } from './body-cab.js';
+import { shapeFrom, roundedBoxGeo, roofY, WSC } from './body-cab.js';
 import { buildDash, buildWheel, buildColumn } from './dash.js';
-import { DM, skin, label, labelMesh } from './dash-kit.js';
+import { skin } from './dash-kit.js';
 import { buildScreens } from './screens.js';
 import { buildDoorPanel } from './doorpanel.js';
 import { buildApertures } from './aperture.js';
 import { buildConsole } from './bins.js';
+import { buildSeats } from './seats.js';
 
 function patchQuad(f, nu, nv) {
   const pos = [], idx = [];
@@ -55,8 +56,7 @@ export function buildInterior(app, root, { cab }) {
   const g = new THREE.Group(); g.name = 'truckInterior'; root.add(g);
   // Interior authored around a 2.33 m H-point; shift to layout's H-point and lower the dash to the 56" cowl.
   const DX = D.hx - 2.33, TX = D.windshield.tx;
-  const gs = new THREE.Group(); gs.position.set(DX, 0, 0); g.add(gs);       // seats, steering, console, pedals
-  const gr = new THREE.Group(); gr.position.set(D.seats.rearBench.x - 1.75, 0, 0); g.add(gr); // rear bench
+  const gs = new THREE.Group(); gs.position.set(DX, 0, 0); g.add(gs);       // steering, console, pedals
   const black = mat('dashBlack');
   const tan = mat('dashTan');
   const trimMetal = mat('dashTrimMetal');
@@ -114,50 +114,20 @@ export function buildInterior(app, root, { cab }) {
   // ------------------------------------------------------------ console (bins.js)
   out.consoleLid = buildConsole(gs, { floorY }).lid;
 
-  // -------------------------------------------------------------- seats
-  // seat perforations at a realistic ~7 mm pitch
-  const perf = mat('leatherTanPerforated').clone(); perf.name = 'truckPerforated';
-  for (const k of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'aoMap']) if (perf[k]) { perf[k] = perf[k].clone(); perf[k].repeat.multiplyScalar(3.6); perf[k].needsUpdate = true; }
-  const tanL = mat('leatherTan'), blk = mat('leatherTruckBlack');
-  const seat = (zc, x) => {
-    const s = new THREE.Group(); s.position.set(x, 0, zc); gs.add(s);
-    // base/tracks
-    const base = rbox(0.44, 0.2, 0.44, TM.texBlack(), { r: 0.03 }); base.position.set(0, floorY + 0.12, 0); s.add(base);
-    // cushion: black bolsters + perforated tan insert
-    const cush = rbox(0.52, 0.12, 0.515, blk, { r: 0.05 }); cush.position.set(0.02, D.seats.driver.y - 0.07, 0); cush.rotation.z = 0.08; s.add(cush);
-    const insert = rbox(0.44, 0.04, 0.32, perf, { r: 0.018 }); insert.position.set(0.03, D.seats.driver.y - 0.01, 0); insert.rotation.z = 0.08; s.add(insert);
-    for (const dz of [-0.2, 0.2]) { const bol = rbox(0.46, 0.06, 0.1, tanL, { r: 0.03 }); bol.position.set(0.02, D.seats.driver.y - 0.005, dz); bol.rotation.z = 0.08; s.add(bol); }
-    // back (reclined ~18°)
-    const back = new THREE.Group(); back.position.set(-0.24, D.seats.driver.y - 0.04, 0); back.rotation.z = 0.32; s.add(back);
-    const bk = rbox(0.12, 0.62, 0.515, blk, { r: 0.05 }); bk.position.set(-0.01, 0.32, 0); back.add(bk);
-    const bkIns = rbox(0.04, 0.48, 0.32, perf, { r: 0.018 }); bkIns.position.set(0.06, 0.3, 0); back.add(bkIns);
-    for (const dz of [-0.205, 0.205]) { const bol = rbox(0.07, 0.5, 0.09, tanL, { r: 0.03 }); bol.position.set(0.05, 0.3, dz); back.add(bol); }
-    const head = rbox(0.12, 0.2, 0.28, tanL, { r: 0.05 }); head.position.set(0.0, 0.76, 0); back.add(head);
-    const headBlk = rbox(0.1, 0.18, 0.3, blk, { r: 0.04 }); headBlk.position.set(-0.03, 0.76, 0); back.add(headBlk);
-    for (const dz of [-0.07, 0.07]) back.add(cylinderBetween([-0.01, 0.62, dz], [-0.01, 0.68, dz], 0.006, TM.chrome()));
-    return s;
-  };
-  seat(-0.42, 2.3); seat(0.42, 2.3);
-  // rear bench (60/40) tan w/ black
-  for (const [zc, w] of [[-0.32, 0.92], [0.465, 0.63]]) {
-    const c = rbox(0.48, 0.13, w - 0.02, blk, { r: 0.05 }); c.position.set(1.73, 1.1, zc); c.rotation.z = 0.06; gr.add(c);
-    const ci = rbox(0.4, 0.04, w - 0.16, perf, { r: 0.015 }); ci.position.set(1.75, 1.17, zc); ci.rotation.z = 0.06; gr.add(ci);
-    const b = rbox(0.12, 0.6, w - 0.02, blk, { r: 0.05 }); b.position.set(1.55, 1.46, zc); b.rotation.z = 0.2; gr.add(b);
-    const bi = rbox(0.04, 0.48, w - 0.16, perf, { r: 0.015 }); bi.position.set(1.62, 1.46, zc); bi.rotation.z = 0.2; gr.add(bi);
-  }
-  const benchBase = rbox(0.46, 0.25, 1.56, TM.texBlack(), { r: 0.02 }); benchBase.position.set(1.72, floorY + 0.14, 0); gr.add(benchBase);
+  // -------------------------------------------------------------- seats and belts (seats.js)
+  buildSeats(g, { floorY });
 
   // ------------------------------------------- cab walls, headliner, pillars
   const headliner = new THREE.MeshStandardMaterial({ color: 0x262524, roughness: 0.95, side: THREE.DoubleSide });
   // moulded shell following the roof 3 cm below the sheet metal, ending in a slim header at the glass
   const zc = (v) => (v - 0.5) * 2 * 0.862, hlY = (x, z) => roofY(x, z) - 0.03;
   const xf = (z) => TX + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
-  const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.475 + u * (xf(z) - 0.10 - 1.475); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
-  const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z), y1 = D.windshield.ty - 0.016, x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
-  const backTrim = new THREE.Mesh(new THREE.PlaneGeometry(1.9, D.roofRailY - floorY), new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9 }));
-  backTrim.rotation.y = Math.PI / 2; backTrim.position.set(D.cabBackX + 0.045, (D.roofRailY + floorY) / 2, 0); g.add(backTrim);
+  const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.514 + u * (xf(z) - 0.092 - 1.514); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
+  const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z) - 0.0025, y1 = D.windshield.ty - 0.016 - WSC * (z / D.windshield.tw) ** 2, x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
+  const backTrim = new THREE.Mesh(patchQuad((u, v) => { const y = floorY + (D.roofRailY - 0.012 - floorY) * v; return [backX(y) + 0.030, y, (1 - 2 * u) * Math.min(0.90, ghZ(y) - 0.045)]; }, 2, 14), new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9, side: THREE.DoubleSide }));   // leans and narrows with the cab
+  backTrim.name = 'cabBackTrim'; g.add(backTrim);
   // cut a window opening in the back trim visually (dark glass frame from inside)
-  const rwIn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.36), TM.glassTint()); rwIn.rotation.y = Math.PI / 2; rwIn.position.set(D.cabBackX + 0.05, 1.72, 0); g.add(rwIn);
+  const rwIn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.36), TM.glassTint()); rwIn.rotation.y = Math.PI / 2; rwIn.position.set(backX(1.72) + 0.036, 1.72, 0); rwIn.rotation.order = 'ZYX'; rwIn.rotation.z = -Math.atan(0.142); g.add(rwIn);
   backTrim.visible = true;
   // dome light + overhead console with map lights
   const ohc = rbox(0.24, 0.04, 0.3, black, { r: 0.015 }); const oy = hlY(2.94, 0) - 0.012; ohc.position.set(2.94, oy, 0); g.add(ohc);
@@ -180,46 +150,20 @@ export function buildInterior(app, root, { cab }) {
     out.visors.push(vh);
   }
   const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x2f2f30, roughness: 0.72, side: THREE.DoubleSide });
-  // moulded A-pillar grab handles: thick loops growing out of the trim at both ends (5490, 7874), round tweeter below (1527, 0111)
-  for (const s of [-1, 1]) {
-    // middle of the pillar trim (same surface as below) + a stand-off toward the cabin
-    const pp = (u, off) => { const [x, y, z] = cab.wsPoint(s > 0 ? 1 : 0, u, 0), zz = Math.abs(z), zo = (D.cabHalfW - 0.06) - (D.cabHalfW - 0.06 - (D.roofRailHalfW - 0.03)) * u, v = 0.20; return [x - 0.020 - 0.085 * v - 0.020 * Math.sin(v * Math.PI) - off * 0.74, y - 0.010 - 0.030 * Math.sin(v * Math.PI) - off * 0.34, s * (zz - 0.020 + (zo - zz + 0.020) * v - off * 0.58)]; };
-    const H = [[0.195, -0.030, 0.026], [0.198, -0.006, 0.0255], [0.222, 0.026, 0.0205], [0.275, 0.045, 0.0162], [0.360, 0.050, 0.0150], [0.445, 0.045, 0.0162], [0.498, 0.026, 0.0205], [0.522, -0.006, 0.0255], [0.525, -0.030, 0.026]].map(([u, o, r]) => [...pp(u, o), r]);
-    const c = new THREE.CatmullRomCurve3(H.map((q) => new THREE.Vector3(q[0], q[1], q[2])), false, 'centripetal'), N = 40, S = 16, rows = [], mid = [], P = new THREE.Vector3(), T = new THREE.Vector3(), O = new THREE.Vector3(-0.74, -0.34, -0.58 * s).normalize();
-    for (let i = 0; i <= N; i++) { const t = i / N; c.getPoint(t, P); c.getTangent(t, T); const k = t * (H.length - 1), j = Math.min(H.length - 2, Math.floor(k)), r = H[j][3] + (H[j + 1][3] - H[j][3]) * (k - j), A = O.clone().addScaledVector(T, -O.dot(T)).normalize(), B = new THREE.Vector3().crossVectors(T, A); mid.push(P.clone()); rows.push(Array.from({ length: S + 1 }, (_, q) => { const a = (q / S) * Math.PI * 2, u = Math.cos(a) * r * 0.80, v = Math.sin(a) * r * 1.12; return [P.x + A.x * u + B.x * v, P.y + A.y * u + B.y * v, P.z + A.z * u + B.z * v]; })); }
-    const h = new THREE.Mesh(skin(rows, (p) => { let m = mid[0], d = 1e9; for (const q of mid) { const e = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 + (q.z - p[2]) ** 2; if (e < d) { d = e; m = q; } } return [p[0] - m.x, p[1] - m.y, p[2] - m.z]; }), pillarTrim); h.name = 'grabHandle'; h.castShadow = h.receiveShadow = true; g.add(h);
-    const q = pp(0.095, 0.004), tw = new THREE.Group(); tw.position.set(...q); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.72, -0.05, -0.69 * s).normalize()); g.add(tw);
-    const dome = new THREE.Mesh(skin(Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI * 2; return [[0.0330, -0.014], [0.0330, 0], [0.0310, 0.0022], [0.0290, 0.0016]].map(([r, z]) => [Math.cos(a) * r, Math.sin(a) * r, z]); }), [0, 0, 1]), DM.satin()); dome.name = 'tweeterRing'; tw.add(dome);
-    const gr = labelMesh(label('tweeter' + s, 220, 220, (k, W, Hh) => { k.beginPath(); k.arc(W / 2, Hh / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#0a0a0b'; k.fillRect(0, 0, W, Hh); k.fillStyle = '#3a3b3e'; for (let y = 2; y < Hh; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 4.5, 4.5); }), 0.0595, 0.0595); gr.position.z = 0.0016; gr.name = 'tweeterGrille'; tw.add(gr);
-  }
-
-  // ------------------------------------- interior pillar + roof-rail trims
-  const wsI = cab.wsPoint;
+  // A-pillar trims with their grab handles and tweeters, and the rails over the doors: aperture.js
   for (const s of [1, -1]) {
-    const geo = patchQuad((u, v) => {
-      const [xw, yw, zw0] = wsI(s > 0 ? 1 : 0, u, 0.0);
-      const zOut = (D.cabHalfW - 0.06) - (D.cabHalfW - 0.06 - (D.roofRailHalfW - 0.03)) * u;
-      const z = Math.abs(zw0) - 0.02 + (zOut - Math.abs(zw0) + 0.02) * v;
-      return [xw - 0.02 - 0.085 * v - 0.02 * Math.sin(v * Math.PI), yw - 0.01 - 0.03 * Math.sin(v * Math.PI), s * z];
-    }, 16, 6);
-    g.add(new THREE.Mesh(geo, pillarTrim));
-    // B-pillar inner trim + roof side rail
+    // B- and C-pillar inner trims
     const pcy = (D.roofRailY + D.beltY) / 2 + 0.02;            // pillar trims lean IN with the greenhouse, behind the glass
     const bp = rbox(0.1, D.roofRailY - D.beltY, 0.05, pillarTrim, { r: 0.02 }); bp.position.set(D.bPillarX, pcy, s * (ghZ(pcy) - 0.052)); bp.rotation.x = -s * D.tumble; g.add(bp);
-    const rail = rbox(TX - 1.476, 0.06, 0.08, pillarTrim, { r: 0.025 }); rail.position.set((TX + 1.476) / 2, D.roofRailY - 0.035, s * 0.828); g.add(rail);
-    const cpil = rbox(0.12, D.roofRailY - D.beltY, 0.06, pillarTrim, { r: 0.02 }); cpil.position.set(D.cabBackX + 0.1, pcy, s * (ghZ(pcy) - 0.06)); cpil.rotation.x = -s * D.tumble; g.add(cpil);
+    const cpil = rbox(0.12, D.roofRailY - D.beltY, 0.06, pillarTrim, { r: 0.02 }); cpil.position.set(backX(pcy) + 0.098, pcy, s * (ghZ(pcy) - 0.06)); cpil.rotation.set(-s * D.tumble, 0, -Math.atan(0.142)); g.add(cpil);
   }
 // (header trim is part of the headliner shell above)
 
   // --------------------------------------------- door panels (doorpanel.js, in the door groups)
   for (const [key, d] of Object.entries(cab.doors)) {
-    if (d.front) {                                               // sail outline: up the A-pillar edge of the window frame
-      const Yp = D.beltY, ct = Math.cos(D.tumble), A = (Y) => Math.min(-0.012, cab.XA(Y) - d.x1 - 0.010);
-      d.sailPts = [[-0.150, 1.306], [-0.012, 1.306], [-0.012, 1.560], [A(1.638), 1.638], [-0.150, 1.585]].map(([x, Y]) => [x, (Y - Yp) / ct]);
-    }
     buildDoorPanel(key, d);
   }
-  buildApertures(g);
+  buildApertures(g, cab, { pillarTrim, headliner });
 
   // ---------------------------------------------------------------- HUD
   const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.07), screens.hudMat);

@@ -15,8 +15,9 @@ test('outside parts stay out of the camper, inside parts stay in', { timeout: 90
     const nameOf = (o) => { const n = []; for (let p = o; p && n.length < 4; p = p.parent) if (p.name) n.push(p.name); return n.join(' < ') || o.type; };
     // openings legitimately contain outside hardware: windows, door, skylight, roof fans, AC
     const near = (p, x, y, z) => (!x || (p.x > x[0] && p.x < x[1])) && (!y || (p.y > y[0] && p.y < y[1])) && (!z || (p.z > z[0] && p.z < z[1])), pad = (a, d) => [a[0] - d, a[1] + d];
-    // compartments that really do sit inside closed furniture, and the shell's own inner skin
-    const hidden = (p) => (p.z > 0.5 && p.y < C.floorY + 0.9) || (p.x > -0.7 && p.z < -0.17 && p.y < C.floorY + 0.62), structure = /camperShell|camperBasement|noseUpper|^camperExterior/;
+    // compartments that really do sit inside closed furniture (the outdoor shower's box: between the wall and the bath's liner at z -1.145), and the shell's own inner skin
+    const hidden = (p) => (p.z > 0.5 && p.y < C.floorY + 0.9) || (p.x > -0.7 && p.z < -0.17 && p.y < C.floorY + 0.62)
+      || near(p, O.compartments.shower.x, O.compartments.shower.y, [-9, -1.150]), structure = /camperShell|camperBasement|noseUpper|^camperExterior/;
     const allowed = (p) => p.y > C.ceilingY - 0.22 || Object.values(O.windows).some((w) => (w.wall === 'front' ? near(p, [I.xFront - 0.2, 9], pad(w.y, 0.14), pad(w.z, 0.14)) : near(p, pad(w.x, 0.14), pad(w.y, 0.14), w.wall === 'left' ? [-9, I.zLeft + 0.12] : [I.zRight - 0.12, 9]))) || near(p, [-9, I.xRear + 0.3], null, pad(O.entryDoor.frameZ, 0.08));
     const out = {}, add = (k, p) => { const e = (out[k] ||= { n: 0, min: [9, 9, 9], max: [-9, -9, -9] }); e.n++; [p.x, p.y, p.z].forEach((q, i) => { e.min[i] = Math.min(e.min[i], +q.toFixed(2)); e.max[i] = Math.max(e.max[i], +q.toFixed(2)); }); };
     const g = app.parts.camperExterior.group || app.root.getObjectByName('camperExterior'), d = 0.004;   // millimetres count: 2 mm of a box edge is a visible line on a wall
