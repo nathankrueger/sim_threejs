@@ -124,7 +124,7 @@ export function buildBumper(app, group) {
     id: 'bumper.step', label: 'Removable 3rd step', group: 'Entry',
     action: () => stepAct.toggle(), state: () => (stepAct.target > 0.5 ? 'Installed on deck' : 'Removed (on the ground)'),
     verb: () => (stepAct.target > 0.5 ? 'Remove' : 'Install'),
-    enabled: () => (stepAct.target < 0.5 && app.devices.underStairs?.blocking?.() ? 'Slide the tray in and close the under-stairs hatch first' : hangAct.value < 1 ? 'Fold the rear deck steps down first' : true),   // folded, they lie on top of it (8489)
+    enabled: () => (stepAct.target < 0.5 && app.devices.underStairs?.blocking?.() ? 'Slide the tray in and close the under-stairs hatch first' : hangAct.value < 1 || hangAct.target < 0.5 ? 'Fold the rear deck steps down first' : true),   // folded, they lie on top of it (8489)
   });
 
   // ---------- folding steps (rear-steps.js): one rigid staircase that turns over onto the deck, above the removable step ----------

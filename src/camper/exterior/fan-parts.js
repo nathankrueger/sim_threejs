@@ -9,7 +9,6 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from '../../core/geom.js';
 
 const TAU = Math.PI * 2;
-export const V2 = (r, y) => new THREE.Vector2(r, y);
 
 // ------------------------------------------------------------------------------------------------ geometry
 /** Rounded rectangle in XZ, 4 (arc + side) points; every ring made with the same arc and side stacks. */
@@ -80,7 +79,7 @@ varying vec2 vWeave;
 float threads( float x, float w ) {
   float f = max( length( vec2( dFdx( x ), dFdy( x ) ) ) * 1.25, 1e-4 ), a = x - 0.5 * f, b = x + 0.5 * f;
   float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
-  return mix( clamp( s, 0.0, 1.0 ), w, smoothstep( 0.45, 0.95, f ) );
+  return mix( clamp( s, 0.0, 1.0 ), w, smoothstep( 0.28, 0.65, f ) );
 }`).replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 q = vWeave / ${pitch.toFixed(5)}; float w = ${(wire / pitch).toFixed(4)}; diffuseColor.a *= 1.0 - ( 1.0 - threads( q.x, w ) ) * ( 1.0 - threads( q.y, w ) ); }`);
   });
@@ -93,14 +92,14 @@ float threads( float x, float w ) {
 export function lidMats(uni, tint, { rear = 1, steps = 0 } = {}) {
   const vert = 'varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vUp; varying float vSee; void main() { vUp = normal.y; vP = position; vSee = step( cameraPosition.y, ( modelMatrix * vec4( position, 1.0 ) ).y ); vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - p.xyz; gl_Position = projectionMatrix * p; }';
   const head = 'varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vUp; varying float vSee; uniform vec3 tint;', path = 'float c = abs( dot( normalize( vN ), normalize( vV ) ) ), len = 1.0 / max( c, 0.22 );';
-  const o = { uniforms: { k: uni.k, glow: uni.glow, tint: { value: new THREE.Color().fromArray(tint) } }, vertexShader: vert, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, toneMapped: false, fog: false };
+  const o = { uniforms: { k: uni.k, glow: uni.glow, tint: { value: new THREE.Color().fromArray(tint) } }, vertexShader: vert, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, toneMapped: false, fog: false, opacity: 0.3 };        // opacity is not used by the shader; it tells core/zfight.js that this skin may lie on another
   const filter = new THREE.ShaderMaterial({ ...o, name: 'fanLidFilter', blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fragmentShader: `${head} uniform float k; void main() { ${path} gl_FragColor = vec4( k * pow( tint, vec3( 0.6 + 0.4 * len ) ), 1.0 ); }` });
   // the rear half stands against the bright horizon and shines about twice as strongly as the top over the front half; moulded steps cross it as thin dark lines (3067, 3076)
   const glow = new THREE.ShaderMaterial({ ...o, name: 'fanLidGlow', blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fragmentShader: `${head} uniform float glow;
 float groove( float x, float at, float w ) { float f = fwidth( x ) + w; return w / f * exp( - pow( ( x - at ) / f, 2.0 ) ); }
 void main() { ${path}
   float x = vP.x, g = vSee * mix( 1.0, REAR, 1.0 - smoothstep( - 0.105, - 0.035, x ) ) * mix( 1.15, 1.0, smoothstep( 0.45, 0.95, vUp ) );
-  float s = 0.5 * groove( x, - 0.128, 0.0012 ) + 0.5 * groove( x, - 0.139, 0.0012 ) + 0.6 * groove( x, - 0.1495, 0.0012 ) + 0.6 * groove( x, - 0.158, 0.0014 ) + 0.30 * groove( x, - 0.092, 0.006 ) + 0.26 * groove( x, - 0.111, 0.005 );
+  float s = 0.55 * groove( x, - 0.128, 0.0015 ) + 0.55 * groove( x, - 0.139, 0.0015 ) + 0.65 * groove( x, - 0.1495, 0.0015 ) + 0.65 * groove( x, - 0.158, 0.0017 ) + 0.42 * groove( x, - 0.094, 0.0050 ) + 0.40 * groove( x, - 0.113, 0.0042 );
   g *= 1.0 - s * STEPS; g *= 0.94 + 0.06 * sin( vP.z * 31.0 + 0.7 ) * sin( vP.x * 23.0 );
   gl_FragColor = vec4( glow * g * tint * pow( tint, vec3( 0.25 * ( len - 1.0 ) ) ), 1.0 ); }`.replace('REAR', rear.toFixed(2)).replace('STEPS', steps.toFixed(2)) });
   filter.userData.dyn = glow.userData.dyn = true;
@@ -134,7 +133,7 @@ export function buildRotor({ sweep = 0.10, R = 0.1465, hub = 0.050, n = 10, y = 
   const group = new THREE.Group(), put = (geo, m, name, ro) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = false; q.receiveShadow = true; q.renderOrder = ro; group.add(q); return q; };
   const faces = put(join([g]), body, 'fanBlades', 4), light = put(strip(eB[0]), edge, 'fanBladeEdge', 5), shade = put(strip(eB[1]), dark, 'fanBladeEdge', 5);
   const wheel = put(join([rim, cup]), body.clone(), 'fanWheel', 4); wheel.material.onBeforeCompile = body.onBeforeCompile; wheel.material.customProgramCacheKey = body.customProgramCacheKey; wheel.material.userData.dyn = true;
-  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.onBeforeCompile = dark.onBeforeCompile; lines.material.customProgramCacheKey = dark.customProgramCacheKey; lines.material.userData.dyn = true;
+  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.opacity *= 0.62; lines.material.onBeforeCompile = dark.onBeforeCompile; lines.material.customProgramCacheKey = dark.customProgramCacheKey; lines.material.userData.dyn = true;
   const disc = put(new THREE.RingGeometry(hub, R, 72, 1).rotateX(Math.PI / 2).translate(0, y, 0), blurMat, 'fanBlur', 4); disc.visible = false;
   for (const q of [disc]) q.userData.dyn = true;
   const o0 = [faces, light, shade].map((q) => q.material.opacity), oB = blurMat.opacity;

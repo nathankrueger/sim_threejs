@@ -183,11 +183,12 @@ export const OPENINGS = {
     frameZ: [-0.315, 0.452], frameTopY: CAMPER.floorY + 76.5 * IN,
   },
   windows: {
-    // positions measured from photos 5683, 2824 (outside) and 3077, 3091, 2338 (inside)
-    kitchen:       { wall: 'right', x: [-0.375, 0.335], y: [2.410, 2.805], kind: 'S4' },   // between faucet and range, top edge under the uppers
-    dinetteExit:   { wall: 'left',  x: [-0.500, 0.500], y: [2.430, 2.965], kind: 'S4', exit: true },   // centred on the table, top edge behind the valance under the uppers
-    caboverRight:  { wall: 'right', x: [xr(158), xr(186)], y: [CAMPER.bedPlatformY + 13 * IN, CAMPER.bedPlatformY + 31 * IN], kind: 'S4' },
-    caboverLeft:   { wall: 'left',  x: [xr(158), xr(186)], y: [CAMPER.bedPlatformY + 13 * IN, CAMPER.bedPlatformY + 31 * IN], kind: 'S4' },
+    // rectified from 8489 (driver) and 5546 (passenger) against the seam moulding and its step; the frames (5 cm round each opening) stay clear of
+    // the moulding: cabover windows 6 cm above it, the two big ones behind the diagonal step. Inside: 3077, 3091, 2338
+    kitchen:       { wall: 'right', x: [-0.355, 0.285], y: [2.455, 2.835], kind: 'S4' },   // top edge right under the uppers
+    dinetteExit:   { wall: 'left',  x: [-0.634, 0.345], y: [2.475, 2.975], kind: 'S4', exit: true },   // top edge behind the valance under the uppers
+    caboverRight:  { wall: 'right', x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
+    caboverLeft:   { wall: 'left',  x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
     cabThru:       { wall: 'front', z: [-0.030, 0.330], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },
   },
   roof: {
@@ -201,7 +202,7 @@ export const OPENINGS = {
   // Exterior compartments: wall + door rectangle (x along body, y absolute)
   compartments: {
     propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.025, CAMPER.wingBottomY + 0.645] },
-    fridgeAccess:{ wall: 'right', x: [-1.10, -0.67],  y: [CAMPER.wingBottomY + 0.18, CAMPER.wingBottomY + 0.62] },
+    fridgeAccess:{ wall: 'right', x: [-1.125, -0.622], y: [CAMPER.wingBottomY + 0.318, CAMPER.wingBottomY + 0.672] },   // across the seam moulding (5546)
     battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
     generator:   { wall: 'right', x: [xr(3.4), xr(36)],  y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.035] },   // fills the lower body (2824, 9458)
     plumbing:    { wall: 'left',  x: [xr(9.5), xr(26.5)], y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.105] },   // (5683)

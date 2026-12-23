@@ -2,6 +2,7 @@
 // from the owner's photos). Vinyl is real geometry draped over the contoured
 // shell, so edges stay crisp at any distance; the NORTHERN Lite letters are
 // extruded gloss-black mouldings, as on the camper.
+import { noseCaps, noseGaps, noseLite } from './nose-letters.js';
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
@@ -72,19 +73,13 @@ const map = (polys, f) => polys.map((q) => { const o = []; for (let i = 0; i < q
 const WORD = 'NORTHERN', ADV = [0, 0.101, 0.176, 0.271, 0.341, 0.433, 0.517, 0.609], LITE = 0.722;
 /** Horizontal italic wordmark, 0.932 m long, baseline 0, centred on x. */
 const sideWord = () => [...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [ADV[i] + x * 0.0905 - 0.466, y * 0.0905])).concat(map(PATHS.lite, (x, y) => [LITE + x * 0.0905 - 0.466, y * 0.0905]));
-/** Upright extended caps for the nose. */
+/** The nose wordmark (nose-letters.js), h = cap height, centred, baseline 0. */
 function noseWord(h) {
   const out = []; let u = 0;
-  for (const ch of WORD) {
-    const L = map(PATHS.caps[ch], (x, y) => [(x - 0.2 * y) * 1.05 * h, y * h]);
-    const xs = L[0].filter((_, i) => i % 2 === 0), a = Math.min(...xs), b = Math.max(...xs);
-    out.push(...map(L, (x, y) => [x - a + u, y])); u += b - a + h * 0.1;
-  }
-  u += h * 0.28;
-  const li = map(PATHS.lite, (x, y) => [x * h * 1.02 + u, y * h * 1.1 - h * 0.12]);
-  out.push(...li);
-  const W = Math.max(...li[1].filter((_, i) => i % 2 === 0), ...li[0].filter((_, i) => i % 2 === 0));
-  return map(out, (x, y) => [x - W / 2, y - h / 2]);
+  [...WORD].forEach((ch, i) => { out.push(...map(noseCaps[ch].p, (x, y) => [x + u, y])); u += noseCaps[ch].w + noseGaps[i]; });
+  out.push(...map(noseLite, (x, y) => [x + u, y]));
+  const xs = out.flatMap((q) => q.filter((_, i) => i % 2 === 0)), a = Math.min(...xs), b = Math.max(...xs);
+  return map(out, (x, y) => [(x - (a + b) / 2) * h, y * h]);
 }
 
 /** Place a printed label plane on a wall (small stickers). */
@@ -100,10 +95,9 @@ export function buildDecals(app, group) {
   const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
   const nose = new THREE.Group();
   nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-// rectified from 2772 and 8450 with the five marker lamps and the seam: centred on the nose, 1.56 m from the N to the e, caps 13.7 cm, baseline at 27 % of the slope
-  const cap = 0.137, word = raised(noseWord(cap), 0.013, undefined, 0.0025); word.geometry.computeBoundingBox(); const wb = word.geometry.boundingBox, wide = 1.56 / (wb.max.x - wb.min.x);
-  word.scale.x = wide; word.position.x = -wide * (wb.min.x + wb.max.x) / 2;
-  nose.position.copy(p7).lerp(p8, 0.27).addScaledVector(Y, cap / 2).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
+  // 15 cm capitals, 1.56 m from the N to the e, centred on the nose, baseline at 27 % of the slope (2772, 8450); 11 mm thick black gloss
+  const cap = 0.150, word = raised(noseWord(cap), 0.0115, undefined, 0.0018); word.name = 'noseWordmark';
+  nose.position.copy(p7).lerp(p8, 0.268).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
 
   // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {

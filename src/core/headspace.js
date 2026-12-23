@@ -25,9 +25,11 @@ export class HeadSpace {
   build() {
     const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
     // which meshes move at all?
-    const before = new Map(); root.traverse((o) => { if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
+    const before = new Map(), local = new Map(), same = (p, q) => { for (let i = 0; i < 16; i++) if (Math.abs(p[i] - q[i]) > 1e-5) return false; return true; }; root.traverse((o) => { local.set(o, o.matrix.elements.slice()); if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
     const acts = [...allActuators()]; for (const a of acts) { try { a.apply(a.easeFn(1), 1); } catch { /* a part that can't be posed now stays put */ } }
     root.updateMatrixWorld(true); const moving = new Set(); for (const [o, e] of before) { const q = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(q[i] - e[i]) > 1e-4) { moving.add(o); break; } }
+    // the topmost group of each moving part: its own local matrix changed
+    for (const m of moving) for (let p = m; p && p !== root; p = p.parent) { const l = local.get(p); if (l && !same(l, p.matrix.elements)) p.userData.moves = true; }
     for (const a of acts) { try { a.apply(a.easeFn(a.raw), a.raw); } catch { /* as above */ } } root.updateMatrixWorld(true);
     const lo = this.min, hi = lo.clone().add(this.size), bb = new THREE.Box3(), shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     for (const [m] of before) {
@@ -52,6 +54,8 @@ export class HeadSpace {
   }
   /** Call once per frame before asking: where the moving parts near (x, z) are now. */
   aim(x, y, z) {
+    // a door may have moved since the last drawn frame: refresh the moving groups themselves (a few dozen), not every part in them
+    for (const g of (this.roots ||= [...new Set(this.movers.map((q) => { let top = q.m; for (let p = q.m; p && p !== this.root; p = p.parent) if (p.userData.moves) top = p; return top; }))])) g.updateWorldMatrix(true, true);
     this.live = []; const inv = this.root.matrixWorld; _p.set(x, y, z).applyMatrix4(inv);
     for (const q of this.movers) { q.bb.getCenter(_a).applyMatrix4(q.m.matrixWorld); const k = Math.max(_b.setFromMatrixColumn(q.m.matrixWorld, 0).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 1).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 2).length()); if (_a.distanceTo(_p) > q.r * k + 1.9) continue; let vis = true; for (let p = q.m; p; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) continue; q.inv.copy(q.m.matrixWorld).invert().multiply(inv); q.k = k; this.live.push(q); }
     return this;

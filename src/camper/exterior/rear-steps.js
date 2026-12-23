@@ -17,7 +17,7 @@ import { markDynamic } from './merge.js';
 
 export const HINGE = { in: 0.037, below: 0.107 };       // hinge bolt: behind the deck's front edge, below the deck surface
 const HW = 0.3095, PT = 0.007;                          // half width over the side plates, plate thickness
-const TOP1 = -0.111, TOP2 = -0.3268, UND1 = -0.181, UND2 = -0.386;   // tread tops and undersides
+const TOP1 = -0.111, TOP2 = -0.3268, UND1 = -0.181, UND2 = -0.380;   // tread tops and undersides
 const DROOP = 0.035;                                    // down, the unit hangs 2° below level (1370, 5813)
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
@@ -85,7 +85,7 @@ export function gripMaterial() {
  * unit's middle], `beamX` = where the bracket arms end. Returns the actuator (1 = down, 0 = folded) and the clickable parts.
  */
 export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
-  const white = mat('powderWhite'), steel = new THREE.MeshStandardMaterial({ color: 0xc2c4c5, metalness: 0.55, roughness: 0.38 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e9091, metalness: 0.6, roughness: 0.5 }), shade = new THREE.MeshStandardMaterial({ color: 0x262523, roughness: 1 }), grip = gripMaterial(), parts = [];
+  const white = mat('powderWhite'), steel = new THREE.MeshStandardMaterial({ color: 0xc2c4c5, metalness: 0.55, roughness: 0.38 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e9091, metalness: 0.6, roughness: 0.5 }), shade = new THREE.MeshStandardMaterial({ color: 0x100f0e, roughness: 1, envMapIntensity: 0.15 }), grip = gripMaterial(), parts = [];
   const hinge = new THREE.Group(); hinge.name = 'rearStepBrackets'; hinge.position.set(xE + HINGE.in, yD - HINGE.below, zM); root.add(hinge);
   const unit = markDynamic(new THREE.Group()); unit.name = 'rearSteps'; hinge.add(unit);
   const put = (m, name) => { m.name = name; m.castShadow = m.receiveShadow = true; unit.add(m); parts.push(m); return m; };
@@ -100,14 +100,15 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   // ---------- treads, riser and undersides between the plates ----------
   const w = zi - 0.0002;
   put(sheet([[0.212, -0.1545, 0], [0.2275, -0.153, 0.004], [0.237, TOP1, 0.007], [0.016, TOP1, 0.007], [0.016, -0.141, 0]], 0.004, -w, w, white), 'rearStepTread');            // upper tread: top with its folded-down lips
-  put(sheet([[0.003, -0.139, 0], [0.003, UND1, 0.009], [0.219, UND1, 0.004], [0.219, UND2, 0.011], [0.4525, UND2, 0.008], [0.4525, -0.3772, 0]], 0.005, -w, w, white), 'rearStepBack');   // upper underside, back of the riser and lower underside: one bent sheet
+  put(across(fillet([[0.012, -0.1525], [0.2125, -0.1525], [0.2125, -0.1555], [0.012, -0.1555]]), -w, w, white, { bevel: 0.0005 }), 'rearStepTread');                        // its bottom, tacked to the lip in three places (5911)
+  for (const [z, l] of [[-0.268, 0.056], [0.010, 0.060], [0.272, 0.050]]) { const m = rbox(0.0085, 0.0040, l, white, { r: 0.0019, seg: 3 }); m.position.set(-0.2122, -0.1546, z); put(m, 'rearStepWeld'); }
+  put(sheet([[0.003, -0.139, 0], [0.003, UND1, 0.009], [0.219, UND1, 0.004], [0.219, UND2, 0.011], [0.470, UND2, 0.008], [0.470, TOP2, 0.008], [0.416, TOP2, 0]], 0.0038, -w, w, white), 'rearStepBack');   // one bent sheet: upper underside, back of the riser, lower underside and the lower tread's front lip
   put(across(fillet([[0.2235, -0.1765], [0.230, -0.1765, 0.0055], [0.230, TOP2 - 0.003], [0.2235, TOP2 - 0.003]]), -w - 0.0020, w + 0.0020, white, { bevel: 0.0006 }), 'rearStepRiser');
-  put(across(fillet([[0.222, TOP2 - 0.0035], [0.424, TOP2 - 0.0035], [0.424, TOP2 - 0.0012], [0.222, TOP2 - 0.0012]]), -w, w, white, { bevel: 0.0004 }), 'rearStepTread');
-  put(sheet([[0.451, -0.3765, 0], [0.470, -0.3765, 0.006], [0.470, TOP2, 0.008], [0.416, TOP2, 0]], 0.0032, -w, w, white), 'rearStepTread');                                      // the lower tread's front is a separate channel, open at its ends
+  put(across(fillet([[0.222, TOP2 - 0.0035], [0.424, TOP2 - 0.0032], [0.424, TOP2 - 0.0012], [0.222, TOP2 - 0.0012]]), -w, w, white, { bevel: 0.0004 }), 'rearStepTread');
   for (const s of [-1, 1]) { const f = across(fillet([[0.229, -0.178, 0.003], [0.229, TOP2 - 0.003], [0.176, TOP2 - 0.003], [0.176, TOP2 + 0.020], [0.214, -0.178]]), -0.0010, 0.0010, white, { bevel: 0.0004 }); f.position.z = s * (zi + 0.0011); put(f, 'rearStepRiserFlange'); }   // the riser's folded sides fill the gap where the plates are cut back (3059)
-  put(across([[0.198, TOP1 - 0.004], [0.202, TOP1 - 0.004], [0.202, -0.1748], [0.2215, -0.1748], [0.2215, -0.1758], [0.198, -0.1758]], -w + 0.001, w - 0.001, shade, { bevel: 0.0002 }), 'rearStepHollow');      // the dark slot under the upper tread's lip
-  put(across([[0.458, -0.372], [0.465, -0.372], [0.465, TOP2 - 0.005], [0.458, TOP2 - 0.005]], -w + 0.008, w - 0.008, shade, { bevel: 0.0002 }), 'rearStepHollow');
-  for (const s of [-1, 1]) { const q = across([[0.201, -0.1535], [0.2255, -0.1535], [0.2215, -0.1755], [0.201, -0.1755]], -0.0004, 0.0004, shade, { bevel: 0.0001 }); q.position.z = s * (w - 0.0003); put(q, 'rearStepHollow'); }
+  put(across([[0.150, -0.1575], [0.154, -0.1575], [0.154, -0.1755], [0.2225, -0.1755], [0.2225, -0.1765], [0.150, -0.1765]], -w + 0.001, w - 0.001, shade, { bevel: 0.0002 }), 'rearStepHollow');      // the dark slot between the upper tread and the riser
+  put(across([[0.456, UND2 + 0.0055], [0.4645, UND2 + 0.0055], [0.4645, TOP2 - 0.0055], [0.456, TOP2 - 0.0055]], -w + 0.008, w - 0.008, shade, { bevel: 0.0002 }), 'rearStepHollow');
+  for (const s of [-1, 1]) { const q = across([[0.152, -0.1575], [0.2250, -0.1575], [0.2205, -0.1757], [0.152, -0.1757]], -0.0004, 0.0004, shade, { bevel: 0.0001 }); q.position.z = s * (w - 0.0003); put(q, 'rearStepHollow'); }
   const pad = (e0, e1, h, half, up) => {
     const sh = new THREE.Shape(fillet([[-half, -e1, 0.020], [half, -e1, 0.020], [half, -e0, 0.020], [-half, -e0, 0.020]], true, 6).map(([x, y]) => V2(x, y)));
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0011, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.rotateY(-Math.PI / 2);      // grit up, long side across
@@ -115,7 +116,7 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
     const m = new THREE.Mesh(g, grip); m.position.set(0, h, 0); return put(m, 'rearStepPad');
   };
   pad(0.024, 0.214, TOP1, 0.264, true); pad(0.262, 0.409, TOP2 - 0.0012, 0.270, true);
-  pad(0.026, 0.204, UND1, 0.262, false); pad(0.243, 0.436, UND2, 0.262, false);
+  pad(0.026, 0.204, -0.1555, 0.262, false); pad(0.026, 0.204, UND1, 0.262, false); pad(0.243, 0.436, UND2, 0.262, false);
   for (const s of [-1, 1]) {                             // weld between the lip's ends and the plates (5911)
     const bead = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(-0.2350, TOP1 - 0.006, s * (zi - 0.0004)), new THREE.Vector3(-0.2272, -0.149, s * (zi - 0.0004))), 12, 0.0022, 8, false), white); put(bead, 'rearStepWeld');
   }
@@ -128,10 +129,10 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
     const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.0036, 14, 8), dull); rivet.scale.z = 0.5; rivet.position.set(-0.269, -0.3460, face + s * 0.0022); put(rivet, 'rearStepTab');
     const scuff = labelPlane(0.085, 0.085, (c, W, H) => {   // the ring has worn faint circles into the powder coat (3059, 2824)
       c.translate(W / 2, H / 2); c.lineCap = 'round';
-      for (const [r, a, b, al, lw] of [[0.36, 2.2, 5.0, 0.20, 0.012], [0.33, 3.1, 3.9, 0.26, 0.010], [0.24, 0.3, 1.5, 0.12, 0.018], [0.30, 5.4, 6.1, 0.16, 0.012]]) { c.strokeStyle = `rgba(70,66,60,${al})`; c.lineWidth = W * lw; c.beginPath(); c.arc(0, 0, W * r, a, b); c.stroke(); }
-      const q = c.createRadialGradient(0, 0, 0, 0, 0, W * 0.30); q.addColorStop(0, 'rgba(80,74,66,0.22)'); q.addColorStop(1, 'rgba(80,74,66,0)'); c.fillStyle = q; c.fillRect(-W / 2, -H / 2, W, H);
+      for (const [r, a, b, al, lw] of [[0.36, 2.2, 5.0, 0.13, 0.026], [0.33, 3.1, 3.9, 0.16, 0.022], [0.24, 0.3, 1.5, 0.09, 0.030], [0.30, 5.4, 6.1, 0.10, 0.026]]) { c.strokeStyle = `rgba(70,66,60,${al})`; c.lineWidth = W * lw; c.beginPath(); c.arc(0, 0, W * r, a, b); c.stroke(); }
+      const q = c.createRadialGradient(0, 0, 0, 0, 0, W * 0.30); q.addColorStop(0, 'rgba(80,74,66,0.26)'); q.addColorStop(1, 'rgba(80,74,66,0)'); c.fillStyle = q; c.fillRect(-W / 2, -H / 2, W, H);
     }, { pxPerM: 2400 });
-    scuff.position.set(-hole[0], hole[1], face + s * 0.0010); if (s < 0) scuff.rotation.y = Math.PI; scuff.castShadow = false; unit.add(scuff);
+    scuff.position.set(-hole[0], hole[1], face + s * 0.0010); if (s < 0) scuff.rotation.y = Math.PI; scuff.castShadow = false; scuff.material.depthWrite = false; unit.add(scuff);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, PT + 0.024, 16).rotateX(Math.PI / 2), steel); shaft.position.set(-hole[0], hole[1], face - s * 0.0075); put(shaft, 'rearStepPin');
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 12, 8), dull); ball.scale.z = 0.8; ball.position.set(-hole[0], hole[1], face + s * 0.0052); put(ball, 'rearStepPin');
     const ring = markDynamic(new THREE.Group()); ring.position.set(-hole[0], hole[1], face + s * 0.0062); unit.add(ring);
@@ -168,8 +169,8 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   const lock = markDynamic(new THREE.Group()); unit.add(lock);
   { const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.name = 'rearStepLock'; lock.add(m); parts.push(m); };
     add(new THREE.Mesh(disc(0.0044, 0.052), steel), 0, 0, 0);
-    add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, -0.024], [0, 0.0005, -0.045], [0, -0.003, -0.075], [0, -0.009, -0.104]].map((p) => new THREE.Vector3(...p))), 20, 0.0024, 8, false), dull), 0, 0, 0);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), dull), 0, -0.009, -0.105);
+    add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, -0.024], [0, 0.0005, -0.045], [0, -0.001, -0.075], [0, -0.003, -0.104]].map((p) => new THREE.Vector3(...p))), 20, 0.0024, 8, false), dull), 0, 0, 0);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), dull), 0, -0.003, -0.105);
     add(new THREE.Mesh(disc(0.0070, 0.0030), steel), 0, 0, -0.0205); }
   const lockZ = -(HW - PT / 2);
 
