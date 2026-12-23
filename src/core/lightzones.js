@@ -20,6 +20,7 @@
 // Zoning uses the camera-independent world position (from viewMatrix), so it
 // is correct in every render pass: mirrors, probe faces and the main view.
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
+import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
 import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK } from '../layout.js';
 import { mirrorState } from './mirrors.js';
@@ -44,6 +45,7 @@ const shared = {
   lzEnvIntensity: { value: 1 },
   lzBathMin: { value: new THREE.Vector3() }, lzBathMax: { value: new THREE.Vector3() },
   ...giUniforms,
+  ...lampUniforms,
 };
 
 const GLSL = /* glsl */`
@@ -69,6 +71,7 @@ int lzZoneW( vec3 w ) {
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 ${GI_GLSL}
+//LAMPS
 #ifdef USE_ENVMAP
 uniform samplerCube lzEnvA;
 uniform samplerCube lzEnvB;
@@ -101,7 +104,7 @@ vec3 lzProbe( vec3 d, float lod, bool parallax ) {
 `;
 
 let chunks = null;
-function patchChunks() {
+function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
@@ -120,6 +123,7 @@ function patchChunks() {
 		if ( ${t}.color.r + ${t}.color.g + ${t}.color.b <= 0.0 ) continue;
 		get${T}Info( ${t}, geometryPosition, directLight );
 		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
+		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( i, lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
 		${re}
 	}
 #endif
@@ -161,7 +165,7 @@ function patchChunks() {
     if (at > 0) ep = ep.slice(0, at) + 'return envMapColor.rgb * envMapIntensity * lzOcc;' + ep.slice(at + 'return envMapColor.rgb * envMapIntensity;'.length);
   }
   if (!ep.includes('* lzOcc')) throw new Error('getIBLRadiance layout changed');
-  return { lf, ep };
+  return { lf, ep, glsl: GLSL.replace('//LAMPS', lampShadows ? LAMP_GLSL : '') };
 }
 
 function patchMaterial(m) {
@@ -172,7 +176,7 @@ function patchMaterial(m) {
     if (prev) prev.call(m, shader, renderer);
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL)
+      .replace('#include <common>', '#include <common>\n' + chunks.glsl)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
@@ -190,7 +194,7 @@ function halfPlane(a, b, q) {
 }
 
 export function installLightZones(app, { probes = true } = {}) {
-  chunks ||= patchChunks();
+  chunks ||= patchChunks(!app.lite && !!app.parts?.camperInterior);
   const I = CAMPER.interior, N = CAMPER.noseProfile, C = CAMPER;
   // ---- zone boxes, rig-local (they follow the rig when it drives later)
   shared.lzBoxMin.value[0].set(I.xRear - 0.01, C.floorY - 0.12, I.zLeft - 0.012);
@@ -227,6 +231,7 @@ export function installLightZones(app, { probes = true } = {}) {
     shared.lzWorldToRig.value.copy(app.root.matrix).invert();
     if (++frame % 90 === 0) sweep(); // materials created later (clones, dynamic parts)
   });
+  if (!app.lite && app.parts?.camperInterior) try { app.lampShadows = installLampShadows(app); } catch (e) { console.error('[lampshadows] failed', e); }
   if (probes) app.probes = installProbes(app);
 }
 
@@ -362,8 +367,9 @@ function installProbes(app) {
       // The room's typical level sets the base; the picture itself corrects it (a white ceiling by the skylight closes
       // the iris, a dark corner opens it a little, so a dim room still looks dim).
       const z = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = Math.max(0.05, base);
+      // By lamplight a phone keeps the evening mood: darker than by day (3094, 3103).
       // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.085 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.085 : app.photoEnv?.active === false ? 0.13 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));

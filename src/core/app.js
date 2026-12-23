@@ -635,7 +635,7 @@ export class App {
       this.timer.update();
       const rawDt = this.timer.getDelta(), dt = Math.min(0.05, rawDt);
       this.time += dt;
-      const moving = tickActuators(dt);
+      const moving = this.moving = tickActuators(dt);
       this._shadowClock += dt;
       if (moving || this._shadowDirty || this._shadowClock > 0.5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
       for (const f of this.updaters) f(dt, this.time);

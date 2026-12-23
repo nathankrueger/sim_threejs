@@ -73,7 +73,7 @@ Everything is procedural: geometry is built in code, textures are generated on c
 
 ## Baked light (`core/gi.js`, `scripts/gi/`)
 - `npm run bake` path-traces the static rig (C tracer, all cores) into three irradiance volumes: outside, camper, cab. Each light source is its own basis ("day", "sky", every lamp's bounced light), stored as L1 spherical harmonics and summed at runtime with the current lamp levels.
-- Lamps' direct light, the sun and shadows are still real-time; the bake holds only indirect light and sky.
+- Lamps' direct light, the sun and shadows are still real-time (`core/lampshadows.js`: one depth map, a 150° downward tile per ceiling lamp, redrawn only when something moves; desktop only); the bake holds only indirect light and sky.
 - Rebake after moving walls, windows, or anything large. Stale light shows up as blown-out or dark patches. The bake opens `bath.door`.
 - Every probe shoots the same set of rays, so leftover noise varies smoothly instead of staining flat ceilings. Rooms get four times the rays of the outside.
 - Indoors the baked colour is partly neutralised (a phone's white balance), and the wet bath's probes are averaged among themselves (`evenOut`).
@@ -134,6 +134,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
 | `intrusions` | outside parts poking into the cabin and the reverse |
+| `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 
 ## Performance rules
 - Merge static geometry that shares a material (`mergeGeometries`).
