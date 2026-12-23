@@ -67,16 +67,28 @@ export function buildFront(root) {
     root.add(apron);
   }
 
-  // hood-to-fender gutters (the fender's inner flange under the shut line)
+  // body colour round the lamp's rounded outer corners: closes the notch between the fender's front edge and the lamp's side band (9575, 6271)
   for (const s of [1, -1]) {
-    root.add(new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0), z = 0.815 + 0.045 * v; return [bowX(x, z), hoodTopY(x) - 0.03, s * z]; }, 40, 1), TM.texBlackDS()));
+    const lampZ = (y) => { const cr = Math.max(0, Math.abs(y - 1.021) - 0.185) / 0.055; return 0.977 + 0.0255 - 0.028 * Math.min(1, cr) ** 2; }, X = LAMP_X;
+    const fill = new THREE.Mesh(patch((u, v) => { const y = 0.786 + v * (1.2695 - 0.786), zf = fW(X) + sideS(y), z0 = lampZ(y) - 0.004, z = z0 + (zf - z0) * u; return [bowX(X, z) - 0.0015 + 0.0015 * u, y, s * z]; }, 6, 60, { flip: s > 0 }), paint);
+    fill.name = 'fenderLampReturn'; fill.receiveShadow = true; root.add(fill);
+    const lid = new THREE.Mesh(patch((u, v) => { const x = X - 0.012 + u * (5.3555 - X + 0.012), z = 0.86 + v * (fW(x) + sideS(1.268) - 0.002 - 0.86); return [bowX(x, z), 1.2685, s * z]; }, 12, 10, { flip: s < 0 }), paint);
+    lid.name = 'fenderNoseUnderside'; root.add(lid);
+  }
+
+  // hood-to-fender gutters (the fender's inner flange under the shut line)
+  const seam = new THREE.MeshBasicMaterial({ name: 'seamBlack', color: 0x020203, side: THREE.DoubleSide });       // nothing down there catches the light
+  for (const s of [1, -1]) {
+    // the shut line goes on over the rolled nose: a dark strip 9 mm behind the skin, down to the lip
+    root.add(Object.assign(new THREE.Mesh(patch((u, v) => { const f = u * (nosePts.length - 1), i = Math.min(nosePts.length - 2, Math.floor(f)), t = f - i, a = nosePts[i], b = nosePts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, x = a[0] + dx * t + dy / l * 0.009, y = a[1] - 0.008 + dy * t - dx / l * 0.009, z = 0.812 + 0.048 * v; return [bowX(x, z), y, s * z]; }, 40, 1), seam), { name: 'hoodSeamNose' }));
+    root.add(new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0), z = 0.815 + 0.045 * v; return [bowX(x, z), fTop(x) - 0.024, s * z]; }, 40, 1), seam));
     // front closure of the hood/fender shut line + downturned hood side flange
     for (const bx of [5.05, 4.8, 4.55, 4.3, 4.05]) { // seals inside the shut line every ~25 cm
-      const top = bx > D.hoodLeadX - 0.04 ? D.hoodFrontY : hoodTopY(bx);
-      const blk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, 0.054), TM.texBlackDS());
+      const top = fTop(bx) + 0.008;
+      const blk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, 0.054), seam);
       blk.name = 'hoodSeal'; blk.position.set(bowX(bx, 0.835), top - 0.085, s * 0.835); root.add(blk);   // top 2 cm under the hood edge
     }
-    const fl = new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0); return [bowX(x, 0.826), hoodTopY(x) - 0.018 - 0.05 * v, s * 0.826]; }, 40, 1), TM.texBlackDS());
+    const fl = new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0); return [bowX(x, 0.826), fTop(x) - 0.012 - 0.05 * v, s * 0.826]; }, 40, 1), TM.texBlackDS());
     fl.name = 'hoodFlange'; root.add(fl);   // under the lowered hood edge, never above it
     // cowl side: body colour panel in the greenhouse plane between the fender's rear
     // top, the A-pillar base and the front door's sail (replaces a boxy wedge)
@@ -96,7 +108,7 @@ export function buildFront(root) {
   }
 
   // ---------------------------------------------------------------------- hood
-  const hoodProfile = [...Array.from({ length: 26 }, (_, i) => { const x = HX0 + (nosePts[0][0] - 0.02 - HX0) * (i / 25); return [x, hoodTopY(x)]; }), ...nosePts, [5.350, 1.270], [5.335, 1.268]];
+  const hoodProfile = [...Array.from({ length: 26 }, (_, i) => { const x = HX0 + (nosePts[0][0] - 0.02 - HX0) * (i / 25); return [x, hoodTopY(x)]; }), ...nosePts, [5.3550, 1.2735], [5.3505, 1.2700], [5.3440, 1.2685], [5.330, 1.268]];
   const plen = [0]; for (let i = 1; i < hoodProfile.length; i++) plen.push(plen[i - 1] + Math.hypot(hoodProfile[i][0] - hoodProfile[i - 1][0], hoodProfile[i][1] - hoodProfile[i - 1][1]));
   const total = plen[plen.length - 1];
   const along = (u) => {
@@ -112,8 +124,8 @@ export function buildFront(root) {
   const hoodSurf = (u, z) => {
     const [x, y] = along(Math.min(1, Math.max(0, u)));
     const az = Math.abs(z);
-    const onTop = x < D.hoodLeadX - 0.01 ? 1 : Math.max(0, 1 - (x - D.hoodLeadX + 0.01) / 0.045);
-    const dome = 0.024 * (1 - ss(0.395, 0.445, az)) * ss(HX0 + 0.04, HX0 + 0.3, x) * onTop;   // raised power dome with crisp side creases (photo 2772)
+    const onTop = 1 - ss(nosePts[0][0] + 0.02, 5.349, x), soft = ss(5.06, 5.30, x);                 // over the nose the dome sinks away and its creases widen
+    const dome = 0.024 * (1 - ss(0.395 - 0.045 * soft, 0.445 + 0.055 * soft, az)) * ss(HX0 + 0.04, HX0 + 0.3, x) * onTop;   // raised power dome with crisp side creases (photo 2772)
     const edge = -0.01 * ss(0.74, 0.83, az) * onTop;
     return [bowX(x, z) - HX0, y + dome + edge - HY0, z];
   };
@@ -129,7 +141,7 @@ export function buildFront(root) {
   // "SUPER DUTY" in raised body-colour letters across the hood's nose (photo 9575):
   // blocky italic letters extruded 3 mm and bent onto the curved lip surface.
   {
-        const iN = hoodProfile.findIndex((p) => p[1] < 1.33), dMid = plen[iN] - 0.004, H = 0.047, LW = 0.083, ADV = 0.0985, SP = 0.056;
+        const iN = hoodProfile.findIndex((p) => p[1] < 1.327), dMid = plen[iN] - 0.002, H = 0.047, LW = 0.083, ADV = 0.0985, SP = 0.056;
     const letters = superDutyShapes();
     const geos = []; let pen = 0;
     for (const ch of 'SUPER DUTY') {

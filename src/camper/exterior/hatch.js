@@ -98,7 +98,7 @@ export function buildHatch(app, group, spec, opts) {
   const piv = new THREE.Group();
   const hx = hinge === 'left' ? -w / 2 : hinge === 'right' ? w / 2 : 0;
   const hy = hinge === 'top' ? h / 2 : hinge === 'bottom' ? -h / 2 : 0;
-  piv.position.set(hx, hy, 0.014);
+  piv.position.set(hx, hy, 0.014); piv.userData.bakeOpen = true;         // left out of the light bake: an opened compartment is lit from outside
   root.add(piv);
   const doorGroup = new THREE.Group();
   doorGroup.position.set(-hx, -hy, 0);

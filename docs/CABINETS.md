@@ -69,7 +69,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
   - the breaker panel cover.
 
 ## Confirmed by the user
-- Passenger cabover ledge has 2 lids, symmetric with the driver side.
+- Passenger cabover ledge has 2 lids, symmetric with the driver side. On each side both lids open one shared cavity; there is no partition inside (2026-12-23).
 - Only the front bench seat (the water heater bench) lifts; the rear bench does not.
 - No closet on the passenger side of the bed opening. That's where the TV is, with a small cubby underneath it.
 - The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).

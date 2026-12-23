@@ -104,5 +104,12 @@ export function frontBow(z) {
 }
 export const bowFade = (x) => ssd(4.95, 5.33, x);
 export const bowX = (x, z) => x - frontBow(z) * bowFade(x);
-/** Hood nose silhouette: Ford's traced lead edge, then the ~10 cm nose face down to the grille. */
-export const nosePts = smooth([[5.22, hoodTopY(5.22)], [5.304, 1.382], [5.326, 1.370], [5.341, 1.353], [5.349, 1.335], [5.354, 1.310], [5.356, 1.286], [5.3565, 1.276]], 3);
+/**
+ * Hood nose silhouette (9575, 2772): the skin leaves the traced top line about 14 cm behind the lip and rolls over in one broad
+ * curve with no crease, then drops almost straight to the grille and tucks under.
+ */
+export const nosePts = (() => {
+  const x0 = 5.205, y0 = hoodTopY(x0), m = (hoodTopY(x0) - hoodTopY(x0 - 0.03)) / 0.03, P = [[x0, y0], [x0 + 0.088, y0 + 0.088 * m], [5.3525, 1.366], [5.3560, 1.300]], out = [];
+  for (let i = 0; i <= 26; i++) { const t = i / 26, u = 1 - t; out.push([0, 1].map((k) => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k])); }
+  return [...out, [5.3565, 1.288], [5.3565, 1.279]];
+})();

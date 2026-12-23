@@ -357,7 +357,7 @@ function installProbes(app) {
   app.root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (PANES.has(m?.name) && m.transparent) { m.userData.baseOpacity ??= m.opacity; panes.add(m); } });
   let paneK = 1;
 
-  const bathP = new THREE.Vector3();
+  const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     clock += dt; relistClock += dt;
@@ -392,7 +392,9 @@ function installProbes(app) {
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
-        target = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
+        // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
+        const door = 1 - THREE.MathUtils.smoothstep(app.root.worldToLocal(bathP.copy(app.camera.position)).distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
+        target = Math.min(open, 1.5) + Math.max(0, open - 1.5) * door;
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture

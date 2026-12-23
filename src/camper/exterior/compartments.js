@@ -12,6 +12,7 @@ import { buildHatch } from './hatch.js';
 import { labelPlane, onWall } from './util.js';
 import { createLight } from '../../core/lights.js';
 import { markDynamic } from './merge.js';
+import { hondaEU2200i } from './generator.js';
 
 const OC = OPENINGS.compartments;
 
@@ -218,53 +219,18 @@ function fridgeAccess(app, group) {
 }
 
 // ---------------------------------------------------------------------------
-function hondaEU2200i() {
-  const g = new THREE.Group();
-  const red = new THREE.MeshPhysicalMaterial({ color: 0xc4161c, roughness: 0.32, clearcoat: 0.6 });
-  const blk = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 });
-  const L = 0.51, W = 0.29, H = 0.42;
-  const shell = new THREE.Shape(); // side profile (x along length, y up), rounded
-  shell.moveTo(-L / 2, 0); shell.lineTo(L / 2, 0); shell.lineTo(L / 2, H * 0.72); shell.quadraticCurveTo(L / 2, H * 0.92, L * 0.3, H * 0.95);
-  shell.lineTo(-L * 0.3, H * 0.95); shell.quadraticCurveTo(-L / 2, H * 0.92, -L / 2, H * 0.72); shell.closePath();
-  const geo = new THREE.ExtrudeGeometry(shell, { depth: W, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 4, curveSegments: 10 });
-  geo.translate(0, 0, -W / 2);
-  const body = new THREE.Mesh(geo, red); body.castShadow = true; body.receiveShadow = true; g.add(body);
-  // carry handle
-  const handle = rbox(L * 0.62, 0.035, 0.05, blk, { r: 0.012 }); handle.position.set(0, H * 0.98 + 0.03, 0); g.add(handle);
-  for (const sx of [-1, 1]) { const p = rbox(0.04, 0.05, 0.05, blk, { r: 0.01 }); p.position.set(sx * L * 0.3, H * 0.97, 0); g.add(p); }
-  // control panel (faces +Z)
-  const panel = rbox(0.24, 0.13, 0.012, blk, { r: 0.006 }); panel.position.set(-0.06, 0.16, W / 2 + 0.018); g.add(panel);
-  const outlets = labelPlane(0.22, 0.11, (c, Wp, Hp) => {
-    c.fillStyle = '#1b1b1b'; c.fillRect(0, 0, Wp, Hp);
-    c.fillStyle = '#d33'; c.font = `bold ${Hp * 0.12}px Arial`; c.fillText('HONDA', Wp * 0.05, Hp * 0.15);
-    c.fillStyle = '#ccc'; c.font = `${Hp * 0.08}px Arial`; c.fillText('EU2200i  INVERTER', Wp * 0.05, Hp * 0.28);
-    c.fillStyle = '#bbb'; for (const ox of [0.55, 0.78]) { c.fillRect(Wp * ox, Hp * 0.4, Wp * 0.16, Hp * 0.3); c.fillStyle = '#111'; c.fillRect(Wp * ox + 8, Hp * 0.48, 5, 18); c.fillRect(Wp * ox + 24, Hp * 0.48, 5, 18); c.fillStyle = '#bbb'; }
-    c.fillStyle = '#2b2'; c.beginPath(); c.arc(Wp * 0.12, Hp * 0.62, 7, 0, 7); c.fill();
-    c.fillStyle = '#ccc'; c.fillText('ECO', Wp * 0.25, Hp * 0.62); c.fillText('OUTPUT', Wp * 0.05, Hp * 0.86);
-  }, { pxPerM: 2200, emissive: true });
-  outlets.position.set(-0.06, 0.16, W / 2 + 0.025); g.add(outlets);
-  const sw = rbox(0.05, 0.03, 0.02, blk, { r: 0.004 }); sw.position.set(0.12, 0.2, W / 2 + 0.02); g.add(sw);
-  const recoil = rbox(0.04, 0.025, 0.03, blk, { r: 0.006 }); recoil.position.set(0.17, 0.27, W / 2 + 0.02); g.add(recoil);
-  // side vents
-  for (let i = 0; i < 7; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.12, 0.006), blk); v.position.set(L / 2 - 0.02 - i * 0.022, 0.2, W / 2 + 0.019); g.add(v); }
-  const logo = labelPlane(0.16, 0.05, (c, Wp, Hp) => { c.fillStyle = '#fff'; c.font = `bold ${Hp * 0.8}px Arial`; c.fillText('HONDA', 2, Hp * 0.82); }, { pxPerM: 1600 });
-  logo.position.set(0.0, 0.33, W / 2 + 0.021); g.add(logo);
-  return { g, body, panel, sw, ledMat: outlets.material };
-}
-
 function generator(app, group) {
   const s = OC.generator;
-  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.52, r: 0.05, latches: 2, openAngle: 1.45 });
-  const gen = hondaEU2200i();
-  const genJig = gen.g.children[0]; // vibrates while running
-  markDynamic(gen.g, genJig, gen.ledMat);
-  const inPos = new THREE.Vector3(0, -H.h / 2 + 0.005, -0.27);
+  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.58, r: 0.05, latches: 2, openAngle: 1.45 });
+  const gen = hondaEU2200i();                                       // stands lengthwise in the cubby, its control face looking out (user)
+  markDynamic(gen.g);
+  const inPos = new THREE.Vector3(0, -H.h / 2 + 0.005, -0.31);
   gen.g.position.copy(inPos);
   H.tub.add(gen.g);
   // ground spot (beside the rear bumper, like photo 8330)
   const groundWorld = new THREE.Vector3(CAMPER.rearWallX - 0.9, 0.0, 1.7);
-  let running = false;
-  const rpm = new Smoother(0, 1.6);
+  let running = false, ecoOn = true;
+  const knobTurn = new Smoother(0, 10), rpm = new Smoother(0, 1.6);
   let engine = null, roar = null;
   const ensureAudio = () => {
     if (engine) return;
@@ -294,16 +260,24 @@ function generator(app, group) {
     const r = rpm.tick(dt);
     if (engine) {
       engine.setLevel(r * (0.9 + Math.sin(t * 3.1) * 0.05));
-      engine.setFreq(48 + r * 10 + Math.sin(t * 0.7) * 1.2);
+      engine.setFreq((ecoOn ? 48 : 58) + r * 10 + Math.sin(t * 0.7) * 1.2);
       roar.setLevel(r);
     }
-    gen.ledMat.emissiveIntensity = running ? 0.6 : 0;
-    if (running) genJig.position.x = Math.sin(t * 120) * 0.0008;
+    gen.lamps.output.emissiveIntensity = running && r > 0.5 ? 2.2 : 0; gen.lamps.oil.emissiveIntensity = running && r < 0.35 ? 2 : 0;      // the oil lamp blinks on while it starts
+    knobTurn.target = running ? 1 : 0; gen.knob.rotation.z = -knobTurn.tick(dt) * 1.2 + 0.6; gen.eco.rotation.y = ecoOn ? -0.22 : 0.22;
+    gen.jig.position.x = running ? Math.sin(t * 120) * 0.0008 : 0;
   });
-  registerInteractable([gen.body, gen.panel, gen.sw], {
+  registerInteractable(gen.eco.children, {
+    id: 'generator.eco', label: 'Generator eco throttle', group: 'Power',
+    action: () => { ecoOn = !ecoOn; playSfx('switch', gen.g, { zone: 'outside', volume: 0.4 }); },
+    state: () => (ecoOn ? 'On' : 'Off'), verb: () => (ecoOn ? 'Turn off' : 'Turn on'),
+    enabled: () => (H.act.target > 0.5 || outside.target > 0.5 ? true : 'Open the generator cubby first'),
+  });
+  const parts = []; gen.jig.traverse((o) => { if (o.isMesh && !gen.eco.children.includes(o)) parts.push(o); });
+  registerInteractable(parts, {
     id: 'generator.honda', label: 'Honda EU2200i generator', group: 'Power',
     action: () => (running ? stop() : start()),
-    state: () => (running ? 'Running (eco throttle)' : 'Off') + (outside.target > 0.5 ? ' · on the ground' : ' · in cubby'),
+    state: () => (running ? (ecoOn ? 'Running (eco throttle)' : 'Running (full speed)') : 'Off') + (outside.target > 0.5 ? ' · on the ground' : ' · in cubby'),
     verb: () => (running ? 'Stop' : 'Pull-start'),
     enabled: () => (H.act.target > 0.5 || outside.target > 0.5 ? true : 'Open the generator cubby first'),
     extra: [{ label: 'Move out/in', action: () => { if (H.act.target < 0.5 && outside.target < 0.5) { flash('Open the generator cubby first'); return; } outside.toggle(); } }],

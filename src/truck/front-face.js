@@ -197,10 +197,11 @@ export function buildFrontFace(root, out) {
   const loop = dense(mirrorPath(half).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5).slice(0, -1), 0.012, true);
   const ribbon = [[-W, -0.045], [-W, 0.006], [-W + 0.0065, 0.0165], [W - 0.0065, 0.0165], [W, 0.006], [W, -0.045]];
   add(sweep(loop, ribbon, X0, { closed: true }), chrome, 'chromeRibbon', g, true);
-  // heavier caps over the bars across the grille (sky-facing top facet, near-vertical front)
+  // heavier caps over the bars across the grille (sky-facing top facet, near-vertical front). They run right up to the lamps' light
+  // guides and end on the same diagonal, 3 mm apart (9575)
   const capPath = (y, z) => dense([[-z, y], [z, y]], 0.02);
-  add(sweep(capPath(1.166, 0.545), [[0, -0.03], [0, 0.018], [0.004, 0.023], [0.046, 0.026], [0.053, 0.020], [0.084, -0.020], [0.082, -0.05]], X0, { cut: -0.35 }), chrome, 'grilleCapTop', g, true);
-  add(sweep(capPath(0.823, 0.535), [[-0.012, -0.04], [-0.004, 0.012], [0.004, 0.021], [0.037, 0.024], [0.044, 0.018], [0.053, -0.018]], X0, { cut: -0.3 }), chrome, 'grilleCapBottom', g, true);
+  add(sweep(capPath(1.166, 0.5835), [[0, -0.03], [0, 0.018], [0.004, 0.023], [0.046, 0.026], [0.053, 0.020], [0.084, -0.020], [0.082, -0.05]], X0, { cut: -0.9 }), chrome, 'grilleCapTop', g, true);
+  add(sweep(capPath(0.823, 0.6135), [[-0.012, -0.04], [-0.004, 0.012], [0.004, 0.021], [0.037, 0.024], [0.044, 0.018], [0.053, -0.018]], X0, { cut: 0.9 }), chrome, 'grilleCapBottom', g, true);
 
   // ------------------------------------------------------------ hex lattice
   const D = 0.172, CH = 0.053, YC = 1.027, A = 0.056, IW = 0.515;   // dash pitch, cell height, centre row, flat web

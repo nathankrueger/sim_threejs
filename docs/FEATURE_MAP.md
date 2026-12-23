@@ -106,7 +106,7 @@ Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, d
 | Propane closet | passenger side, front, tall vented door beside front jack | 5965, 1370, 7811 | sliding tray, 2× 20 lb Manchester cylinders, 2-stage auto-changeover regulator, pigtails |
 | Battery closet | passenger side, rear, small hatch above a red marker light | 5662, 1370 | grey/blue LiFePO4 battery, bus bars, fuse, cables |
 | Fridge access door | passenger side, middle, large louvered door with lock | 1370, 6070, 9458 | fridge back: burner box, coils, flue |
-| Generator cubby | passenger side, rear lower section, big door with lock | 1370, 6070, brochure p.7 | Honda EU2200i (it's on the ground in 8330) |
+| Generator cubby | passenger side, rear lower section, big door with lock | 1370, 6070, brochure p.7, product photo from the user (2026-12-23) | Honda EU2200i standing lengthwise, its black control face looking out of the cubby (on the ground in 8330) |
 | Plumbing / valve closet | driver side, rear lower section, tall door with 2 latches | 8489, 5421 → inside: 2701 | 3" black-tank gate valve (T-handle), grey valve, SHURflo pump, PEX manifold, your custom PCB labelled **AB01-7** |
 | Water heater cover | driver side, front, louvered door | 8489, 5421 | Suburban 6 gal heater face, burner window, electric element |
 | Plug access | driver side, square hatch with a pyramid lid | 8489, 5421 | shore-power cord / plug |

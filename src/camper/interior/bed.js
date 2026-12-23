@@ -131,7 +131,7 @@ export function buildBed(ctx) {
 
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
   // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
-  // lean back on the window trim (~92°). Papered cavity down to the platform under each.
+  // lean back on the window trim (~92°). Both open the same papered cavity, down to the platform.
   const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.165]];
   for (const side of [-1, 1]) {
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
@@ -144,13 +144,16 @@ export function buildBed(ctx) {
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     const lidDepth = Math.abs(zh - zf) - 0.003;
-    lids.forEach(([x0, x1], i) => {
-      const t = 0.01, yb = P + t, yt = tb - 0.002, w = x1 - x0, d = cz1 - cz0, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
+    { // one open space under both lids, no partition (user, 2026-12-23): papered floor, ends and long sides; the wood between the lids is only a top
+      const t = 0.01, x0 = lids[0][0], x1 = lids[1][1], yb = P + t, yt = tb - 0.002, w = x1 - x0, d = cz1 - cz0, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
       const m = new THREE.Mesh(mergeAt([
         [boxGeo(w + 2 * t, t, d, { tile: 0.9 }), [cx, P + t / 2, cz]],
         [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x0 - t / 2, (yb + yt) / 2, cz]], [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x1 + t / 2, (yb + yt) / 2, cz]],
         [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz0 + t / 2]], [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz1 - t / 2]],
       ]), wp); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
+    }
+    lids.forEach(([x0, x1], i) => {
+      const w = x1 - x0;
       const a = x0 + 0.002, b = x1 - 0.002;
       const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(92), pull: { len: 0.128, fromBottom: 0.045 } });
       for (const hx of [0.16, w - 0.16]) lid.pivot.add(meshBox(0.034, 0.016, 0.006, mat('satinNickel'), [hx - w / 2, -0.012, -0.022], { cast: false }));   // hinge leaves under the lid (3083)
