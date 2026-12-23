@@ -32,6 +32,7 @@ const shared = {
   lzWorldToRig: { value: new THREE.Matrix4() },
   lzBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  lzWing: { value: new THREE.Vector2(-1e3, 1e3) },
   lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   lzEnvA: { value: null },
   lzEnvB: { value: null },
@@ -49,13 +50,14 @@ uniform mat4 lzWorldToRig;
 uniform vec3 lzBoxMin[ 3 ];
 uniform vec3 lzBoxMax[ 3 ];
 uniform vec4 lzPlanes[ 3 ];
+uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 int lzFragZone = 0;
 vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
 int lzZoneW( vec3 w ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
-  if ( lzIn( p, 0 ) ) return 1;                                   // camper, below the cabover
+  if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y ? 0 : 1;                                   // camper, below the cabover
   if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
        && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
        && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
@@ -169,7 +171,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz10|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz11|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -193,6 +195,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[0].copy(halfPlane([N.roofMeet.x, C.ceilingY + 0.03], [N.upperFront.x, N.upperFront.y - 0.046], q)); // sloped roof
   shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
+  shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
@@ -200,7 +203,7 @@ export function installLightZones(app, { probes = true } = {}) {
   // same test in JS, world space -> 0 outside, 1 camper, 2 cab
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
-  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); return within(0) || (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0)) return zp.y < W.x && Math.abs(zp.z) > W.y ? 0 : 1; return (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;

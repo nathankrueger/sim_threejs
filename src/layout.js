@@ -118,10 +118,10 @@ export const CAMPER = {
     lowerFront: { x: noseTipX - 6.3 * IN,  y: yB + 46 * IN },    // chamfer to underside
   },
   // Rear lower section (behind the truck bed, holds generator + plumbing bays)
+  // Square: its front edge drops straight down, flush with the taillights (9458, 2824, 5683). The 21.5" in
+  // drawing 5421 is the depth INTO the picture (wing overhang), not a slope.
   rearLower: {
-    frontX: TRUCK.bed.rearX - 0.040,         // starts just behind the tailgate line
-    bottomFrontX: rearWallX + 32 * IN,       // 32" flat bottom
-    chamferTopY: yB + 13 * IN,               // 21.5" chamfer up to here at frontX
+    frontX: TRUCK.bed.rearX - 0.040,
   },
   // Patio bumper + steps (rear)
   bumper: {
@@ -203,8 +203,8 @@ export const OPENINGS = {
     propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.06, CAMPER.wingBottomY + 0.68] },
     fridgeAccess:{ wall: 'right', x: [-1.10, -0.67],  y: [CAMPER.wingBottomY + 0.18, CAMPER.wingBottomY + 0.62] },
     battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
-    generator:   { wall: 'right', x: [xr(3),   xr(29)],  y: [CAMPER.rearLowerBottomY + 0.06, CAMPER.wingBottomY - 0.04] },
-    plumbing:    { wall: 'left',  x: [xr(4),   xr(19)],  y: [CAMPER.rearLowerBottomY + 0.06, CAMPER.wingBottomY - 0.04] },
+    generator:   { wall: 'right', x: [xr(3.4), xr(36)],  y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.035] },   // fills the lower body (2824, 9458)
+    plumbing:    { wall: 'left',  x: [xr(9.5), xr(26.5)], y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.105] },   // (5683)
     waterHeater: { wall: 'left',  x: [frontWallX - 0.55, frontWallX - 0.14], y: [CAMPER.wingBottomY + 0.05, CAMPER.wingBottomY + 0.38] },
     plugAccess:  { wall: 'left',  x: [xr(23),  xr(35)],  y: [CAMPER.wingBottomY + 0.22, CAMPER.wingBottomY + 0.46] },
     underStairs: { wall: 'rear',  z: [-0.42, 0.40],      y: [CAMPER.yB - 0.02, CAMPER.yB + 0.24] },

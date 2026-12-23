@@ -54,7 +54,9 @@ export function buildLights(app, group) {
       p.add(redLamp(0.1, 0.044)); group.add(p);
     } }
   for (const z of [-1.115, 1.045]) { const w = onWall('rear', z, 3.215, 0); w.add(redLamp(0.05, 0.105)); group.add(w); }
-  for (const wall of ['right', 'left']) { const w = onWall(wall, -2.0, 1.589, 0); w.add(redLamp(0.14, 0.04)); group.add(w); }
+  for (const wall of ['right', 'left']) { const w = onWall(wall, -1.975, 1.575, 0); // small rounded lens in a slim bezel (2824, 9458)
+    const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
+    const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, lensGlow: 2.4, lensBase: 0xc46a00 });
   const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, lensGlow: 2.4, lensBase: 0x8a0a0a, register: false });
   markDynamic(markers.lensMat, markersRed.lensMat);

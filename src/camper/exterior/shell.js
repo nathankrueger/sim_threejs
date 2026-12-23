@@ -31,8 +31,7 @@ export function outerProfile() {
   return {
     corners: [
       [C.rearWallX, C.rearLowerBottomY],
-      [C.rearLower.bottomFrontX, C.rearLowerBottomY],
-      [C.rearLower.frontX, C.rearLower.chamferTopY],
+      [C.rearLower.frontX, C.rearLowerBottomY],
       [C.rearLower.frontX, C.wingBottomY],
       [C.frontWallX, C.wingBottomY],
       [C.frontWallX, C.caboverUndersideY],
@@ -42,9 +41,9 @@ export function outerProfile() {
       [N.roofMeet.x, N.roofMeet.y - BODY.shelfDrop],   // side shelves; the plateau rises above them
       [C.rearWallX, C.roofY - BODY.shelfDrop],
     ],
-    radii: [0.07, 0.07, 0.07, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.07],
+    radii: [0.07, 0.045, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.07],
     // rounding of the edge between each profile face and the side panels
-    edges: [BODY.rBottom, BODY.rBottom, BODY.rBottom, BODY.rBottom, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
+    edges: [BODY.rBottom, BODY.rBottom, BODY.rBottom, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 
@@ -71,7 +70,7 @@ export function buildShell(app, group) {
 
   // ---------------- outer body ----------------
   const roofRun = []; for (let i = 1; i < 9; i++) roofRun.push(1 - i * 0.0035); // finer samples where the plateau starts at the rear
-  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges, { dense: { 9: roofRun } });
+  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges, { dense: { 8: roofRun } });
   roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
   let bodyGeo = mergeVertices(body.geometry, 2e-4);
   bodyGeo = dropDegenerate(bodyGeo);
@@ -84,7 +83,7 @@ export function buildShell(app, group) {
   group.add(shell);
 
   // ---------------- basement (49" lower body in the bed) ----------------
-  const bx0 = C.rearLower.bottomFrontX - 0.06;
+  const bx0 = C.rearLower.frontX - 0.06;
   // front face recessed 2 mm behind the wing's front face (no z-fighting); top
   // rises above the body's bottom-front fillet so no groove shows at the junction
   const base = roundedSlab([

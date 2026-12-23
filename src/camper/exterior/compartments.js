@@ -321,7 +321,7 @@ function plumbing(app, group) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('clearLens'));
   dome.rotation.x = -Math.PI / 2; dome.scale.set(1, 0.6, 1); dome.position.set((s.x[1] - s.x[0]) / 2 - 0.06, (s.y[1] - s.y[0]) / 2 - 0.05, -0.08);
   H.tub.add(dome);
-  bayLight = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: H.tub, position: [0.0, (s.y[1] - s.y[0]) / 2 - 0.08, -0.12], kind: 'point', intensity: 0.8, distance: 1.2, lenses: [dome], lensGlow: 4, register: false });
+  bayLight = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: H.tub, position: [0.0, (s.y[1] - s.y[0]) / 2 - 0.08, -0.12], kind: 'point', intensity: 0.28, distance: 1.2, lenses: [dome], lensGlow: 4, register: false });
   const w = H.w, h = H.h;
   const T = H.tub;
   const black = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
