@@ -11,8 +11,8 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt } from './kit.js';
-import { valance, duvet, pillow, worldUV, vnoise } from './soft.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt } from './kit.js';
+import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
 
@@ -59,7 +59,7 @@ export function buildBed(ctx) {
   board(nz, nz + T, P - 0.085, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');                                     // the step over the counter end
   solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
   // cabover side of the wall right of the opening is wood: the TV plate bolts to it (3086, 3087)
-  slab(root, [E + 0.0005, P, oz1 + T + 0.001], [E + 0.0095, 3.318, zW - 0.003], wood(), { grain: 'y' }).name = 'tvWoodPanel';
+  slab(root, [E + 0.0005, P, oz1 + T + 0.001], [E + 0.0095, 3.318, zW - 0.003], ply(), { grain: 'y' }).name = 'tvWoodPanel';
 
   // ---------------------------------------------------------------- cab-thru window: black rubber frame, bronze track, two tied-back curtains (3105, 3107)
   const rubber = mat('rubberBlack');
@@ -89,23 +89,19 @@ export function buildBed(ctx) {
 
   // ================================================================== platform, mattress, duvet, pillows
   slab(root, [E, P - 0.06, -zW + 0.002], [3.255, P, zW - 0.002], lmat('birch'), { cast: false });
-  const mattress = new THREE.Mesh(boxGeo(mx1 - mx0, mT - 0.004, mW, { r: 0.045, tile: 1 }), lmat('sheet'));
+  const mattress = new THREE.Mesh(boxGeo(mx1 - mx0, mT - 0.004, mW, { r: 0.045, tile: 1 }), clothMat('sheet'));   // light mauve-grey fitted sheet (3085, 3103)
   mattress.position.set((mx0 + mx1) / 2, P + mT / 2, 0); mattress.castShadow = mattress.receiveShadow = true; root.add(mattress);
-  const dg = duvet({ x0: mx0 + 0.02, x1: mx1 - 0.42, hw: mW / 2 - 0.035, top: mTop, drop: 0.17, clear: { x0: E + 0.012, x1: 1.806, z0: zIn - 0.25 } });
-  {
-    // spill over the foot only where the opening is; behind the wall it stays on the bed side
-    const p = dg.attributes.position, uv = dg.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      const z = p.getZ(i), y = p.getY(i), open = z > oz0 + 0.02 && z < (y > nY + 0.012 ? oz1 : nz) - 0.02;
-      const lim = open ? WX - 0.02 : E + 0.006; if (p.getX(i) < lim) p.setX(i, lim + 0.004 * vnoise(z * 40, y * 30));
-      if (y < oB + 0.004) p.setY(i, oB + 0.004 + 0.003 * vnoise(z * 30, 1));
-      uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 2);
-    }
-    dg.computeVertexNormals();
+  // rumpled striped cover, spilling over the foot inside the opening; pressed low where the cubby door comes to lie (scripts/cloth/duvet.mjs)
+  const dv = duvet({ x0: mx0, top: mTop }), stripe = clothMat('stripe'); add(dv.geo, stripe, 'duvet');
+  { // its buttoned end is the hem at the foot: grey shell buttons, visible on the driver half (3085)
+    const btn = new THREE.LatheGeometry([[0.0072, 0], [0.0074, 0.0014], [0.0066, 0.0030], [0.0052, 0.0028], [0.0042, 0.0017], [0, 0.0017]].map(([r, y]) => new THREE.Vector2(r, y)), 20), up = new THREE.Vector3(0, 1, 0), geos = [];
+    for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0016); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
+    add(mergeAt(geos), new THREE.MeshStandardMaterial({ name: 'duvetButton', color: 0x8f8a8a, roughness: 0.35 }), 'duvetButtons');
   }
-  const bedding = lmat('bedding'); bedding.side = THREE.DoubleSide; add(dg, bedding, 'duvet');
-  const pillowM = new THREE.MeshStandardMaterial({ name: 'pillowBlack', color: 0x1d1d20, roughness: 0.92 });
-  [[-0.37, 3, 0.03], [0.365, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.48, 0.70, 0.215, { seed }), pillowM, 'pillow'); q.rotation.set(0, yaw, 0.5); q.position.set(2.905, mTop + 0.175, z); });
+  // two black quilted shams leaning back on the striped sleeping pillows (3085, 3083)
+  const black = clothMat('black');
+  [[-0.345, 4, 0.03], [0.330, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.45, 0.66, 0.13, { seed, nx: 14, nz: 16 }), stripe, 'pillowBack'); q.rotation.set(0, yaw, 0.10); q.position.set(3.000, mTop + 0.078, z); });
+  [[-0.322, 3, 0.035], [0.350, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.47, 0.67, 0.155, { seed, seams: 5, flange: 0.032 }), black, 'pillow'); q.rotation.set(0, yaw, 0.70); q.position.set(2.860, mTop + 0.215, z); });
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [3.262, P, -zW + 0.003], [3.27, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
@@ -175,7 +171,7 @@ export function buildBed(ctx) {
   const clx = [cx0 + 0.046, cx1 - 0.022], cl0 = mTop + 0.17, cl1 = 3.12, clDepth = zW - zIn - 0.004;
   faceFrame(clRun, cx0, cx1, P, clTop, [[clx[0], clx[1], cl0, cl1]]).name = 'closetFace';
   hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
-  slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], wood(), { grain: 'y' }).name = 'closetSide';
+  slab(root, [cx1 - 0.014, P, -zW + 0.003], [cx1, clTop, -zIn - 0.0195], ply(), { grain: 'y' }).name = 'closetSide';
   hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { len: 0.16, vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)

@@ -4,7 +4,7 @@ import { mat } from '../core/materials.js';
 import { decalTexture } from '../core/textures.js';
 
 const cache = new Map();
-const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
+const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m.name ||= k; cache.set(k, m); } return cache.get(k); };   // named: lightzones.js finds the glass by name
 
 /**
  * Mirror brightwork: reflects the real scene environment (so it has sharp trees, sky gaps and
@@ -37,21 +37,43 @@ vec3 flakeHash(vec3 c){ return fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(
 { vec3 fp = vFlakeP * 1400.0; vec3 fh = flakeHash(floor(fp));
   float fw = length(fwidth(fp)); float fa = 0.35 * clamp(1.6 - fw, 0.0, 1.0);
   normal = normalize(normal + fh * fa); }`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5));
+      .replace('#include <lights_fragment_end>', `
+#if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
+{ vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / (1.0 + dot(pr, vec3(0.333)) * 0.06); }   // glassy top coat: sky and trunks read on the doors
+#endif
+#include <lights_fragment_end>
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
 #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));   // sun glint stays under the bloom threshold
 #endif`);
   };
-  m.customProgramCacheKey = () => 'truckPaintFlake';
+  m.customProgramCacheKey = () => 'truckPaintFlake2';
   return m;
 }
 
+/**
+ * Window glass: what you see through it fades with the tint, but the reflection on top does not. (Plain alpha
+ * blending dims both, which is why tinted windows read as black holes.) Seen from inside, the reflection is faint.
+ */
+function glaze(m, gain = 1.8) {
+  m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+#if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
+{ vec3 wr = clearcoatRadiance * (gl_FrontFacing ? ${gain.toFixed(2)} : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= gl_FrontFacing ? 1.0 : 0.3; }
+#endif
+#include <lights_fragment_end>
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));`)
+      .replace('#include <opaque_fragment>', 'gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );');
+  };
+  m.customProgramCacheKey = () => 'glaze|' + gain;
+  return m;
+}
 
 export const TM = {
-  // very dark navy metallic w/ deep clearcoat (Antimatter Blue look)
-  // DoubleSide: body shells are single surfaces; closed panels must also block from inside/edge-on
-  paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x0d1a3a, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0, side: THREE.DoubleSide }))),   // very dark navy metallic (Antimatter Blue-like)
+  // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
+  // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
+  paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
   paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
   chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
@@ -70,10 +92,10 @@ export const TM = {
   linerBlack: () => once('liner', () => new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.95 })),
   bedliner: () => once('bedliner', () => new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.96 })),
   // Privacy-tinted side/rear glass and lightly tinted windshield
-  glassTint: () => once('glassTint', () => new THREE.MeshPhysicalMaterial({ color: 0x0b0d0f, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.82, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false })),
-  glassFront: () => once('glassFront', () => new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, metalness: 0.05, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide })),
-  glassPrivacy: () => once('glassPrivacy', () => new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide })),   // factory privacy glass (rear doors, back glass)
-  glassSide: () => once('glassSide', () => new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, metalness: 0.08, transparent: true, opacity: 0.6, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide })),
+  glassTint: () => once('glassTint', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x0b0d0f, roughness: 0.04, transparent: true, opacity: 0.8, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false }))),
+  glassFront: () => once('glassFront', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.84, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.52, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
   reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
@@ -201,13 +223,15 @@ export function powerstrokeBadgeMat() {
   }, { metal: 0.6, rough: 0.25 });
 }
 
-export function fx4Mat() {
+export function fx4Mat() {   // bright red letters in a broad silver outline, OFF ROAD under the 4 (5546, 9458)
   return decalMat('fx4', 512, 220, (g, w, h) => {
-    g.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; g.textBaseline = 'middle';
-    g.lineWidth = 8; g.strokeStyle = '#c9cdd2'; g.strokeText('FX4', 20, 100);
-    g.fillStyle = '#b3141b'; g.fillText('FX4', 20, 100);
-    g.font = 'bold 34px Arial'; g.fillStyle = '#c9cdd2'; g.fillText('OFF ROAD', 200, 190);
-  }, { metal: 0.2, rough: 0.35 });
+    g.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 24; g.strokeStyle = '#1b1d22'; g.strokeText('FX4', 24, 100);
+    g.lineWidth = 17; g.strokeStyle = '#dfe2e6'; g.strokeText('FX4', 24, 100);
+    g.lineWidth = 5; g.strokeStyle = '#3a0d10'; g.strokeText('FX4', 24, 100);
+    g.fillStyle = '#d3222a'; g.fillText('FX4', 24, 100);
+    g.font = 'italic 900 34px Arial'; g.fillStyle = '#dfe2e6'; g.fillText('OFF ROAD', 214, 194);
+  }, { metal: 0.1, rough: 0.35 });
 }
 
 export function lariatMat() {

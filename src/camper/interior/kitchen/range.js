@@ -14,8 +14,8 @@ import { createLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
 import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
-import { roundedRectShape } from '../../../core/geom.js';
 import { KITCHEN } from './cabinets.js';
+import { grateGeometry, burnerMeshes, GRATE } from './grate.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
 const DEPTH = 0.50;
@@ -30,9 +30,9 @@ const PANE_D = 0.2;
 const HOLE = { x: 0.2525, z0: -0.454, z1: -0.05 };   // frame opening (local)
 
 const BURNERS = [
-  { key: 'rearLeft', label: 'Rear-left burner', x: -0.125, z: -0.335, r: 0.040, btu: 6500 },
-  { key: 'front', label: 'Front burner', x: 0.0, z: -0.165, r: 0.050, btu: 8000 },
-  { key: 'rearRight', label: 'Rear-right burner', x: 0.125, z: -0.335, r: 0.040, btu: 6500 },
+  { key: 'rearLeft', label: 'Rear-left burner', x: -0.137, z: -0.381, r: 0.036, btu: 6500 },
+  { key: 'front', label: 'Front burner', x: 0.0, z: -0.2015, r: 0.041, btu: 8000 },
+  { key: 'rearRight', label: 'Rear-right burner', x: 0.137, z: -0.381, r: 0.036, btu: 6500 },
 ];
 const LEVELS = { off: 0, low: 0.35, med: 0.65, high: 1 };
 
@@ -46,7 +46,9 @@ export function buildRange(ctx) {
   g.position.set(xc, K.CT, K.KF - 0.005);
   root.add(g);
 
-  const blackEnamel = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+  // black enamel down in the well: a soft sheen, never a mirror of the room (3098–3101)
+  const blackEnamel = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.42, specularIntensity: 0.35, clearcoat: 0.12, clearcoatRoughness: 0.3 });
+  const grateMat = new THREE.MeshPhysicalMaterial({ color: 0x131314, roughness: 0.58, specularIntensity: 0.55 });
   const steel = mat('stainless');
   const knobMetal = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.32 });
 
@@ -82,23 +84,16 @@ export function buildRange(ctx) {
   slab(panel, [-HW, -0.035, -0.006], [HW, 0.035, 0.0], steel, { tile: 0.4 });
 
   // ---------------------------------------------------------------- grate (one piece cast iron)
-  const gs = roundedRectShape(0.505, 0.395, 0.018);
-  const cols = 7, rows = 6, cw = 0.505 / cols, ch = 0.395 / rows;
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const cx = -0.2525 + cw * (i + 0.5), cy = -0.1975 + ch * (j + 0.5);
-    gs.holes.push(roundedRectShape(cw - 0.014, ch - 0.014, 0.008, { path: true, cx, cy }));
-  }
-  const gg = new THREE.ExtrudeGeometry(gs, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1, curveSegments: 4 });
-  gg.rotateX(-Math.PI / 2);
-  gg.translate(0, GRATE_Y - 0.014, -0.255);
-  const grate = new THREE.Mesh(gg, mat('castIron'));
+  const gz = -0.255, gg = grateGeometry(BURNERS.map((b) => ({ x: b.x, d: b.z - gz + GRATE.D / 2, r: b.r })));
+  gg.translate(0, GRATE_Y, gz);
+  const grate = new THREE.Mesh(gg, grateMat);
   grate.castShadow = true; grate.receiveShadow = true;
   g.add(grate);
   { const fy0 = PAN - 0.002, fy1 = GRATE_Y - 0.012; for (const [fx, fz] of [[-0.23, -0.08], [0.23, -0.08], [-0.23, -0.43], [0.23, -0.43]]) g.add(meshBox(0.016, fy1 - fy0, 0.016, mat('castIron'), [fx, (fy0 + fy1) / 2, fz])); }
 
   // ---------------------------------------------------------------- burners, flames, electrodes
-  const capMat = new THREE.MeshPhysicalMaterial({ color: 0x0d0d0d, roughness: 0.3, clearcoat: 0.5 });
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0x8f9194, metalness: 0.8, roughness: 0.45 });
+  const capMat = new THREE.MeshPhysicalMaterial({ color: 0x161617, roughness: 0.55, specularIntensity: 0.6 });
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 1, roughness: 0.16 });      // polished ring under each cap (3099)
   const flameGeo = new THREE.ConeGeometry(0.0042, 0.022, 6, 1, true); flameGeo.translate(0, 0.011, 0);
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xa8c8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -114,10 +109,7 @@ export function buildRange(ctx) {
   ctx.range = state;
 
   BURNERS.forEach((b, i) => {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(b.r + 0.006, b.r + 0.01, 0.012, 28), baseMat);
-    base.position.set(b.x, PAN + 0.0055, b.z); g.add(base);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(b.r - 0.004, b.r, 0.008, 28), capMat);
-    cap.position.set(b.x, PAN + 0.0155, b.z); g.add(cap);
+    for (const m of burnerMeshes(b.r, { polished: baseMat, cast: capMat })) { m.position.set(b.x, PAN + m.position.y, b.z); g.add(m); }
     // electrode (ceramic + tip)
     const el = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.02, 8), new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.4 }));
     el.position.set(b.x + b.r + 0.012, PAN + 0.014, b.z); g.add(el);
@@ -169,7 +161,7 @@ export function buildRange(ctx) {
   state.burners.forEach((b, i) => { b.knob = knobs[i + 1]; });
 
   // ---------------------------------------------------------------- glass cover (2 panes, middle hinge)
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x1c1f22, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.62, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0c0d0e, roughness: 0.04, transparent: true, opacity: 0.58, specularIntensity: 0.6, clearcoat: 0, side: THREE.DoubleSide, depthWrite: false });
   const rearHinge = new THREE.Group(); rearHinge.position.set(0, COVER_Y, HOLE.z0 + 0.002); g.add(rearHinge);
   const paneW = 2 * HOLE.x - 0.004, th = 0.005;
   const mkPane = () => {

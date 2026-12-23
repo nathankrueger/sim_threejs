@@ -3,6 +3,7 @@
 // lower right. No separate deadbolt. Inside (3125–3127): a galvanised plate with a pressed step, a chrome
 // pull paddle over the strike slot, and the red lock lever.
 import * as THREE from 'three';
+import { TM } from '../../truck/mats.js';
 import { mat } from '../../core/materials.js';
 import { roundedRectShape } from '../../core/geom.js';
 
@@ -28,7 +29,7 @@ function keyCylinder(r, chrome, dark) {
 /** Outside housing; local origin = housing centre on the door skin, +Z outward, +X toward the hinges. */
 export function outerLatch() {
   const g = new THREE.Group(); g.name = 'entryLatch';
-  const chrome = mat('chrome'), dark = mat('plasticBlack'), D = 0.019;
+  const chrome = TM.chrome(), dark = mat('plasticBlack'), D = 0.019;          // neutral brightwork: plain chrome turned brassy among the trees
   const shell = bowed(0.0904, 0.127, 0.013, 0.0055);
   shell.holes.push(roundedRectShape(0.0640, 0.0950, 0.0045, { path: true, cx: -0.0012, cy: -0.0010 }));
   const body = new THREE.Mesh(ext(shell, D, 0.0055, 5), chrome); body.castShadow = body.receiveShadow = true; g.add(body);

@@ -91,7 +91,7 @@ export function buildDoor(app, group) {
   slab.castShadow = slab.receiveShadow = true;
   door.add(slab);
   // window frames + dark glass
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x15181b, roughness: 0.05, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4, depthWrite: false });
+  const glassMat = new THREE.MeshPhysicalMaterial({ name: 'doorGlass', color: 0x15181b, roughness: 0.05, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4, depthWrite: false });
   const winMeshes = [];
   for (const wd of [winUp, winLo]) {
     const ringS = roundedRectShape(WF.w - 0.008, WF.h - 0.008, 0.052); ringS.holes.push(roundedRectShape(wd.w + 0.008, wd.h + 0.008, 0.034, { path: true }));

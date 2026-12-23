@@ -66,7 +66,7 @@ export function buildHeki(app, group) {
   // dome it
   { const p = lidGeo.attributes.position; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) / ((sx + 0.13) / 2), lz = p.getZ(i) / ((sz + 0.13) / 2); p.setY(i, p.getY(i) + 0.035 * Math.max(0, 1 - lx * lx) * Math.max(0, 1 - lz * lz)); } lidGeo.computeVertexNormals(); }
   // smoked, double-glazed acrylic: from inside a closed dome reads as a tinted pane, not open sky
-  const lidMat = new THREE.MeshPhysicalMaterial({ color: 0x6d6862, roughness: 0.05, transparent: true, opacity: 0.62, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide });
+  const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x6d6862, roughness: 0.05, transparent: true, opacity: 0.62, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide });
   const lid = new THREE.Mesh(lidGeo, lidMat); lid.position.set(-(sx / 2 + 0.07), 0, 0); lid.renderOrder = 2;
   hinge.add(lid);
   // inner glazing: a flat acrylic sheet under the dome (lifts with it)

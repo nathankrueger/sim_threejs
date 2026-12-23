@@ -42,7 +42,7 @@ export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.555, 0.605
 export function plateauAt(x, z) {
   const lat = z < 0 ? 1 - ss(-z, 0.44, 0.50) : 1 - ss(z, 0.55, 0.62);
   if (lat <= 0) return 0;
-  const lon = ss(x, C.rearWallX + 0.022, C.rearWallX + 0.05) * (1 - ss(x, 2.05, 2.45));
+  const lon = ss(x, C.rearWallX + 0.022, C.rearWallX + 0.05) * (1 - ss(x, 2.40, 2.68));   // the step runs on to the top of the nose (2772, 6251)
   return lon * lat * (BODY.plateau + 0.006 * (1 - Math.min(1, (z / 0.5) ** 2)));
 }
 

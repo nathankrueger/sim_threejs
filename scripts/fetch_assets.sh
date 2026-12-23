@@ -27,6 +27,14 @@ for res in "$HDRI_RES" 2k; do
   fetch "$url" "public/env/forest_slope_${res}.hdr"
 done
 
+# desktop backdrop: the 8k photo as a compact 8-bit image (the 115 MB HDR is only needed for the conversion)
+if [ ! -s public/env/forest_slope_8k.webp ]; then
+  echo "HDRI forest_slope (8k backdrop)…"
+  url=$(files_json forest_slope | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['hdri']['8k']['hdr']['url'])")
+  tmp=$(mktemp -d); fetch "$url" "$tmp/8k.hdr"
+  node scripts/tex/dome.mjs "$tmp/8k.hdr" public/env/forest_slope_8k.webp; rm -r "$tmp"
+fi
+
 for t in forrest_ground_03 forest_ground_04; do
   echo "Texture $t ($TEX_RES)…"
   json=$(files_json "$t")

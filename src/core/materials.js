@@ -7,10 +7,11 @@
 // consistent physical size.
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { gelGloss } from './gloss.js';
 
 const lib = new Map();
-/** fine patterns: extra repeats per authored tile (walls are UV-mapped at 0.9 m per tile; the linen's real repeat is 0.35 m) */
-const DENSITY = { wallpaper: 2.57 };
+/** Repeats per authored UV tile, so each offline surface lands at its real size (scripts/tex/gen.mjs): walls and ceiling are mapped at 0.9 / 0.8 m per tile, planks at 2.4 m, wood at 0.6 m. */
+const DENSITY = { wallpaper: 0.9 / 0.40, ceilingFelt: 0.8 / 0.40, vinylPlank: 2.4 / 1.32 };
 
 function setRepeat(set, rx, ry) {
   const out = {};
@@ -23,15 +24,12 @@ function setRepeat(set, rx, ry) {
   return out;
 }
 
+/** a material wearing a texture set at rx × ry repeats */
+function scaled(m, set, rx, ry) { return Object.assign(m, setRepeat(set, rx, ry)); }
+
 const defs = {
   // ---------------- camper exterior ----------------
-  gelcoat: () => {
-    const s = T.gelcoat();
-    return new THREE.MeshPhysicalMaterial({
-      color: 0xf3f1ea, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08,
-      normalMap: s.normalMap, normalScale: new THREE.Vector2(0.15, 0.15),
-    });
-  },
+  gelcoat: () => gelGloss(new THREE.MeshPhysicalMaterial({ color: 0xf3f0e8, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.035 })),
   gelcoatUnderside: () => new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6 }),
   trimAluminum: () => new THREE.MeshStandardMaterial({ color: 0xd8d8d4, metalness: 0.9, roughness: 0.32 }),
   vinylInsertWhite: () => new THREE.MeshStandardMaterial({ color: 0xf0efe8, roughness: 0.45 }),
@@ -83,26 +81,13 @@ const defs = {
   copper: () => new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: 1, roughness: 0.35 }),
 
   // ---------------- camper interior ----------------
-  greystokes: () => {
-    const s = T.greystokesOak();
-    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 });
-  },
-  greystokesDark: () => {
-    const s = T.greystokesOak();
-    return new THREE.MeshStandardMaterial({ color: 0x9a8f85, map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.35, 0.35) });
-  },
-  counterMontanaDusk: () => {
-    const s = T.montanaDusk();
-    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 1, specularIntensity: 0.7 });
-  },
-  wallpaper: () => {
-    const s = T.wallpaper();
-    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.86 });
-  },
-  ceilingFelt: () => {
-    const s = T.ceilingFelt();
-    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.96 });
-  },
+  // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m
+  greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.7, 0.7), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
+  // vinyl-printed ply behind them and on the big walls; tile 2.4 × 1.2 m
+  greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.45, 0.45), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
+  counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.7 }), T.surface('counter'), 1, 1),
+  wallpaper: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84 }), T.surface('linen'), DENSITY.wallpaper, DENSITY.wallpaper),
+  ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
   leatherBlack: () => {
     const s = T.leatherette('black', '#1c1c1d');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x444444) });
@@ -111,10 +96,7 @@ const defs = {
     const s = T.leatherette('steelgrey', '#585b5f');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.12, 0.12), sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x777777) });
   },
-  vinylPlank: () => {
-    const s = T.vinylPlank();
-    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.4, 0.4) });
-  },
+  vinylPlank: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1 }), T.surface('plank'), DENSITY.vinylPlank, DENSITY.vinylPlank),
   carpet: () => {
     const s = T.carpet();
     return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8) });
@@ -123,7 +105,7 @@ const defs = {
     const s = T.mosaic();
     return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalness: 0.35 });
   },
-  fiberglassBath: () => new THREE.MeshPhysicalMaterial({ color: 0xf6f5f1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  fiberglassBath: () => new THREE.MeshPhysicalMaterial({ color: 0xf6f5f1, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.11 }),   // keep above 0.1: lightzones.js treats smoother surfaces in the bath as chrome
   porcelain: () => new THREE.MeshPhysicalMaterial({ color: 0xfbfbf9, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }),
   mirror: () => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.0, envMapIntensity: 1.6 }),
   mattress: () => new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.95 }),

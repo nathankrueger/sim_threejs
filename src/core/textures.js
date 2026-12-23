@@ -23,6 +23,28 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
   return t;
 }
 
+// ---------------------------------------------------------------------------
+// Camper interior surfaces: simulated offline at real scale from close-up photos (scripts/tex/gen.mjs → public/mat).
+// Loaded before the rig is built, so every material can use them straight away.
+// ---------------------------------------------------------------------------
+const SURFACES = { oak: 'cnr', ply: 'cnr', plank: 'cnr', linen: 'cn', felt: 'cn', counter: 'cn' };   // colour, normal, roughness
+const HALF = new Set(['felt']);                                                                        // soft pattern: half size is enough
+const surfaceImg = new Map();
+export async function loadSurfaces({ lite = false } = {}) {
+  const loader = new THREE.ImageLoader();
+  await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
+    let img = await loader.loadAsync(`/mat/${name}_${k}.webp`); const d = (lite ? 2 : 1) * (k === 'c' && HALF.has(name) ? 2 : 1);
+    if (d > 1) { const c = document.createElement('canvas'); c.width = img.width / d; c.height = img.height / d; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); img = c; }
+    surfaceImg.set(`${name}_${k}`, img);
+  })));
+}
+/** { map, normalMap, roughnessMap } of one offline surface */
+export function surface(name) {
+  if (cache.has(name)) return cache.get(name);
+  const t = (k) => { const i = surfaceImg.get(`${name}_${k}`); return i ? tex(i, { srgb: k === 'c' }) : null; };
+  const set = { map: t('c'), normalMap: t('n'), roughnessMap: t('r') }; cache.set(name, set); return set;
+}
+
 /**
  * Build a texture set. fn(u, v, x, y) returns [r,g,b, height, rough] (rgb 0..255).
  * Returns { map, normalMap, roughnessMap }.
@@ -50,93 +72,14 @@ export function generateSet(name, w, h, fn, { normalStrength = 2, roughness = tr
   return set;
 }
 
-// ---------------------------------------------------------------------------
-// Greystokes oak (Northern Lite cabinet option) — grey-washed brown oak, open
-// grain with cathedral figure + ray flecks + pores. Grain runs along U.
-// ---------------------------------------------------------------------------
-export function greystokesOak() {
-  // Flat-sawn oak, grey-brown stain (3085, 3108). A board is a slice through tapered growth rings: straight,
-  // dense grain at the edges and nested arches ("cathedrals") up the middle. Each ring starts with a band of
-  // open pores: thousands of short dark dashes along the grain. Grain runs along u; tiles both ways.
-  const S = 1024, n = makeNoise(11), n2 = makeNoise(12), n3 = makeNoise(13), R = rng(5);
-  const light = hexToRgb('#948b80'), mid = hexToRgb('#7c7368'), dark = hexToRgb('#59524c');   // less chroma than the photo reads: the tone curve adds it back
-  const early = new Float32Array(S * S), pores = new Float32Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const u = x / S, v = y / S, dv = v - 0.5 + 0.05 * Math.sin(2 * Math.PI * u + 1), mid2 = Math.exp(-((dv / 0.2) ** 2));
-    const wob = fbm(n, u, v, { freqX: 2, freqY: 5, octaves: 4 });
-    const phase = 52 * Math.sqrt(dv * dv + 0.004) + (4.2 * Math.sin(2 * Math.PI * u) + 1.4 * Math.sin(4 * Math.PI * u + 2)) * mid2 + wob * 1.7;
-    const f = phase - Math.floor(phase); early[y * S + x] = f < 0.12 ? f / 0.12 : Math.max(0, 1 - (f - 0.12) / 0.55) ** 1.6;   // sharp start, long fade
-  }
-  for (let k = 0; k < 60000; k++) {
-    const x0 = (R() * S) | 0, y0 = (R() * S) | 0, e = early[y0 * S + x0]; if (R() > 0.22 + e * e * 0.8) continue;
-    const len = 5 + ((R() ** 2) * 34 | 0), a = 0.35 + 0.65 * R();
-    for (let t = 0; t < len; t++) { const m = y0 * S + ((x0 + t) & (S - 1)); pores[m] = Math.max(pores[m], a * Math.min(1, t / 3, (len - t) / 3)); }
-  }
-  return generateSet('greystokes', S, S, (u, v, x, y) => {
-    const i = y * S + x, e = early[i], p = pores[i];
-    const streak = fbm(n2, u, v, { freqX: 3, freqY: 170, octaves: 2 }), cloud = fbm(n3, u, v, { freqX: 2, freqY: 4, octaves: 3 });
-    const t = clamp01(0.60 - e * 0.24 + streak * 0.26 + cloud * 0.24), k = p * 0.46;
-    const c = (q) => { const w = t < 0.5 ? mix(dark[q], mid[q], t * 2) : mix(mid[q], light[q], t * 2 - 1); return w * (1 - k) + dark[q] * 0.62 * k; };
-    return [c(0), c(1), c(2), 0.72 - p * 0.5 - e * 0.05 + streak * 0.08, 0.54 + p * 0.28 + e * 0.04];
-  }, { normalStrength: 1.3 });
-}
-
-/** Montana Dusk laminate counter (3096, 3097, 3107): fine granite mottle, charcoal / grey-brown / tan flecks of 2–4 mm. One tile = 0.36 m. */
-export function montanaDusk() {
-  const n = makeNoise(21), n2 = makeNoise(22), n3 = makeNoise(23), S = 1024;
-  const dark = hexToRgb('#2a2824'), mid = hexToRgb('#524a40'), warm = hexToRgb('#8f8069'), pale = hexToRgb('#b3a994');
-  const st = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-  return generateSet('montanaDusk', S, S, (u, v) => {
-    // slightly warped cells, so the flecks look torn rather than round
-    const w = fbm(n3, u, v, { freqX: 80, freqY: 80, octaves: 2 }) * 0.006, a = fbm(n, u + w, v - w, { freqX: 128, freqY: 128, octaves: 3, gain: 0.75 }), b = fbm(n2, u - w, v + w, { freqX: 150, freqY: 150, octaves: 3, gain: 0.75 });
-    const cloud = fbm(n3, u, v, { freqX: 9, freqY: 9, octaves: 3 });
-    const d = st(-0.02, 0.24, a + cloud * 0.15), t = st(0.02, 0.28, b - cloud * 0.12), p = st(0.26, 0.42, b);
-    const c = (k) => { let x = mid[k] * (1 + cloud * 0.10); x += (dark[k] - x) * d * 0.85; x += (warm[k] - x) * t * 0.72; return x + (pale[k] - x) * p * 0.5; };
-    return [c(0), c(1), c(2), 0.5 + a * 0.12, 0.46 + b * 0.05];
-  }, { normalStrength: 0.35 });
-}
-
-/** Grey woven-look vinyl wallpaper (Northern Lite interior walls). */
-export function wallpaper() {
-  // Woven linen-look vinyl (3066): off-white cloth weave crossed by thin dark slub threads of random length,
-  // both ways. One tile = 0.35 m, so 1 mm ≈ 3 px.
-  const S = 1024, n = makeNoise(31), R = rng(32), dark = new Float32Array(S * S), light = new Float32Array(S * S);
-  const stroke = (horizontal, buf, count, w0, w1, l0, l1, a0, a1) => {
-    for (let k = 0; k < count; k++) {
-      const c0 = R() * S, start = R() * S, len = l0 + (l1 - l0) * R() ** 2, w = w0 + (w1 - w0) * R(), a = a0 + (a1 - a0) * R(); let drift = 0;
-      for (let t = 0; t < len; t++) {
-        drift += (R() - 0.5) * 0.06; const ends = Math.min(1, t / 14, (len - t) / 14), wear = 0.55 + 0.45 * Math.sin(t * 0.11 + k) * Math.sin(t * 0.037 + k * 2.1), c = c0 + drift;
-        for (let q = Math.floor(c - w); q <= c + w; q++) { const f = Math.max(0, 1 - Math.abs(q - c) / w) * ends * a * (0.6 + 0.4 * wear); const m = (Math.floor(start + t) % S + S) % S, o = (q % S + S) % S, idx = horizontal ? o * S + m : m * S + o; buf[idx] = Math.max(buf[idx], f); }
-      }
-    }
-  };
-  stroke(true, dark, 105, 1.1, 2.0, 60, 620, 0.35, 0.95); stroke(false, dark, 105, 1.0, 1.9, 50, 520, 0.35, 0.9);
-  stroke(true, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4); stroke(false, dark, 420, 0.8, 1.3, 20, 160, 0.12, 0.4);
-  stroke(true, light, 220, 1, 2.4, 60, 400, 0.2, 0.7); stroke(false, light, 220, 1, 2.4, 60, 400, 0.2, 0.7);
-  const base = hexToRgb('#d4d2cc'), thread = hexToRgb('#57504a');
-  return generateSet('wallpaper', S, S, (u, v, x, y) => {
-    const i = y * S + x, over = ((x >> 1) + (y >> 1)) & 1, weave = over ? 1 : 0.86, d = dark[i], l = light[i];
-    const t = (0.95 + 0.05 * fbm(n, u, v, { freqX: 5, freqY: 5, octaves: 3 })) * (weave + (1 - weave) * 0.35) + l * 0.05;
-    const c = (k) => (base[k] * t) * (1 - d * 0.78) + thread[k] * d * 0.78;
-    return [c(0), c(1), c(2), 0.45 + (over ? 0.18 : 0) + l * 0.15 + d * 0.22, 0.82 + d * 0.08];
-  }, { normalStrength: 1.1 });
-}
-
-/** Ceiling fabric / padded rib covers: soft warm-grey felt. */
-export function ceilingFelt() {
-  const n = makeNoise(41);
-  const base = hexToRgb('#bfb8ad');
-  return generateSet('ceilingFelt', 512, 512, (u, v) => {
-    const f = fbm(n, u, v, { freqX: 32, freqY: 32, octaves: 4 });
-    const t = 0.93 + f * 0.1;
-    return [base[0] * t, base[1] * t, base[2] * t, 0.5 + f * 0.5, 0.95];
-  }, { normalStrength: 1.2 });
-}
-
-/** Leatherette with pebble grain. color = hex. */
-export function leatherette(name, hex, { perforated = false } = {}) {
+/** Leatherette with pebble grain. color = hex. `fine`: upholstery vinyl with ~1.3 mm pebble, 80 mm per tile, no roughness map (3102, 3104). */
+export function leatherette(name, hex, { perforated = false, fine = false } = {}) {
   const n = makeNoise(51 + name.length), n2 = makeNoise(57);
   const base = hexToRgb(hex);
+  if (fine) return generateSet('leather_' + name, 512, 512, (u, v) => {
+    const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4), t = 0.965 + peb * 0.05;
+    return [base[0] * t, base[1] * t, base[2] * t, peb * 0.045, 0.5];                              // height in mm
+  }, { normalStrength: 512 / 160, roughness: false });
   return generateSet('leather_' + name, 512, 512, (u, v, x, y) => {
     const cell = Math.abs(fbm(n, u, v, { freqX: 96, freqY: 96, octaves: 2 }));
     const broad = fbm(n2, u, v, { freqX: 4, freqY: 4, octaves: 3 });
@@ -151,39 +94,24 @@ export function leatherette(name, hex, { perforated = false } = {}) {
   }, { normalStrength: 0.9 });
 }
 
-/** Grey wood-look vinyl plank floor. Planks run along U (vehicle X). */
-export function vinylPlank() {
-  const n = makeNoise(61), n2 = makeNoise(62), R = rng(63);
-  const plankH = 64; // px per plank (≈ 6" at 1024px = 8ft)
-  const tones = Array.from({ length: 32 }, () => 0.84 + R() * 0.2);
-  const offs = Array.from({ length: 32 }, () => Math.floor(R() * 1024));
-  const base = hexToRgb('#a8a39b');
-  return generateSet('vinylPlank', 1024, 1024, (u, v, x, y) => {
-    const row = Math.floor(y / plankH);
-    const len = 384;
-    const xs = (x + offs[row % 32]) % 1024;
-    const seg = Math.floor(xs / len);
-    const tone = tones[(row * 7 + seg * 3) % 32];
-    const grain = fbm(n, u + seg * 0.13, v, { freqX: 2, freqY: 64, octaves: 4 });
-    const knot = fbm(n2, u, v, { freqX: 8, freqY: 8, octaves: 2 });
-    const seamY = (y % plankH) < 2, seamX = (xs % len) < 2;
-    let t = tone * (0.92 + grain * 0.16 + knot * 0.05);
-    let h = 0.6 + grain * 0.1;
-    if (seamY || seamX) { t *= 0.55; h = 0.2; }
-    return [base[0] * t, base[1] * t * 0.99, base[2] * t * 0.97, h, 0.55 + grain * 0.1];
-  }, { normalStrength: 1.4 });
-}
-
-/** Dark grey loop carpet runner. */
-export function carpet() {
-  const n = makeNoise(71), R = rng(72);
-  const base = hexToRgb('#4c4a48');
-  return generateSet('carpet', 256, 256, (u, v) => {
-    const f = fbm(n, u, v, { freqX: 64, freqY: 64, octaves: 2 });
-    const s = R() * 0.25;
-    const t = 0.85 + f * 0.2 + s;
-    return [base[0] * t, base[1] * t, base[2] * t, 0.4 + f * 0.4 + s, 1.0];
-  }, { normalStrength: 2.5 });
+/**
+ * Cut-pile carpet: every twisted tuft is its own little dome, shaded between the tufts. Default: the beige
+ * aisle carpet, 3 mm flecks from light to brown (3098, 3104). `shag`: the grey-violet door mat, fat noodles
+ * lying across it (3072, 3108). 0.42 m per tile.
+ */
+export function carpet({ shag = false } = {}) {
+  const S = shag ? 512 : 1024, C = shag ? 62 : 132, R = rng(shag ? 73 : 72), n = makeNoise(71), px = S / C;
+  const tones = (shag ? ['#6e6b6b', '#656262', '#767373'] : ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899']).map(hexToRgb);
+  const cell = Array.from({ length: C * C }, () => { const a = shag ? (R() - 0.5) * 1.1 : R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
+  return generateSet(shag ? 'carpetShag' : 'carpet', S, S, (u, v, x, y) => {
+    const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let best = 9, at = null;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b;
+      if (d < best) { best = d; at = q; }
+    }
+    const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.50 + 0.56 * Math.sqrt(dome) + yarn);
+    return [at.t[0] * k, at.t[1] * k, at.t[2] * k, dome + yarn, 1];
+  }, { normalStrength: shag ? 2.2 : 1.5, roughness: false });
 }
 
 /** Brushed stainless: streaks along U. Used as roughness/normal; color near-white. */
@@ -217,15 +145,6 @@ export function mosaic() {
     if (k === 1) { const c = 170 + b * 40; return [c, c, c + 3, 0.8, 0.3 + b * 0.1]; }
     const c = 95 + b * 20; return [c, c, c, 0.8, 0.35];
   }, { normalStrength: 2 });
-}
-
-/** Gelcoat orange-peel: subtle normal for the fiberglass shell. */
-export function gelcoat() {
-  const n = makeNoise(101);
-  return generateSet('gelcoat', 256, 256, (u, v) => {
-    const f = fbm(n, u, v, { freqX: 24, freqY: 24, octaves: 3 });
-    return [242, 240, 233, 0.5 + f * 0.5, 0.22 + f * 0.04];
-  }, { normalStrength: 0.25 });
 }
 
 /** Gravel / forest-road ground with pine needles. */

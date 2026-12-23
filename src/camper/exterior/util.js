@@ -68,9 +68,9 @@ export function cutMaterial(base, outdoors = false) {
   const key = base.uuid + (outdoors ? '|out' : '');
   if (cutMatCache.has(key)) return cutMatCache.get(key);
   const m = base.clone();
-  if (m.clearcoat) m.clearcoatRoughness = Math.max(m.clearcoatRoughness ?? 0, 0.16); // avoid edge fireflies
-  m.onBeforeCompile = outdoors ? injectCutsOutdoors : injectCuts; m.userData.cutMat = true;
-  m.customProgramCacheKey = () => (outdoors ? 'cut-out-' : 'cut-') + base.type;
+  const inject = outdoors ? injectCutsOutdoors : injectCuts, own = base.onBeforeCompile, ownKey = base.customProgramCacheKey();   // clone() drops the base's own shader hook (gelcoat gloss)
+  m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); inject(sh); }; m.userData.cutMat = true;
+  m.customProgramCacheKey = () => (outdoors ? 'cut-out-' : 'cut-') + base.type + ownKey;
   cutMatCache.set(key, m);
   return m;
 }
@@ -341,4 +341,56 @@ export function labelPlane(w, h, draw, { pxPerM = 1600, emissive = false } = {})
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+// ---------------------------------------------------------------------------
+// Moulded covers (AC shroud, fridge vent, fan lids): stacked rounded-quad rings
+// ---------------------------------------------------------------------------
+/**
+ * Rounded quad outline in XZ, seen from above: x0..x1, half width w0 at x0 and w1 at x1, corner radii r0/r1.
+ * Always the same number of points, so rings stack.
+ */
+export function roundQuad(x0, x1, w0, w1, r0, r1, { arc = 8, side = 12, end = 8 } = {}) {
+  const w = (x) => w0 + (w1 - w0) * (x - x0) / (x1 - x0), P = [];
+  const corner = (cx, cz, r, a0) => { for (let i = 0; i <= arc; i++) { const a = a0 + (i / arc) * Math.PI / 2; P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } };
+  const run = (a, b, n) => { for (let i = 1; i < n; i++) P.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
+  const C4 = [[x1 - r1, w(x1 - r1) - r1, r1, 0], [x0 + r0, w(x0 + r0) - r0, r0, Math.PI / 2], [x0 + r0, -(w(x0 + r0) - r0), r0, Math.PI], [x1 - r1, -(w(x1 - r1) - r1), r1, Math.PI * 1.5]];
+  C4.forEach((c, k) => { corner(...c); const n = C4[(k + 1) % 4], a = P[P.length - 1], b = [n[0] + Math.cos(n[3]) * n[2], n[1] + Math.sin(n[3]) * n[2]]; run(a, b, k % 2 ? end : side); });
+  return P;
+}
+/** Closed skin over rings of [x, y, z] (bottom to top), closed at the top with `crown` metres of dome. */
+export function ringLoft(rings, { crown = 0.01, capSteps = 5, capY = null } = {}) {
+  const M = rings[0].length, all = rings.slice(), top = rings[rings.length - 1], c = top.reduce((a, p) => [a[0] + p[0] / M, a[1] + p[1] / M, a[2] + p[2] / M], [0, 0, 0]);
+  for (let s = 1; s <= capSteps; s++) { const k = 1 - s / capSteps; all.push(top.map((p) => { const x = c[0] + (p[0] - c[0]) * k, z = c[2] + (p[2] - c[2]) * k; return [x, (capY ? capY(x, z) : c[1] + (p[1] - c[1]) * k) + crown * (1 - k * k), z]; })); }
+  const pos = all.flat(2), idx = [];
+  for (let j = 0; j < all.length - 1; j++) for (let i = 0; i < M; i++) { const a = j * M + i, b = j * M + (i + 1) % M; idx.push(a, a + M, b, b, a + M, b + M); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+const bumpy = (a, seed) => 0.45 * Math.sin(a * 3 + seed) + 0.33 * Math.sin(a * 7 + seed * 2.3) + 0.22 * Math.sin(a * 13 + seed * 4.1);
+/** grey self-levelling lap sealant, dust-stained (5614) */
+export const sealantMat = () => hwMat('sealant', () => {
+  const m = new THREE.MeshStandardMaterial({ color: 0x8f918d, roughness: 0.55 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSe = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ vec2 q = vSe.xz + 0.02 * sin( vSe.zx * vec2( 31.0, 27.0 ) + 1.0 ) + 0.006 * sin( vSe.zx * vec2( 173.0, 149.0 ) ); float v = sin( q.x * 37.0 + 1.3 ) * sin( q.y * 43.0 ) * 0.09 + sin( q.x * 118.0 + q.y * 31.0 ) * sin( q.y * 97.0 - q.x * 22.0 ) * 0.07; diffuseColor.rgb *= 0.92 + v; }`);
+  };
+  m.customProgramCacheKey = () => 'sealant';
+  return m;
+});
+/**
+ * Lap sealant: a hand-laid band `band` wide around an a x b fitting (rounded by r), uneven outer edge, a bump over
+ * every screw. a = b = 0 gives a solid blob of radius `band`. Lies on +Y at the origin.
+ */
+export function sealant(a, b, r, band, { seed = 1, screws = 12, h = 0.005 } = {}) {
+  const N = 96, ring = (g, wob, y) => { const o = []; for (let i = 0; i < N; i++) { const t = (i / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), hx = a / 2 + g, hz = b / 2 + g, rr = r + g, q = 1 / Math.max(Math.abs(c) / hx, Math.abs(s) / hz); let x = c * q, z = s * q; const dx = Math.abs(x) - (hx - rr), dz = Math.abs(z) - (hz - rr); if (dx > 0 && dz > 0) { const k = rr / Math.hypot(dx, dz); x = Math.sign(x) * (hx - rr + dx * k); z = Math.sign(z) * (hz - rr + dz * k); } const w = 1 + wob * (a ? bumpy(t, seed) : 0.7 * Math.sin(t * 2 + seed) + 0.3 * Math.sin(t * 3 + seed * 2)) / Math.hypot(x, z); o.push([x * w, y, z * w]); } return o; };
+  const parts = [ringLoft([ring(band, band * 0.14, 0), ring(band * 0.93, band * 0.14, h * 0.55), ring(band * 0.72, band * 0.10, h), ring(0, 0, h * 0.9)], { crown: 0, capSteps: 1 })];
+  for (let i = 0; i < screws; i++) { const p = ring(band * 0.42, 0, h * 0.7)[Math.floor(((i + 0.5) / screws) * N)], s = new THREE.SphereGeometry(0.0085, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2); s.scale(1, 0.6, 1); s.translate(...p); s.deleteAttribute('uv'); parts.push(s); }
+  const flat = parts.map((g) => { const n = g.toNonIndexed(); n.deleteAttribute('uv'); return n; }), pos = [], nor = [];
+  for (const g of flat) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(G, sealantMat()); m.receiveShadow = true; m.name = 'sealant'; return m;
 }

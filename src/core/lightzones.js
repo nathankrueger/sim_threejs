@@ -21,7 +21,7 @@
 // is correct in every render pass: mirrors, probe faces and the main view.
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
 import * as THREE from 'three';
-import { CAMPER, TRUCK } from '../layout.js';
+import { CAMPER, ZONES, TRUCK } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 
@@ -42,6 +42,7 @@ const shared = {
   lzParMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzParSplitX: { value: 0 },
   lzEnvIntensity: { value: 1 },
+  lzBathMin: { value: new THREE.Vector3() }, lzBathMax: { value: new THREE.Vector3() },
   ...giUniforms,
 };
 
@@ -50,6 +51,8 @@ uniform mat4 lzWorldToRig;
 uniform vec3 lzBoxMin[ 3 ];
 uniform vec3 lzBoxMax[ 3 ];
 uniform vec4 lzPlanes[ 3 ];
+uniform vec3 lzBathMin;
+uniform vec3 lzBathMax;
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 int lzFragZone = 0;
 vec3 lzFragWorld = vec3( 0.0 );
@@ -140,7 +143,10 @@ function patchChunks() {
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
 					vec3 lzG = giIrradiance( lzFragWorld, reflectVec, 1 ) * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
 					float lzQ = dot( lzG, vec3( 0.333 ) ) / max( lzA, 1e-4 );
-					lzR = mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 7.0, 16.0, lzQ ) );
+					// the wet bath is its own white room, which the probe in the cabin cannot see: its gloss mirrors its own walls, never the kitchen
+					vec3 lzp = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; bool lzb = all( greaterThan( lzp, lzBathMin ) ) && all( lessThan( lzp, lzBathMax ) );
+					float lzc = lzr < 0.1 ? 0.62 : 0.14;                  // chrome (roughness under 0.1) keeps the light and dark of its surroundings
+					lzR = lzb ? lzG * ( 1.0 - lzc + lzc * clamp( dot( lzR, vec3( 0.333 ) ) / max( lzA, 1e-4 ), 0.0, 2.5 ) ) : mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 7.0, 16.0, lzQ ) );
 				}
 				return lzR; }
 			float lzOcc = 1.0;
@@ -196,6 +202,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
+  shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] - 0.01, C.ceilingY, -0.306);
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
@@ -323,6 +330,12 @@ function installProbes(app) {
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
 
+  // Window panes: a phone's HDR holds the view outside while it exposes for the dim room. Without it the iris that suits the
+  // room turns every window to milk. The panes grow denser as the exposure opens, so outside stays about HOLD × its normal brightness.
+  const PANES = new Set(['acrylicPane', 'doorGlass', 'hekiLid', 'frontWindowGlass', 'smokedLid', 'glassFront', 'glassSide', 'glassPrivacy', 'glassTint']), HOLD = 1.35, panes = new Set();
+  app.root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (PANES.has(m?.name) && m.transparent) { m.userData.baseOpacity ??= m.opacity; panes.add(m); } });
+  let paneK = 1;
+
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     clock += dt; relistClock += dt;
@@ -349,7 +362,8 @@ function installProbes(app) {
       // The room's typical level sets the base; the picture itself corrects it (a white ceiling by the skylight closes
       // the iris, a dark corner opens it a little, so a dim room still looks dim).
       const z = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = Math.max(0.05, base);
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow(0.20 / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
+      // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.085 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
@@ -357,8 +371,9 @@ function installProbes(app) {
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
+    if (Math.abs(adapt / paneK - 1) > 0.01) { paneK = adapt; for (const m of panes) m.opacity = 1 - Math.min(1 - m.userData.baseOpacity, HOLD / adapt); }
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
-      const z = app.zoneOf(app.camera.position), [tr, , tb] = z === 1 ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : 0;
+      const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : z === 2 ? 0.15 : 0;
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
       w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e;
     }

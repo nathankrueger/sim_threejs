@@ -209,7 +209,7 @@ function buildCounter(root) {
   s.holes.push(hole);
   const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 6 });
   g.rotateX(-Math.PI / 2); g.translate(0, K.CT - th, 0);
-  worldUV(g, 0.36);
+  worldUV(g, 0.40);
   const counter = new THREE.Mesh(g, mat('counterMontanaDusk')); counter.name = 'counter';
   counter.castShadow = true; counter.receiveShadow = true;
   root.add(counter);

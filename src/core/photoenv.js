@@ -1,17 +1,17 @@
 // Photographic environment: a real 360° HDR photo (Poly Haven "forest_slope",
-// CC0) is both the visible surroundings — projected onto the ground with a
-// GroundedSkybox so you stand inside the photo — and the image-based lighting.
+// CC0) is both the visible surroundings — projected onto the ground so you stand
+// inside the photo (groundcover.js) — and the image-based lighting.
 // The shadow-casting sun is placed at the photo's sun (brightest pixel), and the
-// area around the rig gets photographed PBR ground textures that fade into the
+// area around the rig gets photographed PBR ground textures that fray out into the
 // photo's own ground. Falls back to the procedural sky at dusk/night.
 // Assets: scripts/fetch_assets.sh → public/env, public/tex.
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js';
+import { photoDome, groundMaterial, buildDebris } from './groundcover.js';
 
 const HDR_URL = '/env/forest_slope_4k.hdr', HDR_URL_MOBILE = '/env/forest_slope_2k.hdr';
+const DOME_URL = '/env/forest_slope_8k.webp', DOME_RANGE = 6;   // sharper copy of the same photo for the eyes only (scripts/tex/dome.mjs)
 const SKY_HEIGHT = 2.2;      // apparent camera height of the HDRI capture (m)
-const SKY_RADIUS = 220;      // ground projection radius (m)
 const SUN_AZIMUTH = 300;     // rotate the photo so its sun sits here (deg, same convention as app.setTimeOfDay)
 
 function findSun(tex) {
@@ -32,27 +32,14 @@ function findSun(tex) {
   return { dir: new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)), peak: best, elevationDeg: THREE.MathUtils.radToDeg(el) };
 }
 
-function loadPBR(loader, base, repeat, anisotropy) {
+function loadPBR(loader, base, anisotropy) {
   const ld = (map, srgb) => {
     const t = loader.load(`/tex/${base}_${map}_2k.jpg`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = anisotropy;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return t;
   };
-  return new THREE.MeshStandardMaterial({
-    map: ld('Diffuse', true), normalMap: ld('nor_gl', false), roughnessMap: ld('Rough', false), aoMap: ld('AO', false),
-    roughness: 1, normalScale: new THREE.Vector2(1.2, 1.2),
-  });
-}
-
-/** Radial alpha mask texture: opaque inside r0, fading to 0 at r1 (fractions of disc radius). */
-function radialMask(r0, r1) {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(256, 256, 256 * r0, 256, 256, 256 * r1);
-  grd.addColorStop(0, '#fff'); grd.addColorStop(1, '#000');
-  g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+  return { map: ld('Diffuse', true), normalMap: ld('nor_gl', false) };
 }
 
 export async function installPhotoEnvironment(app) {
@@ -70,32 +57,27 @@ export async function installPhotoEnvironment(app) {
   const envRT = pmrem.fromEquirectangular(hdr);
   pmrem.dispose();
 
-  const sky = new GroundedSkybox(hdr, SKY_HEIGHT, SKY_RADIUS, 256);
-  sky.position.y = SKY_HEIGHT - 0.02;
+  const sky = photoDome(app, hdr, SKY_HEIGHT);
   sky.rotation.y = rotY;
-  sky.name = 'photoSky';
-  sky.renderOrder = -2;
-  sky.material.depthWrite = false;
   app.scene.add(sky);
 
-  // Photographed ground near the rig, fading into the photo's own ground
-  const loader = new THREE.TextureLoader();
-  const aniso = Math.min(app.quality === 'mobile' ? 4 : 16, app.renderer.capabilities.getMaxAnisotropy());
-  const groundMat = loadPBR(loader, 'forrest_ground_03', 70 / 2.2, aniso);   // ~2.2 m per tile
-  groundMat.alphaMap = radialMask(0.55, 1.0); groundMat.transparent = true; groundMat.depthWrite = false;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(35, 96), groundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0.5, 0.003, 0); ground.receiveShadow = true; ground.renderOrder = -1;
-  ground.geometry.setAttribute('uv1', ground.geometry.attributes.uv);
-  ground.name = 'photoGround';
-  const padMat = loadPBR(loader, 'forest_ground_04', 18 / 2.0, aniso);       // stony campsite pad
-  padMat.alphaMap = radialMask(0.45, 1.0); padMat.transparent = true; padMat.depthWrite = false;
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(9, 96), padMat);
-  pad.rotation.x = -Math.PI / 2; pad.position.set(0.0, 0.006, 0.4); pad.scale.set(1.35, 1, 1); pad.receiveShadow = true; pad.renderOrder = -1;
-  pad.geometry.setAttribute('uv1', pad.geometry.attributes.uv);
-  pad.name = 'photoPad';
-  app.scene.add(ground, pad);
+  // Desktop: what you see is an 8-bit 8K copy; the 4K HDR keeps lighting the scene. Optional file.
+  if (app.quality === 'high' || app.quality === 'ultra') if (app.renderer.capabilities.maxTextureSize >= 8192) try {
+    const t = await new THREE.TextureLoader().loadAsync(DOME_URL); await t.image.decode?.();
+    t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    sky.material.map = t; sky.material.color.setScalar(DOME_RANGE); app.renderer.initTexture(t); hdr.dispose();
+  } catch { console.info('[photoenv] no 8K backdrop, using the HDR'); }
 
-  const state = { active: false, sky, ground, pad, envTex: envRT.texture, sunDir, sunInfo: sun, rotY };
+  // Photographed ground near the rig, fraying out into the photo's own forest floor
+  const loader = new THREE.TextureLoader(), lite = app.quality === 'mobile';
+  const aniso = Math.min(lite ? 4 : 16, app.renderer.capabilities.getMaxAnisotropy());
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: loadPBR(loader, 'forrest_ground_03', aniso), stony: loadPBR(loader, 'forest_ground_04', aniso), lite }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(1.3, 0.004, 0); ground.receiveShadow = true; ground.renderOrder = -1;
+  ground.name = 'photoGround';
+  const debris = buildDebris(app);
+  app.scene.add(ground, debris);
+
+  const state = { active: false, sky, ground, pad: ground, debris, envTex: envRT.texture, sunDir, sunInfo: sun, rotY };
   app.photoEnv = state;
 
   // Day → photo; dusk/night → procedural sky (stars, moon), keeping the photo ground
@@ -106,7 +88,7 @@ export async function installPhotoEnvironment(app) {
     if (app.scenery) app.scenery.visible = false;       // procedural cones/meadow retired in favor of the photo world
     if (app.sky) app.sky.visible = !day;
     if (app.stars) app.stars.visible = !day;
-    ground.visible = pad.visible = true;
+    ground.visible = true;
     if (day) {
       app.scene.environment = state.envTex;
       app.scene.environmentRotation.set(0, rotY, 0);
@@ -126,6 +108,12 @@ export async function installPhotoEnvironment(app) {
       app._envDirty = true;
     }
   };
+  // by day our ground hands over to the photo's close in; it reaches further as the camera backs away (the photo is
+  // only sharp near where it was taken). At night there is no photo to fade into.
+  app.onUpdate(() => {
+    const c = app.camera.position, far = Math.max(0, Math.hypot(c.x - 1.3, c.z) - 9), r = state.active ? Math.min(80, 8.5 + far * 1.1) : 20;
+    ground.material.userData.edge.set(r, state.active ? r * 1.25 + 3.4 : 40);
+  });
   app.onTimeOfDay(() => apply());
   apply();
   console.info(`[photoenv] forest_slope sun elev ${sun.elevationDeg.toFixed(1)}°, peak ${sun.peak.toFixed(0)}, rotated ${THREE.MathUtils.radToDeg(rotY).toFixed(0)}°`);

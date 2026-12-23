@@ -76,12 +76,12 @@ const sideWord = () => [...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) =
 function noseWord(h) {
   const out = []; let u = 0;
   for (const ch of WORD) {
-    const L = map(PATHS.caps[ch], (x, y) => [(x - 0.2 * y) * 1.3 * h, y * h]);
+    const L = map(PATHS.caps[ch], (x, y) => [(x - 0.2 * y) * 1.05 * h, y * h]);
     const xs = L[0].filter((_, i) => i % 2 === 0), a = Math.min(...xs), b = Math.max(...xs);
     out.push(...map(L, (x, y) => [x - a + u, y])); u += b - a + h * 0.1;
   }
   u += h * 0.28;
-  const li = map(PATHS.lite, (x, y) => [x * h * 1.2 + u, y * h * 1.1 - h * 0.12]);
+  const li = map(PATHS.lite, (x, y) => [x * h * 1.02 + u, y * h * 1.1 - h * 0.12]);
   out.push(...li);
   const W = Math.max(...li[1].filter((_, i) => i % 2 === 0), ...li[0].filter((_, i) => i % 2 === 0));
   return map(out, (x, y) => [x - W / 2, y - h / 2]);
@@ -100,8 +100,8 @@ export function buildDecals(app, group) {
   const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
   const nose = new THREE.Group();
   nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-  nose.position.copy(p7).lerp(p8, 0.47).addScaledVector(Z, -0.001);
-  nose.add(raised(noseWord(0.155), 0.013, undefined, 0.0025)); group.add(nose);
+  nose.position.copy(p7).lerp(p8, 0.44).addScaledVector(Z, -0.001).addScaledVector(X, 0.15);   // sits toward the driver side: N well inboard of the marker lamp, 'Lite' just past the other (2772, 8450)
+  nose.add(raised(noseWord(0.15), 0.013, undefined, 0.0025)); group.add(nose);
 
   // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {
@@ -109,7 +109,7 @@ export function buildDecals(app, group) {
     const b = onWall(wall, -1.375, 2.63, 0.0005);
     const oval = (rx, ry, z, m, d) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, d, 56), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; b.add(e); };
     oval(0.103, 0.0365, 0.0015, new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.35, metalness: 0.4 }), 0.003);
-    oval(0.0975, 0.032, 0.0036, new THREE.MeshStandardMaterial({ color: 0x8f9296, roughness: 0.38, metalness: 0.75 }), 0.004);
+    oval(0.0975, 0.032, 0.0036, new THREE.MeshStandardMaterial({ color: 0xb4b7ba, roughness: 0.42, metalness: 0.35 }), 0.004);
     const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
     group.add(b);
     group.add(drape(wall, PATHS.swoosh, vinylMat()), drape(wall, PATHS.cabSwoosh, vinylMat()), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5 }));

@@ -6,20 +6,20 @@ import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { createLight, getLight } from '../../core/lights.js';
-import { onWall } from './util.js';
+import { onWall, roundQuad, ringLoft } from './util.js';
 import { rbox } from '../../core/geom.js';
 import { plateauAt } from './contour.js';
 import { markDynamic } from './merge.js';
 
 const C = CAMPER;
 
-function markerLens(w = 0.075, h = 0.03) {
+/** Nose marker: a bevelled amber block on a thin white gasket (8450, 2772). */
+function markerLens(w = 0.1, h = 0.05) {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.012, h + 0.012, 0.008), mat('plasticBlack'));
-  base.position.z = 0.007; g.add(base);
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('amberLens'));
-  lens.rotation.x = Math.PI / 2; lens.scale.set(w / 2, h / 2, 0.014); lens.position.z = 0.011;
-  g.add(lens);
+  const base = rbox(w + 0.010, h + 0.010, 0.006, mat('plasticWhite'), { r: 0.003 }); base.position.z = 0.003; g.add(base);
+  const skin = (i, z) => roundQuad(-w / 2 + i, w / 2 - i, h / 2 - i, h / 2 - i, 0.010, 0.010, { arc: 5, side: 2, end: 2 }).map(([x, y]) => [x, z, y]);
+  const lens = new THREE.Mesh(ringLoft([skin(0, 0), skin(0, 0.013), skin(0.003, 0.019), skin(0.010, 0.024)], { crown: 0.002, capSteps: 2 }).rotateX(Math.PI / 2), mat('amberLens'));
+  lens.position.z = 0.005; g.add(lens);
   return { g, lens };
 }
 
@@ -36,7 +36,7 @@ export function buildLights(app, group) {
     group.add(g); return g;
   };
   for (const [t, z] of [[0.8, -0.27], [0.8, 0], [0.8, 0.27], [0.74, -1.0], [0.74, 1.0]]) {
-    const m = markerLens(0.1, 0.045); noseAt(t, z).add(m.g); amber.push(m.lens);
+    const m = markerLens(); noseAt(t, z).add(m.g); amber.push(m.lens);
   }
   // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
@@ -57,7 +57,7 @@ export function buildLights(app, group) {
   for (const wall of ['right', 'left']) { const w = onWall(wall, -1.975, 1.575, 0); // small rounded lens in a slim bezel (2824, 9458)
     const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
     const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
-  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, lensGlow: 2.4, lensBase: 0xc46a00 });
+  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, lensGlow: 2.4, lensBase: 0xdc7c0c });
   const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff1a12, lensGlow: 2.4, lensBase: 0x8a0a0a, register: false });
   markDynamic(markers.lensMat, markersRed.lensMat);
   const baseSet = markers.set.bind(markers);

@@ -63,11 +63,25 @@ Everything is procedural: geometry is built in code, textures are generated on c
 - **Sanitize pass:** right after the RenderPass, NaN → 0 and Inf → 30000, so one bad pixel can't black out the screen through bloom.
 - **Photo environment (`photoenv.js`):** HDRI sky and ground plus PBR ground discs (y 0.003 / 0.006). Anything resting on the ground must sit above y 0.006.
 
+- **What you see vs what lights the scene:** desktops show an 8-bit 8K copy of the forest photo (`public/env/forest_slope_8k.webp`, made by `scripts/tex/dome.mjs`); the 4K HDR does the lighting. Phones use the 2K HDR for both. `groundcover.js` holds the dome, the ground shader (duff over stony wheel tracks) and the loose stones and twigs.
+
+## Surfaces (`scripts/tex/gen.mjs` → `public/mat/`, in git)
+- Oak, ply, linen, ceiling felt, counter and plank are simulated offline at real scale from the close-up photos and loaded before the rig is built (`loadSurfaces` in `core/textures.js`); phones get half size. Run `node scripts/tex/gen.mjs [name]` after changing one, and keep the tile sizes in `materials.js` in step.
+- `wood()` (solid oak: doors, drawer fronts, trim) and `ply()` (the darker face frames, end panels and big walls) come from `kit.js`. `boxGeo()` at its default tile cuts every part from its own board, so neighbouring doors never match. Wide lift-up doors have lying grain.
+- The duvet is a cloth simulation (`scripts/cloth/duvet.mjs` → `interior/duvet.data.js`).
+- The cooktop grate is one signed-distance outline (`kitchen/grate.js`).
+
 ## Baked light (`core/gi.js`, `scripts/gi/`)
 - `npm run bake` path-traces the static rig (C tracer, all cores) into three irradiance volumes: outside, camper, cab. Each light source is its own basis ("day", "sky", every lamp's bounced light), stored as L1 spherical harmonics and summed at runtime with the current lamp levels.
 - Lamps' direct light, the sun and shadows are still real-time; the bake holds only indirect light and sky.
 - Rebake after moving walls, windows, or anything large. Stale light shows up as blown-out or dark patches. The bake opens `bath.door`.
+- Every probe shoots the same set of rays, so leftover noise varies smoothly instead of staining flat ceilings. Rooms get four times the rays of the outside.
+- Indoors the baked colour is partly neutralised (a phone's white balance), and the wet bath's probes are averaged among themselves (`evenOut`).
 - `public/gi/` is not in git.
+
+## Windows and reflections (`core/lightzones.js`)
+- Panes named in `PANES` grow denser as the exposure opens up for a dim room, so the view outside keeps its detail. Give new window glass one of those names.
+- The bath reflects its own baked light, not the cabin probe. In there, a roughness under 0.1 means chrome.
 
 ## Walking (`core/walker.js`)
 - Pure physics, no three.js: `stepWalker(state, mx, mz, world, dt, jump)`, sub-stepped to 5 cm. Floors are solid from below, pushes that do not end free are refused, and feet never go below `world.floorAt` in the cabin.

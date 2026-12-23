@@ -67,7 +67,7 @@ export function lmat(name) {
     case 'whitePlastic': m = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.4 }); break;
     case 'linerWhite': m = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.35 }); break;
     case 'lcdOff': m = new THREE.MeshStandardMaterial({ color: 0x1a1f1c, roughness: 0.2 }); break;
-    case 'tableTop': m = mat('greystokes').clone(); m.color = new THREE.Color(0xd9d0c6); break;
+    case 'tableTop': m = mat('greystokes').clone(); break;
     case 'edgeDark': m = new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.5 }); break;
     case 'fabricValance': m = mat('ceilingFelt'); break;
     case 'drape': m = new THREE.MeshStandardMaterial({ color: 0x4b4d52, roughness: 0.95, side: THREE.DoubleSide }); break;
@@ -94,12 +94,23 @@ function stripeTex() {
   return t;
 }
 
-let _wood = null;
-/** Greystokes oak, warmed toward the taupe-brown seen in photos 2338 / 6178. */
-export const wood = () => {
-  if (!_wood) { _wood = mat('greystokes').clone(); _wood.color = new THREE.Color(0xcdb39b); _wood.name = 'int.greystokes'; }
-  return _wood;
-};
+/** Solid Greystokes oak: doors, drawer fronts, frames, trim. */
+export const wood = () => mat('greystokes');
+/** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
+export const ply = () => mat('greystokesPly');
+
+// Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of eight straight-grained
+// 75 mm boards (v 0–0.6 m), wide ones from the two flame-figured panels (v 0.6–0.9–1.2 m). Along the grain a part stays inside the
+// 1.2 m tile, whose ends do not meet; longer parts are stretched to fit. Seeded, so the same build always looks the same.
+let _seed = 20261222;
+const rand = () => { _seed ^= _seed << 13; _seed ^= _seed >>> 17; _seed ^= _seed << 5; return (_seed >>> 0) / 4294967296; };
+function cutBoard(g, w, h, d, grain) {
+  const along = { x: w, y: h, z: d }[grain], across = Math.max(...['x', 'y', 'z'].filter((k) => k !== grain).map((k) => ({ x: w, y: h, z: d }[k]))), slack = (room) => (rand() - 0.5) * Math.max(0, room - across - 0.004);
+  const v = across < 0.073 ? ((rand() * 8 | 0) + 0.5) * 0.075 + slack(0.075) : across < 0.297 ? (rand() < 0.5 ? 0.75 : 1.05) + slack(0.3) : 0.9 + slack(0.6);
+  const fit = Math.min(1, 1.19 / along), u = 0.6 + (rand() - 0.5) * Math.max(0, 1.19 - along * fit), flip = rand() < 0.5 ? -1 : 1, uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 0.6 * fit * flip + u) / 0.6, uv.getY(i) + v / 0.6);
+  return g;
+}
 
 // ---------------------------------------------------------------------------
 // Geometry helpers
@@ -107,7 +118,8 @@ export const wood = () => {
 /** Box geometry with physical UVs; grain 'x'|'y'|'z'. Centered. */
 export function boxGeo(w, h, d, { tile = 0.6, grain = 'x', r = 0 } = {}) {   // ~0.6 m per wood-texture tile
   const g = r > 0 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)) : new THREE.BoxGeometry(w, h, d);
-  return boxProjectUV(g, tile, { grainAxis: grain });
+  boxProjectUV(g, tile, { grainAxis: grain });
+  return tile === 0.6 ? cutBoard(g, w, h, d, grain) : g;                                       // the default tile means oak
 }
 export function meshBox(w, h, d, material, pos = [0, 0, 0], opts = {}) {
   const m = new THREE.Mesh(boxGeo(w, h, d, opts), material);
@@ -167,10 +179,7 @@ export function lx(run, worldAlong) {
 // Shaker door / drawer front geometry (merged: 4 frame pieces + recessed panel)
 // Centered at origin, face toward +z, back at z = -t/2.
 // ---------------------------------------------------------------------------
-const doorGeoCache = new Map();
-export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null } = {}) {
-  const key = `${w.toFixed(3)}_${h.toFixed(3)}_${t}_${rail}_${flat}_${mid}`;
-  if (doorGeoCache.has(key)) return doorGeoCache.get(key);
+export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null } = {}) {   // not cached: every door gets its own boards
   const r = rail ?? Math.min(0.058, Math.min(w, h) * 0.2);
   let geo;
   if (flat || w < 0.12 || h < 0.09) {
@@ -182,12 +191,11 @@ export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = nu
       [boxGeo(r, h, t, { grain: 'y', r: 0.002 }), [w / 2 - r / 2, 0, 0]],
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, h / 2 - r / 2, 0]],
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, -h / 2 + r / 2, 0]],
-      [boxGeo(w - 2 * r + 0.004, h - 2 * r + 0.004, t - inset, { grain: 'y' }), [0, 0, -inset / 2]],
+      [boxGeo(w - 2 * r + 0.004, h - 2 * r + 0.004, t - inset, { grain: w > h ? 'x' : 'y' }), [0, 0, -inset / 2]],   // wide lift-up doors: the figure lies down (3085, 3103, 2340)
       ...(mid == null ? [] : [[boxGeo(w - 2 * r, r, t - 0.0004, { grain: 'x', r: 0.002 }), [0, mid, 0]]]),   // mid rail (tall two-panel doors)
     ];
     geo = mergeAt(parts);
   }
-  doorGeoCache.set(key, geo);
   return geo;
 }
 
@@ -267,7 +275,7 @@ export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material =
   g.translate(0, 0, -t);
   g.computeVertexNormals();
   boxProjectUV(g, 0.6, { grainAxis: 'y' });
-  const m = new THREE.Mesh(g, material || wood());
+  const m = new THREE.Mesh(g, material || ply());                                                // the frame behind the doors is the darker ply (3096, 3103)
   m.castShadow = true; m.receiveShadow = true;
   parent.add(m);
   return m;

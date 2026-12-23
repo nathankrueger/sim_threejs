@@ -5,7 +5,7 @@
 // uploaded as one 3D texture, and sampled per pixel by the patch in lightzones.js in place of the
 // un-occluded environment light. Without public/gi/gi.json the app falls back to the old look.
 import * as THREE from 'three';
-import { CAMPER, TRUCK } from '../layout.js';
+import { CAMPER, TRUCK, ZONES } from '../layout.js';
 import { getLight } from './lights.js';
 
 /** probe grids in rig space; zone ids match lightzones.js (0 outside, 1 camper, 2 cab) */
@@ -61,6 +61,20 @@ vec3 giIrradiance( vec3 w, vec3 n, int zone ) {
 }
 `;
 
+/** The wet bath is a tiny white gloss room: light bounces around in it until it is even. The 13 cm probe grid is too coarse for
+ *  that and leaves stains, so its probes are averaged with their neighbours inside the room, and mostly lose their colour. */
+function evenOut(v, acc) {
+  const I = CAMPER.interior, lo = [I.xRear, CAMPER.floorY, I.zLeft], hi = [ZONES.wetBath.x[1], CAMPER.ceilingY, -0.30], [nx, ny, nz] = v.dims;
+  const a = lo.map((q, k) => Math.max(0, Math.ceil((q - v.min[k]) / v.cell - 0.3))), b = hi.map((q, k) => Math.min(v.dims[k] - 1, Math.floor((q - v.min[k]) / v.cell + 0.3))), at = (x, y, z) => 12 * (x + nx * (y + ny * z));
+  for (let pass = 0; pass < 5; pass++) {
+    const src = acc.slice();
+    for (let z = a[2]; z <= b[2]; z++) for (let y = a[1]; y <= b[1]; y++) for (let x = a[0]; x <= b[0]; x++) {
+      const o = at(x, y, z); for (let k = 0; k < 12; k++) { let sum = 2 * src[o + k], w = 2; for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < a[0] || Y < a[1] || Z < a[2] || X > b[0] || Y > b[1] || Z > b[2]) continue; sum += src[at(X, Y, Z) + k]; w++; } acc[o + k] = sum / w; }
+      if (pass === 4) for (let k = 0; k < 4; k++) { const m = 0.2126 * acc[o + k] + 0.7152 * acc[o + 4 + k] + 0.0722 * acc[o + 8 + k]; for (let c = 0; c < 12; c += 4) acc[o + c + k] = m + (acc[o + c + k] - m) * 0.35; }
+    }
+  }
+}
+
 export async function installGI(app) {
   const meta = await fetch('/gi/gi.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('not baked'); return r.json(); });
   const buf = await fetch(`/gi/gi.bin?${meta.stamp}`).then((r) => r.arrayBuffer());
@@ -86,6 +100,10 @@ export async function installGI(app) {
     v.acc = acc; { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(0.002 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); v.mean = Math.exp(m / v.np); }
     { // phone-camera look: pull the range in toward the room's typical level (lift dark corners, calm the window side)
       const p = LIFT[v.zone]; if (p) for (let i = 0; i < acc.length; i += 12) { const e = 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8], k = Math.min(6, Math.max(0.45, Math.pow((e + 0.15 * v.mean + 1e-4) / (v.mean + 1e-4), -p))); for (let j = 0; j < 12; j++) acc[i + j] *= k; }
+    }
+    if (v.zone === 1) {   // green forest light on white linen: a phone's white balance takes most of it out, also locally
+      for (let i = 0; i < acc.length; i += 12) for (let k = 0; k < 4; k++) { const m = 0.2126 * acc[i + k] + 0.7152 * acc[i + 4 + k] + 0.0722 * acc[i + 8 + k]; for (let c = 0; c < 12; c += 4) acc[i + c + k] = m + (acc[i + c + k] - m) * 0.62; }
+      evenOut(v, acc);
     }
     const [nx, ny, nz] = v.dims; let i = 0;
     for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i += 12) for (let c = 0; c < 3; c++) { const o = 4 * (x + W * (y + H * (v.slab + c * nz + z))); for (let k = 0; k < 4; k++) data[o + k] = toHalfFloat(acc[i + c * 4 + k]); }

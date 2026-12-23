@@ -18,7 +18,7 @@ const cream = () => mat('windowFrameCream');
 function acrylicMat() {
   // tinted double acrylic — slightly see-through, mirror-like from outside
   return new THREE.MeshPhysicalMaterial({
-    color: 0x2b2f33, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.62,
+    name: 'acrylicPane', color: 0x1d2022, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.62,
     clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide,
   });
 }

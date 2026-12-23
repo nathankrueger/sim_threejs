@@ -151,20 +151,21 @@ function buildInnerSkin(app, group) {
   const right = flipWinding(new THREE.ShapeGeometry(sideShape)); // faces -Z
   { const n = right.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); }
   right.translate(0, 0, zI + 0.003); // 3 mm behind furniture planes
-  add(right, wallMat, 'innerWallRight', 0.6);
+  add(right, wallMat, 'innerWallRight', 0.9);
   const left = new THREE.ShapeGeometry(sideShape); // faces +Z
   left.translate(0, 0, -zI - 0.003);
-  add(left, wallMat, 'innerWallLeft', 0.6);
+  add(left, wallMat, 'innerWallLeft', 0.9);
 
   // Ceiling: flat + sloped part into the cabover nose
-  const ceilFlat = new THREE.PlaneGeometry(ceilFlatEnd - xR, 2 * zI);
+  const zC = zI + 0.012;                       // the side walls stand 3 mm outside zI: the ceiling runs on past them, or daylight shows through the joint
+  const ceilFlat = new THREE.PlaneGeometry(ceilFlatEnd - xR + 0.012, 2 * zC);
   ceilFlat.rotateX(Math.PI / 2); // faces -Y
-  ceilFlat.translate((xR + ceilFlatEnd) / 2, yC + 0.003, 0);
+  ceilFlat.translate((xR - 0.012 + ceilFlatEnd) / 2, yC + 0.003, 0);
   add(ceilFlat, feltMat, 'ceiling', 0.8);
   const slopeQuad = (a, b, material, name, faceSign = 1) => {
     // quad from point a to b (in XY) across z ±zI; normal pointing into cabin
     const g = new THREE.BufferGeometry();
-    const v = [a.x, a.y, -zI, b.x, b.y, -zI, b.x, b.y, zI, a.x, a.y, zI];
+    const v = [a.x, a.y, -zC, b.x, b.y, -zC, b.x, b.y, zC, a.x, a.y, zC];
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.setIndex(faceSign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
     g.computeVertexNormals();
@@ -180,7 +181,7 @@ function buildInnerSkin(app, group) {
   }
 
   // Bed platform base (top at yP) inside the cabover
-  const plat = new THREE.PlaneGeometry(lowI.x - xF, 2 * zI);
+  const plat = new THREE.PlaneGeometry(lowI.x - xF, 2 * zC);
   plat.rotateX(-Math.PI / 2);
   plat.translate((xF + lowI.x) / 2, yP - 0.015, 0); // substrate under the interior's bed platform
   add(plat, plainMat, 'bedPlatformBase', 0.6);
@@ -192,11 +193,11 @@ function buildInnerSkin(app, group) {
   ]);
   const rear = new THREE.ShapeGeometry(tShape(yC, yW)); // XY plane, facing +Z → map (u=z, v=y) to face +X
   fixPlane(rear, xR - 0.003, 'x', +1);
-  add(rear, wallMat, 'innerWallRear', 0.6);
+  add(rear, wallMat, 'innerWallRear', 0.9);
   // Front inner wall below the bed (x = xF), faces -X
   const front = new THREE.ShapeGeometry(tShape(yP, yW));
   fixPlane(front, xF + 0.003, 'x', -1);
-  add(front, wallMat, 'innerWallFront', 0.6);
+  add(front, wallMat, 'innerWallFront', 0.9);
 
   // Wing floors (y = yW) both sides, faces +Y
   for (const s of [1, -1]) {
@@ -208,7 +209,7 @@ function buildInnerSkin(app, group) {
     const w = new THREE.PlaneGeometry(xF - xR, yW - yF + 0.03);
     if (s > 0) w.rotateY(Math.PI); // face -Z
     w.translate((xR + xF) / 2, (yF + yW) / 2 - 0.015, s * (bI + 0.003));
-    add(w, wallMat, 'basementWall' + (s > 0 ? 'R' : 'L'), 0.6);
+    add(w, wallMat, 'basementWall' + (s > 0 ? 'R' : 'L'), 0.9);
   }
   // Aisle floor
   const fl = new THREE.PlaneGeometry(xF - xR, 2 * bI);

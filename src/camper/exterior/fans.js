@@ -10,7 +10,7 @@ import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
-import { addCut, labelPlane } from './util.js';
+import { addCut, labelPlane, sealant, roundQuad, ringLoft } from './util.js';
 import { roofYAt } from './shell.js';
 import { markDynamic } from './merge.js';
 
@@ -44,6 +44,15 @@ function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe
   flange.rotation.x = -Math.PI / 2; flange.position.set(x, yRoof + 0.009, z); flange.name = 'fanFlange.' + id; root.add(flange);
   const throat = new THREE.Mesh(frameGeometry(s + 0.02, s + 0.02, 0.012, 0.07, { r: 0.012, rIn: 0.004 }), mat('plasticWhite'));
   throat.rotation.x = -Math.PI / 2; throat.position.set(x, yRoof + 0.035, z); root.add(throat);
+  const seal = sealant(s + 0.13, s + 0.13, 0.04, 0.052, { seed: smoked ? 2 : 6, screws: 16, h: 0.006 }); seal.position.set(x, yRoof + 0.0215, z); root.add(seal);   // lap sealant over the flange and its screws (5614)
+  if (smoked) { // MaxxFan deck: white plate with a round mouth, black gasket round it, three struts to the motor
+    const d = s / 2 + 0.012, sh = new THREE.Shape([[-d, -d], [d, -d], [d, d], [-d, d]].map((p) => new THREE.Vector2(...p))); sh.holes.push(new THREE.Path().absarc(0, 0, s * 0.445, 0, Math.PI * 2, true));
+    const dg = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false, curveSegments: 48 }); dg.rotateX(-Math.PI / 2);
+    const deck = new THREE.Mesh(dg, mat('plasticWhite')); deck.position.set(x, yRoof + 0.066, z); root.add(deck);
+    const gasket = new THREE.Mesh(frameGeometry(2 * d + 0.012, 2 * d + 0.012, 0.009, 0.009, { r: 0.022, rIn: 0.014 }), mat('rubberBlack')); gasket.rotation.x = -Math.PI / 2; gasket.position.set(x, yRoof + 0.070, z); root.add(gasket);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.022, 28), mat('plasticWhite')); hub.position.set(x, yRoof + 0.062, z); root.add(hub);
+    for (let i = 0; i < 3; i++) { const a = 0.5 + i * 2.094, st = rbox(s * 0.44, 0.010, 0.020, mat('plasticWhite'), { r: 0.003 }); st.rotation.y = -a; st.position.set(x + Math.cos(a) * s * 0.23, yRoof + 0.064, z + Math.sin(a) * s * 0.23); root.add(st); }
+  }
   // screen inside throat (bug screen)
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(s, s), mat('screenMesh'));
   scr.rotation.x = -Math.PI / 2; scr.position.set(x, C.ceilingY + 0.012, z); root.add(scr);
@@ -51,12 +60,13 @@ function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe
   const fan = blades(10, s * 0.43, color);
   fan.position.set(x, yRoof - 0.03, z); root.add(fan);
   // lid hinged at the front edge (+x)
-  const hinge = new THREE.Group(); hinge.position.set(x + s / 2 + 0.03, yRoof + 0.075, z); root.add(hinge);
-  const lidGeo = new THREE.BoxGeometry(s + 0.08, 0.018, s + 0.08);
+  const hinge = new THREE.Group(); hinge.position.set(x + s / 2 + 0.03, yRoof + 0.084, z); root.add(hinge);
+  const hl = s / 2 + 0.045, lidRings = [[0, 0], [0, 0.012], [0.004, 0.022], [0.016, 0.040], [0.030, 0.050], [0.046, 0.055]].map(([i, y]) => roundQuad(-hl + i, hl - i, hl - i * 0.8, hl - i * 0.8, 0.045, 0.045, { arc: 6, side: 8, end: 8 }).map(([a, c]) => [a, y - 0.009, c]));
+  const lidGeo = ringLoft(lidRings, { crown: 0.010, capSteps: 4 });   // moulded dome with a rolled edge
   const lid = new THREE.Mesh(lidGeo, lidMat);
-  lid.position.set(-(s / 2 + 0.03), 0.009, 0); lid.castShadow = true; lid.renderOrder = 2;
+  lid.position.set(-(s / 2 + 0.03), 0.013, 0); lid.castShadow = true; lid.renderOrder = 2;
   hinge.add(lid);
-  const lidRim = new THREE.Mesh(frameGeometry(s + 0.09, s + 0.09, 0.02, 0.03, { r: 0.02, rIn: 0.01 }), mat('plasticWhite'));
+  const lidRim = new THREE.Mesh(frameGeometry(s + 0.086, s + 0.086, 0.012, 0.012, { r: 0.045, rIn: 0.036 }), mat('plasticBlack'));
   lidRim.rotation.x = -Math.PI / 2; lidRim.position.set(-(s / 2 + 0.03), -0.003, 0); hinge.add(lidRim);
   if (smoked) { // rain sensor pad on the flange (front)
     const rs = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 16), new THREE.MeshStandardMaterial({ color: 0x2a2a2a }));
@@ -165,7 +175,7 @@ function buildFan(app, group, spec, { id, label, lidMat, smoked, color = 0xdedfe
 export function buildFans(app, group) {
   const R = OPENINGS.roof;
   return {
-    main: buildFan(app, group, R.mainFan, { id: 'main', label: 'MaxxFan (main roof fan, rain sensor)', lidMat: mat('smokedLid'), smoked: true }),
+    main: buildFan(app, group, R.mainFan, { id: 'main', label: 'MaxxFan (main roof fan, rain sensor)', lidMat: Object.assign(mat('smokedLid').clone(), { name: 'smokedFanLid', color: new THREE.Color(0x120f0b), opacity: 0.8 }), smoked: true }),
     bath: buildFan(app, group, R.bathFan, { id: 'bath', label: 'Bathroom roof fan', lidMat: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.3 }), smoked: false, color: 0x161616, manualLid: true }),
   };
 }

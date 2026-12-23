@@ -1,10 +1,11 @@
 // Interior finish trim: fabric-covered rounded soffits where the upper
-// cabinets meet the ceiling (2802, 5576), vinyl plank floor + removable carpet
-// runner in the aisle, aluminum transition at the door.
+// cabinets meet the ceiling (2802, 5576), vinyl plank floor with the beige carpet
+// and the grey door mat over it, aluminum transition at the door.
 import * as THREE from 'three';
 import { mat, matTiled } from '../../core/materials.js';
+import { carpet } from '../../core/textures.js';
 import { K, lmat, slab, walkable } from './kit.js';
-import { bolster } from './soft.js';
+import { bolster, carpetGeo } from './soft.js';
 import { KITCHEN } from './kitchen/cabinets.js';
 import { DINETTE } from './dinette.js';
 
@@ -20,14 +21,18 @@ export function buildTrim(ctx) {
   const DU = ctx.dinetteUppers;
   soffit(DU.x[0] + 0.002, DU.x[1] - 0.004, DU.top, DU.face, 1);
 
-  // ---- floor: vinyl planks over the aisle, carpet runner
+  // ---- floor: vinyl planks over the aisle, carpet on top
   const vinyl = matTiled('vinylPlank', 1, 1);
   slab(root, [K.xR + 0.001, K.F + 0.0015, -K.basement + 0.001], [DINETTE.front.x0 + 0.02, K.F + 0.006, K.basement - 0.001], vinyl, { tile: 2.4, cast: false }).name = 'floorVinyl';
   walkable(ctx.app, [K.xR, K.F, -K.basement], [K.bulkX, K.F + 0.006, K.basement]);          // aisle floor (the step + bath pan have their own)
-  const runner = slab(root, [-1.98, K.F + 0.006, -0.108], [DINETTE.front.x0 - 0.016, K.F + 0.016, 0.428], mat('carpet'), { tile: 0.35, cast: false });
-  runner.name = 'carpetRunner'; runner.geometry.computeVertexNormals();
-  // bound edge of the runner (beside it, not over it)
-  for (const [za, zb] of [[-0.12, -0.108], [0.428, 0.44]]) slab(root, [-1.98, K.F + 0.0062, za], [DINETTE.front.x0 - 0.016, K.F + 0.0175, zb], lmat('blackMatte'), { cast: false });
+  // Beige cut-pile carpet, one piece cut to the aisle with a strip of plank showing around it (3098, 3103, 3104, 2818),
+  // and the grey shag mat at the door (3108, 3072, 2340).
+  const xm = K.xR + 0.50, xs = DINETTE.front.x0 - 0.016, zk = K.KF - 0.020, zb = K.bathZ + 0.080, zd = K.dinetteAisleZ + 0.026, xp = K.bathX1 - 0.232;
+  const pile = (name, tex, geo) => {
+    const m = new THREE.MeshStandardMaterial({ name, map: tex.map, normalMap: tex.normalMap, vertexColors: true, roughness: 1 }), q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; root.add(q); return q;
+  };
+  pile('carpetRunner', carpet(), carpetGeo([[xm - 0.02, zb], [xp, zb], [xp, zd], [xs, zd], [xs, zk], [xm - 0.02, zk]], { base: K.F + 0.0062, top: K.F + 0.016 }));
+  pile('carpetMat', carpet({ shag: true }), carpetGeo([[K.xR + 0.053, zb], [xm, zb], [xm, zk], [K.xR + 0.053, zk]], { base: K.F + 0.0065, top: K.F + 0.025, fuzz: 0.0036, wave: 0.0022, shade: 0.10, seed: 5 }));
   // aluminum threshold at the entry door
   slab(root, [K.xR, K.F + 0.006, -0.26], [K.xR + 0.05, K.F + 0.018, 0.40], mat('trimAluminum'), { cast: false });
 }

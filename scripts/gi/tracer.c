@@ -157,15 +157,16 @@ static v3 lampE(const Lamp *l, v3 p, v3 n) { // irradiance at a surface point, m
 }
 
 // ---------------------------------------------------------------- probes
-static int RAYS = 384, THREADS = 12; static float **out; static int *nBasis; static int **basisLamp; static uint8_t **valid;
+static int RAYS0 = 384, THREADS = 12; static float **out; static int *nBasis; static int **basisLamp; static uint8_t **valid;
 static atomic_long next; static long total; static long *volStart;
 static void probe(int vi, int pi, Rng *rng) {
   Vol *v = &vols[vi]; int nx = v->nx, ny = v->ny; int ix = pi % nx, iy = (pi / nx) % ny, iz = pi / (nx * ny), nb = nBasis[vi];
   v3 o = V(v->min.x + ix * v->cell, v->min.y + iy * v->cell, v->min.z + iz * v->cell);
   if (!masks[vi][pi]) return;
-  float *dst = out[vi] + (size_t)pi * nb * 12; int back = 0; v3 L[64]; float jitter = rnd(rng);
+  float *dst = out[vi] + (size_t)pi * nb * 12; int back = 0; v3 L[64]; const int RAYS = vi == 0 ? RAYS0 : RAYS0 * 4;   // rooms: the light comes through a few small windows
   for (int s = 0; s < RAYS; s++) {
-    float y = 1 - 2 * (s + rnd(rng)) / RAYS, r = sqrtf(fmaxf(0, 1 - y * y)), a = 2.39996323f * s + 6.2831853f * jitter; v3 d0 = V(r * cosf(a), y, r * sinf(a)), d = d0, p = o, thr = V(1, 1, 1);
+    Rng own = { 0x9E3779B97F4A7C15ULL * (uint64_t)(s + 1) }; rng = &own; rnd(rng);   // same ray set for every probe: what noise is left varies smoothly instead of staining flat ceilings
+    float y = 1 - 2 * (s + rnd(rng)) / RAYS, r = sqrtf(fmaxf(0, 1 - y * y)), a = 2.39996323f * s; v3 d0 = V(r * cosf(a), y, r * sinf(a)), d = d0, p = o, thr = V(1, 1, 1);
     for (int b = 0; b < nb; b++) L[b] = V(0, 0, 0);
     for (int bounce = 0; bounce < 6; bounce++) {
       float t = 200; v3 tint; int h = trace(p, d, &t, &tint); float tg = d.y < -1e-5f ? -p.y / d.y : 1e30f; int ground = 0;
@@ -198,7 +199,7 @@ static uint16_t half(float f) {
 }
 static void rd(void *p, size_t n, FILE *f) { if (fread(p, 1, n, f) != n) { fprintf(stderr, "short read\n"); exit(1); } }
 int main(int argc, char **argv) {
-  if (argc < 4) return 1; if (argc > 4) RAYS = atoi(argv[4]); if (argc > 5) THREADS = atoi(argv[5]);
+  if (argc < 4) return 1; if (argc > 4) RAYS0 = atoi(argv[4]); if (argc > 5) THREADS = atoi(argv[5]);
   FILE *f = fopen(argv[1], "rb"); int hd[4]; float g[12]; rd(hd, 16, f); nTri = hd[0]; nMat = hd[1]; nLamp = hd[2]; nVol = hd[3]; rd(g, 48, f);
   sunDir = V(g[0], g[1], g[2]); sunCol = V(g[3], g[4], g[5]); groundAlb = V(g[6], g[7], g[8]); rotY = g[9]; envI = g[10]; nCut = (int)g[11];
   mats = malloc(nMat * sizeof(Mat)); rd(mats, nMat * sizeof(Mat), f); lamps = malloc((nLamp + 1) * sizeof(Lamp)); rd(lamps, nLamp * sizeof(Lamp), f); vols = malloc(nVol * sizeof(Vol)); rd(vols, nVol * sizeof(Vol), f);
@@ -212,7 +213,7 @@ int main(int argc, char **argv) {
   free(pos); free(prim); loadHDR(argv[2]);
   out = malloc(nVol * sizeof(void *)); nBasis = malloc(nVol * 4); basisLamp = malloc(nVol * sizeof(void *)); valid = malloc(nVol * sizeof(void *)); volStart = malloc((nVol + 1) * sizeof(long)); total = 0;
   for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; basisLamp[v] = malloc(4 * (nLamp + 1)); int k = 0; for (int l = 0; l < nLamp; l++) if ((int)lamps[l].vol == v && k < 60) basisLamp[v][k++] = l; nBasis[v] = k + 2; out[v] = calloc(np * nBasis[v] * 12, 4); valid[v] = calloc(np, 1); volStart[v] = total; total += np; } volStart[nVol] = total;
-  fprintf(stderr, "bvh: %d tris, %d nodes; %ld probes x %d rays, %d threads\n", n, nNodes, total, RAYS, THREADS);
+  fprintf(stderr, "bvh: %d tris, %d nodes; %ld probes x %d rays, %d threads\n", n, nNodes, total, RAYS0, THREADS);
   pthread_t th[64]; for (long i = 0; i < THREADS; i++) pthread_create(&th[i], 0, worker, (void *)i); for (int i = 0; i < THREADS; i++) pthread_join(th[i], 0);
   uint8_t **open0 = malloc(nVol * sizeof(void *)); for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; open0[v] = malloc(np); memcpy(open0[v], valid[v], np); }
   FILE *o = fopen(argv[3], "wb");

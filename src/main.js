@@ -8,6 +8,7 @@ import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
+import { loadSurfaces } from './core/textures.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
@@ -20,6 +21,7 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
+try { await loadSurfaces({ lite: app.lite }); } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
 const t0 = performance.now();
 app.parts = {};
 for (const [name, load, fn] of PARTS) {

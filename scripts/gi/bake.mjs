@@ -46,7 +46,7 @@ const meta = await page.evaluate(async () => {
     c = c.map((v) => Math.min(0.88, Math.max(0.01, v)));
     let id = mats.length, glass = 0, tr = [0, 0, 0];
     if (m.isShaderMaterial || (m.transparent && cover < 0.6) || m.visible === false) id = -1;                  // effects, decals: ignore
-    else if (m.transparent && m.opacity < 0.95 || m.transmission > 0) { glass = 1; const o = m.transmission > 0 ? 1 - m.transmission : m.opacity; tr = [0, 1, 2].map(() => Math.sqrt(Math.max(0, 1 - o))); } // sqrt: panes have two faces
+    else if (m.transparent && (m.userData.baseOpacity ?? m.opacity) < 0.95 || m.transmission > 0) { glass = 1; const o = m.transmission > 0 ? 1 - m.transmission : m.userData.baseOpacity ?? m.opacity; tr = [0, 1, 2].map(() => Math.sqrt(Math.max(0, 1 - o))); } // sqrt: panes have two faces
     if (id >= 0) mats.push([...c, ...tr, glass, m.userData.cutMat ? 1 : 0]);
     ids.set(m, id); return id;
   };

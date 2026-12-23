@@ -11,8 +11,8 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease, seg, lerp } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate } from './kit.js';
-import { channelCushion, valance, worldUV } from './soft.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate } from './kit.js';
+import { channelCushion, cushionVinyl, valance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 
 export const DINETTE = {
@@ -22,12 +22,12 @@ export const DINETTE = {
 };
 const BZ = -K.basement;                    // basement wall line (inner face)
 
-/** three-band channel cushion as a group; `turn` rotates the puffed face (about z) from +y */
-export function cushion(parent, w, h, len, { channels, turn = 0 }) {
+/** three-band channel cushion as a group; `turn` rotates the stitched face (about z) from +y */
+export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, seed = 1 }) {
   const g = new THREE.Group(); g.userData.mergeKids = true;
-  const { bands } = channelCushion(w, h, len, { channels });
-  const M = [mat('leatherBlack'), mat('leatherSteelGrey'), mat('leatherBlack')];
-  bands.forEach((b, i) => { b.rotateZ(turn); const m = new THREE.Mesh(b, M[i]); m.castShadow = m.receiveShadow = true; g.add(m); });
+  const { sheet, side } = channelCushion(w, h, len, { channels, flip, seed });
+  const tone = ['black', 'grey', 'black'], put = (geo, m) => { geo.rotateZ(turn); const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); };
+  sheet.forEach((b, i) => put(b, cushionVinyl(tone[i], true))); side.forEach((b, i) => put(b, cushionVinyl(tone[i], false)));
   parent.add(g); return g;
 }
 
@@ -55,8 +55,8 @@ export function buildDinette(ctx) {
   faceFrame(aisle, Fr.x0, X1, deckY, base, []).name = 'frontBenchFace';
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
-    slab(root, [tx, deckY, zW], [tx + 0.019, base, zA - 0.019], wood(), { grain: 'z' });
-    slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], wood(), { grain: 'z' });
+    slab(root, [tx, deckY, zW], [tx + 0.019, base, zA - 0.019], ply(), { grain: 'z' });
+    slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'z' });
     // seat deck between the table panel and the back (finished wood: it shows in the gaps between cushions)
     const dx0 = isR ? b.x0 + 0.001 : Fr.x1 - 0.13, dx1 = isR ? b.x1 - 0.019 : x1 - 0.001;
     slab(root, [dx0, base - 0.018, zW + 0.002], [dx1, base, zA - 0.019], wood(), { cast: false, grain: 'z' });
@@ -116,16 +116,16 @@ export function buildDinette(ctx) {
   coverAct = new Actuator({ duration: 0.6, ease: ease.inOutCubic, apply: (t) => { coverPivot.rotation.x = t * 1.75; }, onArrive: (tg) => playSfx(tg ? 'click' : 'thunk', bp, { zone: 'camper', volume: 0.4 }) });
   registerInteractable(cover, { id: 'power.breakerCover', label: 'Breaker / converter panel cover', group: 'Power', action: () => coverAct.toggle(), state: () => (coverAct.target > 0.5 ? 'Open' : 'Closed'), verb: () => (coverAct.target > 0.5 ? 'Close' : 'Open') });
 
-  // ---------------------------------------------------------------- cushions (3102–3105, 5576): channels run the length of the bench,
-  // black / grey / black along it; seats puff up, backs puff toward the table
+  // ---------------------------------------------------------------- cushions (3102–3105, 3085): channels run the length of the bench,
+  // black / light grey / black along it; the seats fill the whole bench and the backs stand on them
   const SH = K.seatTop - base, BH = 0.385, BT = 0.105;
-  const seatW = R.x1 + 0.004 - (R.x0 + BT + 0.012);
-  const rs = cushion(root, seatW, SH, zLen - 0.006, { channels: 7 }); rs.position.set(R.x1 + 0.004 - seatW / 2, base + SH / 2 + 0.001, zMid); rs.userData.static = true;
+  const seatW = R.x1 + 0.004 - (R.x0 + 0.003);
+  const rs = cushion(root, seatW, SH, zLen - 0.006, { channels: 8, flip: true, seed: 2 }); rs.position.set(R.x1 + 0.004 - seatW / 2, base + SH / 2 + 0.001, zMid); rs.userData.static = true;
   const frontSeat = new THREE.Group(); const hingeX = Fr.x1 - 0.13; frontSeat.position.set(hingeX, base, 0); root.add(frontSeat);   // hinge at the backrest
-  const fsW = X1 - BT - 0.012 - (Fr.x0 - 0.004);
-  const fs = cushion(frontSeat, fsW, SH, zLen - 0.006, { channels: 7 }); fs.position.set(Fr.x0 - 0.004 + fsW / 2 - hingeX, SH / 2 + 0.001, zMid);
+  const fsW = X1 - 0.003 - (Fr.x0 - 0.004);
+  const fs = cushion(frontSeat, fsW, SH, zLen - 0.006, { channels: 8, seed: 5 }); fs.position.set(Fr.x0 - 0.004 + fsW / 2 - hingeX, SH / 2 + 0.001, zMid);
   const lid = slab(frontSeat, [Fr.x0 + 0.021 - hingeX, -0.018, zW + 0.02], [0, 0.0, zA - 0.021], wood(), { grain: 'z' });
-  const backs = [cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: -Math.PI / 2 }), cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: Math.PI / 2 })];
+  const backs = [cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: -Math.PI / 2, seed: 8 }), cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: Math.PI / 2, seed: 11 })];
   const upY = K.seatTop + BH / 2 - 0.012;
   const up = [{ x: R.x0 + 0.078, y: upY, rz: 0.11 }, { x: X1 - 0.078, y: upY, rz: -0.11 }];
   const tableW = tableX[1] - tableX[0];
@@ -145,7 +145,7 @@ export function buildDinette(ctx) {
   duct.position.set(Fr.x1 - 0.22, K.F + 0.17, -0.36); duct.rotation.y = Math.PI / 2; wb.add(duct);
   let conv;
   const seatAct = new Actuator({ duration: 0.9, ease: ease.inOutCubic, apply: (t) => { frontSeat.rotation.z = -t * 1.2; }, onArrive: (tg) => playSfx(tg ? 'click' : 'thunk', frontSeat, { zone: 'camper', volume: 0.5 }) });
-  registerInteractable([lid, ...fs.children.slice(0, 3)], {
+  registerInteractable([lid, ...fs.children], {
     id: 'dinette.frontSeatLid', label: 'Front bench seat (lift for water-heater bay)', group: G,
     action: () => { if (conv.value > 0) return; seatAct.toggle(); },
     state: () => (seatAct.target > 0.5 ? 'Lifted' : 'Down'), verb: () => (seatAct.target > 0.5 ? 'Lower seat' : 'Lift seat'),
@@ -158,7 +158,7 @@ export function buildDinette(ctx) {
   const outline = (inset, r, r2) => { const s = new THREE.Shape(), a = tW / 2 - inset, b = tD / 2 - inset; s.moveTo(-a, b - r2); s.quadraticCurveTo(-a, b, -a + r2, b); s.lineTo(a - r2, b); s.quadraticCurveTo(a, b, a, b - r2); s.lineTo(a, -b + r); s.absarc(a - r, -b + r, r, 0, -Math.PI / 2, true); s.lineTo(-a + r, -b); s.absarc(-a + r, -b + r, r, -Math.PI / 2, -Math.PI, true); s.closePath(); return s; };
   const tg = new THREE.ExtrudeGeometry(outline(0, 0.105, 0.015), { depth: TT - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 20 });
   tg.rotateX(-Math.PI / 2); tg.translate(0, -TT / 2 + 0.003, 0);
-  { const p = tg.attributes.position, n = tg.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getY(i)) < 0.6; uv[i * 2] = (side ? p.getX(i) + p.getZ(i) : p.getZ(i)) / 0.9; uv[i * 2 + 1] = (side ? p.getY(i) : p.getX(i)) / 0.9; } tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  { const p = tg.attributes.position, n = tg.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getY(i)) < 0.6; uv[i * 2] = ((side ? p.getX(i) + p.getZ(i) : p.getZ(i)) + 0.6) / 0.6; uv[i * 2 + 1] = ((side ? p.getY(i) : p.getX(i)) + 0.385) / 0.6;   /* glued-up from narrow boards (2340) */ } tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   const top = new THREE.Mesh(tg, [lmat('tableTop'), lmat('edgeDark')]); top.castShadow = top.receiveShadow = true; table.add(top);
   { const o = outline(0.062, 0.05, 0.012); o.holes.push(new THREE.Path(outline(0.0642, 0.048, 0.01).getPoints(16)));
     const ln = new THREE.Mesh(new THREE.ShapeGeometry(o, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); ln.position.y = TT / 2 + 0.0002; ln.userData.noPick = true; table.add(ln); }
@@ -206,7 +206,7 @@ export function buildDinette(ctx) {
     onArrive: () => playSfx('thunk', table, { zone: 'camper', volume: 0.6 }),
   });
   conv.apply(0, 0);
-  registerInteractable([...backs.flatMap((b) => b.children.slice(0, 3)), top], {
+  registerInteractable([...backs.flatMap((b) => b.children), top], {
     id: 'dinette.bed', label: 'Dinette ↔ bed conversion', group: G,
     action: () => { if (seatAct.value > 0) seatAct.close(); conv.toggle(); },
     state: () => (conv.value === 0 ? 'Dinette' : conv.value === 1 ? 'Bed (40×75)' : 'Converting…'),
@@ -239,9 +239,9 @@ export function buildDinette(ctx) {
   const pg = new THREE.ExtrudeGeometry(shp, { depth: 0.003, bevelEnabled: false });
   pg.translate(0, 0, zW + 0.0015); pg.computeVertexNormals();
   const ppos = pg.attributes.position, puv = new Float32Array(ppos.count * 2);
-  for (let i = 0; i < ppos.count; i++) { puv[i * 2] = ppos.getY(i) / 0.6; puv[i * 2 + 1] = ppos.getX(i) / 0.6; }
+  for (let i = 0; i < ppos.count; i++) { puv[i * 2] = (ppos.getY(i) - 1.3) / 0.6; puv[i * 2 + 1] = (ppos.getX(i) + 0.9) / 0.6; }
   pg.setAttribute('uv', new THREE.BufferAttribute(puv, 2));
-  const wallPanel = new THREE.Mesh(pg, wood()); wallPanel.name = 'dinetteWallPanel'; wallPanel.receiveShadow = true; root.add(wallPanel);
+  const wallPanel = new THREE.Mesh(pg, ply()); wallPanel.name = 'dinetteWallPanel'; wallPanel.receiveShadow = true; root.add(wallPanel);
 
   // ---------------------------------------------------------------- arched black valance between the cabinet and the window (2340, 3077, 3112)
   const v = valance(win.x[1] - win.x[0] + 0.19, { depth: 0.125, hEnd: 0.16, hMid: 0.078 });
