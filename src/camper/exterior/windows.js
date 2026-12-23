@@ -242,6 +242,7 @@ function buildS4(app, group, id, label, spec) {
     pleats.mesh.visible = state.shade > 0.012;
     shRail.position.y = bottom + ph + 0.0075;
   };
+  (app.daylight ||= {})['win.' + id] = () => (1 - 0.94 * state.shade) * (1 - 0.2 * state.screen);
   const screenAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { state.screen = t * 0.985; applyBlinds(); } });
   const shadeAct = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { state.shade = t * 0.985; applyBlinds(); } });
   const setScreen = (t) => { screenAct.set(t); if (shadeAct.target + t > 1) shadeAct.set(1 - t); };

@@ -27,6 +27,8 @@ const meta = await page.evaluate(async () => {
   // the windowless bathroom only gets light through its door: bake with it open
   const { getInteractable, activate } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js');
   if (/^closed/i.test(String(getInteractable('bath.door')?.state?.()))) { activate('bath.door'); for (let i = 0; i < 300; i++) tickActuators(0.02); }
+  app.root.traverse((o) => { if (/^doorShade/.test(o.name)) o.visible = false; });          // daylight is baked with every shade open; the app takes away what closed ones hold back
+  const portals = cutList.map((c) => c.name).filter((n) => n === 'heki' || n === 'door' || (n.startsWith('win.') && n !== 'win.cabThru'));
   app.scene.updateMatrixWorld(true);
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const cv = document.createElement('canvas'); cv.width = cv.height = 16; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -71,11 +73,11 @@ const meta = await page.evaluate(async () => {
     const k = f.intensity; lamps.push([w.x, w.y, w.z, L.isSpotLight ? 1 : 0, L.color.r * k, L.color.g * k, L.color.b * k, L.distance, ...dir, co, ci, L.decay, vi, L.userData.soft ? 1 : 0]); names.push({ id: f.id, vol: vi, intensity: k, pos: w.toArray().map((v) => +v.toFixed(3)) }); }
   const pe = app.photoEnv, tex = avg(pe.pad.material.map);
   const head = new Int32Array([nt, mats.length, lamps.length, vols.length]);
-  const glob = new Float32Array([...pe.sunDir.toArray(), 3.0, 3.0 * 0.96, 3.0 * 0.9, tex[0], tex[1], tex[2], pe.rotY, 0.85, cutList.length]);
+  const glob = new Float32Array([...pe.sunDir.toArray(), 3.0, 3.0 * 0.96, 3.0 * 0.9, tex[0], tex[1], tex[2], pe.rotY, 0.85, cutList.length, portals.length]);
   const masks = vols.map((v) => { const u = new Uint8Array(v.dims[0] * v.dims[1] * v.dims[2]); let i = 0; for (let z = 0; z < v.dims[2]; z++) for (let y = 0; y < v.dims[1]; y++) for (let x = 0; x < v.dims[0]; x++) { a.set(v.min[0] + x * v.cell, v.min[1] + y * v.cell, v.min[2] + z * v.cell); u[i++] = giZone(app, a) === v.zone ? 1 : 0; } return u; });
-  const blob = new Blob([head, glob, new Float32Array(mats.flat()), new Float32Array(lamps.flat()), new Float32Array(vols.flatMap((v) => [...v.min, v.cell, ...v.dims, 0])), new Float32Array(cutList.flatMap((c) => [...c.center, c.r, ...c.half, c.axis])), ...masks, tm.subarray(0, nt), pos.subarray(0, nt * 9)]);
+  const blob = new Blob([head, glob, new Float32Array(mats.flat()), new Float32Array(lamps.flat()), new Float32Array(vols.flatMap((v) => [...v.min, v.cell, ...v.dims, v.zone === 1 ? 1 : 0])), new Float32Array(cutList.flatMap((c) => [...c.center, c.r, ...c.half, c.axis])), new Float32Array(cutList.map((c) => portals.indexOf(c.name))), ...masks, tm.subarray(0, nt), pos.subarray(0, nt * 9)]);
   const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'scene.bin'; link.click();
-  return { tris: nt, mats: mats.length, vols, names };
+  return { tris: nt, mats: mats.length, vols, names, portals };
 });
 lap('geometry exported'); const scene = path.join(tmp, 'scene.bin'); await (await dl).saveAs(scene);
 await browser.close(); await server.close();
@@ -85,6 +87,6 @@ execFileSync('gcc', ['-O3', '-march=native', '-ffast-math', '-w', '-o', bin, new
 fs.mkdirSync('public/gi', { recursive: true });
 execFileSync('nice', ['-n', '5', bin, scene, 'public/env/forest_slope_2k.hdr', 'public/gi/gi.bin.tmp', String(opt.rays || 384), String(opt.threads || Math.max(4, os.cpus().length - 4))], { stdio: ['ignore', 'inherit', 'inherit'] });
 fs.renameSync('public/gi/gi.bin.tmp', 'public/gi/gi.bin');
-fs.writeFileSync('public/gi/gi.json', JSON.stringify({ stamp: Date.now(), volumes: meta.vols.map((v, i) => ({ ...v, bases: ['day', 'sky', ...meta.names.filter((n) => n.vol === i).map((n) => n.id)], ref: [1, 1, ...meta.names.filter((n) => n.vol === i).map((n) => n.intensity)] })) }));
+fs.writeFileSync('public/gi/gi.json', JSON.stringify({ stamp: Date.now(), volumes: meta.vols.map((v, i) => ({ ...v, bases: ['day', 'sky', ...meta.names.filter((n) => n.vol === i).map((n) => n.id), ...(v.zone === 1 ? meta.portals.flatMap((q) => [`day@${q}`, `sky@${q}`]) : [])], ref: [1, 1, ...meta.names.filter((n) => n.vol === i).map((n) => n.intensity), ...(v.zone === 1 ? meta.portals.flatMap(() => [1, 1]) : [])] })) }));
 fs.rmSync(tmp, { recursive: true });
 lap(`baked public/gi/gi.bin (${(fs.statSync('public/gi/gi.bin').size / 1e6).toFixed(1)} MB)`);

@@ -131,7 +131,7 @@ export function buildBed(ctx) {
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
   // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
   // lean back on the window trim (~92°). Both open the same papered cavity, down to the platform.
-  const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.165]];
+  const nsTop = P + 0.225, nsX = [1.812, 3.245], lids = [[2.035, 2.555], [2.62, 3.118]];
   for (const side of [-1, 1]) {
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
     const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
@@ -154,7 +154,7 @@ export function buildBed(ctx) {
     lids.forEach(([x0, x1], i) => {
       const w = x1 - x0;
       const a = x0 + 0.002, b = x1 - 0.002;
-      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(i ? 50 : 92), pull: { len: 0.128, fromBottom: 0.045 } });
+      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(92), pull: { len: 0.128, fromBottom: 0.045 } });
       for (const hx of [0.16, w - 0.16]) lid.pivot.add(meshBox(0.034, 0.016, 0.006, mat('satinNickel'), [hx - w / 2, -0.012, -0.022], { cast: false }));   // hinge leaves under the lid (3083)
       const [sz0, sz1] = lo(zi, zwall);
       solid(app, [x0, P, sz0], [x1, nsTop, sz1], { enabled: () => lid.act.value < 0.05 });

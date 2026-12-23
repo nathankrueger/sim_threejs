@@ -163,7 +163,9 @@ export function buildHeki(app, group) {
   const flyAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { st.fly = t * 0.995; applyBlinds(); } });
   const setBlind = (t) => { blindAct.set(t); if (flyAct.target + t > 1) flyAct.set(1 - t); };
   const setFly = (t) => { flyAct.set(t); if (blindAct.target + t > 1) blindAct.set(1 - t); };
-  applyBlinds();
+  applyBlinds(); blackout.mesh.castShadow = true;
+  // closing the pleated blind darkens the bed, the insect screen takes little (user)
+  (app.daylight ||= {}).heki = () => (1 - 0.95 * st.blind) * (1 - 0.2 * st.fly);
   const lidAct = new Actuator({
     duration: 1.6, ease: ease.linear,
     apply: (t) => {

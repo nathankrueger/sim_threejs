@@ -7,6 +7,10 @@ import { registerInteractable, changed } from './interact.js';
 import { emissiveMat } from './materials.js';
 
 const fixtures = new Map();
+/** Lamps indoors, as the picture sees them: by day the eye is set for daylight, and the same lamp adds far less to the room (user). 1 at night. */
+let lampDay = 1;
+const INDOORS = /^(int\.|truck\.(dome|map))/;
+export function setLampDaylight(k) { if (Math.abs(k - lampDay) < 0.004) return; lampDay = k; for (const f of fixtures.values()) if (INDOORS.test(f.id)) f.set(f.on); }
 let realLightCount = 0;
 const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
 
@@ -62,8 +66,8 @@ export function createLight(o) {
       const was = this.on;
       this.on = !!v;
       const k = this.on ? this.dim : 0;
-      if (this.light) this.light.intensity = this.intensity * k;
-      this.lensMat.emissiveIntensity = this.lensGlow * k;
+      if (this.light) this.light.intensity = this.intensity * k * (INDOORS.test(this.id) ? lampDay : 1);
+      this.lensMat.emissiveIntensity = this.lensGlow * k * (INDOORS.test(this.id) ? Math.sqrt(lampDay) : 1);
       if (was !== this.on) changed(); // only notify the UI on real state changes
       return this;
     },

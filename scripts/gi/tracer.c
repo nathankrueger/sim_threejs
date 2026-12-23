@@ -6,6 +6,8 @@
 //   1 sky  : a uniform white sky (scaled at runtime for dusk/night)
 //   2…     : one per lamp in that volume, INDIRECT light only (the app draws the direct part)
 // so lamps still switch and dim individually at runtime: the app just sums the bases.
+//   last 2·P (volumes marked with pad = 1): day and sky again, but only what came in through opening p (skylight, windows, door), so that
+//   the app can take away what a closed shade holds back.
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -31,7 +33,7 @@ typedef struct { v3 min; float cell; float nx, ny, nz, pad; } Vol;
 typedef struct { v3 a, e1, e2, n; int mat; } Tri;
 typedef struct { v3 lo; int left; v3 hi; int count; } Node;   // count>0: leaf, left = first tri
 
-static int nTri, nMat, nLamp, nVol, nCut; static Cut *cuts;
+static int nTri, nMat, nLamp, nVol, nCut, nPort; static Cut *cuts; static float *cutPort;   // cutPort: opening number of a cut, −1 = none
 static Mat *mats; static Lamp *lamps; static Vol *vols; static Tri *tris; static Node *nodes; static int nNodes;
 static uint8_t **masks;                      // per volume: 1 = probe belongs to the volume's zone
 static v3 sunDir, sunCol, groundAlb; static float rotY, envI, envClamp = 12.f;
@@ -91,6 +93,13 @@ static int inCut(v3 p) {
     int a = (int)(k->axis + 0.5f); float u = a == 0 ? q.y : q.x, v = a == 2 ? q.y : q.z, hu = a == 0 ? k->h.y : k->h.x, hv = a == 2 ? k->h.y : k->h.z;
     float du = fabsf(u) - (hu - k->r), dv = fabsf(v) - (hv - k->r), mu = fmaxf(du, 0), mv = fmaxf(dv, 0); if (sqrtf(mu * mu + mv * mv) + fminf(fmaxf(du, dv), 0) - k->r < 0) return 1; }
   return 0;
+}
+/** the opening the segment o → o + d·t goes through, or −1 */
+static int opening(v3 o, v3 d, float t) {
+  for (int i = 0; i < nCut; i++) { if (cutPort[i] < 0) continue; const Cut *k = &cuts[i]; int a = (int)(k->axis + 0.5f); float da = ax(d, a); if (fabsf(da) < 1e-6f) continue;
+    float q = (ax(k->c, a) - ax(o, a)) / da; if (q <= 0 || q >= t) continue; v3 h = sub(add(o, mul(d, q)), k->c); int u = a == 0 ? 1 : 0, v = a == 2 ? 1 : 2;
+    if (fabsf(ax(h, u)) < ax(k->h, u) && fabsf(ax(h, v)) < ax(k->h, v)) return (int)cutPort[i]; }
+  return -1;
 }
 static inline v3 invd(v3 d) { return V(1 / (fabsf(d.x) > 1e-9f ? d.x : 1e-9f), 1 / (fabsf(d.y) > 1e-9f ? d.y : 1e-9f), 1 / (fabsf(d.z) > 1e-9f ? d.z : 1e-9f)); }
 /** nearest opaque hit; tint = product of the glass in front of it */
@@ -164,22 +173,25 @@ static void probe(int vi, int pi, Rng *rng) {
   Vol *v = &vols[vi]; int nx = v->nx, ny = v->ny; int ix = pi % nx, iy = (pi / nx) % ny, iz = pi / (nx * ny), nb = nBasis[vi];
   v3 o = V(v->min.x + ix * v->cell, v->min.y + iy * v->cell, v->min.z + iz * v->cell);
   if (!masks[vi][pi]) return;
-  float *dst = out[vi] + (size_t)pi * nb * 12; int back = 0; v3 L[64]; const int RAYS = vi == 0 ? RAYS0 : RAYS0 * 4;   // rooms: the light comes through a few small windows
+  float *dst = out[vi] + (size_t)pi * nb * 12; int back = 0; v3 L[96]; const int pb = v->pad > 0.5f ? nb - 2 * nPort : -1; const int RAYS = vi == 0 ? RAYS0 : RAYS0 * 4;   // rooms: the light comes through a few small windows
   for (int s = 0; s < RAYS; s++) {
     Rng own = { 0x9E3779B97F4A7C15ULL * (uint64_t)(s + 1) }; rng = &own; rnd(rng);   // same ray set for every probe: what noise is left varies smoothly instead of staining flat ceilings
     float y = 1 - 2 * (s + rnd(rng)) / RAYS, r = sqrtf(fmaxf(0, 1 - y * y)), a = 2.39996323f * s; v3 d0 = V(r * cosf(a), y, r * sinf(a)), d = d0, p = o, thr = V(1, 1, 1);
     for (int b = 0; b < nb; b++) L[b] = V(0, 0, 0);
+    int via = -1;
     for (int bounce = 0; bounce < 6; bounce++) {
       float t = 200; v3 tint; int h = trace(p, d, &t, &tint); float tg = d.y < -1e-5f ? -p.y / d.y : 1e30f; int ground = 0;
       if (tg > 1e-4f && tg < t && tg < 30) { t = tg; ground = 1; h = -1; }
-      else if (h < 0) { v3 w = had(thr, tint); L[0] = add(L[0], had(w, mul(envAt(d), envI))); if (d.y > 0) L[1] = add(L[1], w); else L[1] = add(L[1], had(w, groundAlb)); break; }
+      if (pb >= 0 && via < 0) via = opening(p, d, t);
+      if (h < 0 && !ground) { v3 w = had(thr, tint), e = had(w, mul(envAt(d), envI)), k = d.y > 0 ? w : had(w, groundAlb); L[0] = add(L[0], e); L[1] = add(L[1], k);
+        if (via >= 0) { L[pb + 2 * via] = add(L[pb + 2 * via], e); L[pb + 2 * via + 1] = add(L[pb + 2 * via + 1], k); } break; }
       thr = had(thr, tint); v3 n, alb;
       if (ground) { n = V(0, 1, 0); alb = groundAlb; }
       else { const Tri *tr = &tris[h]; n = tr->n; alb = mats[tr->mat].albedo; if (dot(n, d) > 0) { n = mul(n, -1); if (!bounce && t < 0.35f) back++; } }
       p = add(add(p, mul(d, t)), mul(n, 1e-3f)); thr = had(thr, alb);
       float cs = dot(n, sunDir);
-      if (cs > 0) L[0] = add(L[0], mul(had(had(thr, sunCol), shadow(p, sunDir, 200)), cs / (float)M_PI));
-      for (int b = 2; b < nb; b++) L[b] = add(L[b], mul(had(thr, lampE(&lamps[basisLamp[vi][b - 2]], p, n)), 1 / (float)M_PI));
+      if (cs > 0) { v3 e = mul(had(had(thr, sunCol), shadow(p, sunDir, 200)), cs / (float)M_PI); L[0] = add(L[0], e); if (pb >= 0) { int q = via >= 0 ? via : opening(p, sunDir, 200); if (q >= 0) L[pb + 2 * q] = add(L[pb + 2 * q], e); } }
+      for (int b = 2; b < (pb >= 0 ? pb : nb); b++) L[b] = add(L[b], mul(had(thr, lampE(&lamps[basisLamp[vi][b - 2]], p, n)), 1 / (float)M_PI));
       if (bounce >= 2) { float q = fminf(0.95f, fmaxf(thr.x, fmaxf(thr.y, thr.z)) * 1.5f); if (rnd(rng) >= q) break; thr = mul(thr, 1 / q); }
       d = cosDir(n, rng);
     }
@@ -201,10 +213,10 @@ static uint16_t half(float f) {
 static void rd(void *p, size_t n, FILE *f) { if (fread(p, 1, n, f) != n) { fprintf(stderr, "short read\n"); exit(1); } }
 int main(int argc, char **argv) {
   if (argc < 4) return 1; if (argc > 4) RAYS0 = atoi(argv[4]); if (argc > 5) THREADS = atoi(argv[5]);
-  FILE *f = fopen(argv[1], "rb"); int hd[4]; float g[12]; rd(hd, 16, f); nTri = hd[0]; nMat = hd[1]; nLamp = hd[2]; nVol = hd[3]; rd(g, 48, f);
-  sunDir = V(g[0], g[1], g[2]); sunCol = V(g[3], g[4], g[5]); groundAlb = V(g[6], g[7], g[8]); rotY = g[9]; envI = g[10]; nCut = (int)g[11];
+  FILE *f = fopen(argv[1], "rb"); int hd[4]; float g[13]; rd(hd, 16, f); nTri = hd[0]; nMat = hd[1]; nLamp = hd[2]; nVol = hd[3]; rd(g, 52, f);
+  sunDir = V(g[0], g[1], g[2]); sunCol = V(g[3], g[4], g[5]); groundAlb = V(g[6], g[7], g[8]); rotY = g[9]; envI = g[10]; nCut = (int)g[11]; nPort = (int)g[12];
   mats = malloc(nMat * sizeof(Mat)); rd(mats, nMat * sizeof(Mat), f); lamps = malloc((nLamp + 1) * sizeof(Lamp)); rd(lamps, nLamp * sizeof(Lamp), f); vols = malloc(nVol * sizeof(Vol)); rd(vols, nVol * sizeof(Vol), f);
-  cuts = malloc((nCut + 1) * sizeof(Cut)); rd(cuts, nCut * sizeof(Cut), f);
+  cuts = malloc((nCut + 1) * sizeof(Cut)); rd(cuts, nCut * sizeof(Cut), f); cutPort = malloc((nCut + 1) * sizeof(float)); rd(cutPort, nCut * sizeof(float), f);
   masks = malloc(nVol * sizeof(void *)); for (int i = 0; i < nVol; i++) { size_t n = (size_t)vols[i].nx * vols[i].ny * vols[i].nz; masks[i] = malloc(n); rd(masks[i], n, f); }
   float *pos = malloc(sizeof(float) * 9 * nTri); int *tm = malloc(sizeof(int) * nTri); rd(tm, 4L * nTri, f); rd(pos, 36L * nTri, f); fclose(f);
   prim = malloc(sizeof(Prim) * nTri); order = malloc(sizeof(int) * nTri); int n = 0;
@@ -213,7 +225,7 @@ int main(int argc, char **argv) {
   tris = malloc(sizeof(Tri) * n); for (int i = 0; i < n; i++) { float *q = pos + 9 * order[i]; Tri *t = &tris[i]; t->a = V(q[0], q[1], q[2]); t->e1 = sub(V(q[3], q[4], q[5]), t->a); t->e2 = sub(V(q[6], q[7], q[8]), t->a); t->n = norm(cross(t->e1, t->e2)); t->mat = tm[order[i]]; }
   free(pos); free(prim); loadHDR(argv[2]);
   out = malloc(nVol * sizeof(void *)); nBasis = malloc(nVol * 4); basisLamp = malloc(nVol * sizeof(void *)); valid = malloc(nVol * sizeof(void *)); volStart = malloc((nVol + 1) * sizeof(long)); total = 0;
-  for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; basisLamp[v] = malloc(4 * (nLamp + 1)); int k = 0; for (int l = 0; l < nLamp; l++) if ((int)lamps[l].vol == v && k < 60) basisLamp[v][k++] = l; nBasis[v] = k + 2; out[v] = calloc(np * nBasis[v] * 12, 4); valid[v] = calloc(np, 1); volStart[v] = total; total += np; } volStart[nVol] = total;
+  for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; basisLamp[v] = malloc(4 * (nLamp + 1)); int k = 0; for (int l = 0; l < nLamp; l++) if ((int)lamps[l].vol == v && k < 60) basisLamp[v][k++] = l; nBasis[v] = k + 2 + (vols[v].pad > 0.5f ? 2 * nPort : 0); out[v] = calloc(np * nBasis[v] * 12, 4); valid[v] = calloc(np, 1); volStart[v] = total; total += np; } volStart[nVol] = total;
   fprintf(stderr, "bvh: %d tris, %d nodes; %ld probes x %d rays, %d threads\n", n, nNodes, total, RAYS0, THREADS);
   pthread_t th[64]; for (long i = 0; i < THREADS; i++) pthread_create(&th[i], 0, worker, (void *)i); for (int i = 0; i < THREADS; i++) pthread_join(th[i], 0);
   uint8_t **open0 = malloc(nVol * sizeof(void *)); for (int v = 0; v < nVol; v++) { size_t np = (size_t)vols[v].nx * vols[v].ny * vols[v].nz; open0[v] = malloc(np); memcpy(open0[v], valid[v], np); }
@@ -222,7 +234,7 @@ int main(int argc, char **argv) {
     int nx = vols[v].nx, ny = vols[v].ny, nz = vols[v].nz, nb = nBasis[v], F = nb * 12; size_t np = (size_t)nx * ny * nz; long bad = 0; for (size_t i = 0; i < np; i++) bad += !valid[v][i];
     for (int pass = 0; pass < 12; pass++) { // dilate valid probes into walls
       uint8_t *nv = malloc(np); memcpy(nv, valid[v], np); long filled = 0;
-      for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { size_t i = x + (size_t)nx * (y + (size_t)ny * z); if (valid[v][i]) continue; float w = 0; float acc[62 * 12] = {0};
+      for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { size_t i = x + (size_t)nx * (y + (size_t)ny * z); if (valid[v][i]) continue; float w = 0; float acc[96 * 12] = {0};
         for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; size_t j = X + (size_t)nx * (Y + (size_t)ny * Z); if (!valid[v][j]) continue; float q = 1.f / (dx * dx + dy * dy + dz * dz); w += q; for (int k = 0; k < F; k++) acc[k] += q * out[v][j * F + k]; }
         if (w > 0) { for (int k = 0; k < F; k++) out[v][i * F + k] = acc[k] / w; nv[i] = 1; filled++; } }
       memcpy(valid[v], nv, np); free(nv); if (!filled) break; }

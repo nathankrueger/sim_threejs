@@ -101,8 +101,13 @@ export async function installGI(app) {
 
   let lift = null;
   const combine = (v, wt) => { // wt: per basis [r,g,b]
-    const acc = new Float32Array(v.np * 12);
-    v.basesF.forEach((f, b) => { const [r, g, bl] = wt[b]; if (r + g + bl < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } });
+    const acc = new Float32Array(v.np * 12), logMean = () => { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); return Math.exp(m / v.np); };
+    const put = (f, [r, g, bl]) => { if (Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } };
+    put(v.basesF[0], wt[0]); put(v.basesF[1], wt[1]); const open = logMean();
+    v.bases.forEach((id, b) => { if (id.includes('@')) put(v.basesF[b], wt[b]); });                    // daylight held back by closed shades (weights below zero)
+    for (let i = 0; i < acc.length; i += 4) if (acc[i] < 0) acc[i] = acc[i + 1] = acc[i + 2] = acc[i + 3] = 0;
+    const shaded = logMean(); v.shade = Math.min(1, shaded / open); v.day = open * v.shade ** 0.45;        // the eye makes up for part of what a closed shade takes, not for all of it
+    v.bases.forEach((id, b) => { if (b > 1 && !id.includes('@')) put(v.basesF[b], wt[b]); });
     // room brightness as a photographer meters it: the typical spot (geometric mean), not the few by the windows
     v.acc = acc; { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(0.002 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); v.mean = Math.exp(m / v.np); }
     { // phone-camera look: pull the range in toward the room's typical level (lift dark corners, calm the window side)
@@ -133,13 +138,13 @@ export async function installGI(app) {
     if (!day) readSky(); else skyEnv = null;
     lift = app.giLift?.() ?? null;
     let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}`;
-    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
+    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {
       const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
       { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
-      v.meter = v.typ.reduce((m, t2, b) => m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * (b < 2 ? 1 : 45), 0);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
+      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });
   };
   update(); giUniforms.giOn.value = 1;
@@ -153,7 +158,8 @@ export async function installGI(app) {
   };
   const level = (zone) => vols.find((q) => q.zone === zone)?.meter ?? 0;   // what a camera would meter in that room
   const tint = (zone) => vols.find((q) => q.zone === zone)?.tint ?? [1, 1, 1];
-  app.gi = { vols, tex, update, irradianceAt, level, tint };
+  const shade = (zone) => vols.find((q) => q.zone === zone)?.shade ?? 1;          // daylight left by the shades, 1 = all open
+  app.gi = { vols, tex, update, irradianceAt, level, tint, shade };
   console.info(`[gi] ${vols.map((v) => `${v.name} ${v.dims.join('x')} (${v.bases.length} bases)`).join(', ')}`);
   return app.gi;
 }

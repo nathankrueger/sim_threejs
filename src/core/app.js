@@ -2,6 +2,7 @@
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
 import { lzOutGain } from './outgain.js';
+import { setLampDaylight } from './lights.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -163,6 +164,7 @@ export class App {
     this.scene.environmentIntensity = 0.05 + day * 0.32;
     this._envDirty = true;
     this.isNight = day < 0.35;
+    setLampDaylight(1 - 0.68 * THREE.MathUtils.smoothstep(elev, 0, 20));
     for (const f of this._todListeners || []) f(this);
   }
   onTimeOfDay(fn) { (this._todListeners ||= []).push(fn); }
