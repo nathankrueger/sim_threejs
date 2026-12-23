@@ -64,6 +64,7 @@ uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
 uniform vec3 lzNicheMax;
+centroid varying vec3 vLzView;
 uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
@@ -136,8 +137,9 @@ vec3 lzProbe( vec3 d, float lod, bool parallax ) {
 
 // Edge smoothing (MSAA) runs the shader for pixels a triangle only partly covers, and by default hands it values taken at the pixel's middle,
 // which can lie past the triangle's edge: past a wall's edge the sun shines, so edges everywhere were strewn with bright dots. `centroid`
-// takes the values inside the covered part instead.
-const CENTROID = [[/(^|[^\w])varying (vec4 vDirectionalShadowCoord|vec4 vSpotLightCoord|vec3 vViewPosition|vec3 vWorldPosition)/g, '$1centroid varying $2']];
+// takes the values inside the covered part instead. Only for places that are looked up (shadow map, light zone): the shaders take slopes of
+// vViewPosition for bump maps, and slopes of centroid values are wrong along every triangle edge.
+const CENTROID = [[/(^|[^\w])varying (vec4 vDirectionalShadowCoord|vec4 vSpotLightCoord)/g, '$1centroid varying $2']];
 const PLAIN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocentroid');      // the old way, for scripts/sundots.mjs to compare with
 export const centroid = (src) => PLAIN ? src : CENTROID.reduce((q, [a, b]) => q.replace(a, b), src);
 for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.ShaderChunk[k] = centroid(THREE.ShaderChunk[k]);
@@ -147,7 +149,7 @@ function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.055 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.055 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -215,15 +217,16 @@ function patchMaterial(m) {
   m.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(m, shader, renderer);
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
-    shader.vertexShader = centroid(shader.vertexShader);
+    shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\ncentroid varying vec3 vLzView;').replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
+    if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\n' + chunks.glsl)
+      .replace('#include <common>', '#include <common>\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz19|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz20|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -420,7 +423,7 @@ function installProbes(app) {
       const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
-        const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
+        const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(5));
         // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
         const door = 1 - THREE.MathUtils.smoothstep(app.root.worldToLocal(bathP.copy(app.camera.position)).distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
         const shade = THREE.MathUtils.clamp(Math.sqrt(0.10 / Math.max(1e-4, seen * b0)), 1, 1.45);          // close to the camper's shady side the picture is lifted; ordinary outdoor views stay as they are (exposure test)

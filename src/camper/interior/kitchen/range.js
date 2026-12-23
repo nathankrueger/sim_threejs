@@ -16,7 +16,9 @@ import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
 import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
-import { grateGeometry, burnerMeshes, GRATE } from './grate.js';
+import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
+import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
+import { buildPan, buildFrame } from './cooktop-pan.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
 const DEPTH = 0.50;
@@ -24,16 +26,18 @@ const DEPTH = 0.50;
 // basically flush when closed"), burners + grate sit recessed in a tub below it and
 // the closed 2-pane glass cover lies inside the frame, level with its top.
 const TOP = 0.006;                  // frame / closed-glass top above the counter surface
-const PAN = -0.048;                 // burner pan surface (recessed)
-const GRATE_Y = -0.006;             // grate top, just under the glass
+const PAN = -0.052;                 // floor of the burner pan, 50 mm under the grate top (3100)
+const GRATE_Y = -0.002;             // grate top, just under the glass
 const COVER_Y = TOP;
 const PANE_D = 0.2;
-const HOLE = { x: 0.2525, z0: -0.454, z1: -0.05 };   // frame opening (local)
+const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
+const BACK = -0.4135;               // back edge of the grate
 
+const at = ({ x, d }, s) => ({ x: s * x / 1000, z: BACK + d / 1000, r: HEAD_R });   // burners sit where the grate's fingers point
 const BURNERS = [
-  { key: 'rearLeft', label: 'Rear-left burner', x: -0.137, z: -0.381, r: 0.036, btu: 6500 },
-  { key: 'front', label: 'Front burner', x: 0.0, z: -0.2015, r: 0.041, btu: 8000 },
-  { key: 'rearRight', label: 'Rear-right burner', x: 0.137, z: -0.381, r: 0.036, btu: 6500 },
+  { key: 'rearLeft', label: 'Rear-left burner', ...at(WELLS.rear, -1), btu: 6500 },
+  { key: 'front', label: 'Front burner', ...at(WELLS.front, 1), btu: 8000 },
+  { key: 'rearRight', label: 'Rear-right burner', ...at(WELLS.rear, 1), btu: 6500 },
 ];
 const LEVELS = { off: 0, low: 0.35, med: 0.65, high: 1 };
 
@@ -47,35 +51,14 @@ export function buildRange(ctx) {
   g.position.set(xc, K.CT, K.KF - 0.005);
   root.add(g);
 
-  // black enamel down in the well: a soft sheen, never a mirror of the room (3098–3101)
-  const blackEnamel = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.42, specularIntensity: 0.35, clearcoat: 0.12, clearcoatRoughness: 0.3 });
-  const grateMat = new THREE.MeshPhysicalMaterial({ color: 0x131314, roughness: 0.58, specularIntensity: 0.55 });
   const steel = mat('stainless');
   const knobMetal = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.32 });
 
   // ---------------------------------------------------------------- body
-  slab(g, [-HW, RANGE_BOTTOM + 0.0015, -DEPTH], [HW, PAN - 0.012, -0.02], lmat('black'), { cast: false }).name = 'rangeBody';
-  // black top frame (one piece): front band over the knob panel, side rails, rear vent band (6178, 3098)
-  const frameRingGeo = (outer, hole, y0, y1) => {
-    const sh = new THREE.Shape();
-    sh.moveTo(outer.x0, -outer.z1); sh.lineTo(outer.x1, -outer.z1); sh.lineTo(outer.x1, -outer.z0); sh.lineTo(outer.x0, -outer.z0); sh.closePath();
-    const hp = new THREE.Path();
-    hp.moveTo(-hole.x, -hole.z1); hp.lineTo(-hole.x, -hole.z0); hp.lineTo(hole.x, -hole.z0); hp.lineTo(hole.x, -hole.z1); hp.closePath();
-    sh.holes.push(hp);
-    const eg = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false });
-    eg.rotateX(-Math.PI / 2); eg.translate(0, y0, 0); eg.computeVertexNormals();
-    return eg;
-  };
-  const frame = new THREE.Mesh(frameRingGeo({ x0: -HW, x1: HW, z0: -DEPTH, z1: 0.008 }, HOLE, -0.02, TOP), lmat('black'));
-  frame.name = 'cooktopFrame'; frame.castShadow = frame.receiveShadow = true; g.add(frame);
-  // recessed tub walls + burner pan (1 mm inside the frame opening so no faces coincide)
-  const tub = new THREE.Mesh(frameRingGeo({ x0: -HOLE.x - 0.004, x1: HOLE.x + 0.004, z0: HOLE.z0 - 0.004, z1: HOLE.z1 + 0.004 }, { x: HOLE.x - 0.001, z0: HOLE.z0 + 0.001, z1: HOLE.z1 - 0.001 }, PAN - 0.01, -0.017), blackEnamel);
-  tub.name = 'cooktopTub'; g.add(tub);
-  slab(g, [-HOLE.x, PAN - 0.008, HOLE.z0], [HOLE.x, PAN, HOLE.z1], blackEnamel, { cast: false }).name = 'cooktopPan';
-  // rear vent slots on the frame's back band (decals)
-  const slotM = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const slotG = new THREE.PlaneGeometry(0.009, 0.028).rotateX(-Math.PI / 2);
-  for (let i = 0; i < 24; i++) { const sl = new THREE.Mesh(slotG, slotM); sl.position.set(-0.22 + i * 0.0191, TOP + 0.0002, -0.477); sl.userData.noPick = true; g.add(sl); }
+  slab(g, [-HW, RANGE_BOTTOM + 0.0015, -DEPTH], [HW, PAN - 0.026, -0.02], lmat('black'), { cast: false }).name = 'rangeBody';
+  // black top frame (one piece): front band over the knob panel, side rails, slotted vent rail at the back; the burner pan inside it
+  buildFrame(g, { hole: HOLE, half: HW, back: BACK, z0: -DEPTH, z1: 0.008, top: TOP });
+  buildPan(g, { hole: HOLE, pan: PAN, burners: BURNERS, back: BACK });
 
   // sloped knob panel (brushed stainless)
   const panel = new THREE.Group();
@@ -85,16 +68,12 @@ export function buildRange(ctx) {
   slab(panel, [-HW, -0.035, -0.006], [HW, 0.035, 0.0], steel, { tile: 0.4 });
 
   // ---------------------------------------------------------------- grate (one piece cast iron)
-  const gz = -0.255, gg = grateGeometry(BURNERS.map((b) => ({ x: b.x, d: b.z - gz + GRATE.D / 2, r: b.r })));
-  gg.translate(0, GRATE_Y, gz);
-  const grate = new THREE.Mesh(gg, grateMat);
+  const gg = grateGeometry(); gg.translate(0, GRATE_Y, BACK + GRATE.D / 2);
+  const grate = new THREE.Mesh(gg, castIron()); grate.name = 'cooktopGrate';
   grate.castShadow = true; grate.receiveShadow = true;
   g.add(grate);
-  { const fy0 = PAN - 0.002, fy1 = GRATE_Y - 0.012; for (const [fx, fz] of [[-0.23, -0.08], [0.23, -0.08], [-0.23, -0.43], [0.23, -0.43]]) g.add(meshBox(0.016, fy1 - fy0, 0.016, mat('castIron'), [fx, (fy0 + fy1) / 2, fz])); }
 
   // ---------------------------------------------------------------- burners, flames, electrodes
-  const capMat = new THREE.MeshPhysicalMaterial({ color: 0x161617, roughness: 0.55, specularIntensity: 0.6 });
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 1, roughness: 0.16 });      // polished ring under each cap (3099)
   const flameGeo = new THREE.ConeGeometry(0.0042, 0.022, 6, 1, true); flameGeo.translate(0, 0.011, 0);
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xa8c8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -110,12 +89,9 @@ export function buildRange(ctx) {
   ctx.range = state;
 
   BURNERS.forEach((b, i) => {
-    for (const m of burnerMeshes(b.r, { polished: baseMat, cast: capMat })) { m.position.set(b.x, PAN + m.position.y, b.z); g.add(m); }
-    // electrode (ceramic + tip)
-    const el = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.02, 8), new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.4 }));
-    el.position.set(b.x + b.r + 0.012, PAN + 0.014, b.z); g.add(el);
+    for (const m of burnerMeshes()) { m.position.set(b.x, PAN + m.position.y, b.z); g.add(m); }
     const sp = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), sparkMat.clone());
-    sp.position.set(b.x + b.r + 0.006, PAN + 0.026, b.z); sp.userData.noPick = true; g.add(sp);
+    sp.position.set(b.x + IGNITER.x - 0.006, PAN + IGNITER.y - 0.001, b.z); sp.userData.noPick = true; g.add(sp);
     sparks.push(sp);
     state.burners.push({ ...b, level: 0, gas: false, lit: false, flame: new Smoother(0, 7), knob: null, ring: null });
   });
@@ -151,7 +127,7 @@ export function buildRange(ctx) {
     else if (kind === 'oven') { x2.fillText('OVEN', 64, 54); x2.fillText('OFF', 64, 20); }
     else { x2.fillText('OFF', 64, 20); const dots = { rearLeft: [[40, 40], [56, 40], [48, 52]], front: [[48, 40], [64, 40], [56, 52]], rearRight: [[56, 40], [72, 40], [64, 52]] }[kind]; dots.forEach(([dx, dy], k) => { x2.beginPath(); x2.arc(dx + 8, dy, 4, 0, 7); if (k === (kind === 'front' ? 2 : kind === 'rearLeft' ? 0 : 1)) x2.fill(); else x2.stroke(); }); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.025), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.025), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.set(x + 0.034, 0.016, 0.0005); m.userData.noPick = true;
     panel.add(m);
   };
@@ -174,7 +150,7 @@ export function buildRange(ctx) {
   };
   const rear = mkPane(); rearHinge.add(rear.pg);
   // back hinge knuckles
-  for (const s of [-1, 1]) rearHinge.add(meshBox(0.04, 0.012, 0.016, lmat('black'), [s * 0.17, -0.0025, -0.0055]));
+  for (const s of [-1, 1]) rearHinge.add(meshBox(0.024, 0.012, 0.016, lmat('black'), [s * 0.2303, -0.0025, -0.0055]));   // in the corner notches of the vent rail (3098)
   const midHinge = new THREE.Group(); midHinge.position.set(0, 0, PANE_D); rearHinge.add(midHinge);
   const front = mkPane(); midHinge.add(front.pg);
   for (const s of [-1, 1]) midHinge.add(meshBox(0.03, 0.012, 0.014, lmat('black'), [s * 0.17, 0.003, 0]));
@@ -186,7 +162,7 @@ export function buildRange(ctx) {
     x2.font = 'bold 18px sans-serif'; x2.fillText('WARNING', 256, 20);
     x2.font = '14px sans-serif'; x2.fillText('DO NOT PLACE PANS ONTO GLASS SURFACE.', 256, 38); x2.fillText('RAISE COVER INTO FULL OPEN POSITION BEFORE USING BURNERS', 256, 56);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.033), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.033), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     lbl.rotation.x = -Math.PI / 2; lbl.position.set(0, 0.0006, 0.04); lbl.userData.noPick = true;
     rear.pg.add(lbl);
   }
@@ -367,10 +343,10 @@ export function buildRange(ctx) {
       // flames
       for (let k = 0; k < N; k++) {
         const a = (k / N) * Math.PI * 2;
-        const rr = b.r + 0.0015;
+        const rr = b.r + 0.0005;
         const flick = 0.85 + 0.25 * Math.sin(t * 31 + k * 2.3 + i * 5) * Math.sin(t * 17 + k);
         const h = f * flick;
-        pos.set(b.x + Math.cos(a) * rr, PAN + 0.014, b.z + Math.sin(a) * rr);
+        pos.set(b.x + Math.cos(a) * rr, PAN + PORT_Y, b.z + Math.sin(a) * rr);
         tilt.setFromAxisAngle(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), -0.9 + 0.3 * (1 - f));
         if (h > 0.01) scl.set(1, 0.5 + h * 0.9, 1); else scl.setScalar(0);          // off = gone (a flattened flame still glowed as a dot)
         m4.compose(pos, tilt, scl); flames.setMatrixAt(i * N + k, m4);

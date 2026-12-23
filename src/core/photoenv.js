@@ -116,7 +116,7 @@ export async function installPhotoEnvironment(app) {
   // only sharp near where it was taken). At night there is no photo to fade into.
   app.onUpdate(() => {
     const c = app.camera.position, far = Math.max(0, Math.hypot(c.x - 1.3, c.z) - 9), r = state.active ? Math.min(80, 8.5 + far * 1.1) : 20;
-    ground.material.userData.edge.set(r, state.active ? r * 1.25 + 3.4 : 40);
+    ground.material.userData.edge.set(r, state.active ? r * 1.25 + 3.4 : 40); ground.material.userData.mid.copy(sky.userData.centre);
   });
   app.onTimeOfDay(() => apply());
   apply();

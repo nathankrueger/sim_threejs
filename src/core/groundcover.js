@@ -52,8 +52,12 @@ vDome = transformed;`);
   };
   mat.customProgramCacheKey = () => 'photoDome3';
   const m = new THREE.Mesh(geo, mat); m.position.y = h - 0.02; m.frustumCulled = false; m.renderOrder = -2; m.name = 'photoSky'; hide(m);
+  // The photo is only right seen from where it was taken: from anywhere else the trunks bend where its floor turns up into its walls. So the
+  // forest comes along: within FREE metres of its middle you see it shift a little, beyond that its middle follows the camera.
+  const FREE = 2.2; m.userData.centre = new THREE.Vector2();
   app.onUpdate((dt) => {   // the wall stays well outside the camera, wherever it goes
-    const c = app.camera.position, want = THREE.MathUtils.clamp(Math.hypot(c.x, c.y - h, c.z) * 1.55 + 4, 22, 200);
+    { const q = app.camera.position, ce = m.userData.centre, dx = q.x - ce.x, dz = q.z - ce.y, d = Math.hypot(dx, dz); if (d > FREE) { const k = 1 - FREE / d; ce.set(ce.x + dx * k, ce.y + dz * k); m.position.x = ce.x; m.position.z = ce.y; } }
+    const c = app.camera.position, want = THREE.MathUtils.clamp(Math.abs(c.y - h) * 1.55 + 4, 22, 200);
     uni.domeR.value += (want - uni.domeR.value) * Math.min(1, dt * 6);
   });
   m.userData.evening = uni;
@@ -65,17 +69,17 @@ vDome = transformed;`);
 export function groundMaterial({ duff, stony, lite = false }) {
   const uni = {
     duffMap: { value: duff.map }, duffNor: { value: duff.normalMap }, stoneNor: { value: stony.normalMap }, gNoise: { value: noiseTexture() },
-    gEdge: { value: new THREE.Vector2(8.5, 14) },
+    gEdge: { value: new THREE.Vector2(8.5, 14) }, gMid: { value: new THREE.Vector2() },
   };
   const m = new THREE.MeshPhysicalMaterial({ map: stony.map, roughness: 0.96, specularIntensity: 0.22, transparent: true, depthWrite: false });   // dry litter: hardly any sheen, even seen low
-  m.userData.edge = uni.gEdge.value;
+  m.userData.edge = uni.gEdge.value; m.userData.mid = uni.gMid.value;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGr = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vGr;
 uniform sampler2D duffMap, duffNor, stoneNor, gNoise;
-uniform vec2 gEdge;
+uniform vec2 gEdge, gMid;
 vec3 gNrm = vec3( 0.0, 1.0, 0.0 );
 // two lookups at offsets that change from place to place, cross-faded where they change: no visible repeat
 void gPick( sampler2D col, sampler2D nor, vec2 uv, vec2 dx, vec2 dy, float sel, out vec3 c, out vec3 n ) {
@@ -119,13 +123,14 @@ float gTyre( vec2 p, vec2 c ) { vec2 d = ( p - c ) / vec2( 0.23, 0.15 ); return 
   vec3 nt = mix( nd, ns, w ); nt.xy *= mix( 1.0, 1.15, w ) * ( 1.0 - 0.45 * track );
   gNrm = normalize( vec3( nt.x, nt.z, - nt.y ) );
   diffuseColor.rgb = g;
-  float fray = rr + ( n1.b - 0.5 ) * 5.0 + ( n2.r - 0.5 ) * 6.0 + ( n2.b - 0.5 ) * 2.0;
-  diffuseColor.a = 1.0 - smoothstep( gEdge.x, gEdge.y, fray );
+  // real ground around the rig, and around the middle of the forest photo out to where its nearest trees stand
+  float ragged = ( n1.b - 0.5 ) * 5.0 + ( n2.r - 0.5 ) * 6.0 + ( n2.b - 0.5 ) * 2.0;
+  diffuseColor.a = max( 1.0 - smoothstep( gEdge.x, gEdge.y, rr + ragged ), 1.0 - smoothstep( 8.0, 13.5, length( p - gMid ) + ragged * 0.55 ) );
   if ( diffuseColor.a < 0.004 ) discard;
 }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( gNrm, 0.0 ) ).xyz );');
   };
-  m.customProgramCacheKey = () => 'groundcover1' + (lite ? 'l' : '');
+  m.customProgramCacheKey = () => 'groundcover2' + (lite ? 'l' : '');
   return m;
 }
 
@@ -138,7 +143,7 @@ export function buildDebris(app) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   const lump = (seed, detail) => { const G = new THREE.IcosahedronGeometry(1, detail), nn = makeNoise(seed), p = G.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.82 + 0.42 * nn(v.x * 1.3 + 9, v.y * 1.3 + v.z * 2.1 + 9); p.setXYZ(i, v.x * k, v.y * k, v.z * k); } G.computeVertexNormals(); return G; };
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, flatShading: true });
-  const greys = [0x8d8579, 0x7a736a, 0x9a9080, 0x6a645d, 0xa39a8c, 0x857560];
+  const greys = [0x9a8a72, 0x8a7a64, 0xa89880, 0x7d6e5a, 0xb0a08a, 0x927c60];
   const stones = (geo, count, s0, s1, r1) => {
     const im = new THREE.InstancedMesh(geo, stoneMat, count);
     for (let i = 0; i < count; i++) { const [x, z] = spot(1.6, r1, 0.1, 1), s = s0 + (s1 - s0) * Math.pow(R(), 2.4); E.set(R() * 0.5, R() * 6.28, R() * 0.5); M.compose(P.set(x, s * 0.12, z), Q.setFromEuler(E), S.set(s * (1 + R() * 0.5), s * (0.45 + R() * 0.3), s)); im.setMatrixAt(i, M); im.setColorAt(i, C.setHex(greys[(R() * greys.length) | 0]).multiplyScalar(0.60 + R() * 0.40)); }
