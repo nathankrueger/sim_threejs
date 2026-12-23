@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 254** · screenshots sent: **141** · videos sent: **3** · as of message 353, 2026-12-23 10:53
+**Fixes suggested by human: 264** · screenshots sent: **150** · videos sent: **3** · as of message 365, 2026-12-23 11:04
 
-That is 254 corrections in 353 messages over 4 days (19, 20, 22 and 23 December 2026). 217 of the 353 messages, or 61%, contain at least one.
+That is 264 corrections in 365 messages over 4 days (19, 20, 22 and 23 December 2026). 226 of the 365 messages, or 62%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 188 |
-| fixed?: probably, but nothing on record proves it | 41 |
-| in progress: being worked on, or not yet committed | 24 |
-| open: not started | 1 |
-| **Total** | **254** |
+| fixed: the code, the notes or a commit shows it | 218 |
+| fixed?: probably, but nothing on record proves it | 40 |
+| in progress: being worked on, or not yet committed | 6 |
+| open: not started | 0 |
+| **Total** | **264** |
 
 ## By day
 
@@ -27,35 +27,33 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 10:53) | 129 | 74 | 116 |
-| **Total** | **353** | **141** | **254** |
-
-Busiest hour: Wed 23 Dec, 09:00 to 09:59, with 44 corrections. That is one every 1.4 minutes.
+| Wed 23 Dec (until 11:04) | 141 | 83 | 126 |
+| **Total** | **365** | **150** | **264** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 37 | – |
-| Truck body | 29 | – |
-| Camper shell, roof and trim | 26 | 1 |
-| Lights and lighting | 18 | 4 |
+| Cabinets and drawers | 38 | – |
+| Truck body | 33 | 3 |
+| Camper shell, roof and trim | 27 | 1 |
+| Lights and lighting | 20 | 1 |
 | Camera, walking, performance | 17 | – |
-| Windows and skylight | 16 | 3 |
+| Windows and skylight | 16 | – |
 | Bath | 14 | 1 |
-| Entry and screen door | 13 | 7 |
-| Kitchen | 13 | 2 |
-| Buttons and controls (UI) | 11 | 2 |
+| Entry and screen door | 14 | – |
+| Kitchen | 13 | – |
+| Buttons and controls (UI) | 11 | – |
 | Bed and cabover | 10 | – |
 | Dinette | 9 | – |
-| Dots, dashes and shimmer | 9 | 4 |
+| Dots, dashes and shimmer | 9 | – |
 | Build and hosting | 8 | – |
-| Propane and outside hatches | 8 | 1 |
+| Propane and outside hatches | 8 | – |
 | Truck cab | 6 | – |
 | Engine and sound | 5 | – |
 | Steps | 4 | – |
-| Scenery | 1 | – |
-| **Total** | **254** | **25** |
+| Scenery | 2 | – |
+| **Total** | **264** | **6** |
 
 ## Repeat offenders
 
@@ -80,13 +78,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-31 of the 254 corrections (12%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+31 of the 264 corrections (12%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 27 times, in 27 messages. 23 of those messages contain a correction.
+"lol" was used 28 times, in 28 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -314,7 +312,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 203 | 12-23 09:50 | 297 | circular light under hood is wrong, its a long thing strip under the front edge. | Lights and lighting | fixed |
 | 204 | 12-23 09:50 | 297 | color temperature is more like flourescent (warm one) than the rest of the cab LEDs | Lights and lighting | fixed |
 | 205 | 12-23 09:53 | 298 | cabinet wood is bleeding through to range metal, please fix | Kitchen | fixed? |
-| 206 | 12-23 09:54 | 299 | this looks like doodoo | Propane and outside hatches | in progress |
+| 206 | 12-23 09:54 | 299 | this looks like doodoo | Propane and outside hatches | fixed |
 | 207 | 12-23 09:55 | 300 | northern lite font and size on the front of the rig look off | Camper shell, roof and trim | fixed |
 | 208 | 12-23 09:56 | 302 | v key still broken in my build | Buttons and controls (UI) | fixed |
 | 209 | 12-23 09:57 | 303 | windows relative to seam are wrong. use photos make it right | Windows and skylight | fixed |
@@ -328,44 +326,54 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 217 | 12-23 10:11 | 308 | the pillow below is open o nthe side and hollow | Bed and cabover | fixed |
 | 218 | 12-23 10:12 | 309 | in that position its moving by itself up and down vibrating fast | Camera, walking, performance | fixed |
 | 219 | 12-23 10:12 | 311 | these things don't intersect | Bed and cabover | fixed |
-| 220 | 12-23 10:14 | 312 | dotted edges | Dots, dashes and shimmer | in progress |
+| 220 | 12-23 10:14 | 312 | dotted edges | Dots, dashes and shimmer | fixed |
 | 221 | 12-23 10:14 | 314 | i get the vibrating up and down standing in the bed too | Camera, walking, performance | fixed |
 | 222 | 12-23 10:15 | 315 | there's a wood piece here, find it in pics and replicate | Bed and cabover | fixed |
 | 223 | 12-23 10:16 | 316 | this drawer goes deep, like to the based of the bed | Cabinets and drawers | fixed |
-| 224 | 12-23 10:18 | 317 | placing of window is wrong | Windows and skylight | in progress |
-| 225 | 12-23 10:18 | 317 | size of window is too small. | Windows and skylight | fixed? |
+| 224 | 12-23 10:18 | 317 | placing of window is wrong | Windows and skylight | fixed |
+| 225 | 12-23 10:18 | 317 | size of window is too small. | Windows and skylight | fixed |
 | 226 | 12-23 10:18 | 317 | lights are in the corners. | Lights and lighting | fixed |
-| 227 | 12-23 10:19 | 319 | grating looks a little fuckity | Kitchen | in progress |
+| 227 | 12-23 10:19 | 319 | grating looks a little fuckity | Kitchen | fixed |
 | 228 | 12-23 10:20 | 320 | door latches hallucinated | Bath · invented | fixed |
-| 229 | 12-23 10:20 | 321 | corner and round, what is this shit lol. | Entry and screen door | in progress |
+| 229 | 12-23 10:20 | 321 | corner and round, what is this shit lol. | Entry and screen door | fixed |
 | 230 | 12-23 10:22 | 322 | you'll see more funny jumping up and down | Camera, walking, performance | fixed |
-| 231 | 12-23 10:24 | 324 | more door corner strangeness | Entry and screen door | in progress |
+| 231 | 12-23 10:24 | 324 | more door corner strangeness | Entry and screen door | fixed |
 | 232 | 12-23 10:25 | 325 | hallucination there's no middle hinge on the wardrobe | Cabinets and drawers · invented | fixed |
 | 233 | 12-23 10:25 | 326 | fridge handles lool better and more real, but they're too big, shrink them down a little | Kitchen | fixed |
 | 234 | 12-23 10:27 | 327 | these are rounded same as the other corners... look at images | Dinette | fixed |
-| 235 | 12-23 10:28 | 328 | make this more real | Bath | open |
+| 235 | 12-23 10:28 | 328 | make this more real | Bath | in progress |
 | 236 | 12-23 10:30 | 329 | these are behind the freezer door, just a little below where they're at | Kitchen | fixed |
-| 237 | 12-23 10:31 | 330 | controls is under the other pane it looks goofy. | Buttons and controls (UI) | in progress |
-| 238 | 12-23 10:32 | 332 | looks horrible, you made it worse lol. | Entry and screen door | in progress |
-| 239 | 12-23 10:32 | 332 | what are all the dashed lines and dots. | Dots, dashes and shimmer | in progress |
-| 240 | 12-23 10:32 | 332 | the door is rounded at the top, wtf. | Entry and screen door | in progress |
-| 241 | 12-23 10:33 | 334 | pleasts should cut down light significanty, screen not so | Windows and skylight | in progress |
-| 242 | 12-23 10:34 | 335 | look at photos, this is WAY wrong lol | Windows and skylight | in progress |
-| 243 | 12-23 10:35 | 337 | these lights are too potent in daytime | Lights and lighting | in progress |
-| 244 | 12-23 10:37 | 338 | what is this glitch | Dots, dashes and shimmer | in progress |
-| 245 | 12-23 10:38 | 339 | flaw | Kitchen | in progress |
-| 246 | 12-23 10:40 | 340 | door has black frame around the edge | Entry and screen door | in progress |
-| 247 | 12-23 10:41 | 341 | the door and screen open together -- the screen door latches to the main door. | Entry and screen door | in progress |
-| 248 | 12-23 10:45 | 342 | light is in ceiling | Lights and lighting | in progress |
-| 249 | 12-23 10:47 | 343 | this is hilariously bad | Entry and screen door | in progress |
-| 250 | 12-23 10:48 | 346 | controls pane is still messed up | Buttons and controls (UI) | in progress |
-| 251 | 12-23 10:51 | 347 | lots of jagged edges and dots | Dots, dashes and shimmer | in progress |
-| 252 | 12-23 10:52 | 351 | these are set in a little black panel, look at images, what happened here lol | Lights and lighting | in progress |
+| 237 | 12-23 10:31 | 330 | controls is under the other pane it looks goofy. | Buttons and controls (UI) | fixed |
+| 238 | 12-23 10:32 | 332 | looks horrible, you made it worse lol. | Entry and screen door | fixed |
+| 239 | 12-23 10:32 | 332 | what are all the dashed lines and dots. | Dots, dashes and shimmer | fixed |
+| 240 | 12-23 10:32 | 332 | the door is rounded at the top, wtf. | Entry and screen door | fixed |
+| 241 | 12-23 10:33 | 334 | pleasts should cut down light significanty, screen not so | Windows and skylight | fixed |
+| 242 | 12-23 10:34 | 335 | look at photos, this is WAY wrong lol | Windows and skylight | fixed |
+| 243 | 12-23 10:35 | 337 | these lights are too potent in daytime | Lights and lighting | fixed |
+| 244 | 12-23 10:37 | 338 | what is this glitch | Dots, dashes and shimmer | fixed |
+| 245 | 12-23 10:38 | 339 | flaw | Kitchen | fixed |
+| 246 | 12-23 10:40 | 340 | door has black frame around the edge | Entry and screen door | fixed |
+| 247 | 12-23 10:41 | 341 | the door and screen open together -- the screen door latches to the main door. | Entry and screen door | fixed |
+| 248 | 12-23 10:45 | 342 | light is in ceiling | Lights and lighting | fixed |
+| 249 | 12-23 10:47 | 343 | this is hilariously bad | Entry and screen door | fixed |
+| 250 | 12-23 10:48 | 346 | controls pane is still messed up | Buttons and controls (UI) | fixed |
+| 251 | 12-23 10:51 | 347 | lots of jagged edges and dots | Dots, dashes and shimmer | fixed |
+| 252 | 12-23 10:52 | 351 | these are set in a little black panel, look at images, what happened here lol | Lights and lighting | fixed |
 | 253 | 12-23 10:53 | 352 | backup camera is a laugh | Camper shell, roof and trim | in progress |
 | 254 | 12-23 10:53 | 353 | make these lights look more real, looks bad | Lights and lighting | in progress |
+| 255 | 12-23 10:55 | 354 | fix plz | Truck body | fixed |
+| 256 | 12-23 10:57 | 355 | plz fix | Scenery | fixed |
+| 257 | 12-23 10:58 | 358 | you're getting the curves here better, but they're a little bit too pronounced. | Truck body | in progress |
+| 258 | 12-23 10:58 | 359 | some weird distortion of the body near the mirror on the hood seam | Truck body | in progress |
+| 259 | 12-23 10:59 | 360 | the raised portion of the hood is too dramatic | Truck body | in progress |
+| 260 | 12-23 11:00 | 361 | rounding on bottom of door is wrong. | Entry and screen door | fixed |
+| 261 | 12-23 11:01 | 362 | these have wallpaper on the inside, like every other cabinet | Cabinets and drawers | fixed |
+| 262 | 12-23 11:03 | 363 | lighting from stove isn't near which burner is actually on, lol. | Lights and lighting | fixed |
+| 263 | 12-23 11:03 | 363 | it's way too strong for daytime | Lights and lighting | fixed |
+| 264 | 12-23 11:04 | 365 | they are smooth leather. a tiny grain is fine, you made them too grainy | Camper shell, roof and trim | fixed |
 
 ## For later sessions
 
-To append: run `python3 scripts/messages.py --since=353` from the repo folder, add one row per correction, update the statuses, then update the headline and every table so that they still add up to the number of rows.
+To append: `python3 scripts/messages.py --since=365` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **353** (2026-12-23 10:53).
+Last message covered: **365** (2026-12-23 11:04).
