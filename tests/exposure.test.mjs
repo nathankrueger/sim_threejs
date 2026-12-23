@@ -32,7 +32,11 @@ test('exposure: no dark step at the camper door, outdoor views unchanged', { tim
       const base = await p.evaluate(([t, v]) => { const a = window.__app; a.setTimeOfDay(t); a.setView(v); return a.photoEnv?.active ? 0.74 : null; }, [t, v]);
       await p.waitForTimeout(1300);
       if (base) assert.ok(Math.abs(await exp() - base) < 0.12, `${v} at ${t}: exposure ${await exp()} should stay at ${base}`);
-      else assert.ok(await exp() < 2.2, `${v} at night must stay night (exposure ${await exp()})`);
+      else { // night: the picture itself stays dark, and the exposure stays at the night setting instead of opening up as for a doorway
+        const want = await p.evaluate(async () => (await import('/src/core/eveningsky.js')).eveningExposure(window.__app.sunElevDeg)), { mean } = picture(await p.screenshot());
+        assert.ok(mean < 15, `${v} at night must stay night (mean brightness ${mean.toFixed(0)} of 255)`);
+        assert.ok(Math.abs(await exp() / want - 1) < 0.16, `${v} at night: exposure ${await exp()} should stay at ${want}`);
+      }
     }
     await p.evaluate(async () => { const a = window.__app, { activate } = await import('/src/core/interact.js'), wait = (ms) => new Promise((k) => setTimeout(k, ms)); a.setTimeOfDay(0.5); activate('door.entry'); await wait(1500); activate('door.screen'); await wait(1100); });
     const seen = [];
