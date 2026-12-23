@@ -251,7 +251,7 @@ export class App {
     this.walk = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), keys: {}, eye: WALK.eye, radius: WALK.radius, grounded: true, vy: 0 };
     const keys = this.walk.keys;
     window.addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.target?.matches?.('textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]')) return;      // typing in the search box; a slider you just moved must not swallow the walking keys
       keys[e.code] = true;
       if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
       if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleCrouch();

@@ -67,6 +67,8 @@ export function buildHUD(app) {
   // Walk toggle
   const walkBtn = root.querySelector('.walkbtn');
   walkBtn.onclick = () => { resumeAudio(); app.toggleWalk(); };
+  // a slider or button that was just used gives the keyboard back to walking
+  root.addEventListener('change', (e) => { if (e.target.type === 'range') e.target.blur(); }); root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) b.blur(); });
   const syncWalk = () => { walkBtn.innerHTML = app.mode === 'walk' ? '🛰<span class="lbl"> Orbit</span>' : '🚶<span class="lbl"> Walk</span>'; };
   syncWalk();
 
