@@ -64,13 +64,13 @@ const ssd = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
 /**
  * Belt line (bottom of the side glass / top of the door skins) at x. Rear door:
  * rises from the B-pillar toward the rear glass. Front door: level, then the
- * Super Duty S-dip (~12 cm, centred ~0.69 m ahead of the B-pillar — photo 6810)
- * down to the mirror sail.
+ * Super Duty S-dip: a long soft one, 9–10 cm down over 46 cm, centred half a metre
+ * ahead of the B-pillar (measured on 6810 outside and 5488 inside), then level to the mirror sail.
  */
 export function beltAt(x) {
   const bp = TRUCK.bPillarX, gx = D.rearGlassRearX;
   if (x <= bp) return beltR + (beltF - beltR) * Math.min(1, Math.max(0, (x - gx) / (bp - gx)));
-  return beltF - 0.012 * (x - bp) / (TRUCK.frontDoorX - bp) - 0.112 * ssd(3.17, 3.38, x);
+  return beltF - 0.012 * (x - bp) / (TRUCK.frontDoorX - bp) - 0.098 * ssd(2.86, 3.32, x);
 }
 
 /**

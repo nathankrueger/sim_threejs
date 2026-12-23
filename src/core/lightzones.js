@@ -20,7 +20,7 @@
 // Zoning uses the camera-independent world position (from viewMatrix), so it
 // is correct in every render pass: mirrors, probe faces and the main view.
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
-import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
+import { lampUniforms, LAMP_GLSL, LAMP_SLOTS, installLampShadows } from './lampshadows.js';
 import * as THREE from 'three';
 import { CAMPER, ZONES, TRUCK } from '../layout.js';
 import { mirrorState } from './mirrors.js';
@@ -46,7 +46,11 @@ const shared = {
   lzBathMin: { value: new THREE.Vector3() }, lzBathMax: { value: new THREE.Vector3() },
   ...giUniforms,
   ...lampUniforms,
+  lzLampSoft: { value: new Float32Array(LAMP_SLOTS) },
 };
+
+/** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
+export const LOBE = { up: '0.035', down: '1.0', from: -0.08, to: 0.80, near: '0.04' };
 
 const GLSL = /* glsl */`
 uniform mat4 lzWorldToRig;
@@ -56,6 +60,7 @@ uniform vec4 lzPlanes[ 3 ];
 uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
+uniform float lzLampSoft[ ${LAMP_SLOTS} ];
 int lzFragZone = 0;
 vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
@@ -70,6 +75,13 @@ int lzZoneW( vec3 w ) {
   return 0;
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
+// A dome light is a 27 cm lens facing down, not a glowing point: hardly any light goes up at the ceiling it hangs on, and
+// right beside it the light spreads instead of rising without limit (3079, 3093). tracer.c lampE() uses the same numbers.
+float lzLampLobe( int i, vec3 w, vec3 l ) {
+  if ( i >= ${LAMP_SLOTS} || lzLampSoft[ i ] < 0.5 ) return 1.0;
+  vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
+  return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
+}
 ${GI_GLSL}
 //LAMPS
 #ifdef USE_ENVMAP
@@ -123,6 +135,7 @@ function patchChunks(lampShadows) {
 		if ( ${t}.color.r + ${t}.color.g + ${t}.color.b <= 0.0 ) continue;
 		get${T}Info( ${t}, geometryPosition, directLight );
 		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 || lzZone( ${t}.position ) != lzFragZone ) continue;
+		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( i, lzFragWorld, lzViewToWorld( pointLight.position ) );' : ''}
 		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( i, lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
 		${re}
 	}
@@ -181,7 +194,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz11|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz13|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -206,7 +219,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
-  shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] - 0.01, C.ceilingY, -0.306);
+  shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   shared.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   shared.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
@@ -223,13 +236,16 @@ export function installLightZones(app, { probes = true } = {}) {
     if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
   });
   sweep();
+  // which of three's point lights are dome lamps (scene order, as the renderer collects them)
+  const softLamps = () => { const t = shared.lzLampSoft.value.fill(0); let n = 0; app.scene.traverseVisible((o) => { if (!o.isPointLight) return; if (n < LAMP_SLOTS) t[n] = o.userData.soft ? 1 : 0; n++; }); };
+  softLamps();
   let frame = 0;
   app.onUpdate(() => {
     // the rig hangs directly off the scene, so its local matrix is its world matrix
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
     app.root.updateMatrix();
     shared.lzWorldToRig.value.copy(app.root.matrix).invert();
-    if (++frame % 90 === 0) sweep(); // materials created later (clones, dynamic parts)
+    if (++frame % 90 === 0) { sweep(); softLamps(); } // materials created later (clones, dynamic parts)
   });
   if (!app.lite && app.parts?.camperInterior) try { app.lampShadows = installLampShadows(app); } catch (e) { console.error('[lampshadows] failed', e); }
   if (probes) app.probes = installProbes(app);
@@ -341,6 +357,7 @@ function installProbes(app) {
   app.root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (PANES.has(m?.name) && m.transparent) { m.userData.baseOpacity ??= m.opacity; panes.add(m); } });
   let paneK = 1;
 
+  const bathP = new THREE.Vector3();
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     clock += dt; relistClock += dt;
@@ -367,9 +384,11 @@ function installProbes(app) {
       // The room's typical level sets the base; the picture itself corrects it (a white ceiling by the skylight closes
       // the iris, a dark corner opens it a little, so a dim room still looks dim).
       const z = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = Math.max(0.05, base);
-      // By lamplight a phone keeps the evening mood: darker than by day (3094, 3103).
+      // By lamplight a phone keeps the evening mood: darker than by day (3094, 3103). The all-white bath is metered on its own: its walls
+      // stay below white (3073–3075), and by day the eye opens up further there than the bright cabin's level would allow.
+      const bp = app.root.worldToLocal(bathP.copy(app.camera.position)), bath = z === 1 && bp.x < shared.lzBathMax.value.x && bp.z < shared.lzBathMax.value.z && bp.x > shared.lzBathMin.value.x;
       // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? 0.13 : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.08, 1.5); return T * viewK; };
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.20) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : 1.5); return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));

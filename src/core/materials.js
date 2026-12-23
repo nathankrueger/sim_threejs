@@ -11,7 +11,7 @@ import { gelGloss } from './gloss.js';
 
 const lib = new Map();
 /** Repeats per authored UV tile, so each offline surface lands at its real size (scripts/tex/gen.mjs): walls and ceiling are mapped at 0.9 / 0.8 m per tile, planks at 2.4 m, wood at 0.6 m. */
-const DENSITY = { wallpaper: 0.9 / 0.40, ceilingFelt: 0.8 / 0.40, vinylPlank: 2.4 / 1.32 };
+const DENSITY = { wallpaper: 0.9 / 0.40, ceilingFelt: 0.8 / 0.40, vinylPlank: 2.4 / 1.24 };
 
 function setRepeat(set, rx, ry) {
   const out = {};

@@ -139,21 +139,25 @@ const gen = {
     }
     save('counter', col, h, ro, 0.5);
   },
-  // whitewashed mixed-width plank vinyl on the raised floor (3103, 3104): 15 cm and 7 cm rows, saw marks, worn paint, pale bevel lines. One tile = 1.32 m
+  // wood-look tile vinyl on the raised floor (3105, 3104, 3106): rows of three widths, each tile one even grey of its own with soft
+  // streaks along it and a hint of saw marks, thin pale joints. Rows and joints of the first 0.62 m are the ones on the step in 3104/3105.
+  // One tile = 1.24 m; u runs along the rows
   plank() {
-    const TILE = 1.32, px = S / TILE, R = rng(61), n = [62, 63, 64, 65].map(makeNoise), rows = []; let y0 = 0;
-    for (const w of [0.15, 0.07, 0.15, 0.15, 0.07, 0.15, 0.07, 0.15, 0.15, 0.07, 0.14]) { rows.push([y0, y0 + w]); y0 += w; }
-    const cuts = rows.map(() => { const a = R(); return [a, (a + 0.38 + 0.24 * R()) % 1].sort((p, q) => p - q); }), tone = rows.map(() => [R(), R(), R()]), col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S);
-    const pale = hex('#d6d2ca'), body = hex('#a7a299'), worn = hex('#7d766d'), line = hex('#dedad2');
-    for (let y = 0; y < S; y++) { const m = y / px, r = rows.findIndex(([, b]) => m < b), k = r < 0 ? rows.length - 1 : r, [a, b] = rows[k], ed = Math.min(m - a, b - m) * px; for (let x = 0; x < S; x++) {
-      const i = y * S + x, u = x / S, v = y / S, [c0, c1] = cuts[k], seg = u > c0 && u < c1 ? 1 : 0, de = Math.min(Math.abs(u - c0), Math.abs(u - c1)) * S, bev = clamp01(1.7 - Math.min(ed, de)) , tn = tone[k][seg], solid = tone[k][2] > 0.72 && seg;
-      const o = k * 0.137 + seg * 0.31, f = (q, fx, fy, oc, gn) => fbm(n[q], (u + o) % 1, v, { freqX: fx, freqY: fy, octaves: oc, gain: gn });
-      const grain = f(seg, 7, 230, 3, 0.7), wear = f(2, 11, 46, 6, 0.72), saw = f(3, 230, 12, 3, 0.7), wash = f(1 - seg, 4, 17, 5, 0.65), bit = f(3, 150, 260, 2, 0.6);
-      const g = solid ? 0.22 : 1, t = clamp01(0.56 + (tn - 0.5) * 0.4 + (wash * 1.3 + grain * 0.75 + saw * 0.55 * st(-0.1, 0.25, wash) + bit * 0.4) * g), q = st(0.02, 0.26, wear + grain * 0.5 + saw * 0.22 + bit * 0.2) * 0.62 * g;
-      for (let c = 0; c < 3; c++) { let w = lerp(body[c], pale[c], t); w = lerp(w, worn[c], q + (solid ? 0.45 : 0)); col[i * 3 + c] = lerp(w, line[c], bev * 0.65); }
-      h[i] = 0.6 + grain * 0.12 * g - q * 0.12 - bev * 0.35; ro[i] = 0.52 + q * 0.2 - t * 0.06;
+    const TILE = 1.24, px = S / TILE, n = [62, 63, 64, 65].map(makeNoise);
+    //        width m, [joint positions 0…1], tone of each piece (0 dark … 1 light), warmth
+    const rows = [[0.085, [0.347, 0.850], [0.36, 0.56]], [0.123, [0.60, 0.97], [0.46, 0.80]], [0.057, [0.191, 0.540], [0.10, 0.76]], [0.121, [0.378, 0.85], [0.42, 0.54]], [0.093, [0.198, 0.70], [0.60, 0.40]], [0.044, [0.056, 0.514], [0.26, 0.46]], [0.089, [0.056, 0.514], [0.86, 0.40]],
+      [0.128, [0.33, 0.84], [0.52, 0.70]], [0.060, [0.05, 0.60], [0.28, 0.56]], [0.123, [0.47], [0.62]], [0.091, [0.22, 0.77], [0.38, 0.74]], [0.128, [0.12, 0.66], [0.56, 0.32]], [0.098, [0.36, 0.90], [0.46, 0.64]]];
+    const sum = rows.reduce((t, r) => t + r[0], 0); let y0 = 0; for (const r of rows) { r.y = [y0, y0 + r[0] * TILE / sum]; y0 = r.y[1]; }
+    const lightC = hex('#cbc6bc'), midC = hex('#a8a39a'), darkC = hex('#807b74'), line = hex('#e2ded5'), col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) { const m = y / px; let k = rows.findIndex((r) => m < r.y[1]); if (k < 0) k = rows.length - 1; const [, cuts, tones] = rows[k], [a, b] = rows[k].y, ed = Math.min(m - a, b - m) * px; for (let x = 0; x < S; x++) {
+      const i = y * S + x, u = x / S, v = y / S, seg = cuts.length === 1 ? 0 : u >= cuts[0] && u < cuts[1] ? 0 : 1, de = Math.min(...cuts.map((c) => { const d = Math.abs(u - c); return Math.min(d, 1 - d); })) * S, jd = Math.min(ed, de), joint = clamp01(2.3 - jd), q = k * 2 + seg, o = (q * 0.381) % 1;
+      const f = (j, fx, fy, oc, gn) => fbm(n[j], (u + o) % 1, v, { freqX: fx, freqY: fy, octaves: oc, gain: gn });
+      const streak = f(q % 2, 3, 96, 4, 0.62), grain = f(2, 9, 300, 2, 0.6), band = f(1 - q % 2, 2, 22, 2, 0.5), saw = f(3, 150, 9, 2, 0.6) * (q % 3 === 0 ? 1 : 0.35), cloud = f(2, 4, 13, 3, 0.5);
+      const t = clamp01(0.10 + tones[seg] * 0.80 + streak * 0.34 + grain * 0.20 + band * 0.16 + cloud * 0.10 + saw * 0.13);
+      for (let c = 0; c < 3; c++) { const w = t < 0.5 ? lerp(darkC[c], midC[c], t * 2) : lerp(midC[c], lightC[c], t * 2 - 1); col[i * 3 + c] = lerp(w * (jd < 5 ? 0.90 + 0.02 * jd : 1), line[c], joint * 0.80); }
+      h[i] = 0.6 + (streak + grain) * 0.09 - joint * 0.30; ro[i] = 0.50 + (0.5 - t) * 0.08 + joint * 0.1;
     } }
-    save('plank', col, h, ro, 1.2);
+    save('plank', col, h, ro, 1.1);
   },
 };
 const which = process.argv.slice(2);

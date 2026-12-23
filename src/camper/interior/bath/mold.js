@@ -55,10 +55,7 @@ export function tubDistance(x, y, z, door) {
   const top = round(round(edgeD(x, z), y - M.counter, 0.024), M.counter - 0.062 - y, 0.022);
   const skirt = round(edgeD(x + 0.050 * t, z) + 0.015, y - M.counter + 0.03, 0.01);
   let f = cove(base, cove(top, skirt, 0.014), 0.055);
-  f = cove(f, w, 0.040);
-  // the little molded recess at the ledge's front end (the sink hole is trimmed out of the mesh, see cutSink)
-  const rc = Math.max(box2(x, z, -1.045, -0.945, -0.640, -0.606, 0.014), M.ledge - 0.013 - y);
-  return round(f, -rc, 0.007);
+  return cove(f, w, 0.040);       // (the sink hole is trimmed out of the mesh, see cutSink)
 }
 
 /** Mesh the zero surface of f: naive surface nets, only near the surface, vertices snapped onto it, exact normals. */

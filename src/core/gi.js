@@ -75,6 +75,12 @@ function evenOut(v, acc) {
   }
 }
 
+/** Furniture that has moved since the bake: below its old height, inside its footprint, use the light from just above it. */
+function liftShadow(v, acc, q) {
+  const [nx, ny, nz] = v.dims, c = (w, k, up) => (up ? Math.floor : Math.ceil)((w - v.min[k]) / v.cell), at = (x, y, z) => 12 * (x + nx * (y + ny * z)), y1 = Math.min(ny - 1, Math.ceil((q.y[1] - v.min[1]) / v.cell));
+  for (let z = Math.max(0, c(q.z[0], 2)); z <= Math.min(nz - 1, c(q.z[1], 2, 1)); z++) for (let x = Math.max(0, c(q.x[0], 0)); x <= Math.min(nx - 1, c(q.x[1], 0, 1)); x++) for (let y = Math.max(0, c(q.y[0], 1)); y < y1; y++) for (let k = 0; k < 12; k++) acc[at(x, y, z) + k] = acc[at(x, y1, z) + k] * 0.94;
+}
+
 export async function installGI(app) {
   const meta = await fetch('/gi/gi.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('not baked'); return r.json(); });
   const buf = await fetch(`/gi/gi.bin?${meta.stamp}`).then((r) => r.arrayBuffer());
@@ -93,6 +99,7 @@ export async function installGI(app) {
   });
   giUniforms.giTex.value = tex; giUniforms.giSize.value.set(W, H, D);
 
+  let lift = null;
   const combine = (v, wt) => { // wt: per basis [r,g,b]
     const acc = new Float32Array(v.np * 12);
     v.basesF.forEach((f, b) => { const [r, g, bl] = wt[b]; if (r + g + bl < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } });
@@ -103,7 +110,7 @@ export async function installGI(app) {
     }
     if (v.zone) {   // green forest light on white linen, blue sky light on a black dash: a phone's white balance takes most of it out, also locally
       const sat = v.zone === 1 ? 0.62 : 0.25; for (let i = 0; i < acc.length; i += 12) for (let k = 0; k < 4; k++) { const m = 0.2126 * acc[i + k] + 0.7152 * acc[i + 4 + k] + 0.0722 * acc[i + 8 + k]; for (let c = 0; c < 12; c += 4) acc[i + c + k] = m + (acc[i + c + k] - m) * sat; }
-      if (v.zone === 1) evenOut(v, acc);
+      if (v.zone === 1) { evenOut(v, acc); if (lift) liftShadow(v, acc, lift); }
     }
     const [nx, ny, nz] = v.dims; let i = 0;
     for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i += 12) for (let c = 0; c < 3; c++) { const o = 4 * (x + W * (y + H * (v.slab + c * nz + z))); for (let k = 0; k < 4; k++) data[o + k] = toHalfFloat(acc[i + c * 4 + k]); }
@@ -124,12 +131,13 @@ export async function installGI(app) {
   const update = () => {
     const day = !!app.photoEnv?.active;
     if (!day) readSky(); else skyEnv = null;
-    let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}`;
+    lift = app.giLift?.() ?? null;
+    let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}`;
     const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {
-      const k = JSON.stringify(wts[i]); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
+      const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
       { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
       v.meter = v.typ.reduce((m, t2, b) => m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * (b < 2 ? 1 : 45), 0);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });

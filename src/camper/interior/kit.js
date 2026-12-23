@@ -6,7 +6,7 @@
 // makeRun(dir, faceCoord) returns a Group oriented/positioned for that face.
 import * as THREE from 'three';
 import { CAMPER, ZONES, xr, IN } from '../../layout.js';
-import { mat } from '../../core/materials.js';
+import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Actuator, ease } from '../../core/anim.js';
@@ -135,6 +135,16 @@ export function slab(parent, min, max, material, opts = {}) {
   return m;
 }
 
+/** Lay the wood-look floor tiles on a slab: rows along `run` ('x' or 'z'), the first row's edge and the tiles' origin at `at` = [x, z] (world). */
+export function layTiles(mesh, run, at) {
+  const P = mesh.geometry.attributes.position, N = mesh.geometry.attributes.normal, U = mesh.geometry.attributes.uv, T = 2.4;   // materials.js DENSITY counts in 2.4 m
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i) + mesh.position.x - at[0], y = P.getY(i), z = P.getZ(i) + mesh.position.z - at[1], up = Math.abs(N.getY(i)) > 0.7;
+    if (run === 'z') U.setXY(i, z / T, -(up ? x : y) / T); else U.setXY(i, x / T, -(up ? z : y) / T);
+  }
+  return mesh;
+}
+
 /** Merge several (geometry, matrix) into one geometry. */
 export function mergeAt(parts) {
   const gs = parts.map(([g, pos, rot]) => {
@@ -238,25 +248,27 @@ export function makePull(len = 0.128, vertical = false) {
 // 3 mm behind the face plane, so no carcass face is coplanar with a frame face.
 export const CARCASS_RECESS = 0.003;
 export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null } = {}) {
-  const im = m || lmat('cabInterior');
+  const im = m || lmat('cabInterior'), paper = m && m === matTiled('wallpaper', 1, 1);
+  const box = (w, h, d) => boxGeo(w, h, d, paper ? { tile: 0.9 } : {});                  // papered cabinets carry the wall's linen at its real scale
   const g = new THREE.Group(); g.userData.static = true;
-  x0 -= 0.002; x1 += 0.002; y0 -= 0.002; y1 += 0.002;
+  const g0 = paper ? t : 0.002;                                                         // papered: its walls stand behind the face frame, flush with the opening
+  x0 -= g0; x1 += g0; y0 -= g0; y1 += g0;
   const z1 = -CARCASS_RECESS, d = depth - CARCASS_RECESS, zc = z1 - d / 2;
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const parts = [
-    dip && dip.y < y1 ? [boxGeo(w, dip.y - y0, t), [cx, (y0 + dip.y) / 2, -depth + t / 2]] : [boxGeo(w, h, t), [cx, cy, -depth + t / 2]],
-    ...(noTop ? [] : [[boxGeo(w, t, d), [cx, y1 - t / 2, zc]]]),          // noTop: sink base (the counter is its top)
-    [boxGeo(w, t, d), [cx, y0 + t / 2, zc]],
+    dip && dip.y < y1 ? [box(w, dip.y - y0, t), [cx, (y0 + dip.y) / 2, -depth + t / 2]] : [box(w, h, t), [cx, cy, -depth + t / 2]],
+    ...(noTop ? [] : [[box(w, t, d), [cx, y1 - t / 2, zc]]]),          // noTop: sink base (the counter is its top)
+    [box(w, t, d), [cx, y0 + t / 2, zc]],
   ];
   // sides; dip = { z, y }: behind depth z they stop at height y (sink base: the bowl hangs over them)
   for (const x of [x0 + t / 2, x1 - t / 2]) {
-    if (!dip || dip.y >= y1) { parts.push([boxGeo(t, h, d), [x, cy, zc]]); continue; }
+    if (!dip || dip.y >= y1) { parts.push([box(t, h, d), [x, cy, zc]]); continue; }
     const df = dip.z - CARCASS_RECESS, db = d - df, hb = dip.y - y0;
-    parts.push([boxGeo(t, h, df), [x, cy, z1 - df / 2]], [boxGeo(t, hb, db), [x, y0 + hb / 2, z1 - df - db / 2]]);
+    parts.push([box(t, h, df), [x, cy, z1 - df / 2]], [box(t, hb, db), [x, y0 + hb / 2, z1 - df - db / 2]]);
   }
-  for (const sy of shelves) parts.push([boxGeo(w - 2 * t - 0.002, t, d - 0.03), [cx, sy, zc - 0.015]]);
+  for (const sy of shelves) parts.push([box(w - 2 * t - 0.002, t, d - 0.03), [cx, sy, zc - 0.015]]);
   const mesh = new THREE.Mesh(mergeAt(parts), im);
-  mesh.receiveShadow = true; mesh.castShadow = false;
+  mesh.receiveShadow = true; mesh.castShadow = paper;       // the deep papered ones keep sun from the shell's corner joints out
   g.add(mesh);
   parent.add(g);
   return g;
@@ -316,7 +328,7 @@ function registerFront(targets, o, act) {
 export function hingedDoor(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
-  const pivot = new THREE.Group(); pivot.userData.mergeKids = true;
+  const pivot = new THREE.Group(); pivot.userData.mergeKids = true; pivot.userData.bakeOpen = true;
   const hingeX = o.hinge === 'left' ? o.x0 : o.x1;
   pivot.position.set(hingeX, (o.y0 + o.y1) / 2, o.z ?? FRONT_GAP);
   o.run.add(pivot);
@@ -344,7 +356,7 @@ export function hingedDoor(o) {
 export function liftDoor(o) {
   const t = o.t ?? 0.019;
   const w = o.x1 - o.x0, h = o.y1 - o.y0;
-  const pivot = new THREE.Group(); pivot.userData.mergeKids = true;
+  const pivot = new THREE.Group(); pivot.userData.mergeKids = true; pivot.userData.bakeOpen = true;
   pivot.position.set((o.x0 + o.x1) / 2, o.y1, o.z ?? FRONT_GAP);
   o.run.add(pivot);
   const door = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat }), o.material || wood());

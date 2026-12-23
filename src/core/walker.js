@@ -10,7 +10,7 @@
 //   4. Inside the cabin your feet are never below the cabin floor (world.floorAt), whatever else fails.
 //
 // Boxes: { min:{x,y,z}, max:{x,y,z}, walkable, solid, climb }.  y is up, metres.
-export const WALK = { radius: 0.18, eye: 1.62, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
+export const WALK = { radius: 0.18, eye: 1.62, crouch: 0.95, stepUp: 0.47, solidStep: 0.36, climbUp: 1.1, substep: 0.05, gravity: 9.8 };
 
 const inXZ = (b, x, z, m = 0) => x >= b.min.x - m && x <= b.max.x + m && z >= b.min.z - m && z <= b.max.z + m;
 const riseOf = (b) => (b.climb ? WALK.climbUp : WALK.stepUp);

@@ -151,7 +151,7 @@ const I = CAMPER.interior;
 //   Bed: 60x80 queen runs fore-aft (80" along x) from 123" forward, pillows at the nose
 // ---------------------------------------------------------------------------
 export const ZONES = {
-  wetBath:   { x: [xr(0),  xr(44)],  z: [I.zLeft, -0.270] },
+  wetBath:   { x: [xr(0),  -0.922],  z: [I.zLeft, -0.270] },     // to the moulded front wall (bath/mold.js M.xR)
   rearBench: { x: [-0.696, -0.087],  z: [I.zLeft, -0.164] },
   table:     { x: [-0.087, 0.675],  z: [I.zLeft, -0.200], topY: CAMPER.floorY + 29 * IN },
   frontBench:{ x: [0.675, 1.275], z: [I.zLeft, -0.164] },
@@ -193,7 +193,7 @@ export const OPENINGS = {
   roof: {
     heki:     { x: xr(150), z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
     mainFan:  { x: xr(22),  z: 0.10, size: 14 * IN },                // rain-sensor fan, smoked lid
-    bathFan:  { x: xr(22),  z: -0.72, size: 14 * IN },               // black square vent over wet bath
+    bathFan:  { x: xr(24),  z: -0.72, size: 14 * IN },               // black square vent over wet bath
     ac:       { x: 0.25,     z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
     antenna:  { x: xr(140), z: -0.30 },
     fridgeVent: { x: -0.81, z: 0.98 },

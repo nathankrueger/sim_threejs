@@ -2,7 +2,7 @@
 //   Orbit view : 1 finger orbits, 2 fingers pinch-zoom / pan (OrbitControls), tap a thing to use it.
 //   Walk view  : left thumb on the joystick moves (push past the rim to run), drag anywhere else
 //                on the scene to look around, tap a thing to use it.
-//   Buttons    : Get in / Get out of the truck (shown near a truck door or when seated),
+//   Buttons    : Crouch / Stand up (walking), Get in / Get out of the truck (shown near a truck door or when seated),
 //                and toggles for the Controls and Systems panels.
 export function buildTouch(app, hud) {
   document.body.classList.add('is-touch');
@@ -12,6 +12,7 @@ export function buildTouch(app, hud) {
     <div class="joy hidden"><div class="ring"></div><div class="knob"></div></div>
     <div class="tbtns">
       <button class="tseat hidden">🚪 Get in</button>
+      <button class="tcrouch hidden">Crouch</button>
       <button class="tctl" title="Controls">☰</button>
     </div>`;
   document.body.appendChild(el);
@@ -41,6 +42,8 @@ export function buildTouch(app, hud) {
   // ---- buttons
   const seat = el.querySelector('.tseat');
   seat.onclick = () => app.toggleTruckSeat();
+  const crouch = el.querySelector('.tcrouch');
+  crouch.onclick = () => app.toggleCrouch();
   const ctl = hud.querySelector('.controls');
   ctl.classList.add('min');           // starts folded on small screens (the stats have their own button in the top bar)
   el.querySelector('.tctl').onclick = () => ctl.classList.toggle('min');
@@ -50,12 +53,13 @@ export function buildTouch(app, hud) {
   app.onUpdate(() => {
     const walk = app.mode === 'walk', seated = app.mode === 'seat' && !!app._seat;
     const near = walk && app._nearestTruckDoor?.();
-    const state = `${walk}|${seated}|${!!near}`;
+    const state = `${walk}|${seated}|${!!near}|${!!app.walk.crouch}`;
     if (state === last) return;
     last = state;
     joy.classList.toggle('hidden', !walk);
     if (!walk) { app.walk.joy = null; knob.style.transform = ''; }
     seat.classList.toggle('hidden', !(near || seated));
+    crouch.classList.toggle('hidden', !walk); crouch.textContent = app.walk.crouch ? 'Stand up' : 'Crouch';
     seat.textContent = seated ? '🚪 Get out' : '🚪 Get in';
   });
 }

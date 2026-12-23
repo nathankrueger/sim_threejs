@@ -26,7 +26,7 @@ static inline v3 norm(v3 a) { float l = sqrtf(dot(a, a)); return l > 0 ? mul(a, 
 
 typedef struct { v3 albedo, trans; float glass, cut; } Mat;
 typedef struct { v3 c; float r; v3 h; float axis; } Cut;                 // rounded-rect opening the app cuts in its shaders
-typedef struct { v3 pos; float spot; v3 col; float dist; v3 dir; float cosOut; float cosIn, decay, vol, pad; } Lamp;
+typedef struct { v3 pos; float spot; v3 col; float dist; v3 dir; float cosOut; float cosIn, decay, vol, soft; } Lamp;
 typedef struct { v3 min; float cell; float nx, ny, nz, pad; } Vol;
 typedef struct { v3 a, e1, e2, n; int mat; } Tri;
 typedef struct { v3 lo; int left; v3 hi; int count; } Node;   // count>0: leaf, left = first tri
@@ -152,6 +152,7 @@ static v3 lampE(const Lamp *l, v3 p, v3 n) { // irradiance at a surface point, m
   d = mul(d, 1 / r); float c = dot(n, d); if (c <= 0) return V(0, 0, 0);
   float f = powf(fmaxf(r, 0.14f), -l->decay);   /* no 1/r² spikes on the fixture itself */ if (l->dist > 0) { float q = r / l->dist, w = 1 - q * q * q * q; f *= w * w; }
   if (l->spot > 0.5f) { float k = -dot(d, l->dir), t = (k - l->cosOut) / fmaxf(1e-4f, l->cosIn - l->cosOut); if (t <= 0) return V(0, 0, 0); if (t < 1) f *= t * t * (3 - 2 * t); }
+  if (l->soft > 0.5f) { float k = d.y, t = (k + 0.08f) / 0.88f; t = t < 0 ? 0 : t > 1 ? 1 : t; f *= (0.035f + 1.0f * t * t * (3 - 2 * t)) * r2 / (r2 + 0.04f); }   // dome lamp: same lobe as lightzones.js LOBE (d points up at the lamp)
   if (f * c < 1e-5f) return V(0, 0, 0);
   v3 v = shadow(p, d, r - 0.06f); return mul(had(l->col, v), f * c);
 }

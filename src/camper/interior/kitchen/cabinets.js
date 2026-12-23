@@ -1,8 +1,8 @@
 // Passenger-side casework, rebuilt to the photo inventory (3068–3072, 3091,
 // 3092, 3096, 3108, 3122, 5576, 6178, 6518), rear → front:
-//  1. rear-corner unit: double-door wardrobe (rod + shelf) over a flat control
+//  1. rear-corner unit: double-door wardrobe (slotted hanging rail, no shelf) over a flat control
 //     panel (controls live in panels.js) with a small cubby near the floor
-//  2. pantry column: one upper door (hinged on its rear edge, 2 shelves) over 3 drawers
+//  2. pantry column: one upper door (hinged on its rear edge, no shelves) over 3 drawers
 //  3. tall black-glass fridge (fridge.js) with one drawer below
 //  4. range + drawer below (range.js)
 //  5. base: tilt-out sponge tray over double doors (under sink), WH switches beside it · wide forward drawer, fixed panel below
@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
 import { K, lmat, wood, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { worldUV } from '../soft.js';
+import { wardrobeGoods, pantryGoods, midUpperGoods, hoodUpperGoods } from './cabinet-goods.js';
 
 const L = (a, b) => [-b, -a];               // world x range → kitchen run local x range
 export const LOW_DEPTH = K.basement - K.KF - 0.004;   // max carcass depth below the wing floor (stays inside the basement wall)
@@ -123,12 +124,12 @@ export function buildKitchenCabinets(ctx) {
   // black trim above the fridge so the black glass reads floor-to-ceiling (3108)
   slab(col, [fbx0 + 0.008, fridgeY[1] + 0.004, -0.02], [fbx1 - 0.008, doorTop - 0.02, 0.004], lmat('black'));
   carcass(col, fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1], depth);
-  carcass(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth, [pUpperY[0] + 0.38, pUpperY[0] + 0.75]);
+  carcass(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth, [], { mat: matTiled('wallpaper', 1, 1) });   // open from top to bottom: no cabinet in this camper has shelves (user; 3108)
   pDrawers.forEach(([a, b]) => carcass(col, px0 + 0.015, px1 - 0.015, a, b, depth));
-  carcass(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth, [wardY[1] - 0.25]);
+  carcass(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth, [], { mat: matTiled('wallpaper', 1, 1) });
   carcass(col, cb0, cb1, K.W + 0.004, KITCHEN.cubby.y[1], 0.22, [], { mat: lmat('birch') });
-  pantryGoods(col, px0 + 0.015, px1 - 0.015, pUpperY[0], depth);
-  wardrobeStuff(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth);
+  pantryGoods(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth);
+  wardrobeGoods(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth);
 
   drawer({ run: col, x0: fbx0 + 0.008, x1: fbx1 - 0.008, y0: fDrawerY[0] - 0.012, y1: fDrawerY[1] + 0.012, depth: 0.48, room: LOW_DEPTH - 0.012, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
   // pantry: upper door hinged on its rear edge (viewer's right) + 3 Baltic-birch drawers
@@ -158,11 +159,11 @@ export function buildKitchenCabinets(ctx) {
     [u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
     [u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02],
   ]);
-  hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth);
-  hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth);
-  hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth);
-  storage(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, uDepth);
-  snacks(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, uDepth);
+  hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1) });
+  hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1) });
+  hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1) });
+  midUpperGoods(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02);
+  hoodUpperGoods(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02);
   ctx.microwaveBay = { run: up, x: [u1[0] + 0.012, u1[1] - 0.012], y0: K.upperBot + 0.02, depth: uDepth };
   slab(up, [ux0, K.upperBot - 0.012, -uDepth + 0.003], [u2[1] + 0.005, K.upperBot, 0], wood());
   slab(up, [u2[1] + 0.005, hoodTop - 0.012, -uDepth + 0.003], [ux1, hoodTop, 0], wood());
@@ -249,39 +250,6 @@ function utensils(g, w, h, d) {
   g.add(meshBox(w * 0.9, 0.04, d * 0.8, new THREE.MeshStandardMaterial({ color: 0x2e2e2e, roughness: 0.6 }), [0, 0.02, 0]));
   const steel = mat('stainless');
   for (let i = 0; i < 9; i++) g.add(meshBox(0.012, 0.004, 0.17 + (i % 3) * 0.02, steel, [w * (-0.38 + 0.095 * i), 0.045, (i % 2) * 0.05], { cast: false }));
-}
-function pantryGoods(run, x0, x1, y0, depth) {
-  const shelves = [y0 + 0.012, y0 + 0.38 + 0.006, y0 + 0.75 + 0.006];
-  const items = [[0.07, 0.24, 0.17, 0xd8b14a], [0.06, 0.2, 0.14, 0xb5452f], [0.09, 0.28, 0.06, 0x3a6d9a], [0.05, 0.18, 0.05, 0x6c3a2f], [0.08, 0.12, 0.12, 0xe8e0cc]];
-  const mats = items.map((it) => new THREE.MeshStandardMaterial({ color: it[3], roughness: 0.7 }));
-  let k = 0;
-  for (const sy of shelves) {
-    let x = x0 + 0.03;
-    while (x < x1 - 0.09) {
-      const idx = k++ % items.length;
-      const [w, h, d] = items[idx];
-      const b = new THREE.Mesh(boxGeo(w, h, d), mats[idx]);
-      b.position.set(x + w / 2, sy + h / 2, -depth + d / 2 + 0.05 + (k % 3) * 0.03); run.add(b);
-      x += w + 0.012;
-    }
-  }
-}
-function storage(run, x0, x1, y0, depth) {
-  run.add(meshBox(0.26, 0.14, 0.24, new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.5 }), [x1 - 0.17, y0 + 0.07, -depth / 2]));
-  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0xb53a2f, roughness: 0.4 }));
-  c.position.set(x0 + 0.12, y0 + 0.1, -depth / 2); run.add(c);
-}
-function snacks(run, x0, x1, y0, depth) {
-  [[0.16, 0.1, 0.06, 0x2f5fa5], [0.12, 0.14, 0.05, 0xe0b33a], [0.1, 0.08, 0.08, 0xd8d2c4]].forEach(([w, h, d, c], i) => run.add(meshBox(w, h, d, new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }), [x0 + 0.1 + i * 0.16, y0 + h / 2, -depth / 2])));
-}
-function wardrobeStuff(run, x0, x1, y0, y1, depth) {
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, x1 - x0 - 0.02, 10), mat('satinNickel'));
-  rod.rotation.z = Math.PI / 2; rod.position.set((x0 + x1) / 2, y1 - 0.31, -depth / 2); run.add(rod);
-  run.add(meshBox(0.17, 0.12, 0.26, new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.6 }), [x0 + 0.1, y0 + 0.07, -depth / 2]));
-  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 20), new THREE.MeshStandardMaterial({ color: 0xe0601a, roughness: 0.6 }));
-  cord.rotation.x = Math.PI / 2; cord.position.set(x1 - 0.08, y0 + 0.02, -depth / 2); run.add(cord);
-  const cols = [0x3b4a5c, 0x7a3b2e, 0x2f2f33];
-  cols.forEach((c, i) => run.add(meshBox(0.03, 0.5, 0.28, new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }), [x0 + 0.06 + i * 0.07, y1 - 0.58, -depth / 2])));
 }
 function paperTowel(root) {
   // wall-mounted under the cabinet, forward of the window: two wood plates, bronze arms, wood dowel (2338, 6178)

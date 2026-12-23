@@ -19,6 +19,7 @@ const needsUV = (m) => !!(m.map || m.normalMap || m.roughnessMap || m.metalnessM
 function matSig(m) {
   if (m.emissive && m.emissive.getHex() !== 0) return null;        // lamp lenses / LEDs toggle per fixture
   if (m.userData?.unique) return null;
+  if (m.clippingPlanes?.length) return null;                       // each door's glass is cut along its own window line: sharing one material cut the right doors along the left ones' plane
   const tex = (t) => (t ? t.uuid : '');
   const c = (x) => (x && x.isColor ? x.getHexString() : '');
   return JSON.stringify([m.type, c(m.color), m.roughness, m.metalness, c(m.emissive), m.emissiveIntensity, tex(m.map), tex(m.normalMap), m.normalScale?.toArray?.(), tex(m.roughnessMap), tex(m.metalnessMap), tex(m.bumpMap), m.bumpScale, tex(m.alphaMap), tex(m.emissiveMap),

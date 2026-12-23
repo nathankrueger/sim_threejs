@@ -8,7 +8,7 @@ import { createLight, allLights } from '../../core/lights.js';
 import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
 import { K, lmat } from './kit.js';
-import { twinDome, lensGlowTexture } from './soft.js';
+import { twinDome, lensTextures } from './soft.js';
 import { OPENINGS } from '../../layout.js';
 import { tube as gtube } from '../../core/geom.js';
 
@@ -18,15 +18,15 @@ export function buildLights(ctx) {
   const { app, root } = ctx;
   const white = lmat('whitePlastic');
 
-  // Every dome in the camper is the same product: white oval base, two prismatic lenses split by a
-  // waisted centre bar with a push button (3076, 3079, 3093, 2338). Long axis along local x.
+  // Every dome in the camper is the same product: one white pillow with a clear checkered lens on each half and a
+  // push button on the white strip between them (3076, 3079, 3093, 2338). Long axis along local x.
   const dome = (id, label, pos, { rotY = 0, tilt = 0, group = 'Lights', intensity = 1.0, distance = 3.8 } = {}) => {
     const g = new THREE.Group(); g.name = 'twinDome'; g.userData.static = true; g.position.set(...pos); g.rotation.set(0, rotY, tilt, 'ZYX'); root.add(g);
     const p = twinDome();
-    const base = new THREE.Mesh(p.base, white), bar = new THREE.Mesh(p.button, mat('plasticGrey')); base.receiveShadow = true; g.add(base, bar);
+    const base = new THREE.Mesh(p.base, white), bar = new THREE.Mesh(p.button, white); base.receiveShadow = true; g.add(base, bar);
     const lenses = p.lenses.map((q) => { const l = new THREE.Mesh(q, new THREE.MeshStandardMaterial()); g.add(l); return l; });
-    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: GLOW, clickTargets: [...lenses, bar] });
-    if (fx.lensMat) { fx.lensMat.emissiveMap = lensGlowTexture(); fx.lensMat.needsUpdate = true; }
+    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: GLOW, soft: true, clickTargets: [...lenses, bar, base] });
+    if (fx.lensMat) { const t = lensTextures(); Object.assign(fx.lensMat, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
   const reader = (id, label, pos, target, group = 'Lights') => {

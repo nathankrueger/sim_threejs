@@ -52,7 +52,8 @@ const meta = await page.evaluate(async () => {
   };
   let cap = 1 << 20, nt = 0, tm = new Int32Array(cap), pos = new Float32Array(cap * 9); const V = app.camera.position.constructor, a = new V();
   const M4 = app.root.matrixWorld.constructor, im = new M4(), wm = new M4();
-  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  // cabinet doors are left out, so the light inside a cabinet is the light it gets when you open it (shut, nobody sees it)
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible || p.userData.bakeOpen) return false; return true; };
   app.root.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position || !shown(o)) return;
     const G = o.geometry, P = G.attributes.position, I = G.index, n = I ? I.count : P.count;
@@ -67,7 +68,7 @@ const meta = await page.evaluate(async () => {
   const w = new V(), t = new V();
   for (const f of allLights()) { const L = f.light; if (!L) continue; L.getWorldPosition(w); const z = giZone(app, w), vi = vols.findIndex((v) => v.zone === z); if (vi < 0) continue;
     let dir = [0, -1, 0], co = 0, ci = 0; if (L.isSpotLight) { L.target.getWorldPosition(t); t.sub(w).normalize(); dir = t.toArray(); co = Math.cos(L.angle); ci = Math.cos(L.angle * (1 - L.penumbra)); }
-    const k = f.intensity; lamps.push([w.x, w.y, w.z, L.isSpotLight ? 1 : 0, L.color.r * k, L.color.g * k, L.color.b * k, L.distance, ...dir, co, ci, L.decay, vi, 0]); names.push({ id: f.id, vol: vi, intensity: k, pos: w.toArray().map((v) => +v.toFixed(3)) }); }
+    const k = f.intensity; lamps.push([w.x, w.y, w.z, L.isSpotLight ? 1 : 0, L.color.r * k, L.color.g * k, L.color.b * k, L.distance, ...dir, co, ci, L.decay, vi, L.userData.soft ? 1 : 0]); names.push({ id: f.id, vol: vi, intensity: k, pos: w.toArray().map((v) => +v.toFixed(3)) }); }
   const pe = app.photoEnv, tex = avg(pe.pad.material.map);
   const head = new Int32Array([nt, mats.length, lamps.length, vols.length]);
   const glob = new Float32Array([...pe.sunDir.toArray(), 3.0, 3.0 * 0.96, 3.0 * 0.9, tex[0], tex[1], tex[2], pe.rotY, 0.85, cutList.length]);

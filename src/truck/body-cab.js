@@ -8,6 +8,7 @@ import { D, beltAt, roofTopY, sideS, SIDE, ghZ, GH } from './dims.js';
 import { TM } from './mats.js';
 import { patch, skinPanel } from './loft.js';
 import { roundedRectShape } from '../core/geom.js';
+import { buildTowMirror } from './tow-mirror.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const shapeFrom = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -71,13 +72,14 @@ export function buildCab(root, { badgePS }) {
   };
 
   // ------------------------------------------------------------------ doors
-  const beltPts = (x0, x1, dy, n = 24) => { const p = []; for (let i = 0; i <= n; i++) { const x = x1 + ((x0 - x1) * i) / n; p.push([x, beltAt(x) + dy]); } return p; }; // x1 → x0
+  const beltPts = (x0, x1, dy, n = 56) => { const p = []; for (let i = 0; i <= n; i++) { const x = x1 + ((x0 - x1) * i) / n; p.push([x, beltAt(x) + dy]); } return p; }; // x1 → x0
   const arc = (cx, cy, r, a0, a1, n = 10) => { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; };
   // front door: frame = sail + A-pillar edge + roof-rail header + B-pillar upright; glass fills the rest
-  const ySail = ws.by + (ws.bx - 0.075 - 0.003 - 0.036 - (FX - 0.062)) / kA;   // where the glass's A-pillar edge meets the sail
+  const GF = FX - 0.168, GT = FX - 0.205;                                       // glass front edge at the belt / at the A-pillar: the sail ahead of it carries the mirror (6810, 2772)
+  const ySail = ws.by + (ws.bx - 0.075 - 0.003 - 0.036 - GT) / kA;              // where the glass's A-pillar edge meets the sail
   const yA = ws.by + (ws.bx - 0.075 - 0.003 - FX) / kA;                         // door frame front edge meets the A-pillar line
   const frontOuter = [...beltPts(BX, FX, -0.03).reverse(), [FX, yA], [XA(yR) - 0.003, yR], [BX + 0.012, yR], [BX, yR - 0.012]];
-  const frontGlass = [...beltPts(BX + 0.03, FX - 0.062, 0.008, 20).reverse(), [FX - 0.062, ySail], [XA(gTop) - 0.039, gTop], [BX + 0.042, gTop], [BX + 0.03, gTop - 0.012]];
+  const frontGlass = [...beltPts(BX + 0.03, GF, 0.008, 48).reverse(), [GT, ySail], [XA(gTop) - 0.039, gTop], [BX + 0.042, gTop], [BX + 0.03, gTop - 0.012]];
   // rear door: B-pillar applique (6 cm) + header; body-colour panel behind the glass up to the C-pillar
   const rt = 0.10, rb = 0.04, o = 0.022;
   const rearGlassRear = [...arc(GX + rt, gTop - rt, rt, Math.PI / 2, Math.PI, 8), ...arc(GX + rb, beltAt(GX) + 0.008 + rb, rb, Math.PI, Math.PI * 1.5, 6)];
@@ -259,34 +261,9 @@ export function buildCab(root, { badgePS }) {
   // ----------------------------------------------------------- tow mirrors
   for (const key of ['fl', 'fr']) {
     const d = out.doors[key];
-    const mount = new THREE.Group(); // on the door's front-upper corner (sail)
-    mount.position.set(-0.034, 1.47, ghZ(1.47) - W + 0.004);   // on the door's black sail (front of the glass)
-    d.door.add(mount);
-    const sail = new THREE.Mesh(roundedBoxGeo(0.05, 0.12, 0.03, 0.01), TM.gloss());   // mirror foot
-    sail.name = 'mirrorFoot'; sail.position.set(0, -0.005, 0.012); mount.add(sail);
-    const fold = new THREE.Group(); mount.add(fold);
-    for (const y of [0.04, -0.05]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.032, 0.25), TM.gloss());
-      arm.position.set(-0.012, y, 0.14); fold.add(arm);
-    }
-    const tele = new THREE.Group(); fold.add(tele);
-    const head = new THREE.Group(); head.position.set(-0.035, 0.02, 0.33); tele.add(head);
-    const housing = new THREE.Mesh(roundedBoxGeo(0.12, 0.34, 0.235, 0.03), TM.gloss());
-    housing.castShadow = true; head.add(housing);
-    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xe8eef2, metalness: 1, roughness: 0.02 });
-    head.rotation.y = key === 'fl' ? -0.24 : -0.30;                        // toed in at the driver's eye
-    const glassUp = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), mirrorMat.clone());
-    glassUp.material.name = 'mirror'; glassUp.material.userData.unique = true; glassUp.name = 'towMirrorGlass'; glassUp.userData.noMerge = true;   // core/mirrors.js makes it a real reflector
-    glassUp.rotation.y = -Math.PI / 2; glassUp.position.set(-0.0712, 0.058, 0); head.add(glassUp);
-    const glassLo = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.095), mirrorMat);
-    glassLo.rotation.y = -Math.PI / 2; glassLo.position.set(-0.0715, -0.1, 0); glassLo.rotation.x = 0.06; head.add(glassLo);
-    const turn = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.024, 0.19), null);
-    turn.position.set(0.062, 0.125, 0); head.add(turn);
-    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.03), null);
-    marker.position.set(0.012, 0.172, 0.06); head.add(marker);
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), null);
-    puddle.rotation.x = Math.PI / 2; puddle.position.set(0, -0.175, 0.02); head.add(puddle);
-    out.mirrors[key] = { mount, fold, tele, head, turn, marker, puddle, side: d.side };
+    const m = buildTowMirror(key);                               // on the door's black sail, ahead of the glass
+    m.mount.position.set(-0.092, 1.47, ghZ(1.47) - W + 0.002); d.door.add(m.mount);
+    out.mirrors[key] = { ...m, side: d.side };
   }
   return out;
 }

@@ -178,7 +178,7 @@ function bathWall(ctx) {
     acc += dt; if (acc < 1) return; acc = 0;
     const g = cs.ctx, w = 330;
     g.fillStyle = '#bfc8b5'; g.fillRect(0, 0, w, 196);
-    g.fillStyle = '#1b2019'; g.font = 'bold 104px monospace'; g.textAlign = 'right'; g.fillText(clockStr(app, true), 262, 104);
+    g.fillStyle = '#1b2019'; g.font = 'bold 104px monospace'; g.textAlign = 'right'; g.fillText(clockStr(app, true), 262, 104, 252);                 // squeezed when the hour has two digits
     g.font = 'bold 34px monospace'; g.fillText(String(Math.floor((app.timeOfDay * 86400) % 60)).padStart(2, '0'), 318, 104);
     g.font = '15px sans-serif'; g.textAlign = 'left'; g.fillText('DATE  MONTH', 14, 128); g.fillText('DAY', 140, 128); g.fillText('TEMP', 236, 128);
     g.font = 'bold 36px monospace'; g.fillText('19-12', 10, 172); g.fillText('SAT', 130, 172); g.fillText((Math.round(sys.cabinF * 10) / 10).toFixed(1), 220, 172);

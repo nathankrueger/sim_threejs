@@ -23,6 +23,7 @@ const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
  *  clickTargets              Object3D[] clickable to toggle (defaults to lenses)
  *  register                  false to skip HUD/click registration (e.g. brake lights driven by code)
  *  on                        initial state
+ *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightzones.js, tracer.c)
  *  castShadow                (spot only, use sparingly)
  */
 export function createLight(o) {
@@ -30,7 +31,7 @@ export function createLight(o) {
     id, label = id, group = 'Lights', parent, position = [0, 0, 0], kind = 'point',
     color = 0xfff1dc, intensity = 3, distance = 6, decay = 2, angle = Math.PI / 3, penumbra = 0.6,
     target = null, lenses = [], lensColor = color, lensGlow = 2.5, clickTargets = null,
-    register = true, on = false, castShadow = false, lensBase = null,
+    register = true, on = false, castShadow = false, lensBase = null, soft = false,
   } = o;
   let light = null;
   if (kind !== 'none') {
@@ -48,7 +49,7 @@ export function createLight(o) {
         light = new THREE.PointLight(color, 0, distance, decay);
       }
       light.position.set(...position);
-      light.userData.fixtureId = id;
+      light.userData.fixtureId = id; light.userData.soft = soft;
       parent.add(light);
     }
   }

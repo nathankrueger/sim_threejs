@@ -253,6 +253,7 @@ export class App {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       keys[e.code] = true;
       if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
+      if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleCrouch();
       if (e.code === 'KeyV') this.toggleWalk();
       if (e.code === 'KeyF') this.toggleTruckSeat();
       if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
@@ -280,7 +281,7 @@ export class App {
       this.walk.yaw = Math.atan2(-d.x, -d.z);
       this.walk.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
       this.walk.vy = 0;
-      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; }
+      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; this.walk.crouch = false; }
     }
     if (mode === 'orbit') this.zoom = 1;   // orbit zooms by dollying; walk/seat zoom is the field of view
     if (this.zoom !== undefined) this._applyFov();
@@ -337,6 +338,9 @@ export class App {
     this._seat = d.seat;
     setTimeout(() => this.setMode('seat', { pos: v.pos, target: v.target }), 350);
   }
+
+  /** C while walking: crouch down (look under the table, into low cabinets); C again stands up. */
+  toggleCrouch() { if (this.mode === 'walk') this.walk.crouch = !this.walk.crouch; }
 
   /** Toggle free walking: drops you on the ground (or camper floor) where the camera is. */
   toggleWalk() {
@@ -436,7 +440,8 @@ export class App {
     move.multiplyScalar((w.joy?.run ? 6.0 : run) * dt);
 
     this._ensureSafetyFloors();
-    if ((w.eyeNow ?? w.eye) < 1.2) move.multiplyScalar(0.45);            // crawling on the cabover mattress
+    if ((w.eyeNow ?? w.eye) < 1.2) move.multiplyScalar(0.45);            // crouching, or crawling on the cabover mattress
+    const tall = w.crouch ? WALK.crouch : w.eye;
     const I = CAMPER.interior, C = CAMPER, inv = _rigInv.copy(this.root.matrixWorld).invert(), local = (x, y, z) => _rigP.set(x, y, z).applyMatrix4(inv);
     const inCabin = (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight; }, cabinNow = inCabin(cam.position.x, cam.position.z);
     const boxes = [];
@@ -449,7 +454,7 @@ export class App {
       boxes,
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
       // headroom: kneel under the cabover ceiling
-      eyeAt: (x, z, y) => { const p = local(x, y, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._ceilingAt(p.x) - y - 0.12, 0.45, w.eye) : w.eye; },
+      eyeAt: (x, z, y) => { const p = local(x, y, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._ceilingAt(p.x) - y - 0.12, 0.45, tall) : tall; },
     }, dt, k.Space);
     w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);

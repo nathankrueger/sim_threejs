@@ -11,19 +11,20 @@ export function buildLighting(app, root, parts) {
   const byZ = (arr, s) => arr.filter((m) => Math.sign(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).z) === s);   // baked parts sit at the origin: use bounds
   root.updateMatrixWorld(true);
 
-  const L = {};
+  const L = {}, LOW = 15, HIGH = 34;
   const common = { group: 'Truck Lights', register: false };
   // Low beams (real spot lights) — lenses = low projectors
   for (const [k, s] of [['L', -1], ['R', 1]]) {
-    L['low' + k] = createLight({ ...common, id: 'truck.low' + k, parent: root, kind: 'spot', position: [5.36, 1.16, s * 0.72], target: [16, 0.2, s * 1.6], color: 0xf4f7ff, intensity: 90, distance: 70, angle: 0.42, penumbra: 0.55, decay: 1.6, lenses: byZ(front.lamps.low, s), lensColor: 0xeef4ff, lensGlow: 6, lensBase: 0x3a3f45 });
+    L['low' + k] = createLight({ ...common, id: 'truck.low' + k, parent: root, kind: 'spot', position: [5.36, 1.13, s * 0.80], target: [16, 0.1, s * 1.2], color: 0xf1f5ff, intensity: LOW, distance: 70, angle: 0.86, penumbra: 1, decay: 1.0, lenses: byZ(front.lamps.low, s), lensColor: 0xeef4ff, lensGlow: 6, lensBase: 0x3a3f45 });
     L['high' + k] = createLight({ ...common, id: 'truck.high' + k, parent: root, kind: 'none', lenses: byZ(front.lamps.high, s), lensColor: 0xeef4ff, lensGlow: 7, lensBase: 0x2a2e33 });
-    L['turnF' + k] = createLight({ ...common, id: 'truck.turnF' + k, parent: root, kind: 'none', lenses: [...byZ(front.lamps.turnF, s), cab.mirrors[s < 0 ? 'fl' : 'fr'].turn], lensColor: 0xff9a1a, lensGlow: 9, lensBase: 0x6a3a08 });
+    L['turnF' + k] = createLight({ ...common, id: 'truck.turnF' + k, parent: root, kind: 'none', lenses: byZ(front.lamps.turnF, s), lensColor: 0xff9a1a, lensGlow: 9, lensBase: 0x6a3a08 });
+    L['mirror' + k] = createLight({ ...common, id: 'truck.mirrorLamp' + k, parent: root, kind: 'none', lenses: cab.mirrors[s < 0 ? 'fl' : 'fr'].lamps, lensColor: 0xff9a1a, lensGlow: 9, lensBase: 0xa9abad });   // clear when off, amber when lit (6271, 2772)
     L['turnR' + k] = createLight({ ...common, id: 'truck.turnR' + k, parent: root, kind: 'none', lenses: s < 0 ? bed.lamps.turnL : bed.lamps.turnR, lensColor: 0xff1a10, lensGlow: 8, lensBase: 0xc0141c });
-    L['puddle' + k] = createLight({ ...common, id: 'truck.puddle' + k, parent: cab.mirrors[s < 0 ? 'fl' : 'fr'].head, kind: 'spot', position: [0, -0.18, 0.02], target: [0, -2, 0.25], color: 0xfff2dc, intensity: 6, distance: 4, angle: 0.75, penumbra: 0.8, lenses: [cab.mirrors[s < 0 ? 'fl' : 'fr'].puddle], lensGlow: 5 });
+    L['puddle' + k] = createLight({ ...common, id: 'truck.puddle' + k, parent: cab.mirrors[s < 0 ? 'fl' : 'fr'].head, kind: 'spot', position: cab.mirrors[s < 0 ? 'fl' : 'fr'].puddleAt, target: [0, -2, 0.25], color: 0xfff2dc, intensity: 6, distance: 4, angle: 0.75, penumbra: 0.8, lenses: [cab.mirrors[s < 0 ? 'fl' : 'fr'].puddle], lensGlow: 5 });
   }
   L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xf2f6ff, lensGlow: 2.1, lensBase: 0xcdc9c2 });   // frosted light guides
   L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 2.0, lensBase: 0x2e3134 });   // modest: stays under the bloom threshold
-  L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || []), ...Object.values(cab.mirrors).map((m) => m.marker)], lensColor: 0xff9a1a, lensGlow: 6, lensBase: 0x7a4a10 });
+  L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || [])], lensColor: 0xff9a1a, lensGlow: 6, lensBase: 0x7a4a10 });
   L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff1208, lensGlow: 3, lensBase: 0xb01018 });
   L.brake = createLight({ ...common, id: 'truck.brake', parent: root, kind: 'none', lenses: [...bed.lamps.brake, ...bed.lamps.chmsl], lensColor: 0xff1208, lensGlow: 10, lensBase: 0xa50e15 });
   L.cargo = createLight({ ...common, id: 'truck.cargo', parent: root, kind: 'none', lenses: bed.lamps.cargo || [], lensColor: 0xffffff, lensGlow: 7, lensBase: 0x3a3a3c });
@@ -41,6 +42,8 @@ export function buildLighting(app, root, parts) {
   let lastMarkers = null;
 
   const engine = () => app.devices.truck;
+  const level = (fx, g) => { if (g) fx.lensGlow = g; fx.set(g > 0); };
+  const glow = (m, k) => { m.visible = k > 0; m.material.color.setRGB(0.90 * k, 0.95 * k, k); };
   function update(dt) {
     const running = engine()?.isRunning?.() ?? false;
     const ign = engine()?.ignitionOn?.() ?? false;
@@ -50,10 +53,12 @@ export function buildLighting(app, root, parts) {
     L.lowL.set(lightsOn); L.lowR.set(lightsOn);
     const hi = lightsOn && st.high;
     L.highL.set(hi); L.highR.set(hi);
-    for (const k of ['lowL', 'lowR']) { const l = L[k].light; if (l) { l.angle = hi ? 0.5 : 0.42; L[k].intensity = hi ? 160 : 90; L[k].set(lightsOn); } }
-    L.drl.set(running || parking);
+    for (const k of ['lowL', 'lowR']) { const l = L[k].light; if (l) { L[k].intensity = hi ? HIGH : LOW; L[k].set(lightsOn); } }
+    const drl = running || parking;
+    level(L.drl, drl ? (night ? 1.15 : 2.1) : 0);            // after dark the picture is exposed for the dark: full glow would burn to flat white
+    front.lamps.glowLow.forEach((m) => glow(m, lightsOn ? 2.6 : drl ? 0.30 : 0)); front.lamps.glowHigh.forEach((m) => glow(m, hi ? 3.2 : lightsOn ? 0.7 : drl ? 0.30 : 0));   // both pockets light up (2772)
     L.fog.set(st.fog && lightsOn);
-    L.roof.set(parking);
+    level(L.roof, parking ? (night ? 1.6 : 6) : 0);
     L.tail.set(parking);
     const gear = engine()?.gear?.() ?? 'P';
     const throttle = engine()?.throttle?.() ?? 0;
@@ -70,8 +75,9 @@ export function buildLighting(app, root, parts) {
     } else { st.blinkT = 0; st.phase = false; }
     const left = blinking && st.phase && (st.hazard || st.turn === 'left');
     const right = blinking && st.phase && (st.hazard || st.turn === 'right');
-    L.turnFL.set(left); L.turnRL.set(left || (!blinking && false));
-    L.turnFR.set(right); L.turnRR.set(right);
+    // front side markers and the mirrors' amber bars burn steadily with the parking lamps, and blink bright as turn signals (2772)
+    for (const [k, on, turning] of [['L', left, blinking && (st.hazard || st.turn === 'left')], ['R', right, blinking && (st.hazard || st.turn === 'right')]]) for (const n of ['turnF', 'mirror']) level(L[n + k], turning ? (on ? 9 : 0) : parking ? (night ? 0.55 : 2.2) : 0);
+    L.turnRL.set(left); L.turnRR.set(right);
     // puddle lamps when any front door open or approach at night
     const doorsOpen = parts.doorsOpen?.() ?? false;
     L.puddleL.set(doorsOpen && night); L.puddleR.set(doorsOpen && night);
@@ -83,7 +89,8 @@ export function buildLighting(app, root, parts) {
 
   return {
     L, st, update,
-    cycleHeadlights() { const order = ['off', 'parking', 'on', 'auto']; st.headlights = order[(order.indexOf(st.headlights) + 1) % 4]; },
+    lit: () => L.lowL.on,
+    cycleHeadlights() { const order = ['auto', 'on', 'parking', 'off']; st.headlights = order[(order.indexOf(st.headlights) + 1) % 4]; },   // the first turn from Auto lights them
     setHeadlights(m) { st.headlights = m; },
     toggleHigh() { st.high = !st.high; },
     toggleFog() { st.fog = !st.fog; },

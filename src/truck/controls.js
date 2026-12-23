@@ -9,6 +9,7 @@ import { createLight } from '../core/lights.js';
 import { playSfx, resumeAudio } from '../core/audio.js';
 import { DieselSound } from '../audio/diesel.js';
 import { D } from './dims.js';
+import { TRAVEL } from './tow-mirror.js';
 
 export function buildControls(app, root, parts) {
   const { cab, front, bed, chassis, interior, lighting, engineBay } = parts;
@@ -78,10 +79,10 @@ export function buildControls(app, root, parts) {
   // ---------------------------------------------------------- tow mirrors
   for (const k of ['fl', 'fr']) {
     const m = cab.mirrors[k];
-    const tele = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { m.tele.position.z = t * 0.085; } });
+    const tele = new Actuator({ duration: 2.2, ease: ease.inOut, apply: (t) => { m.tele.position.z = t * TRAVEL; } });
     const fold = new Actuator({ duration: 2.4, ease: ease.inOut, apply: (t) => { m.fold.rotation.y = -t * 1.25; } });
     act['mirror.tele.' + k] = tele; act['mirror.fold.' + k] = fold;
-    registerInteractable(m.head, {
+    registerInteractable(m.fold, {
       id: 'truck.mirror.' + k, label: (k === 'fl' ? 'Driver' : 'Passenger') + ' tow mirror', group: G,
       action: () => { playSfx('switch', m.head, { zone: 'any' }); tele.toggle(); },
       state: () => `${fold.isOpen ? 'Folded' : 'Open'} · ${tele.isOpen ? 'Extended' : 'In'}`,
@@ -211,7 +212,7 @@ export function buildControls(app, root, parts) {
   registerInteractable(interior.controls.headlightKnob, {
     id: 'truck.headlights', label: 'Headlight switch', group: GL,
     action: () => { lighting.cycleHeadlights(); playSfx('switch', interior.controls.headlightKnob, { zone: 'cab' }); },
-    state: () => hlLabel[lighting.st.headlights], verb: () => 'Turn',
+    state: () => hlLabel[lighting.st.headlights] + (lighting.st.headlights === 'auto' ? (lighting.lit() ? ' · lit' : ignitionOn() ? ' · off by day' : ' · off, ignition off') : ''), verb: () => 'Turn',
     extra: ['off', 'parking', 'on', 'auto'].map((m) => ({ label: hlLabel[m], action: () => lighting.setHeadlights(m) })),
   });
   registerInteractable(interior.controls.turnStalk, {

@@ -46,7 +46,7 @@ export function buildBath(ctx) {
 
   // ---------------------------------------------------------------- the molded unit and everything mounted on it
   const RF = OPENINGS.roof.bathFan;
-  buildMold(ctx, { door: B.door, doorTop: B.doorTop, fan: { x: RF.x, z: RF.z, half: 0.196 } });
+  buildMold(ctx, { door: B.door, doorTop: B.doorTop, fan: { x: RF.x, z: RF.z, half: 0.181 } });
   const fx = buildFixtures(ctx), drain = fx.drain;
   walkable(app, [M.panX0, K.F, M.panZ0], [M.xR, M.pan, K.bathZ]);                                  // shower pan
   walkable(app, [M.xL, K.F, M.zB], [M.panX0, M.ledge, M.zD]); walkable(app, [M.panX0, K.F, M.zB], [M.xR, M.ledge, M.panZ0]);   // platform: toilet leg, ledge

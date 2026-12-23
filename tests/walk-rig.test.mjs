@@ -49,6 +49,13 @@ test('walking into the real camper', { timeout: 100000 }, async (t) => {
     await run((id) => { T.activate(id); T.settle(); }, id); const r = await fuzz({ n: 120, deck: true }); await run((id) => { T.activate(id); T.settle(); }, id);
     assert.deepEqual(r.below.slice(0, 3), []); assert.deepEqual(r.stuck.slice(0, 3), []);
   });
+  await t.test('C crouches, C again stands up, and neither moves your feet', async () => {
+    const r = await run(() => {
+      const { app, w, C } = T, tick = (n) => { for (let i = 0; i < n; i++) app._updateWalk(1 / 60); }, key = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })), eye = () => +(app.camera.position.y - w.feet).toFixed(2);
+      app.setMode('walk', { pos: [-0.9, C.floorY + w.eye, 0.12], target: [1, C.floorY + w.eye, 0.12] }); w.feet = C.floorY; w.joy = null; tick(60); const up = eye(); key(); tick(90); const down = eye(), feet = w.feet; key(); tick(90); return { up, down, again: eye(), feet, floor: C.floorY };
+    });
+    assert.ok(r.down < 1.05 && r.down > 0.8, `crouched eye height ${r.down}`); assert.ok(r.up > 1.5 && Math.abs(r.again - r.up) < 0.03, `standing ${r.up}, after ${r.again}`); assert.ok(Math.abs(r.feet - r.floor) < 0.02, `feet at ${r.feet}`);
+  });
   await t.test('wandering anywhere inside for minutes never drops you below the floor or out through a wall', async () => {
     const r = await run(() => { const bad = []; T.app.setMode('walk', { pos: [-1.6, T.C.floorY + T.w.eye, 0.1], target: [5, 2.9, 0.1] }); T.w.feet = T.C.floorY; T.set('door.entry', /^closed/i);
       for (let i = 0; i < 9000; i++) { if (i % 25 === 0) { T.w.yaw = T.rnd() * 6.283; T.w.joy = { x: 0, y: -1, run: T.rnd() < 0.3 }; } T.app._updateWalk([1 / 60, 0.05][i & 1]); const p = T.app.camera.position; if ((T.w.feet < T.C.floorY - 0.001 || p.x < T.I.xRear || Math.abs(p.z) > T.I.zRight || p.x > T.C.noseTipX) && bad.length < 3) bad.push([p.x, T.w.feet, p.z].map((v) => +v.toFixed(2))); }

@@ -11,7 +11,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt } from './kit.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles } from './kit.js';
 import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
@@ -81,7 +81,8 @@ export function buildBed(ctx) {
 
   // ================================================================== raised vinyl step between bench face and kitchen face (2796, 3103–3107)
   const sx = DINETTE.front.x0, sz = [K.dinetteAisleZ + 0.001, K.KF - 0.001];
-  slab(root, [sx - 0.012, K.W - 0.006, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.002 }).name = 'stepTop';
+  // seven rows of tiles ACROSS the camper, joints where 3105 has them (scripts/tex/gen.mjs plank)
+  layTiles(slab(root, [sx - 0.012, K.W - 0.006, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.002 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';
   slab(root, [sx + 0.022, K.F + 0.006, sz[0]], [sx + 0.034, K.W - 0.0065, sz[1]], lmat('blackMatte'), { cast: false });      // dark reveal behind the drawer front
   // one wood drawer spans the whole front, 6 mm reveal all round, pull centred on it
   drawer({ run: makeRun(root, '-x', sx), x0: sz[0] + 0.005, x1: sz[1] - 0.005, y0: K.F + 0.014, y1: K.W - 0.013, z: -0.0195, depth: 0.42, travel: 0.36, id: 'bed.stepDrawer', label: 'Step drawer', group: G, pull: { len: 0.16 } });
@@ -98,10 +99,10 @@ export function buildBed(ctx) {
     for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0016); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
     add(mergeAt(geos), new THREE.MeshStandardMaterial({ name: 'duvetButton', color: 0x8f8a8a, roughness: 0.35 }), 'duvetButtons');
   }
-  // two black quilted shams leaning back on the striped sleeping pillows (3085, 3083)
+  // two plain black shams with a flat stitched hem, no quilting (user), leaning back on the striped sleeping pillows (3085, 3083)
   const black = clothMat('black');
   [[-0.345, 4, 0.03], [0.330, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.45, 0.66, 0.13, { seed, nx: 14, nz: 16 }), stripe, 'pillowBack'); q.rotation.set(0, yaw, 0.10); q.position.set(3.000, mTop + 0.078, z); });
-  [[-0.322, 3, 0.035], [0.350, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.47, 0.67, 0.155, { seed, seams: 5, flange: 0.032 }), black, 'pillow'); q.rotation.set(0, yaw, 0.70); q.position.set(2.860, mTop + 0.215, z); });
+  [[-0.322, 3, 0.035], [0.350, 8, -0.05]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.47, 0.67, 0.155, { seed, flange: 0.034 }), black, 'pillow'); q.rotation.set(0, yaw, 0.70); q.position.set(2.860, mTop + 0.215, z); });
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [3.262, P, -zW + 0.003], [3.27, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
@@ -112,11 +113,20 @@ export function buildBed(ctx) {
     const w = OPENINGS.windows[key];
     hangValance(root, valance(w.x[1] - w.x[0] + 0.17, { depth: 0.125, hEnd: 0.155, hMid: 0.075 }), [(w.x[0] + w.x[1]) / 2 - 0.012, w.y[1] + 0.128, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
   }
-  // soft felt ribs where the raised centre of the ceiling rolls down to the sides (3085, 3079)
+  // Two low padded ribs under the ceiling, from the bed opening to about mid-bed (3085, 3079, 3089): a soft ridge a hand
+  // wide and 3 cm deep, steeper on its outer side, that sinks back into the ceiling at the front.
   for (const s of [-1, 1]) {
-    const a = new THREE.Vector3(E + 0.05, 3.312, s * 0.60), b = new THREE.Vector3(2.60, 3.206, s * 0.56);
-    const g = new THREE.CapsuleGeometry(0.042, a.distanceTo(b), 8, 20); g.scale(1.5, 1, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); worldUV(g, 0.5);
-    add(g, felt, 'cabCeilingRib').castShadow = false;
+    const x0 = E + 0.002, x1 = 2.50, NX = 60, NS = 18, half = 0.062, pos = [], uv = [], idx = [], sm = THREE.MathUtils.smoothstep;
+    for (let i = 0; i <= NX; i++) {
+      const x = x0 + (x1 - x0) * (1 - (1 - i / NX) ** 1.7), u = Math.min(1, (x1 - x) / 0.11), end = Math.sqrt(Math.max(0, 1 - (1 - u) * (1 - u))), zc = s * (0.600 - 0.045 * i / NX), w = half * (0.25 + 0.75 * end);
+      for (let j = 0; j <= NS; j++) {
+        const t = -1 + 2 * j / NS, side = t * s, q = side > 0 ? 1 - sm(side, 0.04, 0.92) : 1 - sm(-side, 0.02, 1), z = zc + t * w;
+        pos.push(x, app._ceilingAt(x) + 0.0015 - 0.031 * end * q, z); uv.push(x / 0.8, z / 0.8);
+        if (i && j) { const A = (i - 1) * (NS + 1) + j - 1, B = A + 1, C = i * (NS + 1) + j - 1, D = C + 1; idx.push(A, C, B, B, C, D); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    add(g, matTiled('ceilingFelt', 1, 1), 'cabCeilingRib').castShadow = false;       // the ceiling's own cloth, same scale
   }
 
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)

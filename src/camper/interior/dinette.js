@@ -11,7 +11,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease, seg, lerp } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate } from './kit.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate, layTiles } from './kit.js';
 import { channelCushion, cushionVinyl, valance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 
@@ -43,8 +43,8 @@ export function buildDinette(ctx) {
   ctx.breakers = { main: true, converter: true, kitchen: true, fridge: true, wh: true, ac: true };
 
   // ---------------------------------------------------------------- vinyl platform between the benches, level from the wall to the aisle (3095, 3104)
-  slab(root, [R.x1, K.W, zW + 0.002], [Fr.x0, deckY, zA], vinyl, { tile: 2.4, cast: false }).name = 'dinettePlatform';
-  slab(root, [R.x1, K.W - 0.048, zA - 0.02], [Fr.x0, K.W, zA], vinyl, { tile: 2.4, cast: false }).name = 'dinettePlatformLip';     // vinyl wraps over the front edge
+  layTiles(slab(root, [R.x1, K.W, zW + 0.002], [Fr.x0, deckY, zA], vinyl, { tile: 2.4, cast: false }), 'x', [R.x1 - 0.3, zA - 0.208]).name = 'dinettePlatform';
+  layTiles(slab(root, [R.x1, K.W - 0.048, zA - 0.02], [Fr.x0, K.W, zA], vinyl, { tile: 2.4, cast: false }), 'x', [R.x1 - 0.3, 0]).name = 'dinettePlatformLip';     // vinyl wraps over the front edge
   slab(root, [R.x1, K.F + 0.006, zA - 0.075], [Fr.x0, K.W - 0.0485, zA - 0.055], wood(), { grain: 'x' });                       // recessed kick board
   walkable(app, [R.x1, K.F, zW], [Fr.x0, deckY, zA]);
 
@@ -206,6 +206,8 @@ export function buildDinette(ctx) {
     onArrive: () => playSfx('thunk', table, { zone: 'camper', volume: 0.6 }),
   });
   conv.apply(0, 0);
+  // the light was baked with the table up: once it is down, its shadow has to leave the cushions (gi.js)
+  app.giLift = () => (conv.value > 0.55 ? { x: [R.x1 - 0.12, Fr.x0 + 0.12], z: [zW - 0.1, zA + 0.05], y: [K.seatBase - 0.06, K.tableTop + 0.05] } : null);
   registerInteractable([...backs.flatMap((b) => b.children), top], {
     id: 'dinette.bed', label: 'Dinette ↔ bed conversion', group: G,
     action: () => { if (seatAct.value > 0) seatAct.close(); conv.toggle(); },

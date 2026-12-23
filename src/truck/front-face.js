@@ -166,10 +166,21 @@ function tubGeo(loop, X0, h0, h1, grow = 0.003) {
   return meshGeo(verts, tris);
 }
 
+/** Light in a lit lamp pocket: a hot centre at the LED fading along the vertical flutes. */
+let _pg = null;
+function pocketGlow() {
+  if (_pg) return _pg;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 96);
+  const x0 = 157, r = g.createRadialGradient(x0, 50, 2, x0, 50, 135); for (const [t, v] of [[0, 255], [0.10, 215], [0.25, 130], [0.5, 66], [0.8, 26], [1, 8]]) r.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = r; g.fillRect(0, 0, 256, 96);
+  for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,0.30)' : 'rgba(255,255,255,0.07)'; g.fillRect(i * 10, 0, 6, 96); }
+  const e = g.createLinearGradient(0, 0, 0, 96); e.addColorStop(0, 'rgba(0,0,0,0.75)'); e.addColorStop(0.18, 'rgba(0,0,0,0)'); e.addColorStop(0.85, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,0.75)'); g.fillStyle = e; g.fillRect(0, 0, 256, 96);
+  _pg = new THREE.CanvasTexture(c); _pg.colorSpace = THREE.SRGBColorSpace; return _pg;
+}
+
 export function buildFrontFace(root, out) {
   const chrome = TM.chromeDS(), gloss = TM.gloss();
   const g = new THREE.Group(); g.name = 'frontFace'; root.add(g);
-  out.lamps.low = []; out.lamps.high = []; out.lamps.drl = []; out.lamps.turnF = []; out.lamps.fog = [];
+  out.lamps.low = []; out.lamps.high = []; out.lamps.glowLow = []; out.lamps.glowHigh = []; out.lamps.drl = []; out.lamps.turnF = []; out.lamps.fog = [];
   const add = (geo, mat, name, parent = g, shadow = false) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   const X0 = 5.345;                                            // grille / lamp face plane at the centreline
   const at = (h, y, z) => [X0 + h - frontBow(z), y, z];
@@ -282,6 +293,9 @@ export function buildFrontFace(root, out) {
     add(flute(0.668, 0.925, 1.003, 1.031, 0.008, 34, 0), M.reflector(), 'centerFlute', L);
     for (const [y, arr, nm] of [[1.128, out.lamps.low, 'lowBeamLED'], [0.908, out.lamps.high, 'highBeamLED']]) {
       const e = add(new THREE.BoxGeometry(0.006, 0.009, 0.03), null, nm, L); e.position.set(...at(-0.036, y, s * 0.80)); e.rotation.y = yaw(s * 0.8); arr.push(e);
+      // lit, the whole pocket shines: light spread over the fluted reflector, added on top of it (2772)
+      const gl = add(patch((u, v) => at(-0.0045, y - 0.036 + 0.072 * v, s * (0.676 + 0.202 * u)), 1, 1, { flip: s > 0 }), new THREE.MeshBasicMaterial({ name: 'lampGlow', map: pocketGlow(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), nm + 'Glow', L);
+      gl.visible = false; gl.receiveShadow = false; gl.renderOrder = 1; gl.userData.noMerge = gl.userData.noPick = true; gl.material.userData.unique = true; out.lamps[arr === out.lamps.low ? 'glowLow' : 'glowHigh'].push(gl);
       const hood = add(new THREE.BoxGeometry(0.018, 0.003, 0.036), M.reflector(), nm + 'Shade', L); hood.position.set(...at(-0.032, y + 0.0075, s * 0.80)); hood.rotation.y = yaw(s * 0.8);
     }
   }
