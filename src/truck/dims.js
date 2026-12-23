@@ -72,7 +72,9 @@ const ssd = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
 export function beltAt(x) {
   const bp = TRUCK.bPillarX;
   if (x <= bp) { const t = Math.min(1, (bp - x) / 0.72); return beltF + 0.019 * (1 - (1 - t) * (1 - t)); }   // 6810: 12 mm up in the first 30 cm, level from there to the kick
-  return beltF - 0.012 * (x - bp) / (TRUCK.frontDoorX - bp) - 0.098 * ssd(2.86, 3.32, x);
+  // front sill traced on 9458, 5546, 5683 and 6810: level behind, an 86 mm drop between x 2.92 and 3.26 (straight at 20° in its middle, 25 cm radius at both ends), level again to the sail
+  const m = 0.358, a = 2.917, b = 3.007, c = 3.142, d = 3.260, up = (q) => (q <= a ? 0 : q < b ? (q - a) ** 2 / (2 * (b - a)) : (b - a) / 2 + q - b), over = q => (q <= c ? 0 : q < d ? (q - c) ** 2 / (2 * (d - c)) : (d - c) / 2 + q - d);
+  return beltF - 0.002 * (x - bp) / (TRUCK.frontDoorX - bp) - m * (up(x) - over(x));
 }
 
 /**
@@ -92,21 +94,41 @@ export function sideS(y) {
 export const GH = { z0: -0.1153 };                   // outward offset at the belt pivot (D.beltY)
 export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble);
 
-/** Front fender's top edge and shoulder radius: level and tight where the A-pillar stands on it, broad over the wheel (9458, 1957). */
-export const fenderTopY = (x) => (x >= D.hoodRearX ? hoodTopY(x) : hoodTopY(D.hoodRearX) - (D.hoodRearX - x) * 0.03) - 0.008;
-export const fenderR = (x) => 0.012 + 0.066 * ssd(3.80, 4.12, x) - 0.018 * ssd(4.55, 5.0, x);
+/** Front fender's top edge and shoulder radius beside the A-pillar's foot (9458, 1957). */
+export const fenderTopY = (x) => HOOD.dome.y(x);
+export const fenderR = () => 0.012;
 /** Painted outer surface of the doors and pillars: bodyS below the belt, then parallel to the glass, 15 mm outside it. */
 const YG = 1.4635, YW = 1.05, BELT_IN = 0.1003;
-/** Doors and cab quarters, offset from cabHalfW: tucked to the rocker, a crease at yL with a faint hollow above it, widest at 1.05 m, then rolling in ever faster to the glass. */
-export function bodyS(y) {
-  if (y <= SIDE.yL) { const d = SIDE.yL - y; return -0.006 - 0.04 * d - 0.10 * d * d; }
+/**
+ * Doors and cab quarters, offset from cabHalfW. Section read off the B-pillar shut line in 1957 and 5546, heights on 9458, 5546, 5683 and 6810:
+ * from the rocker out to a ridge at yL; above it a facet leaning in by 16 degrees, 9 cm high, that catches the sky; its upper line is a narrow
+ * valley under the door panel's rolled lower edge. At the front of the front door that line runs down to 2 cm over the ridge and on across the fender.
+ */
+export const BAND = { t: 0.894, cove: 0.014, m: 0.285, w: 0.005, h: mono([[1.5, 0.094], [2.3, 0.094], [2.6, 0.092], [2.9, 0.0905], [3.1, 0.088], [3.3, 0.0845], [3.42, 0.082], [3.5, 0.0785], [3.55, 0.0725], [3.6, 0.061], [3.65, 0.0445], [3.7, 0.029], [3.75, 0.0198], [3.8, 0.019], [4.6, 0.019]]) };
+const ridge = (x) => 0.012 - 0.008 * ssd(3.35, 3.72, x);
+export function bodyS(y, x = 2) {
   if (y >= YW) return -BELT_IN * ((y - YW) / (YG - YW)) ** 1.67;
-  const h = YW - SIDE.yL, t = (y - SIDE.yL) / h; return (2 * t ** 3 - 3 * t * t + 1) * -0.006 + (t ** 3 - 2 * t * t + t) * -0.06 * h;
+  const { m, w, cove } = BAND, R = ridge(x), d = y - SIDE.yL, a = 0.10;
+  if (d <= -w) return R + a * d - (R - 0.002) / 0.04 * d * d;                     // always 18 mm in at the door's bottom edge
+  if (d < w) return R + a * d - (m + a) / (4 * w) * (d + w) ** 2;
+  const b = BAND.h(x), V = R - m * b; if (d <= b) return R - m * d;
+  const lip = 0.0045 * Math.min(1, b / 0.09), H = (t, h, p, q, u, v) => (2 * t ** 3 - 3 * t * t + 1) * p + (t ** 3 - 2 * t * t + t) * h * u + (3 * t * t - 2 * t ** 3) * q + (t ** 3 - t * t) * h * v;
+  if (d <= b + cove) return H((d - b) / cove, cove, V, V + lip, 0.05, 0.045);
+  const y1 = SIDE.yL + b + cove, h = YW - y1; return H((y - y1) / h, h, V + lip, 0, 0.045 * Math.min(1, b / 0.09), 0);
 }
+/** Mesh coordinate t of a height on the door, and back: the upper line lies at t = BAND.t everywhere, so one row of points follows it. */
+const bandKnots = (x) => { const b = BAND.h(x); return [[SIDE.yL, SIDE.yL], [BAND.t, SIDE.yL + b], [BAND.t + BAND.cove, SIDE.yL + b + BAND.cove], [YW, YW]]; };
+/** Smooth monotone curve through [x, v] points (Fritsch-Carlson), constant beyond the ends. */
+function mono(P) {
+  const n = P.length, d = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0])), m = P.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  return (x) => { if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1]; let i = 0; while (x > P[i + 1][0]) i++; const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, u = 1 - t; return (1 + 2 * t) * u * u * P[i][1] + t * u * u * h * m[i] + t * t * (3 - 2 * t) * P[i + 1][1] - t * t * u * h * m[i + 1]; };
+}
+const knotMap = (K, v, i, j) => { for (let k = 1; k < K.length; k++) if (v < K[k][i] && v > K[0][i]) return K[k - 1][j] + (K[k][j] - K[k - 1][j]) * (v - K[k - 1][i]) / (K[k][i] - K[k - 1][i]); return v; };
+export const bandY = (x, t) => knotMap(bandKnots(x), t, 0, 1);
 const SKIN_OUT = D.cabHalfW + bodyS(YG) - ghZ(YG);
-export const skinY = (y) => (y <= YG ? D.cabHalfW + bodyS(y) : ghZ(y) + SKIN_OUT);
+export const skinY = (y, x) => (y <= YG ? D.cabHalfW + bodyS(y, x) : ghZ(y) + SKIN_OUT);     // x only matters below 1.05 m, near the front shut line
 /** Front fender side at (x, y), w = its own half width there: level with the door at the shut line, opening out to the wheel (9575, 1957). */
-export const fenderZ = (x, y, w) => { const t = ssd(3.88, 4.45, x); return skinY(y) * (1 - t) + (w + sideS(y)) * t; };
+export const fenderZ = (x, y, w) => { const t = ssd(3.88, 4.45, x); return skinY(y, x) * (1 - t) + (w + sideS(y)) * t; };
 /** Outer face of the cab's back: upright to the bed rail, then leaning forward with the rear window (7 cm at the roof, drawing 5419). */
 export const backX = (y) => { const d = y - 1.44; return D.cabBackX + 0.142 * (d <= 0 ? 0 : d < 0.05 ? d * d / 0.1 : d - 0.025); };
 
@@ -133,7 +155,7 @@ export const GHO = (() => {
   const W = 0.011, GAP = 0.042, FX = TRUCK.frontDoorX, CX = TRUCK.rearDoorX, bp = TRUCK.bPillarX;
   const xF = bp + 0.112, xR = bp - 0.137;                     // glass edges at the B-pillar: a 12 cm black panel on each door (6810, 7811)
   // front: level at the pillar, bending over in one long curve into the A-pillar line (0.65)
-  const top = smooth([[bp + 0.002, 1.9180], [2.80, 1.9135], [2.90, 1.9035], [3.00, 1.8865], [3.08, 1.8660], [3.16, 1.8375], [3.24, 1.8005], [3.32, 1.7560], [3.42, 1.6930], [3.56, 1.6020]], 3);
+  const top = smooth([[bp + 0.002, 1.9180], [2.70, 1.9170], [2.80, 1.9120], [2.90, 1.9025], [3.00, 1.8865], [3.08, 1.8660], [3.16, 1.8375], [3.24, 1.8005], [3.32, 1.7560], [3.42, 1.6930], [3.56, 1.6020]], 3);
   const e = top[top.length - 1], c0 = offPath(top, GAP), ce = c0[c0.length - 1], K = [FX, ce[1] - 0.65 * (FX - ce[0])], cut = [...c0.slice(0, -1), ...turn(ce, K, [FX, 1.30], 0.15), [FX, 1.40]].filter((p, i, a) => !i || p[0] >= a[i - 1][0] - 1e-6);
   const sail = offPath(cut, -(GAP - W));                       // edge of the paint round the window and the mirror sail
   const front = { x: xF, mould: top, cut, hole: sail, tip: [3.516, 0], foot: 3.566 };
@@ -158,45 +180,49 @@ export const bowX = (x, z) => x - frontBow(z) * bowFade(x);
 /** Where a point of the finished hood sits on the unbowed one. */
 export const unbowX = (x, z) => { const b = frontBow(z); let X = x; for (let i = 0; i < 60; i++) X = x + b * bowFade(X); return X; };
 
-/** Smooth monotone curve through [x, v] points (Fritsch–Carlson), flat beyond the ends. */
-export function through(pts) {
-  const P = [...pts].sort((a, b) => a[0] - b[0]), n = P.length, d = [], m = [];
-  for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
-  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]));
-  return (x) => {
-    if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1];
-    let i = 0; while (x > P[i + 1][0]) i++; const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * h * m[i + 1];
-  };
+/** Line through [x, v] points without any trace of them in its curvature: straight between the points, averaged over ± 2 sg, read as a cubic B-spline. */
+export function flow(pts, sg = 0.03) {
+  const h = 0.01, x0 = pts[0][0], n = Math.ceil((pts[pts.length - 1][0] - x0) / h), at = (x) => { let i = 0; while (i < pts.length - 2 && x > pts[i + 1][0]) i++; const [a, b] = [pts[i], pts[i + 1]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); };
+  const T = Array.from({ length: n + 5 }, (_, i) => { let v = 0, w = 0; for (let k = -12; k <= 12; k++) { const g = Math.exp(-k * k / 32); v += g * at(x0 + (i - 2) * h + k * sg / 4); w += g; } return v / w; });
+  return (x) => { const q = Math.min(n, Math.max(0, (x - x0) / h)), i = Math.min(n - 1, Math.floor(q)), t = q - i, u = 1 - t; return (u * u * u * T[i + 1] + (3 * t * t * t - 6 * t * t + 4) * T[i + 2] + (3 * u * u * u - 6 * u * u + 4) * T[i + 3] + t * t * t * T[i + 4]) / 6; };
 }
 /**
- * The hood's character lines, [x, z, y], triangulated from 9575 and 2772: `dome` = upper edge of the raised middle, `foot` = where its
- * steep side lands on the flat strip beside it, `shut` = hood/fender shut line (10 cm below the middle over the wheel, climbing and
- * curling inward to the cowl's corner).
+ * The upper body's character lines [x, z, y], triangulated from 1957, 2772 and 9575 (cameras solved together, 3 to 5 px): `dome` = shoulder of
+ * the raised middle, running on over the fender to the A-pillar's foot; `foot` = where its slope lands on the shelf beside it; `shut` = hood/fender
+ * shut line in plan; `rim` = the shelf's outer crease on the fender. One surface (hoodSkin) carries all of them across the shut line.
  */
 const LINES = {
-  dome: [[3.948, 0.650, 1.5080], [4.00, 0.715, 1.4995], [4.05, 0.756, 1.4870], [4.10, 0.771, 1.4765], [4.15, 0.774, 1.4690], [4.30, 0.759, 1.4600], [4.50, 0.732, 1.4480], [4.70, 0.702, 1.4320], [4.90, 0.672, 1.4110], [5.05, 0.656, 1.3930], [5.15, 0.652, 1.3790]],
-  foot: [[3.948, 0.680, 1.5068], [4.00, 0.745, 1.4975], [4.05, 0.786, 1.4720], [4.10, 0.805, 1.4400], [4.20, 0.814, 1.4010], [4.40, 0.797, 1.3810], [4.60, 0.765, 1.3680], [4.80, 0.730, 1.3540], [5.00, 0.694, 1.3360], [5.165, 0.674, 1.3220]],
-  shut: [[3.948, 0.705, 1.5058], [4.00, 0.766, 1.4960], [4.05, 0.808, 1.4680], [4.10, 0.836, 1.4340], [4.15, 0.858, 1.4120], [4.20, 0.874, 1.3980], [4.30, 0.891, 1.3830], [4.45, 0.899, 1.3730], [4.60, 0.895, 1.3630], [4.80, 0.877, 1.3450], [5.00, 0.858, 1.3290], [5.10, 0.850, 1.3210]],
+  dome: [[3.70, 0.897, 1.4990], [3.85, 0.905, 1.5010], [3.93, 0.901, 1.5020], [4.00, 0.873, 1.5010], [4.05, 0.851, 1.4988], [4.10, 0.830, 1.4950], [4.20, 0.800, 1.4875], [4.30, 0.782, 1.4775], [4.40, 0.766, 1.4660], [4.50, 0.751, 1.4550], [4.60, 0.736, 1.4445], [4.70, 0.719, 1.4335], [4.80, 0.699, 1.4210], [4.90, 0.677, 1.4065], [5.00, 0.655, 1.3900], [5.10, 0.637, 1.3735], [5.22, 0.620, 1.3530]],
+  foot: [[3.70, 0.980, 1.4120], [3.85, 0.988, 1.4130], [3.93, 0.983, 1.4130], [4.00, 0.955, 1.4125], [4.05, 0.930, 1.4120], [4.10, 0.9045, 1.4110], [4.20, 0.870, 1.4080], [4.30, 0.850, 1.4015], [4.40, 0.8340, 1.3935], [4.50, 0.8190, 1.3850], [4.60, 0.8045, 1.3770], [4.70, 0.7885, 1.3695], [4.80, 0.7700, 1.3605], [4.90, 0.7480, 1.3500], [5.00, 0.7220, 1.3395], [5.10, 0.6950, 1.3320], [5.22, 0.6700, 1.3280]],
+  shut: [[3.70, 0.848], [3.970, 0.848], [3.985, 0.8535], [4.00, 0.8640], [4.02, 0.8740], [4.04, 0.8830], [4.08, 0.8960], [4.12, 0.9070], [4.17, 0.9150], [4.23, 0.9155], [4.32, 0.9120], [4.42, 0.9060], [4.52, 0.9000], [4.62, 0.8950], [4.72, 0.8900], [4.82, 0.8845], [4.92, 0.8790], [5.02, 0.8745], [5.30, 0.8720]],
+  rim: [[3.70, 0.845], [3.76, 0.858], [3.86, 0.8835], [3.93, 0.9045], [4.00, 0.9225], [4.06, 0.9320], [4.15, 0.9355], [4.30, 0.9345], [4.50, 0.9325], [4.90, 0.9315], [5.30, 0.9280]],
 };
+const crown = flow([[3.60, hoodTopY(3.95) + 0.35 * 0.06], ...hoodLine.filter((p) => p[0] > 3.95 && p[0] < 4.75).sort((p, q) => p[0] - q[0]).map(([x, y]) => [x, y - 0.004 * ssd(4.1, 4.5, x)]), [4.85, 1.4425], [4.95, 1.4285], [5.05, 1.4115], [5.15, 1.3925], [5.25, 1.3720], [5.36, 1.3480]], 0.04);     // the drawing's line, its front end from 9575 and 9458
+const shelf = flow([[3.70, 0.28], [4.20, 0.28], [4.40, 0.24], [4.60, 0.165], [4.80, 0.105], [4.95, 0.06], [5.10, 0.02], [5.40, 0]], 0.05), rDome = flow([[3.70, 0.011], [4.15, 0.012], [4.40, 0.018], [4.70, 0.030], [4.95, 0.042], [5.40, 0.046]], 0.05);
 export const HOOD = Object.fromEntries(Object.entries(LINES).map(([k, L]) => {
-  const Z = through(L.map((p) => [p[0], p[1]])), Y = through(L.map((p) => [p[0], p[2]]));
-  const S = []; for (let x = 3.948; x < 5.17; x += 0.02) S.push([x, Z(x), Y(x)]);                    // the same line on the unbowed hood
-  const zu = through(S.map(([x, z]) => [unbowX(x, z), z])), yu = through(S.map(([x, z, y]) => [unbowX(x, z), y]));
-  return [k, { z: Z, y: Y, zu, yu }];
+  const z = flow(L.map((p) => [p[0], p[1]]), k === 'shut' ? 0.016 : 0.03), S = []; for (let x = 3.70; x < 5.221; x += 0.02) S.push([unbowX(x, z(x)), x]);     // the same line on the unbowed hood
+  const zu = flow(S.map(([X, x]) => [X, z(x)]), 0.01); if (L[0].length < 3) return [k, { z, zu }];
+  const y = flow(L.map((p) => [p[0], p[2]])); return [k, { z, y, zu, yu: flow(S.map(([X, x]) => [X, y(x)]), 0.01) }];
 }));
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-/** Top of the hood at unbowed x and half-width z: crowned middle, steep side, flat strip; long stamped grooves (2772) end 25 cm behind the nose. */
-export function hoodSkin(X, z) {
-  const a = Math.abs(z), zE = HOOD.dome.zu(X), yE = HOOD.dome.yu(X), zF = HOOD.foot.zu(X), yF = HOOD.foot.yu(X), zS = HOOD.shut.zu(X), yS = HOOD.shut.yu(X), yC = hoodTopY(X);
-  const dome = yC - (yC - yE) * (a / zE) ** 2, side = yE + (yF - yE) * (a - zE) / (zF - zE), strip = a > zF ? yF + (yS - yF) * (a - zF) / (zS - zF) : yF - 0.25 * (zF - a), k = ssd(5.02, 5.20, X);
-  let y = -smin(-smin(dome, side, 0.012 + 0.030 * k), -strip, 0.014 + 0.016 * k);
-  const o = 0.455 - 0.075 * Math.max(0, (X - 4.90) / 0.17) ** 2, i = 0.335, s = (a - i) / (o - i);
-  if (s > 0 && s < 1 && X < 5.075) y -= 0.0115 * (s < 0.84 ? (s / 0.84) ** 1.5 : 1 - ssd(0.84, 1, s)) * ssd(5.080, 5.050, X + 0.055 * (1 - s) ** 2);
+const smin = (a, b, e) => 0.5 * (a + b - Math.sqrt((a - b) * (a - b) + e * e)), eps = (r, m1, m2) => { const m = m1 - m2, s = (m1 + m2) / 2; return r * m * m / (2 * (1 + s * s) ** 1.5); };     // two slopes joined with radius r, no jump in curvature
+/** Inner and outer edge of the long stamped grooves at unbowed X (2772); they end 25 cm behind the nose. */
+export const grooveZ = (X) => { const o = 0.446 - 0.040 * Math.max(0, Math.min(1, (X - 4.20) / 0.8)) - 0.060 * Math.max(0, (Math.min(X, 5.10) - 4.90) / 0.17) ** 2; return [o - 0.108, o]; };
+/** Top of the hood and of the fender's shelf at unbowed x and half-width z: crowned middle, one soft slope, gently falling shelf. */
+export function hoodSkin(X, z, grooves = true) {
+  const a = Math.abs(z), zE = HOOD.dome.zu(X), yE = HOOD.dome.yu(X), zF = HOOD.foot.zu(X), yF = HOOD.foot.yu(X), yC = crown(X), m = (yE - yF) / (zF - zE), c = shelf(X), md = 2.4 * (yC - yE) / zE;
+  const dome = yC - (yC - yE) * (a / zE) ** 2.4, side = yE - m * (a - zE), strip = yF + c * smin(zF - a, 0.07, 0.02);
+  let y = -smin(-smin(dome, side, eps(rDome(X), m, md)), -strip, eps(0.060, m, c));
+  const [i, o] = grooveZ(X), s = (a - i) / (o - i);
+  if (grooves && s > 0 && s < 1 && X < 5.075) y -= 0.0095 * (s < 0.84 ? (s / 0.84) ** 1.5 : 1 - ssd(0.84, 1, s)) * ssd(5.080, 5.050, X + 0.055 * (1 - s) ** 2);
   return y;
 }
+/** Rear edge of the hood in plan, x at half-width z: bowed 23 cm forward in the middle, the vented cowl panel lies behind it (2772). */
+export const hoodRear = (() => { const f = flow([[-0.15, 4.229], [0, 4.232], [0.15, 4.229], [0.30, 4.215], [0.42, 4.193], [0.50, 4.170], [0.60, 4.137], [0.70, 4.100], [0.78, 4.060], [0.82, 4.031], [0.85, 4.000], [0.92, 3.915]], 0.025); return (z) => f(Math.abs(z)); })();
+/** The same surface at finished x, and the shut line's height on it. */
+export const topSkin = (x, z) => hoodSkin(unbowX(x, Math.abs(z)), z);
+HOOD.shut.y = (x) => topSkin(x, HOOD.shut.z(x)); HOOD.shut.yu = (X) => hoodSkin(X, HOOD.shut.zu(X));
 /** Front face of hood and fenders, unbowed: leans back 25° from the crease at the lamps' top edge up to the hood, nearly upright below it. */
 export const NOSE = { crease: 1.251, lampTop: 1.2505, lip: 1.209 };
 export const noseX = (y) => { const d = y - NOSE.crease, e = 0.004, u = 0.5 * (d + Math.sqrt(d * d + e * e)); return 5.3195 - 0.46 * u - 0.16 * (u - d); };
 /** Shut line across the nose: from the front edge of the strip it leans in to the lamp. */
-export const shutZ = (y) => { const y1 = 1.321, z1 = HOOD.shut.z(5.10), t = Math.min(1, Math.max(0, (y1 - y) / (y1 - NOSE.lampTop))); return z1 - (z1 - 0.837) * t * (1.7 - 0.7 * t); };
+export const shutZ = (y) => { const y1 = 1.331, z1 = HOOD.shut.z(5.10), t = Math.min(1, Math.max(0, (y1 - y) / (y1 - NOSE.lampTop))); return z1 - (z1 - 0.837) * t * (1.15 - 0.15 * t); };

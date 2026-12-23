@@ -76,19 +76,22 @@ function build(pos, nor, idx, uvScale = 2.5) {
  * a side wall (`skirt` = n where the wall ends; per loop, null = none). The field is an adaptive grid (cells split
  * k × k near its boundary and wherever fine(x, y) says so, no T-junctions); the rolled edge is a separate band of
  * rings that follows the contour exactly, so lips stay clean on diagonals. Normals are analytic.
+ * `rows`: groups of y values that must fall on neighbouring rows of the fine grid (creases; `fine` has to cover them).
  */
-export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012 } = {}) {
+export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012, rows = null } = {}) {
   const loops = [outer, ...holes], sd = sdf(loops);
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
+  const knots = [[0, y0]]; for (const g of rows || []) { let j = Math.round((g[0] - y0) / hy); if (j <= knots[knots.length - 1][0]) j = knots[knots.length - 1][0] + 1; g.forEach((v, q) => knots.push([j + q, v])); } knots.push([ny * k, y1]);
+  const YR = Float64Array.from({ length: ny * k + 2 }, (_, j) => { let q = 1; while (q < knots.length - 1 && knots[q][0] < j) q++; const [a, p] = knots[q - 1], [b, r] = knots[q]; return p + ((r - p) * (j - a)) / (b - a); }), yAt = rows ? (j) => { const i = Math.floor(j); return YR[i] + (YR[i + 1] - YR[i]) * (j - i); } : (j) => y0 + j * hy;
   const pos = [], nor = [], idx = [], ids = new Map(), dc = new Map();
-  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = sd(x0 + i * hx, y0 + j * hy) - roll; dc.set(q, d); } return d; };
+  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = sd(x0 + i * hx, yAt(j)) - roll; dc.set(q, d); } return d; };
   const grad = (x, y) => { const e = 0.0005; return [-(nf(x + e, y) - nf(x - e, y)) / (2 * e), -(nf(x, y + e) - nf(x, y - e)) / (2 * e)]; };
   const put = (key, x, y) => {
     let v = ids.get(key); if (v !== undefined) return v;
     const [a, b] = grad(x, y), l = Math.hypot(a, b, 1); pos.push(x, y, -nf(x, y)); nor.push(a / l, b / l, -1 / l); v = pos.length / 3 - 1; ids.set(key, v); return v;
   };
-  const V = (i, j) => put(j * W + i, x0 + i * hx, y0 + j * hy);
+  const V = (i, j) => put(j * W + i, x0 + i * hx, yAt(j));
   const tri = (P) => {
     const o = [];
     for (let q = 0; q < 3; q++) {
@@ -96,13 +99,13 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
       if (da >= 0) o.push(V(...a));
       if ((da >= 0) !== (db >= 0)) {
         const ka = a[1] * W + a[0], kb = b[1] * W + b[0], [lo, hi, dl, dh] = ka < kb ? [a, b, da, db] : [b, a, db, da], t = dl / (dl - dh);
-        o.push(put(`${Math.min(ka, kb)}_${Math.max(ka, kb)}`, x0 + (lo[0] + (hi[0] - lo[0]) * t) * hx, y0 + (lo[1] + (hi[1] - lo[1]) * t) * hy));
+        o.push(put(`${Math.min(ka, kb)}_${Math.max(ka, kb)}`, x0 + (lo[0] + (hi[0] - lo[0]) * t) * hx, yAt(lo[1]) + (yAt(hi[1]) - yAt(lo[1])) * t));
       }
     }
     for (let q = 1; q < o.length - 1; q++) idx.push(o[0], o[q], o[q + 1]);
   };
   const reach = Math.hypot(hx, hy) * k * 0.5, isFine = new Uint8Array((nx + 2) * (ny + 2)), at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny ? 0 : isFine[j * nx + i]);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const cx = x0 + (i + 0.5) * k * hx, cy = y0 + (j + 0.5) * k * hy; isFine[j * nx + i] = Math.abs(sd(cx, cy) - roll) < reach || (fine && fine(cx, cy)) ? 1 : 0; }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const cx = x0 + (i + 0.5) * k * hx, cy = yAt((j + 0.5) * k); isFine[j * nx + i] = Math.abs(sd(cx, cy) - roll) < reach || (fine && fine(cx, cy)) ? 1 : 0; }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const I = i * k, J = j * k;
     if (at(i, j)) { for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const p = [I + a, J + b], q = [I + a + 1, J + b], r = [I + a + 1, J + b + 1], s = [I + a, J + b + 1]; if ((a + b) & 1) { tri([p, q, r]); tri([p, r, s]); } else { tri([p, q, s]); tri([q, r, s]); } } continue; }
@@ -110,7 +113,7 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
     const ring = [], side = (f, from, to) => { const m = f ? k : 1; for (let q = 0; q < m; q++) ring.push([from[0] + ((to[0] - from[0]) * q) / m, from[1] + ((to[1] - from[1]) * q) / m]); };
     side(at(i, j - 1), [I, J], [I + k, J]); side(at(i + 1, j), [I + k, J], [I + k, J + k]); side(at(i, j + 1), [I + k, J + k], [I, J + k]); side(at(i - 1, j), [I, J + k], [I, J]);
     if (ring.length === 4) { const v = ring.map((p) => V(...p)); idx.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
-    else { const c = put(`c${i}_${j}`, x0 + (I + k / 2) * hx, y0 + (J + k / 2) * hy), v = ring.map((p) => V(...p)); for (let q = 0; q < v.length; q++) idx.push(c, v[q], v[(q + 1) % v.length]); }
+    else { const c = put(`c${i}_${j}`, x0 + (I + k / 2) * hx, yAt(J + k / 2)), v = ring.map((p) => V(...p)); for (let q = 0; q < v.length; q++) idx.push(c, v[q], v[(q + 1) % v.length]); }
   }
   // rolled edge + side wall, ring by ring along each contour
   const A = [0, 0.25, 0.5, 0.75, 1].map((t) => (t * Math.PI) / 2);

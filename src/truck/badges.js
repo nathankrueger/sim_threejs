@@ -73,13 +73,13 @@ function film(P, polys, h) {
 // ------------------------------------------------------------ fender vent
 // Coordinates: x forward from the front door's shut line, y world height. Traced on 9458 (square-on), detail from 0230 and 6271.
 const VX = D.fenderRearX - 0.0015;
-const VENT = fillet([[0.0015, 0.8000], [0.0500, 0.8000], [0.1345, 0.9850], [0.1345, 1.1500], [0.1310, 1.3620], [0.0015, 1.3635]], [0.001, 0.010, 0.07, 0, 0.044, 0.001], 9);
-const PLATE = [[0.0035, 0.8120], [0.0395, 0.8120], [0.0475, 0.9450], [0.0535, 1.0360], [0.0922, 1.1070], [0.0918, 1.3020], [0.0035, 1.3030]];   // chrome: narrow foot, step, wide head for the figures
+const VENT = fillet([[0.0015, 0.8260], [0.0500, 0.8260], [0.1345, 0.9850], [0.1345, 1.1500], [0.1310, 1.3620], [0.0015, 1.3635]], [0.001, 0.010, 0.07, 0, 0.044, 0.001], 9);
+const PLATE = [[0.0035, 0.8340], [0.0395, 0.8340], [0.0475, 0.9450], [0.0535, 1.0360], [0.0922, 1.1070], [0.0918, 1.3020], [0.0035, 1.3030]];   // chrome: narrow foot, step, wide head for the figures
 const PLATE_R = [0, 0.0015, 0, 0.026, 0.018, 0.019, 0];
 const plateEdge = fillet(PLATE, PLATE_R, 8, false);
 const xOn = (L, y, pick) => { let b = null; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; if ((p[1] <= y) !== (q[1] <= y)) { const x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]); b = b === null ? x : pick(b, x); } } return b ?? 0; };
 const plateX = (y) => xOn(plateEdge, y, Math.max), ventX = (y) => xOn(VENT, y, Math.max);
-const SLOTS = [[1.285, 1.257], [1.248, 1.219], [1.186, 1.158], [1.151, 1.104], [1.097, 1.053], [1.046, 1.011], [0.977, 0.953], [0.946, 0.903], [0.893, 0.861]];   // two, four and three openings between solid bridges
+const SLOTS = [[1.285, 1.257], [1.248, 1.219], [1.186, 1.158], [1.151, 1.104], [1.097, 1.053], [1.046, 1.011], [0.977, 0.953], [0.946, 0.907], [0.898, 0.872]];   // two, four and three openings between solid bridges
 /** Where the fender's skin has to be cut away behind the vent (x forward of the shut line). */
 export const ventOpening = (x, y) => { const u = x - VX; return y < 1.292 && y > 0.856 && u > plateX(y) - 0.013 && u < ventX(y) - 0.0035; };
 
@@ -91,7 +91,7 @@ export function fenderVent(P0, flip) {
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
   add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
   // moulded frame: bevelled rim along the front, flat field (let in 4 mm under the plate), a bridge between the openings
-  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8120, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
+  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8340, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
   // behind each opening: black mesh in front, a smooth ramp climbing rearward (0230)
   for (const s of SLOTS) {
     const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), n = Math.max(6, Math.round((y1 - y0) / 0.0009));
@@ -100,7 +100,7 @@ export function fenderVent(P0, flip) {
     add(gridOn((a, b) => Q((t, y) => -0.0155 + 0.0026 * Math.abs(((y / 0.0050) % 1) * 2 - 1))(0.44 + a * 0.56, b), 4, n), TM.blackOut(), 'fenderVentMesh');
   }
   // chrome plate: flat face, broad bevel round its free edges
-  const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8120]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
+  const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8340]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
   const H0 = 0.0086, H1 = 0.0122;
   add(film(P, [{ outer: inn }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
   { const pos = [], idx = [], lay = [[L, 0.0040], [L, H0], [L, H0], [inn, H1]]; for (const [Q, h] of lay) for (const p of Q) { const q = P(p[0], p[1]), N = frameAt(P, p[0], p[1], 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); } const n = L.length;

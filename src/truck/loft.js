@@ -105,7 +105,7 @@ export function loft(xs, section, { materialFn = null, uvScale = 1, flip = false
   const keysSorted = [...groups.keys()].sort((a, b) => a - b);
   for (const m of keysSorted) {
     const start = idx.length;
-    idx.push(...groups.get(m));
+    for (const i of groups.get(m)) idx.push(i);
     geo.addGroup(start, idx.length - start, m);
   }
   geo.setIndex(idx);

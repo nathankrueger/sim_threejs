@@ -51,7 +51,8 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const rows = S.map((q, i) => {
     const w = inner(i), r = ss(3.16, 2.98, line[i][0]), a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036), a2 = mix3([w[0] - 0.034, w[1] - 0.026, w[2] - 0.006], [w[0], w[1] - 0.012, w[2] + 0.030], r);
     const pts = Array.from({ length: 19 }, (_, j) => { const t = j / 18, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1, 2].map((k) => c[0] * a0[k] + c[1] * a1[k] + c[2] * a2[k] + c[3] * w[k]); });
-    return [...pts, [w[0] + 0.004, w[1] + 0.012, w[2] - 0.002], [w[0] + 0.008, w[1] + 0.028, w[2] - 0.003]];   // the last two run up behind the headliner / the glass border
+    const q2 = ss(3.10, 2.96, line[i][0]), tail = (a, b) => w.map((v, k) => v + lerp(a[k], b[k], q2));   // the last two: closing up to 1 mm short of the glass, or up behind the headliner
+    return [...pts, tail([0.0014, 0.0025, 0], [0.004, 0.012, -0.002]), tail([0.0025, 0.0044, 0], [0.008, 0.024, -0.003])];
   });
   const seam = line.findIndex((p) => p[0] < 3.20), inside = () => [-0.6, -0.2, -0.7];
   root.add(web(rows.slice(0, seam + 1), pillarTrim, 'aPillarTrim', inside));

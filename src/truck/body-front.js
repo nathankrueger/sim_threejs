@@ -1,6 +1,6 @@
 // Front clip: fenders, hood (opens), grille, headlights, front bumper, badges.
 import * as THREE from 'three';
-import { D, sideS, fenderZ, SIDE, HOOD, NOSE, frontBow, noseX, shutZ, fenderTopY, fenderR as shoulderR } from './dims.js';
+import { D, sideS, fenderZ, SIDE, HOOD, NOSE, frontBow, noseX, shutZ, topSkin } from './dims.js';
 import { TM } from './mats.js';
 import { fenderVent, ventOpening } from './badges.js';
 import { keys, loft, stations, patch, archSE } from './loft.js';
@@ -14,8 +14,6 @@ export function buildFront(root) {
   const paint = TM.paintOut();
 
   // ------------------------------------------------------------------ fenders
-  // Hood/fender line: 56" at the cowl falling to 53" at the leading edge (photo 6810)
-  const fTop = fenderTopY;                    // rear part, beside the cowl; ahead of it the top follows the hood's shut line (HOOD.shut)
   const fW0 = keys([[D.fenderRearX, 1.0], [4.0, 1.003], [4.9, 1.004]]);
   const fW = (x) => fW0(x) - 0.057 * Math.max(0, (x - 4.45) / 0.59) ** 2.2;                 // ahead of the wheel the side draws in to the lamp
   const FA = D.frontArch;                    // traced from Ford's drawing (IMG_5419)
@@ -27,35 +25,27 @@ export function buildFront(root) {
   const XR = D.fenderRearX, RR = 0.0035;                       // rolled rear edge at the door shut line
   // the wheel opening's rim stands out in a soft 8 cm band (6271)
   const flare = (x, y) => { const n = 2.4, dx = Math.abs(x - D.frontAxleX) / (x > D.frontAxleX ? 0.50 : FA.a), dy = Math.max(0, y - 0.60) / (FA.top - 0.60), q = (dx ** n + dy ** n) ** (1 / n); return 0.020 * (1 - ss(1.0, 1.22 - (x > D.frontAxleX ? 0.10 * ss(1.02, 0.80, y) : 0), q)) * ss(3.92, 4.08, x) * ss(5.02, 4.88, x) * ss(0.70, 0.90, y); };
-  const cowlSection = (x) => {                                  // beside the cowl: level, with a tight shoulder where the A-pillar stands on it
-    const yt = fTop(x), w = fW(x), yb = fBot(x), r = shoulderR(x), ys = yt - 0.005 - r;
-    const roll = x < XR + RR ? RR - Math.sqrt(Math.max(0, RR * RR - (RR - (x - XR)) * (RR - (x - XR)))) : 0;
-    const zs = (y) => fenderZ(x, y, w) - roll, z1 = zs(ys) - r, zi = HOOD.shut.z(x) + GAP / 2, pts = [];
-    for (let i = 0; i <= 5; i++) { const z = zi + (z1 - zi) * (i / 5); pts.push([yt - 0.005 * (i / 5), Math.min(z, z1)]); }
-    for (let i = 1; i <= 10; i++) { const a = Math.PI / 2 - (i / 10) * (Math.PI / 2); pts.push([yt - 0.005 - r + Math.sin(a) * r, z1 + Math.cos(a) * r]); }
-    return below(pts, ys, Math.max(yb, Math.min(SIDE.yS, ys - 0.002)), yb, zs);
-  };
-  // side: [ys → crease] [crease → max(yL, yb)] [→ yb]; clustered toward the creases
-  const below = (pts, ys, yS, yb, zs) => {
+  // side: [yS → max(yL, yb)] [→ yb]; clustered toward the creases
+  const below = (pts, yS, yb, zs) => {
     const yM = Math.max(SIDE.yL, yb);
     const seg = (a, b, n) => { for (let i = 1; i <= n; i++) { const t = i / n, tc = t - (0.8 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI); const y = a + (b - a) * tc; pts.push([y, zs(y)]); } };
-    if (ys !== null) seg(ys, yS, 14); seg(yS, Math.min(yS, yM), 44); seg(Math.min(yS, yM), yb, 12);
+    seg(yS, Math.min(yS, yM), 44); seg(Math.min(yS, yM), yb, 12);
     return pts;
   };
-  const hoodSection = (x) => {                                  // along the hood: from the low shut line over a broad shoulder to the side (2772, 6271)
-    const w = fW(x), yb = fBot(x), y0 = HOOD.shut.y(x), z0 = HOOD.shut.z(x) + GAP / 2, keep = ss(4.2, 4.7, x), zs = (y) => fenderZ(x, y, w) + (y < SIDE.yL ? keep * (sideS(SIDE.yL) - sideS(y)) : 0) + flare(x, y), yS = 1.130, pts = [[y0 - 0.0170, z0], [y0 - 0.0030, z0], [y0 - 0.0008, z0 + 0.0008], [y0, z0 + 0.0030]];
-    const a = [y0, z0 + 0.0030], d = [yS, zs(yS)], hz = 0.62 * (d[1] - a[1]), hy = 0.50 * (a[0] - d[0]), b = [a[0] - 0.05 * hz, a[1] + hz], c = [d[0] + hy, d[1] + hy * (zs(yS + 0.002) - zs(yS - 0.002)) / 0.004];
-    for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t; pts.push([0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k])); }
-    return below(pts, null, yS, yb, zs);
-  };
+  // top: three points down into the gap, the hood's own surface on to the shelf's crease (HOOD.rim), then one curve over the shoulder to the side: steep at the
+  // A-pillar's foot, broad over the wheel (1957, 2772). Beside the door it takes the door's own section.
   const fenderSection = (x) => {
-    const t = Math.min(1, Math.max(0, (x - 3.948) / 0.25)), k = t * t * (3 - 2 * t); if (k >= 1) return hoodSection(x);
-    const A0 = cowlSection(x), z0 = A0[0][1], y0 = A0[0][0], A = A0.map((p, i) => { if (i > 29) return p; if (i < 3) return [y0 - [0.0170, 0.0030, 0.0008][i], z0]; const q = (i - 3) * 29 / 26, j = Math.min(28, Math.floor(q)), f = q - j; return [A0[j][0] + (A0[j + 1][0] - A0[j][0]) * f, A0[j][1] + (A0[j + 1][1] - A0[j][1]) * f]; });   // same layout as hoodSection: three points down into the gap, then the edge
-    if (t <= 0) return A;
-    const B = hoodSection(x), P = A.map((p, i) => [p[0] + (B[i][0] - p[0]) * k, p[1] + (B[i][1] - p[1]) * k]), dy = B[3][0] - P[3][0], dz = B[3][1] - P[3][1];
-    return P.map((p, i) => { if (i < 3) return B[i]; const f = Math.max(0, 1 - (i - 3) / 26) ** 1.5; return [p[0] + dy * f, p[1] + dz * f]; });   // the edge itself follows the shut line exactly
+    const w = fW(x), yb = fBot(x), z0 = HOOD.shut.z(x) + GAP / 2, zR = HOOD.rim.z(x), keep = ss(4.2, 4.7, x), yS = 1.130, top = (z) => topSkin(x, z), roll = x < XR + RR ? RR - Math.sqrt(Math.max(0, RR * RR - (RR - (x - XR)) * (RR - (x - XR)))) : 0;
+    const zs = (y) => fenderZ(x, y, w) + (y < SIDE.yL ? keep * (sideS(SIDE.yL) - sideS(y)) : 0) + flare(x, y) - roll, za = z0 + 0.0030, ya = top(za), sl = (ya - top(za + 0.002)) / 0.002;
+    const pts = [[ya - 0.0170, z0], [ya - 0.0030 + 0.0030 * sl, z0], [ya - 0.0008 + 0.0022 * sl, z0 + 0.0008]], c = 0.007 + 0.009 * ss(4.2, 4.9, x), zc = Math.max(za + 0.004, zR - c);
+    for (let i = 0; i <= 12; i++) { const z = za + (zc - za) * (i / 12); pts.push([top(z), z]); }
+    const yR = top(zR), th = 1.32 - 0.67 * ss(4.05, 4.60, x), d = [yS, zs(yS)], p1 = [yR - Math.sin(th) * c, zR + Math.cos(th) * c], h1 = 0.055 + 0.015 * ss(4.0, 4.6, x), h2 = 0.42 * (yR - yS), dz = (zs(yS + 0.002) - zs(yS - 0.002)) / 0.004;
+    for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; pts.push([0, 1].map((k) => u * u * pts[15][k] + 2 * u * t * [yR, zR][k] + t * t * p1[k])); }     // the crease itself, 7 to 16 mm either side
+    const b = [p1[0] - Math.sin(th) * h1, p1[1] + Math.cos(th) * h1], e = [d[0] + h2, d[1] + h2 * dz], door = 1 - ss(XR - 0.05, 4.05, x);
+    for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t, q = [0, 1].map((k) => u * u * u * p1[k] + 3 * u * u * t * b[k] + 3 * u * t * t * e[k] + t * t * t * d[k]); q[1] += (Math.max(zs(q[0]), q[1] - 0.02) - q[1]) * door * ss(0, 0.25, t); pts.push(q); }
+    return below(pts, yS, yb, zs);
   };
-  const XE = 4.86, NE = 48, stns = stations(D.fenderRearX, XE, 0.01, [...Array.from({ length: 32 }, (_, i) => 3.767 + i * 0.0042), XR + 0.0004, XR + 0.0012, XR + 0.0022, XR + 0.0035, XR + 0.006]);
+  const XE = 4.86, NE = 48, stns = stations(D.fenderRearX, XE, 0.01, [...Array.from({ length: 80 }, (_, i) => 3.767 + i * 0.0042), XR + 0.0004, XR + 0.0012, XR + 0.0022, XR + 0.0035, XR + 0.006]);
   const xs = [...stns, ...Array.from({ length: NE }, (_, i) => XE + 0.001 * (i + 1))];
   const fenderGeoR = loft(xs, (x) => fenderSection(Math.min(x, XE)), { uvScale: 1, flip: true, materialFn: (x, i, y) => (x < 3.90 && ventOpening(x, y) ? -1 : 0) });   // open behind the fender vent
   { // the front end: every line of the skin runs on to the nose, turns over its edge and ends 5 mm outside the lamp
@@ -84,9 +74,9 @@ export function buildFront(root) {
   // under the hood/fender shut line: a dark gutter that follows it to the cowl and down the nose
   const seam = new THREE.MeshBasicMaterial({ name: 'seamBlack', color: 0x020203, side: THREE.DoubleSide });       // nothing down there catches the light
   for (const s of [1, -1]) {
-    const line = []; for (let x = 3.96; x < 5.045; x += 0.02) line.push([x, HOOD.shut.y(x), HOOD.shut.z(x), 0]);
-    for (let i = 0; i <= 8; i++) { const y = 1.312 - i * 0.0075, z = shutZ(y); line.push([noseX(y) - frontBow(z), y, z, 1]); }
-    const at = ([x, y, z, k], dz, d) => [x - d * (0.15 + 0.80 * k), y - d * (1 - 0.72 * k), s * (z + dz)];
+    const line = []; for (let x = 3.985; x < 5.045; x += 0.01) line.push([x, HOOD.shut.y(x), HOOD.shut.z(x), 0]);
+    for (let i = 0; i <= 8; i++) { const y = 1.320 - i * 0.0085, z = shutZ(y); line.push([noseX(y) - frontBow(z), y, z, 1]); }
+    const at = ([x, y, z, k], dz, d) => [x - d * (0.15 + 0.80 * k), Math.min(y - d * (1 - 0.72 * k), k ? 9 : topSkin(x, z + dz) - 0.010 - 0.4 * (d - 0.0165)), s * (z + dz)];
     const gut = new THREE.Mesh(sheet(line.map((p) => [at(p, 0.016, 0.0165), at(p, -0.030, 0.0165), at(p, -0.030, 0.062)])), seam); gut.name = 'hoodGutter'; root.add(gut);
     // closes the fender's lower edge between wheel opening and lamp
     const low = []; for (let i = 0; i <= 16; i++) { const x = 4.944 + 0.088 * (i / 16), z = fenderZ(x, 0.771, fW(x)); low.push([[x, 0.7705, s * (z - 0.0004)], [x, 0.7725, s * (z - 0.10)]]); }
@@ -103,7 +93,9 @@ export function buildFront(root) {
   buildFrontFace(root, out);
   // ----------------------------------------------------------------- badges
   // the moulding is stiff: it bridges the body's crease in one gentle curve instead of folding over it (9458, 6271)
-  const smoothZ = (x, y) => { let a = 0; for (let k = -8; k <= 8; k++) a += fenderZ(x, y + k * 0.015, fW(x)); return a / 17 + 0.0045; };
+  // the vent sits on the fender as built (its shoulder rounds over above 1.13 m), read off the same section
+  const secs = new Map(), skinAt = (x, y) => { const X = Math.max(XR + 0.004, x), key = Math.round(X * 2e4); let S = secs.get(key); if (!S) secs.set(key, S = fenderSection(X)); for (let i = S.length - 1; i > 0; i--) { const [a, p] = S[i], [b, q] = S[i - 1]; if (a <= y && b > y) return p + (q - p) * (y - a) / (b - a); } return fenderZ(X, y, fW(X)); };
+  const smoothZ = (x, y) => { let a = 0; for (let k = -8; k <= 8; k++) a += skinAt(x, y + k * 0.0056); return a / 17 + 0.0018; };
   for (const s of [1, -1]) {
     const side = new THREE.Group(); side.name = 'fenderBadges_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
     for (const [g, m, n] of fenderVent((x, y) => [x, y, smoothZ(x, y)], s < 0)) { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); }

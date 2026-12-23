@@ -102,7 +102,7 @@ export function buildBumper(app, group) {
   { // the two catches stay on the camper (user): each a plate standing off the wall on a spacer, the step's rail drops in behind it and a thumbscrew holds it (3057)
     const catches = new THREE.Group(); catches.name = 'stepCatches'; catches.userData.static = true; catches.position.set(onBumperPos.x, onBumperPos.y, zc); root.add(catches);
     const hold = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; catches.add(m); return m; };
-    const px = back - 0.0130, wall = xW - onBumperPos.x + 0.004, y1 = railTop - 0.0075, y0 = railTop - 0.0555, seat = railTop - 0.0412;      // plate centre plane, wall, plate top and bottom, underside of the rail
+    const px = back - 0.0130, wall = xW - onBumperPos.x + 0.004, y1 = railTop - 0.0075, y0 = railTop - 0.0475, seat = railTop - 0.0412;      // plate centre plane, wall, plate top and bottom, underside of the rail
     for (const s of [-1, 1]) {
       const z = s * (HW - 0.082);
       hold(rbox(0.0105, y1 - y0, 0.050, white, { r: 0.0025 }), px, (y0 + y1) / 2, z, 'stepCatch');

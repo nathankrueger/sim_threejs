@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildFront } from './body-front.js';
 import { buildCab, updateGlassClips } from './body-cab.js';
+import { buildCowl } from './cowl.js';
 import { buildBed } from './body-bed.js';
 import { buildWheels } from './wheels.js';
 import { buildChassis } from './chassis.js';
@@ -28,6 +29,7 @@ export function buildTruck(app) {
   const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
   const front = buildFront(sub('frontClip'));
   const cab = buildCab(sub('cab'));
+  buildCowl(sub('cowlPanel'), cab.wsPoint);
   const bed = buildBed(sub('bed'), cab);
   const wheels = buildWheels(g);
   const chassis = buildChassis(g);

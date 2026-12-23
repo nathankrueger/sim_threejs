@@ -9,7 +9,7 @@ import { D, ghZ, backX, skinY } from './dims.js';
 import { TM, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
-import { shapeFrom, roundedBoxGeo, roofY, WSC, shell, topT } from './body-cab.js';
+import { shapeFrom, roundedBoxGeo, roofY, WSC, shell, topT, cornerDrop } from './body-cab.js';
 import { frameAt } from './sculpt.js';
 import { buildDash, buildWheel, buildColumn } from './dash.js';
 import { skin } from './dash-kit.js';
@@ -155,7 +155,7 @@ export function buildInterior(app, root, { cab }) {
   const zc = (v) => (v - 0.5) * 2 * (D.roofRailHalfW - 0.015), hlY = (x, z) => roofY(x, z) - 0.03;
   const xf = (z) => TX + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
   const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.514 + u * (xf(z) - 0.092 - 1.514); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
-  const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z) - 0.0025, y1 = D.windshield.ty - 0.016 - WSC * (z / D.windshield.tw) ** 2, x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
+  const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z) - 0.0025, y1 = D.windshield.ty - 0.016 - WSC * (z / D.windshield.tw) ** 2 - cornerDrop(x1, z / D.windshield.tw), x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
   const backTrim = new THREE.Mesh(patchQuad((u, v) => { const y = floorY + (D.roofRailY - 0.012 - floorY) * v; return [backX(y) + 0.030, y, (1 - 2 * u) * Math.min(0.90, ghZ(y) - 0.045)]; }, 2, 14), new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9, side: THREE.DoubleSide }));   // leans and narrows with the cab
   backTrim.name = 'cabBackTrim'; g.add(backTrim);
   // cut a window opening in the back trim visually (dark glass frame from inside)
@@ -169,7 +169,7 @@ export function buildInterior(app, root, { cab }) {
   out.lamps = { mapL, mapR, dome };
   // rear-view mirror
   const rvm = new THREE.Group(); rvm.position.set(TX + 0.005, 1.912, 0); g.add(rvm);
-  rvm.add(cylinderBetween([0.04, 0.1, 0], [0, 0.0, 0], 0.008, black));
+  rvm.add(cylinderBetween([0.030, 0.074, 0], [0, 0.0, 0], 0.008, black));
   const rvmHead = new THREE.Mesh(roundedBoxGeo(0.05, 0.075, 0.27, 0.025), black); rvmHead.position.set(-0.01, -0.02, 0); rvm.add(rvmHead);
   const rvmGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.248, 0.062), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 }));
   rvmGlass.material.userData.unique = true; rvmGlass.name = 'rearViewGlass'; rvmGlass.userData.noMerge = true; rvm.rotation.y = -0.34;   // aimed at the driver

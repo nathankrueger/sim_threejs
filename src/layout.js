@@ -209,7 +209,7 @@ export const OPENINGS = {
     plumbing:    { wall: 'left',  x: [xr(9.5), xr(26.5)], y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.105] },   // (5683)
     waterHeater: { wall: 'left',  x: [0.800, 1.184], y: [CAMPER.wingBottomY + 0.018, CAMPER.wingBottomY + 0.402] },   // flush square Suburban door (3061, 8489)
     shower:      { wall: 'left',  x: [-1.485, -1.167],   y: [CAMPER.wingBottomY + 0.179, CAMPER.wingBottomY + 0.401] },   // outdoor shower (8489, 3060)
-    underStairs: { wall: 'rear',  z: [-0.42, 0.40],      y: [CAMPER.yB - 0.02, CAMPER.yB + 0.24] },
+    underStairs: { wall: 'rear',  z: [-0.42, 0.40],      y: [CAMPER.yB - 0.043, CAMPER.yB + 0.205] },   // its hinge runs 8.5 cm under the door frame, below the step's two catches (5813)
   },
   // Driver-side utilities (fixed fittings, not doors)
   utilities: {

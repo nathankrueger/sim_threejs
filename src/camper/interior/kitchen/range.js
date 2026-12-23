@@ -23,6 +23,8 @@ import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
 import { ovenHandle, footStrip, doorInside } from './oven-front.js';
 import { ovenTowels } from './towels.js';
+import { ovenInside } from './oven-inside.js';
+import { pizza } from './pizza.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
 const DEPTH = 0.50;
@@ -34,7 +36,7 @@ const PAN = -0.052;                 // floor of the burner pan, 50 mm under the 
 const GRATE_Y = -0.002;             // grate top, just under the glass
 const COVER_Y = TOP;
 const PANE_D = 0.2;
-const OVEN = { w: 0.458, h: 0.300, d: 0.420, y: RANGE_BOTTOM + 0.072 };      // clear cavity, its floor 7 cm above the range's underside (3101)
+const OVEN = { w: 0.458, h: 0.232, d: 0.420, y: RANGE_BOTTOM + 0.128 };      // clear cavity: 458 × 232 mm at the mouth (3101), its floor 12.8 cm above the range's underside
 const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
 const BACK = -0.4135;               // back edge of the grate
 
@@ -195,24 +197,16 @@ export function buildRange(ctx) {
   state.oven = oven;
   const ovenTop = -0.105, ovenBot = RANGE_BOTTOM + 0.010, oh = ovenTop - ovenBot - 0.055;
   // cavity
-  const cav = new THREE.Mesh(mergeAt([
-    [boxGeo(0.47, oh, 0.012), [0, (ovenTop + ovenBot) / 2, -0.47]],
-    [boxGeo(0.012, oh, 0.44), [-0.235, (ovenTop + ovenBot) / 2, -0.25]],
-    [boxGeo(0.012, oh, 0.44), [0.235, (ovenTop + ovenBot) / 2, -0.25]],
-    [boxGeo(0.47, 0.012, 0.44), [0, ovenTop - 0.03, -0.25]],
-    [boxGeo(0.47, 0.012, 0.44), [0, ovenBot + 0.05, -0.25]],
-  ]), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.55, emissive: 0xff5a10, emissiveIntensity: 0 }));
-  g.add(cav);
-  // rack
-  const rackMat = mat('satinNickel');
-  for (const ry of [-0.355, -0.245]) {  // 2 racks (3101)
-    for (let i = 0; i < 9; i++) g.add(meshBox(0.004, 0.004, 0.4, rackMat, [-0.2 + i * 0.05, ry, -0.25], { cast: false }));
-    for (const rz of [-0.05, -0.45]) g.add(meshBox(0.44, 0.005, 0.005, rackMat, [0, ry, rz], { cast: false }));
-  }
+  const inside = ovenInside({ w: OVEN.w, h: OVEN.h, d: OVEN.d }); inside.position.set(0, OVEN.y, -0.021); g.add(inside); inside.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; });
+  { // the row of round holes in the sill below the mouth (3101)
+    const c = [], hole = new THREE.CircleGeometry(0.0085, 24); for (let i = 0; i < 10; i++) c.push([hole, [(i - 4.5) * 0.0425, OVEN.y - 0.022, -0.0194]]); const m = new THREE.Mesh(mergeAt(c), new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 1 })); m.name = 'ovenSillHoles'; m.userData.noPick = true; g.add(m); }
+  // a pepperoni pizza on the rack (user; 5576 shows one coming out of this oven). The rack slides half out as the door comes down, so you see it.
+  const shelf = new THREE.Group(); shelf.name = 'ovenShelf'; shelf.userData.noMerge = true; inside.add(shelf); if (inside.userData.rack) shelf.add(inside.userData.rack);
+  { const pie = pizza({ r: 0.145 }); pie.position.set(0.004, inside.userData.rackY, -0.205); pie.rotation.y = 0.4; pie.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; }); shelf.add(pie); shelf.userData.pie = pie; }
   // oven burner flame strip (visible through the bottom slots when lit)
   const ovenFlame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.006, 0.02), new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  ovenFlame.position.set(0, ovenBot + 0.06, -0.25); ovenFlame.userData.noPick = true; g.add(ovenFlame);
-  const ovenSpark = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), sparkMat.clone()); ovenSpark.position.set(0.17, ovenBot + 0.065, -0.25); g.add(ovenSpark); sparks.push(ovenSpark);
+  ovenFlame.position.set(0, OVEN.y - 0.006, -0.25); ovenFlame.userData.noPick = true; g.add(ovenFlame);
+  const ovenSpark = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), sparkMat.clone()); ovenSpark.position.set(0.17, OVEN.y - 0.004, -0.25); g.add(ovenSpark); sparks.push(ovenSpark);
   // drop-down door: black glass with window + stainless bar handle
   const doorPivot = new THREE.Group(); doorPivot.position.set(0, ovenBot, 0.0); g.add(doorPivot);
   const dh = ovenTop - ovenBot;
@@ -228,14 +222,14 @@ export function buildRange(ctx) {
   const ovenLightRef = { on: false };
   // The lamp stands inside the oven and shines to the back and down only. As a bare point of light it shone through the oven's walls and lit the
   // cabinets, the floor and the towels around it (user). It burns only when the switch is on (user), not when the door opens.
-  const ovenLight = createLight({ id: 'kitchen.ovenLamp', label: 'Oven light', group: 'Lights', parent: g, position: [0.10, ovenTop - 0.045, -0.055], kind: 'spot', target: [-0.03, ovenBot + 0.09, -0.36], angle: 1.02, penumbra: 0.65, color: 0xffd9a0, intensity: 0.10, distance: 0.62, lenses: [], register: false });
+  const ovenLight = createLight({ id: 'kitchen.ovenLamp', label: 'Oven light', group: 'Lights', parent: g, position: [0.09, OVEN.y + OVEN.h - 0.012, -0.050], kind: 'spot', target: [-0.03, OVEN.y + 0.05, -0.34], angle: 1.02, penumbra: 0.65, color: 0xffe2b8, intensity: 0.020, distance: 0.62, lenses: [], register: false });
   const ovenBulb = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe0a0, emissiveIntensity: 0 }));
-  ovenBulb.position.set(0.19, ovenTop - 0.05, -0.4); g.add(ovenBulb);
+  ovenBulb.position.set(0.205, OVEN.y + OVEN.h - 0.030, -0.385); g.add(ovenBulb);
   let ovenLightManual = false; const knobLights = { on: false };
   const setOvenLight = (on) => { ovenLight.set(on); ovenLightRef.on = on; ovenBulb.material.emissiveIntensity = on ? 1.5 : 0; };
   const ovenDoor = new Actuator({
     duration: 0.8, ease: ease.inOutCubic,
-    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; },      // towels keep hanging straight down (3101)
+    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; shelf.position.z = 0.150 * THREE.MathUtils.smoothstep(t, 0.55, 1); },      // towels keep hanging straight down (3101)
     onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); },
     onArrive: (tg) => { if (tg === 0) playSfx('thunk', g, { zone: 'camper' }); },
   });
@@ -352,7 +346,7 @@ export function buildRange(ctx) {
     const ovenBurning = oven.lit && oven.tempF < oven.setF + 5;          // thermostat cycling
     oven.tempF += ((ovenBurning ? 520 : 70) - oven.tempF) * dt * (ovenBurning ? 0.05 : 0.02);
     oven.glow.target = oven.lit ? Math.min(1, (oven.tempF - 70) / 300) : 0; oven.glow.tick(dt);
-    cav.material.emissiveIntensity = oven.glow.value * 0.35;
+    inside.userData.wall.emissiveIntensity = oven.glow.value * 0.020;
     ovenFlame.material.opacity = ovenBurning ? Math.min(1, (0.8 + Math.sin(t * 40) * 0.1) * selfGain.value) : 0;
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
