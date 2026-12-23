@@ -21,8 +21,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .todlbl { min-width: 62px; font-variant-numeric: tabular-nums; }
 #hud .panel { position: fixed; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; z-index: 4; }
 #hud .controls { right: 8px; top: 56px; bottom: 10px; width: 340px; display: flex; flex-direction: column; }
-#hud .controls.min { bottom: auto; }
-#hud .controls.min .plist { display: none; }
+#hud .controls.min { bottom: auto; width: auto; }
+#hud .controls.min .plist, #hud .controls.min .search { display: none; }
+#hud .controls.min .phead { border-bottom: 0; cursor: pointer; }
 #hud .phead { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 #hud .search { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 4px 8px; font: inherit; }
 #hud .plist { overflow: auto; padding: 6px; }

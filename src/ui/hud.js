@@ -23,8 +23,8 @@ export function buildHUD(app) {
       <button class="snd" title="Sound">🔊</button>
       <button class="help" title="Help">?</button>
     </div>
-    <div class="panel controls">
-      <div class="phead"><b>Controls</b><input class="search" placeholder="Search… (e.g. burner, light)"><button class="collapse">–</button></div>
+    <div class="panel controls min">
+      <div class="phead"><b>Controls</b><input class="search" placeholder="Search… (e.g. burner, light)"><button class="collapse" title="Show the list of controls" aria-expanded="false">+</button></div>
       <div class="plist"></div>
     </div>
     <div class="panel systems">
@@ -83,10 +83,13 @@ export function buildHUD(app) {
   const plist = root.querySelector('.plist'), search = root.querySelector('.search');
   watchFades(plist);
   const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
-  root.querySelector('.collapse').onclick = () => root.querySelector('.controls').classList.toggle('min');
+  // starts minimized on every device: the small bar (or its button) opens the list
+  const cpanel = root.querySelector('.controls'), cbtn = root.querySelector('.collapse'), folded = () => cpanel.classList.contains('min');
+  new MutationObserver(() => { const f = folded(); cbtn.textContent = f ? '+' : '–'; cbtn.title = f ? 'Show the list of controls' : 'Minimize'; cbtn.setAttribute('aria-expanded', String(!f)); if (!f) schedule(); }).observe(cpanel, { attributes: true, attributeFilter: ['class'] });
+  cpanel.querySelector('.phead').onclick = (ev) => { if (ev.target !== search && (folded() || ev.target === cbtn)) cpanel.classList.toggle('min'); };
   let pending = false;
   const render = () => {
-    pending = false;
+    pending = false; if (folded()) return;               // nothing to build while the list is hidden
     const q = search.value.trim().toLowerCase();
     const groups = new Map();
     for (const e of allInteractables()) {

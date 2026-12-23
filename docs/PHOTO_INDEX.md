@@ -41,7 +41,7 @@ Files are in `_assets/`. Numbers drop the `IMG_` prefix.
 | **3128, 3129** | fridge access (passenger mid) | louvered door **hinged at the top**, lifts; fridge back: control board, burner, gas valve, 120 V plug |
 | **3061, 3062** | water heater (driver front) | Suburban door (louvers + mesh) **hinged at the bottom — folds down**; inner face: burner tube, gas valve, igniter, instructions plate |
 | **3060**, 8489 | driver fittings | front→rear: **double-mesh furnace vent with hood**, **30 A shore inlet (chrome flip lid, WARNING label)**, **CITY WATER** dish, square pyramid lid moulded **SHOWER** = outdoor shower, hinged at the bottom (user, 2026-12-23), red marker |
-| **3061** | driver front corner | **fresh-water gravity fill** (white dish, ribbed cap on a strap, potable-water WARNING), closed white flip-lid port (use unknown), orange reflector; flush 40 cm square water-heater door; swing-out jack bracket on the front wall |
+| **3061** | driver front corner | **fresh-water gravity fill** (white dish, ribbed cap on a strap, potable-water WARNING), closed white flip-lid port (TV coax input, never used, stays shut: user), orange reflector; flush 40 cm square water-heater door; swing-out jack bracket on the front wall |
 | **3063, 3064**, 2701 | plumbing bay (driver rear lower) | door hinged at front edge, **interior compartment light**, 3" black pipe + gate valve T-handles, SHURflo pump, PEX + bypass valves, AB01-7 PCB |
 
 ## Camper — interior

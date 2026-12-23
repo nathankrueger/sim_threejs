@@ -43,10 +43,25 @@ function freshFill(group) {
     state: () => (act.target > 0.5 ? 'Cap off' : 'Capped') + ` · fresh ${sys.fresh.toFixed(1)} gal`, verb: () => (act.target > 0.5 ? 'Cap it' : 'Unscrew the cap'),
     extra: [{ label: 'Fill tank', action: () => { if (act.target < 0.5) { flash('Unscrew the cap first'); return; } sys.fresh = 36; flash('Fresh tank filled — 36 gal'); } }],
   });
-  // white port with a closed flip lid, and the orange reflector under it. What is behind the lid is not in any photo, so it stays shut
-  const p = onWall('left', U.freshFill.x + 0.001, U.freshFill.y - 0.137, 0); group.add(p); p.scale.setScalar(1.14); p.add(turned([[0.0330, 0], [0.0330, 0.0050], [0.0318, 0.0090], [0.0280, 0.0118], [0, 0.0135]].reverse(), white, 56));
-  { const hinge = rbox(0.036, 0.0085, 0.0090, white, { r: 0.0025 }); hinge.position.set(0, 0.0270, 0.0085); p.add(hinge); const tab = rbox(0.0125, 0.0050, 0.0050, white, { r: 0.0018 }); tab.position.set(0, -0.0335, 0.0050); p.add(tab); }
-  const r = onWall('left', U.freshFill.x, U.freshFill.y - 0.233, 0); group.add(r); r.scale.setScalar(1.17); r.add(turned([[0.0215, 0], [0.0215, 0.0045], [0.0205, 0.0060], [0, 0.0064]].reverse(), new THREE.MeshPhysicalMaterial({ name: 'reflectorOrange', color: 0xe07a10, roughness: 0.22, clearcoat: 0.8, emissive: 0x6a2c00, emissiveIntensity: 0.25 }), 44));
+  // TV coax input behind a white flip lid (user: never used, it stays shut): a base ring, the lid cut straight across below its hinge,
+  // two fixed wings beside the hinge, three grip lines, a finger tab at the bottom (3061)
+  const p = onWall('left', U.freshFill.x + 0.001, U.freshFill.y - 0.137, 0); group.add(p); p.scale.setScalar(1.14); p.name = 'coaxPort';
+  { const cutY = 0.0165, R = 0.0318, ang = Math.asin(cutY / R), slab = (shape, d, z, bev = 0.0016) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 48 }), white); q.position.z = z; q.castShadow = q.receiveShadow = true; p.add(q); };
+    p.add(turned([[0.0338, 0], [0.0338, 0.0032], [0.0326, 0.0046], [0, 0.0046]], white, 64));
+    const lid = new THREE.Shape(); lid.absarc(0, 0, R, Math.PI - ang, 2 * Math.PI + ang, false); lid.closePath(); slab(lid, 0.0048, 0.0050, 0.0026);
+    const wx = 0.0150, top = (x) => Math.sqrt(R * R - x * x); for (const s of [-1, 1]) { const w = new THREE.Shape(); w.moveTo(s * wx, cutY + 0.0008); w.lineTo(s * Math.cos(ang) * R * 0.985, cutY + 0.0008); for (let i = 1; i <= 8; i++) { const x = Math.cos(ang) * R * 0.985 + (wx - Math.cos(ang) * R * 0.985) * i / 8; w.lineTo(s * x, top(x)); } w.closePath(); slab(w, 0.0040, 0.0050, 0.0009); }
+    const barrel = rbox(0.0288, 0.0068, 0.0080, white, { r: 0.0024, seg: 4 }); barrel.position.set(0, cutY + 0.0062, 0.0088); p.add(barrel); const strip = rbox(0.0288, 0.0040, 0.0040, white, { r: 0.0012 }); strip.position.set(0, cutY + 0.0010, 0.0076); p.add(strip);
+    for (const [y, w] of [[0.0128, 0.0150], [0.0104, 0.0125], [0.0080, 0.0095]]) { const l = rbox(w, 0.0007, 0.0006, white, { r: 0.0002 }); l.position.set(0, y, 0.0142); p.add(l); }
+    const tab = rbox(0.0125, 0.0042, 0.0045, white, { r: 0.0016 }); tab.position.set(0, -0.0330, 0.0075); p.add(tab); }
+  const r = onWall('left', U.freshFill.x, U.freshFill.y - 0.233, 0); group.add(r); r.scale.setScalar(1.17); r.add(turned([[0.0215, 0], [0.0215, 0.0045], [0.0208, 0.0060], [0.0198, 0.0064]], reflectorMat(), 44));
+  { const f = new THREE.Mesh(new THREE.CircleGeometry(0.0200, 56), reflectorMat()); f.position.z = 0.0063; r.add(f); }
+}
+
+/** orange prismatic reflector: honeycomb of bright cells, one half catching the light more than the other */
+function reflectorMat() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#c9720c'; g.fillRect(0, 0, 256, 256); const s = 7.2;
+  for (let j = 0; j * s * 0.866 < 262; j++) for (let i = 0; i * s < 262; i++) { const x = (i + (j % 2) / 2) * s, y = j * s * 0.866; g.fillStyle = x < 122 ? '#f0a12a' : '#f7bb55'; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); if (x > 122) { g.fillStyle = '#ffe2a6'; g.beginPath(); g.arc(x + 0.8, y - 0.8, 1.0, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshPhysicalMaterial({ name: 'reflectorOrange', map: t, roughness: 0.2, clearcoat: 0.8 });
 }
 
 // ---------------------------------------------------------------- furnace intake / exhaust (3060, 8489): two wire-mesh domes on a tall plate, a rain hood over the upper one

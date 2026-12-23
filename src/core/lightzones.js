@@ -399,7 +399,7 @@ function installProbes(app) {
         const w = THREE.MathUtils.smoothstep(Math.log(0.20 * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(10));
         // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
         const door = 1 - THREE.MathUtils.smoothstep(app.root.worldToLocal(bathP.copy(app.camera.position)).distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? Math.exp(Math.log(Math.max(b0, inside(1)) / b0) * w) : 1;
-        const shade = THREE.MathUtils.clamp(Math.sqrt(0.17 / Math.max(1e-4, seen * b0)), 0.9, 1.55);         // the white camper's shady side is lifted, a sunny view left alone
+        const shade = THREE.MathUtils.clamp(Math.sqrt(0.10 / Math.max(1e-4, seen * b0)), 1, 1.45);          // close to the camper's shady side the picture is lifted; ordinary outdoor views stay as they are (exposure test)
         target = app.photoEnv?.active === false ? Math.min(open, 1.5) + Math.max(0, open - 1.5) * door : Math.max(shade, Math.min(open, shade) + Math.max(0, open - shade) * door);
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);

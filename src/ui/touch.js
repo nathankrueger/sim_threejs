@@ -45,7 +45,6 @@ export function buildTouch(app, hud) {
   const crouch = el.querySelector('.tcrouch');
   crouch.onclick = () => app.toggleCrouch();
   const ctl = hud.querySelector('.controls');
-  ctl.classList.add('min');           // starts folded on small screens (the stats have their own button in the top bar)
   el.querySelector('.tctl').onclick = () => ctl.classList.toggle('min');
 
   // ---- show what applies to the current mode
