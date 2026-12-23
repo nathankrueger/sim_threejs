@@ -75,7 +75,7 @@ export function fenderVent(P0, flip) {
   const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; for (let i = 1; i < outer.length; i++) d = Math.min(d, seg([x, y], outer[i - 1], outer[i])); return d; };
   const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
-  add(wrapOn(relief(grow(VENT, 0.0022), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.satinBlack(), 'fenderVentGasket');
+  add(wrapOn(relief(grow(VENT, 0.0022), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
   // moulded frame: bevelled rim along the front, flat field, a bridge between the openings
   add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
   // behind each opening: black mesh in front, a smooth ramp climbing rearward (0230)
@@ -83,7 +83,7 @@ export function fenderVent(P0, flip) {
     const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), n = Math.max(6, Math.round((y1 - y0) / 0.0009));
     const Q = (h) => (a, b) => { const y = lerp(y0, y1, b), x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2], d = h(a, y); return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; };
     add(gridOn((a, b) => Q((t) => lerp(-0.0010, -0.0160, t / 0.46))(a * 0.46, b), 4, 6), TM.charcoal(), 'fenderVentRamp');
-    add(gridOn((a, b) => Q((t, y) => -0.0155 + 0.0026 * Math.abs(((y / 0.0050) % 1) * 2 - 1))(0.44 + a * 0.56, b), 4, n), TM.texBlack(), 'fenderVentMesh');
+    add(gridOn((a, b) => Q((t, y) => -0.0155 + 0.0026 * Math.abs(((y / 0.0050) % 1) * 2 - 1))(0.44 + a * 0.56, b), 4, n), TM.blackOut(), 'fenderVentMesh');
   }
   // chrome plate: flat face, broad bevel round its free edges
   const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8120]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
@@ -96,7 +96,7 @@ export function fenderVent(P0, flip) {
   const turn = (poly, u0, w) => poly.map(([x, y]) => [flip ? u0 + w - x : u0 + x, y]), W = 0.0573, HH = 0.0376;
   [['F', 1.2920], ['3', 1.2470], ['5', 1.2045], ['0', 1.1605]].forEach(([ch, top]) => { const [o, hs] = glyph(ch, W, HH, 0.0155, 0.0086, 0.0068), at = (q) => turn(q, 0.0135, W).map(([x, y]) => [x, y + top - HH]); add(raised(P, at(o), hs.map(at), H1 + 0.0036, { roll: 0.0009, base: H1 - 0.001, cell: 0.007, k: 2 }), TM.figureBlack(), 'fenderF350'); });
   // LARIAT in chrome on a gloss black band
-  add(raised(P, [[0.0035, 1.3065], [0.1225, 1.3065], [0.1225, 1.3275], [0.0035, 1.3275]], [], 0.0092, { roll: 0.0005, base: 0.006, cell: 0.012 }), TM.satinBlack(), 'lariatBand');
+  add(raised(P, [[0.0035, 1.3065], [0.1225, 1.3065], [0.1225, 1.3275], [0.0035, 1.3275]], [], 0.0092, { roll: 0.0005, base: 0.006, cell: 0.012 }), TM.blackOut(), 'lariatBand');
   const T = line('LARIAT', 0.0128, 0.0118, 0.0030, 0.0025, 0.0026, 0.0021);
   for (const q of T) { const at = (L2) => turn(L2, 0.0085, T.width).map(([x, y]) => [x, y + 1.3111]); add(raised(P, at(q.outer), q.holes.map(at), 0.0106, { roll: 0.0003, base: 0.0088, cell: 0.004, k: 1 }), TM.badgeSilver(), 'lariat'); }
   return out;
@@ -108,14 +108,14 @@ export function powerStroke(P0, flip) {
   const X0 = flip ? 3.670 : 3.332, Y0 = 0.737, P = P0, mm = (L) => L.map(([x, y]) => [X0 + (flip ? -1 : 1) * x / 1000, Y0 - y / 1000]), out = [], add = (g, m, n) => out.push([g, m, n]);
   const plate = [[9, 5.2], [20, 0.6], [100.5, 0.6], [100.5, 9.6], [338, 9.6], [338, 34], [229.5, 34], [229.5, 40.6], [60.2, 40.6], [60.2, 36.4], [49.5, 40.6], [19.5, 40.6], [8, 35.6]];
   const eye = [[24.5, 12.7], [48, 12.7], [55.5, 10.4], [62, 12.3], [86.3, 12.3], [79, 28], [61.4, 28], [61, 18.2], [48.6, 14.6], [24.5, 14.6]], bar = [[23, 26], [45.4, 26], [45.4, 28.2], [23, 28.2]];
-  add(raised(P, mm(grow(plate, 1.1)), [eye, bar].map((h) => mm(grow(h, -0.5))), 0.0012, { roll: 0.0004, cell: 0.02 }), TM.satinBlack(), 'badgePowerStrokeBase');
+  add(raised(P, mm(grow(plate, 1.1)), [eye, bar].map((h) => mm(grow(h, -0.5))), 0.0012, { roll: 0.0004, cell: 0.02 }), TM.blackOut(), 'badgePowerStrokeBase');
   add(raised(P, mm(plate), [mm(eye), mm(bar)], 0.0034, { roll: 0.0006, base: 0.0006, cell: 0.012 }), TM.badgeSilver(), 'badgePowerStroke');
   const seven = [[12, 7], [21, 3.1], [97.6, 3.1], [98.4, 10], [88.5, 38], [77.4, 38], [88.6, 10], [62, 10], [54.3, 7.2], [52.8, 10.2], [20.5, 10.8], [22.2, 16.6], [48.2, 16.6], [58.6, 19.9], [58.2, 33.2], [48, 38], [20, 38], [10.6, 34]];
   const red = [[seven, [[[21.6, 23.8], [47.6, 23.8], [47.6, 30.2], [21.6, 30.2]]]], [[[62, 30.4], [73.6, 30.4], [73, 38], [62, 38]], []], [[[102, 13.4], [113.6, 13.4], [106.6, 29.8], [126, 29.8], [126, 38], [93, 38]], []]];
   for (const [o, h] of red) add(raised(P, mm(o), h.map(mm), 0.0040, { roll: 0.0003, base: 0.003, cell: 0.010 }), TM.badgeRed(), 'badge67L');
   const text = (s, x, yb, w, h, st, tt, c, gap, W, H, m, n) => { for (const q of line(s, w, h, st, tt, c, gap, W)) { const at = (L) => mm(L.map(([a, b]) => [x + a, yb - b])); if (H) add(raised(P, at(q.outer), q.holes.map(at), H, { roll: 0.0003, base: 0.003, cell: 0.007 }), m, n); else out.small.push({ outer: at(q.outer), holes: q.holes.map(at) }); } };
   text('POWER STROKE', 128.5, 31, 15.6, 18, 5.0, 4.5, 2.6, 2.0, { W: 21, ' ': 5.2, K: 17 }, 0.0044, TM.charcoal(), 'badgeLetters');
-  out.small = []; text('TURBO DIESEL', 131, 38.2, 7.1, 4.6, 1.25, 1.0, 0.9, 1.35, { ' ': 3.4 }); add(film(P, out.small, 0.00355), TM.satinBlack(), 'badgeSmallLetters'); delete out.small;
+  out.small = []; text('TURBO DIESEL', 131, 38.2, 7.1, 4.6, 1.25, 1.0, 0.9, 1.35, { ' ': 3.4 }); add(film(P, out.small, 0.00355), TM.blackOut(), 'badgeSmallLetters'); delete out.small;
   return out;
 }
 
@@ -128,7 +128,7 @@ export function fx4(P, flip, xc, yTop) {
   const four = [[103, 13.2], [130.5, 13.2], [130.5, 6.2], [143.5, 6.2], [144.8, 15], [144.8, 29.6], [126, 29.6], [103, 20.4]], eye = [[[108.5, 17.6], [130, 17.6], [130, 25.2]]];
   const all = [F, Xs, four], fat = (d) => all.map((q) => [grow(q, d)]), txt = [];
   for (const [w, x] of [['OFF', 80], ['ROAD', 110]]) for (const q of line(w, 7.1, 5.0, 2.0, 1.3, 1.2, 1.35)) { const mv = (L) => L.map(([a, b]) => [a + x, b - 4.2]); txt.push([mv(q.outer), q.holes.map(mv)]); }
-  add(fat(5.0), 0.0006, TM.decalSilver(), 'fx4Outline'); add([...fat(3.3), [[[101, 14.8], [103, 14.8], [103, 17], [101, 17]]]], 0.0014, TM.satinBlack(), 'fx4Line'); add(fat(2.2), 0.0022, TM.decalSilver(), 'fx4Border');
-  add([[grow(eye[0], -0.2)]], 0.0030, TM.satinBlack(), 'fx4Eye'); add([[F], [Xs]], 0.0030, TM.badgeRed(), 'fx4Red'); add([[[[134.5, 8.2], [142.6, 8.2], [143.2, 28], [134.5, 28]]]], 0.0030, TM.charcoal(), 'fx4Shade');
+  add(fat(5.0), 0.0006, TM.decalSilver(), 'fx4Outline'); add([...fat(3.3), [[[101, 14.8], [103, 14.8], [103, 17], [101, 17]]]], 0.0014, TM.blackOut(), 'fx4Line'); add(fat(2.2), 0.0022, TM.decalSilver(), 'fx4Border');
+  add([[grow(eye[0], -0.2)]], 0.0030, TM.blackOut(), 'fx4Eye'); add([[F], [Xs]], 0.0030, TM.badgeRed(), 'fx4Red'); add([[[[134.5, 8.2], [142.6, 8.2], [143.2, 28], [134.5, 28]]]], 0.0030, TM.charcoal(), 'fx4Shade');
   add(txt, 0.0010, TM.decalSilver(), 'fx4OffRoad'); return out;
 }

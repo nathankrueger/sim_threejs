@@ -43,7 +43,7 @@ export function buildHood(ctx) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 40;
   const x2 = c.getContext('2d'); x2.fillStyle = '#3a3c3e'; x2.font = 'bold 26px sans-serif'; x2.textAlign = 'center'; x2.fillText('FURRION', 128, 30);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshBasicMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   logo.rotation.y = Math.PI; logo.position.set((x0 + x1) / 2, y0 + h * 0.55, z0 + 0.0002); logo.userData.noPick = true;
   g.add(logo);
   // two buttons at the front right (viewer's right = -x)

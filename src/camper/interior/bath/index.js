@@ -9,7 +9,7 @@ import { registerInteractable, flash } from '../../../core/interact.js';
 import { getLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../../core/systems.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox } from '../kit.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { valance } from '../soft.js';
 import { hangValance } from '../bed.js';
 import { buildToilet } from './toilet.js';
@@ -67,19 +67,25 @@ export function buildBath(ctx) {
   for (const s of [-1, 1]) slider.add(meshBox(0.056, dH - 0.004, 0.008, wood(), [s * (dW / 2 - 0.0285), 0, fz], { r: 0.002, grain: 'y' }));
   for (const [y, h] of [[dH / 2 - 0.0395, 0.075], [my0 - mh / 2 - 0.020, 0.038], [-dH / 2 + 0.05, 0.096]]) slider.add(meshBox(dW - 0.115, h, 0.008, wood(), [0, y, fz], { r: 0.002, grain: 'x' }));
   slider.add(meshBox(dW - 0.02, dH - 0.02, 0.003, lmat('whitePlastic'), [0, 0, -0.0145], { cast: false }));
-  const latchY = 2.436 - (doorBot + dH / 2), latch = meshBox(0.02, 0.05, 0.02, mat('chrome'), [dW / 2 - 0.028, latchY, 0.028], { r: 0.004 }); slider.add(latch);
-  const pull = meshBox(0.012, 0.14, 0.014, lmat('pull'), [dW / 2 - 0.028, latchY + 0.17, 0.028]); slider.add(pull);
+  // its only hardware: a small nickel turn latch on the forward stile, just below the mirror, catching a keeper on the post (3093); no handle
+  const latchY = my0 - mh / 2 - 0.105, nickel = lmat('hingeNickel'), latch = new THREE.Group(); latch.position.set(dW / 2 - 0.020, latchY, fz + 0.004); slider.add(latch);
+  const lp = new THREE.Mesh(mergeAt([[boxGeo(0.026, 0.052, 0.0020, { r: 0.0008 }), [0, 0, 0.0010]], [boxGeo(0.021, 0.024, 0.0110, { r: 0.0022 }), [0.0005, 0.013, 0.0070]], [boxGeo(0.018, 0.010, 0.0050, { r: 0.0012 }), [0.0085, 0.013, 0.0120]], ...[-0.0205, 0.0215].map((y) => [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [-0.007, y + 0.0002, 0.0022]])]), nickel); lp.castShadow = true; latch.add(lp);
+  const turn = new THREE.Group(); turn.position.set(-0.0030, -0.0085, 0.0030); latch.add(turn);
+  const knob = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0085, 0.0098, 0.0080, 28).rotateX(Math.PI / 2), [0, 0, 0.0045]], [new THREE.CylinderGeometry(0.0066, 0.0074, 0.0040, 28).rotateX(Math.PI / 2), [0, 0, 0.0102]], [boxGeo(0.0042, 0.026, 0.0050, { r: 0.0018 }), [0, -0.0070, 0.0126], [0.18, 0, 0]]]), nickel); knob.castShadow = true; turn.add(knob);
+  { const c = document.createElement('canvas'); c.width = 640; c.height = 170; const g = c.getContext('2d'); g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, 640, 170); g.fillStyle = '#b3211c'; g.textAlign = 'center'; g.font = 'bold 118px Arial'; g.fillText('SLIDE', 320, 127); for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(320 + s2 * 300, 86); g.lineTo(320 + s2 * 238, 46); g.lineTo(320 + s2 * 238, 126); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const st = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.034), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); st.name = 'slideSticker'; st.position.set(dW / 2 - 0.0585 - 0.066, my0 - mh / 2 + 0.0185, 0.0162); st.userData.noPick = true; slider.add(st); }
   const doorZ = K.bathZ + 0.03;
   const closedX = (B.door[0] + B.door[1]) / 2, openX = closedX - (B.door[1] - B.door[0]) + 0.04;   // slides REARWARD to open, parks over the bath wall clear of the entry frame
   const doorY = doorBot + dH / 2;
   { const x0 = K.xR + 0.012, x1 = B.pantry[0] - 0.002, vg = hangValance(root, valance(x1 - x0, { depth: 0.098, hEnd: 0.235, hMid: 0.165, flat: 0.05 }), [(x0 + x1) / 2, K.CEIL + 0.005, K.bathZ + 0.0005], 0, 'bathDoorValance'); vg.userData.static = true; }
   const slide = new Actuator({
     duration: 0.9, ease: ease.inOutCubic,
-    apply: (t) => slider.position.set(closedX + (openX - closedX) * t, doorY, doorZ),
+    apply: (t) => { slider.position.set(closedX + (openX - closedX) * t, doorY, doorZ); turn.rotation.z = Math.min(1, t * 9) * 1.35; },
     onStart: () => playSfx('drawer', slider, { zone: 'camper', volume: 0.5 }),
     onArrive: (t) => playSfx(t ? 'click' : 'latch', slider, { zone: 'camper', volume: 0.5 }),
   });
-  slider.userData.entry = registerInteractable([leaf, mirror, pull, latch], { id: 'bath.door', label: 'Bathroom sliding door', group: G, action: () => slide.toggle(), state: () => (slide.target > 0.5 ? 'Open' : 'Closed'), verb: () => (slide.target > 0.5 ? 'Slide closed' : 'Slide open') });
+  { const kp = new THREE.Mesh(mergeAt([[boxGeo(0.0145, 0.040, 0.0018, { r: 0.0007 }), [0, 0, 0.0009]], [boxGeo(0.0030, 0.016, 0.0130, { r: 0.0010 }), [-0.0045, 0.012, 0.0070]], [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [0.0015, -0.012, 0.0019]]]), nickel); kp.name = 'bathKeeper'; kp.position.set(closedX + dW / 2 + 0.0090, doorY + latchY, K.bathZ + 0.0010); kp.userData.static = true; root.add(kp); }
+  slider.userData.entry = registerInteractable([leaf, mirror, lp, knob], { id: 'bath.door', label: 'Bathroom sliding door', group: G, action: () => slide.toggle(), state: () => (slide.target > 0.5 ? 'Open' : 'Closed'), verb: () => (slide.target > 0.5 ? 'Slide closed' : 'Slide open') });
   solid(app, [B.door[0], K.F, B.z1], [B.door[1], B.doorTop, K.bathZ], { enabled: () => slide.value < 0.4 });
 
   // ---------------------------------------------------------------- tall spice pantry forward of the bath door (3072, 3094)

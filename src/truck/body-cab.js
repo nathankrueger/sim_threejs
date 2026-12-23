@@ -4,7 +4,7 @@
 // negative Z scale on their group (three.js flips culling automatically).
 import * as THREE from 'three';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, beltAt, fenderTopY, fenderR, roofTopY, sideS, SIDE, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
+import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
 import { TM, outdoors } from './mats.js';
 import { patch } from './loft.js';
 import { relief, fillet, dense, lerp, frameAt, wrapOn, gridOn } from './sculpt.js';
@@ -31,7 +31,7 @@ export function slab(shape, depth, bevel, material, segs = 3) {
 // One painted surface runs from the door shut lines over the roof rail, the A-pillars and the rounded rear corners into
 // the cab's back. shell(s, t): s = x along the side, then arc length round the rear corner and across the back; t = height
 // up the side, then 10 cm of travel over the shoulder to the roof ditch (behind) or the windshield edge (in front).
-const RC = 0.075, LS = 0.10, ZE = 0.835;                       // rear corner radius, travel over the shoulder, half width at the ditch
+const RC = 0.125, LS = 0.14, ZE = 0.611, WB = 0.105;           // rear corner radius (6810: the round starts right behind the door), travel over the shoulder, half width at the ditch, how far the roof's rear edge rounds in
 const WS = D.windshield, HB = Math.PI / 2;
 export const WSC = 0.024;                                     // the windshield's top corners sit this much below its middle (2772, 9575)
 const wsX = (v) => WS.bx + (WS.tx - WS.bx) * v - 0.012 * Math.sin(v * Math.PI);
@@ -46,25 +46,27 @@ export function roofY(x, z) {
   return D.roofRailY + (roofTop(x, z) - D.roofRailY) * Math.sqrt(Math.max(0, f)) - 0.004 * Math.abs(z);
 }
 const RAIL = [...GHO.rear.cut.filter((p) => p[0] > 1.75).reverse(), ...GHO.front.cut.filter((p) => p[0] < 3.52)], RL = RAIL[RAIL.length - 1];
-const upperEnd = (s) => {
+const upperEnd = (s) => {                                      // side only: the ditch, then the windshield's edge
   if (s >= WS.tx) { const v = wsV(s); return [WS.by + (WS.ty - WS.by - WSC) * v + 0.004 + 0.012 * ss(3.82, 3.91, s), WS.bw + (WS.tw - WS.bw) * v + 0.010]; }
-  const zE = lerp(ZE, WS.tw + 0.010, ss(2.80, WS.tx, s)), xc = backX(1.985) + RC, a = Math.max(0, xc - s), R = RC - (skinY(1.985) - ZE), z = a < R * HB ? ZE - R * (1 - Math.cos(a / R)) : ZE - R - (a - R * HB);
-  return [roofTop(s, a ? Math.max(0, z) : zE) + 0.004 * ss(3.0, WS.tx, s), zE];
+  const zE = lerp(ZE, WS.tw + 0.010, ss(2.80, WS.tx, s)); return [roofTop(s, zE) + 0.004 * ss(3.0, WS.tx, s), zE];
 };
+const CORNER = GHO.rear.cut.filter((p) => p[0] < 1.80 && p[1] > 1.88).reverse();                          // the rear door's rounded top corner
 const section = (() => {
   const memo = new Map();
   return (s) => {
     const key = Math.round(s * 1e5); let r = memo.get(key); if (r) return r;
-    const b = ss(2.85, 3.20, s), cut = s <= RL[0] ? polyAt(RAIL, Math.max(1.76, s)) : RL[1] - 0.65 * (s - RL[0]);
-    // upper end: the ditch behind, the glass's edge in front, the turn between them eased over 10 cm
-    let zE = 0, ye = 0; const m = Math.abs(s - WS.tx) < 0.10 ? 6 : 0; for (let k = -m; k <= m; k++) { const [y, z] = upperEnd(s + 0.05 * k / Math.max(1, m)); ye += y / (2 * m + 1); zE += z / (2 * m + 1); }
-    const ys = cut + 0.004 + 0.010 * b, yk = ys + lerp(0.015, 0.030, b);
-    memo.set(key, r = { ys, yk, ye, zE, w: skinY(yk) - zE }); return r;
+    const b = ss(2.85, 3.20, s), k = ss(1.74, 1.575, s), cut = s > 1.79 ? (s <= RL[0] ? polyAt(RAIL, s) : RL[1] - 0.65 * (s - RL[0])) : polyAt(CORNER, Math.max(1.576, s));
+    const ys = cut + 0.004 + 0.010 * b + 0.002 * k, yk = ys + lerp(0.015, 0.030, b) + 0.045 * k; let zE = 0, ye = 0, w;
+    if (s > 1.76) { const m = Math.abs(s - WS.tx) < 0.10 ? 6 : 0; for (let i = -m; i <= m; i++) { const [y, z] = upperEnd(s + 0.05 * i / Math.max(1, m)); ye += y / (2 * m + 1); zE += z / (2 * m + 1); } w = skinY(yk) - zE; }   // the turn at the windshield's corner eased over 10 cm
+    else { // round the corner the shoulder follows the door's round and rolls in further
+      w = lerp(skinY(yk) - ZE, WB, k); zE = skinY(yk) - w; const R = RC - w, a = Math.max(0, backX(yk) + RC - s), z = a < R * HB ? zE - R * (1 - Math.cos(a / R)) : zE - R - (a - R * HB); ye = roofTop(s, Math.max(0, z));
+    }
+    memo.set(key, r = { ys, yk, ye, zE, w }); return r;
   };
 })();
 const wallAt = (s, t) => {                                     // height, side plane, back plane and corner radius at (s, t)
   const q = section(s), u = (t - q.ys) / LS; if (u <= 0) return [t, skinY(t), backX(t), RC];
-  const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u, w = Math.min(0.06, q.w);
+  const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u, w = Math.min(WB, q.w);
   return [a * q.ys + b * q.yk + c * q.ye, a * skinY(q.ys) + b * skinY(q.yk) + c * q.zE, a * backX(q.ys) + b * backX(q.yk) + c * (backX(q.yk) + w), RC - w * c];
 };
 export function shell(s, t) {
@@ -73,7 +75,7 @@ export function shell(s, t) {
 }
 /** s of the point z across the flat back at t */
 const backS = (z, t) => { let s = 1.40; for (let i = 0; i < 4; i++) { const [, zs, xb, R] = wallAt(s, t); s = xb + R - R * HB - (zs - R) + z; } return s; };
-const topT = (s) => section(s).ys + LS;
+export const topT = (s) => section(s).ys + LS;
 
 /** Sheet metal cut out of the surface P along a flat outline in (s, t), every edge rolled in and flanged (relief, wrapped onto P). */
 function sheet(outline, P, { holes = [], skirt = 0.022, h = 0.0015, ...o } = {}) {
@@ -100,14 +102,14 @@ export function sweep(n, at, prof, m, name) {
 
 export function buildCab(root) {
   const out = { doors: {}, mirrors: {}, lamps: { roof: [] }, glassClips: [] };
-  const paint = TM.paintOut();
+  const paint = TM.paintOut(), ditchMat = outdoors(TM.texBlackDS());
   const W = D.cabHalfW, Yp = D.beltY, ct = Math.cos(D.tumble);
   const ws = D.windshield, yR = 1.960;                    // top of the doors at the B-pillar
   const FX = D.frontDoor[1], BX = D.frontDoor[0], RX = D.rearDoor[1], CX = D.rearDoor[0], QX = CX - 0.004;   // 4 mm shut lines
   const blk = outdoors(TM.gloss()), jambMat = TM.satinBlack(), blkSatin = outdoors(TM.trim()), sailMat = outdoors(Object.assign(new THREE.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.66 }), { name: 'mirrorPlastic' }));
 
   // ------------------------------------------------------------- body sides
-  // One cross-section (dims.sideS) for fender → doors → quarter: tumblehome above
+  // One cross-section (dims.skinY) for fender → doors → quarter: tumblehome above
   // the shoulder crease (yS, at handle height), lower crease (yL), tuck to the rocker.
   // Above the belt the paint runs on parallel to the glass, 15 mm outside it (dims.skinY); glass, mouldings and
   // B-pillar panels lie in ONE greenhouse plane (dims.ghZ) leaned in by D.tumble about the belt.
@@ -224,17 +226,15 @@ export function buildCab(root) {
     const side = new THREE.Group(); side.name = 'cabSide_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
     const shellM = new THREE.Mesh(cabGeo, paint); shellM.name = 'cabShell'; shellM.castShadow = shellM.receiveShadow = true; side.add(shellM);
     // dark jambs behind each shut line (the gaps read as thin dark lines, never see-through)
-    const jamb = (x, y0, y1, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, y1 - y0, 0.02), jambMat); m.name = 'jamb'; m.position.set(x, (y0 + y1) / 2, z); side.add(m); };
-    jamb(D.bPillarX, D.doorBotY + 0.012, D.beltF - 0.02, W - 0.055);
-    jamb(D.fenderRearX - 0.002, D.doorBotY + 0.012, beltAt(FX) + 0.03, W - 0.055);
-    jamb(CX - 0.002, D.doorBotY + 0.012, D.beltR - 0.02, W - 0.055);
+    // (strips 3 cm behind the skin, so they lean and round in with it)
+    for (const [x, y1] of [[D.bPillarX, D.beltF + 0.01], [D.fenderRearX - 0.002, 1.46], [CX - 0.002, 1.42]]) { const L = Array.from({ length: 30 }, (_, i) => [x, D.doorBotY + 0.012 + (y1 - D.doorBotY - 0.012) * i / 29]); side.add(sweep(L.length, (i) => { const [a, y] = L[i], f = frameAt(shell, a, y, 0.002); return [shell(a, y), [f[0].x, f[0].y, f[0].z], [f[2].x, f[2].y, f[2].z]]; }, [[0.015, -0.050], [0.015, -0.031], [-0.015, -0.031], [-0.015, -0.050]], jambMat, 'jamb')); }
     side.add(lipPath(offPath(F.cut, gap / 2), 1), lipPath(offPath(R.cut, -gap / 2), -1));
     const gh = new THREE.Group(); gh.position.set(0, Yp, W + GH.z0); gh.rotation.x = -D.tumble; side.add(gh);
     const bj = new THREE.Mesh(new THREE.BoxGeometry(0.03, (yR + 0.004 - D.beltF) / ct, 0.02), jambMat); bj.name = 'jambB';
     bj.position.set(D.bPillarX, ((D.beltF + yR + 0.004) / 2 - Yp) / ct, -0.040); gh.add(bj);
     // rocker under the doors (tucked in under the tuck-under)
     const rocker = slab(shapeFrom([[D.cabBackX + 0.035, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.doorBotY - 0.005], [D.cabBackX + 0.035, D.doorBotY - 0.005]]), 0.07, 0.015, paint);   // outline inset by the bevel
-    rocker.name = 'rocker'; rocker.position.z = W + sideS(D.doorBotY) - 0.009; side.add(rocker);
+    rocker.name = 'rocker'; rocker.position.z = skinY(D.doorBotY) - 0.009; side.add(rocker);
   }
 
   // ------------------------------------------------------------- windshield
@@ -261,7 +261,7 @@ export function buildCab(root) {
   }
   // cowl + wipers
   // black cowl along the foot of the glass, tucked down between the pillars' feet
-  const cowl = sweep(41, (i) => { const u = -0.004 + 1.008 * i / 40, p = wsPoint(u, 0), k = ss(0.80, 0.832, Math.abs(p[2])); return [[p[0], p[1] - 0.010 * k, p[2]], [1, 0, 0], [0, 1, 0]]; }, [[-0.052, 0.0335], [-0.046, 0.0375], [-0.034, 0.0320], [-0.012, 0.0165], [0.000, 0.0075], [0.006, 0.0030], [0.008, -0.004], [0.008, -0.020], [-0.030, -0.020]], TM.texBlack(), 'cowl'); root.add(cowl);
+  const cowl = sweep(41, (i) => { const u = -0.004 + 1.008 * i / 40, p = wsPoint(u, 0), k = ss(ws.bw - 0.030, ws.bw + 0.002, Math.abs(p[2])); return [[p[0], p[1] - 0.010 * k, p[2]], [1, 0, 0], [0, 1, 0]]; }, [[-0.052, 0.0335], [-0.046, 0.0375], [-0.034, 0.0320], [-0.012, 0.0165], [0.000, 0.0075], [0.006, 0.0030], [0.008, -0.004], [0.008, -0.020], [-0.030, -0.020]], TM.texBlack(), 'cowl'); root.add(cowl);
   for (const z of [-0.36, 0.2]) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.012, 0.6), TM.gloss());
     arm.position.set(ws.bx - 0.02, ws.by + 0.022, z); arm.rotation.z = 0.62; root.add(arm);
@@ -271,22 +271,27 @@ export function buildCab(root) {
 
   // ------------------------------------------------------------------- roof
   // panel between the two ditches; behind, it carries on over the rear edge down to the rear window
-  const hdrT = 1.925, half = (t) => seamZ(t) + 0.004;
+  const hdrT = 1.895, half = (t) => seamZ(t) + 0.004;
   const onBack = (z, t) => shell(backS(Math.abs(z), t), t);
   const header = new THREE.Mesh(gridOn((a, b) => { const t = hdrT - 0.02 + (tTop - hdrT + 0.02) * b, z = (2 * a - 1) * half(t), p = onBack(z, t); return [p[0], p[1], Math.sign(z) * Math.abs(p[2])]; }, 48, 26), paint);
-  const under = new THREE.Mesh(gridOn((a, b) => { const t = tTop - 0.02 + 0.034 * b, z = (2 * a - 1) * half(t), p = onBack(z, t); return [p[0] + 0.0004, p[1] - 0.0012, Math.sign(z) * Math.abs(p[2])]; }, 48, 5), paint); under.name = 'roofRearEdgeUnder'; root.add(under);   // laps under the panel: no hairline between the two
   header.name = 'roofRearEdge'; header.castShadow = header.receiveShadow = true; root.add(header);
-  // rear boundary of the panel from the centre line outward: along the header, round the corner, then the ditch
-  const DITCH = 0.0080, sCorner = backX(1.985) + RC, rearEdge = (q) => { const zh = half(tTop), k = Math.abs(q), z0 = zh / (ZE - DITCH), sg = Math.sign(q) || 1; if (k <= z0) { const p = onBack(k * (ZE - DITCH), tTop); return [p[0], sg * p[2]]; } const s0 = backS(zh, tTop), s1 = s0 + (sCorner + 0.004 - s0) * (k - z0) / (1 - z0), p = shell(s1, topT(s1)), f = frameAt(shell, s1, topT(s1) - 0.004, 0.002)[2], l = Math.hypot(f.x, f.z) || 1; return [p[0] - f.x / l * DITCH, sg * (p[2] - f.z / l * DITCH)]; };
+  // Panel edge E: the painted shell's upper edge from the windshield back along the ditch, round the corner ("horn", its rearmost point) and
+  // across the header. Side part: z(x). Back part: x(z). So the grid never folds; at the back the panel takes over the header's height and slope.
+  const DITCH = 0.0080, E = []; { const sB = backS(0, tTop), n = 220; for (let i = 0; i <= n; i++) { const v = WS.tx - 1e-4 + (sB - WS.tx) * i / n, t = topT(v), p = shell(v, t), q = shell(v, t - 0.010), [, , N] = frameAt(shell, v, t - 0.004, 0.002), l = Math.hypot(N.x, N.z) || 1, d = v > 1.60 ? DITCH * ss(1.630, 1.720, v) : 0, h = Math.hypot(p[0] - q[0], p[2] - q[2]), ex = (p[0] - q[0]) / h, ez = (p[2] - q[2]) / h, w = 1 - ss(1.605, 1.680, v); E.push({ x: p[0] - N.x / l * d, z: p[2] - N.z / l * d, w, dy: w * (p[1] - roofTop(p[0], p[2])), m: w * ((p[1] - q[1]) / h - (roofTop(p[0] + ex * 0.01, p[2] + ez * 0.01) - roofTop(p[0], p[2])) / 0.01) }); } }
+  const horn = E.reduce((b, e, i) => (e.z > 0.3 && e.x < E[b].x ? i : b), 0), at1 = (L, k, v, o) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if ((a[k] - v) * (b[k] - v) <= 0 && a[k] !== b[k]) return a[o] + (b[o] - a[o]) * (v - a[k]) / (b[k] - a[k]); } return Math.abs(L[0][k] - v) < Math.abs(L[L.length - 1][k] - v) ? L[0][o] : L[L.length - 1][o]; };
+  const sideE = E.slice(0, horn + 1), backE = E.slice(horn), zSide = (x) => at1(sideE, 'x', x, 'z'), xRear = (q) => { const k = Math.abs(q); let x = 1.62; for (let i = 0; i < 12; i++) x = at1(backE, 'z', k * zSide(x), 'x'); return x; };
+  const HR = 0.13, nearE = E.filter((e) => e.x < 1.90), blendY = (x, z) => { if (x > 1.85) return 0; const az = Math.abs(z); let bd = 9, S = 0, dy = 0, m = 0; for (const e of nearE) { const d = (e.x - x) ** 2 + (e.z - az) ** 2, w = (d + 2e-6) ** -1.5; if (d < bd) bd = d; S += w; dy += w * e.dy; m += w * e.m; } const u = Math.sqrt(bd) / HR; return u >= 1 ? 0 : ((1 + 2 * u) * (1 - u) ** 2 * dy + u * (1 - u) ** 2 * HR * m) / S; };
   const panelAt = (a, b, drop = 0) => {
-    const q = 2 * b - 1, [x0, z0] = rearEdge(q), xF = WS.tx + 0.007 + 0.04 * Math.max(0, 1 - (q * 0.985) ** 2), x = x0 + (xF - x0) * a, zs = x >= sCorner ? section(Math.min(WS.tx - 1e-4, x)).zE - DITCH : ZE - DITCH, z = z0 * zs / (ZE - DITCH);
-    return [x, roofTop(x, z) - drop, z];
+    const q = 2 * b - 1, x0 = xRear(q), xF = WS.tx + 0.007 + 0.04 * Math.max(0, 1 - (q * 0.985) ** 2), x = x0 + (xF - x0) * a ** 1.5, z = q * zSide(Math.min(WS.tx - 1e-3, x));
+    return [x, roofTop(x, z) + blendY(x, z) - drop, z];
   };
-  const roof = new THREE.Mesh(gridOn((a, b) => panelAt(1 - a, b), 80, 48), paint);
+  // a flange under the joint at the back, from the shell's edge 2 cm in under the panel: nothing shows through between the two
+  { const sB = backS(0, tTop); for (const s of [1, -1]) { const u = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? 1 - b1 : b1, v = 1.690 + (sB - 0.004 - 1.690) * a, t = topT(v), k = 0.032 * b - 0.012, p = shell(v, t), q = shell(v, t - 0.010); if (k <= 0) { const r = shell(v, t + k), n = frameAt(shell, v, t + Math.min(k, -0.004), 0.002)[2]; return [r[0] - n.x * 0.0022, r[1] - n.y * 0.0022, s * (r[2] - n.z * 0.0022)]; } const h = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = p[0] + (p[0] - q[0]) / h * k, z = Math.max(0, p[2] + (p[2] - q[2]) / h * k); return [x, Math.min(p[1] + 0.3 * k, roofTop(x, z) + blendY(x, z)) - 0.0028, s * z]; }, 90, 12), paint); u.name = 'roofRearEdgeUnder'; root.add(u); } }
+  const roof = new THREE.Mesh(gridOn((a, b) => panelAt(1 - a, b), 90, 64), paint);
   roof.name = 'roofPanel'; roof.castShadow = roof.receiveShadow = true; root.add(roof);
   for (const s of [1, -1]) {                                     // the ditch itself: black, 9 mm down
-    const sA = backS(seamZ(tTop), tTop) - 0.004, f = new THREE.Mesh(gridOn((a, b) => { const v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b; return [p[0] + T.x * w - N.x * 0.009, p[1] + T.y * w - N.y * 0.009, s * (p[2] + T.z * w - N.z * 0.009)]; }, 90, 1), TM.texBlackDS()); f.name = 'roofDitch'; root.add(f);
-    const lip = new THREE.Mesh(gridOn((a, b) => { const p = panelAt(a, s > 0 ? 1 : 0, 0.012 * b); return p; }, 60, 1), paint); lip.name = 'roofDitchLip'; root.add(lip);
+    const sA = 1.612, f = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? b1 : 1 - b1, v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b; return [p[0] + T.x * w - N.x * 0.009, p[1] + T.y * w - N.y * 0.009, s * (p[2] + T.z * w - N.z * 0.009)]; }, 90, 1), ditchMat); f.name = 'roofDitch'; root.add(f);
+    const lip = new THREE.Mesh(gridOn((a, b) => panelAt(a, s > 0 ? 1 : 0, 0.012 * b), 90, 1), paint); lip.name = 'roofDitchLip'; root.add(lip);
   }
   // 5 amber cab-roof clearance lights on the front edge (photos 1957, 2772)
   for (const z of [-0.42, -0.21, 0, 0.21, 0.42]) {
@@ -303,7 +308,7 @@ export function buildCab(root) {
   back.name = 'cabBackWall'; back.castShadow = back.receiveShadow = true; root.add(back);
   // rear glass: nearly the full width between the C-pillars, leaning with the cab's back (6810); fixed panes either side of the slider
   const TL = Math.atan(0.142), Y0 = 1.700, rw = new THREE.Group(); rw.name = 'rearWindow'; rw.position.set(backX(Y0) - 0.0035, Y0, 0); rw.rotation.z = -TL; root.add(rw);
-  const hz = (y) => seamZ(Y0 + y * Math.cos(TL)) + 0.022, yb = -0.235, yt = 0.232, pane = (x0, x1, m, r, d = 0) => { const P = fillet([[x0(yb) + d, yb + d], [x1(yb) - d, yb + d], [x1(yt) - d, yt - d], [x0(yt) + d, yt - d]], r, 6), o = new THREE.Mesh(new THREE.ShapeGeometry(shapeFrom(P)), m); o.rotation.y = -Math.PI / 2; return o; };
+  const hz = (y) => seamZ(Y0 + y * Math.cos(TL)) + 0.022, yb = -0.235, yt = 0.212, pane = (x0, x1, m, r, d = 0) => { const P = fillet([[x0(yb) + d, yb + d], [x1(yb) - d, yb + d], [x1(yt) - d, yt - d], [x0(yt) + d, yt - d]], r, 6), o = new THREE.Mesh(new THREE.ShapeGeometry(shapeFrom(P)), m); o.rotation.y = -Math.PI / 2; return o; };
   const rframe = pane((y) => -hz(y), hz, blk, 0.035); rframe.name = 'rearGlassBorder'; rw.add(rframe);
   out.rearPanes = []; const tint = outdoors(TM.glassTint());
   for (const [x0, x1, r, d] of [[(y) => -hz(y), () => -0.215, [0.024, 0.006, 0.006, 0.024], 0.014], [() => -0.225, () => 0.225, 0.02, 0.030], [() => 0.215, hz, [0.006, 0.024, 0.024, 0.006], 0.014]]) {

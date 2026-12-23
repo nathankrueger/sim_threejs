@@ -25,16 +25,14 @@ export class HeadSpace {
   build() {
     const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
     // which meshes move at all?
-    const before = new Map(), local = new Map(), same = (p, q) => { for (let i = 0; i < 16; i++) if (Math.abs(p[i] - q[i]) > 1e-5) return false; return true; }; root.traverse((o) => { local.set(o, o.matrix.elements.slice()); if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
+    const before = new Map(); root.traverse((o) => { if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
     const acts = [...allActuators()]; for (const a of acts) { try { a.apply(a.easeFn(1), 1); } catch { /* a part that can't be posed now stays put */ } }
     root.updateMatrixWorld(true); const moving = new Set(); for (const [o, e] of before) { const q = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(q[i] - e[i]) > 1e-4) { moving.add(o); break; } }
-    // the topmost group of each moving part: its own local matrix changed
-    for (const m of moving) for (let p = m; p && p !== root; p = p.parent) { const l = local.get(p); if (l && !same(l, p.matrix.elements)) p.userData.moves = true; }
     for (const a of acts) { try { a.apply(a.easeFn(a.raw), a.raw); } catch { /* as above */ } } root.updateMatrixWorld(true);
     const lo = this.min, hi = lo.clone().add(this.size), bb = new THREE.Box3(), shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     for (const [m] of before) {
       if (!HeadSpace.solid(m)) continue; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
-      if (moving.has(m)) { const s = g.boundingBox.getSize(_a), d = [s.x, s.y, s.z].sort((p, q) => p - q); if (d[2] > 0.08) this.movers.push({ m, bb: g.boundingBox, inv: new THREE.Matrix4(), r: g.boundingBox.getSize(_a).length() / 2 }); continue; }
+      if (moving.has(m)) { const s = g.boundingBox.getSize(_a), d = [s.x, s.y, s.z].sort((p, q) => p - q); if (d[2] > 0.08) this.movers.push({ m, bb: g.boundingBox, box: new THREE.Box3(), inv: new THREE.Matrix4(), r: g.boundingBox.getSize(_a).length() / 2 }); continue; }
       if (!shown(m)) continue; _m.multiplyMatrices(inv, m.matrixWorld); bb.copy(g.boundingBox).applyMatrix4(_m);
       if (bb.max.x < lo.x || bb.min.x > hi.x || bb.max.y < lo.y || bb.min.y > hi.y || bb.max.z < lo.z || bb.min.z > hi.z) continue;
       this._mark(g, _m, this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null);
@@ -52,12 +50,10 @@ export class HeadSpace {
       for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const p = i / k, q = j / k; put(ax + ux * p + vx * q, ay + uy * p + vy * q, az + uz * p + vz * q); }
     }
   }
-  /** Call once per frame before asking: where the moving parts near (x, z) are now. */
+  /** Call once per frame before asking: where the moving parts near (x, z) are now (as of the last drawn frame). */
   aim(x, y, z) {
-    // a door may have moved since the last drawn frame: refresh the moving groups themselves (a few dozen), not every part in them
-    for (const g of (this.roots ||= [...new Set(this.movers.map((q) => { let top = q.m; for (let p = q.m; p && p !== this.root; p = p.parent) if (p.userData.moves) top = p; return top; }))])) g.updateWorldMatrix(true, true);
     this.live = []; const inv = this.root.matrixWorld; _p.set(x, y, z).applyMatrix4(inv);
-    for (const q of this.movers) { q.bb.getCenter(_a).applyMatrix4(q.m.matrixWorld); const k = Math.max(_b.setFromMatrixColumn(q.m.matrixWorld, 0).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 1).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 2).length()); if (_a.distanceTo(_p) > q.r * k + 1.9) continue; let vis = true; for (let p = q.m; p; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) continue; q.inv.copy(q.m.matrixWorld).invert().multiply(inv); q.k = k; this.live.push(q); }
+    for (const q of this.movers) { q.bb.getCenter(_a).applyMatrix4(q.m.matrixWorld); const k = Math.max(_b.setFromMatrixColumn(q.m.matrixWorld, 0).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 1).length(), _b.setFromMatrixColumn(q.m.matrixWorld, 2).length()); if (_a.distanceTo(_p) > q.r * k + 1.9) continue; let vis = true; for (let p = q.m; p; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) continue; q.inv.copy(q.m.matrixWorld).invert().multiply(inv); q.k = k; q.box.copy(q.bb).applyMatrix4(_m.copy(q.inv).invert()); this.live.push(q); }
     return this;
   }
   /** Is anything drawn within r of this point (rig space)? */
@@ -65,7 +61,7 @@ export class HeadSpace {
     const { min: lo, n: [nx, ny, nz], grid: G } = this, fx = (x - lo.x) / CELL, fy = (y - lo.y) / CELL, fz = (z - lo.z) / CELL, R = r / CELL;
     const i0 = Math.max(0, Math.floor(fx - R)), i1 = Math.min(nx - 1, Math.floor(fx + R)), j0 = Math.max(0, Math.floor(fy - R)), j1 = Math.min(ny - 1, Math.floor(fy + R)), k0 = Math.max(0, Math.floor(fz - R)), k1 = Math.min(nz - 1, Math.floor(fz + R));
     for (let i = i0; i <= i1; i++) { const dx = Math.max(i - fx, fx - i - 1, 0); for (let j = j0; j <= j1; j++) { const dy = Math.max(j - fy, fy - j - 1, 0), d2 = R * R - dx * dx - dy * dy; if (d2 <= 0) continue; const row = (i * ny + j) * nz; for (let k = k0; k <= k1; k++) { if (!G[row + k]) continue; const dz = Math.max(k - fz, fz - k - 1, 0); if (dz * dz < d2) return true; } } }
-    for (const q of this.live || []) { _c.set(x, y, z).applyMatrix4(q.inv); if (q.bb.distanceToPoint(_c) * q.k < r) return true; }
+    for (const q of this.live || []) { const b = q.box; if (x < b.min.x - r || x > b.max.x + r || y < b.min.y - r || y > b.max.y + r || z < b.min.z - r || z > b.max.z + r) continue; _c.set(x, y, z).applyMatrix4(q.inv); if (q.bb.distanceToPoint(_c) * q.k < r) return true; }
     return false;
   }
   /** A free height for a head that wants to be at y: a little up or down if that does, else ducking, else (nothing below, as on a pillow) higher. */

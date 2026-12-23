@@ -22,7 +22,7 @@ const noseX = (y) => (y <= 2.5 ? 3.262 : 3.262 - 0.8435 * (y - 2.5));
 /** upholstered valance group: black board, grey liner behind the arch, grey piping */
 export function hangValance(root, v, pos, ry, name) {
   const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
-  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherSteelGrey')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherBlack')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
   return vg;
 }
 
@@ -167,7 +167,7 @@ export function buildBed(ctx) {
   const cx0 = E + 0.012, cx1 = 1.806, tvRun = makeRun(root, '-z', zIn);
   const tvx = [-cx1 + 0.022, -cx0 - 0.022], cb0 = mTop + 0.088, cb1 = P + 0.385, tvDepth = zW - zIn - 0.004;
   faceFrame(tvRun, -cx1, -cx0, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
-  hollowBox(tvRun, tvx[0], tvx[1], cb0, cb1, tvDepth);
+  hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
   slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
   slab(root, [cx0 - 0.002, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], wood(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
   for (const [a, b, gr] of [[[cx0 - 0.002, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], wood(), { grain: gr, r: 0.002 });
@@ -188,7 +188,17 @@ export function buildBed(ctx) {
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
   const trackY = oT - 0.002;
-  slab(root, [E + 0.008, trackY - 0.004, oz0 - 0.08], [E + 0.028, trackY + 0.010, oz1 + 0.03], mat('plasticWhite'), { cast: false });
+  // bed side of the wall above the opening (2802): a wood rail with its screw holes, the drape's ivory track along its lower edge, one short
+  // post from the rail up to the ceiling, a row of screws in the wallpaper, and the pale bead where wall and ceiling meet
+  { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = oz1 + T + 0.001, yR = oT + 0.0125, yT = yR + 0.056;
+    slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], wood(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
+    slab(root, [E - 0.003, yT - 0.002, 0.062], [E + 0.0185, K.CEIL + 0.004, 0.140], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
+    const tr = new THREE.Shape([[0, 0.0125], [0.021, 0.0125], [0.021, 0.0098], [0.0245, 0.0085], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const tg = new THREE.ExtrudeGeometry(tr, { depth: zb - za - 0.004, bevelEnabled: false }), tm = new THREE.Mesh(tg, ivory); tm.name = 'drapeTrack'; tm.position.set(E + 0.0010, oT, za + 0.002); tm.castShadow = tm.receiveShadow = true; root.add(tm);
+    const hole = new THREE.CylinderGeometry(0.0042, 0.0042, 0.0012, 18).rotateZ(Math.PI / 2), head = new THREE.SphereGeometry(0.0040, 14, 8).scale(0.45, 1, 1), hz = [-0.62, -0.30, 0.02, 0.34, 0.60], sz = [-0.66, -0.42, -0.17, 0.20, 0.41, 0.58];
+    root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0190, yR + 0.030, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', color: 0x120d09, roughness: 1 })));
+    root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0006, yT + 0.012, z]])), mat('stainless'))); }
+  { const bead = new THREE.MeshStandardMaterial({ name: 'jointBead', color: 0xd9d5ca, roughness: 0.5 }), b = 0.0105; for (const [x0, x1] of [[E - 0.003, E + b], [WX - b, WX + 0.003]]) slab(root, [x0, K.CEIL - 0.0095, -zW + 0.004], [x1, K.CEIL + 0.006, zW - 0.004], bead, { r: 0.003, cast: false }).name = 'ceilingBead'; }
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.012 });   // parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
   registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { const tv = ctx.mods.tv; if (drapeAct.target < 0.5 && tv && tv.pose() === 'dinette') tv.goPose('opening'); drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });

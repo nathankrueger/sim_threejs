@@ -4,11 +4,13 @@
 // seats (seats.js), door trims (attached to door groups), overhead console, visors.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, ghZ, backX } from './dims.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { D, ghZ, backX, skinY } from './dims.js';
 import { TM, fordOvalMat, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
-import { shapeFrom, roundedBoxGeo, roofY, WSC } from './body-cab.js';
+import { shapeFrom, roundedBoxGeo, roofY, WSC, shell, topT } from './body-cab.js';
+import { frameAt } from './sculpt.js';
 import { buildDash, buildWheel, buildColumn } from './dash.js';
 import { skin } from './dash-kit.js';
 import { buildScreens } from './screens.js';
@@ -51,6 +53,36 @@ function zExtrude(profile, z0, z1, material, { bevel = 0.012 } = {}) {
 }
 
 const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
+
+/** The dash's outer ends lean in with the body: everything beyond 62 cm from the middle is drawn in to stay 7 cm inside the skin at its height. */
+function fitToBody(group) {
+  const v = new THREE.Vector3(), Z0 = 0.62, inv = new THREE.Matrix4(); group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    if (!o.isMesh || !o.geometry?.attributes.position) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
+    o.geometry = new TessellateModifier(0.045, 7).modify(o.geometry.clone()); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
+    inv.copy(o.matrixWorld).invert();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = Math.abs(v.z), k = Math.min(1, (skinY(v.y) - 0.070 - Z0) / (0.875 - Z0)); if (a > Z0 && k < 1) { v.z = Math.sign(v.z) * (Z0 + (a - Z0) * k); v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z); } }
+    P.needsUpdate = true; o.geometry.computeBoundingSphere();
+  });
+}
+
+/** The cab's rear top corners are well rounded: trims there are drawn in to stay `d` behind the painted surface. */
+function keepBehindSkin(root, names, d = 0.018) {
+  const S = []; for (let x = 1.28; x <= 1.86; x += 0.0125) for (let t = 1.50, e = topT(x); t <= e; t += 0.0125) { const p = shell(x, t), n = frameAt(shell, x, Math.min(t, e - 0.004), 0.002)[2]; S.push([...p, n.x, n.y, n.z]); }
+  const v = new THREE.Vector3(), inv = new THREE.Matrix4(); root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !(names.includes(o.name) || names.includes(o.material?.name))) return;
+    let P = o.geometry.attributes.position, near = false; for (let i = 0; i < P.count && !near; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); near = v.x < 1.82; } if (!near) return;
+    if (P.count < 1200) { o.geometry = new TessellateModifier(0.035, 7).modify(o.geometry.clone()); P = o.geometry.attributes.position; }
+    inv.copy(o.matrixWorld).invert(); let moved = false;
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.x > 1.84 || v.y < 1.50) continue; const sg = Math.sign(v.z) || 1;
+      for (let k = 0; k < 2; k++) { let b = null, bd = 0.02; const az = Math.abs(v.z); for (const q of S) { const e = (q[0] - v.x) ** 2 + (q[1] - v.y) ** 2 + (q[2] - az) ** 2; if (e < bd) { bd = e; b = q; } } if (!b) break; const h = (v.x - b[0]) * b[3] + (v.y - b[1]) * b[4] + (az - b[2]) * b[5] + d; if (h <= 0) break; v.set(v.x - b[3] * h, v.y - b[4] * h, sg * (az - b[5] * h)); moved = true; }
+      v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z);
+    }
+    if (moved) { P.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }
+  });
+}
 
 export function buildInterior(app, root, { cab }) {
   const g = new THREE.Group(); g.name = 'truckInterior'; root.add(g);
@@ -120,7 +152,7 @@ export function buildInterior(app, root, { cab }) {
   // ------------------------------------------- cab walls, headliner, pillars
   const headliner = new THREE.MeshStandardMaterial({ color: 0x262524, roughness: 0.95, side: THREE.DoubleSide });
   // moulded shell following the roof 3 cm below the sheet metal, ending in a slim header at the glass
-  const zc = (v) => (v - 0.5) * 2 * 0.862, hlY = (x, z) => roofY(x, z) - 0.03;
+  const zc = (v) => (v - 0.5) * 2 * (D.roofRailHalfW - 0.015), hlY = (x, z) => roofY(x, z) - 0.03;
   const xf = (z) => TX + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
   const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.514 + u * (xf(z) - 0.092 - 1.514); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
   const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z) - 0.0025, y1 = D.windshield.ty - 0.016 - WSC * (z / D.windshield.tw) ** 2, x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
@@ -164,6 +196,8 @@ export function buildInterior(app, root, { cab }) {
     buildDoorPanel(key, d);
   }
   buildApertures(g, cab, { pillarTrim, headliner });
+  { const d = g.getObjectByName('dash'); if (d) fitToBody(d); }
+  keepBehindSkin(g, ['headliner', 'cabBackTrim', 'pillarTrim', 'roofRailTrim']);
 
   // ---------------------------------------------------------------- HUD
   const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.07), screens.hudMat);

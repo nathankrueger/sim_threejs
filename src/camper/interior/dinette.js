@@ -187,16 +187,19 @@ export function buildDinette(ctx) {
     enabled: () => (conv.value > 0 ? 'Convert the bed back to a dinette first' : true),
   });
 
-  // ---------------------------------------------------------------- table: round aisle corners, dark edge band, inlaid border line (2340, 3077, 5576)
+  // ---------------------------------------------------------------- table: all four corners round (3077), dark edge band, inlaid border line (2340, 3077, 5576)
   const tW = tableW - 0.02, tD = 0.965, tz0 = zW + 0.014, tz1 = tz0 + tD, tzc = (tz0 + tz1) / 2, TT = 0.03;
   const table = new THREE.Group(); root.add(table);
-  const outline = (inset, r, r2) => { const s = new THREE.Shape(), a = tW / 2 - inset, b = tD / 2 - inset; s.moveTo(-a, b - r2); s.quadraticCurveTo(-a, b, -a + r2, b); s.lineTo(a - r2, b); s.quadraticCurveTo(a, b, a, b - r2); s.lineTo(a, -b + r); s.absarc(a - r, -b + r, r, 0, -Math.PI / 2, true); s.lineTo(-a + r, -b); s.absarc(-a + r, -b + r, r, -Math.PI / 2, -Math.PI, true); s.closePath(); return s; };
-  const tg = new THREE.ExtrudeGeometry(outline(0, 0.105, 0.015), { depth: TT - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 20 });
+  const outline = (inset, r) => { const s = new THREE.Shape(), a = tW / 2 - inset, b = tD / 2 - inset; s.moveTo(-a, b - r); s.absarc(-a + r, b - r, r, Math.PI, Math.PI / 2, true); s.lineTo(a - r, b); s.absarc(a - r, b - r, r, Math.PI / 2, 0, true); s.lineTo(a, -b + r); s.absarc(a - r, -b + r, r, 0, -Math.PI / 2, true); s.lineTo(-a + r, -b); s.absarc(-a + r, -b + r, r, -Math.PI / 2, -Math.PI, true); s.closePath(); return s; };
+  const tg = new THREE.ExtrudeGeometry(outline(0, 0.105), { depth: TT - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 20 });
   tg.rotateX(-Math.PI / 2); tg.translate(0, -TT / 2 + 0.003, 0);
   { const p = tg.attributes.position, n = tg.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getY(i)) < 0.6; uv[i * 2] = ((side ? p.getX(i) + p.getZ(i) : p.getZ(i)) + 0.6) / 0.6; uv[i * 2 + 1] = ((side ? p.getY(i) : p.getX(i)) + 0.385) / 0.6;   /* glued-up from narrow boards (2340) */ } tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   const top = new THREE.Mesh(tg, [lmat('tableTop'), lmat('edgeDark')]); top.castShadow = top.receiveShadow = true; table.add(top);
-  { const o = outline(0.062, 0.05, 0.012); o.holes.push(new THREE.Path(outline(0.0642, 0.048, 0.01).getPoints(16)));
-    const ln = new THREE.Mesh(new THREE.ShapeGeometry(o, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); ln.position.y = TT / 2 + 0.0002; ln.userData.noPick = true; table.add(ln); }
+  { // inlaid line: a rectangle with square corners (3077, 5576), drawn with soft sides so that it fades with distance instead of breaking up into dots
+    const N = 64, d = new Uint8Array(N * 4); for (let i = 0; i < N; i++) { const q = Math.abs((i + 0.5) / N - 0.5) * 0.016; d.set([255, 255, 255, 255 * THREE.MathUtils.smoothstep(0.0026 - q, 0, 0.0012)], i * 4); }
+    const t = new THREE.DataTexture(d, N, 1); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 16; t.needsUpdate = true;
+    const lm = new THREE.MeshStandardMaterial({ name: 'tableInlay', color: 0x33291f, map: t, transparent: true, opacity: 0.85, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), a = tW / 2 - 0.072, b = tD / 2 - 0.080;
+    for (const [x, z, len, turn] of [[-a, 0, 2 * b, 0], [a, 0, 2 * b, 0], [0, -b, 2 * a, 1], [0, b, 2 * a, 1]]) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.016, len + 0.004).rotateX(-Math.PI / 2), lm); if (turn) ln.rotation.y = Math.PI / 2; ln.position.set(x, TT / 2 + 0.0004, z); ln.receiveShadow = true; ln.userData.noPick = true; table.add(ln); } }
   // wall side: wood cap over a cream bracket frame (seen when the table is down, 3102, 3110)
   const cream = new THREE.MeshStandardMaterial({ name: 'tableCream', color: 0xe6dcc4, roughness: 0.45, metalness: 0.3 });
   const by = K.tableTop - TT - 0.001, wallZ = zW + 0.0105;
@@ -253,7 +256,7 @@ export function buildDinette(ctx) {
   // short doors (~9") tucked under the soffit, carcass ~12" deep, papered underside
   const UT = 3.230, UB = 3.003, UFz = K.DUF;
   const win = OPENINGS.windows.dinetteExit;
-  const fx0 = K.bathX1 + 0.002, fx1 = K.bulkX - 0.002, mid = (fx0 + fx1) / 2;
+  const fx0 = K.bathX1 - 0.005, fx1 = K.bulkX + 0.005, mid = (fx0 + fx1) / 2;
   const ux = [[fx0 + 0.014, mid - 0.014], [mid + 0.014, fx1 - 0.014]];
   const up6 = makeRun(root, '+z', UFz);
   faceFrame(up6, fx0, fx1, UB - 0.010, UT, ux.map(([a, b]) => [a + 0.012, b - 0.012, UB + 0.014, UT - 0.014]));
@@ -267,7 +270,7 @@ export function buildDinette(ctx) {
   ctx.dinetteUppers = { x: [fx0, fx1], bottom: UB - 0.0245, top: UT, face: UFz, window: win.x };
 
   // ---------------------------------------------------------------- Greystokes wall panel around the EXIT window, platform to uppers (3104, 3110)
-  const px0 = K.bathX1 + 0.001, px1 = K.bulkX - 0.001, py0 = deckY, py1 = K.CEIL + 0.005;
+  const px0 = K.bathX1 - 0.004, px1 = K.bulkX + 0.004, py0 = deckY, py1 = K.CEIL + 0.005;
   const shp = new THREE.Shape([new THREE.Vector2(px0, py0), new THREE.Vector2(px1, py0), new THREE.Vector2(px1, py1), new THREE.Vector2(px0, py1)]);
   const wo = 0.045;                          // the window's trim flange (~65 mm) laps over the panel edge
   shp.holes.push(new THREE.Path([new THREE.Vector2(win.x[0] - wo, win.y[0] - wo), new THREE.Vector2(win.x[0] - wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[0] - wo)]));
@@ -279,9 +282,9 @@ export function buildDinette(ctx) {
   const wallPanel = new THREE.Mesh(pg, ply()); wallPanel.name = 'dinetteWallPanel'; wallPanel.receiveShadow = true; root.add(wallPanel);
 
   // ---------------------------------------------------------------- arched black valance between the cabinet and the window (2340, 3077, 3112)
-  const v = valance(win.x[1] - win.x[0] + 0.19, { depth: 0.125, hEnd: 0.16, hMid: 0.078 });
+  const v = valance(win.x[1] - win.x[0] + 0.235, { depth: 0.125, hEnd: 0.16, hMid: 0.078 });
   const vg = new THREE.Group(); vg.name = 'dinetteValance'; vg.userData.static = true; vg.position.set((win.x[0] + win.x[1]) / 2, UB - 0.0255, zW + 0.0105); root.add(vg);
-  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherSteelGrey')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  for (const [g, m] of [[v.board, mat('leatherBlack')], [v.liner, mat('leatherSteelGrey')], [v.piping, mat('leatherBlack')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
 
   return { conv, table, seatAct };
 }

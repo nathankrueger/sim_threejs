@@ -55,7 +55,7 @@ export function buildTV(ctx) {
   scr.mesh.rotation.y = Math.PI / 2;
   scr.mesh.position.set(0.0215, 0.004, 0);
   tv.add(scr.mesh);
-  const logo = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#bbb'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('JENSEN', 64, 19); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), new THREE.MeshBasicMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.y = Math.PI / 2; m.position.set(0.0212, -H / 2 + 0.008, 0); m.userData.noPick = true; return m; })();
+  const logo = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#bbb'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('JENSEN', 64, 19); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.y = Math.PI / 2; m.position.set(0.0212, -H / 2 + 0.008, 0); m.userData.noPick = true; return m; })();
   tv.add(logo);
   const led = new THREE.Mesh(new THREE.CircleGeometry(0.002, 8), new THREE.MeshStandardMaterial({ color: 0x200000, emissive: 0xff2000, emissiveIntensity: 1.2 }));
   led.rotation.y = Math.PI / 2; led.position.set(0.0215, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);

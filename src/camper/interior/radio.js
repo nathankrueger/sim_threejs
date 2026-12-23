@@ -27,7 +27,7 @@ function txt(parent, s, x, y, { w = 0.02, size = 16, color = '#cfcfcf', z = 0.00
   const c = document.createElement('canvas'); c.width = 128; c.height = 32;
   const g = c.getContext('2d'); g.fillStyle = color; g.font = `${bold ? 'bold ' : ''}${size}px sans-serif`; g.textAlign = align; g.fillText(s, align === 'center' ? 64 : 4, 22);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.position.set(x, y, z); m.userData.noPick = true; parent.add(m); return m;
 }
 

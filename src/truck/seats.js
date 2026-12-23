@@ -372,12 +372,12 @@ function buildBelts(root, floorY) {
     };
     const zi = (y) => ghZ(y) - 0.088, x = D.bPillarX - 0.004;       // just inside the B-pillar trim
     guide(x, 1.770, zi(1.770), -D.tumble);
-    strap(g, [[x, 1.752, zi(1.752) - 0.010], [x - 0.012, 1.620, zi(1.620) - 0.004], [x - 0.032, 1.440, 0.826], [x - 0.052, 1.220, 0.820], [x - 0.075, 1.000, 0.800], [x - 0.100, floorY + 0.060, 0.760]], 0.047, [0.985, -0.10, 0.14], 'beltFront');
+    strap(g, [[x, 1.752, zi(1.752) - 0.010], [x - 0.012, 1.620, zi(1.620) - 0.004], [x - 0.032, 1.440, zi(1.440) - 0.004], [x - 0.052, 1.220, 0.786], [x - 0.075, 1.000, 0.772], [x - 0.100, floorY + 0.060, 0.738]], 0.047, [0.985, -0.10, 0.14], 'beltFront');
     put(g, rbox(0.052, 0.062, 0.010, TM.seatPlastic(), { r: 0.004, seg: 2 }), x - 0.040, 1.345, 0.818, 'beltTongue'); put(g, rbox(0.024, 0.034, 0.0022, TM.exhaust(), { r: 0.0009 }), x - 0.043, 1.309, 0.817, 'beltTongueBlade');
     put(g, rbox(0.046, 0.060, 0.022, TM.seatPlastic(), { r: 0.008 }), x - 0.100, floorY + 0.046, 0.756, 'beltAnchor');
     // rear outboard belt from the corner post, hanging beside the squab (inferred)
     const xr = D.cabBackX + 0.120; guide(xr, 1.760, zi(1.760) - 0.010, -D.tumble);
-    strap(g, [[xr, 1.742, zi(1.742) - 0.020], [xr + 0.030, 1.600, 0.838], [xr + 0.075, 1.380, 0.808], [xr + 0.150, 1.150, 0.798], [xr + 0.200, 1.040, 0.796]], 0.047, [0.94, -0.30, 0.10], 'beltRear');
+    strap(g, [[xr, 1.742, zi(1.742) - 0.020], [xr + 0.030, 1.600, zi(1.600) - 0.016], [xr + 0.075, 1.380, 0.766], [xr + 0.150, 1.150, 0.770], [xr + 0.200, 1.040, 0.768]], 0.047, [0.94, -0.30, 0.10], 'beltRear');
   }
 }
 

@@ -77,6 +77,7 @@ function buildKit(kind, S, x1) {
   const base = D.cabHalfW - SHELL;                               // |z| of n = 0
   const belt = (x) => beltAt(x1 + x), gn = (x) => base - ghZ(belt(x)) + 0.0245;   // n of the window frame's inner face
   const { xr, xf } = S;
+  const sill = (x) => Math.max(0, gn(x) + 0.045 - 0.0874);        // the body leans in above the armrest: the padded upper comes inboard with it
 
   // ------------------------------------------------------- black upper + wood
   const roll = [[0.010, -0.002, 1], [-0.004, -0.001, 1], [-0.0075, 0.006, 1], [-0.0092, 0.020, 0.6], [-0.0098, 0.034, 0], [-0.0090, 0.047, 0], [-0.0055, 0.059, 0], [0.001, 0.0685, 0], [0.010, 0.0755, 0], [0.022, 0.0812, 0], [0.036, 0.0850, 0], [0.048, 0.0870, 0], [0.0555, 0.0874, 0]];   // [below belt, n, share of the glass offset]
@@ -91,28 +92,29 @@ function buildKit(kind, S, x1) {
   };
   const nField = (x, y) => {                                     // gently hollow below the seam, coming back out toward the armrest
     const t = Math.min(1, Math.max(0, (belt(x) - SEAM - y) / (belt(x) - SEAM - YL)));
-    return 0.0874 - 0.0135 * Math.sin(Math.PI * Math.min(1, t * 0.92)) - 0.004 * t;
+    return 0.0874 + sill(x) * ss(1.17, belt(x) - SEAM, y) - 0.0135 * Math.sin(Math.PI * Math.min(1, t * 0.92)) - 0.004 * t;
   };
   const sq = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
   const scoop = (x, y) => 0.036 * sq(S.recess[0], S.recess[1], 0.010, x) * ss(1.262, 1.236, y);
   const nU = (x, y) => { const d = seamD(x, y); return nField(x, y) - 0.0032 * ss(-0.001, 0.006, d) - 0.0016 * Math.exp(-((d / 0.0016) ** 2)) - scoop(x, y); };
   const colU = (x, wood = false) => {
     const b = belt(x), g = gn(x), c = [];
-    for (const [s, n, k] of roll) c.push([x, b - s, n + g * k]);
+    for (const [s, n] of roll) c.push([x, b - s, g + n * (0.0874 + sill(x) - g) / 0.0874]);   // from the glass over a 4 to 5 cm sill to the panel's face
     const y0 = b - SEAM + 0.003;
     for (const t of [0, 0.0015, 0.003, 0.0045]) c.push([x, y0 - t, wood ? nField(x, y0 - t) : nU(x, y0 - t)]);
     for (const k of lower) { if (!k) continue; const y = lerp(y0 - 0.0045, YL, k); c.push([x, y, wood ? nField(x, y) : nU(x, y)]); }
     const e = c[c.length - 1]; c.push([x, YL - 0.004, e[2] - 0.0015], [x, YL - 0.0065, e[2] - 0.006], [x, YL - 0.007, e[2] - 0.05]);
     return c;
   };
-  const shrink = (c, d, r) => { const e = edge(d, r); return c.map(([x, y, n], j) => [x, j < 14 ? y - Math.max(0, e - 0.004) * 0.6 : y, Math.max(-0.004, n - e)]); };
+  const back = (y) => Math.max(-0.004, base - skinY(y) + 0.024);     // where the trim's edges end: just inside the outer skin, which leans in
+  const shrink = (c, d, r) => { const e = edge(d, r); return c.map(([x, y, n], j) => [x, j < 14 ? y - Math.max(0, e - 0.004) * 0.6 : y, Math.max(back(y), n - e)]); };
   {
     const xs = []; for (const d of [0, 0.0006, 0.002, 0.0045, 0.008, 0.012, 0.017, 0.022]) xs.push(xr + d);
     const xe = front ? S.wood.rt : xf; for (let x = xr + 0.03; x < xe - 0.001;) { xs.push(x); const near = (x > xSeam - 0.012 && x < xSeam + rs + 0.004) || (x > S.recess[0] - 0.016 && x < S.recess[1] + 0.016); x += near ? 0.0042 : 0.021; }
     if (!front) for (const d of [0.017, 0.012, 0.008, 0.0045, 0.002, 0.0006, 0]) xs.push(xf - d); else xs.push(xe);
-    const R = 0.022, rows = [[...colU(xr)].map(([x, y]) => [x, y, -0.004])];
+    const R = 0.022, rows = [[...colU(xr)].map(([x, y]) => [x, y, back(y)])];
     xs.forEach((x) => { let c = colU(x); const d = Math.min(x - xr, front ? 1 : xf - x); if (d < R) c = shrink(c, d, R); if (front && x > S.wood.rb - 0.05) c = c.map((p, j) => { const lim = woodX(S.wood, belt, p[1]); const t = (x - (S.wood.rb - 0.05)) / (S.wood.rt - S.wood.rb + 0.05), X = lerp(S.wood.rb - 0.05, lim, t); const q = colU(X)[j]; return q; }); rows.push(c); });
-    if (!front) rows.push(colU(xf).map(([x, y]) => [x, y, -0.004]));
+    if (!front) rows.push(colU(xf).map(([x, y]) => [x, y, back(y)]));
     add(loft(rows, { flip: true }), PM.upper(), 'doorUpperTrim', true);
     K.seam = seamPts.map(([x, y]) => [x, y, nU(x, y) + 0.0009]);
     const SP = resample(K.seam, 400), at = (off) => (t) => { const f = t * 399, i = Math.min(398, Math.floor(f)), q = f - i, a = SP[i], b = SP[i + 1], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1; return [a[0] + tx * q - (ty / l) * off, a[1] + ty * q + (tx / l) * off, nU(a[0] - (ty / l) * off, a[1] + (tx / l) * off) + 0.0004]; };
@@ -126,7 +128,7 @@ function buildKit(kind, S, x1) {
     { const p = []; for (let i = 0; i <= 14; i++) { const x = lerp(-0.415, -0.130, i / 14); p.push([x, belt(x) + 0.002, gn(x) + 0.0055]); } add(bead(p, 0.0058), PM.pocket(), 'glassWipe'); }
     // lock knob at the rear of the sill (5488)
     const kx = xr + 0.075, ky = belt(kx) + 0.009;
-    const lk = new THREE.LatheGeometry([[0.0085, 0], [0.0085, 0.002], [0.0045, 0.0032], [0.0042, 0.010], [0.0055, 0.0135], [0.0052, 0.0162], [0, 0.0168]].map(([a, b]) => new THREE.Vector2(a, b)), 20); lk.translate(kx, ky, -0.030); add(lk, PM.upper(), 'lockKnob');
+    const lk = new THREE.LatheGeometry([[0.0085, 0], [0.0085, 0.002], [0.0045, 0.0032], [0.0042, 0.010], [0.0055, 0.0135], [0.0052, 0.0162], [0, 0.0168]].map(([a, b]) => new THREE.Vector2(a, b)), 20); lk.translate(kx, ky, -(gn(kx) + 0.010)); add(lk, PM.upper(), 'lockKnob');
   }
   // release lever in its recess
   {
@@ -233,9 +235,9 @@ function buildKit(kind, S, x1) {
 
   // door inner shell: painted steel with its rubber seal
   {
-    const len = front ? 1.171 : 1.012, y0 = D.doorBotY + 0.016, pts = [[-len + 0.012, y0], [-0.012, y0]]; for (let i = 0; i <= 20; i++) { const x = lerp(-0.012, -len + 0.012, i / 20); pts.push([x, belt(x) - 0.024]); }
-    add(relief(fillet(pts, 0.03, 5), [], () => 0.0, { roll: 0.006, skirt: (x, y) => Math.max(-0.035, base - skinY(y) + 0.012), cell: 0.12, k: 2, step: 0.09 }), TM.paint(), 'doorInnerShell');
-    const q = 0.030, sp = fillet([[-len + q, y0 + q * 0.7], [-q, y0 + q * 0.7], [-q, belt(-q) - 0.03], [-len + q, belt(-len + q) - 0.03]], 0.05, 8, true); add(bead(dense(sp, 0.12, true).map(([x, y]) => [x, y, 0.004]), 0.0075, { closed: true, seg: 6, per: 1.2 }), PM.pocket(), 'doorSeal');
+    const shellN = (y) => Math.max(0, base - skinY(y) + 0.028), len = front ? 1.171 : 1.012, y0 = D.doorBotY + 0.016, pts = [[-len + 0.012, y0], [-0.012, y0]]; for (let i = 0; i <= 20; i++) { const x = lerp(-0.012, -len + 0.012, i / 20); pts.push([x, belt(x) - 0.024]); }
+    add(relief(fillet(pts, 0.03, 5), [], (x, y) => shellN(y), { roll: 0.006, skirt: (x, y) => Math.max(-0.035, base - skinY(y) + 0.012), cell: 0.05, k: 2, step: 0.04 }), TM.paint(), 'doorInnerShell');
+    const q = 0.030, sp = fillet([[-len + q, y0 + q * 0.7], [-q, y0 + q * 0.7], [-q, belt(-q) - 0.03], [-len + q, belt(-len + q) - 0.03]], 0.05, 8, true); add(bead(dense(sp, 0.05, true).map(([x, y]) => [x, y, shellN(y) + 0.004]), 0.0075, { closed: true, seg: 6, per: 1.2 }), PM.pocket(), 'doorSeal');
   }
   return K;
 }

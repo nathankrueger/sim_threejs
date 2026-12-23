@@ -22,10 +22,11 @@ export function buildHUD(app) {
       <button class="sysbtn" title="Show or hide system stats" aria-label="System stats"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="1" y="8" width="3.4" height="6.5" rx="1"/><rect x="6.3" y="4.5" width="3.4" height="10" rx="1"/><rect x="11.6" y="1.5" width="3.4" height="13" rx="1"/></svg></button>
       <button class="walkbtn" title="Walk around (V)">🚶 Walk</button>
       <button class="snd" title="Sound">🔊</button>
+      <button class="ctlbtn" title="All controls" aria-label="All controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.2 2h3.6l.55 2.75c.6.2 1.16.46 1.68.78l2.34-1.55 2.55 2.55-1.55 2.34c.32.52.58 1.08.78 1.68L22 10.2v3.6l-2.75.55c-.2.6-.46 1.16-.78 1.68l1.55 2.34-2.55 2.55-2.34-1.55c-.52.32-1.08.58-1.68.78L13.8 22h-3.6l-.55-2.75a7.6 7.6 0 0 1-1.68-.78l-2.34 1.55-2.55-2.55 1.55-2.34a7.6 7.6 0 0 1-.78-1.68L2 13.8v-3.6l2.75-.55c.2-.6.46-1.16.78-1.68L3.98 5.63l2.55-2.55 2.34 1.55c.52-.32 1.08-.58 1.68-.78zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/></svg></button>
       <button class="help" title="Help">?</button>
     </div>
     <div class="panel controls min">
-      <div class="phead"><b>Controls</b><input class="search" placeholder="Search… (e.g. burner, light)"><button class="collapse" title="Show the list of controls" aria-expanded="false">+</button></div>
+      <div class="phead"><b>Controls</b><input class="search" placeholder="Search… (e.g. burner, light)"><button class="collapse" title="Hide the list (the gear up top brings it back)">–</button></div>
       <div class="plist"></div>
     </div>
     <div class="panel systems">
@@ -40,8 +41,8 @@ export function buildHUD(app) {
       <p class="desk"><b>Exterior / orbit:</b> drag to orbit, right-drag to pan, wheel to zoom. Hover anything — outlined items are interactive — click to use.</p>
       <p class="desk"><b>Walk anywhere:</b> press <b>🚶 Walk</b>. <b>V</b> (or a click) captures the mouse for looking around, <b>V</b> or <b>Esc</b> lets it go again; you stay where you are. <b>WASD</b> move, <b>Shift</b> run, <b>Space</b> hop, <b>C</b> crouch (and stand up again), aim the + at something and <b>click</b> or press <b>E</b>. Walk up the rear steps and through the door. Walk up to a truck door and press <b>F</b> to get in (and <b>F</b> to get out). Hold the left mouse button and drag to look around without capturing the mouse. <b>Esc</b> releases the mouse; <b>V</b> again returns to orbit.</p>
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
-      <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> opens Controls, <b>▤</b> Systems.</p>
-      <p>Every control is also in the <b>Controls</b> panel (right), grouped by area.</p>
+      <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> (or the gear) opens Controls, <b>▤</b> Systems.</p>
+      <p>Every control is also in the list behind the <b>gear</b> button in the top bar, grouped by area.</p>
       <button class="closehelp">Got it</button>
     </div>`;
   document.body.appendChild(root);
@@ -86,10 +87,10 @@ export function buildHUD(app) {
   const plist = root.querySelector('.plist'), search = root.querySelector('.search');
   watchFades(plist);
   const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
-  // starts minimized on every device: the small bar (or its button) opens the list
-  const cpanel = root.querySelector('.controls'), cbtn = root.querySelector('.collapse'), folded = () => cpanel.classList.contains('min');
-  new MutationObserver(() => { const f = folded(); cbtn.textContent = f ? '+' : '–'; cbtn.title = f ? 'Show the list of controls' : 'Minimize'; cbtn.setAttribute('aria-expanded', String(!f)); if (!f) schedule(); }).observe(cpanel, { attributes: true, attributeFilter: ['class'] });
-  cpanel.querySelector('.phead').onclick = (ev) => { if (ev.target !== search && (folded() || ev.target === cbtn)) cpanel.classList.toggle('min'); };
+  // starts hidden on every device: the gear in the top bar shows and hides the list
+  const cpanel = root.querySelector('.controls'), cbtn = root.querySelector('.ctlbtn'), folded = () => cpanel.classList.contains('min');
+  new MutationObserver(() => { const on = !folded(); cbtn.classList.toggle('on', on); cbtn.setAttribute('aria-expanded', String(on)); if (on) schedule(); }).observe(cpanel, { attributes: true, attributeFilter: ['class'] });
+  cbtn.onclick = () => cpanel.classList.toggle('min'); root.querySelector('.collapse').onclick = () => cpanel.classList.add('min');
   let pending = false;
   const render = () => {
     pending = false; if (folded()) return;               // nothing to build while the list is hidden

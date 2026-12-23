@@ -10,7 +10,7 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
   const run = (fn, arg) => rig.page.evaluate(fn, arg);
   await run(async () => {
     const app = window.__app, { getInteractable, activate, allInteractables } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js'), L = await import('/src/layout.js');
-    const C = L.CAMPER, I = C.interior, w = app.walk, settle = () => { for (let i = 0; i < 400; i++) tickActuators(0.02); };
+    const C = L.CAMPER, I = C.interior, w = app.walk, settle = () => { for (let i = 0; i < 400; i++) tickActuators(0.02); app.root.updateMatrixWorld(true); };       // as the next drawn frame would
     const T = (window.T = { app, C, I, w, L, settle, get: getInteractable, activate, ids: () => allInteractables().map((e) => e.id) });
     T.set = (id, re) => { for (let i = 0; i < 4 && getInteractable(id) && !re.test(String(getInteractable(id).state?.())); i++) { activate(id); settle(); } return String(getInteractable(id)?.state?.()); };
     T.inside = (p) => p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight;
@@ -101,6 +101,19 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
       for (const [m, v] of sides) m.side = v; w.joy = null; w.crouch = false; return { shake, bad, checks, least: +least.toFixed(3), ms: app._heads?.ms, movers: app._heads?.movers.length };
     });
     assert.ok(r.shake < 0.0005, `camera shakes by ${r.shake} m while standing still on the bed`); assert.deepEqual(r.bad, []); assert.ok(r.checks > 150, `only ${r.checks} positions checked`); console.log(`   head: ${r.checks} positions, nearest surface ${r.least} m, map ${Math.round(r.ms)} ms, ${r.movers} moving parts`);
+  });
+  await t.test('standing still or crouching next to open doors the camera does not move (recording of 2026-12-23: wardrobe door open)', async () => {
+    const r = await run(() => {
+      const { app, w, C, I } = T, ids = ['entry.wardrobeL', 'entry.wardrobeR', 'entry.pantryUpper', 'kitchen.fridgeDoor', 'kitchen.freezerDoor', 'kitchen.upperMid', 'kitchen.upperHood', 'dinette.upper1', 'dinette.upper2', 'bath.door', 'bath.spicePantry'], bad = []; let worst = 0, n = 0;
+      for (const id of ids) if (T.get(id)) T.set(id, /open/i); app.root.updateMatrixWorld(true);
+      for (let k = 0; k < 110; k++) {
+        const x = I.xRear + 0.25 + T.rnd() * 3.0, z = -0.20 + T.rnd() * 0.62, crouch = k % 2 === 1, dt = [1 / 120, 1 / 60, 1 / 30][k % 3];
+        app.setMode('walk', { pos: [x, C.floorY + w.eye, z], target: [x - 0.6, C.floorY + 1.1, 0.5] }); w.feet = C.floorY; w.crouch = crouch; w.joy = null; for (let q = 0; q < 2.4; q += dt) app._updateWalk(dt);
+        const a = app.camera.position.clone(); let d = 0; for (let i = 0; i < 40; i++) { app._updateWalk(dt); d = Math.max(d, a.distanceTo(app.camera.position)); } n++; worst = Math.max(worst, d); if (d > 0.0005) bad.push({ x: +a.x.toFixed(2), y: +a.y.toFixed(2), z: +a.z.toFixed(2), crouch, moves: +d.toFixed(4) });
+      }
+      for (const id of ids) if (T.get(id)) T.set(id, /closed|up|down/i); w.crouch = false; return { bad: bad.slice(0, 6), count: bad.length, n, worst };
+    });
+    assert.deepEqual(r.bad, [], `${r.count} of ${r.n} spots move, worst ${r.worst}`);
   });
   await t.test('down the aisle and up onto the bed, then back out the door to the ground', async () => {
     const r = await run(() => { T.set('door.entry', /^open/i); T.set('door.screen', /^open/i); const z = 0.15, bed = T.walk({ from: [-1.9, T.C.floorY, z], to: [5, z], secs: 6 }), out = T.walk({ from: [-1.2, T.C.floorY, 0.1], to: [-9, 0.07], secs: 4 }); return { bed, out, bedY: T.C.bedPlatformY }; });

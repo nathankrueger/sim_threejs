@@ -25,7 +25,7 @@ function qAt(x, y) {
 }
 /** Outward position of the skin at (x, y). */
 export function bedZ(x, y) {
-  let z = Z0; const q = qAt(x, y), k = clamp((q - 0.80) / 0.20);                                                             // the crease's ledge fades out on the flare
+  let z = Z0; const q = qAt(x, y), k = clamp((Math.abs(x) - 0.632) / 0.070);                                                 // the crease's ledge fades out just before it meets the flare
   if (y > YR - 0.105) { const d = y - YR + 0.105; z -= 0.045 * d + 0.34 * d * d; }                                                      // lean-in below the rail
   if (y < BS.crease) { const d = BS.crease - y; z -= 0.075 * d + 0.10 * d * d; } else z -= 0.010 * k * k * (3 - 2 * k) * Math.exp(-(((y - BS.crease - 0.045) / 0.045) ** 2));   // crease: tucked under, faint hollow above
   { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab

@@ -91,6 +91,7 @@ export const TM = {
   // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
   // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
   paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
+  blackOut: () => once('blackOut', () => outdoors(new THREE.MeshStandardMaterial({ name: 'blackOut', color: 0x0c0c0d, roughness: 0.45, metalness: 0.15 }))),
   // cab and front clip: panels inside or next to the cab's light-zone box
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
@@ -105,11 +106,11 @@ export const TM = {
   rubber: () => mat('rubberBlack'),
   // textured black plastic (bumper lower, cladding)
   texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82 })),
-  charcoal: () => once('charcoal', () => new THREE.MeshStandardMaterial({ color: 0x2c2d30, roughness: 0.56 })),   // moulded grey of the fender vent and its figures (0230)
-  badgeSilver: () => once('badgeSilver', () => new THREE.MeshStandardMaterial({ color: 0xd4d5d6, metalness: 0.5, roughness: 0.34 })),   // satin silver: stays light whatever it reflects (5484, 1957)
-  badgeChrome: () => once('badgeChrome', () => new THREE.MeshStandardMaterial({ color: 0xeceef0, metalness: 0.88, roughness: 0.12, side: THREE.DoubleSide })),   // plated plastic: keeps some light of its own, so the figures read against it (2772, 9458)
-  figureBlack: () => once('figureBlack', () => new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 })),
-  badgeRed: () => once('badgeRed', () => new THREE.MeshPhysicalMaterial({ color: 0xc01a22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 })),
+  charcoal: () => once('charcoal', () => outdoors(new THREE.MeshStandardMaterial({ name: 'charcoal', color: 0x2c2d30, roughness: 0.56 }))),   // moulded grey of the fender vent and its figures (0230)
+  badgeSilver: () => once('badgeSilver', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeSilver', color: 0xd4d5d6, metalness: 0.5, roughness: 0.34 }))),   // satin silver: stays light whatever it reflects (5484, 1957)
+  badgeChrome: () => once('badgeChrome', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeChrome', color: 0xeceef0, metalness: 0.88, roughness: 0.12, side: THREE.DoubleSide }))),   // plated plastic: keeps some light of its own, so the figures read against it (2772, 9458)
+  figureBlack: () => once('figureBlack', () => outdoors(new THREE.MeshStandardMaterial({ name: 'figureBlack', color: 0x1b1c1e, roughness: 0.55 }))),
+  badgeRed: () => once('badgeRed', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'badgeRed', color: 0xc01a22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
   decalSilver: () => once('decalSilver', () => new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 0.35 })),
   satinBlack: () => once('satinBlack', () => new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.42, metalness: 0.2 })),
   underbody: () => once('underbody', () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.75, metalness: 0.3 })),

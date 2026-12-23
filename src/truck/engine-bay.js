@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TM, decalMat } from './mats.js';
-import { hoodTopY, bowX } from './dims.js';
+import { hoodSkin, bowX, unbowX } from './dims.js';
 import { makeNoise, rng } from '../core/noise.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -131,7 +131,7 @@ export function buildEngineBay(root) {
 
   // ---------------------------------------------------------------- everything stays clear of the closed hood (its lining hangs 4 cm under the skin)
   for (const [m, list] of bin) {
-    const geo = mergeGeometries(list, false), A = geo.attributes.position; for (let i = 0; i < A.count; i++) { const lim = hoodTopY(clamp(A.getX(i), 3.95, 5.2)) - 0.052 - (A.getX(i) > 5.12 ? 0.01 : 0); if (A.getY(i) > lim) A.setY(i, lim); }
+    const geo = mergeGeometries(list, false), A = geo.attributes.position; for (let i = 0; i < A.count; i++) { const X = clamp(unbowX(A.getX(i), A.getZ(i)), 3.95, 5.245), lim = hoodSkin(X, A.getZ(i)) - 0.052 - (X > 5.12 ? 0.01 : 0); if (A.getY(i) > lim) A.setY(i, lim); }
     const q = new THREE.Mesh(geo, m); q.name = 'bay_' + m.name; q.castShadow = !m.transparent; q.receiveShadow = true; if (m.transparent) q.renderOrder = 1; g.add(q);
   }
   return { group: g, fan };

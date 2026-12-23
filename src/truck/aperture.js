@@ -39,14 +39,14 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y) - d * CS];   // d behind the painted skin
   const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014), inw = offPath(line, 1);
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
-  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.004, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; return { x: x + ux * e, y: y + uy * e, d: lerp(0.047, (skinY(y) - 0.8480) / CS, h), h, cx: x, cy: y, ux, uy }; });
+  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.004, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; return { x: x + ux * e, y: y + uy * e, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const i0 = line.findIndex((p) => p[1] > 1.45), i1 = line.findIndex((p) => p[0] < 3.12), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
   const glass = (v) => { const p = cab.wsPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; }, W0 = glass(0.02);
   const inner = (i) => {                                         // where the trim ends: along the glass, then along the headliner
     const x = line[i][0]; if (i < i0) return [W0[0], W0[1] - (1.45 - line[i][1]), W0[2]];
     const g = glass(lerp(0.02, 0.985, Math.min(1, (len[i] - len[i0]) / (len[i1] - len[i0])))); if (i <= i1) return g;
-    const X = Math.max(1.53, x), hl = [X, roofY(X, 0.775) - 0.0315, 0.775]; return mix3([x, g[1] - 0.012, g[2]], hl, ss(3.12, 2.95, x));
+    const X = Math.max(1.53, x), hl = [X, roofY(X, 0.570) - 0.0315, 0.570]; return mix3([x, g[1] - 0.012, g[2]], hl, ss(3.12, 2.95, x));
   };
   const rows = S.map((q, i) => {
     const w = inner(i), r = ss(3.16, 2.98, line[i][0]), a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036), a2 = mix3([w[0] - 0.034, w[1] - 0.026, w[2] - 0.006], [w[0], w[1] - 0.012, w[2] + 0.030], r);
@@ -89,24 +89,27 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
 }
 
 export function buildApertures(root, cab, mats) {
-  const paint = TM.paint(), black = PM.upper(), floorY = D.rideHeight.cabFloor, y0 = D.doorBotY;
+  const paint = TM.paint(), black = PM.upper(), paintDS = paint, blackDS = Object.assign(PM.upper().clone(), { side: THREE.DoubleSide, name: 'postTrim' }), floorY = D.rideHeight.cabFloor, y0 = D.doorBotY;
   const X0 = D.cabBackX + 0.045, X1 = D.fenderRearX + 0.02;
   const FX = D.frontDoor[1], BP = D.bPillarX, CX = D.rearDoor[0];
   for (const s of [1, -1]) {
     const g = new THREE.Group(); g.name = 'doorOpening_' + (s > 0 ? 'R' : 'L'); if (s < 0) g.scale.z = -1; root.add(g);
     const box = (xa, xb, ya, yb, za, zb, m, name, r = 0.01) => { const b = rbox(xb - xa, yb - ya, zb - za, m, { r }); b.position.set((xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2); b.name = name; b.castShadow = b.receiveShadow = true; g.add(b); return b; };
     // sill: black scuff plate at floor height, painted step down to the rocker
-    g.add(runX([[0.770, floorY + 0.0105], [0.790, floorY + 0.0165], [0.826, floorY + 0.0165], [0.836, floorY + 0.011], [0.8385, floorY - 0.004]], X0, X1, black, 'scuffPlate'));
-    for (let i = 0; i < 4; i++) for (const [a, b] of [[CX + 0.09, BP - 0.12], [BP + 0.12, FX - 0.14]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.0050, 0.0032), PM.satin()); r.name = 'scuffRib'; r.position.set((a + b) / 2, floorY + 0.0152, 0.7955 + i * 0.0085); g.add(r); }
-    g.add(runX([[0.8375, floorY], [0.8375, 0.700], [0.8400, 0.672], [0.8520, 0.652], [0.8820, 0.636], [0.9250, 0.618], [0.9360, 0.606], [0.9365, 0.575]], X0, X1, paint, 'sillPainted'));
-    // posts: hinge post ahead of the front door, B-post between the doors, latch post behind the rear door
-    const post = (xa, xb, yt, name) => { box(xa, xb, y0 + 0.02, yt, 0.872, 0.936, paint, name, 0.012); };
-    post(FX - 0.092, FX + 0.055, 1.300, 'hingePost'); post(BP - 0.066, BP + 0.014, beltAt(BP) + 0.06, 'bPost'); post(X0 - 0.01, CX + 0.016, beltAt(CX) + 0.01, 'latchPost');
-    box(BP - 0.060, BP + 0.010, floorY - 0.01, beltAt(BP) + 0.06, 0.846, 0.884, black, 'bPostTrim', 0.012);
-    box(X0 - 0.02, CX + 0.022, floorY - 0.01, beltAt(CX) + 0.045, 0.846, 0.884, black, 'cPostTrim', 0.012);
-    box(FX - 0.094, FX + 0.180, floorY - 0.02, 1.045, 0.836, 0.856, black, 'kickPanel', 0.008);
+    const K = D.cabHalfW - 1.0, zK = (L) => L.map(([z, y]) => [z + K, y]);
+    g.add(runX(zK([[0.770, floorY + 0.0105], [0.790, floorY + 0.0165], [0.826, floorY + 0.0165], [0.836, floorY + 0.011], [0.8385, floorY - 0.004]]), X0, X1, black, 'scuffPlate'));
+    for (let i = 0; i < 4; i++) for (const [a, b] of [[CX + 0.09, BP - 0.12], [BP + 0.12, FX - 0.14]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.0050, 0.0032), PM.satin()); r.name = 'scuffRib'; r.position.set((a + b) / 2, floorY + 0.0152, 0.7955 + K + i * 0.0085); g.add(r); }
+    g.add(runX(zK([[0.8375, floorY], [0.8375, 0.700], [0.8400, 0.672], [0.8520, 0.652], [0.8820, 0.636], [0.9250, 0.618], [0.9360, 0.606], [0.9365, 0.575]]), X0, X1, paint, 'sillPainted'));
+    // posts: hinge post ahead of the front door, B-post between the doors, latch post behind the rear door; all lean in with the body
+    const lean = (z, y) => Math.min(z + K, skinY(y) - (1 - z)), post = (xa, xb, ya, yb, zi, zo, m, name) => {
+      const n = 12, r = 0.010, rows = Array.from({ length: n + 1 }, (_, i) => { const y = lerp(ya, yb, i / n), a = lean(zi, y), b = lean(zo, y); return [[xa, y, a], [xa, y, b - r], [xa + r * 0.3, y, b - r * 0.3], [xa + r, y, b], [xb - r, y, b], [xb - r * 0.3, y, b - r * 0.3], [xb, y, b - r], [xb, y, a], [xb - r, y, a - r * 0.4], [xa + r, y, a - r * 0.4], [xa, y, a]]; });
+      const o = web(rows, m, name, () => [0, 0, 0]); o.material = m; g.add(o); return o;
+    };
+    post(FX - 0.092, FX + 0.055, y0 + 0.02, 1.300, 0.872, 0.936, paintDS, 'hingePost'); post(BP - 0.066, BP + 0.014, y0 + 0.02, beltAt(BP) + 0.06, 0.872, 0.936, paintDS, 'bPost'); post(X0 - 0.01, CX + 0.016, y0 + 0.02, beltAt(CX) + 0.01, 0.872, 0.936, paintDS, 'latchPost');
+    post(BP - 0.060, BP + 0.010, floorY - 0.01, beltAt(BP) + 0.06, 0.846, 0.884, blackDS, 'bPostTrim'); post(X0 - 0.02, CX + 0.022, floorY - 0.01, beltAt(CX) + 0.045, 0.846, 0.884, blackDS, 'cPostTrim');
+    box(FX - 0.094, FX + 0.180, floorY - 0.02, 1.045, 0.836 + K, 0.856 + K, black, 'kickPanel', 0.008);
     // seal around each opening (up to the window line; the frame seal carries on behind the pillar trims)
-    const seal = (xa, xb, ya, yb, zt) => { const p = fillet([[xa, ya], [xa, floorY + 0.016], [xb, floorY + 0.016], [xb, yb]], [0, 0.06, 0.06, 0], 8, false); const o = new THREE.Mesh(bead(dense(p, 0.15).map(([x, y]) => [x, y, -zt]), 0.0078, { seg: 7, per: 1.2 }), PM.pocket()); o.name = 'openingSeal'; g.add(o); };
+    const seal = (xa, xb, ya, yb, zt) => { const p = fillet([[xa, ya], [xa, floorY + 0.016], [xb, floorY + 0.016], [xb, yb]], [0, 0.06, 0.06, 0], 8, false); const o = new THREE.Mesh(bead(dense(p, 0.15).map(([x, y]) => [x, y, -lean(zt, y)]), 0.0078, { seg: 7, per: 1.2 }), PM.pocket()); o.name = 'openingSeal'; g.add(o); };
     seal(BP + 0.020, FX - 0.098, beltAt(BP) + 0.01, 1.26, 0.8445); pillarTrims(g, cab, mats); seal(CX + 0.024, BP - 0.074, beltAt(CX) - 0.005, beltAt(BP) + 0.01, 0.8445);
   }
 }

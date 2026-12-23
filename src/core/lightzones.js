@@ -33,7 +33,7 @@ const shared = {
   lzWorldToRig: { value: new THREE.Matrix4() },
   lzBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
-  lzWing: { value: new THREE.Vector2(-1e3, 1e3) },
+  lzWing: { value: new THREE.Vector2(-1e3, 1e3) }, lzWallOut: { value: new THREE.Vector2(1e3, 0) },
   lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   lzEnvA: { value: null },
   lzEnvB: { value: null },
@@ -62,6 +62,7 @@ uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
 uniform vec3 lzNicheMax;
+uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 uniform float lzLampSoft[ ${LAMP_SLOTS} ];
 int lzFragZone = 0;
@@ -76,6 +77,16 @@ int lzZoneW( vec3 w ) {
        && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
        && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
   if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
+  return 0;
+}
+// Things let into the walls (entry door, its shades and screen, window frames, stays and latches) have a side toward the room, and that
+// side is lit by the room. Lit as outdoors, their edges showed as rows of glaring dashes.
+int lzInWall( vec3 w, vec3 n ) {
+  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = mat3( lzWorldToRig ) * n;
+  if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
+  if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
+  if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && abs( p.z ) < lzBoxMax[ 0 ].z ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
+  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y && p.x > lzBoxMin[ 0 ].x && p.x < lzBoxMax[ 1 ].x ) return - sign( p.z ) * q.z > 0.3 ? 1 : 0;
   return 0;
 }
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
@@ -124,7 +135,7 @@ function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( geometryPosition );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal );');
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -198,7 +209,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep);
   };
   const prevKey = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => 'lz14|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz15|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -223,6 +234,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
   shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
+  shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;

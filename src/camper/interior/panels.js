@@ -12,7 +12,9 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { getLight } from '../../core/lights.js';
 import { playSfx } from '../../core/audio.js';
 import { sys, level, has12V } from '../../core/systems.js';
-import { K, lmat, meshBox, plate, lcd, rocker, boxGeo } from './kit.js';
+import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt } from './kit.js';
+import { mat } from '../../core/materials.js';
+import { worldUV } from './soft.js';
 import { KITCHEN } from './kitchen/cabinets.js';
 import { OPENINGS } from '../../layout.js';
 import { deviceOn } from './bath/index.js';
@@ -21,7 +23,7 @@ function label(parent, text, x, y, { w = 0.03, size = 14, color = '#d8d8d8', z =
   const c = document.createElement('canvas'); c.width = 128; c.height = 32;
   const g = c.getContext('2d'); g.fillStyle = color; g.font = `bold ${size}px sans-serif`; g.textAlign = 'center'; g.fillText(text, 64, 22);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.position.set(x, y, z); m.userData.noPick = true; parent.add(m); return m;
 }
 
@@ -143,7 +145,14 @@ function doorWall(ctx) {
   });
 
   // CAMERA / LIGHT switch plate above the entry door (3071, 3093)
-  const sp = new THREE.Group(); sp.position.set(K.xR + 0.002, Math.min(OPENINGS.entryDoor.frameTopY + 0.05, K.CEIL - 0.035), 0.32); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
+  { // felt-covered panel from the ceiling down to where the door frame starts to curve, cut out round it, four felt-grey buttons (3092, 3093, 5603)
+    const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2, W2 = (D.z[1] - D.z[0]) / 2 + 0.040, H = D.y[1] + 0.040, r = 0.136, z0 = K.bathZ + 0.001, z1 = K.KF - 0.004, yb = H - r - 0.012, top = K.CEIL + 0.004, a0 = zc - W2, a1 = zc + W2, V = (u, v) => [u, v];
+    const sh = new THREE.Shape(); sh.moveTo(...V(z1, top)); sh.lineTo(z0, top); sh.lineTo(z0, yb); if (a0 > z0 + 0.004) sh.lineTo(a0, yb); else sh.lineTo(z0, yb); sh.lineTo(Math.max(a0, z0 + 0.0005), H - r); sh.quadraticCurveTo(a0, H, a0 + r, H); sh.lineTo(a1 - r, H); sh.quadraticCurveTo(a1, H, a1, H - r); sh.lineTo(a1, yb); sh.lineTo(z1, yb); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelOffset: -0.004, bevelSegments: 4, curveSegments: 22 }); g.rotateY(-Math.PI / 2); g.translate(K.xR + 0.0110, 0, 0); worldUV(g, 0.5);
+    const felt = new THREE.Mesh(g, mat('ceilingFelt')); felt.name = 'doorFelt'; felt.castShadow = felt.receiveShadow = true; root.add(felt);
+    const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x5d574c, roughness: 0.85 }), yh = (top + H) / 2;
+    root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0115, y, z]])), bm)); }
+  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0112, (K.CEIL + OPENINGS.entryDoor.y[1] + 0.04) / 2 + 0.004, (OPENINGS.entryDoor.z[0] + OPENINGS.entryDoor.z[1]) / 2 + 0.01); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
   sp.add(plate(0.075, 0.05, 0.006, 0.005, lmat('black')));
   const cam = rocker({ w: 0.014, h: 0.024 }); cam.group.position.set(-0.016, 0.003, 0.001); sp.add(cam.group);
   const lit = rocker({ w: 0.014, h: 0.024 }); lit.group.position.set(0.016, 0.003, 0.001); sp.add(lit.group);

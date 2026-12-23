@@ -107,8 +107,8 @@ export const CAMPER = {
   seam: {
     rearY: yB + 42 * IN,
     frontY: yB + 60 * IN,
-    stepRearX: noseTipX - 117.6 * IN,   // where the diagonal starts (low end)
-    stepFrontX: noseTipX - 108.8 * IN,  // where the diagonal ends (high end)
+    stepRearX: noseTipX - 114.6 * IN,   // where the diagonal starts (low end)
+    stepFrontX: noseTipX - 105.9 * IN,  // where the diagonal ends (high end)
   },
   // Side profile of the cabover nose (x, y) — from IMG_5421, vertically corrected
   noseProfile: {
@@ -179,14 +179,15 @@ export const ZONES = {
 // ---------------------------------------------------------------------------
 export const OPENINGS = {
   entryDoor: {               // rear wall, opens outward, hinged on passenger edge
-    wall: 'rear', z: [-0.254, 0.391], y: [CAMPER.floorY, CAMPER.floorY + 72 * IN],
-    frameZ: [-0.315, 0.452], frameTopY: CAMPER.floorY + 76.5 * IN,
+    // 57 x 174 cm in a frame of 69 x 187 (proportions rectified from 8489, height from 3092: a good hand of felt between frame and ceiling)
+    wall: 'rear', z: [-0.216, 0.356], y: [CAMPER.floorY, CAMPER.floorY + 1.745],
+    frameZ: [-0.277, 0.417], frameTopY: CAMPER.floorY + 1.842,
   },
   windows: {
     // rectified from 8489 (driver) and 5546 (passenger) against the seam moulding and its step; the frames (5 cm round each opening) stay clear of
     // the moulding: cabover windows 6 cm above it, the two big ones behind the diagonal step. Inside: 3077, 3091, 2338
     kitchen:       { wall: 'right', x: [-0.355, 0.285], y: [2.455, 2.835], kind: 'S4' },   // top edge right under the uppers
-    dinetteExit:   { wall: 'left',  x: [-0.634, 0.345], y: [2.475, 2.975], kind: 'S4', exit: true },   // top edge behind the valance under the uppers
+    dinetteExit:   { wall: 'left',  x: [-0.485, 0.481], y: [2.445, 2.978], kind: 'S4', exit: true },   // trim 1.08 m wide, 15 cm from the bath wall (3077 rectified); top edge behind the valance
     caboverRight:  { wall: 'right', x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
     caboverLeft:   { wall: 'left',  x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
     cabThru:       { wall: 'front', z: [-0.030, 0.330], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },

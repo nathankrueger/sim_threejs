@@ -79,15 +79,15 @@ export function buildFridge(ctx) {
     // inner liner + gasket
     const inner = meshBox(w - 0.05, dh - 0.05, 0.02, liner, [-w / 2, 0, -0.008], { cast: false }); pivot.add(inner);
     const gasket = meshBox(w - 0.02, dh - 0.02, 0.004, new THREE.MeshStandardMaterial({ color: 0x5a5c5e, roughness: 0.8 }), [-w / 2, 0, -0.002], { cast: false }); pivot.add(gasket);
-    // handle: a flat angular black loop, 5.5 x 19 cm, with a finger slot. Its outer edge lies on the door's free edge, the inner one stands
-    // 3 cm off the glass; low on the freezer door, high on the fridge door, so the two sit close together (5576, 3076, 6518)
-    const gh = 0.190, gw = 0.056, gy = withBins ? dh / 2 - gh / 2 - 0.026 : -dh / 2 + gh / 2 + 0.026, tilt = 0.50;
+    // handle: a flat angular black loop, 4.6 x 15 cm (user), with a finger slot. Its outer edge lies on the door's free edge, the inner one stands
+    // 2.5 cm off the glass; low on the freezer door, high on the fridge door, so the two sit close together (5576, 3076, 6518)
+    const gh = 0.152, gw = 0.046, gy = withBins ? dh / 2 - gh / 2 - 0.026 : -dh / 2 + gh / 2 + 0.026, tilt = 0.50;
     const rr = (o, x0, y0, x1, y1, rl, rq) => { o.moveTo(x0 + rl, y0); o.lineTo(x1 - rq, y0); o.quadraticCurveTo(x1, y0, x1, y0 + rq); o.lineTo(x1, y1 - rq); o.quadraticCurveTo(x1, y1, x1 - rq, y1); o.lineTo(x0 + rl, y1); o.quadraticCurveTo(x0, y1, x0, y1 - rl); o.lineTo(x0, y0 + rl); o.quadraticCurveTo(x0, y0, x0 + rl, y0); return o; };
-    const loop = rr(new THREE.Shape(), 0, -gh / 2, gw, gh / 2, 0.0015, 0.0065); loop.holes.push(rr(new THREE.Path(), 0.0135, -gh / 2 + 0.027, 0.0315, gh / 2 - 0.027, 0.0012, 0.0012));
-    const lg = new THREE.ExtrudeGeometry(loop, { depth: 0.0062, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 3, curveSegments: 8 }); lg.rotateY(-tilt);
+    const loop = rr(new THREE.Shape(), 0, -gh / 2, gw, gh / 2, 0.0015, 0.0065); loop.holes.push(rr(new THREE.Path(), 0.0112, -gh / 2 + 0.0225, 0.0262, gh / 2 - 0.0225, 0.0012, 0.0012));
+    const lg = new THREE.ExtrudeGeometry(loop, { depth: 0.0054, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 3, curveSegments: 8 }); lg.rotateY(-tilt);
     const foot = new THREE.Shape(); foot.moveTo(0, 0); foot.lineTo(gw * Math.cos(tilt) - 0.004, 0); foot.lineTo(gw * Math.cos(tilt) - 0.004, gw * Math.sin(tilt) - 0.001); foot.closePath();        // closed ends under the loop
-    const fg = new THREE.ExtrudeGeometry(foot, { depth: 0.020, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 2 }).rotateX(Math.PI / 2);
-    const grip = new THREE.Mesh(mergeAt([[lg, [0, 0, 0.0012]], ...[gh / 2 - 0.0035, -gh / 2 + 0.0235].map((y) => [fg, [0.0015, y, 0.0005]])]), new THREE.MeshPhysicalMaterial({ name: 'fridgeHandle', color: 0x0d0d0e, roughness: 0.34, specularIntensity: 0.8 })); grip.name = 'fridgeHandle';
+    const fg = new THREE.ExtrudeGeometry(foot, { depth: 0.0165, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 2 }).rotateX(Math.PI / 2);
+    const grip = new THREE.Mesh(mergeAt([[lg, [0, 0, 0.0012]], ...[gh / 2 - 0.0030, -gh / 2 + 0.0195].map((y) => [fg, [0.0015, y, 0.0005]])]), new THREE.MeshPhysicalMaterial({ name: 'fridgeHandle', color: 0x0d0d0e, roughness: 0.34, specularIntensity: 0.8 })); grip.name = 'fridgeHandle';
     grip.position.set(-w + 0.0025, gy, 0.0402); grip.castShadow = true; pivot.add(grip);
     // hinge pin on the outer corner
     { const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.034, 14), mat('satinNickel')); pin.position.set(0.004, withBins ? dh / 2 - 0.012 : dh / 2 - 0.017, 0.044); pivot.add(pin); }
@@ -127,8 +127,8 @@ export function buildFridge(ctx) {
   const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.24, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
   ctx.onFridgeDoor = (id, open) => { if (id === 'kitchen.fridgeDoor') fl.set(open && has12V()); };
 
-  // ---- mode panel strip at the top of the frame (Auto / LP / 120V / Off)
-  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.014, 0.0225); run.add(panelG);
+  // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
+  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0105); run.add(panelG);
   const strip = plate(0.16, 0.016, 0.004, 0.004, lmat('blackMatte')); strip.position.z = 0.004; panelG.add(strip);
   const leds = ['AUTO', 'LP', 'AC'].map((_, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), new THREE.MeshStandardMaterial({ color: 0x0a1a0a, emissive: 0x30ff60, emissiveIntensity: 0 })); l.position.set(-0.05 + i * 0.025, 0, 0.0045); panelG.add(l); return l; });
   const mode = { m: 'auto' };

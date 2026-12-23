@@ -1,11 +1,13 @@
-// Underbody: frame, axles, springs, driveline, fuel tank, DPF/SCR exhaust with
-// dual tips, power running boards (animated), mud flaps, Torklift tie-downs +
+// Underbody: frame, axles, springs, driveline, fuel tank, exhaust (exhaust.js),
+// power running boards (animated), mud flaps (mudflaps.js), Torklift tie-downs +
 // FastGun spring turnbuckles reaching up to the camper.
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { TM, decalMat } from './mats.js';
 import { cylinderBetween, tube } from '../core/geom.js';
 import { CAMPER } from '../layout.js';
+import { buildExhaust } from './exhaust.js';
+import { buildMudflaps } from './mudflaps.js';
 
 const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
 
@@ -62,28 +64,8 @@ export function buildChassis(root) {
   // DEF tank (driver side, behind cab)
   box(0.36, 0.25, 0.24, TM.texBlack(), 1.85, 0.56, -0.72, g);
 
-  // -------------------------------------------- exhaust: DPF/SCR + dual tips
-  const ex = TM.exhaust();
-  const exPath = [[3.3, 0.6, 0.32], [2.9, 0.5, 0.38], [2.4, 0.48, 0.42], [1.2, 0.48, 0.42], [0.62, 0.5, 0.42], [0.45, 0.56, 0.45], [-0.62, 0.56, 0.47], [-0.84, 0.48, 0.5]];
-  g.add(tube(exPath, 0.05, ex, { segments: 60, radial: 12 }));
-  const dpf = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.7, 24), ex); dpf.rotation.z = Math.PI / 2; dpf.position.set(2.2, 0.5, 0.42); g.add(dpf);
-  const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.55, 24), ex); scr.rotation.z = Math.PI / 2; scr.position.set(1.3, 0.5, 0.42); g.add(scr);
-  // Factory side-exit: two bare-steel 4" pipes turn outboard behind the rear duals and
-  // exit sideways on the passenger side, heat-discoloured tan/brown, no tips (photos 0232, 6070).
-  const heat = new THREE.MeshStandardMaterial({ color: 0x9c8a70, metalness: 0.55, roughness: 0.6 });
-  const sootMat = new THREE.MeshStandardMaterial({ color: 0x0d0b09, roughness: 1, side: THREE.BackSide });
-  const exitDir = new THREE.Vector3(-0.3, -0.04, 1).normalize();          // outboard, slightly rearward
-  out.tailpipe = new THREE.Object3D(); out.tailpipe.position.set(-0.93, 0.46, 1.0); g.add(out.tailpipe);
-  for (const dx of [0.06, -0.075]) {
-    const start = new THREE.Vector3(-0.84 + dx * 0.4, 0.48, 0.5);
-    const end = new THREE.Vector3(-0.93 + dx, 0.455, 1.02);
-    const bend = end.clone().addScaledVector(exitDir, -0.22);
-    g.add(tube([start.toArray(), [start.x - 0.02, 0.47, 0.62], bend.toArray(), end.clone().addScaledVector(exitDir, -0.06).toArray(), end.toArray()], 0.05, heat, { segments: 30, radial: 18 }));
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.003, 6, 24), heat);
-    lip.position.copy(end); lip.lookAt(end.clone().add(exitDir)); g.add(lip);
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.12, 20, 1, true), sootMat);
-    inner.position.copy(end).addScaledVector(exitDir, -0.06); inner.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), exitDir); g.add(inner);
-  }
+  // ------------------------------------------------------- exhaust (exhaust.js)
+  out.tailpipe = buildExhaust(g).tip;
   // spare tire under the rear
   const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.24, 32), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }));
   spare.name = 'spareTire'; spare.position.set(-0.72, 0.478, 0); g.add(spare);   // top 2 mm under the bed underside
@@ -123,28 +105,8 @@ export function buildChassis(root) {
     out.boards[s > 0 ? 'right' : 'left'].pose(0);
   }
 
-  // ------------------------------------------------------------ mud flaps
-  // Exactly one per front wheel (behind the tire, photo 0230) and one wide flap behind
-  // each rear dual set (Ford oval embossed, photos 0232 / 6070).
-  const flapMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.88 });
-  const oval = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.6 });
-  for (const s of [1, -1]) {
-    for (const f of [
-      { x: D.frontAxleX - 0.53, z0: 0.77, z1: 1.0, y0: 0.27, y1: 0.66, ford: false },
-      { x: -0.6, z0: 0.69, z1: 1.225, y0: 0.2, y1: 0.74, ford: true },
-    ]) {
-      const w = f.z1 - f.z0, h = f.y1 - f.y0;
-      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.012, h, w), flapMat);
-      flap.position.set(f.x, (f.y0 + f.y1) / 2, s * (f.z0 + f.z1) / 2); flap.castShadow = true; g.add(flap);
-      // stiffening rib along the outer edge + embossed oval on the rear flaps
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.02, h - 0.008, 0.025), flapMat);   // inset 4 mm from the flap's edges
-      rib.name = 'mudflapRib'; rib.position.set(f.x - 0.005, (f.y0 + f.y1) / 2, s * (f.z1 - 0.0165)); g.add(rib);
-      if (f.ford) {
-        const o = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 32), oval);
-        o.scale.set(1, 0.42, 1); o.rotation.y = Math.PI / 2; o.position.set(f.x - 0.008, f.y0 + 0.13, s * ((f.z0 + f.z1) / 2)); g.add(o);
-      }
-    }
-  }
+  // --------------------------------------------------- mud flaps (mudflaps.js)
+  buildMudflaps(g);
 
   // --------------------------------------- Torklift tie-downs + FastGuns
   // Torklift frame-mounted tie-downs: black powder-coated brackets bolt to the frame

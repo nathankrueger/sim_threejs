@@ -1,21 +1,22 @@
-// 2023+ Super Duty Lariat front, modelled from measurements un-projected out of
-// photo 9575 (camera + plan bow solved jointly from left/right symmetric features):
-//  - grille: chrome top and bottom bars over a gloss-black hex lattice whose
-//    horizontal webs carry chrome dashes (columns every 17 cm, rows every 5.3 cm);
-//  - each chrome bar runs on into the headlamp, U-turns outboard, comes back
-//    inboard and meets the other in a nose: one continuous "3"-shaped ribbon;
-//  - a wide frosted LED light guide ("C-clamp") wraps outside the ribbon, with a
-//    clear/chrome edge and the amber marker on the body side;
-//  - clear-lens pockets with fluted chrome reflectors between the ribbon's legs;
-//  - a sculpted chrome bumper (one trimmed surface with rolled lips) with raised
-//    tabs, a big chamfered centre opening, fog pockets, and a tall black air dam.
-// Everything is authored flat (h = forward depth, y, z) and bent by frontBow(z).
+// 2023+ Super Duty Lariat front. Every outline below was read off photo 9575 through a camera solved together with 2772 and
+// 6271 (left/right symmetric points in 9575, the same points again in the other two), so z and y are metres on the truck:
+//  - grille: chrome top and bottom bars over a gloss-black hex lattice whose horizontal webs carry chrome dashes
+//    (columns every 17.6 cm, rows every 5.1 cm); the top bar has a wide sky-facing facet behind its front edge;
+//  - at the lamps the bars end on a slant, 1 mm from the lamp's own chrome, which carries the same face on, turns back twice and
+//    meets itself in a nose: one "3"-shaped ribbon standing on a gloss-black plate with three windows;
+//  - a frosted LED light guide ("C-clamp") lies 27 mm further back round the ribbon, its inboard ends cut on a slant, inside a
+//    chrome surround that slopes back to the lamp's edge and wraps to the body side with the amber marker in it;
+//  - one clear lens over the whole lamp;
+//  - a sculpted chrome bumper laid along its real plan curve: raised tabs, chamfered centre opening, fog pockets, and ends that
+//    turn the corner and run 10 cm back beside the fender; tall black air dam.
+// Lamp and grille are authored flat (h = forward depth from the ribbon's face, y, z) and bent by frontBow(z).
 // World frame: +X forward, +Y up, +Z passenger side.
 import * as THREE from 'three';
-import { frontBow } from './dims.js';
+import { frontBow, bowSlope } from './dims.js';
 import { TM, fordOvalMat, plateMat } from './mats.js';
 import { patch } from './loft.js';
 import { frameGeometry } from '../core/geom.js';
+import { relief, wrapOn, frameAt, resample } from './sculpt.js';
 import { roundedBoxGeo } from './body-cab.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -25,7 +26,7 @@ const std = (k, o) => once(k, () => { const m = new THREE.MeshStandardMaterial(o
 const M = {
   honey: () => std('grilleGloss', { color: 0x121213, roughness: 0.2, metalness: 0.3 }),
   recess: () => std('deepBlack', { color: 0x040404, roughness: 0.95, side: THREE.DoubleSide }),
-  bezel: () => std('bezelGrey', { color: 0x3a3c40, roughness: 0.36, metalness: 0.35, side: THREE.DoubleSide }),
+  bezel: () => std('bezelGrey', { color: 0x5f6164, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide }),
   plastic: () => std('damBlack', { color: 0x151516, roughness: 0.62, side: THREE.DoubleSide }),
   sensor: () => std('sensorGrey', { color: 0x8c9096, roughness: 0.3, metalness: 0.9 }),
   reflector: () => TM.reflectorDS(),
@@ -62,7 +63,7 @@ function dense(pts, step = 0.02, closed = false) {
 }
 const mirrorPath = (pts) => [...pts, ...pts.slice().reverse().map(([z, y]) => [-z, y])];   // z ≥ 0 half → full contour
 
-const dBow = (z) => (frontBow(z + 1e-4) - frontBow(z - 1e-4)) / 2e-4;
+const dBow = bowSlope;
 /** Indexed geometry from bent vertices with analytic normals; winding made to agree with them. */
 function meshGeo(verts, tris) {
   const n = verts.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = [];
@@ -166,6 +167,61 @@ function tubGeo(loop, X0, h0, h1, grow = 0.003) {
   return meshGeo(verts, tris);
 }
 
+/** Strip between two contours of equal shape (point k of one belongs to point k of the other); prof = [[f, h], …], f = 0 on C0 … 1 on C1. */
+function band(C0, C1, prof, X0) {
+  const n = C0.length, K = prof.length, verts = [], tris = [], pn = [];
+  for (let j = 0; j < K - 1; j++) for (const e of [0, 1]) pn.push([j, e]);                           // every facet has its own two rows: crisp edges
+  for (let i = 0; i < n; i++) {
+    const dz = C1[i][0] - C0[i][0], dy = C1[i][1] - C0[i][1], w = Math.hypot(dz, dy) || 1e-6;
+    for (const [j, e] of pn) {
+      const a = prof[j], b = prof[j + 1], q = prof[j + e], soft = (m) => { const u = prof[m], v = prof[m + 1], x = (v[0] - u[0]) * w, y = v[1] - u[1], l = Math.hypot(x, y) || 1; return [-y / l, x / l]; };
+      let N = soft(j); const o = e ? j + 1 : j - 1; if (o >= 0 && o < K - 1) { const M = soft(o); if (M[0] * N[0] + M[1] * N[1] > 0.93) N = [N[0] + M[0], N[1] + M[1]]; } void a; void b;   // shallow breaks are smoothed
+      verts.push(vtx(X0, q[1], C0[i][1] + dy * q[0], C0[i][0] + dz * q[0], N[1], N[0] * dy / w, N[0] * dz / w));
+    }
+  }
+  const R = pn.length; for (let i = 0; i < n - 1; i++) for (let j = 0; j < R; j += 2) { const a = i * R + j, b = a + R; tris.push([a, b, a + 1], [b, b + 1, a + 1]); }
+  return meshGeo(verts, tris);
+}
+// ------------------------------------------------------------------ outlines (z ≥ 0)
+// Each contour runs tip → top → outer corner → side → slanted lower part → bottom → tip in the same number of points, so any two of them pair up.
+const CN = [26, 26, 14, 34, 22];
+const contour = (parts) => parts.flatMap((P, i) => resample(P, CN[i] + 1).slice(0, i < parts.length - 1 ? -1 : undefined));
+const turnC = (z, y, r, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI / 2 * (1 - i / n); return [z - r + Math.cos(a) * r, y - r + Math.sin(a) * r]; });
+const W0 = contour([[[0.6125, 1.1970], [0.8350, 1.1970]], fillet([[0.8350, 1.1970], [0.8620, 1.1970], [0.8895, 1.1660], [0.8930, 1.1350], [0.8930, 1.1000]], [0, 0.020, 0.040, 0.040, 0], 7, false), [[0.8930, 1.1000], [0.8930, 0.9500]], fillet([[0.8930, 0.9500], [0.8930, 0.9250], [0.8885, 0.8760], [0.8620, 0.8115], [0.8350, 0.8112]], [0, 0.10, 0.06, 0.014, 0], 7, false), [[0.8350, 0.8112], [0.6060, 0.8095]]]);   // light guide, inner edge
+const W1 = contour([[[0.6555, 1.2375], [0.8682, 1.2375]], turnC(0.9262, 1.2375, 0.058), [[0.9262, 1.1795], [0.9262, 0.9500]], fillet([[0.9262, 0.9500], [0.9262, 0.9250], [0.9185, 0.8680], [0.9010, 0.7855], [0.8700, 0.7846]], [0, 0.10, 0.12, 0.012, 0], 7, false), [[0.8700, 0.7846], [0.6280, 0.7790]]]);   // light guide, outer edge
+const W2 = contour([[[0.6350, 1.2455], [0.8720, 1.2455]], turnC(0.9400, 1.2455, 0.068), [[0.9400, 1.1775], [0.9400, 0.9500]], fillet([[0.9400, 0.9500], [0.9400, 0.9250], [0.9320, 0.8680], [0.9095, 0.7710], [0.8750, 0.7702]], [0, 0.10, 0.12, 0.010, 0], 7, false), [[0.8750, 0.7702], [0.6235, 0.7675]]]);   // lamp's outer edge
+const TIPS = [[[0.6125, 1.1970], [0.6555, 1.2375], [0.6045, 1.1930], [0.6350, 1.2455]], [[0.6280, 0.7790], [0.6060, 0.8095], [0.6235, 0.7675], [0.5985, 0.8135]]];   // slanted inboard ends: guide edge from/to, lamp edge from/to
+/** Lamp's outer edge moved outward by d: along the top, round the corner and down the body side. The fender's sheet metal ends on it. */
+export function lampOutline(d) {
+  const k = CN.slice(0, 4).reduce((a, b) => a + b), P = resample(W2.slice(Math.round(CN[0] * 0.3), k - 6), 90);
+  return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], tz = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tz, ty) || 1; return [p[0] - (ty / l) * d, p[1] + (tz / l) * d]; });
+}
+
+// ------------------------------------------------------------------ bumper surface
+const XB = 5.445;
+const VK = [[0.782, 0.082], [0.772, 0.066], [0.757, 0.047], [0.742, 0.031], [0.727, 0.018], [0.712, 0.008], [0.697, 0.002], [0.682, 0], [0.65, 0.002], [0.61, 0.006], [0.58, 0.012], [0.55, 0.018], [0.52, 0.028], [0.50, 0.040], [0.485, 0.055]];
+/** Vertical section: tilted top facet, crowned face, tuck-under (C1 Hermite): how far the skin lies inside the plan curve. */
+const V = (y) => {
+  if (y >= VK[0][0]) return VK[0][1]; if (y <= VK[VK.length - 1][0]) return VK[VK.length - 1][1];
+  let i = 1; while (y < VK[i][0]) i++;
+  const m = (k) => { const a = VK[Math.max(0, k - 1)], b = VK[Math.min(VK.length - 1, k + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); };
+  const [y1, v1] = VK[i - 1], [y0, v0] = VK[i], H = y1 - y0, t = (y - y0) / H, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * H * m(i) + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * H * m(i - 1);
+};
+/** Plan curve by arc length s from the middle: the nose's bow, a rounded corner, then 9 cm straight back beside the fender (9575, 2772, 6271). */
+const PLAN = (() => {
+  const P = [], ZC = 0.845, ZS = 0.965, XS = 5.035; for (let z = 0; z < ZC; z += 0.005) P.push([XB - frontBow(z), z]);
+  const p0 = [XB - frontBow(ZC), ZC], m = bowSlope(ZC), l = Math.hypot(1, m), p1 = [p0[0] - (m / l) * 0.085, p0[1] + 0.085 / l], p2 = [XS + 0.075, ZS], p3 = [XS, ZS];
+  for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t; P.push([0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k])); }
+  for (let x = XS - 0.005; x > 4.88; x -= 0.005) P.push([x, ZS]);
+  const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return { P, S, L: S[S.length - 1] };
+})();
+const planAt = (s) => { const { P, S, L } = PLAN, a = Math.min(L - 1e-6, Math.abs(s)); let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= a) lo = m; else hi = m; } const t = (a - S[lo]) / (S[hi] - S[lo]); return [P[lo][0] + (P[hi][0] - P[lo][0]) * t, (P[lo][1] + (P[hi][1] - P[lo][1]) * t) * Math.sign(s || 1)]; };
+/** Point d inside the plan curve at height y. q runs toward the driver side (relief outlines are drawn facing the truck's front). */
+const inPlan = (q, d, y) => { const a = planAt(-q + 0.006), b = planAt(-q - 0.006), dx = a[0] - b[0], dz = a[1] - b[1], l = Math.hypot(dx, dz), p = planAt(-q); return [p[0] - (dz / l) * d, y, p[1] + (dx / l) * d]; };
+const bumperP = (q, y) => inPlan(q, V(y), y);
+
 /** Light in a lit lamp pocket: a hot centre at the LED fading along the vertical flutes. */
 let _pg = null;
 function pocketGlow() {
@@ -177,50 +233,49 @@ function pocketGlow() {
   _pg = new THREE.CanvasTexture(c); _pg.colorSpace = THREE.SRGBColorSpace; return _pg;
 }
 
+
 export function buildFrontFace(root, out) {
   const chrome = TM.chromeDS(), gloss = TM.gloss();
   const g = new THREE.Group(); g.name = 'frontFace'; root.add(g);
-  out.lamps.low = []; out.lamps.high = []; out.lamps.glowLow = []; out.lamps.glowHigh = []; out.lamps.drl = []; out.lamps.turnF = []; out.lamps.fog = [];
+  for (const k of ['low', 'high', 'glowLow', 'glowHigh', 'drl', 'turnF', 'fog']) out.lamps[k] = [];
   const add = (geo, mat, name, parent = g, shadow = false) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
-  const X0 = 5.345;                                            // grille / lamp face plane at the centreline
+  const X0 = 5.3845;                                           // face of the lamp's chrome ribbon at the centreline
   const at = (h, y, z) => [X0 + h - frontBow(z), y, z];
+  const facet = (geo) => { const f = geo.toNonIndexed(); f.computeVertexNormals(); return f; };
   const yaw = (z) => Math.atan(dBow(z));                       // rotation that faces a flat part along the bow
+  const onFace = (outer, holes, h, o) => wrapOn(relief(outer.map(([z, y]) => [-z, y]), holes.map((H) => H.map(([z, y]) => [-z, y])), () => 0, o), (q, y) => at(h, y, -q));   // flat plate with rolled edges on the bowed face
+  const both = (L) => L.map(([z, y]) => [z, y]).concat(L.slice().reverse().map(([z, y]) => [-z, y]));
 
-  // black support behind everything (nothing shows through between parts)
-  add(trimmed([[-0.975, 0.76], [0.975, 0.76], [0.975, 1.30], [-0.975, 1.30]], [], X0, () => -0.085, { cell: 0.05 }), M.recess(), 'frontSupport');
+  // black support behind everything (nothing shows through between parts); behind the lamps it reaches up under the hood's edge
+  add(trimmed(both([[0, 0.70], [0.925, 0.70], [0.925, 1.215], [0.900, 1.246], [0.640, 1.246], [0.585, 1.204], [0, 1.204]]).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5).slice(0, -1), [], X0, () => -0.112, { cell: 0.03 }), M.recess(), 'frontSupport');
 
-  // ------------------------------------------------------------ chrome ribbon
-  // Grille bars that continue into each lamp as one "3"-shaped path (z ≥ 0 half, mirrored, closed).
-  const W = 0.0148;
-  const half = fillet([[0, 1.191], [0.877, 1.191], [0.902, 1.164], [0.902, 1.108], [0.866, 1.061], [0.628, 1.061], [0.611, 1.043], [0.611, 0.99], [0.628, 0.972], [0.870, 0.972], [0.901, 0.942], [0.901, 0.884], [0.878, 0.852], [0, 0.852]],
-    [0, 0.02, 0.022, 0.024, 0.024, 0.016, 0.016, 0.016, 0.016, 0.024, 0.024, 0.022, 0.02, 0], 6, false);
-  const loop = dense(mirrorPath(half).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5).slice(0, -1), 0.012, true);
-  const ribbon = [[-W, -0.045], [-W, 0.006], [-W + 0.0065, 0.0165], [W - 0.0065, 0.0165], [W, 0.006], [W, -0.045]];
-  add(sweep(loop, ribbon, X0, { closed: true }), chrome, 'chromeRibbon', g, true);
-  // heavier caps over the bars across the grille (sky-facing top facet, near-vertical front). They run right up to the lamps' light
-  // guides and end on the same diagonal, 3 mm apart (9575)
-  const capPath = (y, z) => dense([[-z, y], [z, y]], 0.02);
-  add(sweep(capPath(1.166, 0.5835), [[0, -0.03], [0, 0.018], [0.004, 0.023], [0.046, 0.026], [0.053, 0.020], [0.084, -0.020], [0.082, -0.05]], X0, { cut: -0.9 }), chrome, 'grilleCapTop', g, true);
-  add(sweep(capPath(0.823, 0.6135), [[-0.012, -0.04], [-0.004, 0.012], [0.004, 0.021], [0.037, 0.024], [0.044, 0.018], [0.053, -0.018]], X0, { cut: 0.9 }), chrome, 'grilleCapBottom', g, true);
+  for (const s of [1, -1]) add(patch((u, v) => { const z = 0.545 + 0.390 * u, x1 = X0 - 0.112 - frontBow(z); return [4.880 + (x1 - 4.880) * v, 1.020, s * z]; }, 14, 1), M.recess(), 'lampTray');   // seen from above with the hood up: no view of the ground beside the radiator
 
-  // ------------------------------------------------------------ hex lattice
-  const D = 0.172, CH = 0.053, YC = 1.027, A = 0.056, IW = 0.515;   // dash pitch, cell height, centre row, flat web
-  const S = D / 2 - A;                                              // horizontal run of a slanted web (≈ 41°)
+  // ------------------------------------------------------------ grille bars
+  const CUT = 0.44, ZL = 0.5895, line = (y, z0, z1) => dense([[z0, y], [z1, y]], 0.014);           // bars and ribbon end on the same slant
+  add(sweep(line(1.1620, -ZL, ZL), [[-0.0150, -0.050], [-0.0122, -0.0020], [-0.0104, 0], [0.0094, 0], [0.0110, -0.0010], [0.0322, -0.0245], [0.0336, -0.0275], [0.0336, -0.060]], X0, { cut: -CUT }), chrome, 'grilleBarTop', g, true);
+  add(sweep(line(0.8368, -ZL - 0.004, ZL + 0.004), [[-0.0160, -0.050], [-0.0142, -0.0022], [-0.0124, 0], [0.0114, 0], [0.0132, -0.0022], [0.0160, -0.050]], X0, { cut: CUT }), chrome, 'grilleBarBottom', g, true);
+  for (const s of [1, -1]) add(sweep(s > 0 ? line(0.8226, 0.412, 0.606) : line(0.8226, -0.606, -0.412), [[-0.0190, -0.060], [-0.0176, -0.0260], [-0.0160, -0.0235], [-0.0010, -0.0052]], X0, { cut: 0.42 }), chrome, 'grilleBarLip', g, true);   // lower facet beside the lamps only
+  add(patch((u, v) => { const z = -0.606 + 1.212 * u; return at(-0.0335 - 0.040 * v, 1.1935 + 0.0085 * ss(0, 0.6, v), z); }, 60, 6), M.plastic(), 'grilleTopSeal');
+
+  // ------------------------------------------------------------ hex lattice; its cut ends lie inside the bars and behind the lamps' ducts
+  const D = 0.1764, CH = 0.051, YC = 0.9965, A = 0.056, IW = 0.513;   // dash pitch, cell height, centre row, flat web
+  const S = D / 2 - A;                                              // horizontal run of a slanted web
   const webs = [];
   for (let c = -7; c <= 7; c++) for (let r = -4; r <= 4; r++) {
     const z = c * (D / 2), y = YC + r * CH + (Math.abs(c) % 2 ? 0 : CH / 2);   // odd columns carry the dash rows
-    if (Math.abs(z) > IW + 0.05) continue;
     webs.push([[z - A / 2, y], [z + A / 2, y]]);
     webs.push([[z + A / 2, y], [z + A / 2 + S, y + CH / 2]], [[z + A / 2, y], [z + A / 2 + S, y - CH / 2]]);
   }
-  const keep = webs.filter(([p, q]) => { const z = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; return Math.abs(z) < IW && y > 0.862 && y < 1.185; });
+  const Y0 = 0.8545, Y1 = 1.1455, clip = ([p, q]) => { let a = 0, b = 1; const dz = q[0] - p[0], dy = q[1] - p[1]; for (const [n, d] of [[-dz, p[0] + IW], [dz, IW - p[0]], [-dy, p[1] - Y0], [dy, Y1 - p[1]]]) { if (Math.abs(n) < 1e-9) { if (d < 0) return null; continue; } const t = d / n; if (n < 0) a = Math.max(a, t); else b = Math.min(b, t); } return b - a > 0.02 ? [[p[0] + dz * a, p[1] + dy * a], [p[0] + dz * b, p[1] + dy * b]] : null; };
+  const keep = webs.map(clip).filter(Boolean);
   // web section: a ridge (roof) toward the front so each web shows an upper lit and lower dark facet
   const rs = new THREE.Shape([[-0.0036, -0.034], [-0.0036, -0.004], [-0.0012, 0], [0.0012, 0], [0.0036, -0.004], [0.0036, -0.034]].map(([a, b]) => new THREE.Vector2(a, b)));
   const webGeo = new THREE.ExtrudeGeometry(rs, { depth: 1, bevelEnabled: false }); webGeo.translate(0, 0, -0.5);   // x: in-plane, y: forward, z: length
   const honey = new THREE.InstancedMesh(webGeo, M.honey(), keep.length); honey.name = 'grilleHoneycomb';
   const m4 = new THREE.Matrix4(), vL = new THREE.Vector3(), vF = new THREE.Vector3(), vN = new THREE.Vector3();
   keep.forEach(([p, q], i) => {
-    const a = new THREE.Vector3(...at(0, p[1], p[0])), b = new THREE.Vector3(...at(0, q[1], q[0])); vL.subVectors(b, a); const len = vL.length() + 0.002; vL.normalize();
+    const a = new THREE.Vector3(...at(-0.014, p[1], p[0])), b = new THREE.Vector3(...at(-0.014, q[1], q[0])); vL.subVectors(b, a); const len = vL.length() + 0.002; vL.normalize();
     vF.set(1, 0, dBow((p[0] + q[0]) / 2)).normalize(); vN.crossVectors(vF, vL).normalize(); vF.crossVectors(vL, vN);
     m4.makeBasis(vN, vF, vL.clone().multiplyScalar(len)).setPosition(a.add(b).multiplyScalar(0.5)); honey.setMatrixAt(i, m4);
   });
@@ -228,137 +283,183 @@ export function buildFrontFace(root, out) {
   const dashPos = [];
   for (const k of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) for (let j = -2; j <= 2; j++) if (Math.abs(k) > 1 || Math.abs(j) === 2) dashPos.push([k * D, YC + j * CH]);
   const dashes = new THREE.InstancedMesh(roundedBoxGeo(0.012, 0.0125, 0.054, 0.0035), TM.chrome(), dashPos.length); dashes.name = 'grilleDashes';
-  dashPos.forEach(([z, y], i) => { m4.makeRotationY(yaw(z)).setPosition(...at(0.004, y, z)); dashes.setMatrixAt(i, m4); });
+  dashPos.forEach(([z, y], i) => { m4.makeRotationY(yaw(z)).setPosition(...at(-0.0085, y, z)); dashes.setMatrixAt(i, m4); });
   g.add(dashes);
   // radiator / shutter slats deep behind the lattice
-  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 1.0), M.honey()); b.name = 'grilleShutter'; b.position.set(X0 - 0.078, 0.89 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.98), M.honey()); b.name = 'grilleShutter'; b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
 
+  for (const [y, d] of [[0.8545, 0.0014], [1.1455, -0.0014]]) add(sweep(line(y, -0.515, 0.515), [[-0.0012, -0.062], [-0.0012, -0.0050], [0.0012, -0.0050], [0.0012, -0.062]], X0), M.honey(), 'grilleInnerFrame'), void d;     // black ledge inside each bar; the lattice ends on it
   // Ford oval: domed blue badge in a wide polished rim
   const OW = 0.176, OH = 0.079;
   const oval = (a, b) => Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2) * a, YC + Math.sin((i / 72) * Math.PI * 2) * b]);
-  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.013, 0.004], [-0.011, 0.034], [-0.005, 0.040], [0.004, 0.039], [0.0105, 0.031], [0.0115, 0.031]].map(([n, h]) => [n, h]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
-  const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.019) * r, y = Math.sin(a) * (OH - 0.019) * r; const p = at(0.0335 - 0.004 * r * r, YC + y, z); return p; }, 64, 6), fordOvalMat(), 'fordOval');
+  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.013, 0.004], [-0.011, 0.034], [-0.005, 0.040], [0.004, 0.039], [0.0105, 0.031], [0.0115, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
+  const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.019) * r, y = Math.sin(a) * (OH - 0.019) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
   { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.019)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.019)) * 0.5); }
   badge.material.side = THREE.DoubleSide;
 
   // ------------------------------------------------------- lamps (each side)
+  const flat = [[-0.0152, -0.050], [-0.0124, -0.0022], [-0.0106, 0], [0.0106, 0], [0.0124, -0.0022], [0.0152, -0.050]];
+  const mixP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   for (const s of [1, -1]) {
     const mir = (pts) => pts.map(([z, y]) => [s * z, y]);
     const L = new THREE.Group(); L.name = s > 0 ? 'headlampR' : 'headlampL'; g.add(L);
-    // inner bezel: satin grey chamfered frame around a dark duct with a hex-mesh strip; notched for the ribbon's nose
-    const bzOut = fillet(mir([[0.535, 1.160], [0.648, 1.160], [0.648, 1.092], [0.612, 1.088], [0.585, 1.058], [0.585, 0.976], [0.612, 0.946], [0.648, 0.942], [0.648, 0.880], [0.535, 0.880], [0.512, 0.903], [0.512, 1.137]]), 0.006, 3);
-    const bzIn = fillet(mir([[0.541, 1.146], [0.634, 1.146], [0.634, 1.105], [0.606, 1.101], [0.571, 1.063], [0.571, 0.971], [0.606, 0.933], [0.634, 0.929], [0.634, 0.894], [0.541, 0.894], [0.526, 0.909], [0.526, 1.131]]), 0.004, 3);
-    add(trimmed(bzOut, [bzIn], X0, () => 0.004, { cell: 0.006, roll: 0.003 }), M.bezel(), 'lampInnerBezel', L);
-    add(tubGeo(bzIn, X0, () => 0.002, -0.07, 0.0), M.recess(), 'bezelDuct', L);
-    const strip = mir([[0.578, 1.138], [0.63, 1.138], [0.63, 0.902], [0.578, 0.902]]);
-    { const verts = [], tris = [], cz = 0.018, cy = 0.018;           // small hexes on the duct's outboard wall
-      for (let r = 0; r < 15; r++) for (let c = 0; c < 3; c++) {
-        const z = 0.584 + c * cz, y = 0.912 + r * cy * 0.87 + (c % 2) * cy * 0.43; if (y > 1.134) continue;
-        const R1 = 0.0098, R0 = 0.0082, base = verts.length;
-        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; for (const R of [R0, R1]) verts.push(vtx(X0, -0.022 - 0.02 * c, y + Math.sin(a) * R, s * (z + Math.cos(a) * R), 1, 0, 0)); }
+    // the ribbon: carries the top bar on, two U-turns, nose, and back into the bottom bar
+    const rib = fillet([[ZL + 0.0012, 1.1655], [0.8455, 1.1655], [0.8615, 1.1465], [0.8615, 1.0860], [0.8290, 1.0455], [0.6240, 1.0455], [0.6125, 1.0340], [0.6125, 0.9695], [0.6240, 0.9580], [0.8470, 0.9580], [0.8635, 0.9390], [0.8635, 0.8400], [ZL + 0.0052, 0.8400]], [0, 0.014, 0.020, 0.020, 0.014, 0.008, 0.008, 0.008, 0.008, 0.014, 0.020, 0.030, 0], 8, false);
+    const rp = dense(rib, 0.009);
+    add(ribbonGeo(mir(rp), flat, X0, s, (z, y) => (y > 0.95 && y < 1.055 ? 1 + 0.42 * ss(0.640, 0.622, z) : 1), CUT), chrome, 'lampRibbon', L, true);
+    // gloss-black plate the ribbon stands on, with the three windows cut out
+    const win = { up: [[0.647, 1.147], [0.8315, 1.147], [0.8315, 1.0985], [0.8085, 1.0680], [0.647, 1.0680]], lo: [[0.643, 0.9395], [0.8345, 0.9395], [0.8345, 0.8880], [0.8205, 0.8600], [0.643, 0.8600]], slot: [[0.667, 1.0215], [0.8740, 1.0215], [0.8740, 0.9850], [0.667, 0.9850], [0.655, 0.9950], [0.655, 1.0115]] };
+    const holes = { up: fillet(mir(win.up), 0.004, 3), lo: fillet(mir(win.lo), [0.004, 0.004, 0.012, 0.012, 0.004], 4), slot: fillet(mir(win.slot), 0.004, 3) };
+    const plate = [[0.5985, 1.1935], [0.618, 1.1985], ...fillet([[0.63, 1.2005], [0.8635, 1.2005], [0.8925, 1.1680], [0.8960, 1.1000], [0.8960, 0.9500], [0.8920, 0.8770], [0.8640, 0.8080], [0.62, 0.8065]], [0, 0.022, 0.05, 0, 0.05, 0.06, 0.012, 0], 5, false).slice(1, -1), [0.590, 0.8065], [0.590, 0.8570], [0.632, 0.8640], [0.632, 0.9320], [0.610, 0.9390], [0.580, 0.9610], [0.580, 1.0340], [0.610, 1.0620], [0.632, 1.0740], [0.632, 1.1370], [0.590, 1.1430]];
+    add(onFace(mir(plate), [holes.up, holes.lo, holes.slot], -0.036, { cell: 0.016, k: 2, roll: 0.0022, skirt: -0.010, holeSkirt: -0.004, step: 0.012 }), gloss, 'lampPlate', L);
+    for (const [k, d] of [['up', -0.108], ['lo', -0.108], ['slot', -0.060]]) add(tubGeo(holes[k], X0, () => -0.037, d, 0.0004), gloss, 'lampWindow_' + k, L);
+
+    // reflectors behind the windows: a clean faceted bowl per beam with its LED under a small shade, and a finely fluted strip in the slot
+    const bowl = (z0, z1, y0, y1, yc) => patch((u, v) => {
+      const n = 7, f = u * n, i = Math.min(n - 1, Math.floor(f)), zf = (q) => { const a = (q / n - 0.46) / 0.54; return -0.034 * (1 - a * a); };     // flat facets side by side, each one curved up and down
+      const b = (y0 + (y1 - y0) * v - yc) / ((y1 - y0) / 2), h = zf(i) + (zf(i + 1) - zf(i)) * (f - i);
+      return at(-0.050 + h * (1 - 0.62 * b * b) , y0 + (y1 - y0) * v, s * (z0 + (z1 - z0) * u));
+    }, 56, 20, { flip: s > 0 });
+    const fluted = (z0, z1, y0, y1, h, n, amp, dir) => facet(patch((u, v) => { const t = dir ? v : u; return at(h - amp * Math.abs((t * n) % 1 - 0.5) * 2, y0 + (y1 - y0) * v, s * (z0 + (z1 - z0) * u)); }, dir ? 8 : n * 2, dir ? n * 2 : 4, { flip: s > 0 }));
+    for (const [yc, y0, y1, zo, arr, garr, nm] of [[1.1075, 1.062, 1.153, 0.838, out.lamps.low, out.lamps.glowLow, 'lowBeam'], [0.8998, 0.853, 0.946, 0.841, out.lamps.high, out.lamps.glowHigh, 'highBeam']]) {
+      add(bowl(0.722, zo, y0, y1, yc), M.reflector(), nm + 'Reflector', L);
+      add(fluted(0.694, 0.7225, y0, y1, -0.0540, 34, 0.0011, true), M.reflector(), nm + 'SideOptic', L);         // ribbed strip beside the bowl (9575)
+      add(patch((u, v) => at(-0.050 - 0.052 * u, y0 + (y1 - y0) * v, s * 0.694), 1, 1), M.plastic(), nm + 'Wall', L);
+      add(patch((u, v) => at(-0.098, y0 + (y1 - y0) * v, s * (0.636 + 0.060 * u)), 4, 1, { flip: s > 0 }), M.plastic(), nm + 'Back', L);
+      const zc = 0.777, shade = add(roundedBoxGeo(0.034, 0.0028, 0.022, 0.0012), gloss, nm + 'Shade', L); shade.position.set(...at(-0.074, yc + 0.0085, s * zc)); shade.rotation.y = yaw(s * zc);
+      const e = add(new THREE.BoxGeometry(0.010, 0.0046, 0.016), null, nm + 'LED', L); e.position.set(...at(-0.0645, yc + 0.0046, s * zc)); e.rotation.y = yaw(s * zc); arr.push(e);
+      // lit, the whole pocket shines: light spread over the reflector, added on top of it (2772)
+      const gl = add(patch((u, v) => at(-0.0395, yc - 0.0390 + 0.078 * v, s * (0.650 + 0.180 * u)), 8, 1, { flip: s > 0 }), new THREE.MeshBasicMaterial({ name: 'lampGlow', map: pocketGlow(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), nm + 'Glow', L);
+      gl.visible = false; gl.receiveShadow = false; gl.renderOrder = 1; gl.userData.noMerge = gl.userData.noPick = true; gl.material.userData.unique = true; garr.push(gl);
+    }
+    add(fluted(0.6500, 0.8800, 0.980, 1.0265, -0.0480, 64, 0.0016, false), M.reflector(), 'centerFlute', L);
+
+    // frosted LED light guide, and the chrome surround from its outer edge back to the lamp's edge
+    out.lamps.drl.push(add(band(mir(W0), mir(W1), [[0, -0.060], [0, -0.0330], [0.16, -0.0282], [0.50, -0.0268], [0.84, -0.0282], [0.985, -0.0330], [0.985, -0.060]], X0), M.honey(), 'drlGuide', L));
+    const back = (z) => -0.046 - 0.026 * ss(0.64, 0.86, z);                                                       // the edge falls away toward the corner
+    add(surround(mir(W1), mir(W2), back, X0), chrome, 'lampSurround', L, true);
+    for (const [a, b, c, d] of TIPS) add(surround(mir(resample([a, b], 9)), mir(resample([c, d], 9)), back, X0), chrome, 'lampSurroundTip', L);
+    { const n = W0.length, in3 = W0.map((p, i) => { const a = W0[Math.max(0, i - 1)], b = W0[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / l) * 0.0032, p[1] - ((b[0] - a[0]) / l) * 0.0032]; }); in3[0] = [0.6035, 1.1925]; in3[n - 1] = [0.5980, 0.8135];
+      add(band(mir(in3), mir(W0), [[0, -0.060], [0, -0.0300], [0.45, -0.0280], [1.20, -0.0306]], X0), chrome, 'lampGuideTrim', L); }   // thin bright line along the guide's inner edge
+    // amber marker set into the surround on the body side, pointed at both ends (6271)
+    const zAt = (P, y) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (a[0] > 0.90 && (a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) return a[0] + (b[0] - a[0]) * (a[1] - y) / (a[1] - b[1]); } return P[Math.floor(P.length / 2)][0]; };
+    const amb = (lift0, grow, nv = 44, rib = 0) => patch((u, v) => {
+      const lift = lift0 + rib * (Math.round(v * nv) % 2);
+      const y = 0.9010 - grow + (0.2070 + 2 * grow) * v, e = Math.min(1, Math.min(v, 1 - v) / 0.065), f0 = 0.30 - grow * 9, f1 = 0.70 + grow * 9, f = f1 + (f0 - f1) * (1 - u) * (0.10 + 0.90 * e), z0 = zAt(W1, y), z1 = zAt(W2, y), z = z0 + (z1 - z0) * f, h = -0.0265 + (back(z) + 0.0265) * f;
+      return [X0 + h - frontBow(z) + lift * 0.45, y, s * (z + lift0)];
+    }, 8, nv, { flip: s > 0 });
+    add(amb(0.0010, 0.0035), M.honey(), 'sideMarkerFrame', L);
+    out.lamps.turnF.push(add(facet(amb(0.0022, 0, 96, 0.0008)), null, 'sideMarkerAmber', L));      // finely ribbed
+    // black gasket in the gap round the lamp
+    { const P = lampOutline(0.0016); add(sweep(mir(P), [[-0.012 * s, -0.0885], [0.0045 * s, -0.0885]].sort((a, b) => a[0] - b[0]), X0, { capEnds: false }), M.recess(), 'lampGasket', L); }
+
+    // duct beside the grille: satin grey frame, dark box, hex mesh on its slanted outboard wall, notched round the ribbon's nose
+    const bzOut = fillet(mir([[0.531, 1.1395], [0.6395, 1.1410], [0.6395, 1.0700], [0.6140, 1.0600], [0.5870, 1.0330], [0.5870, 0.9630], [0.6130, 0.9400], [0.6395, 0.9350], [0.6395, 0.8660], [0.529, 0.8600], [0.506, 0.8820], [0.506, 1.1130]]), 0.005, 3);
+    const bzIn = fillet(mir([[0.539, 1.1255], [0.6250, 1.1270], [0.6250, 1.0815], [0.6050, 1.0735], [0.5720, 1.0400], [0.5720, 0.9560], [0.6040, 0.9270], [0.6250, 0.9220], [0.6250, 0.8800], [0.540, 0.8750], [0.520, 0.8930], [0.520, 1.1085]]), 0.004, 3);
+    add(onFace(bzOut, [bzIn], -0.010, { cell: 0.012, k: 2, roll: 0.0028, skirt: -0.005, holeSkirt: -0.005, step: 0.012 }), M.bezel(), 'lampInnerBezel', L);
+    add(tubGeo(bzOut, X0, () => -0.0125, -0.060, 0.0), M.honey(), 'bezelRim', L);
+    add(tubGeo(bzIn, X0, () => -0.012, -0.085, 0.0), M.recess(), 'bezelDuct', L);
+    const wall = (z) => -0.018 - 0.060 * (0.625 - z) / 0.070;
+    add(patch((u, v) => at(wall(0.555 + 0.070 * u) - 0.003, 0.876 + 0.250 * v, s * (0.555 + 0.070 * u)), 4, 1, { flip: s > 0 }), M.recess(), 'bezelDuctWall', L);
+    { const verts = [], tris = [], cz = 0.0168, cy = 0.0170;
+      for (let r = 0; r < 15; r++) for (let c = 0; c < 4; c++) {
+        const z = 0.5655 + c * cz, y = 0.8875 + r * cy * 0.98 + (c % 2) * cy * 0.49; if (y > 1.1160 || z + 0.0095 > 0.6245 + 0.004) continue;
+        const R1 = 0.0098, R2 = 0.0083, base = verts.length;
+        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; for (const R of [R2, R1]) { const zz = z + Math.cos(a) * R; verts.push(vtx(X0, wall(zz) + 0.0005, y + Math.sin(a) * R, s * zz, 1, 0, -s * 0.8)); } }
         for (let k = 0; k < 6; k++) { const a = base + k * 2, b = base + ((k + 1) % 6) * 2; tris.push([a, b, a + 1], [b, b + 1, a + 1]); }
       }
-      add(meshGeo(verts, tris), M.bezel(), 'bezelHexMesh', L); void strip; }
+      add(meshGeo(verts, tris), M.bezel(), 'bezelHexMesh', L); }
 
-    // frosted LED light guide wrapping outside the ribbon, mitred at its inboard ends
-    const Cpts = [[0.655, 1.241], [0.925, 1.241], [0.950, 1.206], [0.950, 0.836], [0.928, 0.800], [0.640, 0.800]];
-    const Cp = dense(fillet(mir(Cpts), [0, 0.03, 0.03, 0.03, 0.03, 0], 7, false), 0.015);
-    const gw = 0.0185;
-    const guide = add(sweep(Cp, [[-gw, -0.03], [-gw, 0.004], [-gw + 0.007, 0.0105], [gw - 0.007, 0.0105], [gw, 0.004], [gw, -0.03]], X0, { cut: 0.9 * s }), M.honey(), 'drlGuide', L);
-    out.lamps.drl.push(guide);
-    // bright bezel edge around the guide, widening into the clear body-side band with the amber marker
-    const n0 = (gw + 0.002) * s, sec = (w0, w1, h0, h1, lift) => [[n0 + w0 * s, h0 + lift], [n0 + w1 * s, h1 + lift]];
-    add(sweep(Cp, [[n0, -0.03], [n0, 0.007], [n0 + 0.003 * s, 0.0105], [n0 + 0.007 * s, 0.0085], [n0 + 0.0085 * s, -0.03]], X0, { cut: 0.9 * s }), chrome, 'lampEdgeChrome', L);
-    const bandH = (t) => 0.0085 - 0.052 * Math.pow(t, 1.25);
-    const band = (y0, y1, ta, tb, lift, point) => patch((u, v) => {
-      const y = y0 + (y1 - y0) * v, e = point ? Math.min(1, Math.min(v, 1 - v) / 0.10) : 1, t = point ? (ta + tb) / 2 + (tb - ta) * (u - 0.5) * (0.12 + 0.88 * e) : ta + (tb - ta) * u;
-      const cr = Math.max(0, Math.abs(y - 1.021) - 0.185) / 0.055, zc = 0.950 + gw + 0.0085 - 0.028 * Math.min(1, cr) ** 2;
-      return at(bandH(t) + lift, y, s * (zc + 0.0255 * t));
-    }, 10, 40, { flip: s > 0 });
-    add(band(0.786, 1.256, 0, 1, 0, false), chrome, 'lampSideBand', L); void sec;
-    out.lamps.turnF.push(add(band(0.912, 1.136, 0.30, 0.68, 0.0016, true), null, 'sideMarkerAmber', L));
-
-    // pockets: gloss-black shells, fluted chrome reflectors, LED emitters, clear lenses
-    const flute = (z0, z1, y0, y1, depth, n, twist) => patch((u, v) => {
-      const a = (u - 0.5) * 2, b = (v - 0.5) * 2, bowl = -depth * (1 - a * a) * (1 - 0.55 * b * b), rib = 0.0022 * Math.abs(Math.sin(u * Math.PI * n + twist * b * (0.4 + a * a)));
-      return at(-0.012 + bowl + rib, y0 + (y1 - y0) * v, s * (z0 + (z1 - z0) * u));
-    }, 96, 14, { flip: s > 0 });
-    const pocket = (z0, z1, y0, y1, nm) => {
-      const cz = 0.012, poly = fillet(mir([[z0, y0], [z1 - cz, y0], [z1, y0 + cz], [z1, y1 - cz], [z1 - cz, y1], [z0, y1]]), 0.004, 3);
-      add(tubGeo(poly, X0, () => 0.002, -0.06, 0.0), gloss, nm + 'Shell', L);
-      add(trimmed(poly, [], X0, () => 0.0015, { cell: 0.012 }), M.lens(), nm + 'Lens', L);
-    };
-    pocket(0.672, 0.882, 1.090, 1.166, 'highPocket'); pocket(0.666, 0.882, 0.870, 0.946, 'lowPocket');
-    add(flute(0.728, 0.876, 1.096, 1.160, 0.034, 15, 2.2), M.reflector(), 'upperReflector', L);
-    add(flute(0.720, 0.876, 0.876, 0.940, 0.034, 13, 3.4), M.reflector(), 'lowerReflector', L);
-    add(flute(0.668, 0.925, 1.003, 1.031, 0.008, 34, 0), M.reflector(), 'centerFlute', L);
-    for (const [y, arr, nm] of [[1.128, out.lamps.low, 'lowBeamLED'], [0.908, out.lamps.high, 'highBeamLED']]) {
-      const e = add(new THREE.BoxGeometry(0.006, 0.009, 0.03), null, nm, L); e.position.set(...at(-0.036, y, s * 0.80)); e.rotation.y = yaw(s * 0.8); arr.push(e);
-      // lit, the whole pocket shines: light spread over the fluted reflector, added on top of it (2772)
-      const gl = add(patch((u, v) => at(-0.0045, y - 0.036 + 0.072 * v, s * (0.676 + 0.202 * u)), 1, 1, { flip: s > 0 }), new THREE.MeshBasicMaterial({ name: 'lampGlow', map: pocketGlow(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), nm + 'Glow', L);
-      gl.visible = false; gl.receiveShadow = false; gl.renderOrder = 1; gl.userData.noMerge = gl.userData.noPick = true; gl.material.userData.unique = true; out.lamps[arr === out.lamps.low ? 'glowLow' : 'glowHigh'].push(gl);
-      const hood = add(new THREE.BoxGeometry(0.018, 0.003, 0.036), M.reflector(), nm + 'Shade', L); hood.position.set(...at(-0.032, y + 0.0075, s * 0.80)); hood.rotation.y = yaw(s * 0.8);
-    }
+    // one clear lens over the whole lamp: just off the ribbon, down onto the light guide, round the surround
+    const lz = [[ZL + 0.0185, 1.1945], [ZL + 0.0060, 1.1770], [ZL + 0.0014, 1.1525], [0.6400, 1.1510], [0.6400, 1.0700], [0.6155, 1.0600], [0.5965, 1.0410], [0.5965, 0.9630], [0.6155, 0.9430], [0.6400, 0.9340], [0.6400, 0.8560], [ZL + 0.0110, 0.8515], [ZL + 0.0040, 0.8260], [0.6020, 0.8120]];
+    const edge = W1.map((p, i) => mixP(p, W2[i], 0.90)).reverse(), lens = [...lz, ...edge], dEdge = (z, y) => { let m = 1e9; for (let i = 1; i < W2.length; i++) { const [az, ay] = W2[i - 1], dz = W2[i][0] - az, dy = W2[i][1] - ay, t = Math.max(0, Math.min(1, ((z - az) * dz + (y - ay) * dy) / (dz * dz + dy * dy || 1))); m = Math.min(m, Math.hypot(z - az - dz * t, y - ay - dy * t)); } return m; };
+    const lensH = (zz, y) => { const z = Math.abs(zz), q = dEdge(z, y), w = 0.0105, lo = -0.0225; return q < w ? lo + (back(z) + 0.0105 - lo) * (1 - q / w) ** 1.25 : lo + 0.0262 * ss(0.046, 0.066, q); };
+    const lg = trimmed(mir(lens), [], X0, lensH, { cell: 0.006 }), lm = add(lg, M.lens(), 'lampLens', L); lm.renderOrder = 2; lm.userData.noPick = true;
   }
 
   // ----------------------------------------------------------------- bumper
-  const XB = 5.445;
-  const endWrap = (z) => 0.9 * Math.pow(Math.max(0, Math.abs(z) - 0.95), 1.55);
-  const VK = [[0.80, 0.082], [0.79, 0.066], [0.775, 0.047], [0.76, 0.031], [0.745, 0.018], [0.73, 0.008], [0.715, 0.002], [0.70, 0], [0.66, 0.002], [0.62, 0.006], [0.58, 0.012], [0.55, 0.018], [0.52, 0.028], [0.50, 0.040], [0.485, 0.055]];
-  const V = (y) => {                                              // vertical section: tilted top facet, crowned face, tuck-under (C1 Hermite)
-    if (y >= VK[0][0]) return VK[0][1]; if (y <= VK[VK.length - 1][0]) return VK[VK.length - 1][1];
-    let i = 1; while (y < VK[i][0]) i++;
-    const m = (k) => { const a = VK[Math.max(0, k - 1)], b = VK[Math.min(VK.length - 1, k + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); };
-    const [y1, v1] = VK[i - 1], [y0, v0] = VK[i], H = y1 - y0, t = (y - y0) / H, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * H * m(i) + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * H * m(i - 1);
-  };
-  const bumpH = (z, y) => -V(y) - endWrap(z);
-  const outerHalf = fillet([[0, 0.762], [0.445, 0.766], [0.474, 0.791], [0.645, 0.789], [0.670, 0.760], [0.99, 0.766], [1.055, 0.748], [1.055, 0.560], [1.00, 0.512], [0.75, 0.492], [0.45, 0.497], [0.33, 0.521], [0, 0.524]], [0, 0.03, 0.02, 0.02, 0.03, 0.05, 0.03, 0.03, 0.05, 0.1, 0.06, 0.06, 0], 6, false);
-  const openHalf = fillet([[0, 0.698], [0.568, 0.704], [0.626, 0.654], [0.626, 0.556], [0.592, 0.533], [0.468, 0.537], [0.345, 0.573], [0, 0.577]], [0, 0.026, 0.026, 0.022, 0.022, 0.04, 0.04, 0], 6, false);
-  const contour = (h) => mirrorPath(h).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5).slice(0, -1);
-  const opening = contour(openHalf);
-  const fogPoly = (s) => fillet([[0.735, 0.697], [1.000, 0.703], [1.022, 0.681], [1.022, 0.606], [1.000, 0.590], [0.737, 0.553], [0.713, 0.574], [0.713, 0.676]].map(([z, y]) => [s * z, y]), 0.014, 4);
-  add(trimmed(contour(outerHalf), [opening, fogPoly(1), fogPoly(-1)], XB, bumpH, { cell: 0.0065, roll: 0.011 }), chrome, 'bumperChrome', g, true);
-  const lipBack = (z, y) => bumpH(z, y) - 0.008;
-  add(tubGeo(dense(opening, 0.02, true), XB, lipBack, -0.13), M.plastic(), 'openingTub');
-  add(trimmed([[-0.64, 0.50], [0.64, 0.50], [0.64, 0.72], [-0.64, 0.72]], [], XB, () => -0.13, { cell: 0.05 }), M.recess(), 'openingBack');
-  // inside the opening: moulded side panels, centre intake slats, tow hooks
+  const half2 = (h) => mirrorPath(h).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5).slice(0, -1);
+  const outer = half2(fillet([[0, 0.749], [0.4230, 0.753], [0.4520, 0.775], [0.6240, 0.773], [0.6600, 0.746], [1.0400, 0.745], [1.2330, 0.7425], [1.2360, 0.716], [1.1930, 0.515], [1.1550, 0.493], [0.9400, 0.503], [0.7500, 0.495], [0.6130, 0.482], [0.4310, 0.480], [0.3450, 0.493], [0, 0.499]], [0, 0.03, 0.02, 0.02, 0.03, 0.2, 0.012, 0.03, 0.03, 0.05, 0.1, 0.1, 0.1, 0.06, 0.06, 0], 6, false));
+  const opening = half2(fillet([[0, 0.684], [0.225, 0.687], [0.5770, 0.698], [0.6380, 0.6500], [0.6350, 0.5500], [0.6080, 0.5180], [0.4200, 0.5190], [0.3560, 0.5530], [0, 0.553]], [0, 0.2, 0.026, 0.030, 0.026, 0.020, 0.045, 0.035, 0], 7, false));
+  const fogHalf = [[0.7120, 0.7020], [1.0400, 0.7020], [1.0610, 0.6850], [1.0590, 0.6050], [1.0310, 0.5780], [0.7420, 0.5470], [0.6920, 0.5560], [0.6920, 0.6800]];
+  const fogP = (s) => { const f = fillet(fogHalf, [0.024, 0.016, 0.014, 0.022, 0.016, 0.014, 0.022, 0.024], 6); return s > 0 ? f.map(([a, y]) => [-a, y]) : f; };
+  add(wrapOn(relief(outer, [opening, fogP(1), fogP(-1)], () => 0, { cell: 0.018, k: 3, roll: 0.010, skirt: -0.030, holeSkirt: -0.018, step: 0.014 }), bumperP), chrome, 'bumperChrome', g, true);
+  const onBumper = (q, y, n) => { const p = bumperP(q, y), N = frameAt(bumperP, q, y, 0.002)[2]; return [p[0] + N.x * n, p[1] + N.y * n, p[2] + N.z * n]; };
+  /** wall round an opening, from n0 back to n1 (measured straight in along the plan curve) */
+  const wallOf = (loop, d0, d1) => { const P = dense(loop, 0.014, true), pos = [], idx = [], n = P.length; P.forEach(([q, y]) => { pos.push(...onBumper(q, y, -d0), ...inPlan(q, V(y) + d1, y)); }); for (let i = 0; i < n; i++) { const a = i * 2, b = ((i + 1) % n) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo; };
+  add(wallOf(opening, 0.012, 0.125), M.plastic(), 'openingTub');
+  add(patch((u, v) => inPlan(-0.66 + 1.32 * u, 0.135, 0.49 + 0.23 * v), 60, 2, { flip: false }), M.recess(), 'openingBack');
+  // inside the opening: moulded panels with the tow hooks outboard of them, slatted intake in the middle
   for (const s of [1, -1]) {
-    const pan = add(roundedBoxGeo(0.05, 0.13, 0.17, 0.008), M.plastic(), 'openingPanel'); pan.position.set(XB - 0.075 - frontBow(0.24), 0.635, s * 0.25); pan.rotation.y = yaw(s * 0.25);
-    const hook = add(new THREE.TorusGeometry(0.036, 0.0105, 12, 28, Math.PI), gloss, 'towHook'); hook.rotation.set(Math.PI / 2, 0, -Math.PI / 2); hook.position.set(XB - 0.062 - frontBow(0.45), 0.607, s * 0.45); hook.scale.set(0.8, 1.35, 1);
-    const hb = add(roundedBoxGeo(0.05, 0.04, 0.115, 0.006), gloss, 'towHookMount'); hb.position.set(XB - 0.095 - frontBow(0.45), 0.607, s * 0.45);
+    add(wrapOn(relief(fillet([[0.250, 0.545], [0.402, 0.545], [0.402, 0.692], [0.250, 0.692]].map(([a, y]) => [-s * a, y]), 0.010, 4), [], () => 0, { cell: 0.03, roll: 0.006, skirt: -0.08 }), (q, y) => inPlan(q, 0.042, y)), M.plastic(), 'openingPanel');
+    add(patch((u, v) => { const a = 0.402 + 0.225 * u; return inPlan(-s * a, 0.100 - 0.020 * ss(0.75, 1, u), 0.525 + 0.17 * v); }, 14, 2, { flip: s < 0 }), M.plastic(), 'hookRecess');
+    // forged tow hook: a flat loop lying level, reaching forward out of the recess
+    const c = 0.486, P = (a, d) => new THREE.Vector3(...inPlan(-s * a, d, 0.606)), pts = [[c - 0.026, 0.118], [c - 0.034, 0.080], [c - 0.040, 0.046], [c - 0.026, 0.022], [c, 0.014], [c + 0.026, 0.022], [c + 0.040, 0.046], [c + 0.034, 0.080], [c + 0.026, 0.118]].map(([a, d]) => P(a, d));
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0098, 12), gloss, 'towHook', g, true);
+    const hb = add(roundedBoxGeo(0.034, 0.040, 0.105, 0.006), gloss, 'towHookMount'), hp = P(c, 0.098); hb.position.copy(hp); hb.rotation.y = yaw(s * c);
   }
-  for (let i = 0; i < 7; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.004, 0.32), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.10, 0.592 + i * 0.016, 0); sl.rotation.z = 0.35; }
-  // fog pockets: angled black shells, small rectangular LED lamp
+  for (let i = 0; i < 9; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.0035, 0.40), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.108, 0.560 + i * 0.0145, 0); sl.rotation.z = 0.35; }
+  // fog pockets: deep dark box inboard, a small square LED lamp beside it, the plain outer half slanting up to the skin (9575)
   for (const s of [1, -1]) {
-    const fp = fogPoly(s);
-    add(tubGeo(fp, XB, lipBack, -0.075), M.plastic(), 'fogTub');
-    add(trimmed(fillet(fp, 0, 1).map(([z, y]) => [z, y]), [], XB, (z) => -0.052 - 0.02 * ss(0.72, 0.86, Math.abs(z)) - endWrap(z), { cell: 0.02 }), M.plastic(), 'fogBack');
-    const a = yaw(s * 0.83), px = (h) => XB + h - frontBow(0.83) - endWrap(0.83);
-    const box = add(roundedBoxGeo(0.03, 0.05, 0.07, 0.008), gloss, 'fogBody'); box.position.set(px(-0.052), 0.632, s * 0.83); box.rotation.y = a;
-    const rf = add(patch((u, v) => [-0.012 * (1 - (2 * u - 1) ** 2), 0.034 * (v - 0.5), 0.054 * (u - 0.5)], 12, 4, { flip: true }), M.reflector(), 'fogReflector'); rf.position.set(px(-0.0355), 0.632, s * 0.83); rf.rotation.y = a;
-    const fl = add(roundedBoxGeo(0.004, 0.03, 0.05, 0.004), null, 'fogLens'); fl.position.set(px(-0.0345), 0.632, s * 0.83); fl.rotation.y = a; out.lamps.fog.push(fl);
+    const fp = fogP(s), depth = (a) => 0.016 + 0.052 * (1 - ss(0.870, 1.045, a)) + 0.022 * ss(0.812, 0.790, a);
+    add(wallOf(fp, 0.012, 0.100), M.plastic(), 'fogTub');
+    add(patch((u, v) => { const a = 0.686 + 0.380 * u, y = 0.540 + 0.168 * v; return inPlan(-s * a, V(y) + depth(a), y); }, 60, 10, { flip: s > 0 }), M.plastic(), 'fogBack');
+    const a0 = 0.843, y0 = 0.632, n = planAt(s * (a0 + 0.01)), m = planAt(s * (a0 - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * a0, 0.046, y0)); F.rotation.y = Math.atan2((n[0] - m[0]) * s, (n[1] - m[1]) * s); g.add(F);
+    add(roundedBoxGeo(0.050, 0.056, 0.060, 0.008), gloss, 'fogBody', F).position.x = -0.012;
+    const rf = add(patch((u, v) => [-0.010 * (1 - (2 * u - 1) ** 2) * (1 - 0.5 * (2 * v - 1) ** 2), 0.040 * (v - 0.5), 0.044 * (u - 0.5)], 12, 8, { flip: true }), M.reflector(), 'fogReflector', F); rf.position.x = 0.0245;
+    const fl = add(facet(patch((u, v) => { const t = (q, n) => 1 - Math.abs(((q * n) % 1) * 2 - 1); return [0.0007 * Math.min(t(u, 8), t(v, 7)) + 0.0024 * (1 - (2 * u - 1) ** 2), 0.040 * (v - 0.5), 0.044 * (u - 0.5)]; }, 32, 28, { flip: true })), null, 'fogLens', F); fl.position.x = 0.0262; out.lamps.fog.push(fl);     // prismed lens
+    for (const [y1, z1, h1, w1] of [[0.0215, 0, 0.004, 0.050], [-0.0215, 0, 0.004, 0.050], [0, 0.0235, 0.047, 0.004], [0, -0.0235, 0.047, 0.004]]) add(new THREE.BoxGeometry(0.018, h1, w1), gloss, 'fogRim', F).position.set(0.0225, y1, z1);
   }
   // parking sensors
-  for (const [z, y] of [[0.322, 0.549], [0.885, 0.541]]) for (const s of [1, -1]) {
-    const h = bumpH(z, y), sx = XB + h - frontBow(z);
-    for (const [r, d, m] of [[0.0125, 0.003, M.honey()], [0.0098, 0.0048, M.sensor()]]) { const c = add(new THREE.CylinderGeometry(r, r, d, 24), m, 'parkSensor'); c.rotation.z = Math.PI / 2; c.rotation.y = -yaw(-s * z); c.position.set(sx + d / 2 - 0.0006, y, s * z); }
+  for (const [a, y] of [[0.321, 0.527], [0.890, 0.538]]) for (const s of [1, -1]) {
+    const N = frameAt(bumperP, -s * a, y, 0.002)[2], q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N), b = onBumper(-s * a, y, 0);
+    for (const [r, d, m] of [[0.0125, 0.003, M.honey()], [0.0098, 0.0048, M.sensor()]]) { const c = add(new THREE.CylinderGeometry(r, r, d, 24), m, 'parkSensor'); c.quaternion.copy(q); c.position.set(b[0], b[1], b[2]).addScaledVector(N, d / 2 - 0.0006); }
   }
-  // ribbed black step pad between the grille and the bumper's top edge
-  add(patch((u, v) => { const z = -0.99 + 1.98 * u, rib = 0.003 * Math.max(0, Math.sin(u * Math.PI * 88)) * ss(0.02, 0.1, v) * ss(1, 0.9, v) * ss(0.5, 0.46, Math.abs(z)); return [XB - 0.045 - frontBow(z) - endWrap(z) - 0.085 * v, 0.756 + 0.012 * v + rib, z]; }, 420, 8), M.plastic(), 'bumperStepPad');
-  // tall black air dam: scooped centre, projecting lower lip
-  const damTop = (z) => { const a = Math.abs(z); return a < 0.33 ? 0.532 : a < 0.45 ? 0.532 - 0.025 * ss(0.33, 0.45, a) : 0.507 + 0.03 * ss(0.8, 1.0, a); };
+  // ribbed black step pad between the grille and the bumper's top edge; outboard it runs on as a plain filler under the lamps and round to the wheel opening (6271)
+  add(patch((u, v) => { const q = -1.10 + 2.20 * u, a = Math.abs(q), rib = 0.003 * Math.max(0, Math.sin(u * Math.PI * 98)) * ss(0.02, 0.1, v) * ss(1, 0.9, v) * ss(0.415, 0.39, a); return inPlan(q, 0.044 + (0.095 - 0.075 * ss(0.80, 1.08, a)) * v, 0.7405 + 0.010 * v + rib); }, 420, 8), M.plastic(), 'bumperStepPad');
+  add(patch((u, v) => { const q = -1.212 + 2.424 * u, a = Math.abs(q), d = 0.128 - 0.090 * ss(0.80, 1.10, a); return inPlan(q, d + 0.004 * v, 0.640 + (0.127 + 0.030 * ss(1.06, 1.10, a)) * v); }, 160, 2), M.plastic(), 'bumperFiller');
+  add(patch((u, v) => { const q = -0.70 + 1.40 * u; return inPlan(q, 0.1405, 0.744 + (0.020 + 0.050 * ss(0.600, 0.580, Math.abs(q))) * v); }, 140, 1), M.plastic(), 'stepPadBack');     // closes the space under the grille's lower bar
+  // tall black air dam: scooped centre, projecting lower lip, following the bumper round the corners
+  const damTop = (q) => { const a = Math.abs(q); return a < 0.33 ? 0.510 : a < 0.45 ? 0.510 - 0.018 * ss(0.33, 0.45, a) : 0.492 + 0.020 * ss(0.75, 0.95, a); };
   add(patch((u, v) => {
-    const z = -1.035 + 2.07 * u, a = Math.abs(z), yT = damTop(z), yB = 0.288 + 0.012 * ss(0.8, 1.03, a), y = yT + (yB - yT) * v;
+    const q = -1.175 + 2.35 * u, a = Math.abs(q), yT = damTop(q), yB = 0.288 + 0.012 * ss(0.85, 1.12, a), y = yT + (yB - yT) * v;
     const scoop = 0.034 * ss(0.80, 0.755, a) * ss(0.0, 0.12, v) * ss(0.36 + 0.05 * ss(0.5, 0.78, a), 0.40 + 0.05 * ss(0.5, 0.78, a), y);
     const lip = 0.016 * ss(0.62, 0.72, v) - 0.03 * ss(0.965, 1, v);
-    return [XB - 0.052 + 0.02 * v + lip - scoop - frontBow(z) - endWrap(z) * 1.1, y, z];
-  }, 220, 44, { flip: true }), M.plastic(), 'airDam', g, true);
-  add(patch((u, v) => { const z = -1.0 + 2.0 * u; return [XB - 0.045 - frontBow(z) - endWrap(z) - 0.25 * v, 0.292 + 0.02 * v, z]; }, 60, 2), M.plastic(), 'airDamUnder');
-  for (const s of [1, -1]) add(patch((u, v) => { const yT = damTop(1.035), yB = 0.300, y = yT + (yB - yT) * v; return [XB - 0.052 + 0.02 * v + 0.016 * ss(0.62, 0.72, v) - 0.03 * ss(0.965, 1, v) - frontBow(1.035) - endWrap(1.035) * 1.1 - 0.17 * u, y + 0.05 * u * v, s * (1.035 - 0.012 * u * u)]; }, 6, 44, { flip: s > 0 }), M.plastic(), 'airDamSide');
+    return inPlan(q, 0.056 - 0.02 * v - lip + scoop, y);
+  }, 260, 44, { flip: true }), M.plastic(), 'airDam', g, true);
+  add(patch((u, v) => { const q = -1.12 + 2.24 * u; return inPlan(q, 0.055 + 0.16 * v, 0.292 + 0.02 * v); }, 80, 2), M.plastic(), 'airDamUnder');
   // licence plate over the lower bar
-  const plate = add(new THREE.PlaneGeometry(0.305, 0.152), plateMat(), 'frontPlate'); plate.rotation.y = Math.PI / 2; plate.position.set(XB + 0.0075, 0.511, 0);
-  const pf = add(frameGeometry(0.318, 0.165, 0.009, 0.008, { r: 0.008 }), TM.chrome(), 'frontPlateFrame'); pf.rotation.y = Math.PI / 2; pf.position.set(XB + 0.0075, 0.511, 0);
-  const pb = add(new THREE.BoxGeometry(0.03, 0.16, 0.31), M.plastic(), 'frontPlateBracket'); pb.position.set(XB - 0.0095, 0.511, 0);
+  const plateX = XB - 0.004, lp = add(new THREE.PlaneGeometry(0.305, 0.152), plateMat(), 'frontPlate'); lp.rotation.y = Math.PI / 2; lp.position.set(plateX + 0.0005, 0.505, 0);
+  const pf = add(frameGeometry(0.318, 0.165, 0.009, 0.008, { r: 0.008 }), TM.chrome(), 'frontPlateFrame'); pf.rotation.y = Math.PI / 2; pf.position.set(plateX + 0.0005, 0.505, 0);
+  const pb = add(new THREE.BoxGeometry(0.03, 0.16, 0.31), M.plastic(), 'frontPlateBracket'); pb.position.set(plateX - 0.0165, 0.505, 0);
   return g;
+}
+
+/** Ribbon swept along path [[z, y], …]: like sweep(), with a width factor per point and both ends cut on the bars' slant. */
+function ribbonGeo(path, section, X0, s, width, cut) {
+  const n = path.length, dirs = path.map((p, i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], z = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(z, y) || 1; return [z / l, y / l]; });
+  const verts = [], tris = [], K = section.length, rows = []; for (let j = 0; j < K - 1; j++) rows.push([j, 0], [j, 1]);
+  path.forEach(([z, y], i) => {
+    const [tz, ty] = dirs[i], w = width(Math.abs(z), y);
+    // corners: widen so both edges keep their distance
+    const a = i > 0 ? dirs[i - 1] : dirs[i], b = i < n - 1 ? dirs[i + 1] : dirs[i], c = Math.max(0.94, Math.sqrt(Math.max(0.3, (1 + a[0] * b[0] + a[1] * b[1]) / 2)));
+    const end = i === 0 ? (y > 1 ? 1 : -1) : i === n - 1 ? (path[i][1] > 1 ? 1 : -1) : 0;
+    for (const [j, e] of rows) {
+      const q = section[j + e], u = section[j], v = section[j + 1], dx = v[0] - u[0], dh = v[1] - u[1], l = Math.hypot(dx, dh) || 1, N = [-dh / l, dx / l], off = q[0] * w / c;
+      const Z = z - ty * off, Y = y + tz * off, sh = end ? s * end * cut * (Y - y) : 0;
+      verts.push(vtx(X0, q[1], Y, Z + sh, N[1], N[0] * tz, -N[0] * ty));
+    }
+  });
+  const R = rows.length; for (let i = 0; i < n - 1; i++) for (let j = 0; j < R; j += 2) { const a = i * R + j, b = a + R; tris.push([a, b, a + 1], [b, b + 1, a + 1]); }
+  return meshGeo(verts, tris);
+}
+/** Chrome round the light guide: a rounded inner bead, then a facet falling back to the lamp's edge at depth back(z). */
+function surround(C0, C1, back, X0) {
+  const F = [[-0.10, 0.075, 1], [0.04, 0, 1], [0.22, 0.05, 1], [0.55, 0.42, 1], [0.86, 0.80, 1], [0.96, 0.93, 1], [1, 1, 1], [1, 1, 2]], pos = [], idx = [], n = C0.length, K = F.length;
+  C0.forEach((a, i) => { const b = C1[i], hb = back(Math.abs(b[0])); for (const [f, g, w] of F) { const z = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, h = w === 2 ? hb - 0.016 : -0.0285 + (hb + 0.0285) * g; pos.push(X0 + h - frontBow(z), y, z); } });
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < K - 1; j++) { const a = i * K + j, b = a + K; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  // outward = forward or away from the lamp's middle
+  { const p = geo.attributes.position, m = geo.attributes.normal; let d = 0; for (let i = 0; i < p.count; i++) d += m.getX(i); if (d < 0) { const I = geo.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } geo.computeVertexNormals(); } }
+  return geo;
 }

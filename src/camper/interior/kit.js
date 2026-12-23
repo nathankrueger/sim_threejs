@@ -66,6 +66,7 @@ export function lmat(name) {
     case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.55 }); break;
     case 'blackMatte': m = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.85 }); break;
+    case 'hingeNickel': m = new THREE.MeshStandardMaterial({ color: 0x8b867c, metalness: 0.92, roughness: 0.34 }); break;   // satin nickel hinges and latches (3071, 3109)
     case 'whitePlastic': m = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.4 }); break;
     case 'linerWhite': m = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.35 }); break;
     case 'lcdOff': m = new THREE.MeshStandardMaterial({ color: 0x1a1f1c, roughness: 0.2 }); break;
@@ -259,7 +260,7 @@ function pullScrews(pivot, x, y, len, vertical) {
  * Returns f(angle) for the door's actuator.
  */
 function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
-  const nick = mat('stainless'), CUP = 0.024, IN = 0.0165;            // cup centre and mounting plate, measured from the hinge edge
+  const nick = lmat('hingeNickel'), CUP = 0.024, IN = 0.0165;            // cup centre and mounting plate, measured from the hinge edge
   const along = (k, d, zz) => (lift ? [k, -d, zz] : [side * d, k, zz]), sz = (a, b, c) => (lift ? [a, b, c] : [b, a, c]);
   const cup = new THREE.CylinderGeometry(0.0168, 0.0168, 0.0022, 30).rotateX(Math.PI / 2), scr = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0008, 14).rotateX(Math.PI / 2);
   pivot.add(new THREE.Mesh(mergeAt(at.flatMap((k) => [[boxGeo(...sz(0.050, 0.0145, 0.0014), { r: 0.0006 }), along(k, CUP, -0.0007)], [cup, along(k, CUP, -0.0010)], ...[-1, 1].map((s) => [scr, along(k + s * 0.0195, CUP, -0.0017)])])), nick));
@@ -408,7 +409,7 @@ export function hingedDoor(o) {
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
-  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, h > 0.9 ? [-h / 2 + 0.10, 0, h / 2 - 0.10] : [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP });
+  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP });
   if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
   const act = attachActuator(o, pivot, (e) => { pivot.rotation.y = -sgn * e * max; hinges?.(e * max); }, 'door');
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry;

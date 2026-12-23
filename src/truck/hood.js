@@ -1,0 +1,114 @@
+// Hood: raised middle with steep sides over flat outer strips, long stamped grooves, upright nose with SUPER DUTY letters and a
+// folded chin that drops between the lamps to the grille's top bar (9575, 2772). Opens about its rear edge; lined underside.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { D, HOOD, NOSE, bowX, hoodSkin, noseX, shutZ } from './dims.js';
+import { TM } from './mats.js';
+import { patch } from './loft.js';
+
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const GAP = 0.0045;                                        // shut line
+/** Lower edge of the nose: 14 mm over the grille's bar, climbing beside the lamps' slanted ends, then along their tops. */
+export const noseEdge = (z) => { const t = (Math.abs(z) - 0.570) / 0.072, e = 0.06, c = 0.5 * (Math.sqrt(t * t + e * e) - Math.sqrt((t - 1) ** 2 + e * e) + 1); return NOSE.lip + (NOSE.lampTop - NOSE.lip) * c; };
+
+/** Grid of points rows[i][j] → indexed geometry facing (row direction × column direction), or the other way with flip. */
+export function sheet(rows, flip = false) {
+  const R = rows.length, C = rows[0].length, pos = new Float32Array(R * C * 3), uv = new Float32Array(R * C * 2), idx = [];
+  rows.forEach((r, i) => r.forEach((p, j) => { pos.set(p, (i * C + j) * 3); uv.set([p[0], p[2]], (i * C + j) * 2); }));
+  for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j, b = a + C; if (flip) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); gridNormals(g, R, C); return g;
+}
+/** Normals of a grid of R × C points from second-order differences along both directions: uneven spacing leaves no trace in the reflections. */
+export function gridNormals(g, R, C) {
+  const p = g.attributes.position.array, n = new Float32Array(p.length), I = g.index.array, F = [0, 0, 0];
+  const diff = (a, b, c) => { const o = [0, 0, 0]; let h1 = 0, h2 = 0; for (let k = 0; k < 3; k++) { h1 += (p[b + k] - p[a + k]) ** 2; h2 += (p[c + k] - p[b + k]) ** 2; } h1 = Math.sqrt(h1); h2 = Math.sqrt(h2); for (let k = 0; k < 3; k++) { const u = h1 > 1e-7 ? (p[b + k] - p[a + k]) / h1 : 0, v = h2 > 1e-7 ? (p[c + k] - p[b + k]) / h2 : 0; o[k] = h1 < 1e-7 ? v : h2 < 1e-7 ? u : (u * h2 + v * h1) / (h1 + h2); } return o; };
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+    const q = 3 * (i * C + j), a = diff(i ? q - 3 * C : q, q, i < R - 1 ? q + 3 * C : q), b = diff(j ? q - 3 : q, q, j < C - 1 ? q + 3 : q);
+    const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = Math.hypot(x, y, z); if (l < 1e-9) { n[q + 1] = 1; continue; } n[q] = x / l; n[q + 1] = y / l; n[q + 2] = z / l;
+  }
+  // agree with the winding
+  let s = 0; for (let t = 0; t < I.length; t += 3) { const [A, B, D] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((k) => p[B + k] - p[A + k]), v = [0, 1, 2].map((k) => p[D + k] - p[A + k]); s += (u[1] * v[2] - u[2] * v[1]) * n[A] + (u[2] * v[0] - u[0] * v[2]) * n[A + 1] + (u[0] * v[1] - u[1] * v[0]) * n[A + 2]; } void F;
+  if (s < 0) for (let i = 0; i < n.length; i++) n[i] = -n[i];
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return g;
+}
+
+export function buildHood(root, out, paint) {
+  const X0 = D.hoodRearX, Y0 = D.hoodRearY, pivot = new THREE.Group(); pivot.position.set(X0, Y0, 0); pivot.name = 'hoodPivot'; root.add(pivot);
+  const at = (X, y, z) => [bowX(X, z) - X0, y - Y0, z];             // unbowed truck coordinates → pivot frame
+  const add = (g, m, n) => { const o = new THREE.Mesh(g, m); o.name = n; o.receiveShadow = true; pivot.add(o); return o; };
+
+  // -------------------------------------------------------------- outer skin
+  // columns follow the character lines, so every edge runs along one row of points
+  const seg = (a, b, n, k = 0) => Array.from({ length: n }, (_, i) => { const t = i / n; return [a, b, t - k * Math.sin(2 * Math.PI * t) / (2 * Math.PI)]; });
+  const COL = [...seg(0, 1, 18), ...seg(1, 2, 14, 0.4), ...seg(2, 3, 14, 0.5), ...seg(3, 4, 7), ...seg(4, 5, 16, 0.5), ...seg(5, 6, 8), ...seg(6, 7, 12), ...seg(7, 8, 8), ...seg(8, 9, 12, 0.5), [9, 9, 0]];
+  const knots = (X) => { const e = HOOD.dome.zu(X), f = HOOD.foot.zu(X), s = HOOD.shut.zu(X) - GAP / 2, o = 0.455 - 0.075 * Math.max(0, (Math.min(X, 5.06) - 4.90) / 0.17) ** 2, w = Math.min(0.022, (f - e) * 0.35); return [0, 0.335, o - 0.030, o + 0.004, e - w, e + w, f - w, Math.min(s - 0.012, f + 0.022), s - 0.006, s]; };
+  const zCol = (c, X) => { const K = knots(X), [a, b, t] = COL[c]; return K[a] + (K[b] - K[a]) * t; };
+  const NC = COL.length, column = (c) => {
+    // where the top meets the nose
+    let X = 5.26; for (let k = 0; k < 40; k++) X = noseX(hoodSkin(X, zCol(c, X)));
+    const z = zCol(c, X), yc = hoodSkin(X, z), zm = (HOOD.dome.zu(X) + HOOD.foot.zu(X)) / 2, r = 0.017 + 0.016 * ss(0.70, 0.60, z) + 0.010 * Math.exp(-(((z - zm) / 0.040) ** 2)), P = [];
+    for (let i = 0; i <= 110; i++) { const x = X0 + (X - r - X0) * (i / 110), zz = zCol(c, x); P.push([x, hoodSkin(x, zz), zz]); }
+    const lean = (y) => z - ss(0.72, 0.848, z) * (HOOD.shut.z(5.10) - shutZ(y)), za = zCol(c, X - r), a = [X - r, hoodSkin(X - r, za)], yb = yc - r * 0.92, b = [noseX(yb), yb];
+    for (let i = 1; i <= 9; i++) { const t = i / 9, u = 1 - t, y = u * u * a[1] + 2 * u * t * yc + t * t * b[1]; P.push([u * u * a[0] + 2 * u * t * X + t * t * b[0], y, lean(y) + (za - z) * u * u]); }
+    const e = noseEdge(z), chin = Math.max(NOSE.crease, e + 0.0068), y1 = chin + 0.0045, y2 = chin - 0.0035 * Math.min(1, (chin - e) / 0.02), y3 = e + 0.0026;
+    for (let i = 1; i <= 11; i++) { const y = yb + (y1 - yb) * (i / 11); P.push([noseX(y), y, lean(y)]); }
+    for (let i = 1; i <= 5; i++) { const y = y1 + (y2 - y1) * (i / 5); P.push([noseX(y), y, lean(y)]); }
+    for (let i = 1; i <= 5; i++) { const y = y2 + (y3 - y2) * (i / 5); P.push([noseX(y), y, lean(y)]); }
+    const xe = noseX(y3), ze = lean(y3); for (const [dx, dy] of [[-0.0008, -0.0015], [-0.0026, -0.0026], [-0.010, -0.0024], [-0.024, -0.0020]]) P.push([xe + dx, y3 + dy, ze]);   // rolled edge and flange
+    return P;
+  };
+  const half = Array.from({ length: NC }, (_, c) => column(c)), NR = half[0].length;
+  // side edge rolls down into the shut line
+  const edge = half[NC - 1], down = (d, dz) => edge.map((p, i) => { const q = edge[Math.max(0, i - 1)], r = edge[Math.min(NR - 1, i + 1)], tx = r[0] - q[0], ty = r[1] - q[1], l = Math.hypot(tx, ty) || 1, k = i > NR - 6 ? 0 : 1; return [p[0] + (ty / l) * d * k, p[1] - (tx / l) * d * k, p[2] + dz]; });
+  half.push(down(0.0010, 0.0008), down(0.0030, 0.0012), down(0.016, 0.0012));
+  const all = [...half.slice(1).reverse().map((P) => P.map((p) => [p[0], p[1], -p[2]])), ...half];
+  const skin = add(sheet(Array.from({ length: NR }, (_, i) => all.map((P) => at(...P[i]))), true), paint, 'hood'); skin.castShadow = true;
+
+  // ------------------------------------------------------------- underside
+  // inner panel in body colour, a flat rim with a stamped pan and ribs, closed down behind the nose; black insulation blanket clipped into its middle
+  const XU = (u) => X0 + 0.024 + (5.215 - X0 - 0.024) * u, zU = (u) => HOOD.shut.zu(XU(u)) - 0.036, below = (X, z, d) => at(X, hoodSkin(X, z) - d, z);
+  const pan = (u, z) => { const e = Math.min(u, 0.985 - u) * 1.25, f = Math.min(e, zU(u) - Math.abs(z)), inR = ss(0.075, 0.105, f), rib = Math.max(ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.50)), ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.16 - (u - 0.1) * 0.10))); return 0.030 - 0.013 * inR * (1 - 0.85 * rib); };
+  const flat = (X, z) => { let m = 1e9; for (const d of [-0.05, -0.025, 0, 0.025, 0.05]) m = Math.min(m, hoodSkin(X, Math.abs(z) + d < 0 ? 0 : Math.abs(z) + d)); return m; };   // spans the grooves
+  add(patch((u, v) => { const z = (v - 0.5) * 2 * zU(u), X = XU(u); return at(X, flat(X, z) - pan(u, z), z); }, 90, 130), TM.paintUnder(), 'hoodUnderside');
+  add(patch((u, v) => { const z = (v - 0.5) * 2 * zU(1), a = [XU(1), flat(XU(1), z) - 0.030], b = [noseX(1.262) - 0.030, Math.max(1.268, noseEdge(z) + 0.016)], c = [noseX(NOSE.lip) - 0.022, noseEdge(z) + 0.003], p = u < 0.5 ? a.map((q, k) => q + (b[k] - q) * u * 2) : b.map((q, k) => q + (c[k] - q) * (u * 2 - 1)); return at(p[0], p[1], z); }, 12, 110), TM.paintUnder(), 'hoodNoseInner');
+  add(patch((u, v) => { const X = XU(0.13 + 0.68 * u), w = 0.56 - 0.10 * u, z = (v - 0.5) * 2 * w, r = Math.min(Math.min(u, 1 - u) * 0.95, (0.5 - Math.abs(v - 0.5)) * 2 * w), puff = 0.007 * ss(0, 0.035, r) - 0.004 * Math.max(ss(0.012, 0, Math.abs(Math.abs(z) - 0.22)), ss(0.016, 0, Math.abs(u - 0.5))); return at(X, flat(X, z) - 0.0335 - puff, z); }, 60, 70), TM.hoodBlanket(), 'hoodBlanket');
+  for (const [u, z] of [[0.21, 0.44], [0.21, -0.44], [0.21, 0], [0.47, 0.42], [0.47, -0.42], [0.73, 0.36], [0.73, -0.36], [0.73, 0], [0.47, 0]]) { const X = XU(u), c = add(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 22), TM.satinBlack(), 'hoodClip'); c.position.set(...at(X, flat(X, z) - 0.0425, z)); }
+  void below;
+
+  // --------------------------------------------- SUPER DUTY, pressed out of the nose in body colour (9575)
+  {
+    const H = 0.0385, LW = 0.083, ADV = 0.0985, SP = 0.056, yMid = 1.2875, letters = superDutyShapes(), geos = []; let pen = 0;
+    for (const ch of 'SUPER DUTY') {
+      if (ch === ' ') { pen += SP; continue; }
+      const q = new THREE.ExtrudeGeometry(letters[ch], { depth: 0.0018, bevelEnabled: true, bevelThickness: 0.0030, bevelSize: 0.036, bevelOffset: -0.036, bevelSegments: 1, curveSegments: 2 });
+      q.scale(LW, H, 1); q.translate(pen, 0, 0); geos.push(q); pen += ADV;
+    }
+    const W = pen - (ADV - LW), g = new TessellateModifier(0.009, 6).modify(mergeGeometries(geos.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })));   // short edges: strokes follow the curved nose
+    const face = (z, y) => new THREE.Vector3(...at(noseX(y), y, z)), pos = g.attributes.position, e = 1e-3, a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      const yl = pos.getY(i) - H / 2, z = -(pos.getX(i) - W / 2 + 0.32 * yl), y = yMid + yl * 0.91, h = pos.getZ(i) - 0.0004;        // base just inside the skin
+      const P = face(z, y); a.subVectors(face(z, y + e), P); b.subVectors(face(z + e, y), P); const N = a.cross(b).normalize(); if (N.x < 0) N.negate();
+      pos.setXYZ(i, P.x + N.x * h, P.y + N.y * h, P.z + N.z * h);
+    }
+    g.computeVertexNormals(); add(g, paint, 'hoodSuperDutyLetters');
+  }
+  out.hoodPivot = pivot; out.hood = skin; out.hoodRestY = Y0;
+}
+
+/** Blocky, chamfered Super Duty letterforms in a unit box (x 0..1, y 0..1). */
+function superDutyShapes() {
+  const tx = 0.15, ty = 0.2, c = 0.11, m = 0.5;
+  const sh = (pts, holes = []) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)))); return s; };
+  const bowlHole = [[tx, 0.6], [1 - tx, 0.6], [1 - tx, 1 - ty], [tx, 1 - ty]];
+  return {
+    S: sh([[c, 1], [1, 1], [1, 1 - ty], [tx, 1 - ty], [tx, 0.6], [1 - c, 0.6], [1, 0.5], [1, c], [1 - c, 0], [0, 0], [0, ty], [1 - tx, ty], [1 - tx, 0.4], [c, 0.4], [0, 0.5], [0, 1 - c]]),
+    U: sh([[0, 1], [0, c], [c, 0], [1 - c, 0], [1, c], [1, 1], [1 - tx, 1], [1 - tx, ty], [tx, ty], [tx, 1]]),
+    P: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, 0.5], [1 - c, 0.4], [tx, 0.4], [tx, 0]], [bowlHole]),
+    E: sh([[0, 0], [1, 0], [1, ty], [tx, ty], [tx, 0.4], [0.82, 0.4], [0.82, 0.6], [tx, 0.6], [tx, 1 - ty], [1, 1 - ty], [1, 1], [0, 1]]),
+    R: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, 0.52], [0.93, 0.45], [1, 0.38], [1, 0], [1 - tx, 0], [1 - tx, 0.32], [1 - tx - 0.08, 0.4], [tx, 0.4], [tx, 0]], [bowlHole]),
+    D: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, c], [1 - c, 0]], [[[tx, ty], [1 - tx, ty], [1 - tx, 1 - ty], [tx, 1 - ty]]]),
+    T: sh([[0, 1], [1, 1], [1, 1 - ty], [m + tx / 2, 1 - ty], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 1 - ty], [0, 1 - ty]]),
+    Y: sh([[0, 1], [tx, 1], [tx, 0.62], [1 - tx, 0.62], [1 - tx, 1], [1, 1], [1, 0.52], [1 - c, 0.42], [m + tx / 2, 0.42], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 0.42], [c, 0.42], [0, 0.52]]),
+  };
+}

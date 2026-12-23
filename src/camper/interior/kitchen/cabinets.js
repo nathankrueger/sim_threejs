@@ -56,7 +56,7 @@ export function buildKitchenCabinets(ctx) {
 
   // ================================================================== base run (range → bulkhead)
   const base = makeRun(root, '-z', K.KF);
-  const [bx0, bx1] = L(KITCHEN.rangeX[1] + 0.002, K.bulkX - 0.001);
+  const [bx0, bx1] = L(KITCHEN.rangeX[1] + 0.002, K.bulkX + 0.005)          /* casework runs a few mm into the walls it meets: no slit at the joint */;
   const [sx0, sx1] = L(...KITCHEN.sinkDoorsX), [sd0, sd1] = L(...KITCHEN.sinkTrayX), [fx0, fx1] = L(...KITCHEN.fwdX);
   const drawerY = [yUnder - 0.125, yUnder - 0.02];
   const doorY = [K.F + 0.212, drawerY[0] - 0.030];                 // the doors end 20 cm above the floor, level with the drawer under the oven (3103)
@@ -103,7 +103,7 @@ export function buildKitchenCabinets(ctx) {
 
   // ================================================================== tall column: rear unit · pantry · fridge
   const col = makeRun(root, '-z', K.KF);
-  const [cx0, cx1] = L(K.xR, KITCHEN.fridgeX[1]);
+  const [cx0, cx1] = L(K.xR - 0.008, KITCHEN.fridgeX[1] + 0.004);
   const colTop = K.CEIL + 0.005, doorTop = 3.17;                   // plain fascia from the door tops to the ceiling (3092, 3108)
   const [fbx0, fbx1] = L(...KITCHEN.fridgeX);
   const [px0, px1] = L(...KITCHEN.pantryX);
@@ -149,7 +149,7 @@ export function buildKitchenCabinets(ctx) {
   // ================================================================== uppers: exactly 3 lift-ups (3091)
   const up = makeRun(root, '-z', K.UF);
   const U = KITCHEN.uppers;
-  const [ux0, ux1] = L(U.U3[0], U.U1[1]);
+  const [ux0, ux1] = L(U.U3[0] - 0.004, U.U1[1] + 0.005);
   const uDepth = K.zR - K.UF - 0.01;
   const hoodTop = K.upperBot + 0.095;
   ctx.hoodTop = hoodTop;

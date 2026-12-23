@@ -1,12 +1,11 @@
 // Front clip: fenders, hood (opens), grille, headlights, front bumper, badges.
 import * as THREE from 'three';
-import { D, hoodTopY, sideS, SIDE, bowX, nosePts, fenderTopY, fenderR as shoulderR } from './dims.js';
+import { D, sideS, fenderZ, SIDE, HOOD, NOSE, frontBow, noseX, shutZ, fenderTopY, fenderR as shoulderR } from './dims.js';
 import { TM } from './mats.js';
 import { fenderVent, ventOpening } from './badges.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { keys, loft, stations, patch, mirrorZ, archSE } from './loft.js';
-import { buildFrontFace } from './front-face.js';
+import { keys, loft, stations, patch, archSE } from './loft.js';
+import { buildHood, sheet, gridNormals, GAP } from './hood.js';
+import { buildFrontFace, lampOutline } from './front-face.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -16,44 +15,56 @@ export function buildFront(root) {
 
   // ------------------------------------------------------------------ fenders
   // Hood/fender line: 56" at the cowl falling to 53" at the leading edge (photo 6810)
-  const HX0 = D.hoodRearX, HY0 = D.hoodRearY;
-  const noseY = (x) => { for (let i = 1; i < nosePts.length; i++) if (x <= nosePts[i][0]) { const [x0, y0] = nosePts[i - 1], [x1, y1] = nosePts[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return nosePts[nosePts.length - 1][1]; };
-  const fTop = (x) => (x > nosePts[0][0] ? noseY(x) - 0.008 : fenderTopY(x));   // fender shoulder follows the hood edge
-  const fW = keys([[D.fenderRearX, D.cabHalfW], [4.0, D.cabHalfW + 0.003], [4.9, D.cabHalfW + 0.004], [5.15, 1.002], [5.30, 1.000], [5.357, 0.998]]);
+  const fTop = fenderTopY;                    // rear part, beside the cowl; ahead of it the top follows the hood's shut line (HOOD.shut)
+  const fW0 = keys([[D.fenderRearX, 1.0], [4.0, 1.003], [4.9, 1.004]]);
+  const fW = (x) => fW0(x) - 0.057 * Math.max(0, (x - 4.45) / 0.59) ** 2.2;                 // ahead of the wheel the side draws in to the lamp
   const FA = D.frontArch;                    // traced from Ford's drawing (IMG_5419)
   out.frontArch = FA;
-  const fBot = (x) => {
-    const base = x < 4.1 ? D.rockerY + 0.02 : x > 4.95 ? D.bumperTopY + 0.01 : 0.66;
-    return archSE(x, D.frontAxleX, FA.a, FA.top, base, 2.4);
-  };
-  /** Half width of the hood: its shut line cuts in 12 cm toward the cowl over the last 28 cm (1957, 9458, 2772). */
-  const hoodHalf = (x) => D.hoodHalfW - 0.125 * Math.max(0, (4.228 - x) / 0.28) ** 1.7;
+  const fBot = (x) => (x > D.frontAxleX ? Math.max(0.771, archSE(x, D.frontAxleX, 0.50, FA.top, 0.58, 2.4)) : archSE(x, D.frontAxleX, FA.a, FA.top, x < 4.1 ? D.rockerY + 0.02 : 0.66, 2.4));
   // Fender side uses the shared body-side section (dims.sideS) so the shoulder
   // crease (yS) and lower crease (yL) run unbroken into the doors; fixed row
   // counts per segment put each crease on one vertex row at every station.
   const XR = D.fenderRearX, RR = 0.0035;                       // rolled rear edge at the door shut line
-  const LAMP_X = 5.301;                                         // ahead of this the headlamp replaces the fender side
-  const fenderSection = (x) => {
-    const nose = x > LAMP_X, yt = fTop(x), w = fW(x), yb = nose ? Math.min(1.268, yt - 0.004) : fBot(x), r = nose ? Math.max(0.002, Math.min(0.06, (yt - 1.264) * 0.62)) : shoulderR(x);
+  // the wheel opening's rim stands out in a soft 8 cm band (6271)
+  const flare = (x, y) => { const n = 2.4, dx = Math.abs(x - D.frontAxleX) / (x > D.frontAxleX ? 0.50 : FA.a), dy = Math.max(0, y - 0.60) / (FA.top - 0.60), q = (dx ** n + dy ** n) ** (1 / n); return 0.020 * (1 - ss(1.0, 1.22 - (x > D.frontAxleX ? 0.10 * ss(1.02, 0.80, y) : 0), q)) * ss(3.92, 4.08, x) * ss(5.02, 4.88, x) * ss(0.70, 0.90, y); };
+  const cowlSection = (x) => {                                  // beside the cowl: level, with a tight shoulder where the A-pillar stands on it
+    const yt = fTop(x), w = fW(x), yb = fBot(x), r = shoulderR(x), ys = yt - 0.005 - r;
     const roll = x < XR + RR ? RR - Math.sqrt(Math.max(0, RR * RR - (RR - (x - XR)) * (RR - (x - XR)))) : 0;
-    const ys = yt - 0.005 - r;
-    const zs = (y) => w + sideS(y) - roll;
-    const z1 = zs(ys) - r;
-    const pts = [];
-    for (let i = 0; i <= 5; i++) { const zi = hoodHalf(Math.max(HX0, x)) + 0.012, z = zi + (z1 - zi) * (i / 5); pts.push([yt - 0.005 * (i / 5), Math.min(z, z1)]); }
+    const zs = (y) => fenderZ(x, y, w) - roll, z1 = zs(ys) - r, zi = HOOD.shut.z(x) + GAP / 2, pts = [];
+    for (let i = 0; i <= 5; i++) { const z = zi + (z1 - zi) * (i / 5); pts.push([yt - 0.005 * (i / 5), Math.min(z, z1)]); }
     for (let i = 1; i <= 10; i++) { const a = Math.PI / 2 - (i / 10) * (Math.PI / 2); pts.push([yt - 0.005 - r + Math.sin(a) * r, z1 + Math.cos(a) * r]); }
-    // side: [ys → yS] [yS → max(yL, yb)] [→ yb]; clustered toward the creases
-    const yC = SIDE.yS + (1.268 - SIDE.yS) * Math.min(1, Math.max(0, (x - 4.95) / 0.35));   // the crease row runs into the lamp's top edge
-    const yS = Math.max(yb, Math.min(yC, ys - 0.002)), yM = Math.max(SIDE.yL, yb);
-    const seg = (a, b, n, first) => { for (let i = first ? 1 : 1; i <= n; i++) { const t = i / n, tc = t - (0.8 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI); const y = a + (b - a) * tc; pts.push([y, zs(y)]); } };
-    seg(ys, yS, 14); seg(yS, Math.min(yS, yM), 44); seg(Math.min(yS, yM), yb, 12);
+    return below(pts, ys, Math.max(yb, Math.min(SIDE.yS, ys - 0.002)), yb, zs);
+  };
+  // side: [ys → crease] [crease → max(yL, yb)] [→ yb]; clustered toward the creases
+  const below = (pts, ys, yS, yb, zs) => {
+    const yM = Math.max(SIDE.yL, yb);
+    const seg = (a, b, n) => { for (let i = 1; i <= n; i++) { const t = i / n, tc = t - (0.8 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI); const y = a + (b - a) * tc; pts.push([y, zs(y)]); } };
+    if (ys !== null) seg(ys, yS, 14); seg(yS, Math.min(yS, yM), 44); seg(Math.min(yS, yM), yb, 12);
     return pts;
   };
-  const xs = stations(D.fenderRearX, 5.3565, 0.01, [...Array.from({ length: 32 }, (_, i) => 3.767 + i * 0.0042), 5.3, 5.3012, 5.306, 5.312, 5.318, 5.3235, 5.3285, 5.333, 5.337, 5.3405, 5.3435, 5.346, 5.348, 5.3497, 5.3512, 5.3525, 5.3537, 5.3547, 5.3554, 5.356, 5.3563, XR + 0.0004, XR + 0.0012, XR + 0.0022, XR + 0.0035, XR + 0.006]);
-  const fenderGeoR = loft(xs, fenderSection, { uvScale: 1, flip: true, materialFn: (x, i, y) => (x < 3.90 && ventOpening(x, y) ? -1 : 0) });   // open behind the fender vent
-  { const p = fenderGeoR.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, bowX(p.getX(i), p.getZ(i))); fenderGeoR.computeVertexNormals(); }
+  const hoodSection = (x) => {                                  // along the hood: from the low shut line over a broad shoulder to the side (2772, 6271)
+    const w = fW(x), yb = fBot(x), y0 = HOOD.shut.y(x), z0 = HOOD.shut.z(x) + GAP / 2, keep = ss(4.2, 4.7, x), zs = (y) => fenderZ(x, y, w) + (y < SIDE.yL ? keep * (sideS(SIDE.yL) - sideS(y)) : 0) + flare(x, y), yS = 1.130, pts = [[y0 - 0.0170, z0], [y0 - 0.0030, z0], [y0 - 0.0008, z0 + 0.0008], [y0, z0 + 0.0030]];
+    const a = [y0, z0 + 0.0030], d = [yS, zs(yS)], hz = 0.62 * (d[1] - a[1]), hy = 0.50 * (a[0] - d[0]), b = [a[0] - 0.05 * hz, a[1] + hz], c = [d[0] + hy, d[1] + hy * (zs(yS + 0.002) - zs(yS - 0.002)) / 0.004];
+    for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t; pts.push([0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k])); }
+    return below(pts, null, yS, yb, zs);
+  };
+  const fenderSection = (x) => {
+    const t = Math.min(1, Math.max(0, (x - 3.948) / 0.25)), k = t * t * (3 - 2 * t); if (k >= 1) return hoodSection(x);
+    const A0 = cowlSection(x), z0 = A0[0][1], y0 = A0[0][0], A = A0.map((p, i) => { if (i > 29) return p; if (i < 3) return [y0 - [0.0170, 0.0030, 0.0008][i], z0]; const q = (i - 3) * 29 / 26, j = Math.min(28, Math.floor(q)), f = q - j; return [A0[j][0] + (A0[j + 1][0] - A0[j][0]) * f, A0[j][1] + (A0[j + 1][1] - A0[j][1]) * f]; });   // same layout as hoodSection: three points down into the gap, then the edge
+    if (t <= 0) return A;
+    const B = hoodSection(x), P = A.map((p, i) => [p[0] + (B[i][0] - p[0]) * k, p[1] + (B[i][1] - p[1]) * k]), dy = B[3][0] - P[3][0], dz = B[3][1] - P[3][1];
+    return P.map((p, i) => { if (i < 3) return B[i]; const f = Math.max(0, 1 - (i - 3) / 26) ** 1.5; return [p[0] + dy * f, p[1] + dz * f]; });   // the edge itself follows the shut line exactly
+  };
+  const XE = 4.86, NE = 48, stns = stations(D.fenderRearX, XE, 0.01, [...Array.from({ length: 32 }, (_, i) => 3.767 + i * 0.0042), XR + 0.0004, XR + 0.0012, XR + 0.0022, XR + 0.0035, XR + 0.006]);
+  const xs = [...stns, ...Array.from({ length: NE }, (_, i) => XE + 0.001 * (i + 1))];
+  const fenderGeoR = loft(xs, (x) => fenderSection(Math.min(x, XE)), { uvScale: 1, flip: true, materialFn: (x, i, y) => (x < 3.90 && ventOpening(x, y) ? -1 : 0) });   // open behind the fender vent
+  { // the front end: every line of the skin runs on to the nose, turns over its edge and ends 5 mm outside the lamp
+    const front = fenderFront(fenderSection, XE, NE), p = fenderGeoR.attributes.position, uv = fenderGeoR.attributes.uv, C = front[0].length, base = stns.length * C;
+    front.forEach((r, i) => r.forEach((q, k) => { const v = base + i * C + k; p.setXYZ(v, q[0], q[1], q[2]); uv.setX(v, q[0]); })); gridNormals(fenderGeoR, xs.length, C);
+  }
   const fenderR = new THREE.Mesh(fenderGeoR, paint);
-  const fenderL = new THREE.Mesh(mirrorZ(fenderGeoR), paint);
+  const fenderGeoL = fenderGeoR.clone().scale(1, 1, -1); { const a = fenderGeoL.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
+  const fenderL = new THREE.Mesh(fenderGeoL, paint);
   fenderR.name = 'fenderR'; fenderL.name = 'fenderL';
   for (const m of [fenderR, fenderL]) { m.castShadow = m.receiveShadow = true; root.add(m); }
 
@@ -61,133 +72,72 @@ export function buildFront(root) {
   const linerMat = TM.linerBlack().clone(); linerMat.side = THREE.DoubleSide;
   for (const s of [1, -1]) {
     const geo = patch((u, v) => {
-      const x = D.frontAxleX - FA.a + 2 * FA.a * u;
-      return [x, archSE(x, D.frontAxleX, FA.a - 0.012, FA.top - 0.012, 0.6, 2.4), s * (0.66 + 0.33 * v)];
+      const x = D.frontAxleX + (u < 0.5 ? FA.a : 0.488) * (2 * u - 1), y = Math.max(0, archSE(x, D.frontAxleX, u > 0.5 ? 0.489 : FA.a - 0.012, FA.top - 0.012, 0.6, 2.4));
+      return [x, y, s * (0.66 + (Math.min(0.99, u > 0.5 && y < 0.79 ? 0.895 : fenderZ(x, y, fW(x)) - 0.010) - 0.66) * v)];
     }, 40, 2, { flip: s > 0 });
     root.add(new THREE.Mesh(geo, linerMat));
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(1.27, 0.5, 0.02), TM.underbody());
-    apron.name = 'fenderApron'; apron.position.set(4.46, 1.08, s * 0.72);   // stops behind the lamps
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.44, 0.02), TM.underbody());
+    apron.name = 'fenderApron'; apron.position.set(4.445, 1.05, s * 0.70);   // stops behind the lamps
     root.add(apron);
   }
 
-  // body colour round the lamp's rounded outer corners: closes the notch between the fender's front edge and the lamp's side band (9575, 6271)
-  for (const s of [1, -1]) {
-    const lampZ = (y) => { const cr = Math.max(0, Math.abs(y - 1.021) - 0.185) / 0.055; return 0.977 + 0.0255 - 0.028 * Math.min(1, cr) ** 2; }, X = LAMP_X;
-    const fill = new THREE.Mesh(patch((u, v) => { const y = 0.786 + v * (1.2695 - 0.786), zf = fW(X) + sideS(y), z0 = lampZ(y) - 0.004, z = z0 + (zf - z0) * u; return [bowX(X, z) - 0.0015 + 0.0015 * u, y, s * z]; }, 6, 60, { flip: s > 0 }), paint);
-    fill.name = 'fenderLampReturn'; fill.receiveShadow = true; root.add(fill);
-    const lid = new THREE.Mesh(patch((u, v) => { const x = X - 0.012 + u * (5.3555 - X + 0.012), z = 0.86 + v * (fW(x) + sideS(1.268) - 0.002 - 0.86); return [bowX(x, z), 1.2685, s * z]; }, 12, 10, { flip: s < 0 }), paint);
-    lid.name = 'fenderNoseUnderside'; root.add(lid);
-  }
-
-  // hood-to-fender gutters (the fender's inner flange under the shut line)
+  // under the hood/fender shut line: a dark gutter that follows it to the cowl and down the nose
   const seam = new THREE.MeshBasicMaterial({ name: 'seamBlack', color: 0x020203, side: THREE.DoubleSide });       // nothing down there catches the light
   for (const s of [1, -1]) {
-    // the shut line goes on over the rolled nose: a dark strip 9 mm behind the skin, down to the lip
-    root.add(Object.assign(new THREE.Mesh(patch((u, v) => { const f = u * (nosePts.length - 1), i = Math.min(nosePts.length - 2, Math.floor(f)), t = f - i, a = nosePts[i], b = nosePts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, x = a[0] + dx * t + dy / l * 0.009, y = a[1] - 0.008 + dy * t - dx / l * 0.009, z = 0.812 + 0.048 * v; return [bowX(x, z), y, s * z]; }, 40, 1), seam), { name: 'hoodSeamNose' }));
-    root.add(new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0), z = hoodHalf(x) - 0.015 + 0.045 * v; return [bowX(x, z), fTop(x) - 0.024, s * z]; }, 40, 1), seam));
-    // front closure of the hood/fender shut line + downturned hood side flange
-    for (const bx of [5.05, 4.8, 4.55, 4.3, 4.05]) { // seals inside the shut line every ~25 cm
-      const top = fTop(bx) + 0.008;
-      const blk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, 0.054), seam);
-      blk.name = 'hoodSeal'; blk.position.set(bowX(bx, hoodHalf(bx) + 0.005), top - 0.085, s * (hoodHalf(bx) + 0.005)); root.add(blk);   // top 2 cm under the hood edge
-    }
-    const fl = new THREE.Mesh(patch((u, v) => { const x = HX0 + u * (5.3 - HX0); const z = hoodHalf(x) - 0.004; return [bowX(x, z), fTop(x) - 0.012 - 0.05 * v, s * z]; }, 40, 1), TM.texBlackDS());
-    fl.name = 'hoodFlange'; root.add(fl);   // under the lowered hood edge, never above it
+    const line = []; for (let x = 3.96; x < 5.045; x += 0.02) line.push([x, HOOD.shut.y(x), HOOD.shut.z(x), 0]);
+    for (let i = 0; i <= 8; i++) { const y = 1.312 - i * 0.0075, z = shutZ(y); line.push([noseX(y) - frontBow(z), y, z, 1]); }
+    const at = ([x, y, z, k], dz, d) => [x - d * (0.15 + 0.80 * k), y - d * (1 - 0.72 * k), s * (z + dz)];
+    const gut = new THREE.Mesh(sheet(line.map((p) => [at(p, 0.016, 0.0165), at(p, -0.030, 0.0165), at(p, -0.030, 0.062)])), seam); gut.name = 'hoodGutter'; root.add(gut);
+    // closes the fender's lower edge between wheel opening and lamp
+    const low = []; for (let i = 0; i <= 16; i++) { const x = 4.944 + 0.088 * (i / 16), z = fenderZ(x, 0.771, fW(x)); low.push([[x, 0.7705, s * (z - 0.0004)], [x, 0.7725, s * (z - 0.10)]]); }
+    const lo = new THREE.Mesh(sheet(low), linerMat); lo.name = 'fenderFrontUnder'; root.add(lo);
     // fender rear return flange (behind the shut line)
     const ret = new THREE.Mesh(patch((u, v) => { const p = fenderSection(XR)[Math.round(u * (fenderSection(XR).length - 1))]; return [XR, p[0], s * (p[1] - 0.025 * v)]; }, fenderSection(XR).length - 1, 1, { flip: s > 0 }), paint);
     ret.name = 'fenderReturn'; root.add(ret);
   }
 
   // ---------------------------------------------------------------------- hood
-  const hoodProfile = [...Array.from({ length: 26 }, (_, i) => { const x = HX0 + (nosePts[0][0] - 0.02 - HX0) * (i / 25); return [x, hoodTopY(x)]; }), ...nosePts, [5.3550, 1.2735], [5.3505, 1.2700], [5.3440, 1.2685], [5.330, 1.268]];
-  const plen = [0]; for (let i = 1; i < hoodProfile.length; i++) plen.push(plen[i - 1] + Math.hypot(hoodProfile[i][0] - hoodProfile[i - 1][0], hoodProfile[i][1] - hoodProfile[i - 1][1]));
-  const total = plen[plen.length - 1];
-  const along = (u) => {
-    const d = u * total;
-    for (let i = 1; i < plen.length; i++) if (d <= plen[i]) { const t = (d - plen[i - 1]) / (plen[i] - plen[i - 1]); return [hoodProfile[i - 1][0] + (hoodProfile[i][0] - hoodProfile[i - 1][0]) * t, hoodProfile[i - 1][1] + (hoodProfile[i][1] - hoodProfile[i - 1][1]) * t]; }
-    return hoodProfile[hoodProfile.length - 1];
-  };
-  const hoodY = (x) => hoodTopY(x);
-  const hoodPivot = new THREE.Group();
-  hoodPivot.position.set(HX0, HY0, 0);
-  root.add(hoodPivot);
-  /** Hood surface (pivot-relative) at profile parameter u (0 cowl → 1 lip bottom) and z. */
-  const hoodSurf = (u, z) => {
-    const [x, y] = along(Math.min(1, Math.max(0, u)));
-    const az = Math.abs(z);
-    const onTop = 1 - ss(nosePts[0][0] + 0.02, 5.349, x), soft = ss(5.06, 5.30, x);                 // over the nose the dome sinks away and its creases widen
-    const dome = 0.024 * (1 - ss(0.395 - 0.045 * soft, 0.445 + 0.055 * soft, az)) * ss(HX0 + 0.04, HX0 + 0.3, x) * onTop;   // raised power dome with crisp side creases (photo 2772)
-    const hw = hoodHalf(x), edge = -0.01 * ss(hw - 0.09, hw, az) * onTop;
-    return [bowX(x, z) - HX0, y + dome + edge - HY0, z];
-  };
-  const uNose = plen[hoodProfile.indexOf(nosePts[0])] / total;            // half the rows go to the curved nose
-  const hoodGeo = patch((u, v) => { const q = u < 0.55 ? (u / 0.55) * uNose : uNose + ((u - 0.55) / 0.45) * (1 - uNose); return hoodSurf(q, (v - 0.5) * 2 * hoodHalf(along(q)[0])); }, 150, 120, { flip: true });
-  const hood = new THREE.Mesh(hoodGeo, paint);
-  hood.castShadow = hood.receiveShadow = true;
-  hoodPivot.add(hood);
-  // underside: inner panel in body colour, a flat rim with a stamped pan and ribs, and the black insulation blanket clipped into its middle
-  const zM = (u) => hoodHalf(along(u)[0]) - 0.030, pan = (u, z) => { const e = Math.min(u - 0.02, 0.925 - u) * 1.55, f = Math.min(e, zM(u) - Math.abs(z)), inR = ss(0.075, 0.105, f), rib = Math.max(ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.50)), ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.16 - (u - 0.1) * 0.10))); return 0.030 - 0.017 * inR * (1 - 0.85 * rib); };
-  const under = new THREE.Mesh(patch((u, v) => { const uu = 0.02 + 0.905 * u, z = (v - 0.5) * 2 * zM(uu), p = hoodSurf(uu, z); return [p[0], p[1] - pan(uu, z), p[2]]; }, 90, 110, { flip: false }), TM.paintUnder());
-  under.name = 'hoodUnderside'; under.receiveShadow = true; hoodPivot.add(under);
-  { const q = new THREE.Mesh(patch((u, v) => { const uu = 0.15 + 0.60 * u, w = 0.56 - 0.10 * u, z = (v - 0.5) * 2 * w, p = hoodSurf(uu, z), r = Math.min(Math.min(u, 1 - u) * 0.95, (0.5 - Math.abs(v - 0.5)) * 2 * w), puff = 0.007 * ss(0, 0.035, r) - 0.004 * Math.max(ss(0.012, 0, Math.abs(Math.abs(z) - 0.22)), ss(0.016, 0, Math.abs(u - 0.5))); return [p[0], p[1] - 0.0335 - puff, p[2]]; }, 60, 70, { flip: false }), TM.hoodBlanket()); q.name = 'hoodBlanket'; q.receiveShadow = true; hoodPivot.add(q);
-    for (const [u, z] of [[0.22, 0.44], [0.22, -0.44], [0.22, 0], [0.45, 0.42], [0.45, -0.42], [0.68, 0.36], [0.68, -0.36], [0.68, 0], [0.45, 0]]) { const p = hoodSurf(u, z), c = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 22), TM.satinBlack()); c.name = 'hoodClip'; c.position.set(p[0], p[1] - 0.0425, p[2]); hoodPivot.add(c); } }
-  // HO heat-extractor vents near the hood's front corners (photos 2772/6271): recessed dark grilles
-  // "SUPER DUTY" in raised body-colour letters across the hood's nose (photo 9575):
-  // blocky italic letters extruded 3 mm and bent onto the curved lip surface.
-  {
-        const iN = hoodProfile.findIndex((p) => p[1] < 1.327), dMid = plen[iN] - 0.002, H = 0.047, LW = 0.083, ADV = 0.0985, SP = 0.056;
-    const letters = superDutyShapes();
-    const geos = []; let pen = 0;
-    for (const ch of 'SUPER DUTY') {
-      if (ch === ' ') { pen += SP; continue; }
-      const gq = new THREE.ExtrudeGeometry(letters[ch], { depth: 0.0022, bevelEnabled: true, bevelThickness: 0.0030, bevelSize: 0.034, bevelOffset: -0.034, bevelSegments: 1, curveSegments: 2 });
-      gq.scale(LW, H, 1); gq.translate(pen, 0, 0); geos.push(gq); pen += ADV;
-    }
-    const W = pen - (ADV - LW);
-    const merged = new TessellateModifier(0.009, 6).modify(mergeGeometries(geos.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })));   // short edges: strokes follow the curved nose
-    const pos = merged.attributes.position, du = 1e-4, dz = 1e-4;
-    for (let i = 0; i < pos.count; i++) {
-      const xl = pos.getX(i) - W / 2, yl = pos.getY(i) - H / 2, zl = pos.getZ(i);
-      const xs = xl + 0.22 * (yl + H / 2) - 0.22 * H / 2;          // italic lean
-      const zw = -xs, u = (dMid - yl) / total;
-      const P = hoodSurf(u, zw), Pu = hoodSurf(u + du, zw), Pz = hoodSurf(u, zw + dz);
-      const a = new THREE.Vector3(Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]), b = new THREE.Vector3(Pz[0] - P[0], Pz[1] - P[1], Pz[2] - P[2]);
-      const N = b.cross(a).normalize();
-      const h = zl - 0.0004;                                         // base 1 mm inside the skin (no coplanar faces)
-      pos.setXYZ(i, P[0] + N.x * h, P[1] + N.y * h, P[2] + N.z * h);
-    }
-    merged.computeVertexNormals();
-    const sdl = new THREE.Mesh(merged, paint); sdl.name = 'hoodSuperDutyLetters'; hoodPivot.add(sdl);
-  }
-  out.hoodPivot = hoodPivot;
-  out.hood = hood;
-  out.hoodRestY = HY0;
+  buildHood(root, out, paint);
 
   // ------------------------------------------ grille, headlamps, bumper (photo 9575)
   buildFrontFace(root, out);
   // ----------------------------------------------------------------- badges
   // the moulding is stiff: it bridges the body's crease in one gentle curve instead of folding over it (9458, 6271)
-  const smoothS = (y) => { let a = 0; for (let k = -8; k <= 8; k++) a += sideS(y + k * 0.015); return a / 17 + 0.0045; };
+  const smoothZ = (x, y) => { let a = 0; for (let k = -8; k <= 8; k++) a += fenderZ(x, y + k * 0.015, fW(x)); return a / 17 + 0.0045; };
   for (const s of [1, -1]) {
     const side = new THREE.Group(); side.name = 'fenderBadges_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
-    for (const [g, m, n] of fenderVent((x, y) => [x, y, fW(x) + smoothS(y)], s < 0)) { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); }
+    for (const [g, m, n] of fenderVent((x, y) => [x, y, smoothZ(x, y)], s < 0)) { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); }
   }
   return out;
 }
 
-/** Blocky, chamfered Super Duty letterforms in a unit box (x 0..1, y 0..1). */
-function superDutyShapes() {
-  const tx = 0.15, ty = 0.2, c = 0.11, m = 0.5;
-  const sh = (pts, holes = []) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)))); return s; };
-  const bowlHole = [[tx, 0.6], [1 - tx, 0.6], [1 - tx, 1 - ty], [tx, 1 - ty]];
-  return {
-    S: sh([[c, 1], [1, 1], [1, 1 - ty], [tx, 1 - ty], [tx, 0.6], [1 - c, 0.6], [1, 0.5], [1, c], [1 - c, 0], [0, 0], [0, ty], [1 - tx, ty], [1 - tx, 0.4], [c, 0.4], [0, 0.5], [0, 1 - c]]),
-    U: sh([[0, 1], [0, c], [c, 0], [1 - c, 0], [1, c], [1, 1], [1 - tx, 1], [1 - tx, ty], [tx, ty], [tx, 1]]),
-    P: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, 0.5], [1 - c, 0.4], [tx, 0.4], [tx, 0]], [bowlHole]),
-    E: sh([[0, 0], [1, 0], [1, ty], [tx, ty], [tx, 0.4], [0.82, 0.4], [0.82, 0.6], [tx, 0.6], [tx, 1 - ty], [1, 1 - ty], [1, 1], [0, 1]]),
-    R: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, 0.52], [0.93, 0.45], [1, 0.38], [1, 0], [1 - tx, 0], [1 - tx, 0.32], [1 - tx - 0.08, 0.4], [tx, 0.4], [tx, 0]], [bowlHole]),
-    D: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, c], [1 - c, 0]], [[[tx, ty], [1 - tx, ty], [1 - tx, 1 - ty], [tx, 1 - ty]]]),
-    T: sh([[0, 1], [1, 1], [1, 1 - ty], [m + tx / 2, 1 - ty], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 1 - ty], [0, 1 - ty]]),
-    Y: sh([[0, 1], [tx, 1], [tx, 0.62], [1 - tx, 0.62], [1 - tx, 1], [1, 1], [1, 0.52], [1 - c, 0.42], [m + tx / 2, 0.42], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 0.42], [c, 0.42], [0, 0.52]]),
-  };
+/**
+ * Front end of the right fender: rows of points ahead of the last plain station XE. Each point k of the section travels forward
+ * along its own line to where that meets the nose (noseX), rounds over, and runs down or in to the lamp's outline 5 mm away.
+ */
+function fenderFront(section, XE, NE) {
+  const N0 = section(XE).length, TOP = 3, limX = (y, z) => noseX(Math.max(1.208, y)) - frontBow(z);
+  const cache = new Map(), sec = (x) => { const k = Math.round(x * 1e5); if (!cache.has(k)) cache.set(k, section(x)); return cache.get(k); };
+  const meet = Array.from({ length: N0 }, (_, k) => { let x = 5.05; for (let i = 0; i < 24; i++) { const [y, z] = sec(x)[k]; x = 0.4 * x + 0.6 * limX(y, z); } const [y, z] = sec(x)[k]; return [x, y, z]; });
+  // where each line ends on the lamp's outline: the side at its own height, the top and the corner in proportion
+  const L = lampOutline(0.005), yC = 1.165, iC = L.findIndex((p, i) => i > 4 && p[1] < yC), len = (P) => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return s; };
+  const start = L.findIndex((p) => p[0] > shutZ(NOSE.lampTop) + GAP / 2), top = [[shutZ(NOSE.lampTop) + GAP / 2, L[start][1]], ...L.slice(start, iC)], sT = len(top), side = L.slice(iC - 1).filter((p) => p[1] > 0.803);
+  const M = meet.slice(TOP), kC = M.findIndex((p) => p[1] < yC), sM = len(M.slice(0, kC + 1).map((p) => [p[2], p[1]]));
+  const onTop = (f) => { const s = f * sT[sT.length - 1]; let i = 1; while (i < sT.length - 1 && sT[i] < s) i++; const t = (s - sT[i - 1]) / (sT[i] - sT[i - 1] || 1); return [0, 1].map((q) => top[i - 1][q] + (top[i][q] - top[i - 1][q]) * t); };
+  const atY = (y) => { let i = 1; while (i < side.length - 1 && side[i][1] > y) i++; const t = Math.max(0, (side[i - 1][1] - y) / (side[i - 1][1] - side[i][1])); return [side[i - 1][0] + (side[i][0] - side[i - 1][0]) * t, y]; };
+  const end = M.map((p, i) => { const e = i < kC ? onTop(sM[i] / sM[kC]) : atY(p[1]); return [limX(e[1], e[0]) - 0.0012, e[1], e[0]]; });
+  const nA = 18, nB = 18, nC = NE - nA - nB - 4, mix = (a, b, t) => a.map((v, q) => v + (b[q] - v) * t);
+  const path = M.map((Q, i) => {
+    const E = end[i], k = i + TOP, dE = Math.hypot(...Q.map((v, q) => E[q] - v)), cs = i < kC ? ss(0.45, 1, sM[i] / sM[kC]) : 1, r = 0.022 + 0.063 * cs, rows = [], S = (x) => { const [y, z] = sec(x)[k]; return [x, y, z]; };
+    const xa = Q[0] - r; for (let j = 1; j <= nA; j++) rows.push(S(XE + (xa - XE) * (j / nA)));
+    const b = mix(Q, E, Math.min(1, 0.022 / (dE || 1)) * (1 - cs) + 0.985 * cs); for (let j = 1; j <= nB; j++) { const t = j / nB, p = S(xa + (Q[0] - xa) * (2 * t - t * t)); rows.push(p.map((v, q) => v + t * t * (b[q] - Q[q]))); }
+    for (let j = 1; j <= nC; j++) rows.push(mix(b, E, j / nC));
+    const e0 = end[Math.max(0, i - 1)], e1 = end[Math.min(end.length - 1, i + 1)], tz = e1[2] - e0[2], ty = e1[1] - e0[1], l = Math.hypot(tz, ty) || 1, nz = ty / l, ny = -tz / l;   // toward the lamp
+    for (const [dx, d] of [[-0.0009, 0.0014], [-0.0030, 0.0021], [-0.012, 0.0021], [-0.030, 0.0021]]) rows.push([E[0] + dx, E[1] + ny * d, E[2] + nz * d]);
+    return rows;
+  });
+  // the edge at the shut line: turned down into the gap all the way
+  const lead = path[0], lip = [[0.0170, 0.0030], [0.0030, 0.0030], [0.0008, 0.0022]];
+  const turned = lip.map(([d, dz]) => lead.map((p, j) => { const q = lead[Math.max(0, j - 1)], r = lead[Math.min(NE - 1, j + 1)], tx = r[0] - q[0], ty = r[1] - q[1], l = Math.hypot(tx, ty) || 1, k = j > NE - 5 ? 0 : 1; return [p[0] + (ty / l) * d * k, p[1] - (tx / l) * d * k, p[2] - dz]; }));
+  const col = [...turned, ...path]; return Array.from({ length: NE }, (_, j) => col.map((c) => c[j]));
 }
