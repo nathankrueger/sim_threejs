@@ -1,16 +1,16 @@
 # How much went into this
 
-As of 2026-12-23 16:56. Counted by `scripts/effort.py` from the session records and git; run it again for fresh numbers.
+As of 2026-12-23 16:57. Counted by `scripts/effort.py` from the session records and git; run it again for fresh numbers.
 
-**1.85 billion tokens in all**: 8.8 million written, 29.3 million read for the first time, 1.81 billion re-read from cache (each step looks at the whole conversation again, which is why that number is so large).
+**1.85 billion tokens in all**: 8.8 million written, 29.4 million read for the first time, 1.81 billion re-read from cache (each step looks at the whole conversation again, which is why that number is so large).
 
 |  | main session | helpers | together |
 |---|---:|---:|---:|
-| Replies | 1,716 | 2,272 | 3,988 |
+| Replies | 1,717 | 2,272 | 3,989 |
 | Tokens written | 2.9 million | 5.9 million | 8.8 million |
 | …of which thinking | 1.2 million | 3.0 million | 4.1 million |
-| New tokens read | 8.8 million | 20.6 million | 29.3 million |
-| Tokens re-read from cache | 869.5 million | 940.6 million | 1.81 billion |
+| New tokens read | 8.8 million | 20.6 million | 29.4 million |
+| Tokens re-read from cache | 869.7 million | 940.6 million | 1.81 billion |
 
 ## What it would cost at API prices
 
@@ -20,19 +20,19 @@ As of 2026-12-23 16:56. Counted by `scripts/effort.py` from the session records 
 |---|---:|---:|
 | Read for the first time, not cached | 0.0 million | $0.04 |
 | Written to the cache (kept 5 minutes) | 20.5 million | $102.56 |
-| Written to the cache (kept 1 hour) | 8.8 million | $70.33 |
-| Re-read from the cache | 1.81 billion | $362.00 |
-| Written by Claude (thinking included) | 8.8 million | $176.38 |
-| **Total** | **1.85 billion** | **$711.31** |
+| Written to the cache (kept 1 hour) | 8.8 million | $70.35 |
+| Re-read from the cache | 1.81 billion | $362.05 |
+| Written by Claude (thinking included) | 8.8 million | $176.44 |
+| **Total** | **1.85 billion** | **$711.44** |
 
-That is $1.94 for each of the 366 corrections. Without the cache the same work would have cost about $7,534.
+That is $1.94 for each of the 367 corrections. Without the cache the same work would have cost about $7,535.
 
 ## The rest
 
 - **Written text compared with a book:** a 300-page novel is about 130,000 tokens, so 68 novels.
 - **Helpers:** 23 helper runs beside the main session.
-- **Tool calls:** 6,099, mostly Bash 3,754, Read 1,985, SendMessage 133, Write 110, Agent 30.
+- **Tool calls:** 6,102, mostly Bash 3,757, Read 1,985, SendMessage 133, Write 110, Agent 30.
 - **Time at work:** about 16 hours between 19 Dec and 23 Dec (gaps over 15 minutes left out).
-- **Code now:** 26,879 lines, 160 source files in `src/`, 2.6 MB of source. Over 50 commits, 34,890 lines were added and 7,971 thrown away or rewritten.
+- **Code now:** 26,879 lines, 160 source files in `src/`, 2.6 MB of source. Over 51 commits, 34,899 lines were added and 7,972 thrown away or rewritten.
 - **Models:** claude-opus-5-6 (6.0 million tokens written), claude-opus-5-5 (2.9 million tokens written), claude-haiku-5-5 (0.0 million tokens written).
 - **The human side** (corrections, screenshots, videos): [CORRECTIONS.md](CORRECTIONS.md).

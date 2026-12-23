@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 366** · screenshots sent: **211** · videos sent: **4** · as of message 545, 2026-12-23 16:56
+**Fixes suggested by human: 367** · screenshots sent: **211** · videos sent: **4** · as of message 545, 2026-12-23 16:56
 
-That is 366 corrections in 545 messages over 4 days (19, 20, 22 and 23 December 2026). 320 of the 545 messages, or 59%, contain at least one.
+That is 367 corrections in 545 messages over 4 days (19, 20, 22 and 23 December 2026). 321 of the 545 messages, or 59%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -16,9 +16,9 @@ How things are counted:
 |---|---:|
 | fixed: the code, the notes or a commit shows it | 307 |
 | fixed?: probably, but nothing on record proves it | 53 |
-| in progress: being worked on, or not yet committed | 3 |
+| in progress: being worked on, or not yet committed | 4 |
 | open: not started | 3 |
-| **Total** | **366** |
+| **Total** | **367** |
 
 ## By day
 
@@ -27,14 +27,14 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 16:56) | 321 | 144 | 228 |
-| **Total** | **545** | **211** | **366** |
+| Wed 23 Dec (until 16:56) | 321 | 144 | 229 |
+| **Total** | **545** | **211** | **367** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 45 | – |
+| Cabinets and drawers | 46 | 1 |
 | Camper shell, roof and trim | 40 | – |
 | Truck body | 40 | 1 |
 | Lights and lighting | 34 | – |
@@ -53,7 +53,7 @@ How things are counted:
 | Engine and sound | 7 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **366** | **6** |
+| **Total** | **367** | **7** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 366 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 367 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -475,7 +475,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 363 | 12-23 15:55 | 518 | fix | Truck cab | fixed |
 | 364 | 12-23 16:35 | 524 | systems should be collapsed by defualt | Buttons and controls (UI) | fixed |
 | 365 | 12-23 16:40 | 529 | then went back to 0 | Build and hosting | open |
-| 366 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | open |
+| 366 | 12-23 16:52 | 540 | doors range should limit eachother | Cabinets and drawers | in progress |
+| 367 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | open |
 
 ## For later sessions
 
