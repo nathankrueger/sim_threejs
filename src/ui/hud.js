@@ -49,7 +49,7 @@ export function buildHUD(app) {
       <p class="desk"><b>Seat (truck):</b> click to look around; aim and click controls.</p>
       <p class="tch"><b>Phone / tablet:</b> one finger orbits, pinch zooms, two fingers pan; <b>tap</b> anything to use it. In <b>🚶 Walk</b>: left thumb on the joystick to move (push past the ring to run), drag anywhere else to look, tap things to use them; <b>Crouch</b> gets you down low; <b>🚪 Get in</b> appears next to a truck door. <b>☰</b> (or the gear) opens Controls, <b>▤</b> Systems.</p>
       <p>Every control is also in the list behind the <b>gear</b> button in the top bar, grouped by area.</p>
-      <p><a href="/about/" target="_blank" rel="noopener">About this simulator</a>: what went into it, and every correction.</p>
+      <p><a href="/about/" target="_blank" rel="noopener">About this simulator</a>: how it works, what went into it, and every correction.</p>
       <button class="closehelp">Got it</button>
     </div>`;
   document.body.appendChild(root);
@@ -168,10 +168,10 @@ export function buildHUD(app) {
   setInterval(schedule, 700); // states that change over time (temps, levels)
   schedule();
 
-  // Systems readout: the bars button in the top bar shows / hides it; remembered on this device (phones start hidden)
-  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems'; let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
+  // Systems readout: the bars button in the top bar shows / hides it; it starts hidden (user) and what you choose is remembered on this device
+  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems.shown'; let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
     const show = (on, keep = true) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (keep) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } };
-    show(saved === null ? !matchMedia('(max-width: 820px), (pointer: coarse)').matches : saved === '1', false);
+    show(saved === '1', false);
     btn.onclick = () => show(panel.classList.contains('off')); root.querySelector('.syshide').onclick = () => show(false); }
   const grid = root.querySelector('.sysgrid');
   const bar = (name, frac, txt, cls = '') => `<div class="sb ${cls}"><span>${name}</span><i style="--f:${Math.round(frac * 100)}%"></i><em>${txt}</em></div>`;

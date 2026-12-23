@@ -1,7 +1,7 @@
 # Architecture
 
 Vite + Three.js (r187), plain ES modules, no framework. `npm run dev` → http://localhost:5173.
-Everything is procedural: geometry is built in code, textures are generated on canvases at startup, and all audio is synthesized with Web Audio. There are no binary assets.
+Everything is procedural: geometry is built in code, prints and labels are drawn on canvases at startup, the big surfaces are generated beforehand (`public/mat/`), and all audio is synthesized with Web Audio. The only photographs are the forest and the ground (Poly Haven). An overview for readers, with block diagrams: `docs/OVERVIEW.md` (`node scripts/diagrams.mjs` draws them).
 
 ## World frame and units
 - Meters. **+X = forward, +Y = up, +Z = passenger (right) side.** Origin = ground under the rear-axle center.
@@ -15,7 +15,7 @@ Everything is procedural: geometry is built in code, textures are generated on c
 | Core (shared — don't edit casually) | `src/core/*`, `src/ui/*`, `src/layout.js`, `src/main.js` | renderer, sky/time of day, post, camera modes, picking, HUD, materials/textures, lights API, audio engine, systems sim |
 | Truck | `src/truck/**`, `src/audio/diesel.js` | F-350 exterior, interior, wheels, truck lights, engine start + diesel sound, writes `app.vehicleLights` |
 | Tie-downs | `src/truck/tiedowns.js` | Torklift receivers and plates, FastGun turnbuckles, and the steel tabs under the camper they hook into (3061, 6070, 0232) |
-| About page | `about/index.html`, `src/about/**` | `/about/`: `docs/EFFORT.md` and `docs/CORRECTIONS.md` rendered as they were at build time |
+| About page | `about/index.html`, `src/about/**` | `/about/`: `docs/OVERVIEW.md`, `docs/EFFORT.md` and `docs/CORRECTIONS.md` rendered as they were at build time |
 | Camper shell + penetrations | `src/camper/exterior/**` | fiberglass shell (outer gelcoat **and** inner wall/ceiling/floor substrate with openings), decals, every window unit (frame, sash, stays, blind + screen cassette), Heki skylight (incl. interior blinds + crank), both roof fans (lid, blades, interior trim), roof AC (shroud + ceiling assembly), entry door + screen door, cab-thru window, all exterior compartments + contents, awnings, jacks, ladder, bumper/steps, exterior lights, speakers, utility fittings, solar/antenna/vents |
 | Camper interior | `src/camper/interior/**` | floor coverings, cabinets/drawers, kitchen (sink, faucet, range + glass cover, oven, hood), fridge, dinette + bed conversion, cabover bed, wet bath (toilet, shower, sink, medicine cabinet), TV + arm, radio, monitor panel, thermostat, furnace, water-heater switch, wall controls, all interior lights + switches, ceiling soffits/trim |
 

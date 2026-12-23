@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 363** · screenshots sent: **211** · videos sent: **4** · as of message 519, 2026-12-23 16:01
+**Fixes suggested by human: 364** · screenshots sent: **211** · videos sent: **4** · as of message 524, 2026-12-23 16:35
 
-That is 363 corrections in 519 messages over 4 days (19, 20, 22 and 23 December 2026). 317 of the 519 messages, or 61%, contain at least one.
+That is 364 corrections in 524 messages over 4 days (19, 20, 22 and 23 December 2026). 318 of the 524 messages, or 61%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 306 |
+| fixed: the code, the notes or a commit shows it | 307 |
 | fixed?: probably, but nothing on record proves it | 53 |
 | in progress: being worked on, or not yet committed | 3 |
 | open: not started | 1 |
-| **Total** | **363** |
+| **Total** | **364** |
 
 ## By day
 
@@ -27,8 +27,8 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 16:01) | 295 | 144 | 225 |
-| **Total** | **519** | **211** | **363** |
+| Wed 23 Dec (until 16:35) | 300 | 144 | 226 |
+| **Total** | **524** | **211** | **364** |
 
 ## By area
 
@@ -41,7 +41,7 @@ How things are counted:
 | Camera, walking, performance | 23 | 2 |
 | Entry and screen door | 22 | – |
 | Kitchen | 21 | – |
-| Buttons and controls (UI) | 19 | – |
+| Buttons and controls (UI) | 20 | – |
 | Windows and skylight | 18 | – |
 | Bath | 14 | – |
 | Bed and cabover | 14 | – |
@@ -53,7 +53,7 @@ How things are counted:
 | Engine and sound | 7 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **363** | **4** |
+| **Total** | **364** | **4** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 363 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 364 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -473,9 +473,10 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 361 | 12-23 14:57 | 514 | shoot haven;t seen this one myself. this is on friends android | Build and hosting | fixed |
 | 362 | 12-23 15:01 | 515 | there should be a small gap here | Camper shell, roof and trim | fixed |
 | 363 | 12-23 15:55 | 518 | fix | Truck cab | fixed |
+| 364 | 12-23 16:35 | 524 | systems should be collapsed by defualt | Buttons and controls (UI) | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=519` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=524` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **519** (2026-12-23 16:01).
+Last message covered: **524** (2026-12-23 16:35).

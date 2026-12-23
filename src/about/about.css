@@ -31,7 +31,11 @@ tr:last-child td { border-bottom: 0; }
 .mid { text-align: center; }
 .find { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; color: var(--dim); font-size: 14px; }
 .find input { flex: 0 1 320px; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: var(--band); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; }
+p:has(.figure) { max-width: none; margin: 18px 0; }
+.figure { display: block; overflow-x: auto; }
+.figure svg { display: block; width: 100%; min-width: 700px; height: auto; }
+ol li, ul li { padding-left: 2px; }
 @media (max-width: 620px) {
-  header .in { gap: 16px; } .stamp { display: none; }
+  header .in { gap: 14px; font-size: 15px; } nav { gap: 14px; } nav a { white-space: nowrap; } .stamp { display: none; }
   h1 { font-size: 25px; } th, td { padding: 7px 9px; }
 }

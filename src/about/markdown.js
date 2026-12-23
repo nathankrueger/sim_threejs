@@ -1,19 +1,20 @@
-// Markdown → HTML for our own notes (docs/*.md): headings, paragraphs, lists, tables with alignment, bold, italics, code and links.
+// Markdown → HTML for our own notes (docs/*.md): headings, paragraphs, lists, tables with alignment, bold, italics, code, links and pictures.
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Inline marks. `link(href)` says where a link goes; null leaves plain text (a file that is not part of the site). */
-function inline(s, link) {
+function inline(s, link, image) {
   const code = []; s = s.replace(/`([^`]+)`/g, (_, c) => `\u0000${code.push(esc(c)) - 1}\u0000`);
   return esc(s)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, h) => image(h, alt))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, h) => { const to = link(h.replace(/&amp;/g, '&')); return to ? `<a href="${esc(to)}">${t}</a>` : t; })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>')
     .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${code[i]}</code>`);
 }
 const cells = (row) => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 
-export function markdown(src, { link = (h) => (/^(https?:|#)/.test(h) ? h : null) } = {}) {
-  const L = src.replace(/\r/g, '').split('\n'), out = [], at = (s) => inline(s, link); let i = 0;
+export function markdown(src, { link = (h) => (/^(https?:|#)/.test(h) ? h : null), image = (h, alt) => alt } = {}) {
+  const L = src.replace(/\r/g, '').split('\n'), out = [], at = (s) => inline(s, link, image); let i = 0;
   const item = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
   const list = (depth) => { // items indented by at least `depth`; deeper ones become a list inside the item above
     const ordered = /\d/.test(item.exec(L[i])[2]), tag = ordered ? 'ol' : 'ul', rows = [];

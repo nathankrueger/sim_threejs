@@ -1,5 +1,5 @@
 // A small picture full of numbers that every lit surface reads: the lamps that are on, and the compartments.
-// A shader may be handed only so many values: WebGL 2 promises 224, and many Android phones give no more. Our lists of 45 lamps and 10 compartments took
+// A shader may be handed only so many values: WebGL 2 promises 224, and many Android phones give no more. Our lists of 29 lamps, their lenses and 10 compartments took
 // up to 427, so on such a phone nearly every material was refused and the rig was invisible (a friend's Android, 2026-12-23; scripts/limits.mjs checks
 // it now). In a picture they cost nothing, and only the lamps that are on have to be looped over.
 // One row per thing, 8 texels of 4 numbers wide:

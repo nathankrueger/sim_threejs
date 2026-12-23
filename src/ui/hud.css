@@ -16,6 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 #hud .drag-x.dragging, #hud .drag-x.dragging button { cursor: grabbing; }
 #hud .todbtn { display: none; }
 #hud .tod { flex: none; }
+#hud .helpbox a { color: var(--acc); }
 #hud .helpbox .stamp2 { font-size: 11px; font-weight: 400; color: #7fd4ff; margin-left: 8px; }
 #hud .views button { font-size: 12px; padding: 3px 8px; }
 #hud .tod { display: flex; align-items: center; gap: 6px; color: var(--dim); }

@@ -1,10 +1,13 @@
-// The about page: docs/EFFORT.md and docs/CORRECTIONS.md as they were when the site was built. Both logs are rewritten with every commit.
+// The about page: docs/OVERVIEW.md, docs/EFFORT.md and docs/CORRECTIONS.md as they were when the site was built. The two logs are rewritten with every commit.
 import { markdown } from './markdown.js';
+import overview from '../../docs/OVERVIEW.md?raw';
 import effort from '../../docs/EFFORT.md?raw';
 import corrections from '../../docs/CORRECTIONS.md?raw';
 
-const PAGES = { effort, corrections }, main = document.querySelector('article'), html = {};
+const DIAGRAMS = import.meta.glob('../../docs/diagrams/*.svg', { query: '?raw', import: 'default', eager: true });
+const PAGES = { overview, effort, corrections }, main = document.querySelector('article'), html = {};
 const link = (h) => { const f = /([A-Z]+)\.md$/.exec(h)?.[1].toLowerCase(); return f in PAGES ? '#' + f : /^https?:/.test(h) ? h : null; };
+const image = (h, alt) => { const svg = DIAGRAMS['../../docs/' + h]; return svg ? `<span class="figure" tabindex="0">${svg}</span>` : alt; };
 document.querySelector('.stamp').textContent = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
 
 /** Tables of more than 40 rows get a box to search them. */
@@ -16,8 +19,8 @@ function searchable(table) {
   table.closest('.table').before(bar);
 }
 function show() {
-  const id = location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'effort';
-  main.innerHTML = html[id] ||= markdown(PAGES[id], { link }); main.querySelectorAll('table').forEach(searchable);
+  const id = location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'overview';
+  main.innerHTML = html[id] ||= markdown(PAGES[id], { link, image }); main.querySelectorAll('table').forEach(searchable);
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.hash === '#' + id);
   scrollTo(0, 0);
 }
