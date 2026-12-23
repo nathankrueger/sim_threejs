@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 364** · screenshots sent: **211** · videos sent: **4** · as of message 525, 2026-12-23 16:38
+**Fixes suggested by human: 366** · screenshots sent: **211** · videos sent: **4** · as of message 545, 2026-12-23 16:56
 
-That is 364 corrections in 525 messages over 4 days (19, 20, 22 and 23 December 2026). 318 of the 525 messages, or 61%, contain at least one.
+That is 366 corrections in 545 messages over 4 days (19, 20, 22 and 23 December 2026). 320 of the 545 messages, or 59%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -17,8 +17,8 @@ How things are counted:
 | fixed: the code, the notes or a commit shows it | 307 |
 | fixed?: probably, but nothing on record proves it | 53 |
 | in progress: being worked on, or not yet committed | 3 |
-| open: not started | 1 |
-| **Total** | **364** |
+| open: not started | 3 |
+| **Total** | **366** |
 
 ## By day
 
@@ -27,8 +27,8 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 16:38) | 301 | 144 | 226 |
-| **Total** | **525** | **211** | **364** |
+| Wed 23 Dec (until 16:56) | 321 | 144 | 228 |
+| **Total** | **545** | **211** | **366** |
 
 ## By area
 
@@ -36,7 +36,7 @@ How things are counted:
 |---|---:|---:|
 | Cabinets and drawers | 45 | – |
 | Camper shell, roof and trim | 40 | – |
-| Truck body | 39 | – |
+| Truck body | 40 | 1 |
 | Lights and lighting | 34 | – |
 | Camera, walking, performance | 23 | 2 |
 | Entry and screen door | 22 | – |
@@ -49,11 +49,11 @@ How things are counted:
 | Dinette | 13 | 1 |
 | Propane and outside hatches | 11 | – |
 | Truck cab | 11 | – |
-| Build and hosting | 9 | – |
+| Build and hosting | 10 | 1 |
 | Engine and sound | 7 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **364** | **4** |
+| **Total** | **366** | **6** |
 
 ## Repeat offenders
 
@@ -78,13 +78,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 364 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 366 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 33 times, in 33 messages. 23 of those messages contain a correction.
+"lol" was used 34 times, in 34 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -474,9 +474,11 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 362 | 12-23 15:01 | 515 | there should be a small gap here | Camper shell, roof and trim | fixed |
 | 363 | 12-23 15:55 | 518 | fix | Truck cab | fixed |
 | 364 | 12-23 16:35 | 524 | systems should be collapsed by defualt | Buttons and controls (UI) | fixed |
+| 365 | 12-23 16:40 | 529 | then went back to 0 | Build and hosting | open |
+| 366 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | open |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=525` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=545` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **525** (2026-12-23 16:38).
+Last message covered: **545** (2026-12-23 16:56).

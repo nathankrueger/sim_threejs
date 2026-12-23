@@ -20,6 +20,7 @@ import http.server
 import os
 import re
 import secrets
+import sys
 import urllib.parse
 
 HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|svg|woff2?)$")
@@ -71,6 +72,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # A visitor who closes or reloads the page in the middle of a download is normal, not an error.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def load_key(path):
     path = os.path.expanduser(path)
     if not os.path.exists(path):
@@ -94,7 +102,7 @@ def main():
     key = load_key(a.key_file) if a.key_file else None
     bind = a.bind or ("127.0.0.1" if key else "0.0.0.0")
     handler = functools.partial(Handler, directory=a.dir, key=key)
-    with http.server.ThreadingHTTPServer((bind, a.port), handler) as httpd:
+    with Server((bind, a.port), handler) as httpd:
         print(f"serving {a.dir} on http://{bind}:{a.port}{' (key required)' if key else ''}", flush=True)
         httpd.serve_forever()
 
