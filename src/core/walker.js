@@ -97,7 +97,7 @@ function step(s, mx, mz, world, dt, jump) {
   const from = { x: s.x, z: s.z, cam: s.y + (s.eyeNow ?? WALK.eye) - s.lag }, H = world.head;
   const hit = (x, z, k = 1) => !!H?.body && H.body(x, s.y + WALK.stepUp, Math.max(s.y + WALK.stepUp, from.cam), z, WALK.body * k), tight = H?.body ? 0.94 : 0.8, wasOpen = H && !H.near(from.x, from.cam, from.z, WALK.head * tight) && !hit(from.x, from.z, 0.8);
   // a part that has come a little closer than you would go to it by yourself must not hold you: from there every way is open that doesn't bring you closer still
-  const R = wasOpen && H.near(from.x, from.cam, from.z, WALK.head) ? WALK.head * tight : WALK.head, B = wasOpen && hit(from.x, from.z) ? 0.8 : 1;
+  let R = WALK.head; if (wasOpen) { let k = 1; while (k > tight && H.near(from.x, from.cam, from.z, WALK.head * k)) k -= 0.02; R *= Math.max(k, tight); } const B = wasOpen && hit(from.x, from.z) ? 0.8 : 1;
   const { boxes } = world, n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / WALK.substep)), h = dt / n;
   for (let i = 0; i < n; i++) {
     const height = Math.max(s.eyeNow ?? WALK.eye, H?.body ? WALK.crouch : 0) + 0.1, x0 = s.x, z0 = s.z, wasFree = !overlaps(boxes, x0, z0, s.y, height), reach = Math.hypot(mx, mz) / n + 0.02;
@@ -126,16 +126,17 @@ function step(s, mx, mz, world, dt, jump) {
   if (H) { // rule 6
     const lo = s.y + WALK.low * 0.6, want = s.y + s.eyeNow - s.lag, top = (x, z) => Math.min(Math.max(s.y + WALK.eye, want) + 0.02, world.topAt ? world.topAt(x, z) + 1e-6 : Infinity);
     const way = (x, z, c) => { for (let k = 1, n = Math.ceil(Math.abs(c - from.cam) / 0.04); k < n; k++) if (H.near(x, from.cam + (c - from.cam) * k / n, z, 0.05)) return false; return true; };      // ducking and standing up are movements too: not down through a cabinet's top into the cabinet, not up through an open hatch at 5 pictures a second
+    const tall = (x, z, c) => !!H.body && c > from.cam + 1e-6 && H.body(x, s.y + WALK.stepUp, c, z, WALK.body * B);      // rule 8 also while standing up: in the wedge behind an open truck door the head had room and the shoulders had not, and rule 7 then took you through the door
     const free = (x, z) => {
       if (hit(x, z, B)) return null;                                                                                          // rule 8
-      const hi = top(x, z); if (want <= hi && !H.near(x, want, z, R) && (Math.abs(want - from.cam) < 0.09 || world.fresh || !wasOpen || way(from.x, from.z, want) || way(x, z, want))) return want;
+      const hi = top(x, z); if (want <= hi && !H.near(x, want, z, R) && !tall(x, z, want) && (Math.abs(want - from.cam) < 0.09 || world.fresh || !wasOpen || way(from.x, from.z, want) || way(x, z, want))) return want;
       // keep the height the head already has if that is still clear, and creep from there toward the wanted one: standing still, it stays perfectly still
       let y = from.cam; if (y < lo || y > hi || H.near(x, y, z, R)) {
         const c = H.clear(x, want, z, WALK.head, lo, hi), little = H.body || (H.nearFixed && !H.nearFixed(x, want, z, R));      // rules 7 and 8
-        return c === null || (little && Math.abs(c - want) > 0.24) || !(world.fresh || !wasOpen || way(from.x, from.z, c) || way(x, z, c)) ? null : c;
+        return c === null || tall(x, z, c) || (little && Math.abs(c - want) > 0.24) || !(world.fresh || !wasOpen || way(from.x, from.z, c) || way(x, z, c)) ? null : c;
       }
       const dir = Math.sign(want - y); let left = Math.min(Math.abs(want - y), dt * 1.6);
-      for (const step of [0.04, 0.015, 0.005]) while (left >= step && y + dir * step >= lo && y + dir * step <= hi && !H.near(x, y + dir * step, z, R)) { y += dir * step; left -= step; }
+      for (const step of [0.04, 0.015, 0.005]) while (left >= step && y + dir * step >= lo && y + dir * step <= hi && !H.near(x, y + dir * step, z, R) && !tall(x, z, y + dir * step)) { y += dir * step; left -= step; }
       return y;
     };
     const stands = (x, z, height) => !overlaps(boxes, x, z, s.y, height) && !underFloor(boxes, x, z, s.y, height) && fits(x, z) && Math.abs(groundAt(boxes, x, z, s.y) - s.y) <= 0.12 && !(world.floorAt && world.floorAt(x, z) > s.y + 0.12);
