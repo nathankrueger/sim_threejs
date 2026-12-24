@@ -23,7 +23,7 @@ vec3 bayGI( vec3 w, vec3 n, int zone ) {
 	vec3 shut = giIrradiance( w, n, zone ); float k = max( bayOpen, lzExplode ); if ( zone != 0 || k <= 0.0 ) return shut;
 	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = vec3( 5.05 + 0.25 * ( p.x - 4.5 ), 1.95, p.z * 1.15 );
 	vec3 open = giIrradiance( w + ( q - p ) * m, normalize( n + vec3( 0.30, 0.45, 0.0 ) * m ), 0 );
-	open = mix( vec3( dot( open, vec3( 0.2126, 0.7152, 0.0722 ) ) ), open, 0.35 ) * 2.1;      // white balance and exposure of a phone held into the bay
+	open = mix( vec3( dot( open, vec3( 0.2126, 0.7152, 0.0722 ) ) ), open, 0.35 ) * 2.4;      // white balance and exposure of a phone held into the bay
 	return mix( shut, open, k ) * mix( 1.0, vColor.a, k );
 }
 #define giIrradiance( w, n, z ) bayGI( w, n, z )
