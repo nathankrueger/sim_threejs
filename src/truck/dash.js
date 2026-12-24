@@ -272,7 +272,7 @@ function buildBand({ F, surf, add, plate }) {
     const rows = (I, J) => lift.slice(...I).map(([b, h]) => J.map((i) => { const [d, c] = CL[i], inn = i > 0 && i < 4; return [s * (X + d + (inn ? -h : i > 7 ? h : 0)), b, C + c + (i < 4 || i > 9 ? 0 : h * (i > 7 ? 0.4 : 1))]; })), all = CL.map((_, i) => i);
     const o = (p) => [s * (Math.abs(p[0]) > 0.752 ? 1 : 0.05), 0, 0.5];
     surf(rows([0, 5], all), o, TM.chrome(), 'bandClasp'); surf(rows([5, 10], all), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], all.slice(0, 9)), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [8, 9, 10]), [s, 0, 0], DM.piano(), 'claspField');
-    for (let i = 0; i < 5; i++) { const b = 0.1262 - i * 0.0046, c1 = i < 2 ? -0.0300 : -0.0400, a = X + 0.0274; add(new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0018, c1 * -1 - 0.0160), TM.chrome()), F, s * (a + 0.0006), b, C + (c1 - 0.0160) / 2, 'claspRib'); }
+    for (let i = 0; i < 5; i++) { const b = 0.1262 - i * 0.0046, c1 = i < 2 ? -0.0300 : -0.0400, a = X + 0.0274; add(new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0018, c1 * -1 - 0.0160), DM.silver()), F, s * (a + 0.0006), b, C + (c1 - 0.0160) / 2, 'claspRib'); }
   }
   // SUPER DUTY, engraved in outline on the shelf, which rises a little toward the door: 32.5 cm long, 24 mm deep (7874, 7875 seen square on)
   { const t = 0.0140 / 0.0594, m = -0.0133, o = add(labelMesh(label('sdLine', 1690, 132, (c, w, h) => superDuty(c, w, h, { line: 4 }), false), 0.3250, 0.0254), F, 0.4025, 0.0280 + 0.0010 + (-m - 0.0026 + 0.0033) * t + 0.0003, m, 'dashSuperDuty'); o.rotation.x = -Math.PI / 2 + Math.atan(t); }
