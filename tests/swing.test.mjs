@@ -30,3 +30,20 @@ test('doors, lids and drawers do not swing through walls or furniture', { timeou
   });
   console.log(`   ${r.n} of ${r.fronts} fronts opened in ${r.ms} ms`); assert.ok(r.n > 20, `only ${r.n} fronts found`); assert.deepEqual(r.out, []);
 });
+
+// Two doors that share a post, a drawer under an open door …: whatever is opened after what, nothing may pass through anything else (the pantry and
+// the wardrobe door beside it did; user, 2026-12-23). Alone, each still opens all the way, and nothing gets stuck.
+test('doors, lids and drawers push or stop each other', { timeout: 100000 }, async (t) => {
+  const rig = await openRig(); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const { clashes, allFronts, overlap } = await import('/src/core/clash.js'), { tickActuators } = await import('/src/core/anim.js'), F = allFronts(), out = [], met = [], t0 = performance.now(); window.__app.root.updateMatrixWorld(true); for (const f of F) overlap(f, f);      // works out where each one hangs
+    const run = (say) => { for (let i = 0; i < 90; i++) { tickActuators(0.0167); const c = clashes(); if (c.length) { out.push(`${say}: ${c[0].join(' through ')}`); return; } if (!F.some((f) => f.act.moving)) return; } };
+    const shut = () => { for (let k = 0; k < 4; k++) { for (const f of F) if (f.act.raw > 0) f.act.close(); run('closing all'); } for (const f of F) if (f.act.raw > 0) { out.push(`${f.name} would not close`); f.act.set(0, { instant: true }); } };
+    for (const f of F) { f.act.open(); run(`${f.name} alone`); if (f.act.raw < 1) out.push(`${f.name} alone opens only to ${f.act.raw.toFixed(2)}`); f.act.close(); run(`${f.name} closing`); if (f.act.raw > 0) f.act.set(0, { instant: true }); }
+    let pairs = 0; for (const a of F) for (const b of F) { if (a === b || a.at.distanceTo(b.at) > a.reach + b.reach || performance.now() - t0 > 70000) continue; pairs++;
+      a.act.open(); run(`${a.name}, then ${b.name}`); b.act.open(); run(`${a.name}, then ${b.name}`); if (a.act.raw < 1 || b.act.raw < 1) met.push(`${a.name} ${a.act.raw.toFixed(2)} + ${b.name} ${b.act.raw.toFixed(2)}`);
+      a.act.close(); run(`${a.name} closes beside ${b.name}`); shut(); }
+    return { out: [...new Set(out)], met, n: F.length, pairs, ms: Math.round(performance.now() - t0) };
+  });
+  console.log(`   ${r.n} fronts, ${r.pairs} pairs in ${r.ms} ms; limited each other:\n   ${r.met.join('\n   ')}`); assert.ok(r.n > 20); assert.deepEqual(r.out, []);
+});

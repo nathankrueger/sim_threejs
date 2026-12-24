@@ -24,6 +24,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
   - Never mutate a shared material for per-object state.
   - Need a new look? Create a local material in your own module.
 - **Geometry (`geom.js`):** `rbox`, `box`, `boxFromTo`, `extrudeProfile`, `roundedRectShape`, `frameGeometry`, `cylinderBetween`, `tube`, `lathe`, `plane`, `boxProjectUV` (physically-scaled UVs), `mergeGeometries`.
+- **Doors, lids and drawers (`clash.js`)** never pass through each other. `kit.js` registers every front with `addFront()`; a wide-open one is pushed back to square, one that finds no room stops and counts as open, a closing one pushes the other shut. A hinged part built outside `kit.js` needs its own `addFront()` call.
 - **Animation (`anim.js`):** `new Actuator({duration, ease, apply(t), onArrive})` is a 0..1 driver with `.open() .close() .toggle() .set()`. `Smoother` gives first-order lag; `seg(t,a,b)` handles multi-stage sequences.
 - **Interaction (`interact.js`):** `registerInteractable(meshes, {id, label, group, action, state, verb, enabled, extra})`.
   - `enabled()` can return a string reason, which shows as a warning toast. This is how real interlocks surface (e.g. "Raise the glass cover fully first").
@@ -143,6 +144,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `picking` | visible controls that cannot be clicked, open or closed |
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
+| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders) |
 | `intrusions` | outside parts poking into the cabin and the reverse |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |

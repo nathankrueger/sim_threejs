@@ -10,6 +10,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Actuator, ease } from '../../core/anim.js';
+import { addFront } from '../../core/clash.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 
@@ -380,8 +381,8 @@ function registerFront(targets, o, act) {
   return registerInteractable(targets, {
     id: o.id, label: o.label || o.id, group: o.group || 'Misc',
     action: () => act.toggle(),
-    state: () => (act.target > 0.5 ? 'Open' : 'Closed'),
-    verb: () => (act.target > 0.5 ? 'Close' : 'Open'),
+    state: () => (act.isOpen ? 'Open' : 'Closed'),
+    verb: () => (act.isOpen ? 'Close' : 'Open'),
     ...(o.enabled ? { enabled: o.enabled } : {}),
   });
 }
@@ -414,8 +415,10 @@ export function hingedDoor(o) {
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
   const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP });
   if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
-  const act = attachActuator(o, pivot, (e) => { pivot.rotation.y = -sgn * e * max; hinges?.(e * max); }, 'door');
-  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
+  // concealed hinges carry the door sideways as it swings: open, it stands in front of its own cabinet, not beside the edge where a neighbour hangs
+  const aside = hinges ? t + 0.004 : 0, zc = pivot.position.z;
+  const act = attachActuator(o, pivot, (e) => { const a = e * max; pivot.rotation.y = -sgn * a; pivot.position.x = hingeX + sgn * aside * Math.sin(Math.min(a, Math.PI / 2)); pivot.position.z = zc + (aside ? 0.004 * Math.sin(Math.min(a, Math.PI / 2)) : 0); hinges?.(a); }, 'door');
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };
 }
 
@@ -448,7 +451,7 @@ export function liftDoor(o) {
     const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a));
     hinges?.(a); for (const f of struts) f(e);
   }, 'door');
-  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };
 }
 
@@ -471,8 +474,8 @@ export function tipDoor(o) {
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(30);
-  const act = attachActuator(o, pivot, (e) => { pivot.rotation.x = e * max; o.onPose?.(e); }, 'door');
-  const entry = registerFront(targets, o, act); pivot.userData.entry = entry;
+  const act = attachActuator(o, pivot, (e) => { pivot.rotation.x = e * max; if (max < 1) pivot.position.y = o.y0 + (t + 0.002) * Math.sin(e * max); o.onPose?.(e); }, 'door');      // a tray that only tilts lifts its lower edge, clear of the doors below
+  const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };
 }
 
@@ -521,7 +524,7 @@ export function drawer(o) {
   }
   const travel = o.travel ?? depth * 0.92;
   const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; grow(e * travel); }, 'drawer');
-  const entry = registerFront(targets, o, act); slide.userData.entry = entry;
+  const entry = registerFront(targets, o, act); slide.userData.entry = entry; addFront({ act, node: slide, parts: targets, name: o.label });
   return { slide, front, act, entry, targets };
 }
 

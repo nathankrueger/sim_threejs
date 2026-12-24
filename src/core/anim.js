@@ -28,14 +28,16 @@ export class Actuator {
     this.apply = apply;
     this.onArrive = onArrive;
     this.onStart = onStart;
-    this.moving = false;
+    this.moving = false; this.stopped = false;
     actuators.add(this);
     this.apply(this.easeFn(this.raw), this.raw);
   }
   get value() { return this.raw; }
-  get isOpen() { return this.target >= 0.5; }
+  get isOpen() { return this.target >= 0.5 || this.stopped; }
+  /** Stop right here (clash.js: another door is in the way). Part-way open counts as open, so the next click closes it. */
+  rest(raw) { this.raw = this.target = raw; this.moving = false; this.stopped = raw > 0 && raw < 1; this.apply(this.easeFn(raw), raw); }
   set(target, { instant = false } = {}) {
-    target = Math.min(1, Math.max(0, target));
+    target = Math.min(1, Math.max(0, target)); this.stopped = false;
     if (instant) {
       this.raw = this.target = target;
       this.moving = false;
@@ -51,7 +53,7 @@ export class Actuator {
   }
   open() { return this.set(1); }
   close() { return this.set(0); }
-  toggle() { return this.set(this.target >= 0.5 ? 0 : 1); }
+  toggle() { return this.set(this.isOpen ? 0 : 1); }
   tick(dt) {
     if (!this.moving) return;
     const step = dt / Math.max(1e-4, this.duration);
@@ -79,9 +81,13 @@ export class Smoother {
 export const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 export const lerp = (a, b, t) => a + (b - a) * t;
 
+/** Run after every step in which something moved (clash.js). */
+export const afterTick = new Set();
+
 /** Advances every actuator; returns how many are moving (used to refresh shadows only when needed). */
 export function tickActuators(dt) {
   let n = 0;
   for (const a of actuators) { if (a.moving) n++; a.tick(dt); }
+  if (n) for (const f of afterTick) f();
   return n;
 }

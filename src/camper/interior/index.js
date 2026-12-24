@@ -19,6 +19,9 @@ import { buildLights } from './lights.js';
 import { buildTrim } from './trim.js';
 import { mergeStatic } from './merge.js';
 import { fitToNose } from './nose.js';
+import { whenStopped } from '../../core/clash.js';
+import { flash } from '../../core/interact.js';
+import { playSfx } from '../../core/audio.js';
 
 export function buildCamperInterior(app) {
   const root = new THREE.Group();
@@ -99,6 +102,7 @@ function checkBounds(root) {
 
 // Every closed door / drawer front must be fully visible in the plane of its face: nothing may
 // cover it, and drawer boxes may not run into a neighbour. Fronts tag themselves in kit.js.
+whenStopped((a, b, opening) => { flash(`${b.name} is in the way`); playSfx('thunk', a.node, { zone: 'camper', volume: 0.3 }); void opening; });
 function checkFronts(root) {
   const fronts = [], meshes = [], ray = new THREE.Raycaster(); ray.camera = new THREE.PerspectiveCamera();
   root.traverse((o) => { if (!o.isMesh || !o.visible || o.isInstancedMesh || o.userData.noPick) return; for (let p = o; p; p = p.parent) if (!p.visible) return; o.updateWorldMatrix(true, false); meshes.push({ o, box: new THREE.Box3().setFromObject(o) }); if (o.userData.front) fronts.push(o); });

@@ -7,6 +7,7 @@ import { mat } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { createLight } from '../../core/lights.js';
+import { addFront } from '../../core/clash.js';
 import { playSfx } from '../../core/audio.js';
 import { has12V, has120V, hasPropane, setLoad, setPropaneDraw } from '../../core/systems.js';
 import { darkGlass } from '../../core/mirrors.js';
@@ -108,8 +109,8 @@ export function buildFridge(ctx) {
     });
     pivot.userData.entry = registerInteractable([panel, grip], {
       id, label, group: G, action: () => act.toggle(),
-      state: () => (act.target > 0.5 ? 'Open' : 'Closed'), verb: () => (act.target > 0.5 ? 'Close' : 'Open'),
-    });
+      state: () => (act.isOpen ? 'Open' : 'Closed'), verb: () => (act.isOpen ? 'Close' : 'Open'),
+    }); addFront({ act, node: pivot, parts: [panel, grip], angle: THREE.MathUtils.degToRad(110), name: label });
     if (!app.lite) { act.glass = darkGlass(app, w - 0.012, dh - 0.012); act.glass.position.set(-w / 2, 0, 0.0406); act.glass.visible = false; pivot.add(act.glass); }     // the door's own reflection, wherever it swings
     act.pivot = pivot; return act;
   };
