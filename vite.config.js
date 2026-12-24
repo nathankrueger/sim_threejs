@@ -33,11 +33,16 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
 	const glVertexShader = early ? early.vertexShader : WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );`);
   swap('const glFragmentShader = WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );', 'const glFragmentShader = early ? early.fragmentShader : WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );\n\tif ( ! early ) {');
   swap('gl.linkProgram( program );', 'gl.linkProgram( program );\n\t}');
+  // Two switches that only make more programs, not another picture: a surface drawn from the front only never shows its back, so the two-sided program is right
+  // for it as well; and whether a surface is `opaque` only matters to the alpha channel of a picture whose alpha nobody reads.
+  swap('doubleSided: material.side === DoubleSide,', 'doubleSided: true,');
+  swap('opaque: material.transparent === false && material.blending === NormalBlending && material.alphaToCoverage === false,', 'opaque: false,');
   done++; return { code, map: null };
 }, buildEnd() { if (!done) this.warn('three.js was not changed: programs will not be ready early'); } }; };
 
 export default defineConfig(({ command }) => ({
   plugins: [packed(), readyPrograms()],
+  cacheDir: '.vite-cache',                                      // every working copy its own: copies that share node_modules spoiled each other's (504 Outdated Optimize Dep)
   define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev') },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
   // (with several servers running, for tests and screenshots, that made page loads fail with 504)
