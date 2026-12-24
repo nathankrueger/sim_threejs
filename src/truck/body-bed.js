@@ -68,13 +68,15 @@ export function buildBed(root, cab) {
   // ---------------------------------------------------------- bed interior
   const bedIn = new THREE.Group(); bedIn.name = 'bedInterior'; root.add(bedIn); // open-topped box (camper sits here)
   const bl = TM.bedliner();
-  // closures below the bed floor at the front (behind the cab) and the rear sill above the bumper
-  // (cut to the bed sides' own section and corner rounding, so neither comes out through the paint)
+  // closure below the bed floor at the front (behind the cab), cut to the bed sides' own section and corner rounding, so that it does not come out through the paint
   const mirrored = (R) => [...R, ...R.slice().reverse().map(([z, v]) => [-z, v])], plateOf = (P, d) => new THREE.ExtrudeGeometry(shapeFrom(P), { depth: d, bevelEnabled: false });
   const fl = plateOf(mirrored(Array.from({ length: 9 }, (_, i) => { const y = D.bedBotY + (D.bed.floorY - D.bedBotY) * i / 8; return [bedZ(D.bedFrontOuterX - 0.0015, y) - 0.004, y]; })), 0.030); fl.rotateY(-Math.PI / 2);   // z across, then x along the depth
   const frontLower = new THREE.Mesh(fl, TM.underbody()); frontLower.name = 'bedFrontLower'; frontLower.position.x = D.bedFrontOuterX - 0.0015; root.add(frontLower);
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(0.04, D.bed.floorY + 0.015 - D.rearBumper.topY + 0.01, 2 * D.bedOuterHalfW - 0.03), paint);
-  sill.position.set(D.bedRearOuterX + 0.02, (D.bed.floorY + 0.015 + D.rearBumper.topY - 0.01) / 2, 0); root.add(sill);
+  // The tailgate is off and the camper reaches out over the bed's rear end: between its underside and the bumper one looks into a dark recess (5911, 6070; user, 2026-12-24). Its back is the
+  // sill under the end of the bed floor, 9 cm in from the end of the bed sides, with the oval hole and the slot of the real one; a block under each lamp closes it to the side
+  { const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), xs = D.bedSillX, put = (g, m, n) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; root.add(o); };
+    put(mergeGeometries([box(xs, xs + 0.030, 0.762, D.bed.floorY - 0.018, -0.985, 0.985), box(-1.168, -1.010, 0.866, 0.930, 0.829, 0.975), box(-1.168, -1.010, 0.866, 0.930, -0.975, -0.829)]), bl, 'rearSill');
+    put(mergeGeometries([[-0.215, 0.862, 0.088, 0.060, 0.028], [0.392, 0.845, 0.100, 0.020, 0.004]].map(([z, y, w, h, r]) => new THREE.ShapeGeometry(roundedRectShape(w, h, r), 6).rotateY(-Math.PI / 2).translate(xs - 0.0008, y, z))), TM.linerBlack(), 'rearSillHole'); }
   const floor = new THREE.Mesh(new THREE.BoxGeometry(D.bed.frontX - D.bed.rearX, 0.03, 2 * D.bed.innerHalfWidth), bl);
   floor.position.set((D.bed.frontX + D.bed.rearX) / 2, D.bed.floorY - 0.015, 0); floor.receiveShadow = true; bedIn.add(floor);
   for (const s of [1, -1]) {

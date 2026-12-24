@@ -104,6 +104,8 @@ A window's `inner` rectangle is the hole in its cream frame inside; the outer on
 
 The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.00 (2824 and 5683, both sides, 1 cm). The box is 3.5 to 6 cm behind it: the small gap the owner asked for. The old notes that put the lamp at -1.29 used a camera that hung on the box's wrong edge.
 
+Behind the bumper one looks into a dark recess: the sill under the end of the bed floor, with an oval hole left of the middle (z -0.21, 9 x 6 cm) and a slot at z 0.39, 10 cm long (5911, 6070). The owner wants it "sunken down in and black": built 9 cm further in than the bed sides end, x -1.112, the line of the bed floor's end. The two photos alone would put it nearer to the bumper, x -1.16 (slot) to -1.24 (oval hole), but they miss each other by 3 to 5 cm there (C).
+
 ## Where the photos do not agree
 
 - Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.

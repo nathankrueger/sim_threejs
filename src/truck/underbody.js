@@ -66,7 +66,7 @@ const sides = (g, name, f) => { for (const s of [1, -1]) { const h = new THREE.G
 const CEIL = 0.934, ZI = 0.885;                 // underside of the bed floor; inner face of the double-walled bed side
 const RA = D.rearArch, FX = D.frontAxleX, WY = D.wheelY, ZF = D.frameHalfW + 0.035;
 /** Frame rail: bottom and top edge. Level under the cab, up over the rear axle and on to the bumper, whose deck lies over their low ends. */
-const RAIL = [[-1.24, 0.700, 0.762], [-1.131, 0.700, 0.762], [-1.130, 0.700, 0.895], [0.72, 0.700, 0.895], [0.86, 0.672, 0.870], [1.04, 0.565, 0.765], [1.16, 0.520, 0.720], [D.frontBumperX - 0.35, 0.520, 0.720]];
+const RAIL = [[-1.24, 0.700, 0.762], [D.bedSillX + 0.007, 0.700, 0.762], [D.bedSillX + 0.008, 0.700, 0.895], [0.72, 0.700, 0.895], [0.86, 0.672, 0.870], [1.04, 0.565, 0.765], [1.16, 0.520, 0.720], [D.frontBumperX - 0.35, 0.520, 0.720]];
 const railAt = (x) => { for (let i = 1; i < RAIL.length; i++) if (x <= RAIL[i][0]) { const a = RAIL[i - 1], b = RAIL[i], t = Math.max(0, (x - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } return RAIL[RAIL.length - 1].slice(1); };
 
 function wheelHousings(root) {
@@ -82,7 +82,7 @@ function wheelHousings(root) {
     box(STEP.x[0] - 0.004, D.bedFrontOuterX - 0.035, 0.600, CEIL, 0.780, 0.790, UM.tub(), 'bedStepBack', g);   // behind the step's recess
     box(STEP.x[0] - 0.012, STEP.x[0] - 0.004, 0.590, CEIL, 0.780, 0.930, UM.tub(), 'bedStepEnd', g);
   });
-  box(D.bedRearOuterX + 0.045, D.bedFrontOuterX - 0.035, CEIL, CEIL + 0.004, -0.884, 0.884, UM.tub(), 'bedFloorUnder', root);
+  box(D.bedSillX + 0.010, D.bedFrontOuterX - 0.035, CEIL, CEIL + 0.004, -0.884, 0.884, UM.tub(), 'bedFloorUnder', root);
 }
 
 function frame(root) {
@@ -102,7 +102,7 @@ function frame(root) {
     box(-1.203, -1.093, 0.505, 0.760, ZF, ZF + 0.008, UM.frame(), 'tiedownHanger', g);
   });
   for (const x of [5.0, 3.8, 2.95]) box(x - 0.04, x + 0.04, 0.545, 0.655, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
-  for (const [x, y0, y1] of [[0.455, 0.592, 0.830], [-0.30, 0.790, 0.890], [-1.075, 0.730, 0.830]]) box(x - 0.045, x + 0.045, y0, y1, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
+  for (const [x, y0, y1] of [[0.455, 0.592, 0.830], [-0.30, 0.790, 0.890], [-1.055, 0.730, 0.830]]) box(x - 0.045, x + 0.045, y0, y1, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
   box(2.16, 2.24, 0.635, 0.705, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
   // the one behind the cab arches over the tank and carries the driveshaft's centre bearing
   box(1.42, 1.50, 0.752, 0.790, -ZF, ZF, UM.frame(), 'crossMember', root); for (const z of [-ZF, ZF - 0.012]) box(1.42, 1.50, 0.640, 0.752, z, z + 0.012, UM.frame(), 'crossMemberFoot', root); for (const z of [-0.030, 0.118]) box(1.440, 1.480, 0.545, 0.752, z, z + 0.012, UM.frame(), 'carrierBracket', root);

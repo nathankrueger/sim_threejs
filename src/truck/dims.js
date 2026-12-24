@@ -55,6 +55,7 @@ export const D = {
   // ---- bed. The rail runs level with the side windows' lower edge (drawing 5419, 6810, 9458: 1.41 to 1.44 m; the layout had it 9 cm higher)
   bed: { ...TRUCK.bed, railY: 1.445 },
   bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.205, bedBotY: 0.6,
+  bedSillX: -1.112,                                  // the sill under the bed floor's rear edge stands 9 cm further in than the bed sides end (5911, 6070, user): bumper deck, floor plate and frame meet it there
   flareX: [-0.875, 0.95], flareTopY: 1.30,           // 6810, 6070, 0232: behind the fender 14 cm of plain bed side up to the lamp
   rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.785, botY: 0.53 }, // Ford: rear overhang 52.0"
   // ---- running boards / frame
