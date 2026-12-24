@@ -41,7 +41,7 @@ function sharedGeo() {
   // ---- sidewall lathe (one side, +Y). Profile (r, y): a raised ring just under the lugs and one by the rim
   const prof = [
     [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4910], [0.283, TW * 0.4770],
-    [0.2720, TW * 0.4620], [0.2700, TW * 0.4665], [0.2665, TW * 0.4625], [0.2645, TW * 0.4500], [0.2560, TW * 0.4330], [0.2490, TW * 0.4150], [0.2440, TW * 0.3960], [0.2410, TW * 0.360],
+    [0.2720, TW * 0.4620], [0.2700, TW * 0.4665], [0.2665, TW * 0.4625], [0.2645, TW * 0.4500], [0.2560, TW * 0.4330], [0.2490, TW * 0.4150], [0.2440, TW * 0.3960], [0.2398, TW * 0.360],      // the bead sits on the rim's flange
   ];
   const sideGeo = (P0, seg) => { const side = new THREE.LatheGeometry(P0.map(([r, y]) => new THREE.Vector2(r, y)), seg);
     const P = side.attributes.position, w = side.attributes.uv;      // u around, v radial (for sidewall lettering)
@@ -123,8 +123,8 @@ export function buildWheel(kind) {
     rearInner: () => [[RIM_R - 0.012, -0.078], [RIM_R - 0.010, 0.020], [RIM_R - 0.001, 0.063], [RIM_R + 0.006, 0.075]],
   }[kind]();
   spin.add(latheZ([...barrel, ...flange], kind === 'rearInner' ? innerSteel() : kind === 'front' ? TM.aluPolishedDS() : TM.wheelBowl(), kind === 'rearInner' ? 56 : 80));
-  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R - 0.014, RIM_R - 0.014, kind === 'rearOuter' ? 0.045 : 0.15, 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
-  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = kind === 'rearOuter' ? -0.080 : -0.02; spin.add(barrelIn);
+  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [RIM_R - 0.0205, RIM_R - 0.0205, 0.075], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
+  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.065, rearInner: -0.02 }[kind];      // up to the face's own barrel spin.add(barrelIn);
 
   if (kind === 'front') {
     // the face bulges out to the hub and ends only 1.5 cm behind the flange; big D-shaped windows (6271, 2772, 9458)
@@ -140,19 +140,19 @@ export function buildWheel(kind) {
     // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a dark drum in the middle (2824, 9458)
     const face = new THREE.Mesh(wheelFace((r) => -0.052 + 0.010 * Math.max(0, (0.150 - r) / 0.045), { r1: 0.1770, wr: 0.1530, wh: 0.0200, wa: 0.270, K: 64 }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.012]], hubDrum(), 48));
+    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.0055]], hubDrum(), 48));
     const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.0233), fordOvalMat()); oval.position.z = CZ - 0.0084; spin.add(oval);
     lugNuts(spin, CZ, 0.1010, DOME, TM.capChrome());
   } else {
     const face = new THREE.Mesh(wheelFace(() => 0.0, { K: 32, rows: [-0.012, 0, 0.13, 1] }), innerSteel());
     spin.add(face);
   }
-  // brake rotor + caliper (front / rear inner side) visible through holes
-  if (kind !== 'rearInner') {
+  // front brake: disc and caliper seen through the windows, the caliper on the splash shield, both inside the barrel. Behind, the axle's own discs do (underbody.js)
+  if (kind === 'front') {
     const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 40), once('rotor', () => new THREE.MeshStandardMaterial({ name: 'rotor', color: 0x35322f, metalness: 0.5, roughness: 0.65 })));
-    rotor.rotation.x = Math.PI / 2; rotor.position.z = kind === 'front' ? -0.03 : -0.17; wheel.add(rotor);
-    const cal = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.07), once('caliper', () => new THREE.MeshStandardMaterial({ name: 'caliper', color: 0x2b2b2b, metalness: 0.4, roughness: 0.6 })));
-    cal.position.set(-0.17, 0.05, kind === 'front' ? -0.03 : -0.17); wheel.add(cal);
+    rotor.rotation.x = Math.PI / 2; rotor.position.z = -0.03; wheel.add(rotor);
+    const cal = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.087), once('caliper', () => new THREE.MeshStandardMaterial({ name: 'caliper', color: 0x2b2b2b, metalness: 0.4, roughness: 0.6 })));
+    cal.position.set(-0.140, 0.030, -0.0385); wheel.add(cal);
   }
   wheel.userData.spin = spin;
   return wheel;

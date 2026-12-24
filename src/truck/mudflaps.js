@@ -33,7 +33,7 @@ function flap({ z0, y0, yb, yh, lip, edge, name, lean = 0.016, flip = 1, front =
   // steel strip and bolts holding its top edge to the body, inside the fender
   const by = yb + 0.004, bar = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.030, W - 0.17), TM.frameBlack()); bar.name = 'mudflapBracket'; bar.position.set(x(by) + 0.009, by - 0.018, z0 + (W - 0.17) / 2 + 0.012); g.add(bar);
   for (const t of [0.10, 0.5, 0.90]) { const z = z0 + 0.012 + (W - 0.17) * t; g.add(Object.assign(cylinderBetween([x(by) - 0.0055, by - 0.018, z], [x(by) + 0.015, by - 0.018, z], 0.0065, TM.frameBlack()), { name: 'mudflapBolt' })); }
-  { const y = lerp(yb, yh, 0.30), z = zo(y) - 0.030; g.add(Object.assign(cylinderBetween([x(y) - 0.0045, y, z], [x(y) + 0.004, y, z], 0.0055, TM.frameBlack()), { name: 'mudflapScrew' })); }
+  { const y = lerp(yb, yh, 0.30), z = zo(y) - 0.030; g.add(Object.assign(cylinderBetween([x(y) - 0.0045, y, z], [x(y) + 0.0075, y, z], 0.0068, TM.frameBlack()), { name: 'mudflapScrew' })); }
   return g;
 }
 
