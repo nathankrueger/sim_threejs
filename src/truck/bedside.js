@@ -3,7 +3,8 @@
 // flare around the wheel, and the lower body crease running through all of it. No separate boxes.
 import * as THREE from 'three';
 import { D } from './dims.js';
-import { fillet, relief, wrapOn } from './sculpt.js';
+import { dense, fillet, frameAt, relief, wrapOn } from './sculpt.js';
+import { ribbon } from './rear-bumper.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const XR = D.bedRearOuterX, XF = D.bedFrontOuterX, YB = D.bedBotY, YR = D.bed.railY, Z0 = D.bedOuterHalfW;
@@ -103,14 +104,18 @@ const lampP = (s, y) => {
 const SE = -(LX + 1.207 - LR + LR * Math.PI / 2 + (Z0 + 0.013 - LR - LZ));                          // s of its inner end
 /** The lamp's parts as [geometry, what]: dark red body and the black seal round it, tail (upper lens), reverse (smoked), brake and turn (lower lens; its front bar), ribbed reflectors on the lenses. */
 export function lampParts() {
-  const lay = (P, r, h, o = {}) => wrapOn(relief(fillet(P, r, 6), [], typeof h === 'function' ? h : () => h, { cell: 0.018, k: 2, roll: 0.0035, skirt: 0, step: 0.012, fine: (s) => Math.abs(s + 0.20) < 0.045, ...o }), lampP), e = SE + 0.012;
+  const lay = (P, r, h, o = {}) => wrapOn(relief(fillet(P, r, 6), [], typeof h === 'function' ? h : () => h, { cell: 0.030, k: 3, roll: 0.0035, skirt: 0, step: 0.016, fine: (s) => Math.abs(s + 0.20) < 0.030, ...o }), lampP), e = SE + 0.012;
   const dome = (s0, s1, y0, y1, h0, h) => (s, y) => { const u = clamp((s - s0) / (s1 - s0)) * 2 - 1, v = clamp((y - y0) / (y1 - y0)) * 2 - 1; return h0 + h * (1 - u * u * u * u) * (1 - v * v); };
-  const ribs = (s0, s1, y0, n, pitch, h) => Array.from({ length: n }, (_, i) => lay([[s0, y0 + i * pitch], [s1, y0 + i * pitch], [s1, y0 + i * pitch + 0.0085], [s0, y0 + i * pitch + 0.0085]], 0.002, h, { roll: 0.0030, cell: 0.012, step: 0.02, fine: null }));
+  const ribs = (s0, s1, y0, n, pitch, h) => Array.from({ length: n }, (_, i) => { // low rounded bars
+    const y = y0 + i * pitch, E = [[0, 0], [0.0008, 0.55], [0.0024, 0.9], [0.0042, 1]], ends = (a, b) => [...E.map(([d, f]) => [a + d, f]), ...E.map(([d, f]) => [b - d, f]).reverse()], S = ends(s0, s1), Y = ends(y, y + 0.0085).filter((_, k) => k !== 3), pos = [], idx = [], m = Y.length;
+    for (const [u, f] of S) for (const [v, q] of Y) { const p = lampP(u, v), N = frameAt(lampP, u, v, 0.0015)[2], d = 0.0022 + (h - 0.0022) * f * q; pos.push(p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d); }
+    for (let k = 0; k + 1 < S.length; k++) for (let j = 0; j + 1 < m; j++) { const a = k * m + j, b = a + m; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; });
   const outline = (g) => [[SE + g, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE + g, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
-  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052 }), 'body'], [lay(outline(0.005), R, -0.0105, { roll: 0.001, skirt: -0.030 }), 'seal']];      // the seal: a dark line round the lamp
+  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052 }), 'body'], [ribbon(dense(fillet(outline(0.005), R, 6), 0.014, true), () => [[0, -0.030], [0, -0.0115], [0.001, -0.0105], [0.012, -0.0105]], lampP, true), 'seal']];      // the seal: a dark line round the lamp
   out.push([lay([[e, 1.221], [-0.043, 1.221], [-0.043, 1.297], [-0.082, 1.334], [e, 1.334]], [0.006, 0.006, 0.010, 0.012, 0.006], dome(e, -0.043, 1.221, 1.334, 0.0030, 0.0030)), 'tail']);
   for (const g of ribs(-0.134, -0.080, 1.232, 6, 0.0135, 0.0078)) out.push([g, 'tail']);
-  out.push([lay([[e, 1.113], [-0.064, 1.113], [-0.046, 1.211], [e, 1.211]], [0.004, 0.008, 0.008, 0.004], 0.0002, { roll: 0.0015 }), 'reverse']);
+  out.push([lay([[e, 1.113], [-0.064, 1.113], [-0.046, 1.211], [e, 1.211]], [0.004, 0.008, 0.008, 0.004], 0.0024, { roll: 0.0020 }), 'reverse']);      // stands clear of the body: a fifth of a millimetre was less than the two grids differ on the round corner, and red broke through
   out.push([lay([[e, 0.914], [-0.089, 0.914], [-0.089, 1.102], [e, 1.102]], [0.006, 0.004, 0.004, 0.006], dome(e, -0.089, 0.914, 1.102, 0.0030, 0.0028)), 'brake']);
   out.push([lay([[-0.085, 0.914], [-0.051, 0.914], [-0.051, 1.102], [-0.085, 1.102]], [0.004, 0.006, 0.008, 0.004], (s) => 0.0030 + 0.0030 * (1 - Math.min(1, Math.abs(s + 0.068) / 0.017) ** 2)), 'turn']);
   for (const g of ribs(-0.128, -0.094, 1.056, 4, 0.0108, 0.0078)) out.push([g, 'brake']);

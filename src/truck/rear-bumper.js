@@ -26,13 +26,15 @@ const on = (outline, nf, o) => wrapOn(relief(outline, [], nf, o), P);
 const near = (L) => (x, y) => { let m = 1e9; for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], u = L[i][0] - a, v = L[i][1] - b, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v))); m = Math.min(m, Math.hypot(x - a - u * t, y - b - v * t)); } return m; };
 /** Path moved by w(i) to its left, corners mitred. */
 const inward = (L, w, closed) => { const n = L.length; return L.map((p, i) => { const a = L[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = L[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], f = (q, r) => { const l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; return [-(r[1] - q[1]) / l, (r[0] - q[0]) / l]; }, u = i || closed ? f(a, p) : f(p, b), v = i < n - 1 || closed ? f(p, b) : u, k = Math.max(0.45, 1 + u[0] * v[0] + u[1] * v[1]), d = typeof w === 'function' ? w(i) : w; return [p[0] + (u[0] + v[0]) / k * d, p[1] + (u[1] + v[1]) / k * d]; }); };
-/** Strip along a path that follows it exactly (a grid made saw teeth on the slanted edges): prof(i) = [[distance to the left, height], …]; every facet has its own rows, so its edges are crisp. */
-function ribbon(path, prof, Q, closed = false, soft = false) {
+/** Strip along a path (its left is inside) that follows it exactly (a grid made saw teeth on the slanted edges): prof(i) = [[distance to the left, height], …]; every facet has its own rows, so its edges are crisp. `lies`: the last facet lies on the surface and takes the surface's own shading, so that a sheet can begin anywhere on it unseen. */
+export function ribbon(path, prof, Q, closed = false, soft = false, lies = false) {
   const n = path.length, pr = path.map((_, i) => prof(i)), K = pr[0].length, rows = pr[0].map((_, j) => inward(path, (i) => pr[i][j][0], closed)), pos = [], idx = [], R = soft ? K : 2 * (K - 1);
   const N = (s, t) => { const h = 0.002, a = Q(s - h, t), b = Q(s + h, t), c = Q(s, t - h), d = Q(s, t + h); return new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(d[0] - c[0], d[1] - c[1], d[2] - c[2])).normalize(); };
   for (let i = 0; i < n; i++) { const pt = rows.map((r, j) => { const [s, t] = r[i], q = Q(s, t), m = N(s, t), h = pr[i][j][1]; return [q[0] + m.x * h, q[1] + m.y * h, q[2] + m.z * h]; }); for (let j = 0; j < K; j++) { pos.push(...pt[j]); if (!soft && j && j < K - 1) pos.push(...pt[j]); } }
   for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j + 1 < R; j += soft ? 1 : 2) { const a = i * R + j, b = ((i + 1) % n) * R + j; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals();
+  if (lies) { const A = g.attributes.normal; for (let i = 0; i < n; i++) for (const j of [K - 2, K - 1]) { const [s, t] = rows[j][i], m = N(s, t); A.setXYZ(i * R + R - (K - j), m.x, m.y, m.z); } }
+  return g;
 }
 const area = (L) => L.reduce((s, p, i) => { const q = L[(i + 1) % L.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2, ccw = (L) => (area(L) > 0 ? L : L.slice().reverse());
 
@@ -46,8 +48,8 @@ function sideParts() {
   // chrome wing: a narrow facet along the top catches the sky, the lower edge is turned under
   { const w = dense(ccw(fillet([...TOP, ...EDGE, ...LOW], [0.016, 0, 0.030, 0, 0.030, 0.0125, 0.0075, 0.0070, 0.040, 0.030, 0.050, 0, 0.0170, 0.030, 0.030, 0.030, 0.030, 0.0175], 7)), 0.012, true), dT = near(TOP), dL = near([EDGE[6], ...LOW]);
     const k = w.map(([s, y]) => [ss(0.012, 0.0005, dT(s, y)) * ss(0.374, 0.410, s), ss(0.012, 0.0005, dL(s, y)) * ss(0.348, 0.384, s)]), W = k.map(([t, l]) => 0.0045 + 0.0070 * t + 0.0115 * l), H = k.map(([t, l]) => 0.0014 + 0.0036 * t + 0.0060 * l), n0 = 0.0030;
-    add(ribbon(w, (i) => [[0, -0.020], [0, n0 - H[i] - 0.0016], [0.0008, n0 - H[i] - 0.0004], [0.0024, n0 - H[i]], [W[i], n0], [W[i] + 0.004, n0 - 0.0012]], P, true), TM.chromeDS(), 'rearBumperChrome');
-    add(on(inward(w, (i) => W[i] - 0.0012, true), () => n0, { cell: 0.030, k: 4, roll: 0, skirt: null, step: 0.02, fine: (s) => s > 0.89 && s < 1.10 }), TM.chromeDS(), 'rearBumperChrome'); }
+    add(ribbon(w, (i) => [[0, -0.020], [0, n0 - H[i] - 0.0016], [0.0008, n0 - H[i] - 0.0004], [0.0024, n0 - H[i]], [W[i], n0], [W[i] + 0.006, n0 - 0.0001]], P, true, false, true), TM.chromeDS(), 'rearBumperChrome');
+    add(on(inward(w, (i) => W[i] + 0.0012, true), () => n0, { cell: 0.030, k: 4, roll: 0, skirt: null, step: 0.02, fine: (s) => s > 0.89 && s < 1.10 }), TM.chromeDS(), 'rearBumperChrome'); }
   // pocket let into the corner, a grained frame round its front and top
   { const F = dense(fillet([[1.161, 0.590], [1.161, 0.823], [0.952, 0.824]], [0, 0.040, 0], 8, false), 0.012), r = near([[0.843, 0.565], [0.878, 0.670], [0.903, 0.737], [0.968, 0.823]]);
     add(ribbon(F, () => [[0.0015, -0.012], [0.0015, -0.0032], [0.0056, -0.0032], [0.0070, 0.0004], [0.0080, 0.0012], [0.0220, 0.0012], [0.0240, 0.0002], [0.0265, -0.046]], P), blk, 'bumperPocketFrame');      // a fine dark line between it and the chrome
@@ -85,7 +87,7 @@ export function buildRearBumper(root, out) {
     const all = [...zs.slice(1).reverse().map((z) => -z), ...zs], xE = (z) => { const a = Math.abs(z); return a <= L1 ? BX + BOW * (a / L1) ** 2 : CX - Math.sqrt(Math.max(0, RC * RC - (a - CZ) ** 2)); }, rows = [0.012, 0.0215, 0.040, 0.043, 1], nr = rows.length, pos = [], idx = [];
     for (const z of all) for (const k of rows) { const a = Math.abs(z), x0 = xE(z), x1 = a > 0.90 ? -1.016 : -1.148; pos.push(k === 1 ? x1 : x0 + k, yOf(a) - 0.0012 - (k > 0.0405 ? 0.0024 - rib(a) : k < 0.02 ? 0.0040 : 0), z); }
     for (let i = 0; i + 1 < all.length; i++) for (let j = 0; j + 1 < nr; j++) { const a = i * nr + j, b = a + nr; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); put(f, blk, 'bumperDeck'); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); put(f, TM.texBlackDS(), 'bumperDeck'); }      // two-sided: a one-sided sheet facing the sun throws no shadow, and the exhaust below it lay in the sun
   // licence plate, and the three red clearance lamps over it
   { const x = BX + 0.004, y = 0.672, pl = put(new THREE.PlaneGeometry(0.305, 0.1525), plateMat('SIM 350'), 'rearPlate'); pl.rotation.y = -Math.PI / 2; pl.position.set(x, y, 0);
     put(new THREE.BoxGeometry(0.030, 0.135, 0.285).translate(x + 0.0165, y, 0), blk, 'rearPlateMount');

@@ -12,15 +12,16 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  * dark ground, and follows the time of day) but as neutral silver, not tinted by the forest.
  * The sun's punctual specular is capped below the bloom threshold: no white flares off a lip.
  */
-function silver(m, contrast = 1.25, gain = 1.35) {
-  m.userData.look = `silver ${contrast} ${gain}`;                            // batch.js: only parts with the same values may share a batch
+function silver(m, contrast = 1.25, gain = 1.35, bowl = 0) {      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
+  m.userData.look = `silver ${contrast} ${gain} ${bowl}`;                            // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.chromeLook = { value: new THREE.Vector2(contrast - 1, gain) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 chromeLook;');
+    sh.uniforms.chromeLook = { value: new THREE.Vector3(contrast - 1, gain, bowl) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 chromeLook;');
     // how much of the surroundings a mirror sees is asked a metre out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
     sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 1.0 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
       .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular )
-{ float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
+{ if (chromeLook.z > 0.0) radiance = mix(radiance, getIBLRadiance(geometryViewDir, geometryViewDir, 0.75), chromeLook.z);
+  float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
   float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, chromeLook.x) * chromeLook.y; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
 #endif
 #include <lights_fragment_end>
@@ -145,6 +146,7 @@ export const TM = {
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
   aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels
+  wheelBowl: () => once('wheelBowl', () => silver(new THREE.MeshStandardMaterial({ name: 'wheelBowl', color: 0xe9ebee, metalness: 1, roughness: 0.27, side: THREE.DoubleSide }), 1.05, 1.45, 0.55)),   // deep rear wheels: satin, and lit from all round inside (9458, 2824, 5683). A plain mirror shows only the dark there
   mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
   aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
   sidewall: () => once('sidewall', () => {
