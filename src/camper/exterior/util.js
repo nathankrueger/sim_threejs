@@ -8,6 +8,7 @@
 // wallpaper/felt alike), shadows respect the holes (sunbeams through windows),
 // and raycasts through holes pass through. Rig-space coordinates.
 import * as THREE from 'three';
+import { trick, SEALANT } from '../../core/tricks.js';
 import { CAMPER } from '../../layout.js';
 import { wallPoint } from './contour.js';
 
@@ -61,16 +62,14 @@ function injectCuts(shader) {
 
 const cutMatCache = new Map();
 /** Clone a material so it respects the cut volumes. */
-// `outdoors`: the rounded shell corners dip a centimetre into the cabin's light-zone
-// box; this tells core/lightzones.js the surface always belongs to the outside.
-const injectCutsOutdoors = (shader) => { injectCuts(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n#define lzZoneW( w ) 0'); };
+// `outdoors`: the rounded shell corners dip a centimetre into the cabin's light-zone box; `room` tells core/lightzones.js the surface always belongs to the outside.
 export function cutMaterial(base, outdoors = false) {
   const key = base.uuid + (outdoors ? '|out' : '');
   if (cutMatCache.has(key)) return cutMatCache.get(key);
   const m = base.clone();
-  const inject = outdoors ? injectCutsOutdoors : injectCuts, own = base.onBeforeCompile, ownKey = base.customProgramCacheKey();   // clone() drops the base's own shader hook (gelcoat gloss)
-  m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); inject(sh); }; m.userData.cutMat = true;
-  m.customProgramCacheKey = () => (outdoors ? 'cut-out-' : 'cut-') + base.type + ownKey;
+  const own = base.onBeforeCompile, ownKey = base.customProgramCacheKey();   // clone() drops the base's own shader hook (gelcoat gloss)
+  m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); injectCuts(sh); }; m.userData.cutMat = true; if (outdoors) m.userData.room = 0;
+  m.customProgramCacheKey = () => 'cut-' + (/^onBeforeCompile/.test(ownKey) ? '' : ownKey);
   cutMatCache.set(key, m);
   return m;
 }
@@ -372,14 +371,7 @@ const bumpy = (a, seed) => 0.45 * Math.sin(a * 3 + seed) + 0.33 * Math.sin(a * 7
 /** grey self-levelling lap sealant, dust-stained (5614) */
 export const sealantMat = () => hwMat('sealant', () => {
   const m = new THREE.MeshStandardMaterial({ color: 0x8f918d, roughness: 0.55 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSe = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 q = vSe.xz + 0.02 * sin( vSe.zx * vec2( 31.0, 27.0 ) + 1.0 ) + 0.006 * sin( vSe.zx * vec2( 173.0, 149.0 ) ); float v = sin( q.x * 37.0 + 1.3 ) * sin( q.y * 43.0 ) * 0.09 + sin( q.x * 118.0 + q.y * 31.0 ) * sin( q.y * 97.0 - q.x * 22.0 ) * 0.07; diffuseColor.rgb *= 0.92 + v; }`);
-  };
-  m.customProgramCacheKey = () => 'sealant';
-  return m;
+  return trick(m, SEALANT);
 });
 /**
  * Lap sealant: a hand-laid band `band` wide around an a x b fitting (rounded by r), uneven outer edge, a bump over

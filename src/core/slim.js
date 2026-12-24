@@ -14,11 +14,12 @@ const isCanvas = (i) => typeof HTMLCanvasElement !== 'undefined' && i instanceof
 /** Pictures that show something (colour, print, light) keep more pixels than those that only shape a surface. Screens that are redrawn stay as they are. */
 export function shrinkTextures(root, { picture = 640 * 1024 >> attempt.level, surface = 256 * 1024 >> attempt.level } = {}) {
   const live = new Set(), role = new Map(); let before = 0, after = 0;
-  eachTexture(root, (t, k) => { const s = t.source; if (t.userData.live) live.add(s); if (!isImage(s.data)) return; const pic = k === 'map' || k === 'emissiveMap' || k === 'alphaMap'; role.set(s, { pic: pic || role.get(s)?.pic, list: [...(role.get(s)?.list || []), t] }); });
+  eachTexture(root, (t, k) => { const s = t.source; if (t.userData.live || t.userData.whole) live.add(s); if (!isImage(s.data)) return; const pic = k === 'map' || k === 'emissiveMap' || k === 'alphaMap'; role.set(s, { pic: pic || role.get(s)?.pic, list: [...(role.get(s)?.list || []), t] }); });
   for (const [s, { pic, list }] of role) {
     const i = s.data, w = i.width, h = i.height, cap = pic ? picture : surface; before += w * h; if (live.has(s) || w * h <= cap) { after += w * h; continue; }
     const k = Math.sqrt(cap / (w * h)), pot = (n) => (THREE.MathUtils.isPowerOfTwo(n) ? THREE.MathUtils.floorPowerOfTwo(Math.max(4, n * k * 1.2)) : Math.max(4, Math.round(n * k)));
     const c = document.createElement('canvas'); c.width = pot(w); c.height = pot(h); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height);
+    for (const t of list) t.dispose();                    // the chip may hold it already, at its old size: a smaller copy written into that place covers only a corner of it (user, iPhone: "white band", the forest's sky lying on the ground)
     s.data = c; s.needsUpdate = true; for (const t of list) t.needsUpdate = true; if (isCanvas(i)) i.width = i.height = 0; after += c.width * c.height;
   }
   console.info(`[slim] pictures ${(before * 5.33 / 1e6).toFixed(0)} -> ${(after * 5.33 / 1e6).toFixed(0)} MB`);
@@ -31,11 +32,10 @@ export function plainMaterials(root) {
   const seen = new Set();
   root.traverse((o) => { for (const m of [].concat(o.material || [])) {
     if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
-    if (m.userData.ownShader) continue;            // has a shader of its own (paint, gelcoat, cut-outs …): leave it alone
+    if (m.userData.ownShader || m.userData.room !== undefined) continue;            // has a shader of its own (paint, gelcoat, cut-outs …): leave it alone
     if (!RELIEF.test(m.name)) for (const k of ['normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k] = null;
     for (const k of ['clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap']) if (m[k]) m[k] = null;
     if (m.isMeshPhysicalMaterial && !GLOSS.test(m.name)) { m.clearcoat = 0; m.sheen = 0; m.iridescence = 0; m.anisotropy = 0; }
-    if (m.isMeshPhysicalMaterial && !m.clearcoat && !m.sheen && !m.transmission && m.defines) delete m.defines.PHYSICAL;
     m.needsUpdate = true;
   } });
   console.info(`[slim] ${seen.size} materials`);

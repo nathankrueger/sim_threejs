@@ -27,7 +27,7 @@ THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
 `;
 
 // materials with a shader of their own whose changes depend on nothing but the name of the change (no values of their own), and that leave the corners where they are
-const SAFE = /^(hatchbox[01]onBeforeCompile\(\) \{\}|fan-in-|exteriorUber|truckSilver|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver)\|(out|in)doors)$/;
+const SAFE = /^(hatchbox[01]onBeforeCompile\(\) \{\}|exteriorUber|tricks)$/;
 const LIVE = new Set(['uuid', 'name', 'version', 'userData', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'onBeforeCompile', 'customProgramCacheKey', '_listeners']);
 const text = (v) => (v == null || typeof v !== 'object' ? String(v) : v.isTexture ? v.uuid : v.toArray ? v.toArray().join() : JSON.stringify(v));
 const look = (m) => Object.keys(m).filter((k) => !LIVE.has(k)).sort().map((k) => k + '=' + text(m[k])).join('|');      // everything but the values in the table
@@ -42,13 +42,13 @@ function kind(o) {
   for (const a of Object.values(A)) if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage) return null;
   const maps = Object.keys(m).some((k) => /map$/i.test(k) && m[k]?.isTexture && k !== 'envMap'), use = ['position', 'normal']; if (maps && !A.uv) return null; if (maps) { use.push('uv'); if (A.uv1) use.push('uv1'); }
   if (own && A.rm) use.push('rm'); if (m.vertexColors) { if (!A.color) return null; use.push('color' + A.color.itemSize); } if (A.tangent && (m.normalMap || m.anisotropy)) use.push('tangent');
-  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() + (m.userData.look || '') : '', m.userData.noSun ? 'no sun' : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
+  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() + (m.userData.look || '') : '', (m.userData.noSun ? 'no sun' : '') + 'room' + (m.userData.room ?? ''), o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
 }
 
 class Batch extends THREE.Mesh {
   constructor(parts, use, table, own) {
     const first = parts[0].material, indexed = !!parts[0].geometry.index, geo = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const o of parts) { nv += o.geometry.attributes.position.count; ni += o.geometry.index?.count || 0; }
-    const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun };
+    const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun, room: first.userData.room };
     mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch2|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
     super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
     this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.raycast = () => {};      // the mouse asks the parts

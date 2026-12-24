@@ -5,6 +5,7 @@
 //
 // Local frame: origin on the ceiling at the middle of the opening, +X forward, +Y up, +Z passenger side.
 import * as THREE from 'three';
+import { trick, SCREEN } from '../../core/tricks.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from '../../core/geom.js';
 
@@ -64,7 +65,7 @@ export function slab(shape, d, bev = 0.0015, { seg = 3, curve = 12 } = {}) {
 
 // ------------------------------------------------------------------------------------------------ materials
 /** Seen from below these parts belong to the cabin's light although they sit above its ceiling (see core/lightzones.js). */
-const indoors = (m, name, extra) => { m.name = name; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define lzZoneW( w ) 1'); extra?.(sh); }; m.customProgramCacheKey = () => 'fan-in-' + (extra ? name : ''); m.userData.dyn = true; return m; };
+const indoors = (m, name) => { m.name = name; m.userData.dyn = true; m.userData.room = 1; return m; };
 export const insideMat = (name, o) => indoors(new THREE.MeshStandardMaterial(o), name);
 
 /**
@@ -72,17 +73,7 @@ export const insideMat = (name, o) => indoors(new THREE.MeshStandardMaterial(o),
  * and an even grey from afar, without shimmer or moiré.
  */
 export function screenMat({ pitch = 0.0017, wire = 0.00044, color = 0x23221f } = {}) {
-  return indoors(new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'fanScreen', (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWeave;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeave = position.xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vWeave;
-float threads( float x, float w ) {
-  float f = max( length( vec2( dFdx( x ), dFdy( x ) ) ) * 1.25, 1e-4 ), a = x - 0.5 * f, b = x + 0.5 * f;
-  float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
-  return mix( clamp( s, 0.0, 1.0 ), w, smoothstep( 0.28, 0.65, f ) );
-}`).replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 q = vWeave / ${pitch.toFixed(5)}; float w = ${(wire / pitch).toFixed(4)}; diffuseColor.a *= 1.0 - ( 1.0 - threads( q.x, w ) ) * ( 1.0 - threads( q.y, w ) ); }`);
-  });
+  return trick(indoors(new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'fanScreen'), SCREEN, [pitch, wire / pitch]);
 }
 
 /**
@@ -132,8 +123,8 @@ export function buildRotor({ sweep = 0.10, R = 0.1465, hub = 0.050, n = 10, y = 
   const lip = turn([[hub + 0.0006, h1], [hub + 0.0014, h1 + 0.0006], [hub + 0.0014, h0 + 0.0065], [hub + 0.0006, h0 + 0.006]], { seg: 48, crease: 3, out: -1 });
   const group = new THREE.Group(), put = (geo, m, name, ro) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = false; q.receiveShadow = true; q.renderOrder = ro; group.add(q); return q; };
   const faces = put(join([g]), body, 'fanBlades', 4), light = put(strip(eB[0]), edge, 'fanBladeEdge', 5), shade = put(strip(eB[1]), dark, 'fanBladeEdge', 5);
-  const wheel = put(join([rim, cup]), body.clone(), 'fanWheel', 4); wheel.material.onBeforeCompile = body.onBeforeCompile; wheel.material.customProgramCacheKey = body.customProgramCacheKey; wheel.material.userData.dyn = true;
-  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.opacity *= 0.62; lines.material.onBeforeCompile = dark.onBeforeCompile; lines.material.customProgramCacheKey = dark.customProgramCacheKey; lines.material.userData.dyn = true;
+  const wheel = put(join([rim, cup]), body.clone(), 'fanWheel', 4); wheel.material.userData.dyn = true;
+  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.opacity *= 0.62; lines.material.userData.dyn = true;
   const disc = put(new THREE.RingGeometry(hub, R, 72, 1).rotateX(Math.PI / 2).translate(0, y, 0), blurMat, 'fanBlur', 4); disc.visible = false;
   for (const q of [disc]) q.userData.dyn = true;
   const o0 = [faces, light, shade].map((q) => q.material.opacity), oB = blurMat.opacity;
