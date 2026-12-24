@@ -12,7 +12,9 @@ const AHEAD = 11;                                                      // progra
 // Apple's chips (and others) compile on the processor's own threads and call a program handed over long before it is finished: the eleven were followed by the next
 // eleven at once, a hundred and sixty compilers ran on every core, and nothing was left for the desktop (user: "nearly crashed the laptop (spinning beachball)").
 // So the programs that are really finished are counted, and never more are at work than half the cores.
-const AT_WORK = Math.max(2, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+let atWork = Math.max(2, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+/** the rig stands, the page only waits for the shaders now: all cores but one may work (a phone waited 14 s here with two of its cores) */
+export const allHands = () => { atWork = Math.max(4, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)); };
 
 export async function preheat(app) {
   const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;
@@ -28,7 +30,7 @@ export async function preheat(app) {
   heat.done = (async () => { while (queue.length) {
     while (out.length && signalled(out[0])) gl.deleteSync(out.shift());
     if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) busy.splice(i, 1);
-    while (queue.length && out.length < AHEAD && busy.length < AT_WORK) {
+    while (queue.length && out.length < AHEAD && busy.length < atWork) {
       const [k, v, f, a] = queue.shift(), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, text(v)), fragmentShader = make(gl.FRAGMENT_SHADER, text(f));
       gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); if (par) busy.push(program); out.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
     }
@@ -42,7 +44,8 @@ export function preheatFailed(app, bad) {
   try { if (localStorage.getItem('noPreheat') === __BUILD_STAMP__) return false; localStorage.setItem('noPreheat', __BUILD_STAMP__); if (localStorage.getItem('noPreheat') !== __BUILD_STAMP__) return false; } catch { return false; } location.reload(); return true;
 }
 
-/** when the page is open: tidy up, and remember a device for which the list is no use (its programs differ), so the next visit does not compile twice */
+/** a while after the page has opened (the first pictures, shadows and reflections still ask for a good part of the list: thrown away right at the opening, they were
+ *  compiled a second time, and an iPhone stood still for 9 s): tidy up, and remember a device for which the list is no use (its programs differ), so the next visit does not compile twice */
 export function preheatDone(app) {
   if (!heat.listed) return; const gl = app.renderer.getContext();
   for (const p of ready.values()) { gl.deleteProgram(p.program); gl.deleteShader(p.vertexShader); gl.deleteShader(p.fragmentShader); } ready.clear();
