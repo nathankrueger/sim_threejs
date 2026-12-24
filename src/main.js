@@ -1,6 +1,8 @@
 // Entry point: build the world, then the rig (truck + camper shell + interior).
 // Parts are imported dynamically and isolated so one broken part never takes
 // down the others. ?only=truck,camperExterior limits which parts load.
+import './core/seenswitch.js';                                      // first of all: before any object exists
+import './core/raychunks.js';
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
 import { buildScenery } from './core/scenery.js';
@@ -10,13 +12,17 @@ import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
+import { installFlatWalk } from './core/flatwalk.js';
 import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
 import { weldAll } from './core/weld.js';
+import { splitTwoSided } from './core/twosided.js';
+import { installStill } from './core/still.js';
 import { installBatches } from './core/batch.js';
+import { patchUp } from './core/patches.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat } from './core/preheat.js';
@@ -92,17 +98,20 @@ const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
+if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); }
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); }
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
+if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); }
+try { installStill(app); } catch (e) { console.error('[still] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true; stage('first pictures'); setTimeout(() => stage('open'), 8000);
+window.__ready = true; stage('first pictures'); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); }

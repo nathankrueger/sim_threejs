@@ -51,7 +51,7 @@ export async function buildTruck(app) {
   app.addCollider(box([D.windshield.bx, 0, -1.0], [D.bumperFrontX, 1.42, 1.0]), { walkable: false, object: app.root, name: 'truck.front' });
   app.addCollider(box([D.rearBumper.backX, 0, -D.flareHalfW], [D.cabBackX, D.bed.railY, D.flareHalfW]), { walkable: false, object: app.root, name: 'truck.bed' });
   for (const s of [1, -1]) {
-    app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 1.0 : -1.14], [D.boardX[1], 0.46, s > 0 ? 1.14 : -1.0]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
+    app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 0.90 : -1.04], [D.boardX[1], 0.41, s > 0 ? 1.04 : -0.90]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
   }
 
   // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)

@@ -3,13 +3,12 @@
 // HUD, steering wheel/column/stalks, center stack (4 chrome knobs), console,
 // seats (seats.js), door trims (attached to door groups), everything overhead (overhead.js).
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, ghZ, backX, skinY } from './dims.js';
-import { TM, fordOvalMat } from './mats.js';
+import { D, ghZ, backX } from './dims.js';
+import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox } from '../core/geom.js';
-import { shapeFrom, shell, topT } from './body-cab.js';
-import { frameAt, lerp, subdivide } from './sculpt.js';
+import { shapeFrom, slab, shell, topT } from './body-cab.js';
+import { fillet, frameAt, lerp, subdivide } from './sculpt.js';
 import { buildDash, buildWheel, buildColumn } from './dash.js';
 import { skin } from './dash-kit.js';
 import { buildScreens } from './screens.js';
@@ -43,36 +42,7 @@ function ribTex() {
 const carpetY = (x, y0) => y0 + 0.010 + 0.075 * Math.max(0, (x - 3.46) / 0.24) ** 1.6;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Extrude an XY profile (x forward, y up) across Z from z0 to z1 with rounded ends. */
-function zExtrude(profile, z0, z1, material, { bevel = 0.012 } = {}) {
-  const sh = shapeFrom(profile);
-  let g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(1e-3, z1 - z0 - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 3, curveSegments: 10 });
-  g.translate(0, 0, z0 + bevel);
-  g.deleteAttribute('normal');
-  const uvs = g.attributes.uv; g.deleteAttribute('uv');
-  g = mergeVertices(g, 1e-5);
-  g.computeVertexNormals();
-  // simple planar UVs for leather/grain textures
-  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getZ(i) * 2.5; uv[i * 2 + 1] = (p.getX(i) + p.getY(i)) * 2.5; }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
 const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
-
-/** The dash's outer ends lean in with the body: everything beyond 62 cm from the middle is drawn in to stay 7 cm inside the skin at its height. */
-function fitToBody(group) {
-  const v = new THREE.Vector3(), Z0 = 0.62, inv = new THREE.Matrix4(); group.updateMatrixWorld(true);
-  group.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes.position || o.userData.placed) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
-    o.geometry = o.userData.fine ? o.geometry.clone() : subdivide(o.geometry, 0.045); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
-    inv.copy(o.matrixWorld).invert();
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = Math.abs(v.z), k = Math.min(1, (skinY(v.y) - 0.070 - Z0) / (0.875 - Z0)); if (a > Z0 && k < 1) { v.z = Math.sign(v.z) * (Z0 + (a - Z0) * k); v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z); } }
-    P.needsUpdate = true; o.geometry.computeBoundingSphere();
-  });
-}
 
 /** The cab's rear top corners are well rounded: trims there are drawn in to stay `d` behind the painted surface. */
 function keepBehindSkin(root, names, d = 0.018) {
@@ -97,7 +67,6 @@ export function buildInterior(app, root, { cab }) {
   // Interior authored around a 2.33 m H-point; shift to layout's H-point and lower the dash to the 56" cowl.
   const DX = D.hx - 2.33;
   const gs = new THREE.Group(); gs.position.set(DX, 0, 0); g.add(gs);       // steering, console, pedals
-  const tan = mat('dashTan');
   const out = { controls: {} };
   const floorY = D.rideHeight.cabFloor;
 
@@ -135,25 +104,23 @@ export function buildInterior(app, root, { cab }) {
   buildDash(g, screens, out);
 
   // ------------------------------------------------- steering column & wheel
-  const wheelPivot = new THREE.Group(); wheelPivot.position.set(2.70, 1.44, -0.42);
-  wheelPivot.rotation.z = -0.48; // tilt: top of wheel toward the dash
+  const wheelPivot = new THREE.Group(); const WP = { x: 3.265 - DX, y: 1.4485, z: -0.440, tilt: 0.376 }; wheelPivot.position.set(WP.x, WP.y, WP.z);   // rim fitted to four photos
+  wheelPivot.rotation.z = -WP.tilt; // tilt: top of wheel toward the dash
   gs.add(wheelPivot);
   const rimMat = mat('leatherTruckBlack');
   const wheel = buildWheel(rimMat); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
-  wheel.userData.oval.material = fordOvalMat();
   out.steering = wheel; out.wheelPivot = wheelPivot;
   // column shroud, shifter and stalk hang off the same axis as the wheel (dash-wheel.js)
-  buildColumn(gs, { x: 2.70, y: 1.44, z: -0.42, tilt: 0.48 }, out.controls);
+  buildColumn(gs, WP, out.controls, DX);
   // pedals: ribbed rubber faces (5490)
   const pedalMat = std('pedalRubber', { color: 0x1b1c1d, roughness: 0.75 });
-  const pedal = (w, h, x, y, z, tilt, ribs, vertical) => {
-    const p = new THREE.Group(); p.position.set(x, floorY + y, z); p.rotation.z = tilt; gs.add(p); p.add(rbox(0.016, h, w, pedalMat, { r: 0.006 }));
-    for (let i = 0; i < ribs; i++) { const f = ((i + 0.5) / ribs - 0.5) * 0.88, r = vertical ? rbox(0.004, h * 0.86, (w * 0.5) / ribs, pedalMat, { r: 0.0012 }) : rbox(0.004, (h * 0.5) / ribs, w * 0.88, pedalMat, { r: 0.0012 }); r.position.set(-0.0085, vertical ? 0 : f * h, vertical ? f * w : 0); p.add(r); }
-    const arm = rbox(0.012, 0.22, 0.014, TM.satinBlack(), { r: 0.004 }); arm.position.set(0.030, h * 0.3 + 0.09, 0); arm.rotation.z = -0.30; p.add(arm); return p;
+  const pedal = (w, h, x, y, z, tilt, ribs, cut) => {                              // world place, `cut`: corners taken off; the arm runs up into the dark under the dash
+    const p = new THREE.Group(), q = slab(shapeFrom(fillet([[-w / 2 + cut, -h / 2], [w / 2 - cut, -h / 2], [w / 2, -h / 2 + cut], [w / 2, h / 2 - cut], [w / 2 - cut, h / 2], [-w / 2 + cut, h / 2], [-w / 2, h / 2 - cut], [-w / 2, -h / 2 + cut]], 0.004, 3)), 0.013, 0.003, pedalMat, 2); p.position.set(x - DX, y, z); p.rotation.z = tilt; gs.add(p); q.rotation.y = -Math.PI / 2; q.position.x = -0.006; p.add(q);
+    for (let i = 0; i < ribs; i++) { const f = ((i + 0.5) / ribs - 0.5) * 0.88, r = rbox(0.004, h * 0.90 - 1.6 * Math.max(0, Math.abs(f * w) - (w / 2 - cut)), (w * 0.5) / ribs, pedalMat, { r: 0.0012 }); r.position.set(-0.0070, 0, f * w); p.add(r); }
+    const arm = rbox(0.012, 0.22, 0.014, TM.satinBlack(), { r: 0.004 }); arm.position.set(0.026, h * 0.2 + 0.09, 0); arm.rotation.z = -0.17; p.add(arm); return p;
   };
-  pedal(0.142, 0.068, 2.975, 0.205, -0.385, 0.50, 9, true);
-  out.gasPedal = pedal(0.056, 0.150, 3.010, 0.165, -0.245, 0.45, 5, true);
-  pedal(0.080, 0.170, 3.050, 0.130, -0.655, 0.55, 7, false);
+  pedal(0.124, 0.068, 3.612, 0.995, -0.520, -0.52, 11, 0.022);
+  out.gasPedal = pedal(0.054, 0.120, 3.630, 1.021, -0.402, -0.52, 6, 0.010);
 
   // ------------------------------------------------------------ console (bins.js)
   out.consoleLid = buildConsole(gs, { floorY }).lid;
@@ -178,12 +145,11 @@ export function buildInterior(app, root, { cab }) {
     buildDoorPanel(key, d);
   }
   out.hoodRelease = buildApertures(g, cab, { pillarTrim, headliner }).hoodRelease;
-  { const d = g.getObjectByName('dash'); if (d) fitToBody(d); }
   keepBehindSkin(g, ['headliner', 'cabBackTrim', 'pillarTrim', 'roofRailTrim']);
 
   // ---------------------------------------------------------------- HUD
-  const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.07), screens.hudMat);
-  hud.position.set(3.72, 1.62, -0.42); hud.rotation.y = -Math.PI / 2; hud.renderOrder = 5;
+  const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.1258, 0.03145), screens.hudMat);
+  hud.position.set(3.72, 1.637, -0.4415); hud.rotation.y = -Math.PI / 2; hud.renderOrder = 5;
   g.add(hud); out.hud = hud;
 
   out.update = (dt, t) => screens.update(dt, t);

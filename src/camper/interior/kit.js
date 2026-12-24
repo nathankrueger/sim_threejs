@@ -5,7 +5,7 @@
 //   +x = viewer's right when facing the cabinet, +y = up, +z = out of the face.
 // makeRun(dir, faceCoord) returns a Group oriented/positioned for that face.
 import * as THREE from 'three';
-import { CAMPER, ZONES, xr, IN } from '../../layout.js';
+import { CAMPER, ZONES, xr, IN, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -20,37 +20,37 @@ const I = CAMPER.interior;
 // ---------------------------------------------------------------------------
 // Key interior dimensions (world meters)
 // ---------------------------------------------------------------------------
-// The room is anchored to its FRONT wall: 5421 puts the lower box's front wall at I.xFront, and in
-// 3107/3105 the bed rail, the cab-thru window wall and the radio wall are all one plane.
-// Rear→front spacing from 3076 (tilt-corrected with the four equal ceiling lights) and 3077/2340.
+// Every number is a measured place (docs/MEASURES.md: all photos from inside and outside solved together, 1 to 2 cm).
 export const K = {
-  F: CAMPER.floorY,                 // aisle floor 1.305
-  W: CAMPER.wingFloorY,             // wing surface 1.585 — also the raised vinyl step and the platform under the table (3095, 3104)
-  CT: ZONES.counterTopY,            // counter top 2.219
-  CEIL: CAMPER.ceilingY,            // 3.337
+  F: CAMPER.floorY,                 // aisle floor 1.394
+  W: CAMPER.wingFloorY,             // wing surface 1.585
+  CT: ZONES.counterTopY,            // counter top 2.335
+  CEIL: CAMPER.ceilingY,            // 3.426, the ridge in the middle: ask ceil() for any other place
+  ceil: ceilingYAt,                 // (x, z) → underside of the ceiling cloth
   PLAT: CAMPER.bedPlatformY,        // 2.220
   CABUNDER: CAMPER.caboverUndersideY,
   xR: I.xRear, xF: I.xFront, zL: I.zLeft, zR: I.zRight,
   basement: I.basementInnerHalf,    // 0.582
+  dinPlat: 1.608, stepTop: 1.652,   // platform under the dinette, and the step in front of the bed 4.4 cm above it (3104, 3095)
   KF: 0.500,                        // kitchen base face plane (z): leaves 3" of drawer depth inside the basement wall below the wing floor
   UF: 0.735,                        // kitchen upper door front plane (z): deep enough for the microwave (3085, 3091)
-  DUF: -0.875,                      // dinette upper door front plane (z)
-  upperBot: 2.870, upperTop: 3.200, // kitchen upper boxes: bottoms just above the window frame (3091, 6178)
-  bulkX: 1.275,                     // front wall, room side: bed opening, radio, cab-thru window all in this plane
-  bedEdgeX: 1.305,                  // front wall, bed side
-  partX: [-0.558, -0.546],          // wallpapered partition between the fridge column and the range (5576, 3091)
-  bedOpenZ: [-0.700, 0.640],        // bed opening, inside the wood trim (3085, 3119)
-  bedOpenTop: 3.160,
+  DUF: -0.850,                      // dinette upper door front plane (z)
+  upperBot: 2.940, upperTop: 3.290, // kitchen upper boxes: 10 cm of wallpaper between the window's frame and their bottoms (3096, 6178)
+  bulkX: 1.305,                     // front wall, room side: bed opening, radio, cab-thru window all in this plane
+  bedEdgeX: 1.335,                  // front wall, bed side
+  partX: [-0.432, -0.420],          // wallpapered partition between the fridge column and the range (5576, 3091)
+  bedOpenZ: [-0.699, 0.661],        // bed opening, inside the wood trim (3085, 3119, 3109)
+  bedOpenTop: 3.280,
   // the opening is low only in the middle, where you climb in; on both sides its sill steps up: right over the counter end (3085),
   // left over the dinette bench, the post standing right at the bench's aisle end (3105; user)
-  bedNotch: { z: 0.420, zl: -0.150, y: 0.165 },
-  bathX1: -0.696,                   // bath front wall plane
-  bathZ: -0.270,                    // bath aisle wall plane (aisle face)
+  bedNotch: { z: 0.465, zl: -0.198, y: 0.180 },
+  bathX1: -0.636,                   // bath front wall plane
+  bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 4 cm further out (bath/index.js)
   bathFloor: 1.600,
-  seatTop: 1.945,                   // cushion tops / bench decks / table: table just under counter height (5576), seat from 3095 and 3104
-  seatBase: 1.830,
-  tableTop: 2.185,
-  dinetteAisleZ: -0.164,
+  seatTop: 2.095,                   // cushion tops / bench decks / table: the table runs just under the window's trim and 2 cm above the counter (3077, 2340, 5576)
+  seatBase: 2.003,
+  tableTop: 2.355,
+  dinetteAisleZ: -0.188,            // aisle face of the benches and of the spice cabinet (3104, 3105, 3095, 3072)
 };
 
 // ---------------------------------------------------------------------------
@@ -62,13 +62,14 @@ export function lmat(name) {
   let m;
   switch (name) {
     case 'birch': m = new THREE.MeshStandardMaterial({ color: 0xd9c3a0, roughness: 0.7 }); break;
-    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xcfb48a, roughness: 0.75 }); break;
+    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xbd9763, roughness: 0.6 }); break;
     case 'cabInterior': m = new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 }); break;
     case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.55 }); break;
     case 'blackMatte': m = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.85 }); break;
     case 'hingeNickel': m = new THREE.MeshStandardMaterial({ color: 0x8b867c, metalness: 0.92, roughness: 0.34 }); break;   // satin nickel hinges and latches (3071, 3109)
     case 'whitePlastic': m = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.4 }); break;
+    case 'jointBead': m = new THREE.MeshStandardMaterial({ color: 0xd9d5ca, roughness: 0.5 }); break;   // the pale strip where walls, ceiling and panels meet
     case 'linerWhite': m = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.35 }); break;
     case 'lcdOff': m = new THREE.MeshStandardMaterial({ color: 0x1a1f1c, roughness: 0.2 }); break;
     case 'tableTop': m = mat('greystokes').clone(); break;
@@ -100,20 +101,31 @@ function stripeTex() {
 
 /** Solid Greystokes oak: doors, drawer fronts, frames, trim. */
 export const wood = () => mat('greystokes');
+/** The same oak, stained darker: round the bed opening (3085). */
+export const woodDark = () => mat('greystokesDark');
 /** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
 export const ply = () => mat('greystokesPly');
+/** The same ply stained almost black: every fixed panel of the kitchen's base (3096, 6178). */
+export const charcoal = () => mat('greystokesCharcoal');
 
-// Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of eight straight-grained
-// 75 mm boards (v 0–0.6 m), wide ones from the two flame-figured panels (v 0.6–0.9–1.2 m). Along the grain a part stays inside the
-// 1.2 m tile, whose ends do not meet; longer parts are stretched to fit. Seeded, so the same build always looks the same.
+// Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of seven straight-grained
+// 75 mm boards (0–0.525 m from the top of the picture), sawn ends from the strip of end grain below them, wide parts from the two flame-figured
+// panels (0.6–0.9–1.2 m). Along the grain a part stays inside the 1.2 m tile, whose ends do not meet; longer parts are stretched to fit. Seeded, so the
+// same build always looks the same. The texture's v runs up from the bottom of the picture: hence 1.2 − v.
 let _seed = 20261222;
 const rand = () => { _seed ^= _seed << 13; _seed ^= _seed >>> 17; _seed ^= _seed << 5; return (_seed >>> 0) / 4294967296; };
 function cutBoard(g, w, h, d, grain) {
-  const along = { x: w, y: h, z: d }[grain], across = Math.max(...['x', 'y', 'z'].filter((k) => k !== grain).map((k) => ({ x: w, y: h, z: d }[k]))), slack = (room) => (rand() - 0.5) * Math.max(0, room - across - 0.004);
-  const v = across < 0.073 ? ((rand() * 8 | 0) + 0.5) * 0.075 + slack(0.075) : across < 0.297 ? (rand() < 0.5 ? 0.75 : 1.05) + slack(0.3) : 0.9 + slack(0.6);
-  const fit = Math.min(1, 1.19 / along), u = 0.6 + (rand() - 0.5) * Math.max(0, 1.19 - along * fit), flip = rand() < 0.5 ? -1 : 1, uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 0.6 * fit * flip + u) / 0.6, uv.getY(i) + v / 0.6);
+  const S = { x: w, y: h, z: d }, along = S[grain], cross = ['x', 'y', 'z'].filter((k) => k !== grain), across = Math.max(...cross.map((k) => S[k])), wide = cross[S[cross[0]] >= S[cross[1]] ? 0 : 1], thin = cross[wide === cross[0] ? 1 : 0], slack = (room) => (rand() - 0.5) * Math.max(0, room - across - 0.004);
+  const v = across < 0.073 ? ((rand() * 7 | 0) + 0.5) * 0.075 + slack(0.075) : across < 0.297 ? (rand() < 0.5 ? 0.75 : 1.05) + slack(0.3) : 0.9 + slack(0.6);
+  const fit = Math.min(1, 1.19 / along), u = 0.6 + (rand() - 0.5) * Math.max(0, 1.19 - along * fit), flip = rand() < 0.5 && grain !== 'y' ? -1 : 1, uv = g.attributes.uv, P = g.attributes.position, get = { x: 'getX', y: 'getY', z: 'getZ' }, ends = endFaces(g, grain), k = Math.min(1, 0.07 / S[thin]);      // upright flames point up
+  for (let i = 0; i < uv.count; i++) if (ends[i]) uv.setXY(i, (P[get[wide]](i) + v) / 0.6, (1.2 - 0.5625 + P[get[thin]](i) * k) / 0.6); else uv.setXY(i, (uv.getX(i) * 0.6 * fit * flip + u) / 0.6, uv.getY(i) + (1.2 - v) / 0.6);
   return g;
+}
+/** which corners belong to the two sawn ends; on a rounded box the whole triangle decides, so that nothing is smeared over an edge */
+function endFaces(g, grain) {
+  const N = g.attributes.normal, out = new Uint8Array(N.count), c = { x: 0, y: 1, z: 2 }[grain], n = [0, 0, 0];
+  for (let i = 0; i < N.count; i += g.index ? 1 : 3) { const m = g.index ? 1 : 3; n[0] = n[1] = n[2] = 0; for (let j = 0; j < m; j++) { n[0] += Math.abs(N.getX(i + j)); n[1] += Math.abs(N.getY(i + j)); n[2] += Math.abs(N.getZ(i + j)); } if (n[c] > n[(c + 1) % 3] && n[c] > n[(c + 2) % 3]) for (let j = 0; j < m; j++) out[i + j] = 1; }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +149,34 @@ export function slab(parent, min, max, material, opts = {}) {
   const m = meshBox(w, h, d, material, [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2], opts);
   if (parent) parent.add(m);
   return m;
+}
+
+/** Places across the cabin where the ceiling bends, between z0 and z1 (for tops that follow it). */
+export const ceilStops = (z0, z1) => [z0, ...[-0.9, -0.70, -0.66, -0.612, -0.3, 0, 0.3, 0.612, 0.66, 0.70, 0.9].filter((z) => z > z0 + 0.004 && z < z1 - 0.004), z1];
+/** A wall across the cabin (thin along x) whose top runs up to the ceiling's own line. */
+export function ceilWall(parent, [x0, y0, z0], [x1, z1], material, { tile = 0.9, over = 0.005, cast = true } = {}) {
+  const zs = ceilStops(z0, z1), g = new THREE.BoxGeometry(x1 - x0, 1, 1, 1, 1, zs.length - 1), p = g.attributes.position, n = zs.length - 1;
+  for (let i = 0; i < p.count; i++) { const x = (x0 + x1) / 2 + p.getX(i), z = zs[Math.round((p.getZ(i) + 0.5) * n)]; p.setXYZ(i, x, p.getY(i) > 0 ? K.ceil(x, z) + over : y0, z); }
+  boxProjectUV(g, tile, { grainAxis: 'y' }); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
+}
+/**
+ * The pale bead where a wall across the cabin meets the ceiling, on the wall's face at x, `d` thick (negative: toward the rear), from z0 to z1: a flat strip under the
+ * ceiling, a thin line round the end of the padded roll (3085, 2802, 5576).
+ */
+export function ceilBead(parent, x, d, z0, z1) {
+  const p = [], flat = (z) => [z, K.ceil(x, z), 0.0085], [a, b] = CEIL.fold, roll = rollAt(x).map(([q, y], i, r) => [q, y, i === r.length - 1 ? 0.0085 : 0.0032]);
+  for (const z of ceilStops(z0, z1)) { const s = Math.sign(z), q = Math.abs(z); if (q < a - 1e-6 || q > b + 1e-6) p.push(flat(z)); else if (z === s * a) (s > 0 ? roll : [...roll].reverse()).forEach(([o, y, t]) => p.push([s * o, y, t])); }
+  const v = [], ix = [], n = p.length, off = p.map((q, i) => {                                                 // down and toward the middle, square to the cloth
+    if (i === 0 || i === n - 1 || q[2] > 0.005) return [q[0], q[1] - q[2]];
+    const [a0, b0] = [p[i - 1], p[i + 1]], dz = b0[0] - a0[0], dy = b0[1] - a0[1], L = Math.hypot(dz, dy) || 1; return [q[0] + dy / L * q[2], q[1] - dz / L * q[2]]; });
+  const quad = (A, B, C, D) => { const o = v.length / 3; v.push(...A, ...B, ...C, ...D); ix.push(...(d < 0 ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2])); };
+  for (let i = 0; i + 1 < n; i++) {
+    const [z, y] = p[i], [zz, yy] = p[i + 1], [w, u] = off[i], [ww, uu] = off[i + 1];
+    quad([x + d, u, w], [x + d, uu, ww], [x + d, yy + 0.004, zz], [x + d, y + 0.004, z]); quad([x, u, w], [x, uu, ww], [x + d, uu, ww], [x + d, u, w]);      // its face and its underside
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'ceilingBead'; m.receiveShadow = true; parent.add(m); return m;
 }
 
 /** Lay the wood-look floor tiles on a slab: rows along `run` ('x' or 'z'), the first row's edge and the tiles' origin at `at` = [x, z] (world). */
@@ -313,7 +353,7 @@ export function roundVent(r = 0.058) {
 // Like the real casework the box stands behind the 19 mm face frame with its inner faces flush with the
 // opening: no pale box edge shows inside the frame and no two faces share a plane.
 export const CARCASS_RECESS = 0.0196;
-export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null } = {}) {
+export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = null, shelves = [], noTop = false, dip = null, cap = null } = {}) {
   const im = m || matTiled('wallpaper', 1, 1), paper = im === matTiled('wallpaper', 1, 1);          // every cabinet in this camper is papered inside with the wall's linen (user; 3083, 3108)
   const box = (w, h, d) => boxGeo(w, h, d, paper ? { tile: 0.9 } : {});                  // papered cabinets carry the wall's linen at its real scale
   const g = new THREE.Group(); g.userData.static = true;
@@ -333,7 +373,9 @@ export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = n
     parts.push([box(t, h, df), [x, cy, z1 - df / 2]], [box(t, hb, db), [x, y0 + hb / 2, z1 - df - db / 2]]);
   }
   for (const sy of shelves) parts.push([box(w - 2 * t - 0.002, t, d - 0.03), [cx, sy, zc - 0.015]]);
-  const mesh = new THREE.Mesh(mergeAt(parts), im);
+  const geo = mergeAt(parts), P = geo.attributes.position;
+  if (cap) for (let i = 0; i < P.count; i++) if (P.getY(i) > y1 - t - 0.001) P.setY(i, P.getY(i) + Math.min(0, cap(P.getZ(i)) - y1));      // the ceiling falls toward the wall: the box's top falls with it
+  const mesh = new THREE.Mesh(geo, im);
   mesh.receiveShadow = true; mesh.castShadow = paper;       // the deep papered ones keep sun from the shell's corner joints out
   g.add(mesh);
   parent.add(g);

@@ -12,16 +12,17 @@ import { worldUV } from '../soft.js';
 import { join } from './parts.js';
 
 export const M = {
-  xL: -1.930, xR: -0.925, zB: -1.145, zD: -0.312,       // liner faces: rear wall, front wall, driver wall, door wall
+  xL: -1.870, xR: -0.865, zB: -1.145, zD: -0.312,       // liner faces: rear wall, front wall, driver wall, door wall
   chL: 0.130, chR: 0.120, rc: 0.055,                    // corner chamfers, corner radius
-  pan: 1.322, ledge: 1.600, counter: 2.152, strip: 2.238,
-  panX0: -1.500, panZ0: -0.572, sill: 1.340,
-  ceil: 3.329, cove: 0.055,
-  sink: { x: -1.262, z: -0.905, a: 0.180, b: 0.125 },
+  pan: 1.411, ledge: 1.600, counter: 2.241, strip: 2.327,       // the pan lies at the aisle floor, the ledge over the wing: only 19 cm between them
+  panX0: -1.440, panZ0: -0.572, sill: 1.429,
+  ceil: 3.392, fall: 0.1914, cove: 0.055,               // the ceiling falls toward the driver wall with the roof's shoulder (3073, 3075): ceilAt()
+  sink: { x: -1.202, z: -0.905, a: 0.180, b: 0.125 },
 };
+export const ceilAt = (z) => M.ceil - M.fall * Math.max(0, M.zD - z);
 
 // ---- vanity front edge, z = g(x): soap ledge → S-curve → bulge at the sink (traced from three photos)
-const EDGE = [[-2.1, -1.030], [-1.66, -1.030], [-1.605, -1.020], [-1.560, -0.985], [-1.522, -0.915], [-1.484, -0.832], [-1.430, -0.762], [-1.355, -0.714], [-1.262, -0.686], [-1.150, -0.672], [-1.000, -0.664], [-0.800, -0.663]];
+const EDGE = [[-2.040, -1.030], [-1.600, -1.030], [-1.545, -1.020], [-1.500, -0.985], [-1.462, -0.915], [-1.424, -0.832], [-1.370, -0.762], [-1.295, -0.714], [-1.202, -0.686], [-1.090, -0.672], [-0.940, -0.664], [-0.740, -0.663]];
 const TAB = (() => {
   const n = EDGE.length, dx = [], d = [], m = [];
   for (let i = 0; i < n - 1; i++) { dx.push(EDGE[i + 1][0] - EDGE[i][0]); d.push((EDGE[i + 1][1] - EDGE[i][1]) / dx[i]); }
@@ -40,7 +41,7 @@ const box2 = (x, z, x0, x1, z0, z1, r) => { const qx = Math.abs(x - (x0 + x1) / 
 const S2 = Math.SQRT1_2;
 
 export function tubDistance(x, y, z, door) {
-  const low = Math.min(1, Math.max(0, (M.ledge + 0.05 - y) / 0.33)), lean = 0.055 * low * low * (3 - 2 * low);          // the pan's front side slopes in
+  const low = Math.min(1, Math.max(0, (M.ledge + 0.05 - y) / (M.ledge + 0.052 - M.pan))), lean = 0.040 * low * low * (3 - 2 * low);          // the pan's front side slopes in
   // walls and chamfered corners
   const wl = x - M.xL, wr = (M.xR - lean - x), wb = z - M.zB;
   let w = cove(wl, wb, 0.02); w = cove(w, wr, 0.02);
@@ -48,10 +49,10 @@ export function tubDistance(x, y, z, door) {
   const open = Math.max(Math.abs(x - (door[0] + door[1]) / 2) - (door[1] - door[0]) / 2, M.sill - y);
   w = cove(w, round(M.zD - z, -open, 0.008), M.rc);
   // floor: the pan inside the L-shaped platform
-  const dn = Math.min(1, Math.max(0, (M.ledge - y) / 0.278)), p = box2(x, z, M.panX0 + 0.024 * dn, -0.70, M.panZ0 + 0.016 * dn, -0.10, 0.062);
+  const dn = Math.min(1, Math.max(0, (M.ledge - y) / (M.ledge - M.pan))), p = box2(x, z, M.panX0 + 0.024 * dn, -0.70, M.panZ0 + 0.016 * dn, -0.10, 0.062);
   const base = cove(round(y - M.ledge, -p, 0.024), y - M.pan, 0.034);
   // vanity: counter slab with a fat rolled lip over a skirt that drifts rearward toward its foot
-  const t = Math.min(1, Math.max(0, (M.counter - y) / 0.55));
+  const t = Math.min(1, Math.max(0, (M.counter - y) / (M.counter - M.ledge)));
   const top = round(round(edgeD(x, z), y - M.counter, 0.024), M.counter - 0.062 - y, 0.022);
   const skirt = round(edgeD(x + 0.050 * t, z) + 0.015, y - M.counter + 0.03, 0.01);
   let f = cove(base, cove(top, skirt, 0.014), 0.055);
@@ -135,11 +136,13 @@ export function buildMold(ctx, { door, doorTop, fan }) {
 
   // liner sheets above the strip, coved into the ceiling
   const { loop, wall } = plan(door), y0 = M.strip - 0.006, y1 = M.ceil - M.cove, arc = Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI / 2; return [M.cove * (1 - Math.cos(a)), y1 + M.cove * Math.sin(a)]; });
-  add(worldUV(sweep(wall, [[0, y0], [0, doorTop]]), 1), fg, 'bathLiner');
-  add(worldUV(sweep(loop, [[0, doorTop], ...arc], true), 1), fg, 'bathLinerTop');
+  // everything near the ceiling leans with it: walls and coves are drawn for a level ceiling and pulled down toward the driver wall
+  const lean = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (ceilAt(p.getZ(i)) - M.ceil) * Math.min(1, Math.max(0, (p.getY(i) - 2.9) / (M.ceil - 2.9)))); return g; };
+  add(worldUV(lean(sweep(wall, [[0, y0], [0, 2.9], [0, doorTop]])), 1), fg, 'bathLiner');
+  add(worldUV(lean(sweep(loop, [[0, doorTop], ...arc], true)), 1), fg, 'bathLinerTop');
   const inner = loop.map((p) => new THREE.Vector2(p.x + p.nx * M.cove, -(p.z + p.nz * M.cove))).filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 1e-3), sh = new THREE.Shape(THREE.ShapeUtils.isClockWise(inner) ? inner.reverse() : inner), h = fan.half, fx = fan.x, fz = -fan.z;
   sh.holes.push(new THREE.Path([new THREE.Vector2(fx - h, fz - h), new THREE.Vector2(fx - h, fz + h), new THREE.Vector2(fx + h, fz + h), new THREE.Vector2(fx + h, fz - h)]));
-  const cg = new THREE.ShapeGeometry(sh); cg.rotateX(Math.PI / 2); cg.scale(1, 1, -1); { const i = cg.index.array; for (let k = 0; k < i.length; k += 3) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; } } cg.translate(0, M.ceil, 0); cg.computeVertexNormals();
+  const cg = new THREE.ShapeGeometry(sh); cg.rotateX(Math.PI / 2); cg.scale(1, 1, -1); { const i = cg.index.array; for (let k = 0; k < i.length; k += 3) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; } } cg.translate(0, M.ceil, 0); lean(cg); cg.computeVertexNormals();
   if (cg.attributes.normal.getY(0) > 0) { const i = cg.index.array; for (let k = 0; k < i.length; k += 3) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; } cg.computeVertexNormals(); }
   add(worldUV(cg, 1), fg, 'bathCeiling');
 
@@ -149,8 +152,8 @@ export function buildMold(ctx, { door, doorTop, fan }) {
   add(join([strip, ...heads]), mat('trimAluminum'), 'bathStrip');
 
   // soap ribs molded into the narrow ledge
-  const ribs = []; for (let i = 0; i < 5; i++) { const g = new THREE.CapsuleGeometry(0.0085, 0.052, 6, 12); g.rotateX(Math.PI / 2); g.scale(1.25, 0.62, 1); ribs.push(g.translate(-1.780 + i * 0.038, M.counter - 0.0006, -1.085)); }
-  const rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-1.812, -1.127], [-1.70, -1.130], [-1.592, -1.127], [-1.588, -1.085], [-1.592, -1.045], [-1.70, -1.042], [-1.812, -1.045], [-1.816, -1.085]].map(([x, z]) => new THREE.Vector3(x, M.counter - 0.0012, z)), true, 'centripetal'), 72, 0.0038, 8, true); ribs.push(rim);
+  const ribs = []; for (let i = 0; i < 5; i++) { const g = new THREE.CapsuleGeometry(0.0085, 0.052, 6, 12); g.rotateX(Math.PI / 2); g.scale(1.25, 0.62, 1); ribs.push(g.translate(-1.720 + i * 0.038, M.counter - 0.0006, -1.085)); }
+  const rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-1.752, -1.127], [-1.640, -1.130], [-1.532, -1.127], [-1.528, -1.085], [-1.532, -1.045], [-1.640, -1.042], [-1.752, -1.045], [-1.756, -1.085]].map(([x, z]) => new THREE.Vector3(x, M.counter - 0.0012, z)), true, 'centripetal'), 72, 0.0038, 8, true); ribs.push(rim);
   add(worldUV(join(ribs), 1), fg, 'bathSoapRibs');
 
   // fine anti-slip texture on the pan's flat floor
@@ -158,6 +161,6 @@ export function buildMold(ctx, { door, doorTop, fan }) {
   for (let r = -1; r < 9; r++) for (let q = -1; q < 9; q++) { const cx = q * 16 + (r & 1 ? 8 : 0), cy = r * 16, gr = x.createRadialGradient(cx, cy, 0, cx, cy, 7.5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, '#d0d0d0'); gr.addColorStop(1, 'rgba(64,64,64,0)'); x.fillStyle = gr; x.fillRect(cx - 8, cy - 8, 16, 16); }
   const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(1 / 0.036, 1 / 0.036); bump.anisotropy = 8;
   const pm = fg.clone(); pm.name = 'fiberglassPan'; pm.bumpMap = bump; pm.bumpScale = 0.6; pm.roughness = 0.3; pm.clearcoat = 0.35;
-  const [ax, bx, az, bz, r] = [-1.434, -1.046, -0.514, -0.362, 0.03], fs = new THREE.Shape(); fs.moveTo(ax + r, -bz); fs.lineTo(bx - r, -bz); fs.quadraticCurveTo(bx, -bz, bx, -bz + r); fs.lineTo(bx, -az - r); fs.quadraticCurveTo(bx, -az, bx - r, -az); fs.lineTo(ax + r, -az); fs.quadraticCurveTo(ax, -az, ax, -az - r); fs.lineTo(ax, -bz + r); fs.quadraticCurveTo(ax, -bz, ax + r, -bz);
+  const [ax, bx, az, bz, r] = [-1.374, -0.986, -0.514, -0.362, 0.03], fs = new THREE.Shape(); fs.moveTo(ax + r, -bz); fs.lineTo(bx - r, -bz); fs.quadraticCurveTo(bx, -bz, bx, -bz + r); fs.lineTo(bx, -az - r); fs.quadraticCurveTo(bx, -az, bx - r, -az); fs.lineTo(ax + r, -az); fs.quadraticCurveTo(ax, -az, ax, -az - r); fs.lineTo(ax, -bz + r); fs.quadraticCurveTo(ax, -bz, ax + r, -bz);
   const pg = new THREE.ShapeGeometry(fs, 8); pg.rotateX(-Math.PI / 2); pg.translate(0, M.pan + 0.0007, 0); add(worldUV(pg, 1), pm, 'bathPanTexture');
 }

@@ -2,10 +2,10 @@
 // RayZar Automatic TV antenna, fridge roof vent, plumbing vent caps,
 // solar cable entry gland. Placement from photos 5614 / 6251 / 2772.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, xr } from '../../layout.js';
+import { OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe, tube, mergeGeometries } from '../../core/geom.js';
-import { roofYAt, roofSlopeAt } from './shell.js';
+import { roofYAt, roofSlopeAt, roofTiltAt } from './shell.js';
 import { roundQuad, ringLoft, sealant, hwMat } from './util.js';
 
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
@@ -34,7 +34,7 @@ function solarTexture() {
 }
 
 /** feet: [[across, along], …] in panel coordinates, on the edges where the photos show them; each gets its sealant blob */
-function solarPanel(longAlongX, at, feet) {
+function solarPanel(longAlongX, at, feet, tilt = 0) {
   const g = new THREE.Group(), L = PL, W = PW, T = PT;
   const cells = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, L - 0.02), hwMat('solarGlass', () => new THREE.MeshPhysicalMaterial({ map: solarTexture(), roughness: 0.45, specularIntensity: 0.4, clearcoat: 1, clearcoatRoughness: 0.03 })));
   cells.rotation.x = -Math.PI / 2; cells.position.y = T / 2 - 0.002;
@@ -49,7 +49,7 @@ function solarPanel(longAlongX, at, feet) {
   back.position.y = T / 2 - 0.006; g.add(back);
   feet.forEach(([px, pz], k) => {   // Z-bracket: up the frame, down to the roof, foot under grey sealant
     const ex = Math.abs(px) > W / 2 ? Math.sign(px) : 0, ez = ex ? 0 : Math.sign(pz), ax = ex ? ex * W / 2 : px, az = ez ? ez * L / 2 : pz;
-    const wx = at.x + (longAlongX ? pz : px), wz = at.z + (longAlongX ? -px : pz), foot = roofYAt(wx, wz) - at.y;
+    const wx = at.x + (longAlongX ? pz : px), wz = at.z + (longAlongX ? -px : pz), foot = (roofYAt(wx, wz) - at.y + Math.tan(tilt) * (wz - at.z)) * Math.cos(tilt);
     const br = new THREE.Mesh(mergeGeometries([box(ex ? 0.004 : 0.05, T / 2 - foot, ez ? 0.004 : 0.05, ax + ex * 0.003, (T / 2 + foot) / 2 - 0.004, az + ez * 0.003), box(ex ? 0.05 : 0.05, 0.004, ez ? 0.05 : 0.05, ax + ex * 0.027, foot + 0.003, az + ez * 0.027)]), anodised()); g.add(br);
     const blob = sealant(0, 0, 0, 0.044, { seed: 3 + k * 1.7 + at.x, screws: 0, h: 0.011 }); blob.scale.set(ez ? 1.25 : 0.9, 1, ex ? 1.25 : 0.9); blob.position.set(ax + ex * 0.036, foot + 0.0005, az + ez * 0.036); g.add(blob);
     for (const o of [-0.013, 0.013]) { const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6), mat('steelGalv')); bolt.position.set(blob.position.x + (ez ? o : 0), foot + 0.0125, blob.position.z + (ex ? o : 0)); g.add(bolt); }
@@ -96,7 +96,7 @@ function ventCap(seed) {
  * lip, 0.165 tall; local +Y up, feet on the diagonals.
  */
 function rayzar() {
-  const g = new THREE.Group(); g.name = 'tvAntenna';
+  const g = new THREE.Group(); g.name = 'tvAntenna'; g.scale.setScalar(1.17);      // 41 cm across, as in 9458 and 5614
   const white = new THREE.MeshStandardMaterial({ color: 0xefefea, roughness: 0.42 });
   const grey = new THREE.MeshStandardMaterial({ color: 0x8c9093, roughness: 0.5 });
   const footMat = new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: 0.45, metalness: 0.25 });
@@ -199,23 +199,23 @@ export function buildRoof(app, group) {
   group.add(R);
   const at = (obj, x, z, lift = 0) => {
     obj.position.set(x, roofYAt(x, z) + lift, z);
-    obj.rotation.z = roofSlopeAt(x, z);
+    obj.rotation.set(roofTiltAt(x, z), 0, roofSlopeAt(x, z));      // lies on the roof, on the shoulders leaning outward
     R.add(obj);
     return obj;
   };
   // the deck between the AC and the panels is smooth: the light stripes there in 5614 are sun between the panels, not ribs (user)
-  // three 200 W panels at one common height just above the plateau
-  const yP = roofYAt(0, 0) + 0.054;
-  const panel = (long, x, z, feet, y = yP) => { const p = solarPanel(long, new THREE.Vector3(x, y, z), feet); p.position.set(x, y, z); R.add(p); return p; };
+  // three 200 W panels: one level across the gable behind the AC, two long ones beside it that hang down toward the outside (5546, 2824, 9458, 1518)
+  const Q = OPENINGS.roof.panels, S = Q.side, zS = (S.inner[0] + S.outer[0]) / 2, yS = (S.inner[1] + S.outer[1]) / 2, lean = Math.atan2(S.inner[1] - S.outer[1], S.outer[0] - S.inner[0]);
+  const panel = (long, x, z, feet, y, tilt = 0) => { const p = solarPanel(long, new THREE.Vector3(x, y, z), feet, tilt); p.position.set(x, y, z); p.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt)); R.add(p); return p; };
   const xA = OPENINGS.roof.ac.x, e = PW / 2 + 0.03, l = PL / 2 + 0.03;          // panels hug the AC as in photos 5614 / 6251
-  const xR0 = xA - 0.99;
-  const p1 = panel(false, xR0, -0.06, [[-e, -0.56], [-e, 0.52], [e, -0.56], [e, 0.30]], roofYAt(xR0, 0) + 0.040);      // rear, transverse; the cables run in the gap behind the AC
-  const p2 = panel(true, xA + 0.21, -0.79, [[-e, 0.62], [-e, -0.60]]);                         // driver side: feet on the inboard edge
-  const p3 = panel(true, xA + 0.21, 0.79, [[e, 0.62], [e, -0.60]]);                            // passenger side
+  const xR0 = Q.cross.x;
+  const p1 = panel(false, xR0, -0.01, [[-e, -0.56], [-e, 0.52], [e, -0.56], [e, 0.30]], Q.cross.y);      // rear, transverse; the cables run in the gap behind the AC
+  const p2 = panel(true, S.x, -zS, [[-e, 0.62], [-e, -0.60]], yS, -lean);                         // driver side: feet on the inboard edge
+  const p3 = panel(true, S.x, zS, [[e, 0.62], [e, -0.60]], yS, lean);                            // passenger side
   // cabling behind the AC (6251): black leads with their plugs tied together, a red/black pair on to the passenger panel and the vent
   const blk = hwMat('wireBlack', () => new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.6 })), red = hwMat('wireRed', () => new THREE.MeshStandardMaterial({ color: 0x8e1512, roughness: 0.55 }));
-  const y0 = roofYAt(-0.32) + 0.006, xg = (xA - 0.515 + xR0 + PW / 2) / 2;                       // middle of the gap
-  const W3 = (pts, m, r = 0.0042) => R.add(tube(pts.map(([x, y, z]) => [x, y0 + y, z]), r, m, { segments: 40, radial: 6 }));
+  const y0 = roofYAt(-0.32) + 0.002, xg = (xA - 0.515 + xR0 + PW / 2) / 2;                       // middle of the gap
+  const W3 = (pts, m, r = 0.0042) => R.add(tube(pts.map(([x, y, z]) => [x, roofYAt(x, z) + 0.006 + Math.max(0.002, y), z]), r, m, { segments: 40, radial: 6 }));
   W3([[xg + 0.05, 0.02, -0.50], [xg + 0.01, 0.002, -0.36], [xg - 0.005, 0.004, -0.18], [xg, 0.010, -0.02]], blk);
   W3([[xg - 0.06, 0.03, -0.30], [xg - 0.035, 0.004, -0.24], [xg + 0.012, 0.002, -0.14], [xg + 0.008, 0.010, 0.02]], blk);
   W3([[xg - 0.06, 0.03, -0.24], [xg - 0.030, 0.004, -0.19], [xg + 0.020, 0.010, -0.10], [xg + 0.004, 0.018, 0.04]], blk);
@@ -225,13 +225,13 @@ export function buildRoof(app, group) {
   for (const [dx, dz] of [[0.004, -0.17], [0.026, 0.37]]) { const c = rbox(0.030, 0.012, 0.018, mat('plasticWhite'), { r: 0.003 }); c.position.set(xg + dx, y0 + 0.004, dz); R.add(c); }   // stick-on cable clips
   // Winegard RayZar Automatic OTA antenna (_assets/ref_rayzar_automatic.png,
   // roof photos 5614 / 6251): on the roof just behind the Heki, centred.
-  at(rayzar(), 1.10, -0.03, 0.0005);
+  const A = OPENINGS.roof.antenna; at(rayzar(), A.x, A.z, 0.0005);
   // antenna lead: white, into a capped gland beside the base (6251)
-  { const ax = 0.93, az = -0.27, gl = lathe([[0.022, 0], [0.020, 0.006], [0.012, 0.010], [0.012, 0.034], [0.015, 0.036], [0.015, 0.046], [0, 0.048]], mat('plasticWhite'), { segments: 18 }); at(gl, ax, az, 0);
-    const yb = roofYAt(1.0, -0.2); R.add(tube([[0.99, yb + 0.03, -0.14], [0.95, yb + 0.004, -0.13], [0.90, yb + 0.003, -0.18], [0.89, yb + 0.004, -0.24], [ax, yb + 0.012, az]], 0.003, mat('plasticWhite'), { segments: 32, radial: 6 })); }
+  { const dx = A.x - 1.10, dz = A.z + 0.03, ax = 0.93 + dx, az = -0.27 + dz, gl = lathe([[0.022, 0], [0.020, 0.006], [0.012, 0.010], [0.012, 0.034], [0.015, 0.036], [0.015, 0.046], [0, 0.048]], mat('plasticWhite'), { segments: 18 }); at(gl, ax, az, 0);
+    const P = (x, h, z) => [x + dx, roofYAt(x + dx, z + dz) + h, z + dz]; R.add(tube([P(0.99, 0.03, -0.14), P(0.95, 0.004, -0.13), P(0.90, 0.003, -0.18), P(0.89, 0.004, -0.24), P(0.93, 0.012, -0.27)], 0.003, mat('plasticWhite'), { segments: 32, radial: 6 })); }
   const fv = OPENINGS.roof.fridgeVent; at(fridgeVent(), fv.x, fv.z, 0);
   // plumbing vents: driver rear corner, beside the rear panel's driver end, and off the passenger panel's front corner (5614)
-  [[xr(8), -0.98], [xR0 + 0.17, -1.0], [1.29, 1.0]].forEach(([x, z], i) => at(ventCap(2 + i * 3), x, z, 0.0004));
+  OPENINGS.roof.vents.forEach(([x, z], i) => at(ventCap(2 + i * 3), x, z, 0.0004));
   R.traverse((o) => { if (o.isMesh && o.name !== 'rayzarEmboss') o.castShadow = true; });
   return { panels: [p1, p2, p3] };
 }

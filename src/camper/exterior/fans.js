@@ -2,7 +2,7 @@
 // lifts, 3 speeds) and the vent over the wet bath (lid cranked open by hand). Shapes and places are read off the photos
 // 3067, 3076, 3108 (MaxxFan from below), 3073–3075 (bath) and 5614 (roof); the parts themselves are made in fan-parts.js.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, frameGeometry, tube } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
@@ -10,17 +10,18 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
 import { addCut, labelPlane, sealant, roundQuad, ringLoft } from './util.js';
-import { roofYAt } from './shell.js';
+import { roofYAt, roofTiltAt } from './shell.js';
+import { ceilAt } from '../interior/bath/mold.js';
 import { markDynamic } from './merge.js';
 import { rrect, circleLike, skin, turn, join, splitUp, slab, insideMat, screenMat, lidMats, buildRotor, deckShape, wingKnob, openRing } from './fan-parts.js';
 
-const C = CAMPER, DOWN = [0, -1, 0], TAU = Math.PI * 2;
+const DOWN = [0, -1, 0], TAU = Math.PI * 2;
 /** as core/lightzones.js does for the windows: when the eye opens up for the dim room, the view outside keeps its brightness */
 const HOLD = 1.35;
 
 /** What hangs below the ceiling, bound to the cabin's light: where the sleeve and the throat pass the ceiling line, the outdoor light would sparkle through. */
 let cabin = null;
-const cabinMats = () => (cabin ||= { white: insideMat('fanWhite', { color: 0xeceae4, roughness: 0.4 }), black: insideMat('fanBlack', { color: 0x161616, roughness: 0.5 }), foam: insideMat('fanFoam', { color: 0x0d0d0d, roughness: 0.95 }), steel: insideMat('fanSteel', { color: 0x9da0a3, metalness: 1, roughness: 0.35 }), slot: insideMat('fanSlot', { color: 0x0b0b0b, roughness: 0.7 }) });
+export const cabinMats = () => (cabin ||= { white: insideMat('fanWhite', { color: 0xeceae4, roughness: 0.4 }), black: insideMat('fanBlack', { color: 0x161616, roughness: 0.5 }), foam: insideMat('fanFoam', { color: 0x0d0d0d, roughness: 0.95 }), steel: insideMat('fanSteel', { color: 0x9da0a3, metalness: 1, roughness: 0.35 }), slot: insideMat('fanSlot', { color: 0x0b0b0b, roughness: 0.7 }) });
 
 /** Mesh added to `root`, positions local to the ceiling. */
 const putter = (root) => (g, m, name, { cast = true, ro = 0 } = {}) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = cast; if (!cast) q.userData.noCast = true; q.receiveShadow = true; q.renderOrder = ro; root.add(q); return q; };
@@ -31,12 +32,12 @@ const screw = (put, name, [x, y, z], r = 0.0042, m = cabinMats().steel) => {
 };
 
 function buildFan(app, group, spec, { id, label, manualLid = false }) {
-  const s = spec.size, x = spec.x, z = spec.z, yRoof = roofYAt(x, z), H = yRoof - C.ceilingY;   // H: roof skin above the ceiling
-  addCut('fan.' + id, [x, (yRoof + C.ceilingY) / 2, z], [s / 2, (yRoof - C.ceilingY) / 2 + 0.08, s / 2], 0.005, 1);
-  const root = new THREE.Group(); root.name = 'fan.' + id; root.position.set(x, C.ceilingY, z); group.add(root);
+  const s = spec.size, x = spec.x, z = spec.z, yRoof = roofYAt(x, z), yC = ceilingYAt(x, z), H = yRoof - yC;   // H: roof skin above the ceiling
+  addCut('fan.' + id, [x, (yRoof + yC) / 2, z], [s / 2, H / 2 + 0.10, s / 2], 0.005, 1);
+  const root = new THREE.Group(); root.name = 'fan.' + id; root.position.set(x, yC, z); root.rotation.x = roofTiltAt(x, z); group.add(root);
   const put = putter(root), white = mat('plasticWhite'), black = mat('plasticBlack');
   const uni = { k: { value: 0.6 }, glow: { value: 0 } }, lit = [];             // light through the lid; lit = [material, share of it]
-  const parts = (manualLid ? buildBathVent : buildMaxxFan)({ root, put, s, H, white, black, uni, lit });
+  const parts = (manualLid ? buildBathVent : buildMaxxFan)({ root, put, s, H, yMould: ceilAt(z) - yC, white, black, uni, lit });
   const { rotor, hinge, garn, pose, knob, dial, kBase, glowK } = parts;
 
   // ---- state
@@ -235,14 +236,14 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   const pose = (t) => { const f = t * 0.62; L.hinge.rotation.z = -f; lift.rotation.z = -(f + Math.asin(Math.min(0.95, d0 * Math.sin(f) / reach))) * 0.97 - t * 0.01; };
   return { rotor, hinge: L.hinge, garn, pose, knob, dial: null, kBase: 0.016, glowK: 0.72 };
 }
-const roofSeal = (s, H, seed) => { const q = openRing(sealant(s + 0.13, s + 0.13, 0.04, 0.052, { seed, screws: 16, h: 0.006 })); q.position.set(0, H + 0.0215, 0); return q; };
+const roofSeal = (s, H, seed, grow = 0.13, band = 0.052) => { const q = openRing(sealant(s + grow, s + grow, 0.04, band, { seed, screws: 16, h: 0.006 })); q.position.set(0, H + 0.0215, 0); return q; };
 
 // =====================================================================================
 // Bath vent (3073–3075): white trim, the white plate 15 mm up inside it with a big round mouth and a shallow raised band,
 // black wing knob for the lid toward the door, black speed knob in the far rear corner.
-function buildBathVent({ root, put, s, H, white, black, uni, lit }) {
+function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   const { white: W, black: B, foam } = cabinMats();
-  const yc = 3.329 - C.ceilingY, yp = yc + 0.0095, cx = 0.0075;                // underside of the moulded bath ceiling (bath/mold.js), face of the plate, mouth a little forward of the middle
+  const yc = yMould, yp = yc + 0.0095, cx = 0.0075;                // underside of the moulded bath ceiling (bath/mold.js), face of the plate, mouth a little forward of the middle
   const garn = put(skin([[0.2125, 0.0135, 0.001], [0.2125, 0.0135, -0.0030], [0.2117, 0.0127, -0.0046], [0.2098, 0.0108, -0.0055], [0.2075, 0.0085, -0.0057], [0.1800, 0.0060, -0.0057], [0.1782, 0.0054, -0.0050], [0.1774, 0.0050, -0.0036], [0.1774, 0.0050, 0.0300]].map(([h, r, y]) => rrect(h, h, r, yc + y)), DOWN, { at: 4, crease: 0.75 }), W, 'fanGarnish.bath');
   for (const [a, c] of [[-0.198, 0.190], [-0.190, -0.200], [0.198, -0.201], [0.199, 0.190]]) screw(put, 'fanScrew.bath', [a, yc - 0.0056, c], 0.0054);
   const pl = [[0.1745, 0.006, 0.014], [0.1745, 0.006, 0.0016], [0.1738, 0.0055, 0.0004], [0.1724, 0.005, 0]].map(([h, r, y]) => rrect(h, h, r, yp + y, { arc: 6, side: 24 }));
@@ -264,10 +265,10 @@ function buildBathVent({ root, put, s, H, white, black, uni, lit }) {
   // lid knob: a bar with two tapered wings on a stem, steel screw through the middle
   const knob = markDynamic(new THREE.Group()); knob.position.set(0.118, yp, 0.1545); knob.userData.a0 = -0.58; root.add(knob);
   { const k = putter(knob); k(turn([[0.0120, 0], [0.0112, -0.0010], [0.0100, -0.0180]], { seg: 28, out: -1 }), B, 'fanCrank.bath'); k(wingKnob({ bar: 0.0142, R: 0.0385, tip: 0.0080, h: 0.0130, cham: 0.0045 }).translate(0, -0.0170, 0), B, 'fanCrank.bath'); screw(k, 'fanCrank.bath', [0, -0.0300, 0], 0.0052); }
-  // roof side: as before, black lid on a white curb
-  put(frameGeometry(s + 0.02, s + 0.02, 0.012, 0.0745, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, H + 0.03725, 0), white, 'fanCurb.bath');
-  put(frameGeometry(s + 0.17, s + 0.17, 0.09, 0.025, { r: 0.05, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, H + 0.009, 0), white, 'fanFlange.bath'); root.add(roofSeal(s, H, 6));
-  const L = lidOn(root, s, H + 0.084, [[0, 0], [0, 0.012], [0.004, 0.022], [0.016, 0.040], [0.030, 0.050], [0.046, 0.055]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.3 }), [0.50, 0.55, 0.66], uni);
+  // roof side: black lid 35 cm square on a white curb; all of it lies on the shoulder, its sealant ends at the foot of the roof's step (5614)
+  put(frameGeometry(s - 0.018, s - 0.018, 0.012, 0.0745, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, H + 0.03725, 0), white, 'fanCurb.bath');
+  put(frameGeometry(s + 0.045, s + 0.045, 0.034, 0.025, { r: 0.03, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, H + 0.009, 0), white, 'fanFlange.bath'); root.add(roofSeal(s, H, 6, 0.020, 0.034));
+  const L = lidOn(root, s, H + 0.084, [[0, 0], [0, 0.012], [0.004, 0.022], [0.016, 0.040], [0.030, 0.050], [0.046, 0.055]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.3 }), [0.50, 0.55, 0.66], uni); L.hinge.scale.set(0.86, 1, 0.86); L.hinge.position.x *= 0.86;
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), mat('plasticGrey')); markDynamic(arm); arm.name = 'fanLidArm.bath'; root.add(arm);
   const pose = (t) => {
     L.hinge.rotation.z = -t * 0.95;

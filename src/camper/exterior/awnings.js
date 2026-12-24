@@ -144,11 +144,12 @@ const extras = (api) => [{ label: 'Out', action: api.extend }, { label: 'Stop', 
 // SIDE AWNING
 // ---------------------------------------------------------------------------
 function sideAwning(app, group) {
-  const x0 = -1.86, x1 = 1.315, L = x1 - x0;     // 10'5" between the caps
-  const yTube = 3.315, R = 0.068;
+  const x0 = -1.725, x1 = 1.150, L = x1 - x0;     // between the caps (5546, 2824, 9458, 1370)
+  // one flat unit 15 cm high: the cover from y 3.23 down to 3.15, a dark line, and right under it, almost flush, the folded arms down to 3.08. The range vent below it stays free (9458, 5546)
+  const yTube = 3.190, R = 0.040;
   const zW = bodyHalfWidth(0, yTube);             // wall at the awning line
-  const zT = zW + R + 0.012;                      // roller cover axis
-  const yArm = 3.19, P = 2.35;                    // lateral arm plane, projection
+  const zT = 1.320;                               // middle of the cover's round front, which reaches z 1.36
+  const yArm = 3.1135, P = 2.35;                   // lateral arm plane, projection
   const PITCH = THREE.MathUtils.degToRad(8);
   const root = new THREE.Group(); root.name = 'awning.side';
   group.add(root);
@@ -156,21 +157,21 @@ function sideAwning(app, group) {
 
   // roller cover: round front, flat back against the wall
   const sec = new THREE.Shape();
-  sec.absarc(0, 0, R, -Math.PI * 0.62, Math.PI * 0.62, false); // u = outward, v = up
-  sec.lineTo(-R - 0.008, R * 0.55); sec.lineTo(-R - 0.008, -R * 0.55); sec.closePath();
+  sec.absarc(0, 0, R, -Math.PI / 2, Math.PI / 2, false); // u = outward, v = up
+  sec.lineTo(zW + 0.004 - zT, R * 0.86); sec.lineTo(zW + 0.004 - zT, -R); sec.closePath();
   const tubeGeo = new THREE.ExtrudeGeometry(sec, { depth: L, bevelEnabled: false, curveSegments: 28 });
   tubeGeo.rotateY(-Math.PI / 2);                  // outward → +Z, length → −X
   const caseMesh = new THREE.Mesh(tubeGeo, whiteVinyl());
   caseMesh.position.set(x1, yTube, zT); caseMesh.name = 'sideAwningCase';
   caseMesh.castShadow = caseMesh.receiveShadow = true;
   root.add(caseMesh);
-  // cream end caps: taller than the tube, rounded outward, reaching down over the lead rail
+  // cream end caps: a sleeve over the cover and the arms' ends, 19 cm high (2824)
   for (const [xe, dir] of [[x0, -1], [x1, 1]]) {
-    const cap = rbox(0.1, 0.2, 0.152, creamMat(), { r: 0.045 });
-    cap.position.set(xe + dir * 0.035, yTube - 0.026, zW + 0.08); cap.castShadow = true; root.add(cap);
-    const foot = rbox(0.22, 0.012, 0.05, white, { r: 0.004 }); foot.position.set(xe - dir * 0.09, yArm - 0.038, zW + 0.03); root.add(foot); // wall bracket under each end
+    const cap = rbox(0.125, 0.19, 0.158, creamMat(), { r: 0.045 });
+    cap.position.set(xe + dir * 0.0375, 3.155, zW + 0.092); cap.castShadow = true; root.add(cap);
+    const foot = rbox(0.22, 0.012, 0.05, white, { r: 0.004 }); foot.position.set(xe - dir * 0.09, yArm - 0.046, zW + 0.03); root.add(foot); // wall bracket under each end
   }
-  // lead rail (travels): white bar tucked under the tube, LED strip in its underside
+  // lead rail (travels): white bar that hides in the cover when stowed, LED strip in its underside
   const rail = markDynamic(new THREE.Group());
   root.add(rail);
   const railBar = rbox(L - 0.1, 0.052, 0.058, whiteVinyl(), { r: 0.016 }); railBar.castShadow = true; rail.add(railBar);
@@ -180,31 +181,31 @@ function sideAwning(app, group) {
   const sheet = twoSided(new Sheet(24, 14, fabricMaterial(3)), 3);
   root.add(markDynamic(sheet.mesh));
   // lateral arms: shoulder near each end, elbows meet near the middle when folded
-  const inner = new Bars(2, 0.055, 0.032, white), outer = new Bars(2, 0.05, 0.03, white);
-  const elbows = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 18), creamMat(), 2);
+  const inner = new Bars(2, 0.030, 0.064, white), outer = new Bars(2, 0.030, 0.066, white);
+  const elbows = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.026, 0.026, 0.060, 18), creamMat(), 2);
   elbows.castShadow = true; elbows.frustumCulled = false; markDynamic(elbows);
   root.add(inner.mesh, outer.mesh, elbows);
-  const arms = [{ xa: x0 + 0.12, dir: 1 }, { xa: x1 - 0.1, dir: -1 }];
-  const L1 = 1.42, UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4();
+  const arms = [[x0 + 0.02, -0.44], [x1 - 0.03, -0.36]].map(([xa, xe]) => ({ xa, dir: Math.sign(xe - xa), L: Math.abs(xe - xa) }));      // folded, their elbows leave a gap of 8 cm above the kitchen window (9458)
+  const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4();
 
   const settle = new Settle();
   let ext = 0;
   const pose = (d, wob = 0) => {
     const k = Math.min(1, d / 0.25);
-    const ry = yTube - 0.083 - Math.sin(PITCH) * d + wob * 0.025 * Math.min(1, d);
-    const rz = zT + 0.012 + Math.cos(PITCH) * d;
+    const ry = yTube - 0.004 - Math.sin(PITCH) * d + wob * 0.025 * Math.min(1, d);
+    const rz = zT - 0.025 + Math.cos(PITCH) * d;
     rail.position.set((x0 + x1) / 2, ry, rz);
     rail.rotation.x = -PITCH * k;
     const sag = 0.035 * Math.min(1, d) + wob * 0.03;
     if (d > 0.03) sheet.update((u, v) => [
       x0 + 0.06 + u * (L - 0.12),
-      THREE.MathUtils.lerp(yTube - R * 0.72, ry + 0.02, v) - sag * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)),
-      THREE.MathUtils.lerp(zT + R * 0.5, rz, v)]);
+      THREE.MathUtils.lerp(yTube - 0.02, ry + 0.02, v) - sag * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)),
+      THREE.MathUtils.lerp(zT + 0.01, rz, v)]);
     sheet.mesh.visible = d > 0.03;
     arms.forEach((a, i) => {
-      const A = new THREE.Vector3(a.xa, yArm, zW + 0.032);                       // shoulder on the wall
-      const B = new THREE.Vector3(a.xa + a.dir * 0.02, THREE.MathUtils.lerp(yArm + 0.004, ry - 0.02, k), zW + 0.066 + Math.cos(PITCH) * d);
-      const half = A.distanceTo(B) / 2, s = Math.sqrt(Math.max(0, L1 * L1 - half * half));
+      const A = new THREE.Vector3(a.xa, yArm, zW + 0.082);                       // shoulder on the wall
+      const B = new THREE.Vector3(a.xa + a.dir * 0.02, THREE.MathUtils.lerp(yArm, ry - 0.012, k), rz + THREE.MathUtils.lerp(0.044, -0.040, k));
+      const half = A.distanceTo(B) / 2, s = Math.sqrt(Math.max(0, a.L * a.L - half * half));
       const E = A.clone().lerp(B, 0.5); E.x += a.dir * s;
       inner.set(i, A, E, UP); outer.set(i, E, B, UP);
       elbows.setMatrixAt(i, _m.makeTranslation(E.x, E.y, E.z));
@@ -213,7 +214,7 @@ function sideAwning(app, group) {
   };
   const motor = motorSound(caseMesh);
   const light = createLight({
-    id: 'ext.awningLed.side', label: 'Side awning LED light', group: 'Lights', parent: rail, position: [0, -0.06, 0.05],
+    id: 'ext.awningLed.side', label: 'Side awning LED light', group: 'Lights', parent: rail, position: [0, -0.115, 0.05],
     kind: 'spot', color: 0xfff1d8, intensity: 6, distance: 9, angle: 1.15, penumbra: 0.9, target: [0, -3, 1.4], lenses: [ledLens], lensGlow: 3,
   });
   const act = new Actuator({
@@ -237,7 +238,7 @@ function sideAwning(app, group) {
 // REAR AWNING
 // ---------------------------------------------------------------------------
 function rearAwning(app, group) {
-  const zA = [-1.055, 0.955];                      // arm planes (photo 5813)
+  const zA = [-1.000, 0.950];                      // arm planes (photo 5813)
   const zc = (zA[0] + zA[1]) / 2, W = zA[1] - zA[0] - 0.24;
   const xw = C.rearWallX - rearOut(1);             // outer rear-wall zones carry the arms
   const at = (u, y, z) => new THREE.Vector3(xw - u, y, z);
@@ -247,7 +248,7 @@ function rearAwning(app, group) {
   const Rst = 0.054, Rout = 0.036;                 // roller radius wound / unwound
 
   // linkage (side plane: u outward, y up). T fixed, S slides, X = scissor pivot.
-  const U0 = 0.05, yT = 2.9, a1 = 0.54, b1 = 0.529, LA = 1.15, LB = 0.826, LC = 1.22;
+  const U0 = 0.05, yT = 2.878, a1 = 0.54, b1 = 0.529, LA = 1.15, LB = 0.826, LC = 1.22;
   const link = (e) => {
     const th = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(1.2, 49.2, e));
     const sa = (b1 * Math.sin(th)) / a1, ca = Math.sqrt(1 - sa * sa);
@@ -259,13 +260,13 @@ function rearAwning(app, group) {
   const rest = link(0);
 
   // fixed: cream fabric rail under the roof edge + LED strip, wall channels, brackets
-  const yRail = 3.345;
+  const yRail = 3.323;
   const railFixed = rbox(0.024, 0.036, W + 0.2, vinyl, { r: 0.008 });
   railFixed.position.set(xw - 0.012, yRail, zc); root.add(railFixed);
   const ledLens = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, W - 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   ledLens.position.set(xw - 0.014, yRail - 0.022, zc); root.add(ledLens);
   for (const z of zA) {
-    const y0 = 1.44, y1 = 3.1, H = y1 - y0;
+    const y0 = 1.50, y1 = 3.12, H = y1 - y0;
     const ch = [rbox(0.008, H, 0.07, white, { r: 0.003 }), rbox(0.03, H, 0.006, white, { r: 0.002 }), rbox(0.03, H, 0.006, white, { r: 0.002 })];
     ch[0].position.set(xw - 0.006, (y0 + y1) / 2, z); ch[1].position.set(xw - 0.02, (y0 + y1) / 2, z - 0.032); ch[2].position.set(xw - 0.02, (y0 + y1) / 2, z + 0.032);
     const br = rbox(0.04, 0.05, 0.1, white, { r: 0.01 }); br.position.set(xw - 0.021, y0 - 0.01, z);            // bottom bracket
@@ -302,7 +303,7 @@ function rearAwning(app, group) {
   let ext = 0, rollAngle = 0, lastLen = 0;
   const pose = (e, wob = 0) => {
     const k = link(Math.max(0, e + wob * 0.012));
-    const lift = 3.302 - rest.H[1];                  // roller axis height when stowed
+    const lift = 3.280 - rest.H[1];                  // roller axis height when stowed
     const hx = xw - U0 - k.H[0], hy = k.H[1] + lift * (1 - e * 0.35);
     // the two parallel arm layers sit side by side across the channel
     zA.forEach((z, i) => {

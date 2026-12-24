@@ -81,7 +81,7 @@ export function installExplode(app) {
     const inv = app.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), v = new THREE.Vector3(), meshes = [];
     carried.length = 0; app.root.traverse((o) => { if (o.userData.exCarry) carried.push(o); });
     const own = (o) => { for (; o && o !== app.root; o = o.parent) if (o.userData.exCarry) return true; return false; };
-    app.root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry?.attributes?.position && shown(o) && !own(o)) meshes.push(o); });
+    app.root.traverse((o) => { if (o.isMesh && !o.userData.twin && !o.isSkinnedMesh && o.geometry?.attributes?.position && shown(o) && !own(o)) meshes.push(o); });
     let more = 0; for (const g of carried) { const c = g.userData.exCarry; c.home ||= g.position.clone(); const n = await c.build((p) => progress(p * 0.2)); more += n.parts; st.tris += n.tris; }
     const P = [];                                                    // one record per shape: centre, lowest point, size, camper or truck
     let clock = performance.now();

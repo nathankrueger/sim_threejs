@@ -27,7 +27,7 @@ THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
 `;
 
 // materials with a shader of their own whose changes depend on nothing but the name of the change (no values of their own), and that leave the corners where they are
-const SAFE = /^(exteriorUber|truckSilver\|[\d.|]+|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver\|[\d.|]+)\|(out|in)doors)$/;
+const SAFE = /^(hatchbox[01]onBeforeCompile\(\) \{\}|fan-in-|exteriorUber|truckSilver|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver)\|(out|in)doors)$/;
 const LIVE = new Set(['uuid', 'name', 'version', 'userData', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'onBeforeCompile', 'customProgramCacheKey', '_listeners']);
 const text = (v) => (v == null || typeof v !== 'object' ? String(v) : v.isTexture ? v.uuid : v.toArray ? v.toArray().join() : JSON.stringify(v));
 const look = (m) => Object.keys(m).filter((k) => !LIVE.has(k)).sort().map((k) => k + '=' + text(m[k])).join('|');      // everything but the values in the table
@@ -42,7 +42,7 @@ function kind(o) {
   for (const a of Object.values(A)) if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage) return null;
   const maps = Object.keys(m).some((k) => /map$/i.test(k) && m[k]?.isTexture && k !== 'envMap'), use = ['position', 'normal']; if (maps && !A.uv) return null; if (maps) { use.push('uv'); if (A.uv1) use.push('uv1'); }
   if (own && A.rm) use.push('rm'); if (m.vertexColors) { if (!A.color) return null; use.push('color' + A.color.itemSize); } if (A.tangent && (m.normalMap || m.anisotropy)) use.push('tangent');
-  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
+  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() + (m.userData.look || '') : '', m.userData.noSun ? 'no sun' : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
 }
 
 class Batch extends THREE.Mesh {
@@ -51,10 +51,12 @@ class Batch extends THREE.Mesh {
     const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun };
     mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch2|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
     super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
-    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.enableAll();                 // the parts are asked about their layers (mirrors, lamp shadows); the batch draws those that said yes this.raycast = () => {};
-    const id = new Uint16Array(nv), ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
+    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.raycast = () => {};      // the mouse asks the parts
+    this.layers.enableAll();                                                                  // so do mirrors and lamp shadows; the batch draws the parts that said yes
+    const id = new Float32Array(nv),                       // a float although it counts: Apple's chips have no other number for a shader's corners without converting the buffer first
+      ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
     let v = 0, i = 0; this.parts = parts.map((o, k) => {
-      const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, bytes: 0 };
+      const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, run: 0, near: 0, patches: null };
       for (const { name, size, a } of arrays) { const s = g.attributes[name].array; a.set(s.length === n * size ? s : s.subarray(0, n * size), v * size); if (flip && !indexed) for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (v + t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } }
       id.fill(part.row, v, v + n);
       if (indexed) { const s = g.index, c = s.count; for (let t = 0; t < c; t++) ix[i + t] = s.getX(t) + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
@@ -63,17 +65,27 @@ class Batch extends THREE.Mesh {
     for (const { name, size, a } of arrays) geo.setAttribute(name, new THREE.BufferAttribute(a, size)); geo.setAttribute('partId', new THREE.BufferAttribute(id, 1)); if (ix) geo.setIndex(new THREE.BufferAttribute(ix, 1));
     for (const a of [...Object.values(geo.attributes), ...(ix ? [geo.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); });                       // on the chip now; the parts still have their own
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-20, -20, -20), new THREE.Vector3(20, 20, 20));
-    this.unit = ix ? ix.BYTES_PER_ELEMENT : 1; this._multiDrawStarts = new Int32Array(parts.length); this._multiDrawCounts = new Int32Array(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = [];
+    this.unit = ix ? ix.BYTES_PER_ELEMENT : 1; this.indices = ni; this.most = 0; this.room(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = []; this.heads = [];
   }
-  /** the list → pieces of the buffer, nearest first, neighbours joined */
-  pieces(list) {
-    const S = this._multiDrawStarts, C = this._multiDrawCounts, u = this.unit; let n = 0; if (list.length > 1) list.sort((a, b) => a.z - b.z);
-    for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } } this._multiDrawCount = n;
+  /** place for so many more pieces */
+  room(n) { this.most += n; this._multiDrawStarts = new Int32Array(this.most); this._multiDrawCounts = new Int32Array(this.most); }
+  /** the list → pieces of the buffer, neighbours joined (the list comes in the order of the scene, which is the buffer's). `how`: 'place' leaves it so, the fewest
+   *  pieces; 'join' joins, then puts the
+   *  nearest first, so that chips which paint whatever comes do not paint what is covered later; 'near' sorts every part: ten times the pieces, no quicker, and
+   *  browsers on Windows and macOS send each piece by itself */
+  pieces(list, how) {
+    const S = this._multiDrawStarts, C = this._multiDrawCounts, u = this.unit; let n = 0;
+    if (how === 'near') list.sort((a, b) => a.z - b.z); else { let at = -1; for (const p of list) { if (p.start < at) { list.sort((a, b) => a.start - b.start); break; } at = p.start; } }
+    if (how === 'join') {
+      const H = this.heads; H.length = 0; let h = null; for (const p of list) { if (h && h.start + h.run === p.start) { h.run += p.count; if (p.z < h.near) h.near = p.z; } else { h = p; p.run = p.count; p.near = p.z; H.push(p); } }
+      if (H.length > 1) H.sort((a, b) => a.near - b.near); for (const p of H) { S[n] = p.start * u; C[n++] = p.run; }
+    } else for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } }
+    this._multiDrawCount = n;
   }
-  onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)]); }
-  onBeforeShadow() { this.pieces(this.sun); this.sun.length = 0; }
+  onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)], order.how); }
+  onBeforeShadow() { this.pieces(this.sun, 'place'); this.sun.length = 0; }                  // nothing is painted there
 }
-let depth = -1;
+let depth = -1; const order = { how: 'join' };
 
 // not `flat`, though all corners of a part have the same values: on Apple's chips every draw with a flat value has its triangle list rewritten first (user: "a bit slower")
 function inject(sh, own) {
@@ -92,8 +104,8 @@ class Table {
   place(r, m) { this.data.set(m.elements, r * TEXELS * 4); this.changed = true; }
   paint(r, m) {
     const d = this.data, k = r * TEXELS * 4 + 16, c = m.color, e = m.emissive, i = m.emissiveIntensity, f = Math.fround;
-    if (d[k] === f(c.r) && d[k + 1] === f(c.g) && d[k + 2] === f(c.b) && d[k + 3] === f(m.roughness) && d[k + 4] === f(e.r * i) && d[k + 5] === f(e.g * i) && d[k + 6] === f(e.b * i) && d[k + 7] === f(m.metalness)) return;
-    d[k] = c.r; d[k + 1] = c.g; d[k + 2] = c.b; d[k + 3] = m.roughness; d[k + 4] = e.r * i; d[k + 5] = e.g * i; d[k + 6] = e.b * i; d[k + 7] = m.metalness; this.changed = true;
+    if (d[k] === f(c.r) && d[k + 1] === f(c.g) && d[k + 2] === f(c.b) && d[k + 3] === f(m.roughness) && d[k + 4] === f(e.r * i) && d[k + 5] === f(e.g * i) && d[k + 6] === f(e.b * i) && d[k + 7] === f(m.metalness)) return false;
+    d[k] = c.r; d[k + 1] = c.g; d[k + 2] = c.b; d[k + 3] = m.roughness; d[k + 4] = e.r * i; d[k + 5] = e.g * i; d[k + 6] = e.b * i; d[k + 7] = m.metalness; return (this.changed = true);
   }
 }
 
@@ -104,19 +116,44 @@ export function installBatches(app, { least = 2 } = {}) {
   const list = [...groups.values()].filter((g) => g.parts.length >= least), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;
   const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
   const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
+  const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
   const r = app.renderer, render = r.render, shadows = r.shadowMap, sun = shadows.render; let inSun = false;
-  r.render = function (s, c) { depth++; for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
+  r.render = function (s, c) { depth++; const e = eyes[depth]; if (e) { e.cam = c; e.known = e.framed = false; e.cone = c.isPerspectiveCamera && !s.overrideMaterial; } for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
   shadows.render = function (...a) { inSun = true; for (const b of batches) b.sun.length = 0; try { return sun.apply(this, a); } finally { inSun = false; send(); } };
   const send = () => { if (table.changed) { table.changed = false; table.tex.needsUpdate = true; } };
+  order.how = app.tiled ? 'place' : 'join'; let worn = null, flatParts = null;
   const st = {
-    on: true, batches, table, parts: total, left: 0,
-    /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself */
-    take(p, z) {
+    on: true, fine: true, sorted: false, batches, table, parts: total, left: 0, order,
+    /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
+     *  patches (patches.js); without it the part is drawn whole. holes: only through these openings, seen from `from` */
+    take(p, z, fr, holes, from) {
       const o = p.o; if (!st.on || p.off || !p.batch.visible) return false;
       if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { p.off = true; st.left++; return false; }
-      table.paint(p.row, p.m); p.z = z; (inSun ? p.batch.sun : p.batch.lists[depth < 0 ? 0 : depth]).push(p); return true;
+      table.paint(p.row, p.m); const d = depth < 0 ? 0 : depth, L = inSun ? p.batch.sun : p.batch.lists[d], q = p.patches, e = eyes[d];
+      if (q && fr && st.fine && !inSun && e) {
+        if (!q.fresh) q.place(o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); }
+        if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; }
+      }
+      p.z = z; L.push(p); return true;
     },
-    moved(p) { table.place(p.row, p.o.matrixWorld); }, kind,
+    /** once a frame, for flatwalk.js: what take() asks of every part. Paint of every material in use; whether a part still wears it is looked up in turns while nothing is touched */
+    tend(all, turn) {
+      if (!worn) { worn = new Map(); for (const b of batches) for (const p of b.parts) { const k = p.m; (worn.get(k) || worn.set(k, []).get(k)).push(p); } worn = [...worn]; flatParts = batches.flatMap((b) => b.parts); }
+      for (const [m, L] of worn) { const gone = m.version !== L[0].ver || m.transparent || !m.visible; for (let i = 0; i < L.length; i++) { const p = L[i]; if (gone) { if (!p.off) { p.off = true; st.left++; } } else if (!table.paint(p.row, m) && !all) break; } }      // (parts of one material change together: if the first row is right, so are the others)
+      for (let i = all ? 0 : turn & 3; i < flatParts.length; i += all ? 1 : 4) { const p = flatParts[i], o = p.o; if (!p.off && (o.material !== p.m || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv)) { p.off = true; st.left++; } }
+    },
+    /** take() after tend(): the part is fine and in the picture */
+    quick(p, z, fr, holes, from) {
+      if (p.off || !st.on || !p.batch.visible) return false; const L = p.batch.lists[depth], q = p.patches, e = eyes[depth];
+      if (q && st.fine) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
+      p.z = z; L.push(p); return true;
+    },
+    /** flatwalk.js knows the edges already (a mirror's are narrower than its camera's) */
+    frame(cam, F) { const e = eyes[Math.max(0, depth)]; if (e && e.cam === cam) { e.fr.copy(F); e.planes = e.fr.planes; e.framed = true; } },
+    /** the eye of the picture being drawn and the edges of what it sees */
+    eye(cam) { const e = eyes[Math.max(0, depth)]; if (!e || e.cam !== cam || !e.cone) return null; if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(cam.matrixWorld); }
+      if (!e.framed) { e.framed = true; e.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); e.planes = e.fr.planes; } return e; },
+    moved(p) { table.place(p.row, p.o.matrixWorld); if (p.patches) p.patches.fresh = false; }, kind,
     /** explode.js: which way every corner of this part goes, in the part's own axes (4 numbers per corner) */
     scatter(p, a) {
       const b = p.batch, out = (b.away ||= new THREE.BufferAttribute(new Float32Array(b.geometry.attributes.position.count * 4), 4)).array; out.set(a, p.v0 * 4);

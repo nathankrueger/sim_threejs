@@ -25,10 +25,12 @@ import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
 import { AsyncNumber } from './asyncnumber.js';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
+import { BODY } from '../camper/exterior/contour.js';
 import { mirrorState } from './mirrors.js';
 import { lzExplode } from './explode.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 import { lzOutGain, selfGain, signalGain } from './outgain.js';
+import { gelCab } from './gloss.js';
 
 const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
@@ -38,7 +40,7 @@ const shared = {
   lzBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzWing: { value: new THREE.Vector2(-1e3, 1e3) }, lzWallOut: { value: new THREE.Vector2(1e3, 0) },
-  lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
+  lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   lzEnvA: { value: null },
   lzEnvB: { value: null },
   lzEnvOn: { value: new THREE.Vector2(0, 0) },
@@ -60,16 +62,19 @@ const shared = {
   lzReflCap: { value: 1e6 },
 };
 
-/** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
-export const LOBE = { up: '0.035', down: '1.0', from: -0.08, to: 0.80, near: '0.04' };
+/** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor, plus `side`: the lens bulges 3 cm out of the ceiling, so its rim also shines level, `reach` up and
+ *  down from there (the front of the air conditioner half a metre away is as bright as the walls, 5576); `near` (m²) stands for the size of the lens */
+export const LOBE = { up: '0.03', down: '1.0', from: 0.10, to: 0.95, side: '0.13', mid: '0.06', reach: '0.40', near: '0.05' };
 
+const SHELL = { y: (CAMPER.ceilingY + 0.0095).toFixed(4), x: (CAMPER.interior.xFront + 0.012).toFixed(4) };
 const GLSL = /* glsl */`
+#define LZ_RIG
 uniform mat4 lzWorldToRig;
 uniform float lzReflCap;                   // brightest thing a surface indoors can mirror
 uniform float lzExplode;                   // the rig is taken apart (explode.js): every part is outdoors
 uniform vec3 lzBoxMin[ 3 ];
 uniform vec3 lzBoxMax[ 3 ];
-uniform vec4 lzPlanes[ 3 ];
+uniform vec4 lzPlanes[ 2 ];
 uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
@@ -78,7 +83,7 @@ uniform vec3 lzWellMin;                    // the sink cabinet reaches down past
 uniform vec3 lzWellMax;
 centroid varying vec3 vLzView;
 uniform float lzOutGain;
-uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
+uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and, at the seam, of the side walls (|z|), which lean in above it
 uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x0, x1, y0, y1): two in the passenger side, two in the driver side
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 ${DATA_GLSL}uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
@@ -86,15 +91,23 @@ int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
+// between the cabin's ceiling and front wall and the skin outside, which is only 1 to 3 cm away: a low gable, a step down, falling sides, all of it dropping toward the nose
+// (ceilingYAt() in layout.js, roofRise() and frontXAt() in camper/exterior/contour.js)
+bool lzShell( vec3 p ) {
+  float a = abs( p.z );
+  return p.y < ${SHELL.y} - ( a < 0.65 ? 0.115 : 0.098 ) * max( 0.0, p.x - 1.43 ) - ( a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * ( a - 0.70 ) ) - 0.2 * max( 0.0, a - 1.10 ) - ( p.x < 1.2 ? 2.5 * max( 0.0, a - 1.165 ) : 0.0 )      // over the cabinets the shell's rounded edge is nearer than the cupboards' corners
+    && a < 1.155 + ( p.x - ( ${CAMPER.interior.xRear.toFixed(3)} ) )                       // the rounded corners at the back
+    && ( p.y > 2.14 || p.x < ( p.y > 1.583 ? ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) : 1.288 ) );      // the front wall leans; under the step the space ends further back
+}
+vec3 lzNose( vec3 p ) { float a = abs( p.z ); return vec3( p.x, p.y - ( a < 0.65 ? 0.119 - 0.055 * a : 0.19 * max( 0.0, 1.10 - a ) ) * clamp( ( ${CAMPER.noseTipX.toFixed(3)} - p.x ) / 0.642, 0.0, 1.0 ), p.z ); }      // the roof's middle stands higher, down to the tip
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
 int lzZoneW( vec3 w ) {
   if ( lzExplode > 0.5 ) return 0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
-  if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
-  if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
-       && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
-       && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
+  if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
+  if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
+       && dot( lzPlanes[ 1 ].xyz, p ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
   if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
   return 0;
 }
@@ -106,7 +119,8 @@ int lzInWall( vec3 w, vec3 n ) {
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && p.z > ${(OPENINGS.entryDoor.frameZ[0] - 0.03).toFixed(3)} && p.z < ${(OPENINGS.entryDoor.frameZ[1] + 0.03).toFixed(3)} && p.y < ${(OPENINGS.entryDoor.frameTopY + 0.03).toFixed(3)} ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
-  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
+  float lzD = lzWallOut.y - ${BODY.tumble.toFixed(4)} * ( p.y - ( p.x > 0.6 ? ${CAMPER.seam.frontY.toFixed(3)} : ${CAMPER.seam.rearY.toFixed(3)} ) ) - abs( p.z );      // how deep under the leaning wall's face, from 14 mm on; the panes' room side lies 12 mm deep and mirrors the room, from top to bottom
+  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && ( lzD > 0.0 || lzD > - 0.006 && - sign( p.z ) * q.z > 0.95 ) ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
     vec4 o = lzWin[ i ]; if ( ( i < 2 ) == ( p.z > 0.0 ) && p.x > o.x && p.x < o.y && p.y > o.z && p.y < o.w ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals
   }
   return 0;
@@ -117,7 +131,7 @@ int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 float lzLampLobe( float look, vec3 w, vec3 l ) {
   if ( look >= 0.0 ) return 1.0;
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
-  return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
+  return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) + ${LOBE.side} * ( 1.0 - smoothstep( 0.0, ${LOBE.reach}, abs( c - ${LOBE.mid} ) ) ) ) * r2 / ( r2 + ${LOBE.near} );
 }
 // The lamp in the fridge lights the fridge and what can be seen from it through its doorway. Without this it shone through the shelf and the closed
 // freezer door, whose rounded edges then glittered in dots (user, 2026-12-23).
@@ -179,13 +193,22 @@ const CENTROID = [[/(^|[^\w])varying (vec4 vDirectionalShadowCoord|vec4 vSpotLig
 const PLAIN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocentroid');      // the old way, for scripts/sundots.mjs to compare with
 export const centroid = (src) => PLAIN ? src : CENTROID.reduce((q, [a, b]) => q.replace(a, b), src);
 for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.ShaderChunk[k] = centroid(THREE.ShaderChunk[k]);
+// The sun's soft shadow edge: three takes five samples and turns them by a noise of its own for every pixel, which on white fibreglass shows as a grid of dots (5813, 5911).
+// Nine samples between the pixels of the shadow map, weighted so that together they are one even tent five map pixels wide (Castaño, "Shadow Mapping Summary"): the same
+// softness, and nothing changes from pixel to pixel but the shadow itself.
+{ const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k], a = src.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), b = src.indexOf(') * 0.2;', a); if (a < 0 || b < 0 || b - a > 1600) throw new Error('shadow filter layout changed');
+  THREE.ShaderChunk[k] = src.slice(0, a) + `vec2 q = shadowCoord.xy * shadowMapSize, o = floor( q + 0.5 ), f = q + 0.5 - o; o = ( o - 0.5 ) / shadowMapSize;
+				vec3 wu = vec3( 4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x ), wv = vec3( 4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y );
+				vec3 pu = vec3( ( 3.0 - 2.0 * f.x ) / wu.x - 2.0, ( 3.0 + f.x ) / 7.0, f.x / wu.z + 2.0 ) / shadowMapSize.x + o.x, pv = vec3( ( 3.0 - 2.0 * f.y ) / wv.x - 2.0, ( 3.0 + f.y ) / 7.0, f.y / wv.z + 2.0 ) / shadowMapSize.y + o.y;
+				float sum = 0.0; for ( int i = 0; i < 3; i ++ ) for ( int j = 0; j < 3; j ++ ) sum += wu[ i ] * wv[ j ] * texture( shadowMap, vec3( pu[ i ], pv[ j ], shadowCoord.z ) );
+				shadow = sum / 144.0;` + src.slice(b + ') * 0.2;'.length); }
 
 let chunks = null;
 function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.135 && abs( lzq.z ) < 0.5;\n  if ( lzq.y < lzWing.x && abs( lzq.z ) > lzWing.y ) { vec3 lzn = mat3( lzWorldToRig ) * ( transpose( mat3( viewMatrix ) ) * normal ); if ( lzn.z > 0.9 && lzq.z < ' + (CAMPER.basementHalfWidth + 0.0018).toFixed(4) + ' || lzn.y < - 0.9 && abs( lzq.y - ' + (CAMPER.wingBottomY - 0.001).toFixed(4) + ' ) < 0.0008 ) lzFragZone = 0; } }');      // the last line: the skin over the sink cabinet's hole in the basement's wall and in the wing (camper/exterior/shell.js)
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -230,7 +253,7 @@ function patchChunks(lampShadows) {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\tif ( noSun > 0.5 ) directLight.color = vec3( 0.0 );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
   // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
   { const at = lf.indexOf(re, lf.indexOf(di)); if (at < 0) throw new Error('directional light layout changed');
     lf = lf.slice(0, at) + `#if UNROLLED_LOOP_INDEX > 0 && defined( STANDARD )
@@ -268,7 +291,8 @@ function patchChunks(lampShadows) {
 				}
 				// the window itself is held back like a phone's HDR (lzOutGain), but the probe saw it at full strength: a mirror image never outshines the thing itself.
 				// Seen edge-on even black plastic mirrors well, and thin rims by the windows broke up into white dashes
-				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
+				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzr < 0.1 ) { float lzn = mix( 1.0, min( 1.0, lzOutGain ), smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) ); lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
+				if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
 				return lzR; }
 			float lzOcc = 1.0;
 			if ( giOn > 0.5 ) { // reflections: indoors without a probe use the baked light; outdoors fade where the rig blocks the sky
@@ -306,22 +330,22 @@ export const ownCompile = new WeakMap();
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
-  if (m.userData.noSun) (m.defines ||= {}).LZ_NOSUN = 1;          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
+  const noSun = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = (shader, renderer) => {
-    if (prev) prev.call(m, shader, renderer);
+    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun;
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
     shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\ncentroid varying vec3 vLzView;').replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
+      .replace('#include <common>', '#include <common>\nuniform float noSun;\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + chunks.LENS)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
-  m.customProgramCacheKey = () => 'lz33|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -342,13 +366,12 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzBoxMin.value[1].set(I.xFront - 0.02, C.caboverUndersideY + 0.022, I.zLeft - 0.012);
   shared.lzBoxMax.value[1].set(N.tip.x, C.ceilingY + 0.03, I.zRight + 0.012);
   const q = [2.0, 2.6];
-  shared.lzPlanes.value[0].copy(halfPlane([N.roofMeet.x, C.ceilingY + 0.03], [N.upperFront.x, N.upperFront.y - 0.046], q)); // sloped roof
-  shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
-  shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
+  shared.lzPlanes.value[0].copy(halfPlane([N.upperFront.x - 0.02, N.upperFront.y], [N.tip.x - 0.02, N.tip.y], q));          // nose face
+  shared.lzPlanes.value[1].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; shared.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
-  shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
-  shared.lzWellMin.value.set(0.030, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.660, C.wingBottomY + 0.05, 0.885);
+  shared.lzWallOut.value.set(C.rearWallX + 0.006, BODY.seamHalf - 0.0105);
+  shared.lzWellMin.value.set(0.2030, C.floorY + 0.0050, 0.50); shared.lzWellMax.value.set(0.7540, C.wingBottomY + 0.05, 0.8740);      // the white skin round it is outdoors
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
@@ -358,8 +381,10 @@ export function installLightZones(app, { probes = true } = {}) {
   // same test in JS, world space -> 0 outside, 1 camper, 2 cab
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
   const wa = shared.lzWellMin.value, wb = shared.lzWellMax.value, inWell = (q) => q.x > wa.x && q.y > wa.y && q.z > wa.z && q.x < wb.x && q.y < wb.y && q.z < wb.z;
+  const noseY = () => { const a = Math.abs(zp.z); return zp.y - (a < 0.65 ? 0.119 - 0.055 * a : 0.19 * Math.max(0, 1.10 - a)) * THREE.MathUtils.clamp((CAMPER.noseTipX - zp.x) / 0.642, 0, 1); };
+  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - (a < 0.65 ? 0.115 : 0.098) * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) - (zp.x < 1.2 ? 2.5 * Math.max(0, a - 1.165) : 0) && a < 1.155 + (zp.x - CAMPER.interior.xRear) && (zp.y > 2.14 || zp.x < (zp.y > 1.583 ? +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1) : 1.288)); };
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
-  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0)) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0) && inShell()) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && inShell() && P.every((q2, k) => q2.x * zp.x + q2.y * (k ? zp.y : noseY()) + q2.z * zp.z + 0.40 * Math.max(0, Math.abs(zp.z) - 1.10) < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;
@@ -387,12 +412,12 @@ export function installLightZones(app, { probes = true } = {}) {
   };
   const before = app.scene.onBeforeRender; app.scene.onBeforeRender = function (...a) { before.apply(this, a); writeLamps(points, spots, lampZone); };
   softLamps();
-  let frame = 0;
+  let frame = 0; const truck = app.root.getObjectByName('truck');
   app.onUpdate(() => {
     if (cell) shared.lzCellDoor.value.set(...cell.hinge, cell.angle());
     // the rig hangs directly off the scene, so its local matrix is its world matrix
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
-    app.root.updateMatrix();
+    app.root.updateMatrix(); gelCab.value = shared.lzExplode.value > 0.5 || !truck?.visible ? 0 : 1;
     shared.lzWorldToRig.value.copy(app.root.matrix).invert();
     if (++frame % 90 === 0 || late) { late = false; sweep(); softLamps(); } // materials created later (clones, dynamic parts)
   });
@@ -472,7 +497,7 @@ function installProbes(app) {
     mirrorState.frozen = true;
     try {
       if (p.face < 6) {
-        if (p.face === 0) {
+        if (p.face === 0) { p.gain = signalGain.value;
           p.cam.position.copy(p.pos); p.cam.updateMatrixWorld(true);
           if (p.cam.coordinateSystem !== r.coordinateSystem) { p.cam.coordinateSystem = r.coordinateSystem; p.cam.updateCoordinateSystem(); }
         }
@@ -503,7 +528,7 @@ function installProbes(app) {
     for (const l of lights) s += l.visible && l.intensity > 0 ? (l.intensity * 10 | 0) + ',' : '0,';
     return s;
   };
-  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); };
+  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); }; let look;
   const lite = app.quality === 'mobile';
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
@@ -512,10 +537,10 @@ function installProbes(app) {
   const HOLD = 1.5;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
-  let cabStir = false;
-  let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
+  let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
+    if (app.cabLook !== look) { look = app.cabLook; probes[1].todo = Math.max(probes[1].todo, 2); }          // the dash's big screen changed to its night page a moment after the light did: the windshield must not go on mirroring the white one
     clock += dt; relistClock += dt;
     if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
     if (relistClock > 3) { relistClock = 0; relist(); }
@@ -528,8 +553,9 @@ function installProbes(app) {
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
     if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4 && (app._stirred || zp.idle > 60)) { zp.idle = 0; zp.todo = 1; app._stirred = false; } }      // only after something moved: six extra pictures of the room every four seconds were felt
-    // standing beside the cab: once a door has come to rest the dash and the seats mirror what is outside it now
-    if (app.moving) cabStir = true; else if (cabStir && !lite && zone === 'outside' && probes[1].todo === 0 && probes[1].face < 0 && app.camera.position.distanceTo(probes[1].pos) < 3.5) { cabStir = false; probes[1].todo = 1; }
+    // Lit screens and lamp glass are captured as bright as they look to the eye at that moment. Taken while you stood in the sun, the picture would show the
+    // dash's screen too bright in the windshield once you sit in the cab: arrived and used to the light, the room's picture is taken once more
+    if (zp && settled && zp.todo === 0 && zp.face < 0 && Math.abs(Math.log(signalGain.value / (zp.gain || signalGain.value))) > 0.14) zp.todo = 1;
     // at most one capture step per frame, camera's zone first
     const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
     const p = order.find((x) => x.todo > 0 || x.face >= 0);
@@ -546,7 +572,11 @@ function installProbes(app) {
       // stay below white (3073–3075), and by day the eye opens up further there than the bright cabin's level would allow.
       const bp = app.root.worldToLocal(bathP.copy(app.camera.position)), bath = z === 1 && bp.x < shared.lzBathMax.value.x && bp.z < shared.lzBathMax.value.z && bp.x > shared.lzBathMin.value.x;
       // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.20 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : 1.5); return T * viewK; };
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.22 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : app.photoEnv?.active ? 2.2 : 1.5); 
+        // a lit white room behind a dark doorway (the bath seen from the aisle, 3074): the dark wood around it must not burn it out, the brightest eighth of the picture stays below white
+        // (the more so, the darker the rest); in the cabin itself (5576, 3085) this hardly ever takes hold
+        if (zn === 1 && app.photoEnv?.active === false && app.viewMeter?.bright) { const b = app.viewMeter.bright, c = THREE.MathUtils.clamp(Math.log2(b / Math.max(1e-4, seen)) - 1.4, 0, 1); viewK = Math.min(viewK, Math.max(0.05, (1.15 - 0.57 * c) / (b * T))); }
+        return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold
         const w = THREE.MathUtils.smoothstep(Math.log((app.photoEnv?.active === false ? 0.10 : 0.20) * outLum) - Math.log(Math.max(1e-5, seen)), 0, Math.log(5));
@@ -557,12 +587,15 @@ function installProbes(app) {
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
-    adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
+    // arrived: stays put until the light really changes (a quarter of one step of 255), so a still picture can rest (still.js)
+    if (Math.abs(target - adapt) > adapt * (settled ? 0.002 : 0.0004)) { settled = false; adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4)); } else settled = true;
     lzOutGain.value = Math.min(1, HOLD / adapt);
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
-      const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : z === 2 ? 0.15 : 0;
+      const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? (app.photoEnv?.active === false ? 0.45 : 0.8) : z === 2 ? 0.15 : 0;      // by lamplight whites stay white and the paper keeps its cream (3085, 3096)
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
-      w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e;
+      if (Math.abs(gr * n - w.x) + Math.abs(n - w.y) + Math.abs(gb * n - w.z) > 0.0015) { w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e; }
+      // the film curve sinks everything dark into black, a phone does the opposite: indoors the shadows are lifted (ao.js), in units of what is exposed to mid grey
+      const lift = z === 1 ? 0.045 / Math.max(0.05, written || 1) : 0; if (Math.abs(lift - w.w) > lift * 0.01 + 1e-6) w.w += (lift - w.w) * e;      // arrived: stays put, so the picture can rest (still.js)
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
@@ -570,5 +603,5 @@ function installProbes(app) {
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });
-  return { probes, shared, busy: () => probes.some((p) => p.todo > 0 || p.face >= 0), get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
+  return { probes, shared, busy: () => !settled || probes.some((p) => p.todo > 0 || p.face >= 0), get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
 }

@@ -6,7 +6,7 @@ import { noseCaps, noseGaps, noseLite } from './nose-letters.js';
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
-import { clipCell, surfacePoint } from './contour.js';
+import { clipCell, surfacePoint, roofRise } from './contour.js';
 import * as PATHS from './decal-paths.js';
 
 const C = CAMPER;
@@ -99,40 +99,44 @@ export function buildDecals(app, group) {
   // 14.5 cm capitals, each standing square to the arch; 11 mm thick black gloss
   const cap = 0.145, wide = 1.77, rise = 0.034, flat = noseWord(cap); let x0 = 9, x1 = -9; for (const l of flat) for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); }
   const bend = (l) => { const o = []; for (let i = 0; i < l.length; i += 2) { const x = ((l[i] - x0) / (x1 - x0) - 0.5) * wide, y = l[i + 1], q = 2 * x / wide, k = -4 * rise * q / wide; o.push(x - y * k, y + rise * (1 - q * q)); } return o; };
-  const word = raised(flat.map(bend), 0.0115, undefined, 0.0018); word.name = 'noseWordmark';
-  nose.position.copy(p7).lerp(p8, 0.290).addScaledVector(Z, -0.001); nose.add(word); group.add(nose);
+  const word = raised(flat.map(bend), 0.0115, undefined, 0.0018), wp = word.geometry.attributes.position; word.name = 'noseWordmark';
+  nose.position.copy(p7).lerp(p8, 0.381).addScaledVector(Z, -0.001);
+  for (let i = 0; i < wp.count; i++) wp.setZ(i, wp.getZ(i) + roofRise(nose.position.x + Y.x * wp.getY(i), wp.getX(i)) * Z.y);      // the face bulges up toward the middle
+  word.geometry.computeVertexNormals();
+  nose.add(word); group.add(nose);
 
   // ----- both sides: wordmark, Limited Edition badge, swooshes, goose -----
   for (const wall of ['right', 'left']) {
-    const w = onWall(wall, -1.375, 2.75, -0.001); w.add(raised(sideWord(), 0.0055)); group.add(w);
-    const b = onWall(wall, -1.375, 2.63, 0.0005);
+    const R = wall === 'right', w = onWall(wall, R ? -1.250 : -1.288, 2.702, -0.001); w.add(raised(sideWord(), 0.0055)); group.add(w);
+    const b = onWall(wall, -1.276, 2.590, 0.0005);
     const oval = (rx, ry, z, m, d) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, d, 56), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; b.add(e); };
     oval(0.103, 0.0365, 0.0015, new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.35, metalness: 0.4 }), 0.003);
     oval(0.0975, 0.032, 0.0036, new THREE.MeshStandardMaterial({ color: 0xb4b7ba, roughness: 0.42, metalness: 0.35 }), 0.004);
     const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
     group.add(b);
-    group.add(drape(wall, PATHS.swoosh, vinylMat()), drape(wall, PATHS.cabSwoosh, vinylMat()), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5 }));
+    // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
+    group.add(drape(wall, PATHS.swoosh, vinylMat(), { f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, vinylMat(), { f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.015, y - 0.013] }));
   }
 
   // ----- rear wall: swoosh either side of the door, vertical letters, model text -----
-  group.add(drape('rear', PATHS.rearSwoosh, vinylMat(), { cell: 0.05 }), drape('rear', PATHS.rearSwooshLeft, vinylMat(), { cell: 0.5 }));
+  group.add(drape('rear', PATHS.rearSwoosh, vinylMat(), { cell: 0.05, f: (x, y) => [x, y + 0.045] }), drape('rear', PATHS.rearSwooshLeft, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.045, y + 0.010] }));
   const vw = onWall('rear', 0.76, 0, -0.001);
-  const capAt = [[0.707, 3.108], [0.71, 3.006], [0.712, 2.907], [0.722, 2.811], [0.709, 2.712], [0.715, 2.617], [0.713, 2.517], [0.71, 2.423]];
-  vw.add(raised([...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [capAt[i][0] + x * 0.095 - 0.76, capAt[i][1] + y * 0.095])).concat(map(PATHS.lite, (x, y) => [0.656 + x * 0.095 - 0.76, 2.28 + y * 0.095])), 0.0055));
+  const capAt = [0.732, 0.735, 0.737, 0.747, 0.734, 0.738, 0.737, 0.734].map((x, i) => [x, 3.045 - 0.090 * i]);
+  vw.add(raised([...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [capAt[i][0] + x * 0.0835 - 0.76, capAt[i][1] + y * 0.0835])).concat(map(PATHS.lite, (x, y) => [0.685 + x * 0.0850 - 0.76, 2.286 + y * 0.0850])), 0.0055));
   group.add(vw);
-  group.add(drape('rear', PATHS.modelText, vinylMat(), { cell: 0.5 }));
-  wallDecal(group, 'rear', 0.762, 0.968, 0.15, 0.028, (g, W, H) => {
+  group.add(drape('rear', PATHS.modelText, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.015, y + 0.085] }));
+  wallDecal(group, 'rear', 0.777, 1.053, 0.15, 0.028, (g, W, H) => {
     g.fillStyle = '#161616'; g.textAlign = 'center'; g.font = `600 ${H * 0.3}px Arial, Helvetica, sans-serif`; g.fillText('rvcentermontana.com', W / 2, H * 0.34);
     g.font = `600 ${H * 0.42}px Arial, Helvetica, sans-serif`; g.fillText('BELGRADE, MT', W / 2, H * 0.88);
   }, { pxPerM: 2600 });
   // certification labels between ladder and door (photo 5813)
-  const oval2 = onWall('rear', -0.42, 1.955, 0.001);
+  const oval2 = onWall('rear', -0.323, 1.985, 0.001);
   { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.002, 40), new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.7, roughness: 0.4 })); m.rotation.x = Math.PI / 2; m.scale.set(0.064, 1, 0.027); m.position.z = 0.001; oval2.add(m);
     const t = labelPlane(0.12, 0.05, (g, W, H) => { g.fillStyle = '#1b1c1e'; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.45, H * 0.4, 0, 0, 7); g.fill(); g.fillStyle = '#d9dbdd'; g.textAlign = 'center'; g.font = `700 ${H * 0.24}px Arial`; g.fillText('NORTHERN LITE', W / 2, H * 0.58); }, { pxPerM: 2400 }); t.position.z = 0.0024; oval2.add(t); }
   group.add(oval2);
   const dark = (a, y, w, h, lines) => wallDecal(group, 'rear', a, y, w, h, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9cbcd'; g.textAlign = 'center'; lines.forEach((t, i) => { g.font = `600 ${(H * 0.62) / lines.length}px Arial`; g.fillText(t, W / 2, H * (i + 0.78) / lines.length, W * 0.9); }); }, { pxPerM: 2200 });
-  dark(-0.42, 1.905, 0.075, 0.026, ['KELOWNA BC']);
-  dark(-0.605, 1.915, 0.095, 0.066, ['RVIA', 'NFPA 1192', 'ANSI A119.2', 'CSA Z240']);
+  dark(-0.323, 1.942, 0.075, 0.026, ['KELOWNA BC']);
+  dark(-0.517, 1.942, 0.095, 0.066, ['RVIA', 'NFPA 1192', 'ANSI A119.2', 'CSA Z240']);
 
   // ----- warning / info stickers -----
   const sticker = (wall, a, y, w, h, head, body, headColor = '#c8161d') =>
@@ -150,6 +154,6 @@ export function buildDecals(app, group) {
   // two red DANGER labels low beside the water heater (3061)
   sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.110, 0.050, 0.052, 'DANGER', ['ALL PILOT LIGHTS,', 'APPLIANCES AND IGNITERS', 'MUST BE TURNED OFF', 'BEFORE REFUELING.']);
   sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.052, 0.050, 0.052, 'DANGER', ['TOUTES LES VEILLEUSES', 'DOIVENT ÊTRE ÉTEINTES', 'AVANT DE FAIRE', 'LE PLEIN.']);
-  sticker('rear', -0.81, 1.9, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
+  sticker('rear', -0.750, 1.938, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
   return {};
 }

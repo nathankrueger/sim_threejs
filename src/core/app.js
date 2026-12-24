@@ -21,13 +21,25 @@ import { tickActuators } from './anim.js';
 import { Picker, activate, changed, flash, getInteractable } from './interact.js';
 import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
-import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
+import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS, ceilingYAt } from '../layout.js';
 import { HeadSpace } from './headspace.js';
 import { stepWalker, WALK } from './walker.js';
 
 const _rigInv = new THREE.Matrix4(), _rigP = new THREE.Vector3();
 
 const _v = new THREE.Vector3();
+
+/**
+ * Only the scene itself needs every pixel four times over (for smooth edges) and a depth. three's composer gives its second buffer the same, and swaps the two,
+ * so every step after the scene wrote and averaged four equal values per pixel: 2 ms for a multiplication, and as much memory again. Here the scene always goes
+ * to the first buffer; what comes after it goes to and fro between two plain ones. (The second of those is only made when two steps in a row need it: fisheye.)
+ */
+function thinBuffers(comp) {
+  const main = comp.renderTarget1, plain = () => new THREE.WebGLRenderTarget(main.width, main.height, { type: THREE.HalfFloatType, depthBuffer: false }), size = comp.setSize, render = comp.render; comp.renderTarget2.dispose();
+  const a = (comp.renderTarget2 = plain()), b = plain(), start = () => { comp.readBuffer = main; comp.writeBuffer = a; }; start();
+  comp.swapBuffers = () => { const w = comp.writeBuffer; comp.readBuffer = w; comp.writeBuffer = w === a ? b : a; };
+  comp.setSize = function (w, h) { size.call(this, w, h); b.setSize(a.width, a.height); }; comp.render = function (dt) { start(); try { render.call(this, dt); } finally { start(); } };
+}
 
 export class App {
   constructor(container) {
@@ -66,8 +78,14 @@ export class App {
     // the rig is static most of the time: re-render the sun shadow map only when something moves
     // (actuators, time of day) or every 0.5 s, instead of every frame (it draws ~1,400 casters)
     r.shadowMap.autoUpdate = false;
-    // nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last
-    r.setOpaqueSort(this.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0) || a.z - b.z || a.id - b.id);
+    // Nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last.
+    // Apple's chips find out by themselves what is covered before they paint; what costs there is every change of shader and every piece handed over
+    // (their browsers send the pieces of a batch one by one). So: grouped by shader, and batches in the order of their buffer. ?tiled / ?tiled=0 to try it.
+    const gpu = r.getContext().getExtension('WEBGL_debug_renderer_info'), chip = gpu ? String(r.getContext().getParameter(gpu.UNMASKED_RENDERER_WEBGL)) : '', wish = new URLSearchParams(location.search).get('tiled');
+    this.tiled = wish != null ? wish !== '0' : /apple/i.test(chip); const prog = (m) => r.properties.get(m).currentProgram?.id ?? 0;
+    this.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0) || a.z - b.z || a.id - b.id;
+    this.shaderFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material === b.material ? 0 : prog(a.material) - prog(b.material) || a.material.id - b.material.id) || a.z - b.z || a.id - b.id;
+    r.setOpaqueSort(this.tiled ? this.shaderFirst : this.nearFirst);
     r.shadowMap.needsUpdate = true;
     this._shadowClock = 0;
     container.appendChild(r.domElement);
@@ -196,25 +214,25 @@ export class App {
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? (attempt.level ? 0 : 2) : 4, depthTexture: new THREE.DepthTexture(w, h) });
-    const comp = (this.composer = new EffectComposer(renderer, rt));
+    const comp = (this.composer = new EffectComposer(renderer, rt)); thinBuffers(comp);
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));
     // Sanitize: one NaN pixel (degenerate normal) or an Inf (a sun glint overflowing half-float)
     // gets smeared over the whole screen by the bloom blur and the screen goes black. Bit-level
     // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
     // `whiteBalance`: per-channel gain, set by lightzones.js indoors (what a phone camera does under warm bounced light).
-    this.whiteBalance = new THREE.Vector3(1, 1, 1);
+    this.whiteBalance = new THREE.Vector4(1, 1, 1, 0);      // w: below this light level shadows are lifted, 0 = not at all
     const P = new URLSearchParams(location.search), ao = !this.lite && !P.has('noao');
     if (!ao) {
       comp.addPass(new ShaderPass({
         uniforms: { tDiffuse: { value: null }, wb: { value: this.whiteBalance } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 wb; varying vec2 vUv; ${CLEAN}
-        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(vec3(fixv(c.r), fixv(c.g), fixv(c.b)) * wb, 1.0); }`,
+        fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 wb; varying vec2 vUv; ${CLEAN}
+        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(develop(vec3(fixv(c.r), fixv(c.g), fixv(c.b)), wb), 1.0); }`,
       }));
       comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
     } else {                                                                       // ao.js does the same in its last step
-      this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance });
+      this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance, canFloat: !!renderer.getContext().getExtension('EXT_color_buffer_float') }); this.gtao.depth = comp.readBuffer.depthTexture;
       this.gtao.blendIntensity = 0.85;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
@@ -456,17 +474,11 @@ export class App {
     }
   }
 
-  /** ceiling height above (x) inside the camper: flat, sloping down toward the cabover nose */
-  _ceilingAt(x) {
-    const C = CAMPER, N = C.noseProfile, x0 = N.roofMeet.x, x1 = N.upperFront.x - 0.05, y1 = N.upperFront.y - 0.076;
-    return x <= x0 ? C.ceilingY : C.ceilingY + (y1 - C.ceilingY) * Math.min(1, (x - x0) / (x1 - x0));
-  }
-
-  /** Highest the camera may be at x inside the camper: clear of the ceiling, the valance across the nose and the sloping wall at the head of the bed. */
-  _headTopAt(x) {
-    let y = this._ceilingAt(x) - 0.12;
-    if (x > 2.45 && x < 2.95) y = Math.min(y, 3.02);                     // valance at x 2.65–2.80 hangs to 3.04 (bed.js)
-    return Math.min(y, 2.5 + (3.262 - x) / 0.8435 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
+  /** Highest the camera may be at (x, z) inside the camper: clear of the ceiling, the valance across the nose and the sloping wall at the head of the bed. */
+  _headTopAt(x, z = 0) {
+    let y = ceilingYAt(x, z) - 0.12;
+    if (x > 2.50 && x < 3.00) y = Math.min(y, 3.02);                     // valance across the nose (bed.js)
+    return Math.min(y, 2.5 + (3.315 - x) / 0.92 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
   }
 
   /** The head-room map of the camper (headspace.js); main.js builds it behind the loading screen. */
@@ -522,9 +534,9 @@ export class App {
     const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside }, move.x, move.z, {
       boxes, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY),
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
-      topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x) : Infinity; },
+      topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x, p.z) : Infinity; },
       // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
-      eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
+      eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x, p.z) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
     }, dt, k.Space);
     w.aside = s.aside; w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);
@@ -627,8 +639,8 @@ export class App {
     this._pickT = this.time; this._pickKey = key;
     if (this.isTouch && !this.locked && this.mode === 'orbit') { this._mouse = null; }
     let hit = null;
-    if (this.locked) hit = this.picker.pick(0, 0);
-    else if (this._mouse) hit = this.picker.pick(...this._unwarp(this._mouse[0], this._mouse[1]));
+    if (this.locked) hit = this.picker.pick(0, 0, true);
+    else if (this._mouse) hit = this.picker.pick(...this._unwarp(this._mouse[0], this._mouse[1]), true);
     const e = hit ? hit.entry : null;
     if (e !== this._hover) {
       this._hover = e;
@@ -702,8 +714,9 @@ export class App {
     } else if (this._ft < 1 / 28.5 && this._pr < this._prMax - 0.01 && this.time > (this._noRaiseUntil || 0)) set(Math.min(this._prMax, this._pr * 1.18));
   }
 
+  /** the room you are in, for sounds and reflections. The light's own test knows the camper's shape: a plain box took the driver's seat, under the cabover, for the kitchen */
   _listenerZone() {
-    const p = this.camera.position;
+    const p = this.camera.position; if (this.zoneOf) return ['outside', 'camper', 'cab'][this.zoneOf(p)] ?? 'outside';
     const I = CAMPER.interior;
     if (p.x > I.xRear && p.x < CAMPER.noseTipX && Math.abs(p.z) < CAMPER.halfWidth && p.y > CAMPER.floorY && p.y < CAMPER.roofY) return 'camper';
     if (p.x > TRUCK.cabBackX && p.x < TRUCK.windshieldBase.x && Math.abs(p.z) < TRUCK.bodyHalfWidthFront && p.y > TRUCK.rideHeight.cabFloor && p.y < TRUCK.roofY) return 'cab';
@@ -753,7 +766,7 @@ export class App {
       this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
       if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
       this.beforeFrame?.();                                  // fastpath.js
-      this.composer.render(dt);
+      if (!this.still?.rest()) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays
       this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;
       requestAnimationFrame(loop);

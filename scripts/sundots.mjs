@@ -8,7 +8,7 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const rig = await openRig(`&photo&noao&nobloom&nomirror&q=high${opt.before ? '&nocentroid' : ''}`, { width: W, height: H }), p = rig.page; if (opt.out) fs.mkdirSync(opt.out, { recursive: true });
 await p.waitForFunction(() => window.__photoReady, null, { timeout: 60000 });
 const r = await p.evaluate(async ({ where, N, W, H, PICS, OPEN }) => {
-  const app = window.__app, THREE = await import('/node_modules/.vite/deps/three.js'), { CAMPER: C, TRUCK: T } = await import('/src/layout.js'), I = C.interior, r = app.renderer, wait = (ms) => new Promise((k) => setTimeout(k, ms));
+  const app = window.__app, THREE = await import('/tests/three.mjs'), { CAMPER: C, TRUCK: T } = await import('/src/layout.js'), I = C.interior, r = app.renderer, wait = (ms) => new Promise((k) => setTimeout(k, ms));
   const pts = where === 'camper' ? [[-1.75, 2.95, 0.1], [-1.75, 2.0, 0.1], [-1.0, 3.0, 0.1], [-1.0, 1.9, 0.1], [-0.2, 3.0, 0.1], [-0.2, 2.2, 0.0], [0.6, 3.0, 0.1], [0.6, 2.1, 0.0], [1.7, 2.9, 0.4], [2.4, 2.8, -0.5], [-1.3, 2.7, -0.75]]
     : where === 'truck' ? [[2.9, T.roofY - 0.28, 0.45], [2.9, T.roofY - 0.28, -0.45], [3.6, T.roofY - 0.30, 0.42], [3.6, T.roofY - 0.30, -0.42], [3.3, T.roofY - 0.55, 0]]
     : [[-4.6, 2.2, 1.6], [-4.6, 2.2, -1.8], [-1, 1.7, 4.2], [2, 1.5, 4.4], [5, 1.6, 3.6], [8, 1.8, 0], [5, 1.6, -3.8], [1, 1.7, -4.4], [-2, 2.8, -3.6], [1, 5.6, 2.5]];

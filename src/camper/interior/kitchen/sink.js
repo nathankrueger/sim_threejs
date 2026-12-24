@@ -41,7 +41,7 @@ export function buildSink(ctx) {
 
   // ---------------------------------------------------------------- bowl (photo 3097)
   const sinkSteel = steel.clone(); sinkSteel.side = THREE.DoubleSide; sinkSteel.roughness = 0.55; sinkSteel.anisotropy = 0;   // smooth highlights: anisotropy follows the triangles on curved walls
-  sinkSteel.metalness = 0.92; sinkSteel.color.set(0xdcdad6); sinkSteel.name = 'sinkSteel';
+  sinkSteel.metalness = 0.92; sinkSteel.color.setRGB(0.43, 0.43, 0.42); sinkSteel.name = 'sinkSteel';
   const LEDGE = 0.085, LIP = 0.025;  // faucet ledge behind the bowl; rim on the other three sides
   const rim = rrPath(x0 - LIP + 0.0015, x1 + LIP - 0.0015, z0 - LIP + 0.0015, z1 + LEDGE - 0.0015, 0.036);
   rim.holes.push(new THREE.Path(ring(cx, cz, (x1 - x0) / 2, (z1 - z0) / 2, 0.055).slice(0, -1).map(([x, z]) => new THREE.Vector2(x, -z)).reverse()));   // same outline as the bowl
@@ -63,7 +63,7 @@ export function buildSink(ctx) {
   const coverShape = roundedRectShape(bw - 0.006, bd - 0.006, 0.036); coverShape.holes.push(finger());
   const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 10 });
   cg.rotateX(-Math.PI / 2); cg.translate(0, 0.003, 0);
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 });
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1b, roughness: 0.55 });
   const board = new THREE.Mesh(cg, boardMat);
   { const f = new THREE.Shape(), X = bw / 2 - 0.013, Y = bd / 2 - 0.013, r = 0.026, d = holeY - 0.026;
     f.moveTo(-X + r, -Y); f.lineTo(X - r, -Y); f.quadraticCurveTo(X, -Y, X, -Y + r); f.lineTo(X, Y - r); f.quadraticCurveTo(X, Y, X - r, Y);
@@ -76,7 +76,7 @@ export function buildSink(ctx) {
   const boardG = new THREE.Group();
   boardG.add(board);
   root.add(boardG);
-  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(0.88, K.CT + 0.0006, 0.79);
+  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(1.00, K.CT + 0.0006, 0.79);
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {
@@ -94,7 +94,7 @@ export function buildSink(ctx) {
   });
 
   // ---------------------------------------------------------------- faucet (pull-down gooseneck)
-  const chrome = mat('chrome');
+  const chrome = mat('chromeIndoor');
   const fx = cx, fz = z1 + 0.046, fy = K.CT + RIM;
   const faucet = new THREE.Group(); faucet.position.set(fx, fy, fz); root.add(faucet);
   // long rounded deck plate on the ledge, tapered body, one round arch, pull-down head with a dark joint (3096, 3097, 6178)
@@ -221,9 +221,9 @@ function buildWaterHeaterPanel(ctx) {
   const [sx0, sx1] = KITCHEN.stileX;
   const g = new THREE.Group();
   g.rotation.y = Math.PI;
-  g.position.set((sx0 + sx1) / 2, K.CT - 0.115, K.KF - 0.002);
+  g.position.set((sx0 + sx1) / 2, 2.2540, K.KF - 0.002);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
   root.add(g);
-  g.add(plate(0.068, 0.09, 0.006, 0.006, lmat('black')));
+  g.add(plate(0.085, 0.0705, 0.006, 0.006, lmat('black')));
   const label = (txt, x, y, size = 9, color = '#ddd') => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 32;
     const x2 = c.getContext('2d'); x2.fillStyle = color; x2.font = `bold ${size * 2}px sans-serif`; x2.textAlign = 'center'; x2.fillText(txt, 64, 22);
@@ -231,20 +231,19 @@ function buildWaterHeaterPanel(ctx) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0075), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.set(x, y, 0.0015); m.userData.noPick = true; g.add(m);
   };
-  label('GAS', -0.021, 0.036); label('ELECTRIC', 0.021, 0.036, 8); label('ON', -0.021, -0.034); label('ON', 0.021, -0.034); label('RESET', 0, -0.022, 7);
-  label('WATER HEATER', 0, -0.041, 6, '#bbb');
-  const gas = rocker({ w: 0.012, h: 0.024 }); gas.group.position.set(-0.021, 0.004, 0.001); g.add(gas.group);
-  const el = rocker({ w: 0.012, h: 0.024 }); el.group.position.set(0.021, 0.004, 0.001); g.add(el.group);
+  label('GAS', -0.0265, 0.0175); label('ELECTRIC', 0.0265, 0.0175, 8); label('ON', -0.0265, -0.0165); label('ON', 0.0265, -0.0165); label('RESET', 0, -0.0175, 7);
+  label('WATER HEATER', 0.006, -0.0262, 7, '#bbb');
+  const gas = rocker({ w: 0.012, h: 0.024 }); gas.group.position.set(-0.0265, 0.0005, 0.001); g.add(gas.group);
+  const el = rocker({ w: 0.012, h: 0.024 }); el.group.position.set(0.0265, 0.0005, 0.001); g.add(el.group);
   const reset = new THREE.Mesh(boxGeo(0.01, 0.018, 0.008, { r: 0.002 }), new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
-  reset.position.set(0, 0.004, 0.004); g.add(reset);
+  reset.position.set(0, 0.0005, 0.004); g.add(reset);
   // warning sticker below
-  const c = document.createElement('canvas'); c.width = 160; c.height = 96;
-  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 160, 96); x2.fillStyle = '#c8101b'; x2.fillRect(0, 0, 160, 26);
-  x2.fillStyle = '#fff'; x2.font = 'bold 20px sans-serif'; x2.textAlign = 'center'; x2.fillText('WARNING', 80, 20);
-  x2.fillStyle = '#c8101b'; x2.font = 'bold 15px sans-serif'; x2.fillText('TURN HOT WATER', 80, 46); x2.fillText('HEATER OFF', 80, 66); x2.fillText('BEFORE DRIVING', 80, 86);
+  const c = document.createElement('canvas'); c.width = 160; c.height = 80;
+  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 160, 80);
+  x2.fillStyle = '#b3202a'; x2.textAlign = 'center'; x2.font = 'bold 25px sans-serif'; x2.fillText('WARNING', 80, 28); x2.font = 'bold 15.5px sans-serif'; x2.fillText('TURN HOT WATER', 80, 50, 150); x2.fillText('OFF BEFORE DRIVING', 80, 70, 150);      // red on white, three lines (3096)
   const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
-  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.036), new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
-  sticker.position.set(0, -0.08, 0.0005); sticker.userData.noPick = true; g.add(sticker);
+  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.026), new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
+  sticker.position.set(0.001, -0.0505, 0.0005); sticker.userData.noPick = true; g.add(sticker);
 
   const w = { gasSw: false, elecSw: false, lockout: false, noGasTime: 0 };
   ctx.waterHeaterPanel = w;

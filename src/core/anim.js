@@ -35,11 +35,11 @@ export class Actuator {
   get value() { return this.raw; }
   get isOpen() { return this.target >= 0.5 || this.stopped; }
   /** Stop right here (clash.js: another door is in the way). Part-way open counts as open, so the next click closes it. */
-  rest(raw) { this.raw = this.target = raw; this.moving = false; this.stopped = raw > 0 && raw < 1; this.apply(this.easeFn(raw), raw); }
+  rest(raw) { jumped = 1; this.raw = this.target = raw; this.moving = false; this.stopped = raw > 0 && raw < 1; this.apply(this.easeFn(raw), raw); }
   set(target, { instant = false } = {}) {
     target = Math.min(1, Math.max(0, target)); this.stopped = false;
     if (instant) {
-      this.raw = this.target = target;
+      this.raw = this.target = target; jumped = 1;
       this.moving = false;
       this.apply(this.easeFn(this.raw), this.raw);
       return this;
@@ -84,10 +84,11 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 /** Run after every step in which something moved (clash.js). */
 export const afterTick = new Set();
 
-/** Advances every actuator; returns how many are moving (used to refresh shadows only when needed). */
+let jumped = 0;       // something was put somewhere else at once, without moving there
+/** Advances every actuator; returns how many are moving (used to refresh shadows only when needed; a jump counts for one step). */
 export function tickActuators(dt) {
-  let n = 0;
+  let n = 0; const j = jumped; jumped = 0;
   for (const a of actuators) { if (a.moving) n++; a.tick(dt); }
   if (n) for (const f of afterTick) f();
-  return n;
+  return n + j;
 }

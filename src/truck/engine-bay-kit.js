@@ -174,7 +174,10 @@ export const duct = (pts, r, n = 12) => {
   return (x, y, z) => { let m = 1e9; for (let i = 0; i < n * 9; i += 9) { const px = x - S[i], py = y - S[i + 1], pz = z - S[i + 2], dx = S[i + 3], dy = S[i + 4], dz = S[i + 5]; let t = (px * dx + py * dy + pz * dz) * S[i + 6]; t = t < 0 ? 0 : t > 1 ? 1 : t; const qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t, R = S[i + 7] + S[i + 8] * t, l = m + R; if (l < 0) continue; const e = qx * qx + qy * qy + qz * qz; if (e < l * l) m = Math.sqrt(e) - R; } return m; };
 };
 /** Melts the pieces [field, softness, 'cut'?] in their order into one field */
-const mix = (L) => { const n = L.length, F = L.map((l) => l[0]), K = L.map((l) => l[1] ?? 0.012), X = L.map((l) => l[2] === 'cut'); return (x, y, z) => { let d = F[0](x, y, z); for (let i = 1; i < n; i++) { const e = F[i](x, y, z); if (X[i]) { if (-e > d - K[i]) d = cut(d, e, K[i]); } else if (e < d + K[i]) d = melt(d, e, K[i]); } return d; }; };
+export const mix = (L) => { const n = L.length, F = L.map((l) => l[0]), K = L.map((l) => l[1] ?? 0.012), X = L.map((l) => l[2] === 'cut'); return (x, y, z) => { let d = F[0](x, y, z); for (let i = 1; i < n; i++) { const e = F[i](x, y, z); if (X[i]) { if (-e > d - K[i]) d = cut(d, e, K[i]); } else if (e < d + K[i]) d = melt(d, e, K[i]); } return d; }; };
+
+/** where the photo's line of sight through pixel (u, v) meets the field f: the point, and the skin's direction there */
+export const hit = (f, u, v) => { const d = ray(u, v).normalize(), p = EYE.clone(); for (let i = 0; i < 90; i++) { const e = f(p.x, p.y, p.z); p.addScaledVector(d, e * 0.9); if (Math.abs(e) < 2e-4) break; } const e = 0.002; return { p, n: V(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).normalize() }; };
 
 /**
  * Skin of the melted pieces L between corners lo and hi, in cells of h (surface nets). The space is searched in blocks of 4 cells: blocks far from the skin

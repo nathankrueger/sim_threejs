@@ -24,7 +24,8 @@ export function giZone(app, p) { return app.zoneOf(p); }   // provided by instal
 // Daylight indoors is physically ~1-2 % of outdoors (small, tinted windows). Part of that gap is
 // closed here and the rest by auto-exposure (lightzones.js), like a phone camera would.
 const LIFT = { 0: 0.32, 1: 0.45, 2: 0.45 };   // shadow lift per zone, 0 = none (see combine)
-const DAYLIGHT = { 0: 1, 1: 16, 2: 5 };
+const DAYLIGHT = { 0: 1, 1: 30, 2: 5 };      // 30: with the oak as dark as it is, half as much daylight is left in the cabin as with the pale wood before (16); the picture stays as bright, and the eye has no longer way to go at the door
+const BOUNCE = { 0: 1, 1: 2.4, 2: 1 }, BATH = 1.4;        // by lamplight a phone also lifts the ceiling and the walls in the shade, which only get light thrown back by floor and furniture (5576, 3085, 2796); the bath is white all round and bright enough (3073, 3074)
 
 export const giUniforms = {
   giOn: { value: 0 },
@@ -82,21 +83,6 @@ function liftShadow(v, acc, q) {
   for (let z = Math.max(0, c(q.z[0], 2)); z <= Math.min(nz - 1, c(q.z[1], 2, 1)); z++) for (let x = Math.max(0, c(q.x[0], 0)); x <= Math.min(nx - 1, c(q.x[1], 0, 1)); x++) for (let y = Math.max(0, c(q.y[0], 1)); y < y1; y++) for (let k = 0; k < 12; k++) acc[at(x, y, z) + k] = acc[at(x, y1, z) + k] * 0.94;
 }
 
-/**
- * An open truck door lets the daylight straight in; the bake has them all shut. Each doorway below the glass is a few patches that shine as bright as
- * what stands beside the truck, `d` = [x0, x1, y0, y1, side, how far open]; seats and console take their share, and part of it bounces round the cab.
- */
-function doorLight(v, acc, out, d) {
-  const [x0, x1, y0, y1, side, k] = d, [nx, ny, nz] = v.dims, N = v.np, O = out.dims, at = (q, i) => Math.min(O[i] - 1, Math.max(0, Math.round((q - out.min[i]) / out.cell))), L = [0, 0, 0];
-  for (const y of [0.9, 1.3, 1.7]) { const o = 12 * (at((x0 + x1) / 2, 0) + O[0] * (at(y, 1) + O[1] * at(side * 1.45, 2))); for (let c = 0; c < 3; c++) L[c] += Math.max(0, out.acc[o + c * 4] + side * out.acc[o + c * 4 + 3]) / 3 / Math.PI; }      // light arriving at the doorway
-  const P = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) P.push([x0 + (x1 - x0) * (i + 0.5) / 4, y0 + (y1 - y0) * (j + 0.5) / 3, side * 0.93]); const dA = (x1 - x0) * (y1 - y0) / 12 * k, front = (x0 + x1) / 2 > 2.58, S = new Float32Array(N * 4); let sum = 0;
-  for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i += 4) {
-    const X = v.min[0] + x * v.cell, Y = v.min[1] + y * v.cell, Z = v.min[2] + z * v.cell, w = (Y < 1.16 && Z * side < 0.14 ? 0.3 : 1) * (front ? (X < 2.42 ? 0.45 : 1) : X > 2.62 ? 0.4 : 1);
-    for (const p of P) { const a = p[0] - X, b = p[1] - Y, c = p[2] - Z, r2 = a * a + b * b + c * c + 0.02, r = Math.sqrt(r2), om = w * dA * Math.max(0, c * side) / r / r2 / 4; S[i] += om; S[i + 1] += 2 * om * a / r; S[i + 2] += 2 * om * b / r; S[i + 3] += 2 * om * c / r; } sum += S[i];
-  }
-  const bounce = 0.4 * sum / N; for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) { acc[i * 12 + c * 4] += (S[i * 4] + bounce) * L[c]; for (let q = 1; q < 4; q++) acc[i * 12 + c * 4 + q] += S[i * 4 + q] * L[c]; }
-}
-
 /** `D`: what core/download.js is fetching. The daylight comes first and is all the first picture needs; the lamps' bounced light is added when it is there (app.gi.full). */
 export async function installGI(app, D) {
   const [meta, open] = await Promise.all([D.giMeta, D.giOpen]);
@@ -117,13 +103,12 @@ export async function installGI(app, D) {
   for (const q of giUnpack(meta, 'open', open)) add(q);
   giUniforms.giTex.value = tex; giUniforms.giSize.value.set(W, H, depth);
 
-  let lift = null, doors = [];
+  let lift = null;
   const combine = (v, wt) => { // wt: per basis [r,g,b]
     const acc = new Float32Array(v.np * 12), logMean = () => { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); return Math.exp(m / v.np); };
     const put = (f, [r, g, bl]) => { if (!f || Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } };
     put(v.basesF[0], wt[0]); put(v.basesF[1], wt[1]); const open = logMean();
     v.bases.forEach((id, b) => { if (id.includes('@')) put(v.basesF[b], wt[b]); });                    // daylight held back by closed shades (weights below zero)
-    if (v.zone === 2) for (const d of doors) doorLight(v, acc, vols[0], d);
     for (let i = 0; i < acc.length; i += 4) if (acc[i] < 0) acc[i] = acc[i + 1] = acc[i + 2] = acc[i + 3] = 0;
     const shaded = logMean(); v.shade = Math.min(1, shaded / open); v.day = open * v.shade ** 0.45;        // the eye makes up for part of what a closed shade takes, not for all of it
     v.bases.forEach((id, b) => { if (b > 1 && !id.includes('@')) put(v.basesF[b], wt[b]); });
@@ -156,15 +141,14 @@ export async function installGI(app, D) {
     const day = !!app.photoEnv?.active;
     if (!day) readSky(); else skyEnv = null;
     lift = app.giLift?.() ?? null;
-    doors = app.cabDoorways?.() ?? []; const open = doors.join();
-    let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}|${open}`;
-    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
+    let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}`;
+    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] * (id === 'int.bath' ? BATH : BOUNCE[v.zone]) : 0; return [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {
-      const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : '') + (v.zone === 2 && open ? open + JSON.stringify(wts[0]) : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
+      const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
       { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
-      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
+      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45 * (v.zone === 1 ? 1.35 / BOUNCE[1] : 1)), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });
   };
   update(); giUniforms.giOn.value = 1;

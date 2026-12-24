@@ -10,6 +10,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { inset, moulded } from '../../core/moulded.js';
 import { K } from './kit.js';
+import { CEIL } from '../../layout.js';
 
 const mm = 0.001, DEEP = 57, FLOOR = 55, S = 130;
 // depth, radius (mm)
@@ -37,7 +38,7 @@ function sheets() {
 }
 
 export function buildSmokeAlarm({ app, root }) {
-  const g = new THREE.Group(); g.name = 'smokeAlarm'; g.position.set(1.13, K.CEIL - 0.0012, 0.35); root.add(g);
+  const g = new THREE.Group(); g.name = 'smokeAlarm'; g.position.set(1.16, K.ceil(1.16, 0.35) - 0.0012, 0.35); g.rotation.x = Math.atan(CEIL.slope); root.add(g);
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0)));
   const T = sheets(), sideM = new THREE.MeshStandardMaterial({ map: T.side, roughness: 0.42 }), faceM = new THREE.MeshStandardMaterial({ map: T.face, roughness: 0.42 }), add = (geo, m, to = g) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; o.userData.noMerge = true; to.add(o); return o; };
   // turned side; edges stay crisp because the profile has points close together there

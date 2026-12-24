@@ -22,7 +22,7 @@ export function buildFridge(ctx) {
   const run = makeRun(root, '-z', K.KF);
   const [wx0, wx1] = KITCHEN.fridgeX;
   const x0 = -wx1 + 0.008, x1 = -wx0 - 0.008;    // local x
-  const yb = K.W + 0.037, yt = 3.138;     // tall 2-door, nearly to the soffit (3108)
+  const yb = K.CT - 0.480, yt = K.CT + 0.931;     // tall 2-door, nearly to the ceiling (3108), its foot well above the floor (6518)
   const D = 0.56;
   const split = yb + (yt - yb) * 0.66;             // freezer above
   const w = x1 - x0, cx = (x0 + x1) / 2;

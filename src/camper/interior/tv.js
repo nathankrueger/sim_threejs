@@ -25,7 +25,7 @@ export function buildTV(ctx) {
   const { app, root } = ctx;
   const G = 'Media';
   const L1 = 0.275, L2 = 0.210, B = ctx.tvBox, TU = 0.032;
-  const J0 = new THREE.Vector3(B.x + 0.030, K.PLAT + 0.64, 0.955);
+  const J0 = new THREE.Vector3(B.x + 0.030, K.PLAT + 0.77, 0.900);
   const black = lmat('black'), dark = new THREE.MeshStandardMaterial({ name: 'tvSteel', color: 0x17181a, roughness: 0.46, metalness: 0.35 }), zinc = new THREE.MeshStandardMaterial({ name: 'tvBolt', color: 0x9a9c9e, roughness: 0.42, metalness: 0.7 });
   const cyl = (r, h, m, n = 20) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, n), m), put = (to, o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
   /** bolt standing upright through a joint: hex head on top, nut and thread end below */

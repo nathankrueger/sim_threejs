@@ -12,17 +12,23 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  * dark ground, and follows the time of day) but as neutral silver, not tinted by the forest.
  * The sun's punctual specular is capped below the bloom threshold: no white flares off a lip.
  */
-function silver(m, contrast = 1.25, gain = 1.35) {
+function silver(m, contrast = 1.25, gain = 1.35, bowl = 0) {      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
+  m.userData.look = `silver ${contrast} ${gain} ${bowl}`;                            // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+    sh.uniforms.chromeLook = { value: new THREE.Vector3(contrast - 1, gain, bowl) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 chromeLook;');
+    // how much of the surroundings a mirror sees is asked a metre out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 1.0 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
+      .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular )
-{ float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
-  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, ${(contrast - 1).toFixed(3)}) * ${gain.toFixed(3)}; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
+{ if (chromeLook.z > 0.0) radiance = mix(radiance, getIBLRadiance(geometryViewDir, geometryViewDir, 0.75), chromeLook.z);
+  float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
+  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, chromeLook.x) * chromeLook.y; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
 #endif
 #include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`);
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`)
+      .replace('#include <opaque_fragment>', '{ float pk = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); if ( pk > 1.5 ) outgoingLight *= ( 1.5 + ( pk - 1.5 ) / ( 1.0 + ( pk - 1.5 ) / 0.7 ) ) / pk; }   // sky and sun together stay under the bloom threshold (2.4): no white blobs on the wheels\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `truckSilver|${contrast}|${gain}`;
+  m.customProgramCacheKey = () => 'truckSilver';
   return m;
 }
 
@@ -133,12 +139,17 @@ export const TM = {
   glassFront: () => once('glassFront', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.44, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.20, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  lampLens: () => once('lampLens', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0xc8ccd0, roughness: 0.03, transparent: true, opacity: 0.045, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),      // cover of the headlamps: clear, but it mirrors the surroundings (9575, 2772)
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
   reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
+  tailBody: () => once('tailBody', () => new THREE.MeshPhysicalMaterial({ name: 'tailBody', color: 0x86101a, roughness: 0.10, clearcoat: 1, clearcoatRoughness: 0.03 })),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
   aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels
-  tire: () => mat('tireRubber'),
+  wheelBowl: () => once('wheelBowl', () => silver(new THREE.MeshStandardMaterial({ name: 'wheelBowl', color: 0xe9ebee, metalness: 1, roughness: 0.20, side: THREE.DoubleSide }), 1.25, 1.08, 0.24)),   // deep rear wheels: satin, and lit from all round inside (9458, 2824, 5683). A plain mirror shows only the dark there
+  capChrome: () => once('capChrome', () => silver(new THREE.MeshStandardMaterial({ name: 'capChrome', color: 0xf4f6f9, metalness: 1, roughness: 0.10 }), 1.4, 1.5, 0.08)),   // hub cap and lug covers inside that bowl
+  mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
+  aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
   sidewall: () => once('sidewall', () => {
     const t = michelinSidewall();
     // black-on-black: no colour difference at all; ~0.5 mm relief (bump only) and a
@@ -255,14 +266,12 @@ export function decalMat(key, w, h, draw, { metal = 0.0, rough = 0.4, emissive =
   });
 }
 
-export function fordOvalMat() {
+export function fordOvalMat() {      // nearly black navy, a thin double silver line inside the edge (9575)
   return decalMat('fordOval', 512, 200, (g, w, h) => {
-    const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, '#2a62c9'); grd.addColorStop(0.5, '#123a8c'); grd.addColorStop(1, '#0b2a6a');
-    g.fillStyle = '#d9dde2'; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = grd; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 14, h / 2 - 12, 0, 0, Math.PI * 2); g.fill();
-    drawFordScript(g, w, h);
-  }, { metal: 0.3, rough: 0.2 });
+    const el = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, Math.PI * 2); };
+    g.fillStyle = '#0c1834'; el(1); g.fill(); g.strokeStyle = '#dfe2e6'; g.lineWidth = 4.4; el(8); g.stroke(); g.lineWidth = 4.8; el(21); g.stroke();
+    g.save(); g.translate(w / 2, h / 2); g.scale(1.16, 1.16); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#f1f3f5'); g.restore();
+  }, { metal: 0.12, rough: 0.2 });
 }
 
 /** "Ford" script drawn as strokes (no font dependency — identical on every platform). */
