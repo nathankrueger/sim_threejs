@@ -7,9 +7,9 @@ import { mergeGeometries, roundedRectShape } from '../../core/geom.js';
 const V = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(...p)), UP = new THREE.Vector3(0, 1, 0);
 const std = (color, roughness, metalness = 0, more) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
 export const M = {
-  abs: std(0x2b2c2f, 0.32), absDull: std(0x303134, 0.55), greyPipe: std(0x4a4c4f, 0.5), caulk: std(0x222325, 0.72), glue: std(0x666638, 0.45), rubber: std(0x1c1d1e, 0.7),
+  abs: std(0x131314, 0.15), absDull: std(0x222325, 0.50), greyPipe: std(0x4a4c4f, 0.5), caulk: std(0x222325, 0.72), glue: std(0x666638, 0.45), rubber: std(0x1c1d1e, 0.7),
   white: std(0xe9e7e0, 0.36), ring: std(0xc3c8bf, 0.5), blue: std(0x4a7da6, 0.42), red: std(0xa83a30, 0.42), blueKnob: std(0x2434a8, 0.4), redKnob: std(0xd03018, 0.38),
-  zinc: std(0xb4b7b9, 0.36, 0.6), alu: std(0xa3a5a5, 0.48, 0.35), motor: std(0x8e9192, 0.40, 0.35), fuse: std(0xa8602c, 0.45), brass: std(0xc9a24a, 0.32, 0.9), tank: std(0x333437, 0.5), wood: std(0x2f3031, 0.66), post: std(0x4c4f52, 0.5),
+  zinc: std(0xb4b7b9, 0.36, 0.6), alu: std(0xa3a5a5, 0.48, 0.35), motor: std(0x8e9192, 0.40, 0.35), fuse: std(0xa8602c, 0.45), brass: std(0xc9a24a, 0.32, 0.9), tank: std(0x625f5a, 0.55), wood: std(0x2f3031, 0.66), post: std(0x4c4f52, 0.5),
   wRed: std(0xb81c1c, 0.42), wBlack: std(0x1c1d1f, 0.45), wGreen: std(0x168060, 0.42), wBlue: std(0x1f4fb0, 0.42), wYellow: std(0xb09a34, 0.5), wWhite: std(0xc9c8c2, 0.5), wMaroon: std(0x6a2018, 0.5),
   putty: std(0xd9d3c2, 0.8), coil: std(0xdedcd6, 0.42), probe: std(0x8b8e8c, 0.32),
 };
