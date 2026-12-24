@@ -55,6 +55,8 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   // a parcel is full after so many shapes or so many megabytes: without the second limit two hundred shapes in one parcel held the page for 0.3 s, with it half as long
   const counted = new Set(), weigh = (o) => { const g = o.geometry; let n = 0; if (g?.attributes) for (const a of [g.index, ...Object.values(g.attributes)]) { const q = a?.data || a; if (q?.array && !counted.has(q)) { counted.add(q); n += q.array.byteLength; } } return n; }, weights = meshes.map(weigh), FULL = 6e6;
   const used = new Set(), fresh = (list) => { let n = 0; for (const o of list) for (const m of [].concat(o.material)) { const p = r.properties.get(m).currentProgram; if (p && !used.has(p)) { used.add(p); n++; } } return n; };      // programs drawn with for the first time
+  // nothing asks a batch's parts here, so nothing of it would be drawn, and Apple's chips finished its eleven shaders only after the page was open: one part of each is drawn
+  for (const b of app.batch?.batches || []) b.warm = b.parts.slice(0, 1);
   mirrorState.frozen = true; if (cull) cull.on = false; r.shadowMap.needsUpdate = false; rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
   try {
     for (let i = 0, end; i < meshes.length; i = end) {
@@ -65,7 +67,7 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
     }
   } finally {
     scene.onBeforeRender = before; scene.matrixWorldAutoUpdate = auto; meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
-    mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
+    for (const b of app.batch?.batches || []) b.warm = null; mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);
   Object.assign((app.loadNotes ||= {}), { names: Math.round(t3 - t0), pictures: Math.round(t2 - t3), shapes: Math.round(performance.now() - t2), parcels, longest, kinds: Object.entries(kinds).map(([k, [n, px, ms]]) => `${n} ${k}: ${px.toFixed(1)} million pixels, ${Math.round(ms)} ms`) });
