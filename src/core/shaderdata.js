@@ -7,7 +7,7 @@
 //                                                          (negative: dome lamp) · 3 zone, shadow tile, 1 = the lamp in the fridge · 4 direction (world) · 5 cos of cone and of its soft edge
 //                                                          3.w = 1: rows of LEDs instead of a point; 4 first row, how many, the side of the rig they hang on (1 passenger, 2 rear)
 //   compartments, rows BOX …                               0–2 rig → opening frame · 3 min · 4 max · 5 half width, half height, bounce · 6 where its light is read · 7 its own lamp
-//   LED strips, rows STRIP …                               0 one end (world), how much light each metre gives · 1 other end, the share that goes backwards · 2 where it faces
+//   LED strips, rows STRIP …                               0 one end (world), how much light each metre gives · 1 other end, how much of its light goes away from the wall rather than down (-1 … 1)
 import * as THREE from 'three';
 
 export const COLS = 8, LAMPS = 56, BOX = LAMPS, BOXES = 10, STRIP = BOX + BOXES, STRIPS = 7;

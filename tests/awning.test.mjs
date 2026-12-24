@@ -41,5 +41,5 @@ for (const id of ['awning.side', 'awning.rear']) test(`${id}: arms under the clo
       } }
     for (const [q, v] of sides) q.side = v; return { out, low, rays, moving: moving.length, fixed: fixed.length, ms: Math.round(performance.now() - t0) };
   }, { id, STEPS });
-  console.log(`   ${id}: ${r.moving} moving parts against ${r.fixed} others, ${r.rays} lines in ${r.ms} ms; ${r.low.at ? `least air under the cloth ${(r.low.air * 100).toFixed(1)} cm (${r.low.name}, ${(r.low.e * 100).toFixed(0)} % out, at ${r.low.at})` : 'nothing of them lies under the cloth, all beside it'}`); assert.deepEqual(r.out, []); assert.ok(r.low.air > 0.01);
+  console.log((r.out.length ? '   ' + r.out.join('\n   ') + '\n' : '') + `   ${id}: ${r.moving} moving parts against ${r.fixed} others, ${r.rays} lines in ${r.ms} ms; ${r.low.at ? `least air under the cloth ${(r.low.air * 100).toFixed(1)} cm (${r.low.name}, ${(r.low.e * 100).toFixed(0)} % out, at ${r.low.at})` : 'nothing of them lies under the cloth, all beside it'}`); assert.deepEqual(r.out, []); assert.ok(r.low.air > 0.01);
 });

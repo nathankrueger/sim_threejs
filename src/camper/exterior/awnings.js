@@ -19,7 +19,7 @@ import { rbox } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
-import { createLight } from '../../core/lights.js';
+import { createLight, lampDaylight } from '../../core/lights.js';
 import { put as write, STRIP } from '../../core/shaderdata.js';
 import { signalGain } from '../../core/outgain.js';
 import { markDynamic } from './merge.js';
@@ -101,6 +101,9 @@ class Sheet {
   }
 }
 
+/** Where cloth drawn from A touches a roll round C from above: [across, up] all of them. Give it 1.5 mm less than the roll measures: a hairline of the lit underside showed over it, as a row of dots. */
+const touch = (A, C, r) => { const dx = A[0] - C[0], dy = A[1] - C[1], a = Math.atan2(dy, dx), b = Math.acos(Math.min(1, r / Math.hypot(dx, dy))), k = Math.sin(a + b) > Math.sin(a - b) ? a + b : a - b; return [C[0] + r * Math.cos(k), C[1] + r * Math.sin(k)]; };
+
 // Damped settle oscillator (fabric/arms bounce after locking)
 class Settle {
   constructor() { this.t = 99; this.amp = 0; }
@@ -161,7 +164,7 @@ class Strips {
   /** Glare: a lit strip looks much wider than it is, and from far away a band 14 mm wide would break up into dashes. A soft ribbon 8 cm wide lies on each, always turned to the eye, its
       brightness that of the exposure: a broad white band by night (photo), next to nothing by day. */
   glare(app) {
-    const lit = this.halo.visible = this.fx.on && this.fx.dim > 0 && !app.explode?.active; if (!lit) return; this.halo.material.color.set(0xe6e9ff).multiplyScalar(Math.min(0.30, signalGain.value) * this.fx.dim);
+    const lit = this.halo.visible = this.fx.on && this.fx.dim > 0 && !app.explode?.active; if (!lit) return; this.halo.material.color.set(0xe6e9ff).multiplyScalar(Math.min(0.70, 2.3 * signalGain.value) * this.fx.dim * lampDaylight() ** 1.5);
     const eye = this.mesh.worldToLocal(app.camera.getWorldPosition(new THREE.Vector3())), key = eye.toArray().join() + this.moved; if (key === this.key) return; this.key = key;
     const P = this.halo.geometry.attributes.position, t = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), R = 0.040;
     this.pieces.forEach(([a, b], i) => { t.subVectors(b, a).normalize(); n.copy(eye).sub(a).addScaledVector(t, -q.copy(eye).sub(a).dot(t)).normalize(); w.crossVectors(n, t);      // t along it, n toward the eye
@@ -169,14 +172,14 @@ class Strips {
     P.needsUpdate = true;
   }
   /** into the table the shaders read; before every picture, for the rig may have moved */
-  tell() { if (!this.fx?.on || !this.fx.dim) return; const M = this.mesh.matrixWorld, v = new THREE.Vector3(); this.pieces.forEach(([a, b, f, k = 1], i) => { v.copy(a).applyMatrix4(M); write(this.row + i, 0, v.x, v.y, v.z, k); v.copy(b).applyMatrix4(M); write(this.row + i, 1, v.x, v.y, v.z, 0.10); v.copy(f).transformDirection(M); write(this.row + i, 2, v.x, v.y, v.z); }); }
+  tell() { if (!this.fx?.on || !this.fx.dim) return; const M = this.mesh.matrixWorld, v = new THREE.Vector3(); this.pieces.forEach(([a, b, f, k = 1], i) => { v.copy(a).applyMatrix4(M); write(this.row + i, 0, v.x, v.y, v.z, k); v.copy(b).applyMatrix4(M); write(this.row + i, 1, v.x, v.y, v.z, this.side === 1 ? f.z : -f.x); }); }
   lamp(app, o, stowed) {
     const fx = createLight({ group: 'Lights', kind: 'spot', color: COOL, lensColor: 0xeef0ff, distance: 14, lenses: [this.mesh], lensGlow: GLOW, stowed, ...o }), u = fx.light.userData; this.fx = fx;
     fx.lensMat.emissiveMap = ledRow(); u.strips = [this.row, this.n, this.side]; u.bounce = BOUNCE; app.onUpdate(() => { this.tell(); this.glare(app); }); return fx;
   }
 }
 const GLOW = 5, BOUNCE = [5, 6, 14];                                  // what cloth, walls and ground throw back is in the baked light, made with a warm lamp above the shut awning (after a new bake: 5, 5, 5)
-function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.14, 235], [0.28, 128], [0.5, 42], [0.75, 10], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.10, 225], [0.22, 84], [0.45, 26], [0.72, 6], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function ledRow() { if (ledRow.t) return ledRow.t; const n = 64, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) d.fill(255 * (0.62 + 0.38 * Math.exp(-((((i + 0.5) / n - 0.5) / 0.16) ** 2))), i * 4, i * 4 + 4);
   const t = ledRow.t = new THREE.DataTexture(d, 1, n); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
@@ -211,7 +214,7 @@ function sideAwning(app, group) {
   fixed(rbox(L + 0.266, 0.030, 0.030, whiteVinyl(), { r: 0.005, seg: 1 }), xm, 3.232, zW + 0.010);
   for (const s of [-1, 1]) {
     const xo = s < 0 ? x0 - 0.100 : x1 + 0.100, zw = wall(xo), w = s < 0 ? 0 : 0.037, at = [[-0.033, 0], [0.176 + w, 0], [0.276 + w, -0.137], [0.276 + w, -0.145], [0.083, -0.145], [0, -0.039], [-0.033, -0.012]].map(([a, y]) => new THREE.Vector2(xo - s * a, 3.216 + y));
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(s < 0 ? at.reverse() : at), { depth: 0.004, bevelEnabled: false }); fixed(new THREE.Mesh(g, white), 0, 0, zw + 0.001);
+    fixed(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(s < 0 ? at.reverse() : at)), white), 0, 0, zw + 0.004);      // without its thin edge, which from 10 m away was a row of dashes on the lit wall
     fixed(rbox(0.22, 0.012, 0.05, white, { r: 0.004 }), xo - s * 0.190, yArm - 0.046, zw + 0.026);
     fixed(rbox(0.050, 0.052, zArm - zw, white, { r: 0.004, seg: 1 }), xo - s * 0.200, yArm, (zw + zArm) / 2);
   }
@@ -221,8 +224,11 @@ function sideAwning(app, group) {
   roll.name = 'sideAwningRoll'; roll.castShadow = roll.receiveShadow = true; front.add(roll);
   // a head: cream, 19 cm high, round in front, its back leaning away from the wall toward the top (2824, 5546, manual); drawn from the side, 0 = wall, y 3.155
   const egg = new THREE.CatmullRomCurve3([[0.105, 0.094], [0.146, 0.086], [0.165, 0.052], [0.169, 0.005], [0.164, -0.045], [0.142, -0.082], [0.100, -0.095], [0.054, -0.092], [0.031, -0.070], [0.032, -0.015], [0.056, 0.050]].map(([u, v]) => new THREE.Vector3(u, v, 0)), true, 'catmullrom', 0.5).getPoints(40).slice(0, -1).map((q) => new THREE.Vector2(-q.x, q.y));
-  const headGeo = softEdges(new THREE.ExtrudeGeometry(new THREE.Shape(egg), { depth: 0.085, bevelEnabled: true, bevelThickness: 0.020, bevelSize: 0.020, bevelOffset: -0.020, bevelSegments: 4 }).rotateY(Math.PI / 2), 0.8);
-  for (const s of [-1, 1]) { const o = new THREE.Mesh(headGeo, creamMat()); o.position.set((s < 0 ? x0 : x1) - xm + s * 0.0375 - 0.0425, 3.155 - yRoll, zW - zRoll); o.castShadow = o.receiveShadow = true; front.add(o); }
+  // rounded on the outside, cut straight toward the roll (2824)
+  const N = egg.length, edge = egg.map((q, i) => { const a = egg[(i + N - 1) % N], b = egg[(i + 1) % N], l = Math.hypot(b.x - a.x, b.y - a.y); return [(b.y - a.y) / l, (a.x - b.x) / l]; }), side = Math.sign(THREE.ShapeUtils.area(egg));
+  const ringAt = (t, d) => egg.map((q, i) => [q.x - edge[i][0] * d * side, t, q.y - edge[i][1] * d * side]), turn = (g) => g.rotateX(-Math.PI / 2).rotateY(Math.PI / 2);
+  const headGeo = turn(ringLoft([ringAt(0, 0), ringAt(0.098, 0), ...[0, 0.25, 0.5, 0.75, 1].map((f) => ringAt(0.105 + 0.020 * Math.sin(f * Math.PI / 2), 0.020 * (1 - Math.cos(f * Math.PI / 2))))], { crown: 0.003, capSteps: 2 })), endGeo = turn(new THREE.ShapeGeometry(new THREE.Shape(egg)).rotateX(Math.PI / 2));
+  for (const s of [-1, 1]) for (const g of [headGeo, endGeo]) { const o = new THREE.Mesh(g, creamMat()); o.scale.x = -s; o.position.set((s < 0 ? x0 : x1) - xm - s * 0.025, 3.155 - yRoll, zW - zRoll); o.castShadow = o.receiveShadow = true; front.add(o); }
   const sheet = twoSided(new Sheet(24, 14), L - 0.06, 0.37); root.add(markDynamic(sheet.mesh));
   // valance: hangs in front of the roll, 24 cm (night photo: its lit inside shows beyond the roll)
   const flap = new Sheet(28, 5, valance()); { const o = new THREE.Mesh(flap.geo, charcoal()); o.castShadow = true; o.frustumCulled = false; flap.mesh.add(o); } root.add(markDynamic(flap.mesh));
@@ -245,10 +251,11 @@ function sideAwning(app, group) {
     front.position.set(xm, ry, rz); front.rotation.x = tilt;
     const len = 0.13 + d; turned += (len - last) / r; last = len; roll.rotation.x = turned; roll.scale.set(1, r, r); rollMat.color.lerpColors(WHITE, GREY, seg(d, 0.12, 0.40));
     const sag = 0.035 * Math.min(1, d) + wob * 0.03;
+    const [tz, ty] = touch([zW + 0.014, yRail], [rz, ry], r - 0.0015);
     sheet.shown(len); sheet.update((u, v) => [
       x0 + 0.030 + u * (L - 0.06),
-      THREE.MathUtils.lerp(yRail, ry + r + 0.001, v) - sag * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)),
-      THREE.MathUtils.lerp(zW + 0.014, rz, v)]);
+      THREE.MathUtils.lerp(yRail, ty, v) - sag * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)),
+      THREE.MathUtils.lerp(zW + 0.014, tz, v)]);
     flap.mesh.visible = d > 0.26; const drop = 0.235 * seg(d, 0.26, 0.85);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (L - 0.07), wv = Math.sin(a * 17) * 0.6 + Math.sin(a * 39 + 1) * 0.4; return [xm + a * (1 - 0.016 * q * q), ry + 0.004 - drop * q + 0.004 * q * wv, rz + r + 0.003 + 0.010 * q * q * wv]; });
     const fa = -0.50 - tilt, fy = -Math.cos(fa), fz = Math.sin(fa), lit = [[x0 + 0.036, x1 - 0.036].map((x) => new THREE.Vector3(x, ry + fy * (r - 0.0003), rz + fz * (r - 0.0003))).concat([new THREE.Vector3(0, fy, fz)])];
@@ -388,12 +395,13 @@ function rearAwning(app, group) {
     rollAngle += (len - lastLen) / r; lastLen = len; rollMesh.rotation.y = rollAngle;
     const sag = 0.05 * e + wob * 0.04;
     flap.mesh.visible = e > 0.12;
+    const [tx, ty] = touch([xw - 0.02, yRail], [hx, hy], r - 0.0015);
     fabric.shown(len); fabric.update((u, v) => [
-      THREE.MathUtils.lerp(xw - 0.02, hx, v),
-      THREE.MathUtils.lerp(yRail, hy + r, v) - sag * Math.sin(Math.PI * v) * (0.5 + 0.5 * Math.sin(Math.PI * u)),
+      THREE.MathUtils.lerp(xw - 0.02, tx, v),
+      THREE.MathUtils.lerp(yRail, ty, v) - sag * Math.sin(Math.PI * v) * (0.5 + 0.5 * Math.sin(Math.PI * u)),
       zc + (u - 0.5) * W]);
     // the roll carries the valance and the light strip round with it: a quarter out the valance hangs on the camper's side (5603), all the way out beyond the strip (night photo)
-    const turn = ease.smooth(seg(e, 0.72, 1)), va = -2.45 * turn, sa = THREE.MathUtils.lerp(0.28, -0.64, turn); { const z = [zc - W / 2 + 0.02, zc + W / 2 - 0.02], n = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0), f = new THREE.Vector3(1 - 0.8 * turn, -0.3 - 0.68 * turn, 0).normalize(), m = new THREE.Vector3(-0.50, -0.866, 0);
+    const turn = ease.smooth(seg(e, 0.72, 1)), va = -2.45 * turn, sa = THREE.MathUtils.lerp(0.15, -0.64, turn); { const z = [zc - W / 2 + 0.02, zc + W / 2 - 0.02], n = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0), f = new THREE.Vector3(1 - 0.8 * turn, -0.3 - 0.68 * turn, 0).normalize(), m = new THREE.Vector3(-0.50, -0.866, 0);
       strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.010, yRail - 0.0128, q)), m, 1.15]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
     const vx = hx + Math.cos(va) * (r + 0.003), vy = hy + Math.sin(va) * r, drop = 0.265 * seg(e, 0.12, 0.4);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [vx + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, vy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
