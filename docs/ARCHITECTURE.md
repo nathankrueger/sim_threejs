@@ -172,12 +172,12 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `picking` | visible controls that cannot be clicked, open or closed |
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
-| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front set into its cabinet instead of lying on it |
+| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front or lid set into its cabinet instead of lying on it |
 | `engine` | the engine Explode shows: stroke, rod length, firing order, valves clear of the pistons, gears in mesh; nothing built or drawn while Explode is shut, no new shader when it opens, no trace after it closes |
 | `intrusions` | outside parts poking into the cabin and the reverse |
 | `roof` | parts on the roof that hover over it or sink into it: a part set on a slope or near the edge must be bent to it (`lieOnRoof` in `camper/exterior/roof-bed.js`); outer skin that counts as indoors |
 | `shell` | folds, creases and notches in the camper's outer skin (no browser) |
-| `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole) |
+| `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole); the TV off its arm, or air in one of the arm's joints |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
