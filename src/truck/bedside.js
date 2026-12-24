@@ -47,11 +47,16 @@ const leanIn = (x, y) => {
   const u = x - FIELD.x + FIELD.r, v = y - FIELD.y + FIELD.r, out = (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - FIELD.r;
   return (0.0047 * t + 0.00375 * t * t) * sm(-FIELD.w, FIELD.w, out);
 };
+/** From that same edge the sheet turns 5° in toward the lamp, all the way down: one straight crease 5 to 6 cm ahead of the lamp (5683, 2824, 6070, 6810; the angle is inferred). */
+const TURN = 0.085, turnIn = (x, y) => { const d = FIELD.x - x, w = 0.004; return d <= -w ? 0 : TURN * (d >= 0.050 ? 0.050 : d >= w ? d : (d + w) ** 2 / (4 * w)) * (1 - sm(FIELD.y - 0.10, FIELD.y - 0.02, y)); };
+/** The rear end above the lamp: seen from above the rail and its cap turn the corner in a quarter ellipse, a along the bed, b across; seen from the side the end bulges a little (6810, 9458, 5683). */
+export const TAIL = { a: 0.125, b: 0.085, x: XR + 0.002 };
+const tailX = (y) => TAIL.x + 0.007 * clamp((y - 1.400) / 0.045, -1, 1) ** 2, tailIn = (x, y) => { const d = x - tailX(y); return y < 1.348 || d >= TAIL.a ? 0 : TAIL.b * (1 - Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / TAIL.a) ** 2))); };      // it begins behind the lamp's upper edge
 /** Outward position of the skin at (x, y). */
 export function bedZ(x, y) {
   let z = Z0; const q = qAt(x, y);
   z += bedS(y, x) * sm(-1.046, -1.026, x) * (1 - 0.5 * (1 - q));                                                       // plain again behind the tail lamp; half as deep on the wheel lip
-  z -= leanIn(x, y);
+  z -= leanIn(x, y) + turnIn(x, y) + tailIn(x, y);
   { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab
   if (x < -0.60 && x > BS.rear && y < 0.655) z -= 3.6 * (0.655 - y) ** 2 * sm(-0.60, -0.78, x);                            // the fender's lower rear end turns under (0232, 6070)
   const w = wall(x); if (w > 0) { const e = 0.014 + 0.060 * sm(-0.62, -0.80, x), v = smin(w, smin((ledgeY(x) - y) * KL, (noseY(x) - y) * KN, 0.016), e), f = (0.016 - 0.0085 * sm(0.70, 0.80, x)) * Math.min(1, w / 0.06); z += 0.5 * (v + Math.sqrt(v * v + f * f)); }      // the rear upper corner is a ball (6810, 9458)
@@ -120,12 +125,12 @@ export function bedSideGeometry() {
   for (let i = 0; i < lip.length - 1; i++) for (let j = 0; j < QS.length - 1; j++) { const a = lip[i][j], b = lip[i + 1][j], c = lip[i][j + 1], d = lip[i + 1][j + 1]; if (i < NLIP - 1) idx.push(a, b, d, a, d, c); else idx.push(a, b, c, c, b, d); }
   // ---- everything round it: upright columns; those over the arch start on the lip's outer edge
   const edgeOf = new Map(lip.map((r) => { const e = r[r.length - 1]; return [pos[e * 3], e]; })), roll = (e, d) => [0, 0.0002, 0.0008, 0.002, 0.004, 0.007, 0.0102].map((q) => e + d * q);
-  const xs = [...new Set([...edgeOf.keys(), ...uniq([...span(XR, -1.048, 2), ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, -1.0145, ...span(-0.993, -0.917, 9), BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
+  const xs = [...new Set([...edgeOf.keys(), ...uniq([XR, ...[0.0003, 0.0012, 0.003, 0.006, 0.011, 0.018, 0.028, 0.042, 0.062, 0.088].map((d) => TAIL.x + d), -1.075, -1.048, ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, -1.0145, ...span(-0.993, -0.917, 9), FIELD.x - 0.004, FIELD.x + 0.004, BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
     0.645, ...span(0.655, 0.775, 16), ...span(0.79, BS.front - 0.02, 7), ...roll(BS.front, -1), BS.front + 0.0002, BS.front + 0.0014, 1.0, ...span(1.24, 1.26, 3), ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
   const cols = xs.map((x) => {
     const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [1.05, 5], [ys - 0.020, 2], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 2], [Math.max(yt + 0.012, YR - 0.105), 1], [YR, 10]];
     const c = [y0]; for (let k = 1, p = y0; k < K.length; k++) { const q = Math.max(p, K[k][0]); for (let i = 1; i <= K[k][1]; i++) c.push(p + (q - p) * i / K[k][1]); p = q; }
-    return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x === XR ? endX(y) : x, y)));
+    return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x === XR ? endX(y) : x < TAIL.x + 0.09 ? endX(y) + x - TAIL.x : x, y)));      // the last columns follow the end's own line
   });
   const nr = cols[0].length, Y = (i) => pos[i * 3 + 1], hole = (x, y) => x > CUT[0] && x < CUT[1] && y < frameTop(x) - STEP.w * 0.5;
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nr - 1; j++) {
@@ -145,7 +150,7 @@ export function bedSideGeometry() {
 
 /** Rear face of the tail lamp at height y: the upper lens reaches a little further back. Beside the lamp the bed side ends inside it, or its cut edge stands out behind the lower lens. */
 function lampX(y) { return -1.207 + 0.013 * sm(1.215, 1.195, y) + 0.011 * sm(1.08, 0.92, y); }
-const endX = (y) => (y < 1.346 ? Math.max(XR, lampX(y) + 0.012) : XR);
+const endX = (y) => (y < 1.346 ? Math.max(XR, lampX(y) + 0.012) : tailX(y));
 
 /** Black end piece under the paint behind the fender (0232, 6070, 6810): its upper part slopes outward to a soft ridge, the lower one stands upright. */
 export function tailPiece() {
@@ -167,7 +172,7 @@ export function tailPiece() {
 // Drawn on one surface: s = distance from x = -1.000 along the bed side (negative: rearward), round the corner and on across the rear face; y = height.
 const LX = -1.000, LZ = 0.820, LR = 0.034, LY0 = 0.900, LY1 = 1.357;
 const lampP = (s, y) => {
-  const z = bedZ(XR + 0.05, Math.min(y, 1.35)) + 0.013, xb = lampX(y), l1 = LX - xb - LR, l2 = LR * Math.PI / 2, a = -s;
+  const z = bedZ(XR + 0.05, Math.min(y, 1.345)) + 0.013, xb = lampX(y), l1 = LX - xb - LR, l2 = LR * Math.PI / 2, a = -s;
   if (a <= l1) return [LX - a, y, z]; if (a <= l1 + l2) { const t = (a - l1) / LR; return [xb + LR - Math.sin(t) * LR, y, z - LR + Math.cos(t) * LR]; } return [xb, y, z - LR - (a - l1 - l2)];
 };
 const SE = -(LX + 1.207 - LR + LR * Math.PI / 2 + (Z0 + 0.013 - LR - LZ));                          // s of its inner end
