@@ -5,7 +5,7 @@ import { D, CR } from './dims.js';
 import { TM } from './mats.js';
 import { fx4, raised } from './badges.js';
 import { fillet, relief, wrapOn, gridOn } from './sculpt.js';
-import { BS, STEP, bedSideGeometry, bedZ, lampParts, tailPiece } from './bedside.js';
+import { BS, STEP, TAIL, bedSideGeometry, bedZ, lampParts, tailPiece } from './bedside.js';
 import { UM } from './underbody.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { buildRearBumper } from './rear-bumper.js';
@@ -33,7 +33,8 @@ export function buildBed(root, cab) {
     const end = new THREE.Mesh(endPiece, TM.texBlack()); end.name = 'bedSideEndPiece'; end.castShadow = end.receiveShadow = true; side.add(end);
     // the wheel housing and everything behind it: underbody.js
     // black moulded rail cap (9458, 2824)
-    const cap = slab(shapeFrom([[xr, 0], [xf, 0], [xf, 0.088], [xr, 0.088]]), 0.026, 0.008, TM.texBlack(), 2);   // inner edge clear of the bed wall
+    const { a, b, x: xe } = TAIL, round = Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return [xe + 0.008 + a * (1 - Math.sin(t)), b * (1 - Math.cos(t))]; });      // rounded behind like the sheet under it (6810, 9458, 5683)
+    const cap = slab(shapeFrom([...round.reverse(), [xf, 0], [xf, 0.088], [xe + 0.008, 0.088]]), 0.026, 0.008, TM.texBlack(), 2);   // inner edge clear of the bed wall
     cap.rotation.x = -Math.PI / 2; cap.position.set(0, yr + 0.005, bedZ(0.9, yr) + 0.005);
     side.add(cap);
     // FX4 OFF ROAD film behind the rear wheel, high on the fender (5683, 6810, 9458)
@@ -60,7 +61,7 @@ export function buildBed(root, cab) {
 
     // tail lamp: bedside.js. The lenses get their light in lighting.js
     const tl = new THREE.Group(); tl.name = 'tailLamp'; side.add(tl);
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, yr - 1.335, 0.105), TM.housingBlack()); pillar.position.set(xr + 0.028, (yr + 1.335) / 2, 0.92); tl.add(pillar);      // from the lamp's top to the rail; lower down it stood out behind the lower lens
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, yr - 1.335, 0.070), TM.housingBlack()); pillar.position.set(xr + 0.066, (yr + 1.335) / 2, 0.862); tl.add(pillar);      // from the lamp's top to the rail; lower down it stood out behind the lower lens
     const lists = { tail: out.lamps.tail, reverse: out.lamps.reverse, brake: out.lamps.brake, turn: s > 0 ? out.lamps.turnR : out.lamps.turnL };
     for (const [g, k] of lampGeo) { const m = new THREE.Mesh(g, k === 'body' ? TM.tailBody() : k === 'seal' ? TM.texBlack() : k === 'inner' ? TM.texBlackDS() : null); m.name = { body: 'tailBody', seal: 'tailSeal', inner: 'tailHousing' }[k] || 'tailLens'; m.castShadow = k === 'body'; m.receiveShadow = true; tl.add(m); lists[k]?.push(m); }
   }
