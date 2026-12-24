@@ -11,7 +11,8 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { getLight } from '../../core/lights.js';
 import { playSfx } from '../../core/audio.js';
 import { sys, has12V } from '../../core/systems.js';
-import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt, ceilStops } from './kit.js';
+import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt, ceilStops, wood, slab } from './kit.js';
+import { buildExtinguisher } from './extinguisher.js';
 import { mat } from '../../core/materials.js';
 import { roundedRectShape } from '../../core/geom.js';
 import { worldUV } from './soft.js';
@@ -124,12 +125,7 @@ function doorWall(ctx) {
     state: () => (sys.batteryDisconnect ? 'OFF (disconnected)' : 'ON'), verb: () => (sys.batteryDisconnect ? 'Reconnect battery' : 'Disconnect battery'),
   });
   app.onUpdate(() => { key.rotation.z = sys.batteryDisconnect ? 0.0 : -Math.PI / 2; });
-  const fe = new THREE.Group(); fe.position.set(K.xR + 0.125, K.F + 0.005, K.KF - 0.07); root.add(fe);
-  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.33, 24), new THREE.MeshPhysicalMaterial({ color: 0xf3f3f1, roughness: 0.25, clearcoat: 0.6 }));
-  can.position.y = 0.165; fe.add(can);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0435, 0.0435, 0.13, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.4 })); band.position.y = 0.11; fe.add(band);
-  fe.add(meshBox(0.03, 0.05, 0.03, lmat('black'), [0, 0.355, 0])); fe.add(meshBox(0.08, 0.008, 0.02, lmat('black'), [0.03, 0.385, 0]));
-  registerInteractable([can, band], { id: 'entry.extinguisher', label: 'Fire extinguisher', group: 'Entry', action: () => flash('Gauge in the green — charged'), state: () => 'Charged', verb: () => 'Check gauge' });
+  buildExtinguisher(root);
   let acc = 0;
   app.onUpdate((dt) => {
     acc += dt; if (acc < 0.3) return; acc = 0;
@@ -151,17 +147,19 @@ function doorWall(ctx) {
     const sh = new THREE.Shape(); ceilStops(z0, z1).reverse().forEach((z, i) => sh[i ? 'lineTo' : 'moveTo'](z, K.ceil(K.xR, z) + 0.004)); sh.lineTo(z0, yb); if (a0 > z0 + 0.004) sh.lineTo(a0, yb); else sh.lineTo(z0, yb); sh.lineTo(Math.max(a0, z0 + 0.0005), H - r); sh.quadraticCurveTo(a0, H, a0 + r, H); sh.lineTo(a1 - r, H); sh.quadraticCurveTo(a1, H, a1, H - r); sh.lineTo(a1, yb); sh.lineTo(z1, yb); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelOffset: -0.004, bevelSegments: 4, curveSegments: 22 }); g.rotateY(-Math.PI / 2); g.translate(K.xR + 0.0110, 0, 0); worldUV(g, 0.5);
     const felt = new THREE.Mesh(g, mat('ceilingFelt')); felt.name = 'doorFelt'; felt.castShadow = felt.receiveShadow = true; root.add(felt);
-    const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x5d574c, roughness: 0.85 }), yh = (top + H) / 2;
-    root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0146, y, z]])), bm)); }
+    const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x3a302a, roughness: 0.55 });
+    root.add(new THREE.Mesh(mergeAt([[0.280, 3.312], [0.390, 3.203], [-0.051, 3.325], [-0.157, 3.216]].map(([z, y]) => [btn, [K.xR + 0.0146, y, z]])), bm));      // places: 3092 and 3093 agree within 1 cm
+    // on the bath side the door's flange stands against a post of raw, honey-coloured oak, from the floor up to the felt (3126, 3123, 3092, 3093)
+    const raw = Object.assign(wood().clone(), { name: 'rawOak' }); raw.color.setRGB(2.05, 1.62, 0.98); slab(root, [K.xR - 0.001, K.F, K.bathZ - 0.002], [K.xR + 0.0145, yb + 0.004, D.z[0] - 0.0188], raw, { grain: 'y' }).name = 'rawOakPost'; }
   // pale rounded bead in the corner between the wood and the strip of wallpaper beside the door, from floor to ceiling (3069, 3122, 5576)
   { const y0 = K.F + 0.018, y1 = K.ceil(K.xR, K.KF) - 0.003, m = meshBox(0.010, y1 - y0, 0.013, lmat('jointBead'), [K.xR + 0.005, (y0 + y1) / 2, K.KF - 0.0055], { r: 0.003, cast: false }); m.name = 'cornerBead'; root.add(m); }
-  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, 3.240, 0.045); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
-  // 9 × 8.5 cm black plate on top of the felt, raised rim, two wide rockers, printed names under them (3071, 3092)
-  sp.add(plate(0.092, 0.086, 0.009, 0.009, lmat('black')));
-  { const rimM = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const q = roundedRectShape(0.090, 0.084, 0.008); q.holes.push(roundedRectShape(0.080, 0.074, 0.005, { path: true })); return q; })(), { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 3, curveSegments: 10 }), lmat('black')); rimM.position.z = 0.0006; sp.add(rimM); }
-  const cam = rocker({ w: 0.027, h: 0.041 }); cam.group.position.set(-0.0195, 0.006, 0.0008); sp.add(cam.group);
-  const lit = rocker({ w: 0.027, h: 0.041 }); lit.group.position.set(0.0195, 0.006, 0.0008); sp.add(lit.group);
-  label(sp, 'CAMERA', -0.0195, -0.0235, { w: 0.036, size: 24, color: '#f2f2f0' }); label(sp, 'LIGHT', 0.0195, -0.0235, { w: 0.036, size: 24, color: '#f2f2f0' });
+  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, 3.244, 0.044); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
+  // 7.8 × 7.4 cm black plate on top of the felt, raised rim, two wide rockers, printed names under them (3071, 3092)
+  sp.add(plate(0.078, 0.074, 0.009, 0.008, lmat('blackMatte')));
+  { const rimM = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const q = roundedRectShape(0.077, 0.073, 0.0075); q.holes.push(roundedRectShape(0.069, 0.065, 0.005, { path: true })); return q; })(), { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 3, curveSegments: 10 }), lmat('blackMatte')); rimM.position.z = 0.0006; sp.add(rimM); }
+  const cam = rocker({ w: 0.0215, h: 0.0330 }); cam.group.position.set(-0.0160, 0.0050, 0.0008); sp.add(cam.group);
+  const lit = rocker({ w: 0.0215, h: 0.0330 }); lit.group.position.set(0.0160, 0.0050, 0.0008); sp.add(lit.group);
+  label(sp, 'CAMERA', -0.0160, -0.0240, { w: 0.030, size: 24, color: '#f2f2f0' }); label(sp, 'LIGHT', 0.0160, -0.0240, { w: 0.030, size: 24, color: '#f2f2f0' });
   let camOn = false;
   registerInteractable(cam.group, { id: 'entry.cameraSwitch', label: 'Backup camera power', group: 'Entry', action: () => { camOn = !camOn; playSfx('switch', sp, { zone: 'camper' }); app.devices.backupCamera?.power?.(camOn); }, state: () => (camOn ? 'On' : 'Off'), verb: () => 'Flip switch' });
   registerInteractable(lit.group, { id: 'entry.porchSwitch', label: 'Porch light switch (rear)', group: 'Entry', action: () => { playSfx('switch', sp, { zone: 'camper' }); const l = getLight('ext.porch.rear'); if (!l) { flash('Porch light not available yet'); return; } l.toggle(); }, state: () => (getLight('ext.porch.rear')?.on ? 'On' : 'Off'), verb: () => 'Flip switch' });

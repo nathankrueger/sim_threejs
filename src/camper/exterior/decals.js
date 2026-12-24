@@ -35,25 +35,37 @@ let vinyl = null, gloss = null;
 export const vinylMat = () => (vinyl ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylBlack' }));
 const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.16 }), { name: 'letterGloss' }));
 
-/** Drape polygons (wall coordinates a, y) over a contoured wall. */
-function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f } = {}) {
-  const pos = [], nor = [], flip = wall === 'left';
+let carbon = null;
+/** The rear stripe's film has a woven look: diagonal lines every 5 mm, only a little lighter than the black between them (5813). Texture coordinates are metres; from afar the lines average out in the smaller copies. */
+export function carbonMat() {
+  if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, k = ((x - y + N) / N * 6) % 1, v = 150 + 66 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.2, 0.9) * (0.75 + 0.25 * Math.sin(k * Math.PI * 2)); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x212326, map: t, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+}
+
+// where the rear wall's skin has its corners across the two steps (zFix in contour.js): cut there, a decal lies on it exactly
+const REAR_COLS = [-9, -0.68, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 9];
+/** Drape polygons (wall coordinates a, y) over a contoured wall. `uv`: gives every corner a place in a picture. */
+function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f, uv } = {}) {
+  const pos = [], tex = [], flip = wall === 'left', cols = wall === 'rear' && REAR_COLS;
   const A = new THREE.Vector3();
   for (const s of shapesFrom(polys, f)) {
     const all = s.pts.concat(...s.holes);
     for (const tri of THREE.ShapeUtils.triangulateShape(s.pts, s.holes)) {
       const t = tri.map((i) => [all[i].x, all[i].y]);
       const x0 = Math.min(...t.map((p) => p[0])), x1 = Math.max(...t.map((p) => p[0])), y0 = Math.min(...t.map((p) => p[1])), y1 = Math.max(...t.map((p) => p[1]));
-      for (let i = Math.floor(x0 / cell); i * cell < x1; i++) for (let j = Math.floor(y0 / cell); j * cell < y1; j++) {
-        const q = clipCell(t, i * cell, (i + 1) * cell, j * cell, (j + 1) * cell);
+      const cells = cols ? cols.slice(1).map((b, i) => [cols[i], b, -9, 9]).filter(([a, b]) => a < x1 && b > x0) : []; if (!cols) for (let i = Math.floor(x0 / cell); i * cell < x1; i++) for (let j = Math.floor(y0 / cell); j * cell < y1; j++) cells.push([i * cell, (i + 1) * cell, j * cell, (j + 1) * cell]);
+      for (const c of cells) {
+        const q = clipCell(t, ...c);
         for (let k = 1; k < q.length - 1; k++) if (Math.abs((q[k][0] - q[0][0]) * (q[k + 1][1] - q[0][1]) - (q[k + 1][0] - q[0][0]) * (q[k][1] - q[0][1])) > 1e-9) for (const v of flip ? [q[0], q[k + 1], q[k]] : [q[0], q[k], q[k + 1]]) {
-          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z);
+          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z); if (uv) tex.push(...uv(v[0], v[1]));
         }
       }
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.userData.noCast = true;
   return m;
 }
@@ -119,24 +131,33 @@ export function buildDecals(app, group) {
   }
 
   // ----- rear wall: swoosh either side of the door, vertical letters, model text -----
-  group.add(drape('rear', PATHS.rearSwoosh, vinylMat(), { cell: 0.05, f: (x, y) => [x, y + 0.045] }), drape('rear', PATHS.rearSwooshLeft, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.045, y + 0.010] }));
+  group.add(drape('rear', [...PATHS.rearSwoosh, ...PATHS.rearSwooshLeft], carbonMat(), { uv: (a, y) => [a, y] }));
   const vw = onWall('rear', 0.76, 0, -0.001);
   const capAt = [0.732, 0.735, 0.737, 0.747, 0.734, 0.738, 0.737, 0.734].map((x, i) => [x, 3.045 - 0.090 * i]);
   vw.add(raised([...WORD].flatMap((ch, i) => map(PATHS.caps[ch], (x, y) => [capAt[i][0] + x * 0.0835 - 0.76, capAt[i][1] + y * 0.0835])).concat(map(PATHS.lite, (x, y) => [0.685 + x * 0.0850 - 0.76, 2.286 + y * 0.0850])), 0.0055));
   group.add(vw);
-  group.add(drape('rear', PATHS.modelText, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.015, y + 0.085] }));
-  wallDecal(group, 'rear', 0.777, 1.053, 0.15, 0.028, (g, W, H) => {
-    g.fillStyle = '#161616'; g.textAlign = 'center'; g.font = `600 ${H * 0.3}px Arial, Helvetica, sans-serif`; g.fillText('rvcentermontana.com', W / 2, H * 0.34);
-    g.font = `600 ${H * 0.42}px Arial, Helvetica, sans-serif`; g.fillText('BELGRADE, MT', W / 2, H * 0.88);
-  }, { pxPerM: 2600 });
-  // certification labels between ladder and door (photo 5813)
-  const oval2 = onWall('rear', -0.323, 1.985, 0.001);
-  { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.002, 40), new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.7, roughness: 0.4 })); m.rotation.x = Math.PI / 2; m.scale.set(0.064, 1, 0.027); m.position.z = 0.001; oval2.add(m);
-    const t = labelPlane(0.12, 0.05, (g, W, H) => { g.fillStyle = '#1b1c1e'; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.45, H * 0.4, 0, 0, 7); g.fill(); g.fillStyle = '#d9dbdd'; g.textAlign = 'center'; g.font = `700 ${H * 0.24}px Arial`; g.fillText('NORTHERN LITE', W / 2, H * 0.58); }, { pxPerM: 2400 }); t.position.z = 0.0024; oval2.add(t); }
-  group.add(oval2);
-  const dark = (a, y, w, h, lines) => wallDecal(group, 'rear', a, y, w, h, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9cbcd'; g.textAlign = 'center'; lines.forEach((t, i) => { g.font = `600 ${(H * 0.62) / lines.length}px Arial`; g.fillText(t, W / 2, H * (i + 0.78) / lines.length, W * 0.9); }); }, { pxPerM: 2200 });
-  dark(-0.323, 1.942, 0.075, 0.026, ['KELOWNA BC']);
-  dark(-0.517, 1.942, 0.095, 0.066, ['RVIA', 'NFPA 1192', 'ANSI A119.2', 'CSA Z240']);
+  // model name, maker's town and the dealer's mark: printed from the traced outlines as one picture, laid over the step in the wall. As shapes of their own the thin strokes of KELOWNA BC broke into pieces
+  { const [a0, a1, y0, y1] = [0.525, 0.930, 1.045, 1.310], at = (x, y) => [0.9185 + (x - 0.9168) * 0.935, 1.2965 + (y - 1.2182) * 0.90];
+    const lab = labelPlane(a1 - a0, y1 - y0, (g, W, H) => { const U = (a) => (a - a0) / (a1 - a0) * W, Y = (y) => (y1 - y) / (y1 - y0) * H, ink = '#121315', k = W / (a1 - a0); g.fillStyle = g.strokeStyle = ink; g.lineJoin = 'round';
+      const path = (Q) => { g.beginPath(); for (const q of Q) { for (let i = 0; i < q.length; i += 2) { const [a, y] = at(q[i], q[i + 1]); i ? g.lineTo(U(a), Y(y)) : g.moveTo(U(a), Y(y)); } g.closePath(); } g.fill('evenodd'); };
+      const town = (q) => q[1] > 1.074 && q[1] < 1.108; path(PATHS.modelText.filter((q) => !town(q))); g.lineWidth = 0.00065 * k; g.stroke(); path(PATHS.modelText.filter(town)); g.lineWidth = 0.00095 * k; g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const print = (t, a, b, y, h, w) => { g.font = `${w} ${h * k}px Arial, Helvetica, sans-serif`; const f = (b - a) * k / g.measureText(t).width; g.save(); g.translate(U(a), Y(y)); g.scale(f, 1); g.fillText(t, 0, 0); g.lineWidth = 0.0006 * k; g.strokeText(t, 0, 0); g.restore(); };
+      print('rvcentermontana.com', 0.7330, 0.8420, 1.0745, 0.0105, 600); print('BELGRADE, MT', 0.7170, 0.8135, 1.0568, 0.0148, 700); }, { pxPerM: 2600 });
+    const m = drape('rear', [[a0, y0, a1, y0, a1, y1, a0, y1]], lab.material, { uv: (a, y) => [(a - a0) / (a1 - a0), (y - y0) / (y1 - y0)] }); lab.geometry.dispose(); group.add(m); }
+  // certification labels between ladder and door (5813, 5911, 8330). Nothing on them can be read in a photo but where their lines and fields are, so that is what is drawn
+  const lines = (g, W, H, L) => { for (const [x0, x1, y, h, c = 0.45] of L) { g.fillStyle = `rgba(214,215,214,${c})`; g.fillRect(x0 * W, (y - h / 2) * H, (x1 - x0) * W, h * H); } };
+  const words = (g, W, H, L, col) => { g.fillStyle = col; for (const [x0, x1, y, h] of L) for (let x = x0, i = 0; x < x1 - 0.01; i++) { const w = Math.min(x1 - x, 0.05 + 0.055 * ((i * 7 + 3) % 5) / 4); g.fillRect(x * W, (y - h / 2) * H, w * W, h * H); x += w + 0.013; } };
+  { const o = onWall('rear', -0.3235, 1.9885, 0.0005), el = (rx, ry, z, d, m) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.015, d, 44), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; o.add(e); };      // the maker's oval badge: black edge, bright ring, dark field with raised letters
+    el(0.0645, 0.0245, 0.001, 0.002, new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.5 })); el(0.0620, 0.0222, 0.0022, 0.0018, new THREE.MeshStandardMaterial({ color: 0xc9cbca, metalness: 0.75, roughness: 0.3 })); el(0.0565, 0.0182, 0.0028, 0.0018, new THREE.MeshStandardMaterial({ color: 0x8d8e88, metalness: 0.5, roughness: 0.42 }));
+    const t = labelPlane(0.112, 0.036, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#23241f'; g.font = `700 ${H * 0.34}px Georgia, serif`; g.fillText('N o r t h e r n  L i t e', W / 2, H * 0.50, W * 0.90); for (const [x, y] of [[0.29, 0.21], [0.39, 0.15], [0.5, 0.13], [0.61, 0.15], [0.71, 0.21]]) { g.beginPath(); g.arc(W * x, H * y, H * 0.055, 0, 7); g.fill(); } g.globalAlpha = 0.5; g.fillRect(W * 0.24, H * 0.77, W * 0.52, H * 0.045); g.fillRect(W * 0.32, H * 0.88, W * 0.36, H * 0.04); }, { pxPerM: 3000 }); t.position.z = 0.0040; o.add(t); group.add(o); }
+  wallDecal(group, 'rear', -0.3230, 1.9475, 0.0765, 0.0268, (g, W, H) => { g.fillStyle = '#0f0f11'; g.fillRect(0, 0, W, H); lines(g, W, H, [[0.23, 0.58, 0.28, 0.10, 0.5], [0.63, 0.74, 0.35, 0.30, 0.16]]); words(g, W, H, [[0.05, 0.92, 0.78, 0.13]], 'rgba(200,201,200,0.42)'); g.fillStyle = '#c9cac8'; for (const x of [0.055, 0.945]) { g.beginPath(); g.arc(W * x, H * 0.44, H * 0.09, 0, 7); g.fill(); } }, { pxPerM: 2600 });
+  wallDecal(group, 'rear', -0.5150, 1.9470, 0.0985, 0.0680, (g, W, H) => { g.fillStyle = '#e9e9e6'; g.fillRect(0, 0, W, H); g.fillStyle = '#121214'; g.fillRect(W * 0.012, H * 0.018, W * 0.976, H * 0.964);
+    words(g, W, H, [[0.30, 0.68, 0.09, 0.05], [0.34, 0.66, 0.17, 0.035]], 'rgba(208,209,208,0.5)'); lines(g, W, H, [[0.03, 0.43, 0.262, 0.085, 0.95], [0.03, 0.39, 0.505, 0.075, 0.95], [0.03, 0.39, 0.602, 0.075, 0.95], [0.46, 0.60, 0.705, 0.085, 0.95], [0.03, 0.48, 0.920, 0.075, 0.95]]);
+    words(g, W, H, [[0.05, 0.89, 0.385, 0.055], [0.42, 0.97, 0.525, 0.04], [0.42, 0.97, 0.625, 0.04], [0.05, 0.42, 0.715, 0.035], [0.63, 0.89, 0.735, 0.04], [0.05, 0.42, 0.835, 0.03], [0.51, 0.95, 0.905, 0.055]], 'rgba(205,206,206,0.5)'); }, { pxPerM: 2600 });
+  { const seal = wallDecal(group, 'rear', -0.5355, 1.8740, 0.0510, 0.0680, (g, W, H) => { const el = (k, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(W / 2, H / 2, W * k, H * k * 0.985, 0, 0, 7); g.fill(); }; el(0.498, '#7f8083'); el(0.462, '#e2e2df'); el(0.420, '#111113');
+      words(g, W, H, [[0.24, 0.76, 0.21, 0.05], [0.20, 0.80, 0.30, 0.05], [0.16, 0.84, 0.43, 0.10]], 'rgba(200,201,201,0.42)'); words(g, W, H, [[0.21, 0.79, 0.59, 0.075]], 'rgba(232,232,230,0.85)'); words(g, W, H, [[0.38, 0.62, 0.655, 0.035], [0.35, 0.65, 0.745, 0.05], [0.37, 0.67, 0.815, 0.045]], 'rgba(200,201,201,0.42)'); }, { pxPerM: 2600 }); seal.name = 'rearSeal'; }
+  wallDecal(group, 'rear', -0.7430, 1.9360, 0.0970, 0.0500, (g, W, H) => { g.fillStyle = '#f0f0ed'; g.fillRect(0, 0, W, H); g.fillStyle = '#d9b73a'; g.fillRect(0, 0, W, H * 0.20); words(g, W, H, [[0.32, 0.72, 0.10, 0.10]], '#3b2c10'); words(g, W, H, [[0.03, 0.90, 0.27, 0.05], [0.03, 0.89, 0.40, 0.05], [0.03, 0.79, 0.49, 0.05], [0.03, 0.34, 0.58, 0.045], [0.03, 0.90, 0.67, 0.05], [0.03, 0.86, 0.76, 0.05], [0.03, 0.58, 0.85, 0.045]], '#4a4a4d'); }, { pxPerM: 2600 });      // a warning under a yellow heading, and a smaller white label below it
+  wallDecal(group, 'rear', -0.7415, 1.8880, 0.0500, 0.0320, (g, W, H) => { g.fillStyle = '#f0f0ed'; g.fillRect(0, 0, W, H); words(g, W, H, [[0.06, 0.82, 0.17, 0.10], [0.02, 0.86, 0.36, 0.10], [0.10, 0.82, 0.54, 0.10], [0.14, 0.76, 0.84, 0.10]], '#3d3e40'); }, { pxPerM: 2600 });
 
   // ----- warning / info stickers -----
   const sticker = (wall, a, y, w, h, head, body, headColor = '#c8161d') =>
@@ -154,6 +175,5 @@ export function buildDecals(app, group) {
   // two red DANGER labels low beside the water heater (3061)
   sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.110, 0.050, 0.052, 'DANGER', ['ALL PILOT LIGHTS,', 'APPLIANCES AND IGNITERS', 'MUST BE TURNED OFF', 'BEFORE REFUELING.']);
   sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.052, 0.050, 0.052, 'DANGER', ['TOUTES LES VEILLEUSES', 'DOIVENT ÊTRE ÉTEINTES', 'AVANT DE FAIRE', 'LE PLEIN.']);
-  sticker('rear', -0.750, 1.938, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
   return {};
 }
