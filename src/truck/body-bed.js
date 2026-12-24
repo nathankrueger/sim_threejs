@@ -9,12 +9,20 @@ import { BS, STEP, bedSideGeometry, bedZ, lampParts } from './bedside.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { buildRearBumper } from './rear-bumper.js';
 import { roundedRectShape } from '../core/geom.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** Oval side marker, 5.4 × 2.6 cm, facing +z: the lens and the seal it sits in. */
+function fenderMarker() {
+  const rings = (R, N = 36) => { const pos = [], idx = []; for (const [k, h] of R) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.cos(a) * 0.027 * k, Math.sin(a) * 0.013 * k, h); } for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < N; i++) { const n = (i + 1) % N, a = j * N + i, b = j * N + n; idx.push(a, b, a + N, b, b + N, a + N); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  const block = (x) => { const g = new THREE.BoxGeometry(0.0085, 0.0140, 0.0022).translate(x, 0, 0.0054); g.deleteAttribute('uv'); return g; };
+  return { lens: mergeGeometries([rings([[1, -0.004], [1, 0.0030], [0.975, 0.0044], [0.91, 0.0044], [0.875, 0.0032], [0.83, 0.0040], [0.55, 0.0056], [0.01, 0.0060]]), block(-0.0095), block(0.0095)]), seal: rings([[1.10, -0.003], [1.085, 0.0014], [0.99, 0.0014]]) };
+}
 
 export function buildBed(root, cab) {
   const out = { lamps: { tail: [], brake: [], turnR: [], turnL: [], reverse: [], chmsl: [], markersRear: [] } };
   const paint = TM.paint();
   const xr = D.bedRearOuterX, xf = D.bedFrontOuterX, yb = D.bedBotY, yr = D.bed.railY;
-  const skin = bedSideGeometry(), lampGeo = lampParts();
+  const skin = bedSideGeometry(), lampGeo = lampParts(), markerGeo = fenderMarker();
   for (const s of [1, -1]) {
     const side = new THREE.Group(); if (s < 0) side.scale.z = -1; root.add(side);
     // bed side, dually fender and flare: one continuous painted skin (bedside.js)
@@ -39,10 +47,10 @@ export function buildBed(root, cab) {
       const tr = slab(roundedRectShape(0.270, 0.225, 0.020), 0.052, 0.008, TM.texBlack(), 3); tr.name = 'bedStep'; tr.rotation.x = -Math.PI / 2; tr.position.set(1.222, 0.607, 0.925); side.add(tr);
       for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.004, 0.009), TM.texBlack()); r.name = 'bedStepRib'; r.position.set(1.222, 0.6085, 0.862 + i * 0.024); side.add(r); }
     }
-    // small oval side markers on the flare: clear/amber ahead of the wheel, red behind it (9458, 2824)
-    for (const [x, y, list] of [[0.585, 0.735, (out.lamps.markersFront ||= [])], [-0.600, 0.735, out.lamps.markersRear]]) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12).scale(0.027, 0.0125, 0.006), null), e = 0.004, n = new THREE.Vector3(-(bedZ(x + e, y) - bedZ(x - e, y)) / (2 * e), -(bedZ(x, y + e) - bedZ(x, y - e)) / (2 * e), 1).normalize();
-      m.name = 'fenderMarker'; m.position.set(x, y, bedZ(x, y) + 0.001); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); side.add(m); list.push(m);
+    // small oval side markers on the flare: clear ahead of the wheel, red behind it (7811, 0232): a low lens with a raised rim and two blocks inside, a dark line round it
+    for (const [x, y, list] of [[0.560, 0.805, (out.lamps.markersFront ||= [])], [-0.566, 0.808, out.lamps.markersRear]]) {
+      const e = 0.004, n = new THREE.Vector3(-(bedZ(x + e, y) - bedZ(x - e, y)) / (2 * e), -(bedZ(x, y + e) - bedZ(x, y - e)) / (2 * e), 1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      for (const [geo, mat, name] of [[markerGeo.lens, null, 'fenderMarker'], [markerGeo.seal, TM.texBlack(), 'fenderMarkerSeal']]) { const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, bedZ(x, y)); m.quaternion.copy(q); side.add(m); if (!mat) list.push(m); }
     }
 
     // tail lamp: bedside.js. The lenses get their light in lighting.js

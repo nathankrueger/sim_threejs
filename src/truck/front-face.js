@@ -27,10 +27,10 @@ const M = {
   honey: () => std('grilleGloss', { color: 0x121213, roughness: 0.2, metalness: 0.3 }),
   recess: () => std('deepBlack', { color: 0x040404, roughness: 0.95, side: THREE.DoubleSide }),
   bezel: () => std('bezelGrey', { color: 0x5f6164, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide }),
-  plastic: () => std('damBlack', { color: 0x151516, roughness: 0.62, side: THREE.DoubleSide }),
-  sensor: () => std('sensorGrey', { color: 0x8c9096, roughness: 0.3, metalness: 0.9 }),
+  plastic: () => std('damBlack', { color: 0x2b2b2b, roughness: 0.82, side: THREE.DoubleSide }),      // grained: 9575 shows it dull and neutral, clearly lighter than the paint
   reflector: () => TM.reflectorDS(),
-  lens: () => once('lampLens', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.07, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, side: THREE.DoubleSide })),
+  guideEdge: () => std('guideEdge', { color: 0x6f7378, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide }),
+  lens: () => TM.lampLens(),
 };
 
 // ------------------------------------------------------------------ 2D helpers
@@ -237,7 +237,7 @@ function pocketGlow() {
 export function buildFrontFace(root, out) {
   const chrome = TM.chromeDS(), gloss = TM.gloss();
   const g = new THREE.Group(); g.name = 'frontFace'; root.add(g);
-  for (const k of ['low', 'high', 'glowLow', 'glowHigh', 'drl', 'turnF', 'fog']) out.lamps[k] = [];
+  for (const k of ['low', 'high', 'glowLow', 'glowHigh', 'drl', 'turnF', 'turnSpot', 'fog']) out.lamps[k] = [];
   const add = (geo, mat, name, parent = g, shadow = false) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   const X0 = 5.3845;                                           // face of the lamp's chrome ribbon at the centreline
   const at = (h, y, z) => [X0 + h - frontBow(z), y, z];
@@ -269,33 +269,33 @@ export function buildFrontFace(root, out) {
   }
   const Y0 = 0.8545, Y1 = 1.1455, clip = ([p, q]) => { let a = 0, b = 1; const dz = q[0] - p[0], dy = q[1] - p[1]; for (const [n, d] of [[-dz, p[0] + IW], [dz, IW - p[0]], [-dy, p[1] - Y0], [dy, Y1 - p[1]]]) { if (Math.abs(n) < 1e-9) { if (d < 0) return null; continue; } const t = d / n; if (n < 0) a = Math.max(a, t); else b = Math.min(b, t); } return b - a > 0.02 ? [[p[0] + dz * a, p[1] + dy * a], [p[0] + dz * b, p[1] + dy * b]] : null; };
   const keep = webs.map(clip).filter(Boolean);
-  // web section: a ridge (roof) toward the front so each web shows an upper lit and lower dark facet
-  const rs = new THREE.Shape([[-0.0036, -0.034], [-0.0036, -0.004], [-0.0012, 0], [0.0012, 0], [0.0036, -0.004], [0.0036, -0.034]].map(([a, b]) => new THREE.Vector2(a, b)));
-  const webGeo = new THREE.ExtrudeGeometry(rs, { depth: 1, bevelEnabled: false }); webGeo.translate(0, 0, -0.5);   // x: in-plane, y: forward, z: length
-  const honey = new THREE.InstancedMesh(webGeo, M.honey(), keep.length); honey.name = 'grilleHoneycomb';
+  // web section: only the front edge, 6 mm wide, is glossy; the web behind it is dull black, or every opening shows a wide plate mirroring the sky (9575: thin black lines before black)
+  const webOf = (P) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([a, b]) => new THREE.Vector2(a, b))), { depth: 1, bevelEnabled: false }); return g.translate(0, 0, -0.5); };   // x: in-plane, y: forward, z: length
+  const honey = new THREE.InstancedMesh(webOf([[-0.0029, -0.0045], [-0.0029, -0.0012], [-0.0017, 0], [0.0017, 0], [0.0029, -0.0012], [0.0029, -0.0045]]), M.honey(), keep.length), honeyBack = new THREE.InstancedMesh(webOf([[-0.0022, -0.026], [-0.0026, -0.0044], [0.0026, -0.0044], [0.0022, -0.026]]), M.recess(), keep.length); honey.name = 'grilleHoneycomb'; honeyBack.name = 'grilleHoneycombDepth';
   const m4 = new THREE.Matrix4(), vL = new THREE.Vector3(), vF = new THREE.Vector3(), vN = new THREE.Vector3();
   keep.forEach(([p, q], i) => {
     const a = new THREE.Vector3(...at(-0.014, p[1], p[0])), b = new THREE.Vector3(...at(-0.014, q[1], q[0])); vL.subVectors(b, a); const len = vL.length() + 0.002; vL.normalize();
     vF.set(1, 0, dBow((p[0] + q[0]) / 2)).normalize(); vN.crossVectors(vF, vL).normalize(); vF.crossVectors(vL, vN);
-    m4.makeBasis(vN, vF, vL.clone().multiplyScalar(len)).setPosition(a.add(b).multiplyScalar(0.5)); honey.setMatrixAt(i, m4);
+    m4.makeBasis(vN, vF, vL.clone().multiplyScalar(len)).setPosition(a.add(b).multiplyScalar(0.5)); honey.setMatrixAt(i, m4); honeyBack.setMatrixAt(i, m4);
   });
-  g.add(honey);
+  g.add(honey, honeyBack);
   const dashPos = [];
   for (const k of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) for (let j = -2; j <= 2; j++) if (Math.abs(k) > 1 || Math.abs(j) === 2) dashPos.push([k * D, YC + j * CH]);
   const dashes = new THREE.InstancedMesh(roundedBoxGeo(0.012, 0.0125, 0.054, 0.0035), TM.chrome(), dashPos.length); dashes.name = 'grilleDashes';
   dashPos.forEach(([z, y], i) => { m4.makeRotationY(yaw(z)).setPosition(...at(-0.0085, y, z)); dashes.setMatrixAt(i, m4); });
   g.add(dashes);
   // radiator / shutter slats deep behind the lattice
-  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.98), M.honey()); b.name = 'grilleShutter'; b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.98), M.recess()); b.name = 'grilleShutter'; b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
 
   for (const [y, d] of [[0.8545, 0.0014], [1.1455, -0.0014]]) add(sweep(line(y, -0.515, 0.515), [[-0.0012, -0.062], [-0.0012, -0.0050], [0.0012, -0.0050], [0.0012, -0.062]], X0), M.honey(), 'grilleInnerFrame'), void d;     // black ledge inside each bar; the lattice ends on it
-  // Ford oval: domed blue badge in a wide polished rim
+  // Ford oval: almost black navy badge in a broad domed chrome rim, the front camera's hole at the rim's foot (9575)
   const OW = 0.176, OH = 0.079;
   const oval = (a, b) => Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2) * a, YC + Math.sin((i / 72) * Math.PI * 2) * b]);
-  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.013, 0.004], [-0.011, 0.034], [-0.005, 0.040], [0.004, 0.039], [0.0105, 0.031], [0.0115, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
+  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.0140, 0.004], [-0.0135, 0.0260], [-0.0110, 0.0330], [-0.0065, 0.0375], [-0.0005, 0.0390], [0.0050, 0.0375], [0.0090, 0.0330], [0.0113, 0.0250], [0.0118, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
   const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.019) * r, y = Math.sin(a) * (OH - 0.019) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
   { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.019)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.019)) * 0.5); }
   badge.material.side = THREE.DoubleSide;
+  { const c = add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(-Math.PI / 2 + 0.55), M.recess(), 'frontCamera'); c.position.set(...at(0.0150, YC - OH + 0.0085, 0)); }
 
   // ------------------------------------------------------- lamps (each side)
   const flat = [[-0.0152, -0.050], [-0.0124, -0.0022], [-0.0106, 0], [0.0106, 0], [0.0124, -0.0022], [0.0152, -0.050]];
@@ -316,16 +316,15 @@ export function buildFrontFace(root, out) {
 
     // reflectors behind the windows: a clean faceted bowl per beam with its LED under a small shade, and a finely fluted strip in the slot
     const bowl = (z0, z1, y0, y1, yc) => patch((u, v) => {
-      const n = 7, f = u * n, i = Math.min(n - 1, Math.floor(f)), zf = (q) => { const a = (q / n - 0.46) / 0.54; return -0.034 * (1 - a * a); };     // flat facets side by side, each one curved up and down
+      const n = 11, f = u * n, i = Math.min(n - 1, Math.floor(f)), zf = (q) => { const a = q / n < 0.40 ? -0.55 - 0.40 * (0.40 - q / n) / 0.40 : (q / n - 0.62) / 0.40; return -0.034 * (1 - a * a); };     // flat facets side by side, each one curved up and down
       const b = (y0 + (y1 - y0) * v - yc) / ((y1 - y0) / 2), h = zf(i) + (zf(i + 1) - zf(i)) * (f - i);
       return at(-0.050 + h * (1 - 0.62 * b * b) , y0 + (y1 - y0) * v, s * (z0 + (z1 - z0) * u));
-    }, 56, 20, { flip: s > 0 });
+    }, 44, 16, { flip: s > 0 });
     const fluted = (z0, z1, y0, y1, h, n, amp, dir) => facet(patch((u, v) => { const t = dir ? v : u; return at(h - amp * Math.abs((t * n) % 1 - 0.5) * 2, y0 + (y1 - y0) * v, s * (z0 + (z1 - z0) * u)); }, dir ? 8 : n * 2, dir ? n * 2 : 4, { flip: s > 0 }));
     for (const [yc, y0, y1, zo, arr, garr, nm] of [[1.1075, 1.062, 1.153, 0.838, out.lamps.low, out.lamps.glowLow, 'lowBeam'], [0.8998, 0.853, 0.946, 0.841, out.lamps.high, out.lamps.glowHigh, 'highBeam']]) {
-      add(bowl(0.722, zo, y0, y1, yc), M.reflector(), nm + 'Reflector', L);
-      add(fluted(0.694, 0.7225, y0, y1, -0.0540, 34, 0.0011, true), M.reflector(), nm + 'SideOptic', L);         // ribbed strip beside the bowl (9575)
-      add(patch((u, v) => at(-0.050 - 0.052 * u, y0 + (y1 - y0) * v, s * 0.694), 1, 1), M.plastic(), nm + 'Wall', L);
-      add(patch((u, v) => at(-0.098, y0 + (y1 - y0) * v, s * (0.636 + 0.060 * u)), 4, 1, { flip: s > 0 }), M.plastic(), nm + 'Back', L);
+      add(bowl(0.6900, zo, y0, y1, yc), M.reflector(), nm + 'Reflector', L);                                        // upright facets inboard, the bowl outboard
+      add(patch((u, v) => at(-0.052 - 0.052 * u, y0 + (y1 - y0) * v, s * 0.6900), 1, 1), M.recess(), nm + 'Wall', L);
+      add(patch((u, v) => at(-0.098, y0 + (y1 - y0) * v, s * (0.636 + 0.056 * u)), 4, 1, { flip: s > 0 }), M.recess(), nm + 'Back', L);       // clear, deep and dark beside the reflector
       const zc = 0.777, shade = add(roundedBoxGeo(0.034, 0.0028, 0.022, 0.0012), gloss, nm + 'Shade', L); shade.position.set(...at(-0.074, yc + 0.0085, s * zc)); shade.rotation.y = yaw(s * zc);
       const e = add(new THREE.BoxGeometry(0.010, 0.0046, 0.016), null, nm + 'LED', L); e.position.set(...at(-0.0645, yc + 0.0046, s * zc)); e.rotation.y = yaw(s * zc); arr.push(e);
       // lit, the whole pocket shines: light spread over the reflector, added on top of it (2772)
@@ -336,6 +335,7 @@ export function buildFrontFace(root, out) {
 
     // frosted LED light guide, and the chrome surround from its outer edge back to the lamp's edge
     out.lamps.drl.push(add(band(mir(W0), mir(W1), [[0, -0.060], [0, -0.0330], [0.16, -0.0282], [0.50, -0.0268], [0.84, -0.0282], [0.985, -0.0330], [0.985, -0.060]], X0), M.honey(), 'drlGuide', L));
+    for (const [f0, f1] of [[0.012, 0.100], [0.905, 0.985]]) add(band(mir(W0), mir(W1), [[f0, -0.0322], [f0 + 0.012, -0.0284], [f1 - 0.012, f1 > 0.5 ? -0.0286 : -0.0272], [f1, f1 > 0.5 ? -0.0322 : -0.0276]], X0), M.guideEdge(), 'drlGuideEdge', L);      // the clear plastic is darker along its borders, lit or not
     const back = (z) => -0.046 - 0.026 * ss(0.64, 0.86, z);                                                       // the edge falls away toward the corner
     add(surround(mir(W1), mir(W2), back, X0), chrome, 'lampSurround', L, true);
     for (const [a, b, c, d] of TIPS) add(surround(mir(resample([a, b], 9)), mir(resample([c, d], 9)), back, X0), chrome, 'lampSurroundTip', L);
@@ -343,13 +343,14 @@ export function buildFrontFace(root, out) {
       add(band(mir(in3), mir(W0), [[0, -0.060], [0, -0.0300], [0.45, -0.0280], [1.20, -0.0306]], X0), chrome, 'lampGuideTrim', L); }   // thin bright line along the guide's inner edge
     // amber marker set into the surround on the body side, pointed at both ends (6271)
     const zAt = (P, y) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (a[0] > 0.90 && (a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) return a[0] + (b[0] - a[0]) * (a[1] - y) / (a[1] - b[1]); } return P[Math.floor(P.length / 2)][0]; };
-    const amb = (lift0, grow, nv = 44, rib = 0) => patch((u, v) => {
-      const lift = lift0 + rib * (Math.round(v * nv) % 2);
+    const ambAt = (u, v, lift, grow = 0) => {
       const y = 0.9010 - grow + (0.2070 + 2 * grow) * v, e = Math.min(1, Math.min(v, 1 - v) / 0.065), f0 = 0.30 - grow * 9, f1 = 0.70 + grow * 9, f = f1 + (f0 - f1) * (1 - u) * (0.10 + 0.90 * e), z0 = zAt(W1, y), z1 = zAt(W2, y), z = z0 + (z1 - z0) * f, h = -0.0265 + (back(z) + 0.0265) * f;
-      return [X0 + h - frontBow(z) + lift * 0.45, y, s * (z + lift0)];
-    }, 8, nv, { flip: s > 0 });
-    add(amb(0.0010, 0.0035), M.honey(), 'sideMarkerFrame', L);
-    out.lamps.turnF.push(add(facet(amb(0.0022, 0, 96, 0.0008)), null, 'sideMarkerAmber', L));      // finely ribbed
+      return [X0 + h - frontBow(z) + lift * 0.45, y, s * (z + lift)];
+    }, amb = (lift, grow) => patch((u, v) => ambAt(u, v, lift, grow), 8, 44, { flip: s > 0 }); amb.at = ambAt;
+    add(amb(0.0010, 0.0038), M.honey(), 'sideMarkerFrame', L);
+    // lens in three parts (6271): fine prisms above and below, upright ribs over the lamp in the middle, which is the bright spot when it is lit
+    const prisms = (v0, v1, nu, nv, up) => { const P = amb.at, pos = [], q3 = (...p) => pos.push(...p.flat()); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u0 = i / nu, u1 = (i + 1) / nu, a0 = v0 + (v1 - v0) * j / nv, a1 = v0 + (v1 - v0) * (j + 1) / nv, A = P(u0, a0, 0.0022), B = P(u1, a0, 0.0022), C = P(u1, a1, 0.0022), D = P(u0, a1, 0.0022); if (up) { const E = P((u0 + u1) / 2, a0, 0.0032), F = P((u0 + u1) / 2, a1, 0.0032); q3(A, E, F, A, F, D, E, B, C, E, C, F); } else { const T = P((u0 + u1) / 2, (a0 + a1) / 2, 0.0031); q3(A, B, T, B, C, T, C, D, T, D, A, T); } } if (s > 0) for (let i = 0; i < pos.length; i += 9) for (let k = 0; k < 3; k++) [pos[i + 3 + k], pos[i + 6 + k]] = [pos[i + 6 + k], pos[i + 3 + k]]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+    out.lamps.turnF.push(add(prisms(0, 0.420, 6, 22), null, 'sideMarkerAmber', L), add(prisms(0.580, 1, 6, 22), null, 'sideMarkerAmber', L)); out.lamps.turnSpot.push(add(prisms(0.420, 0.580, 12, 1, true), null, 'sideMarkerAmber', L));
     // black gasket in the gap round the lamp
     { const P = lampOutline(0.0016); add(sweep(mir(P), [[-0.012 * s, -0.0885], [0.0045 * s, -0.0885]].sort((a, b) => a[0] - b[0]), X0, { capEnds: false }), M.recess(), 'lampGasket', L); }
 
@@ -399,21 +400,22 @@ export function buildFrontFace(root, out) {
     const hb = add(roundedBoxGeo(0.034, 0.040, 0.105, 0.006), gloss, 'towHookMount'), hp = P(c, 0.098); hb.position.copy(hp); hb.rotation.y = yaw(s * c);
   }
   for (let i = 0; i < 9; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.0035, 0.40), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.108, 0.560 + i * 0.0145, 0); sl.rotation.z = 0.35; }
-  // fog pockets: deep dark box inboard, a small square LED lamp beside it, the plain outer half slanting up to the skin (9575)
+  // fog pockets: four flat walls slope in from the chrome like a funnel to a small lamp with three facets, set a little inboard of the middle (9575)
   for (const s of [1, -1]) {
-    const fp = fogP(s), depth = (a) => 0.016 + 0.052 * (1 - ss(0.870, 1.045, a)) + 0.022 * ss(0.812, 0.790, a);
-    add(wallOf(fp, 0.012, 0.100), M.plastic(), 'fogTub');
-    add(patch((u, v) => { const a = 0.686 + 0.380 * u, y = 0.540 + 0.168 * v; return inPlan(-s * a, V(y) + depth(a), y); }, 60, 10, { flip: s > 0 }), M.plastic(), 'fogBack');
-    const a0 = 0.843, y0 = 0.632, n = planAt(s * (a0 + 0.01)), m = planAt(s * (a0 - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * a0, 0.046, y0)); F.rotation.y = Math.atan2((n[0] - m[0]) * s, (n[1] - m[1]) * s); g.add(F);
-    add(roundedBoxGeo(0.050, 0.056, 0.060, 0.008), gloss, 'fogBody', F).position.x = -0.012;
-    const rf = add(patch((u, v) => [-0.010 * (1 - (2 * u - 1) ** 2) * (1 - 0.5 * (2 * v - 1) ** 2), 0.040 * (v - 0.5), 0.044 * (u - 0.5)], 12, 8, { flip: true }), M.reflector(), 'fogReflector', F); rf.position.x = 0.0245;
-    const fl = add(facet(patch((u, v) => { const t = (q, n) => 1 - Math.abs(((q * n) % 1) * 2 - 1); return [0.0007 * Math.min(t(u, 8), t(v, 7)) + 0.0024 * (1 - (2 * u - 1) ** 2), 0.040 * (v - 0.5), 0.044 * (u - 0.5)]; }, 32, 28, { flip: true })), null, 'fogLens', F); fl.position.x = 0.0262; out.lamps.fog.push(fl);     // prismed lens
-    for (const [y1, z1, h1, w1] of [[0.0215, 0, 0.004, 0.050], [-0.0215, 0, 0.004, 0.050], [0, 0.0235, 0.047, 0.004], [0, -0.0235, 0.047, 0.004]]) add(new THREE.BoxGeometry(0.018, h1, w1), gloss, 'fogRim', F).position.set(0.0225, y1, z1);
+    const fp = fogP(s), C = [0.843, 0.632], HA = 0.0300, HY = 0.0265, P = dense(fp, 0.012, true), DL = 0.058, inner = P.map(([q, y]) => { const a = -s * q - C[0], b = y - C[1], k = Math.min(HA / Math.max(1e-6, Math.abs(a)), HY / Math.max(1e-6, Math.abs(b))); return [-s * (C[0] + a * k), C[1] + b * k]; });
+    const rings = [[P, (y) => -0.012 - V(y)], [P, () => 0.010], [P.map((p, i) => [p[0] + (inner[i][0] - p[0]) * 0.06, p[1] + (inner[i][1] - p[1]) * 0.06]), () => 0.0135], [inner, () => DL], [inner, () => DL + 0.030]], pos = [], n = P.length, pt = (r, i) => { const [q, y] = rings[r][0][i % n], d = rings[r][1](y); return r ? inPlan(q, V(y) + d, y) : onBumper(q, y, -0.012); };
+    for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const A = pt(r, i), B = pt(r, i + 1), c = pt(r + 1, i), e = pt(r + 1, i + 1); pos.push(...A, ...B, ...c, ...B, ...e, ...c); }
+    { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.computeVertexNormals(); add(f, M.plastic(), 'fogBezel'); }
+    const n1 = planAt(s * (C[0] + 0.01)), m1 = planAt(s * (C[0] - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * C[0], V(C[1]) + DL, C[1])); F.rotation.y = Math.atan2((n1[0] - m1[0]) * s, (n1[1] - m1[1]) * s); g.add(F);
+    add(roundedBoxGeo(0.052, 0.059, 0.010, 0.006), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.044, 0.050), gloss, 'fogBack', F).position.x = -0.006;
+    // lens: a flat middle, both sides turned away, a dark line between them
+    const L3 = [[-0.0240, -0.0040], [-0.0088, 0.0036], [-0.0076, 0.0024], [0.0076, 0.0024], [0.0088, 0.0036], [0.0240, -0.0040]], pl = []; for (let i = 0; i < 5; i++) { const [z0, x0] = L3[i], [z1, x1] = L3[i + 1], y0 = -0.0200 + 0.0030 * (i === 0 || i === 4), A = [x0, y0, z0], B = [x1, y0, z1], c = [x1, -y0, z1], e = [x0, -y0, z0]; pl.push(...A, ...c, ...B, ...A, ...e, ...c); }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3)); fg.computeVertexNormals(); const fl = add(fg, null, 'fogLens', F); fl.position.x = 0.0045; out.lamps.fog.push(fl);
   }
   // parking sensors
   for (const [a, y] of [[0.321, 0.527], [0.890, 0.538]]) for (const s of [1, -1]) {
     const N = frameAt(bumperP, -s * a, y, 0.002)[2], q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N), b = onBumper(-s * a, y, 0);
-    for (const [r, d, m] of [[0.0125, 0.003, M.honey()], [0.0098, 0.0048, M.sensor()]]) { const c = add(new THREE.CylinderGeometry(r, r, d, 24), m, 'parkSensor'); c.quaternion.copy(q); c.position.set(b[0], b[1], b[2]).addScaledVector(N, d / 2 - 0.0006); }
+    for (const [R, m] of [[[[0.0132, -0.001], [0.0130, 0.0012], [0.0122, 0.0016], [0.0112, 0.0004]], M.plastic()], [[[0.0112, -0.0002], [0.0108, 0.0012], [0.0096, 0.0018], [0.0062, 0.0018], [0.0058, 0.0012], [0, 0.0012]], chrome]]) { const c = add(new THREE.LatheGeometry(R.map(([r, h]) => new THREE.Vector2(r, h)), 26), m, 'parkSensor'); c.quaternion.copy(q); c.position.set(b[0], b[1], b[2]); }      // silver like the chrome, a dark line round it
   }
   // ribbed black step pad between the grille and the bumper's top edge; outboard it runs on as a plain filler under the lamps and round to the wheel opening (6271)
   add(patch((u, v) => { const q = -1.10 + 2.20 * u, a = Math.abs(q), rib = 0.003 * Math.max(0, Math.sin(u * Math.PI * 98)) * ss(0.02, 0.1, v) * ss(1, 0.9, v) * ss(0.415, 0.39, a); return inPlan(q, 0.044 + (0.095 - 0.075 * ss(0.80, 1.08, a)) * v, 0.7405 + 0.010 * v + rib); }, 420, 8), M.plastic(), 'bumperStepPad');
@@ -421,12 +423,14 @@ export function buildFrontFace(root, out) {
   add(patch((u, v) => { const q = -0.70 + 1.40 * u; return inPlan(q, 0.1405, 0.744 + (0.020 + 0.050 * ss(0.600, 0.580, Math.abs(q))) * v); }, 140, 1), M.plastic(), 'stepPadBack');     // closes the space under the grille's lower bar
   // tall black air dam: scooped centre, projecting lower lip, following the bumper round the corners
   const damTop = (q) => { const a = Math.abs(q); return a < 0.33 ? 0.510 : a < 0.45 ? 0.510 - 0.018 * ss(0.33, 0.45, a) : 0.492 + 0.020 * ss(0.75, 0.95, a); };
-  add(patch((u, v) => {
-    const q = -1.175 + 2.35 * u, a = Math.abs(q), yT = damTop(q), yB = 0.288 + 0.012 * ss(0.85, 1.12, a), y = yT + (yB - yT) * v;
-    const scoop = 0.034 * ss(0.80, 0.755, a) * ss(0.0, 0.12, v) * ss(0.36 + 0.05 * ss(0.5, 0.78, a), 0.40 + 0.05 * ss(0.5, 0.78, a), y);
-    const lip = 0.016 * ss(0.62, 0.72, v) - 0.03 * ss(0.965, 1, v);
-    return inPlan(q, 0.056 - 0.02 * v - lip + scoop, y);
-  }, 260, 44, { flip: true }), M.plastic(), 'airDam', g, true);
+  { // upright and flat, with a shallow pocket in the middle whose ends slant and whose floor is a crisp ledge; a thin lip along the bottom (9575, 9458). Rows of the mesh lie on the ledge and on the lip
+    const ROWS = [[0, 0], [0.18, 0], [0.36, 0], [0.52, 0], ['L', 0.0050], ['L', 0.0010], ['L', -0.0045], ['L', -0.0090], [0.82, 0], ['B', 0.0250], ['B', 0.0190], ['B', 0.0150], ['B', 0.0130], ['B', 0.0015], ['B', 0]];
+    add(patch((u, v) => {
+      const q = -1.175 + 2.35 * u, a = Math.abs(q), j = Math.round(v * (ROWS.length - 1)), [k, o] = ROWS[j], yT = damTop(q), yB = 0.288 + 0.010 * ss(0.85, 1.12, a), yL = 0.362 + 0.014 * ss(0.30, 0.75, a), y = k === 'L' ? yL + o : k === 'B' ? yB + o : yT + (yB - yT) * k;
+      const end = 0.795 - 0.040 * (yT - y) / (yT - yL), pocket = 0.026 * ss(end, end - 0.045, a) * (y > yL + 0.004 ? 1 : y > yL ? 0.92 : y > yL - 0.006 ? 0.25 : 0) * ss(0, 0.08, v);
+      return inPlan(q, 0.050 - 0.006 * v - (j >= ROWS.length - 3 ? 0.0135 : j === ROWS.length - 4 ? 0.0090 : 0) + pocket, y);
+    }, 200, ROWS.length - 1, { flip: true }), M.plastic(), 'airDam', g, true);
+    for (const e of [1, -1]) add(patch((u, v) => { const q = e * 1.175, yT = damTop(q), yB = 0.298; return inPlan(q, 0.045 + 0.075 * u, yT + (yB - yT) * v); }, 1, 1, { flip: e > 0 }), M.plastic(), 'airDamEnd'); }
   add(patch((u, v) => { const q = -1.12 + 2.24 * u; return inPlan(q, 0.055 + 0.16 * v, 0.292 + 0.02 * v); }, 80, 2), M.plastic(), 'airDamUnder');
   // licence plate over the lower bar
   const plateX = XB - 0.004, lp = add(new THREE.PlaneGeometry(0.305, 0.152), plateMat(), 'frontPlate'); lp.rotation.y = Math.PI / 2; lp.position.set(plateX + 0.0005, 0.505, 0);

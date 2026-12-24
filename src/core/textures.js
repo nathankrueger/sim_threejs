@@ -175,20 +175,6 @@ export function grass() {
   }, { normalStrength: 2 });
 }
 
-/** Tire tread band (U around circumference, V across width). */
-export function tireTread() {
-  return generateSet('tread', 512, 128, (u, v, x, y) => {
-    const blockU = Math.floor(u * 64), lanes = Math.floor(v * 5);
-    const shift = (lanes % 2) * 0.5;
-    const fu = (u * 64 + shift) % 1, fv = (v * 5) % 1;
-    const groove = fu < 0.18 || fv < 0.12 || (lanes === 2 && fv > 0.45 && fv < 0.55);
-    const sipe = Math.abs(fu - 0.6) < 0.03 && fv > 0.2 && fv < 0.8;
-    const h = groove ? 0 : sipe ? 0.6 : 1;
-    const c = groove ? 18 : 34;
-    return [c, c, c + 1, h, groove ? 0.95 : 0.8];
-  }, { normalStrength: 6 });
-}
-
 /** Text/graphics decals drawn on a transparent canvas. Returns CanvasTexture. */
 export function decalTexture(key, w, h, draw) {
   if (cache.has('decal_' + key)) return cache.get('decal_' + key);
