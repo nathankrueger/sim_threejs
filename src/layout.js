@@ -230,7 +230,7 @@ export const OPENINGS = {
   },
   // Driver-side utilities (fixed fittings, not doors)
   utilities: {
-    freshFill:    { wall: 'left', x: 1.247,  y: 1.890 },   // gravity fill, in front of the water heater (3061)
+    freshFill:    { wall: 'left', x: 1.263,  y: 1.893 },   // gravity fill, in front of the water heater (3061)
     furnaceVent:  { wall: 'left', x: -0.255, y: 1.733 },
     shoreInlet:   { wall: 'left', x: -0.638, y: 1.742 },
     cityWater:    { wall: 'left', x: -1.182, y: 1.742 },

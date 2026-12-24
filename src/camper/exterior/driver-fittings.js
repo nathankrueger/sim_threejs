@@ -19,7 +19,7 @@ const U = OPENINGS.utilities;
 const abs = () => mat('hatchPlastic');
 /** a turned part whose axis points out of the wall; its profile may be listed either way round (outside → centre is what faces out) */
 export const turned = (pts, m, seg = 48) => { const q = lathe(pts[0][0] < pts.at(-1)[0] ? pts.slice().reverse() : pts, m, { segments: seg }); q.rotation.x = Math.PI / 2; return q; };
-const screwAt = (g, x, y, z, r = 0.0042) => { const s = turned([[0, 0.0016], [r * 0.6, 0.0015], [r, 0.0004], [r, 0]].reverse(), mat('stainless'), 16); s.position.set(x, y, z); g.add(s); const c = new THREE.Mesh(new THREE.CircleGeometry(r * 0.42, 6), mat('plasticBlack')); c.position.set(x, y, z + 0.0018); g.add(c); };
+const screwAt = (g, x, y, z, r = 0.0042) => { const s = turned([[0, 0.0016], [r * 0.6, 0.0015], [r, 0.0004], [r, 0]].reverse(), lockSteel(), 14); s.position.set(x, y, z); g.add(s); const c = new THREE.Mesh(new THREE.CircleGeometry(r * 0.42, 6), mat('plasticBlack')); c.position.set(x, y, z + 0.0018); g.add(c); };
 /** flat band `w` wide and `t` thick along points, its width lying across the path and level with the wall */
 const band = (P, w, t) => { const C = new THREE.CatmullRomCurve3(P.map((p) => new THREE.Vector3(...p)), false, 'centripetal').getPoints(28), pos = [], idx = []; C.forEach((c, i) => { const d = C[Math.min(C.length - 1, i + 1)].clone().sub(C[Math.max(0, i - 1)]).normalize(), side = new THREE.Vector3(d.y, -d.x, 0); if (side.lengthSq() < 0.02) side.set(1, 0, 0); side.normalize(); if (side.x < 0) side.negate(); const n = side.clone().cross(d).normalize(); if (n.z < -0.2) n.negate(); for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) pos.push(...c.clone().addScaledVector(side, a * w / 2).addScaledVector(n, b * t / 2).toArray()); if (i) for (let k = 0; k < 4; k++) { const a = (i - 1) * 4 + k, b = (i - 1) * 4 + (k + 1) % 4; idx.push(a, b, a + 4, b, b + 4, a + 4); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const q = g.toNonIndexed(); q.computeVertexNormals(); return q; };
 /** round strip of sealant */
@@ -32,7 +32,7 @@ export function warningLabel(w, h, lines) {
 
 // ---------------------------------------------------------------- fresh water, gravity fill (3061)
 function freshFill(group) {
-  const g = onWall('left', U.freshFill.x, U.freshFill.y, 0), white = abs(); group.add(g); g.scale.setScalar(1.09);
+  const g0 = onWall('left', U.freshFill.x, U.freshFill.y, 0), white = boxMat(abs()), g = new THREE.Group(); group.add(g0); g0.scale.setScalar(1.09); g0.add(g); g.position.z = -0.0220; addCut('freshFill', g0.position.toArray(), [0.0560, 0.0560, 0.0100], 0.0559, 2);      // the dish is let into the wall, only its rim lies on it
   const dish = turned([[0.0530, 0], [0.0530, 0.0035], [0.0505, 0.0068], [0.0440, 0.0082], [0.0385, 0.0062], [0.0330, -0.0040], [0.0290, -0.0150], [0.0270, -0.0215], [0, -0.0215]].reverse(), white, 64); dish.position.z = 0.0225; g.add(dish);
   for (const a of [0.52, 2.62, 4.71]) screwAt(g, Math.cos(a) * 0.0462, Math.sin(a) * 0.0462, 0.0300);
   const spout = turned([[0.0145, 0.003], [0.0185, 0.003], [0.0185, 0.017], [0.0150, 0.0185], [0.0140, 0.010]].reverse(), white, 36); g.add(spout); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0145, 32), new THREE.MeshBasicMaterial({ name: 'spoutDark', color: 0x050608 })); hole.position.z = 0.0125; g.add(hole);
@@ -43,7 +43,7 @@ function freshFill(group) {
   const strapOn = tube([[0, -0.001, 0.0385], [0.0005, -0.020, 0.0400], [-0.009, -0.036, 0.0370], [-0.026, -0.036, 0.0345], [-0.040, -0.020, 0.0325], [-0.0455, 0.001, 0.0310]], 0.0016, white), strapOff = tube([[-0.0455, 0.001, 0.0310], [-0.044, -0.025, 0.0340], [-0.030, -0.052, 0.0300], [-0.016, -0.072, 0.0230]], 0.0016, white); strapOff.visible = false; markDynamic(strapOn, strapOff); g.add(strapOn, strapOff);
   const stud = turned([[0, 0.004], [0.004, 0.0035], [0.005, 0]].reverse(), white, 18); stud.position.set(-0.0455, 0.001, 0.0295); g.add(stud);
   const act = new Actuator({ duration: 0.6, ease: ease.inOut, apply: (t) => { cap.position.set(-0.014 * t, -0.082 * t, 0.0190 + 0.045 * Math.sin(t * Math.PI) - 0.0150 * t); cap.rotation.z = -t * 2.2; strapOn.visible = t < 0.02; strapOff.visible = t > 0.98; } }); act.apply(0, 0);
-  const lab = warningLabel(0.0790, 0.0415, ['Potable water only. Sanitize, flush,', 'and drain water tank before using.', 'See owner’s manual for instruc-', 'tions, care, and maintenance infor-', 'mation. Failure to maintain tank', 'may result in death or serious injury.']); lab.position.set(-0.0010, 0.0905, 0.0010); g.add(lab); bead(g, 0.0528, 2);
+  const lab = warningLabel(0.0790, 0.0415, ['Potable water only. Sanitize, flush,', 'and drain water tank before using.', 'See owner’s manual for instruc-', 'tions, care, and maintenance infor-', 'mation. Failure to maintain tank', 'may result in death or serious injury.']); lab.position.set(-0.0040, 0.0905, 0.0010); g0.add(lab); bead(g0, 0.0528, 2);
   registerInteractable([dish, spout, hole, ...cap.children], {
     id: 'water.freshFill', label: 'Fresh water fill (gravity)', group: 'Water',
     action: () => { playSfx('click', g, { zone: 'outside' }); act.toggle(); },
@@ -52,15 +52,15 @@ function freshFill(group) {
   });
   // TV coax input behind a white flip lid (user: never used, it stays shut): a base ring, the lid cut straight across below its hinge,
   // two fixed wings beside the hinge, three grip lines, a finger tab at the bottom (3061)
-  const p = onWall('left', U.freshFill.x + 0.001, U.freshFill.y - 0.137, 0); group.add(p); p.scale.setScalar(1.14); p.name = 'coaxPort';
-  { const cutY = 0.0165, R = 0.0318, ang = Math.asin(cutY / R), slab = (shape, d, z, bev = 0.0016) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 48 }), white); q.position.z = z; q.castShadow = q.receiveShadow = true; p.add(q); };
+  const p = onWall('left', U.freshFill.x - 0.001, U.freshFill.y - 0.145, 0); group.add(p); p.scale.setScalar(1.14); p.name = 'coaxPort';
+  { const white = abs(); const cutY = 0.0165, R = 0.0318, ang = Math.asin(cutY / R), slab = (shape, d, z, bev = 0.0016) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 48 }), white); q.position.z = z; q.castShadow = q.receiveShadow = true; p.add(q); };
     p.add(turned([[0.0338, 0], [0.0338, 0.0032], [0.0326, 0.0046], [0, 0.0046]], white, 64)); bead(p, 0.0337, 5);
     const lid = new THREE.Shape(); lid.absarc(0, 0, R, Math.PI - ang, 2 * Math.PI + ang, false); lid.closePath(); slab(lid, 0.0048, 0.0050, 0.0026);
     const wx = 0.0150, top = (x) => Math.sqrt(R * R - x * x); for (const s of [-1, 1]) { const w = new THREE.Shape(); w.moveTo(s * wx, cutY + 0.0008); w.lineTo(s * Math.cos(ang) * R * 0.985, cutY + 0.0008); for (let i = 1; i <= 8; i++) { const x = Math.cos(ang) * R * 0.985 + (wx - Math.cos(ang) * R * 0.985) * i / 8; w.lineTo(s * x, top(x)); } w.closePath(); slab(w, 0.0040, 0.0050, 0.0009); }
     const barrel = rbox(0.0288, 0.0068, 0.0080, white, { r: 0.0024, seg: 4 }); barrel.position.set(0, cutY + 0.0062, 0.0088); p.add(barrel); const strip = rbox(0.0288, 0.0040, 0.0040, white, { r: 0.0012 }); strip.position.set(0, cutY + 0.0010, 0.0076); p.add(strip);
     for (const [y, w] of [[0.0128, 0.0150], [0.0104, 0.0125], [0.0080, 0.0095]]) { const l = rbox(w, 0.0007, 0.0006, white, { r: 0.0002 }); l.position.set(0, y, 0.0142); p.add(l); }
     const tab = rbox(0.0125, 0.0042, 0.0045, white, { r: 0.0016 }); tab.position.set(0, -0.0330, 0.0075); p.add(tab); }
-  const r = onWall('left', U.freshFill.x, U.freshFill.y - 0.233, 0); group.add(r); r.scale.setScalar(1.17); r.add(turned([[0.0215, 0], [0.0215, 0.0045], [0.0208, 0.0060], [0.0198, 0.0064]], reflectorMat(), 44));
+  const r = onWall('left', U.freshFill.x, U.freshFill.y - 0.251, 0); group.add(r); r.scale.setScalar(1.28); r.add(turned([[0.0215, 0], [0.0215, 0.0045], [0.0208, 0.0060], [0.0198, 0.0064]], reflectorMat(), 44));
   { const f = new THREE.Mesh(new THREE.CircleGeometry(0.0200, 56), reflectorMat()); f.position.z = 0.0063; r.add(f); }
 }
 
@@ -122,7 +122,7 @@ export function cityWater(app, group) {
   const nut = lobes(5, 0.0235, 0.0042, 0.0080, -0.0060, 0.0050, 60); g.add(nut); g.add(turned([[0.0170, -0.0340], [0.0170, -0.0070]].reverse(), white, 24));
   const cap = markDynamic(new THREE.Group()); g.add(cap); { const c = lobes(8, 0.0158, 0.0009, 0.0080, 0.0090, 0.0030, 56), k = turned([[0.0036, 0.0205], [0.0040, 0.0225], [0.0062, 0.0232], [0.0062, 0.0252], [0.0050, 0.0262], [0, 0.0265]].reverse(), white, 16); cap.add(c, k); }
   // strap: a flat band 1 cm wide with an eye over the cap's button, hanging in an arc back into the dish
-  const strap = markDynamic(new THREE.Mesh(band([[0, 0.0050, 0.0238], [0, -0.0060, 0.0240], [0.0008, -0.0150, 0.0226], [0.0030, -0.0245, 0.0170], [0.0085, -0.0310, 0.0070], [0.0170, -0.0330, -0.0040], [0.0255, -0.0290, -0.0110]], 0.0062, 0.0016), mat('rubberBlack'))); strap.castShadow = strap.receiveShadow = true; g.add(strap); const eye = turned([[0.0040, 0.0232], [0.0040, 0.0247], [0.0068, 0.0247], [0.0068, 0.0229]].reverse(), mat('rubberBlack'), 18); cap.add(eye);
+  const strap = markDynamic(new THREE.Mesh(band([[0, 0.0050, 0.0238], [0, -0.0060, 0.0240], [0.0008, -0.0150, 0.0226], [0.0030, -0.0245, 0.0170], [0.0085, -0.0310, 0.0070], [0.0185, -0.0325, -0.0030], [0.0300, -0.0250, -0.0080], [0.0370, -0.0180, -0.0110]], 0.0062, 0.0016), mat('rubberBlack'))); strap.castShadow = strap.receiveShadow = true; g.add(strap); const eye = turned([[0.0040, 0.0232], [0.0040, 0.0247], [0.0068, 0.0247], [0.0068, 0.0229]].reverse(), mat('rubberBlack'), 18); cap.add(eye);
   { const q = sealantRing(0.1200, 0.1200, 0.0240, { seed: 7, band: 0.0050 }); g.add(q); }
   const lab = labelPlane(0.0590, 0.0140, (c, W, H) => { c.fillStyle = '#9a9b98'; c.fillRect(0, 0, W, H); c.fillStyle = '#f2f2ef'; c.fillRect(2, 2, W - 4, H - 4); c.fillStyle = '#a5282a'; c.textAlign = 'center'; c.font = `700 ${H * 0.70}px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif`; c.fillText('CITY WATER', W / 2, H * 0.75, W * 0.90); }, { pxPerM: 7000 }); lab.position.set(0, 0.0820, 0.0010); g.add(lab);
   // white drinking-water hose while connected

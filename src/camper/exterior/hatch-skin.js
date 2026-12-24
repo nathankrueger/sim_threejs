@@ -28,7 +28,7 @@ function picture() {
 }
 /** The paint in another shade: the same shader and draw call. */
 export function skinOf(color) {
-  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.09 }), { peel: 0.010, own: true }));
+  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.09 }), { peel: 0.0065, own: true }));
   return skins.get(color);
 }
 export const skinMat = () => skinOf(0xe8ebea);

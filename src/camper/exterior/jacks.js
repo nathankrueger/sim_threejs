@@ -17,7 +17,7 @@ const C = CAMPER;
 export function buildJacks(app, group) {
   const hw = BODY.seamHalf - 0.008;
   const white = mat('powderWhite');
-  const JZ = 1.122, JX = 0.178;      // front posts: a good hand ahead of the front wall, outer face about flush with the camper's side (5546, 2824, 1370, 9458)
+  const JZ = 1.122, JX = 0.188;      // front posts: a good hand ahead of the front wall, outer face about flush with the camper's side (5546, 2824, 1370, 9458)
   const defs = [
     { id: 'FL', label: 'Front left (driver) jack', x: C.frontWallX + JX, z: -JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },
     { id: 'FR', label: 'Front right (passenger) jack', x: C.frontWallX + JX, z: JZ, top: C.caboverUndersideY - 0.262, bottom: C.caboverUndersideY - 1.55 },

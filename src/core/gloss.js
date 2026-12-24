@@ -60,7 +60,7 @@ ${own ? '#if 0' : '#ifdef LZ_RIG'}
     iblIrradiance = gl * mix( 1.0, ( 0.32 + 0.10 * smoothstep( 0.0, 0.11, gy ) ) * ( 1.0 - 0.85 * smoothstep( 0.12, 0.30, gy ) ) * mix( 1.35, 1.0, side ), gelCab );
   }
 #endif
-  vec3 gr = clearcoatRadiance * mix( ${gain.toFixed(2)}, 1.0, gd ); clearcoatRadiance = gr / ( 1.0 + dot( gr, vec3( 0.333 ) ) * 0.045 ); }   // soft shoulder: sun gaps in the trees shine without sparkling
+${own ? '  { float gk2 = smoothstep( 0.02, 0.55, sampledDiffuseColor.r ); clearcoatRadiance *= gk2; radiance *= gk2; clearcoatSpecularDirect *= gk2; }      // in the dark lines of the picture nothing shines: they are slots\n' : ''}  vec3 gr = clearcoatRadiance * mix( ${gain.toFixed(2)}, 1.0, gd ); clearcoatRadiance = gr / ( 1.0 + dot( gr, vec3( 0.333 ) ) * 0.045 ); }   // soft shoulder: sun gaps in the trees shine without sparkling
 #endif
 #include <lights_fragment_end>
 clearcoatSpecularDirect = min( clearcoatSpecularDirect, vec3( 2.2 ) );`);

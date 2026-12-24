@@ -9,6 +9,7 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
+import { surfacePoint } from './contour.js';
 import { markDynamic } from './merge.js';
 import { sealantRing, joined } from './hatch-parts.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -132,15 +133,24 @@ export function buildUtilities(app, group) {
   // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, the white backing plate of the rear tie-down with two bolts and a red warning. All in the
   // rig's own coordinates, because the gelcoat's light under there goes by the place on the body (core/gloss.js)
   {
-    const Y = CAMPER.wingBottomY, white = [], black = [], down = (g, x, z, y = Y, turn = 0) => g.rotateY(turn).rotateX(Math.PI).translate(x, y, z), lat = (P, n = 40) => new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), n);
+    const Y = CAMPER.wingBottomY, white = [], black = [], bolts = [], down = (g, x, z, y = Y, turn = 0) => g.rotateY(turn).rotateX(Math.PI).translate(x, y, z), lat = (P, n = 40) => new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), n);
     for (const [x, z] of [[-0.757, 1.020], [1.040, 0.885], [1.197, 0.970]]) {
       white.push(down(lat([[0.0660, -0.001], [0.0655, 0.0022], [0.0600, 0.0040], [0.0560, 0.0052], [0.0520, 0.0056], [0, 0.0056]].reverse()), x, z));
-      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.BoxGeometry(L, 0.0004, 0.0062).translate(0, 0.0057, o), x, z, Y, 0.95)); white.push(down(new THREE.BoxGeometry(L, 0.0012, 0.0050).rotateX(-0.5).translate(0, 0.0072, o + 0.0050), x, z, Y, 0.95)); }
-      for (const a of [0.4, 1.97, 3.54, 5.11]) black.push(down(new THREE.CylinderGeometry(0.0030, 0.0030, 0.0010, 10).translate(Math.cos(a) * 0.0470, 0.0058, Math.sin(a) * 0.0470), x, z)); }
-    white.push(rboxGeo(0.186, 0.0030, 0.150, 0.0012).translate(-1.057, Y - 0.0013, 1.070)); const bolts = [[-0.980, 1.1130], [-0.986, 1.0180]].map(([x, z]) => down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
+      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.PlaneGeometry(L, 0.0078).rotateX(-Math.PI / 2).translate(0, 0.0058, o), x, z, Y, 0.95)); white.push(down(new THREE.BoxGeometry(L, 0.0016, 0.0105).rotateX(-0.95).translate(0, 0.0095, o + 0.0030), x, z, Y, 0.95)); }      // each slot under a slat that stands out like a fin
+      for (const a of [0.4, 1.97, 3.54, 5.11]) bolts.push(down(new THREE.CylinderGeometry(0.0026, 0.0030, 0.0010, 10).translate(Math.cos(a) * 0.0470, 0.0060, Math.sin(a) * 0.0470), x, z)); }
+    white.push(rboxGeo(0.186, 0.0030, 0.150, 0.0012).translate(-1.057, Y - 0.0013, 1.070)); for (const [x, z] of [[-0.980, 1.1130], [-0.986, 1.0180]]) bolts.push(down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
     const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
     const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
     tag.rotation.set(Math.PI / 2, 0, Math.PI); tag.position.set(-1.060, Y - 0.0031, 1.118); group.add(tag);
+  }
+  // ---- moulded end pieces where the seam's moulding runs into the frame of the fridge hatch: they flare from its height to 6 cm (3129, 2824)
+  {
+    const f = OPENINGS.compartments.fridgeAccess, y = CAMPER.seam.rearY, cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
+    for (const [x, s] of [[f.x[0] - 0.0265, -1], [f.x[1] + 0.0265, 1]]) {
+      const pos = [], idx = [], NU = 8, prof = [[-1, 0], [-0.98, 0.45], [-0.80, 0.86], [-0.45, 0.97], [0, 1], [0.45, 0.97], [0.80, 0.86], [0.98, 0.45], [1, 0]], n = prof.length;
+      for (let i = 0; i <= NU; i++) { const u = i / NU, k = 1 - Math.sqrt(1 - (1 - u) ** 2), h = 0.0225 + 0.0105 * k, d = 0.0190 - 0.0060 * k; for (const [a, b] of prof) { const p = surfacePoint('right', x + s * (0.0320 * u - 0.0015), y + a * h, 0); pos.push(p.x, p.y, 1.2360 + b * d - (1 - b) * 0.004); } }
+      for (let i = 0; i < NU; i++) for (let j = 0; j + 1 < n; j++) { const a = i * n + j, b = a + n; s > 0 ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, a + 1, b, a + 1, b + 1, b); } const c = pos.length / 3; pos.push(x + s * 0.0305, y, 1.2330); for (let j = 0; j + 1 < n; j++) { const a = NU * n + j; s > 0 ? idx.push(a, c, a + 1) : idx.push(a, a + 1, c); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, cream); m.castShadow = m.receiveShadow = true; m.name = 'seamEnd'; m.userData.exPart = 'seam'; group.add(m); }
   }
   // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
   {

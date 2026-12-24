@@ -83,7 +83,7 @@ export function waterHeater(app, group) {
       B.add(mesh(satin(joined([toned(flipped(sheet(zf - 0.0010, 0.0095, true))), ringSweep(W, h, r, [[-0.0010, zf - 0.0108], [-0.0018, zf - 0.0055], [-0.0032, zf - 0.0030], [-0.0060, zf - 0.0014], [-0.0095, zf - 0.0010]], 9, 0.8), ...[0, 1, 2, 3, 4].map((i) => louvre(i, -1))])), paint));
       const grid = wireMesh(0.0004); grid.position.set(hx, hy, zf - 0.0006); D.add(grid);
       const grid2 = wireMesh(0.0140); grid2.position.set(hx, hy, zf - 0.0022); grid2.rotation.set(0, Math.PI, 0); B.add(grid2);
-      const hot = pressedText('HOT', 0.0165, 0.0078), dont = pressedText('DO NOT BLOCK ANY OPENINGS', 0.0930, 0.0068); hot.position.set(0.0598, 0.1745, zf + 0.0002); dont.position.set(-0.1146, 0.0090, zf + 0.0002); D.add(hot, dont);
+      const hot = pressedText('HOT', 0.0150, 0.0060), dont = pressedText('DO NOT BLOCK ANY OPENINGS', 0.0920, 0.0052); hot.position.set(0.0598, 0.1745, zf + 0.0002); dont.position.set(-0.1146, 0.0090, zf + 0.0002); D.add(hot, dont);
       // finger ring on its stem through the slot, between two dimples
       const ringS = new THREE.Shape(); ringS.moveTo(-0.0050, 0.0068); ringS.lineTo(0.0050, 0.0068); ringS.lineTo(0.0086, -0.0060); ringS.absarc(0, -0.0060, 0.0090, 0, Math.PI, true); ringS.closePath(); ringS.holes.push(new THREE.Path().absarc(0, -0.0070, 0.0050, 0, Math.PI * 2, true), new THREE.Path([[-0.0034, 0.0014], [-0.0034, 0.0040], [0.0034, 0.0040], [0.0034, 0.0014]].map((p) => new THREE.Vector2(...p))));
       const pull = mesh(new THREE.ExtrudeGeometry(ringS, { depth: 0.0011, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0005, bevelSegments: 1, curveSegments: 12 }).rotateX(0.10).translate(-0.0612, 0.1430, zf + 0.0022), white);

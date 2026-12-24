@@ -10,7 +10,7 @@ import { playSfx } from '../../core/audio.js';
 import { addCut, onWall, makeCutMesh } from './util.js';
 import { markDynamic } from './merge.js';
 import { registerBox, linerMat, pebbleMat, lumpyMat, boxMat } from './hatch-light.js';
-import { skinMat } from './hatch-skin.js';
+import { skinMat, satin } from './hatch-skin.js';
 import { ringSweep, mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip, camLatch, boxInside, throatFace, FACE, GAP, SHEET } from './hatch-parts.js';
 
 /**
@@ -59,7 +59,7 @@ export function buildHatch(app, group, spec, opts) {
   const zT = own ? 0 : 0.0225; // the box starts where the moulded frame ends
   if (!opts.noLiner) { const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner); }
   if (throat && !own) { const tf = throatFace(w + 0.01, h + 0.01, X0, X1, Y0, Y1, -zT); if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); } }
-  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? own.light?.[0] ?? cw : w - 2 * lip, own ? own.light?.[1] ?? ch : h - 2 * lip, { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
+  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? own.light?.[0] ?? cw : w - 2 * lip, own ? own.light?.[1] ?? ch : h - 2 * lip, own ? { x0: -cw / 2, x1: cw / 2, y0: -ch / 2, y1: ch / 2, depth } : { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
 
   // door: turns about the pin of its hinge
   const hinge = opts.hinge || 'left', piv = markDynamic(new THREE.Group()), PZ = 0.0085;
@@ -74,7 +74,7 @@ export function buildHatch(app, group, spec, opts) {
   else {
     const W2 = w - 2 * GAP, H2 = h - 2 * GAP, r2 = Math.max(0.01, r - GAP), cols = opts.louvres || [], vert = hinge === 'left' || hinge === 'right';
     const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, split: opts.splitRubber, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
-    gap = markDynamic(new THREE.Mesh(gapGeometry(w, h, r), skinMat())); gap.name = 'hatchGap.' + opts.id; gap.userData.noCast = true; gap.receiveShadow = true; root.add(gap);
+    gap = markDynamic(new THREE.Mesh(satin(gapGeometry(w, h, r)), skinMat())); gap.name = 'hatchGap.' + opts.id; gap.userData.noCast = true; gap.receiveShadow = true; root.add(gap);
     const front = doorFront(W2, H2, r2, cols); front.name = 'hatchDoor.' + opts.id; door.add(front);
     back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: lumpyMat() }) : flatBack(W2, H2, r2, -0.010, opts.back === 'smooth' ? skinMat() : pebbleMat())));
     const pin = hingeStrip((vert ? h : w) * (opts.hingeLen ?? 0.74), 0.012 + door.position.z); if (vert) pin.rotation.z = hinge === 'left' ? Math.PI / 2 : -Math.PI / 2; else if (hinge === 'bottom') pin.rotation.z = Math.PI; piv.add(pin);
