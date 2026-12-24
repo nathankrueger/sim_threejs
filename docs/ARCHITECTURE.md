@@ -10,7 +10,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
   - Where each number comes from and how sure it is: `docs/MEASURES.md`. Check it there, and in several photos, before moving anything.
   - The ceiling is not flat: ask `ceilingYAt(x, z)` (`K.ceil` inside), and build walls that reach it with `ceilWall()` (`kit.js`). `K.CEIL` is only its highest line.
   - The outside is not flat either: `camper/exterior/contour.js` knows the surface (`bodyHalfWidth`, `frontXAt`, `roofRise`; `roofYAt`, `roofTiltAt` in `shell.js`). `onWall()` puts parts on it.
-  - The light border between room and outdoors (`lzShell` in `core/lightzones.js`) follows both. After changing either shape, check that no outer surface counts as indoors, or it turns black.
+  - The light border between room and outdoors (`lzShell` in `core/lightzones.js`) follows both. After changing either shape, check that no outer surface counts as indoors, or it turns black (test `roof`).
 - Everything that belongs to the rig is parented under `app.root`. Phase 2 physics will move that group, so attach rig objects there, never to `app.scene`.
 
 ## Module ownership
@@ -161,9 +161,10 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `picking` | visible controls that cannot be clicked, open or closed |
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
-| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders) |
+| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front set into its cabinet instead of lying on it |
 | `engine` | the engine Explode shows: stroke, rod length, firing order, valves clear of the pistons, gears in mesh; nothing built or drawn while Explode is shut, no new shader when it opens, no trace after it closes |
 | `intrusions` | outside parts poking into the cabin and the reverse |
+| `roof` | parts on the roof that hover over it or sink into it: a part set on a slope or near the edge must be bent to it (`lieOnRoof` in `camper/exterior/roof-bed.js`); outer skin that counts as indoors |
 | `shell` | folds, creases and notches in the camper's outer skin (no browser) |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |

@@ -377,10 +377,10 @@ export const sealantMat = () => hwMat('sealant', () => {
  * Lap sealant: a hand-laid band `band` wide around an a x b fitting (rounded by r), uneven outer edge, a bump over
  * every screw. a = b = 0 gives a solid blob of radius `band`. Lies on +Y at the origin.
  */
-export function sealant(a, b, r, band, { seed = 1, screws = 12, h = 0.005 } = {}) {
+export function sealant(a, b, r, band, { seed = 1, screws = 12, h = 0.005, wave = 0.14 } = {}) {      // wave: how uneven, as a share of the band
   const N = a + b > 0.1 ? 96 : 36, ring = (g, wob, y) => { const o = []; for (let i = 0; i < N; i++) { const t = (i / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), hx = Math.max(1e-4, a / 2 + g), hz = Math.max(1e-4, b / 2 + g), rr = r + g, q = 1 / Math.max(Math.abs(c) / hx, Math.abs(s) / hz); let x = c * q, z = s * q; const dx = Math.abs(x) - (hx - rr), dz = Math.abs(z) - (hz - rr); if (dx > 0 && dz > 0) { const k = rr / Math.hypot(dx, dz); x = Math.sign(x) * (hx - rr + dx * k); z = Math.sign(z) * (hz - rr + dz * k); } const w = 1 + wob * (a ? bumpy(t, seed) : 0.7 * Math.sin(t * 2 + seed) + 0.3 * Math.sin(t * 3 + seed * 2)) / Math.hypot(x, z); o.push([x * w, y, z * w]); } return o; };
-  const parts = [ringLoft([ring(band, band * 0.14, 0), ring(band * 0.93, band * 0.14, h * 0.55), ring(band * 0.72, band * 0.10, h), ring(0, 0, h * 0.9)], { crown: 0, capSteps: 1 })];
-  for (let i = 0; i < screws; i++) { const p = ring(band * 0.42, 0, h * 0.7)[Math.floor(((i + 0.5) / screws) * N)], s = new THREE.SphereGeometry(0.0085, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2); s.scale(1, 0.6, 1); s.translate(...p); s.deleteAttribute('uv'); parts.push(s); }
+  const parts = [ringLoft([ring(band, band * wave, 0), ring(band * 0.93, band * wave, h * 0.55), ring(band * 0.72, band * wave * 0.7, h), ring(0, 0, h * 0.9)], { crown: 0, capSteps: 1 })];
+  for (let i = 0; i < screws; i++) { const p = ring(band * 0.42, 0, h * 0.7)[Math.floor(((i + 0.5) / screws) * N)], s = new THREE.SphereGeometry(0.0085, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2); s.scale(1, 0.6, 1); s.translate(...p); s.deleteAttribute('uv'); parts.push(s); }
   const flat = parts.map((g) => { const n = g.toNonIndexed(); n.deleteAttribute('uv'); return n; }), pos = [], nor = [];
   for (const g of flat) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

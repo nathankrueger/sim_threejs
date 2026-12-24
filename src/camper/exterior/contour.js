@@ -206,5 +206,5 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  return { geometry: g, outline: base };
+  return { geometry: g, outline: base, net: { pos, N, M } };      // net: N rows round the outline, M points from the driver side to the passenger side each
 }

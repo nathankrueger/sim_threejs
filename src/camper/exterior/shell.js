@@ -54,19 +54,15 @@ export function outerProfile() {
   };
 }
 
-/** Outer roof height at (x, z): the side edge plus the rise toward the middle. */
-let roofSamples = null;
+/** Outer roof height at (x, z), read off the shell's own points: the middle, the shoulders, and the rounded edges down to where the wall begins. */
+let roofSamples = null, roofNet = null, atX = 0;
+const rowY = (i, z) => {      // where row i crosses z: its height, and its x in atX
+  const { pos: p, M } = roofNet, o = i * M * 3; let a = 0, b = M - 1; if (z <= p[o + 2]) b = 1; else if (z >= p[o + b * 3 + 2]) a = b - 1; else while (b - a > 1) { const m = (a + b) >> 1; if (p[o + m * 3 + 2] <= z) a = m; else b = m; }
+  const A = o + a * 3, B = o + b * 3, d = p[B + 2] - p[A + 2], t = d > 1e-9 ? Math.min(1, Math.max(0, (z - p[A + 2]) / d)) : 0; atX = p[A] + (p[B] - p[A]) * t; return p[A + 1] + (p[B + 1] - p[A + 1]) * t; };
 export function roofYAt(x, z = 0) {
-  if (!roofSamples) return C.roofY;
-  let best = null;
-  for (let i = 0; i < roofSamples.length - 1; i++) {
-    const a = roofSamples[i], b = roofSamples[i + 1];
-    if ((a.x - x) * (b.x - x) <= 0 && a.y > C.caboverUndersideY + 0.3 && b.y > C.caboverUndersideY + 0.3) {
-      const y = a.y + (b.y - a.y) * ((x - a.x) / ((b.x - a.x) || 1));
-      if (best == null || y > best) best = y;
-    }
-  }
-  return (best ?? C.noseProfile.roofMeet.y) + roofRise(x, z);
+  if (!roofNet) return C.roofY;
+  let a = roofNet.i0, b = roofNet.i1; while (b - a > 1) { const m = (a + b) >> 1; rowY(m, z); if (atX >= x) a = m; else b = m; }      // the rows run from the tip of the nose to the rear
+  const ya = rowY(a, z), xa = atX, yb = rowY(b, z), d = xa - atX; return ya + (yb - ya) * (d > 1e-9 ? Math.min(1, Math.max(0, (xa - x) / d)) : 0);
 }
 /** Roof slope angle (radians, about Z) at (x, z). */
 export function roofSlopeAt(x, z = 0) { const d = 0.05; return Math.atan2(roofYAt(x + d, z) - roofYAt(x - d, z), 2 * d); }
@@ -81,6 +77,7 @@ export function buildShell(app, group) {
   // ---------------- outer body ----------------
   const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges);
   roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
+  { const top = body.outline.out.flatMap((n, i) => (n.y > 0.02 && body.outline.pts[i].y > C.seam.frontY ? [i] : [])); roofNet = { ...body.net, i0: top[0], i1: top[top.length - 1] }; }
   let bodyGeo = mergeVertices(body.geometry, 2e-4);
   bodyGeo = dropDegenerate(bodyGeo);
   bodyGeo.computeVertexNormals();
