@@ -3,13 +3,15 @@
 // down the others. ?only=truck,camperExterior limits which parts load.
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
+import { buildScenery } from './core/scenery.js';
 import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
-import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './core/slim.js';
+import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
+import { attempt, stage } from './core/attempt.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
@@ -18,13 +20,15 @@ import { installStill } from './core/still.js';
 import { installBatches } from './core/batch.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
-import { preheat, preheatDone } from './core/preheat.js';
-import { flash } from './core/interact.js';
+import { preheat, preheatDone, heat } from './core/preheat.js';
+import { flash, activate } from './core/interact.js';
+import { getLight } from './core/lights.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
 const app = new App(document.getElementById('app'));
 window.__app = app; // for scripts/shot.mjs and debugging
+app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
 if (!params.has('noheat')) preheat(app).catch((e) => console.warn('[preheat]', e.message));
 
@@ -34,12 +38,12 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
-const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; };
+const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); };
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
 const wood = loadSurfaces({ lite: app.lite });
-say('Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
+say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
 const D = startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') });
 say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
 try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
@@ -68,8 +72,10 @@ try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
-const photo = params.has('nophoto') ? Promise.resolve('off') : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app, D)).then((st) => { st.full.catch((e) => console.warn('[photoenv] full quality not there:', e.message)).then(() => { app._shadowDirty = true; window.__photoReady = true; }); })
-  .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); window.__photoReady = 'failed'; });
+// The drawn meadow and trees are only made when the photo is not there (half a second of building, and memory a phone needs).
+const meadow = () => { app.scenery ||= buildScenery(app); };
+const photo = params.has('nophoto') ? Promise.resolve('off').then(meadow) : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app, D)).then((st) => { st.full.catch((e) => console.warn('[photoenv] full quality not there:', e.message)).then(() => { app._shadowDirty = true; window.__photoReady = true; }); })
+  .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); meadow(); window.__photoReady = 'failed'; });
 // Baked global illumination (scripts/gi/bake.mjs); without it the old ambient light is used.
 window.__giReady = false;
 const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() => { window.__giReady = 'off'; }) : import('./core/gi.js').then((m) => m.installGI(app, D)).then((g) => { g.full.catch((e) => console.warn('[gi] lamps not there:', e.message)).then(() => { window.__giReady = true; }); })
@@ -82,21 +88,24 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');
-if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) console.warn('[load] nothing has arrived for 25 s: opening without the rest');
+if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
 const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
-try { await within(app.precompile(), 60000); } catch (e) { console.warn('[precompile]', e.message); }
-if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app); } catch (e) { console.error('[warmup] failed', e); }
+await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
+if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); }
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
 try { installStill(app); } catch (e) { console.error('[still] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true;
+window.__ready = true; stage('first pictures'); setTimeout(() => stage('open'), 8000);
+if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
+if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); }
 if (app.refused && !params.has('nohud')) flash(`This device can't draw everything. Please send a picture of this: ${app.refused}`, 60);

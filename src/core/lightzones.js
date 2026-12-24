@@ -467,7 +467,7 @@ function installProbes(app) {
   // ---- capture: one cube face per frame; the 7th step filters it into a PMREM
   const step = (p) => {
     const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
-    const ac = r.autoClear, sm = r.shadowMap.autoUpdate;
+    const ac = r.autoClear, sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;      // the sun's shadow is drawn with the main picture, when the sun is in its new place
     const og = lzOutGain.value; lzOutGain.value = 1; const rc = shared.lzReflCap.value; shared.lzReflCap.value = 1e6;           // the room's own reflections and light level keep the true brightness of the windows
     mirrorState.frozen = true;
     try {
@@ -488,7 +488,7 @@ function installProbes(app) {
         p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
       }
     } finally {
-      r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm;
+      r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu;
       mirrorState.frozen = false; lzOutGain.value = og; shared.lzReflCap.value = rc;
     }
   };

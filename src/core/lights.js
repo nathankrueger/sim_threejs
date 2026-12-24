@@ -31,6 +31,7 @@ const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
  *  on                        initial state
  *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightzones.js, tracer.c)
  *  signal                    signal lamp outside: lensGlow is how bright the lens looks on the picture, whatever the exposure (tickSignals)
+ *  halves                    two lenses, one push button: off, one lens, both, off … (user). [x, y, z]: middle of the first lens, where the light sits then
  *  castShadow                (spot only, use sparingly)
  */
 export function createLight(o) {
@@ -38,7 +39,7 @@ export function createLight(o) {
     id, label = id, group = 'Lights', parent, position = [0, 0, 0], kind = 'point',
     color = 0xfff1dc, intensity = 3, distance = 6, decay = 2, angle = Math.PI / 3, penumbra = 0.6,
     target = null, lenses = [], lensColor = color, lensGlow = 2.5, clickTargets = null,
-    register = true, on = false, castShadow = false, lensBase = null, soft = false, signal = false,
+    register = true, on = false, castShadow = false, lensBase = null, soft = false, signal = false, halves = null,
   } = o;
   let light = null;
   if (kind !== 'none') {
@@ -62,19 +63,26 @@ export function createLight(o) {
   }
   const lensMat = emissiveMat(lensColor, { base: lensBase ?? 0xf4f2ec });
   for (const l of lenses) l.material = lensMat;
+  const lensMat2 = halves ? emissiveMat(lensColor, { base: lensBase ?? 0xf4f2ec }) : null, both = new THREE.Vector3(...position); if (halves) lenses[1].material = lensMat2;
 
   const fx = {
-    id, label, light, lensMat, signal, on: false, intensity, lensGlow, dim: 1,
-    set(v) {
-      const was = this.on;
-      this.on = !!v;
-      const k = this.on ? this.dim : 0;
+    id, label, light, lensMat, lensMat2, signal, on: false, intensity, lensGlow, dim: 1, most: halves ? 2 : 1, level: 0,        // level: how many lenses are lit
+    set(v) { return this.setLevel(v ? (this.on ? this.level : this.most) : 0); },
+    setLevel(n) {
+      const was = this.level;
+      this.level = n; this.on = n > 0;
+      if (halves && was !== n && n) { // one lens: half the light, from the middle of that lens, and a mirror image half as long
+        const u = this.light?.userData; if (this.light) this.light.position.set(...(n === 1 ? halves : [both.x, both.y, both.z]));
+        if (u?.lensHalf) { const f = (u.lensBoth ||= u.lensHalf.clone()), h = u.lensHalf = f.clone(); if (n === 1) h[f.x > f.z ? 'x' : 'z'] *= 0.47; } if (u) u.jumped = true;
+      }
+      const k = this.on ? this.dim * n / this.most : 0;
       if (this.light) this.light.intensity = this.intensity * k * (INDOORS.test(this.id) ? lampDay : 1);
-      this.lensMat.emissiveIntensity = this.lensGlow * k * (INDOORS.test(this.id) ? Math.sqrt(lampDay) : this.signal ? signalGain.value : 1);
-      if (was !== this.on) changed(); // only notify the UI on real state changes
+      const glow = this.lensGlow * (this.on ? this.dim : 0) * (INDOORS.test(this.id) ? Math.sqrt(lampDay) : this.signal ? signalGain.value : 1);
+      this.lensMat.emissiveIntensity = glow; if (this.lensMat2) this.lensMat2.emissiveIntensity = n === 2 ? glow : 0;
+      if (was !== n) changed(); // only notify the UI on real state changes
       return this;
     },
-    toggle() { return this.set(!this.on); },
+    toggle() { return this.setLevel((this.level + 1) % (this.most + 1)); },
     setDim(d) { this.dim = d; return this.set(this.on); },
   };
   fixtures.set(id, fx);
@@ -85,8 +93,8 @@ export function createLight(o) {
     registerInteractable(targets, {
       id, label, group,
       action: () => fx.toggle(),
-      state: () => (fx.on ? 'On' : 'Off'),
-      verb: () => (fx.on ? 'Turn off' : 'Turn on'),
+      state: () => (!fx.on ? 'Off' : !halves ? 'On' : fx.level === 1 ? 'One light on' : 'Both lights on'),
+      verb: () => (!halves ? (fx.on ? 'Turn off' : 'Turn on') : ['One light on', 'Both lights on', 'Turn off'][fx.level]),
     });
   }
   return fx;
