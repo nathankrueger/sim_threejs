@@ -1,8 +1,8 @@
 // Work for the graphics chip in small parcels. The browser draws the loading screen on the same chip, and cannot do it in the middle of a parcel: a
 // hundred shader programs or pictures sent in one go stopped the counter for many seconds. So each parcel is handed over by itself, and the next one
 // only goes out when the chip has finished the last but one; in between the screen gets its turn.
-/** The other jobs that are waiting get their turn, then it goes on. A timer of 0 ms, set again and again, comes back only after 4 ms: over the 600 pauses of loading that was two
- *  seconds of doing nothing. A message to oneself comes back at once, behind whatever was waiting already. */
+/** The other jobs that are waiting get their turn, then it goes on. A timer of 0 ms, set again and again, comes back only after 4 ms, and there are hundreds of these pauses; a message
+ *  to oneself comes back at once, behind whatever was waiting already. */
 const { port1, port2 } = new MessageChannel(), line = []; port1.onmessage = () => line.shift()?.();
 const turn = () => new Promise((r) => { line.push(r); port2.postMessage(0); });
 

@@ -1,4 +1,5 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
+import { OUTSIDE, INSIDE } from '../core/lightzones.js';
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { decalTexture, farSet } from '../core/textures.js';
@@ -65,8 +66,13 @@ function glaze(m, gain = 1.8) {
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+#ifdef lzOuterFace
+bool glassOut = ownRoom > 2.5 && ownRoom < 3.5 ? lzOuterFace : gl_FrontFacing;                // (core/lightzones.js)
+#else
+bool glassOut = gl_FrontFacing;
+#endif
 #if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-{ vec3 wr = clearcoatRadiance * (gl_FrontFacing ? ${gain.toFixed(2)} : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= gl_FrontFacing ? 1.0 : 0.3; }
+{ vec3 wr = clearcoatRadiance * (glassOut ? ${gain.toFixed(2)} : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= glassOut ? 1.0 : 0.3; }
 #endif
 #include <lights_fragment_end>
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));`)
@@ -81,22 +87,16 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); c
  * leaned-in greenhouse, which made its outside mirror the dark cabin instead of the sky and trees.
  */
 export function outdoors(m) {
-  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
-  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/gl_FrontFacing/g, 'cabOuter').replace('void main() {', `#ifdef FLIP_SIDED
-#define cabOuter false
-#else
-#define cabOuter gl_FrontFacing
-#endif
-#define lzZoneW( w ) ( cabOuter ? 0 : 2 )
-void main() {`); };   // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
-  c.customProgramCacheKey = () => key.call(m) + '|outdoors'; return c;
+  const c = m.clone(); c.userData = { ...m.userData, unique: true, room: OUTSIDE }; delete c.userData.lzPatched;
+  if (Object.hasOwn(m, 'customProgramCacheKey')) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
+  return c;
 }
 
 /** Same material, always lit as part of the cab: for the dash's far edge, which runs on under the windshield past the zone's box. */
 export function indoors(m) {
-  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
-  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define lzZoneW( w ) ( lzExplode > 0.5 ? 0 : 2 )\nvoid main() {'); };
-  c.customProgramCacheKey = () => key.call(m) + '|indoors'; return c;
+  const c = m.clone(); c.userData = { ...m.userData, unique: true, room: INSIDE }; delete c.userData.lzPatched;
+  if (Object.hasOwn(m, 'customProgramCacheKey')) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
+  return c;
 }
 
 export const TM = {

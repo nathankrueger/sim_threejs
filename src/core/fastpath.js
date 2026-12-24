@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { note } from './detailcull.js';
 import { shown } from './seenswitch.js';
 
+// (names tell which values are shared by all materials; a value of a material of its own must not start like this, or it reaches only the first one)
 const SHARED = /^(lz|gi|exK|cut|pointLights|spotLights|directionalLights|hemisphereLights|rectAreaLights|ambientLightColor|lightProbe|directionalLightShadows|spotLightMatrix|directionalShadowMatrix|fog|toneMappingExposure)/;
 const SAMPLER = new Set([0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc5, 0x8dc4, 0x8dca, 0x8dd2, 0x8dcb, 0x8dd3, 0x8dcc, 0x8dd4, 0x8dcf, 0x8dd7]);      // these pick a texture unit and must be set every time
 

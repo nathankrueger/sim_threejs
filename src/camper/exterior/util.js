@@ -61,16 +61,14 @@ function injectCuts(shader) {
 
 const cutMatCache = new Map();
 /** Clone a material so it respects the cut volumes. */
-// `outdoors`: the rounded shell corners dip a centimetre into the cabin's light-zone
-// box; this tells core/lightzones.js the surface always belongs to the outside.
-const injectCutsOutdoors = (shader) => { injectCuts(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n#define lzZoneW( w ) 0'); };
+// `outdoors`: the rounded shell corners dip a centimetre into the cabin's light-zone box; `room` tells core/lightzones.js the surface always belongs to the outside.
 export function cutMaterial(base, outdoors = false) {
   const key = base.uuid + (outdoors ? '|out' : '');
   if (cutMatCache.has(key)) return cutMatCache.get(key);
   const m = base.clone();
-  const inject = outdoors ? injectCutsOutdoors : injectCuts, own = base.onBeforeCompile, ownKey = base.customProgramCacheKey();   // clone() drops the base's own shader hook (gelcoat gloss)
-  m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); inject(sh); }; m.userData.cutMat = true;
-  m.customProgramCacheKey = () => (outdoors ? 'cut-out-' : 'cut-') + base.type + ownKey;
+  const own = base.onBeforeCompile, ownKey = base.customProgramCacheKey();   // clone() drops the base's own shader hook (gelcoat gloss)
+  m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); injectCuts(sh); }; m.userData.cutMat = true; if (outdoors) m.userData.room = 0;
+  m.customProgramCacheKey = () => 'cut-' + (/^onBeforeCompile/.test(ownKey) ? '' : ownKey);
   cutMatCache.set(key, m);
   return m;
 }

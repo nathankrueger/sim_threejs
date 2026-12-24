@@ -18,7 +18,7 @@ const SUN_AZIMUTH = 300;     // rotate the photo so its sun sits here (deg, same
 
 function picture(img, maxSize) {
   let src = img; if (img.width > maxSize) { src = document.createElement('canvas'); src.width = maxSize; src.height = maxSize * img.height / img.width; const g = src.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, src.width, src.height); }
-  const t = new THREE.Texture(src); if (isTurned(img)) t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = new THREE.Texture(src); if (isTurned(img)) t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.userData.whole = true; t.needsUpdate = true; return t;      // whole: a phone keeps the forest as sharp as it came (slim.js), 8 MB
 }
 
 /** A big picture goes to the chip in strips of 8 MB: 130 MB in one piece hold the page for a third of a second. */
@@ -122,9 +122,9 @@ export async function installPhotoEnvironment(app, D) {
   app.onTimeOfDay(() => apply());
   apply();
   // Its light is worked out on the graphics chip. While the driver compiles the programs of the list (preheat.js) that would hold the page for seconds, so it waits for the end of them;
-  // the rest of the preparations goes on meanwhile (main.js waits for `lit` before the first picture). Phones shrink the dome's picture in between: the light comes from the full one.
-  { const whole = lite ? picture(photo.v.image, maxSize) : dome, hi = brightPixels(photo.v.info, photo.v.hi);
-    state.lit = Promise.resolve(heat.done).catch(() => {}).then(() => lightFrom(app, whole, hi, envWidth)).then((rt) => { envRT = rt; state.envTex = rt.texture; if (state.active) app.scene.environment = state.envTex; if (whole !== dome) whole.dispose(); }); state.lit.catch(() => {}); }
+  // the rest of the preparations goes on meanwhile (main.js waits for `lit` before the first picture).
+  { const map = dome, hi = brightPixels(photo.v.info, photo.v.hi);
+    state.lit = Promise.resolve(heat.done).catch(() => {}).then(() => lightFrom(app, map, hi, envWidth)).then((rt) => { envRT = rt; state.envTex = rt.texture; if (state.active) app.scene.environment = state.envTex; }); state.lit.catch(() => {}); }
   // full quality, when it was not there in time
   state.full = Promise.all([photo.full || D.photoFull.promise.then(async (big) => {
     await state.lit.catch(() => {}); const map = picture(big.image, maxSize), light = await lightFrom(app, map, brightPixels(big.info, big.hi), envWidth), old = [dome, envRT];

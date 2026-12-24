@@ -73,6 +73,7 @@ export function groundMaterial({ duff, stony, lite = false }) {
     gEdge: { value: new THREE.Vector2(8.5, 14) }, gMid: { value: new THREE.Vector2() },
   };
   const m = new THREE.MeshPhysicalMaterial({ map: stony.map, roughness: 0.96, specularIntensity: 0.22, transparent: true, depthWrite: false });   // dry litter: hardly any sheen, even seen low
+  m.userData.alone = true;                                                                   // reads its pictures in its own way (oneshader.js)
   m.userData.edge = uni.gEdge.value; m.userData.mid = uni.gMid.value;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);

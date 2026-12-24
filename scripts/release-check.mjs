@@ -24,6 +24,11 @@ const problems = [], bad = (run, what) => { problems.push(`${run}: ${what}`); co
 async function open(browser, run, [ctxOpts, without], query) {
   const page = await (await browser.newContext(ctxOpts)).newPage();
   page.on('pageerror', (e) => bad(run, 'error on the page: ' + e.message.slice(0, 200))); page.on('console', (m) => { if (m.type() === 'error') bad(run, 'console: ' + m.text().slice(0, 240)); }); page.on('response', (r) => { if (r.status() >= 400) bad(run, `${r.status()} for ${new URL(r.url()).pathname}`); });
+  // a picture smaller than the room it was given on the chip covers only a corner of it, and the rest keeps the old one: phones had a quarter of the sky lying on the ground, and
+  // comparing a phone with itself could not show it
+  await page.addInitScript(() => { const P = window.WebGL2RenderingContext?.prototype; if (!P) return; const bound = new Map(), room = new Map(), wrong = new Map(); let unit = 0; const hook = (n, f) => { const o = P[n]; P[n] = function (...a) { f(a); return o.apply(this, a); }; }, at = () => bound.get(unit);
+    hook('activeTexture', (a) => { unit = a[0]; }); hook('bindTexture', (a) => { if (a[0] === 0x0DE1) bound.set(unit, a[1]); }); hook('texStorage2D', (a) => { if (a[0] === 0x0DE1) { room.set(at(), [a[3], a[4]]); wrong.delete(at()); } }); hook('deleteTexture', (a) => { room.delete(a[0]); wrong.delete(a[0]); });
+    hook('texSubImage2D', (a) => { const t = at(), r = room.get(t); if (a[0] !== 0x0DE1 || a[1] || a[2] || a[3] || !r) return; const s = a[a.length - 1], [w, h] = a.length > 7 ? [a[4], a[5]] : [s.width, s.height]; if (w < r[0]) wrong.set(t, `${w}x${h} in ${r.join('x')}`); else wrong.delete(t); }); window.__corner = () => [...wrong.values()]; });
   await page.addInitScript((without) => { localStorage.setItem('helpSeen', '1'); if (!without) return; for (const P of [window.WebGL2RenderingContext?.prototype]) { const g = P.getExtension, s = P.getSupportedExtensions; P.getExtension = function (n) { return without.includes(n) ? null : g.call(this, n); }; P.getSupportedExtensions = function () { return s.call(this).filter((n) => !without.includes(n)); }; } }, without || null);
   await page.goto(`http://127.0.0.1:${port}/${query}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && (window.__app.batch?.sorted ?? true), null, { timeout: wait }); return page;
 }
@@ -48,6 +53,7 @@ async function check(run) {
   try {
     const page = await open(browser, run, [ctxOpts, without], query); if (engine === 'webkit') await page.evaluate(() => { window.__few = 6; });
     const state = await page.evaluate(() => { const a = window.__app, r = a.renderer, gl = r.getContext(), P = r.info.programs; return { programs: P.length, refused: P.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => `${p.name}: ${(gl.getProgramInfoLog(p.program) + gl.getShaderInfoLog(p.vertexShader) + gl.getShaderInfoLog(p.fragmentShader)).replace(/\s+/g, ' ').slice(0, 160)}`), said: a.refused || '', error: gl.getError(), parts: a.batch?.parts, toast: [...document.querySelectorAll('.toasts *')].map((e) => e.textContent).join(' ').slice(0, 200) }; });
+    const corner = await page.evaluate(() => window.__corner?.() || []); if (corner.length) bad(run, `${corner.length} pictures cover only a corner of their place: ${corner.slice(0, 3).join(', ')}`);
     if (state.refused.length || state.said) bad(run, `${state.refused.length} of ${state.programs} shader programs refused: ${state.refused[0] || state.said}`); if (state.error) bad(run, 'graphics error ' + state.error); if (state.toast) bad(run, 'the page says: ' + state.toast);
     // you stand on the ground where you start, also after a while, and can walk
     const feet = await page.evaluate(async () => { const a = window.__app, w = (ms) => new Promise((r) => setTimeout(r, ms)), y = () => +a.camera.position.y.toFixed(2), out = [a.mode, y()]; await w(2500); out.push(y()); a.walk.keys.KeyW = true; await w(1500); a.walk.keys.KeyW = false; out.push(y(), +a.camera.position.x.toFixed(1)); return out; });
@@ -60,7 +66,7 @@ async function check(run) {
       const seen = []; for (const n of ['outside', 'kitchen', 'cab']) { const f = `${out}/${run}_${n}.png`; fs.writeFileSync(f, Buffer.from((await look(page, VIEWS[n])).split(',')[1], 'base64')); const [, , mean] = compare(f, f); seen.push(`${n} ${mean.toFixed(0)}`); if (mean < 12) bad(run, `${n}: the picture is black (${f})`); }
       console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, brightness ${seen.join(', ')} (${((Date.now() - start) / 1000).toFixed(0)} s)`); return;
     }
-    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill&nosplit'), seen = [];
+    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill&nosplit&noone'), seen = [];
     for (const [n, v] of Object.entries(VIEWS)) {
       const [a, b] = await Promise.all([look(page, v), look(plain, v)]), fa = `${out}/${run}_${n}.png`, fb = `${out}/${run}_${n}_plain.png`; fs.writeFileSync(fa, Buffer.from(a.split(',')[1], 'base64')); fs.writeFileSync(fb, Buffer.from(b.split(',')[1], 'base64'));
       const [share, light, mean] = compare(fa, fb); seen.push(`${n} ${share}%`); if (mean < 4) bad(run, `${n}: the picture is black`); if (share > 1.2) bad(run, `${n}: ${share} % of the picture differs from the plain drawing (${fa}, ${fb})`); if (Math.abs(light) > 12) bad(run, `${n}: brightness differs by ${light} %`);

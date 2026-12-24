@@ -9,6 +9,10 @@ import { fingerprint } from './fingerprint.js';
 
 const ready = new Map(); export const heat = { asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null };
 const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
+// Apple's chips (and others) compile on the processor's own threads and call a program handed over long before it is finished: the eleven were followed by the next
+// eleven at once, a hundred and sixty compilers ran on every core, and nothing was left for the desktop (user: "nearly crashed the laptop (spinning beachball)").
+// So the programs that are really finished are counted, and never more are at work than half the cores.
+const AT_WORK = Math.max(2, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 
 export async function preheat(app) {
   const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;
@@ -19,13 +23,14 @@ export async function preheat(app) {
   if (list.build !== stamp) return;
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
-  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], signalled = (q) => { const x = gl.clientWaitSync(q, 0, 0); return x !== gl.TIMEOUT_EXPIRED; };
+  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], par = gl.getExtension('KHR_parallel_shader_compile'), signalled = (q) => { const x = gl.clientWaitSync(q, 0, 0); return x !== gl.TIMEOUT_EXPIRED; };
   // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too
   heat.done = (async () => { while (queue.length) {
     while (out.length && signalled(out[0])) gl.deleteSync(out.shift());
-    while (queue.length && out.length < AHEAD) {
+    if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) busy.splice(i, 1);
+    while (queue.length && out.length < AHEAD && busy.length < AT_WORK) {
       const [k, v, f, a] = queue.shift(), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, text(v)), fragmentShader = make(gl.FRAGMENT_SHADER, text(f));
-      gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); out.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
+      gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); if (par) busy.push(program); out.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
     }
     await new Promise((r) => setTimeout(r, 4)); }
     console.info(`[preheat] ${list.programs.length} programs handed over in ${((performance.now() - clock) / 1000).toFixed(1)} s`); })();

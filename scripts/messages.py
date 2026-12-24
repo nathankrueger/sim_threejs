@@ -17,7 +17,7 @@ def take(ts, content):
         elif b.get('type') == 'image': pics += 1
         elif b.get('type') == 'tool_result': return
     text = junk.sub('', text); text = re.sub(r'\[Image: (original|source)[^\]]*\]|\[Image #\d+\]', '', text); text = re.sub(r'\s+', ' ', text).strip()
-    if text.startswith(('This session is being continued', '[SYSTEM NOTIFICATION', 'Another Claude session', '[Request interrupted', 'Caveat:')): return
+    if text.startswith(('This session is being continued', '[SYSTEM NOTIFICATION', 'Another Claude session', '[Request interrupted', 'Caveat:', 'You are the background session on', 'Hourly nudge', 'Tool loaded.')): return
     if not text and not pics: return
     key = (text, ts[:16]) if text else (ts,)
     if key in seen: return

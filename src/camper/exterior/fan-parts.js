@@ -64,7 +64,7 @@ export function slab(shape, d, bev = 0.0015, { seg = 3, curve = 12 } = {}) {
 
 // ------------------------------------------------------------------------------------------------ materials
 /** Seen from below these parts belong to the cabin's light although they sit above its ceiling (see core/lightzones.js). */
-const indoors = (m, name, extra) => { m.name = name; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define lzZoneW( w ) 1'); extra?.(sh); }; m.customProgramCacheKey = () => 'fan-in-' + (extra ? name : ''); m.userData.dyn = true; return m; };
+const indoors = (m, name, extra) => { m.name = name; if (extra) { m.onBeforeCompile = extra; m.customProgramCacheKey = () => name; } m.userData.dyn = true; m.userData.room = 1; return m; };
 export const insideMat = (name, o) => indoors(new THREE.MeshStandardMaterial(o), name);
 
 /**
@@ -132,8 +132,8 @@ export function buildRotor({ sweep = 0.10, R = 0.1465, hub = 0.050, n = 10, y = 
   const lip = turn([[hub + 0.0006, h1], [hub + 0.0014, h1 + 0.0006], [hub + 0.0014, h0 + 0.0065], [hub + 0.0006, h0 + 0.006]], { seg: 48, crease: 3, out: -1 });
   const group = new THREE.Group(), put = (geo, m, name, ro) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = false; q.receiveShadow = true; q.renderOrder = ro; group.add(q); return q; };
   const faces = put(join([g]), body, 'fanBlades', 4), light = put(strip(eB[0]), edge, 'fanBladeEdge', 5), shade = put(strip(eB[1]), dark, 'fanBladeEdge', 5);
-  const wheel = put(join([rim, cup]), body.clone(), 'fanWheel', 4); wheel.material.onBeforeCompile = body.onBeforeCompile; wheel.material.customProgramCacheKey = body.customProgramCacheKey; wheel.material.userData.dyn = true;
-  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.opacity *= 0.62; lines.material.onBeforeCompile = dark.onBeforeCompile; lines.material.customProgramCacheKey = dark.customProgramCacheKey; lines.material.userData.dyn = true;
+  const wheel = put(join([rim, cup]), body.clone(), 'fanWheel', 4); wheel.material.userData.dyn = true;
+  const lines = put(join([...ribs, lip]), dark.clone(), 'fanHubRibs', 5); lines.material.opacity *= 0.62; lines.material.userData.dyn = true;
   const disc = put(new THREE.RingGeometry(hub, R, 72, 1).rotateX(Math.PI / 2).translate(0, y, 0), blurMat, 'fanBlur', 4); disc.visible = false;
   for (const q of [disc]) q.userData.dyn = true;
   const o0 = [faces, light, shade].map((q) => q.material.opacity), oB = blurMat.opacity;

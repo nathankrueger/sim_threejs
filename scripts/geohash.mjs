@@ -3,13 +3,17 @@
 //   node scripts/geohash.mjs [--kind=pc|phone] [--qs=…] URL_BEFORE URL_AFTER       or one URL and --save=file.json / --with=file.json
 import { chromium, devices } from 'playwright-core'; import fs from 'node:fs';
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, kind = opt('kind', 'pc'), urls = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+// a phone never pulls letters onto the grid of pixels; Chrome on this computer, playing a phone, does so in one build and not in the next (its own doing: the drawing calls are the same)
+const hint = kind === 'phone' ? ['--font-render-hinting=none'] : [];
 const take = async (url) => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', ...hint] });
   try {
     const p = await (await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error') console.log('ERROR', m.text().slice(0, 300)); });
     // the same chance for both; and stop where the shader programs would be waited for: by then everything is built
-    await p.addInitScript(() => { let s = 12345; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // (three.js draws the ids of its objects from the same chance: they get a row of numbers of their own, or one shape less made on the way would change the awning's speckle. Needs builds with --minify false)
+    await p.addInitScript(() => { const row = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, ids = row(777), rest = row(12345), at = {}; Error.stackTraceLimit = 2;
+      Math.random = () => { Error.captureStackTrace(at); return at.stack.includes('generateUUID') ? ids() : rest(); };
       Date.prototype.getHours = () => 10; Date.prototype.getMinutes = () => 9;                                      // the clock in the dash
       let app; Object.defineProperty(window, '__app', { get: () => app, set(a) { app = a; a.precompile = () => { window.__stop = true; return new Promise(() => {}); }; } }); });
     await p.goto(url + (url.includes('?') ? '&' : '?') + 'noheat' + opt('qs', '')); await p.waitForFunction(() => window.__stop && window.__photoReady && window.__giReady, null, { timeout: 100000, polling: 200 });
