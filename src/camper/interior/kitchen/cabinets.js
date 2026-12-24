@@ -97,7 +97,7 @@ export function buildKitchenCabinets(ctx) {
   const st = L(...KITCHEN.stripX);
   faceFrame(base, st[0] + 0.002, st[1] - 0.001, yFoot, yUnder, [], { material: charcoal() });
   // thin pale bead where the panels meet the carpet (3101, 3104)
-  const bead = (run, a, b) => slab(run, [a, K.F + 0.004, 0.0004], [b, K.F + 0.020, 0.0060], lmat('birchEdge'), { grain: 'x', r: 0.002, cast: false }); bead(base, st[1] < bx0 ? bx0 : bx0, bx1); bead(base, rx0 + 0.001, st[1] - 0.002);
+  const bead = (run, a, b) => slab(run, [a, K.F + 0.004, 0.0004], [b, K.F + 0.0135, 0.0050], lmat('birchEdge'), { grain: 'x', r: 0.002, cast: false }); bead(base, st[1] < bx0 ? bx0 : bx0, bx1); bead(base, rx0 + 0.001, st[1] - 0.002);
 
   // ================================================================== tall column: rear unit · pantry · fridge
   const col = makeRun(root, '-z', K.KF);
