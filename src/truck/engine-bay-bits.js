@@ -24,7 +24,7 @@ export function bits(B, M) {
   /** loom wound with cloth tape: its thickness wanders a little, as every wound loom's does */
   X.tape = (pts, r, seed = 1, tint = K.tape) => B.put(M.tape, pipe(pts, (t, s) => r * (1 + 0.05 * Math.sin(s * 95 + seed) + 0.04 * Math.sin(s * 41 + seed * 2.3)), { n: 12, max: 0.02 }), tint).userData.path;
   /** the same in shiny vinyl tape, with its wrinkles */
-  X.vinyl = (pts, r, seed = 1) => B.put(M.shine, pipe(pts, (t, s) => r * (1 + 0.045 * Math.sin(s * 330 + 2 * Math.sin(s * 60 + seed)) + 0.05 * Math.sin(s * 70 + seed)), { n: 12, ribbed: true, step: 0.0055 }), 0x18181a).userData.path;
+  X.vinyl = (pts, r, seed = 1) => B.put(M.shine, pipe(pts, (t, s) => r * (1 + 0.045 * Math.sin(s * 330 + 2 * Math.sin(s * 60 + seed)) + 0.05 * Math.sin(s * 70 + seed)), { n: 12, ribbed: true, step: 0.0068 }), 0x18181a).userData.path;
   X.loom = (pts, r, tint = K.black) => B.put(M.loom, pipe(pts, r, { n: 10 }), tint).userData.path;
   /** flat piece lying level: outline [x, z] …, top of its thickness t at y + t */
   X.flat = (m, P, y, t, tint, b = 0.0006, holes = []) => { const g = plate(P, t, b, holes), p = g.attributes.position, i = g.index.array; for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k), y + p.getZ(k), p.getY(k)); for (let k = 0; k < i.length; k += 3) { const q = i[k]; i[k] = i[k + 1]; i[k + 1] = q; } g.computeVertexNormals(); return B.put(m, g, tint); };
