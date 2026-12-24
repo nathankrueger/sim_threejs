@@ -13,16 +13,18 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  * The sun's punctual specular is capped below the bloom threshold: no white flares off a lip.
  */
 function silver(m, contrast = 1.25, gain = 1.35) {
+  m.userData.look = `silver ${contrast} ${gain}`;                            // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.chromeLook = { value: new THREE.Vector2(contrast - 1, gain) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 chromeLook;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular )
 { float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
-  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, ${(contrast - 1).toFixed(3)}) * ${gain.toFixed(3)}; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
+  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, chromeLook.x) * chromeLook.y; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
 #endif
 #include <lights_fragment_end>
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`);
   };
-  m.customProgramCacheKey = () => `truckSilver|${contrast}|${gain}`;
+  m.customProgramCacheKey = () => 'truckSilver';
   return m;
 }
 

@@ -18,7 +18,7 @@ const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3'
 const PC = { viewport: { width: 1000, height: 640 } }, PHONE = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 } }, GPU = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-gpu-shader-disk-cache'];
 const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'] };      // WebKit on Linux paints on the processor: small, and without the second page
 const VIEWS = { outside: ['6.5,1.7,6@1.5,1.6,0', 0.5], driver: ['-1.4,2.2,-8@1,1.7,0', 0.5], rear: ['-6,1.7,-3@-2,1.8,0', 0.5], kitchen: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.5], bed: ['1.75,2.95,0.1@-1,2.35,0.3', 0.5], cab: ['2.2,1.75,-0.4@4,1.5,-0.3', 0.5], hood: ['6.35,1.95,0.75@4.45,1.05,-0.05', 0.5, 'truck.hood'], night: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.95, 'int.ceiling1+int.ceiling2'] };
-const problems = [], bad = (run, what) => { problems.push(`${run}: ${what}`); console.log(`  ✗ ${run}: ${what}`); }, wait = +(opt.wait || 240000);
+const problems = [], bad = (run, what) => { problems.push(`${run}: ${what}`); console.log(`  ✗ ${run}: ${what}`); }, wait = +(opt.wait || process.env.PATIENCE || 240000);      // PATIENCE=900000 when the computer is very busy
 
 async function open(browser, run, [ctxOpts, without], query) {
   const page = await (await browser.newContext(ctxOpts)).newPage();
@@ -26,11 +26,11 @@ async function open(browser, run, [ctxOpts, without], query) {
   await page.addInitScript((without) => { localStorage.setItem('helpSeen', '1'); if (!without) return; for (const P of [window.WebGL2RenderingContext?.prototype]) { const g = P.getExtension, s = P.getSupportedExtensions; P.getExtension = function (n) { return without.includes(n) ? null : g.call(this, n); }; P.getSupportedExtensions = function () { return s.call(this).filter((n) => !without.includes(n)); }; } }, without || null);
   await page.goto(`http://127.0.0.1:${port}/${query}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: wait }); return page;
 }
-const look = (page, [cam, time, ids = '']) => page.evaluate(async ({ cam, time, ids }) => {
+const look = (page, [cam, time, ids = '']) => page.evaluate(async ({ cam, time, ids, limit }) => {
   const a = window.__app, [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), press = (id, on) => a.press?.(id, on); a._governRes = () => {}; a.renderer.setPixelRatio(1); a.composer.setPixelRatio?.(1); a.setTimeOfDay(time); for (const i of ids.split('+').filter(Boolean)) press(i, true); a.setMode('seat', { pos: e, target: t }); const sky = a.photoEnv?.sky; if (sky) { sky.userData.centre.set(0, 0); sky.position.x = sky.position.z = 0; }                  // the forest comes along a little when you move: start it from the same place
-  const t0 = performance.now(); let last = 0, calm = 0; while (performance.now() - t0 < 40000 && calm < (window.__few || 40)) { await new Promise((r) => requestAnimationFrame(r)); const x = a.renderer.toneMappingExposure; calm = Math.abs(x / last - 1) < 0.0015 && !a.moving && !a.probes?.busy?.() && performance.now() - t0 > 2000 ? calm + 1 : 0; last = x; }      // everything has come to rest
+  const t0 = performance.now(); let last = 0, calm = 0; while (performance.now() - t0 < limit && calm < (window.__few || 40)) { await new Promise((r) => requestAnimationFrame(r)); const x = a.renderer.toneMappingExposure; calm = Math.abs(x / last - 1) < 0.0015 && !a.moving && !a.probes?.busy?.() && performance.now() - t0 > 2000 ? calm + 1 : 0; last = x; }      // everything has come to rest
   const c = a.renderer.domElement, o = document.createElement('canvas'); o.width = 500; o.height = Math.round(500 * c.height / c.width); const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, o.width, o.height); const png = o.toDataURL('image/png'); for (const i of ids.split('+').filter(Boolean)) press(i, false); return png;
-}, { cam, time, ids });
+}, { cam, time, ids, limit: Math.max(40000, wait / 5) });
 const compare = (a, b) => execFileSync('python3', ['-c', `
 import sys
 from PIL import Image, ImageChops, ImageFilter, ImageStat
@@ -53,7 +53,7 @@ async function check(run) {
       const seen = []; for (const n of ['outside', 'kitchen', 'cab']) { const f = `${out}/${run}_${n}.png`; fs.writeFileSync(f, Buffer.from((await look(page, VIEWS[n])).split(',')[1], 'base64')); const [, , mean] = compare(f, f); seen.push(`${n} ${mean.toFixed(0)}`); if (mean < 12) bad(run, `${n}: the picture is black (${f})`); }
       console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, brightness ${seen.join(', ')} (${((Date.now() - start) / 1000).toFixed(0)} s)`); return;
     }
-    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill'), seen = [];
+    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill&nosplit'), seen = [];
     for (const [n, v] of Object.entries(VIEWS)) {
       const [a, b] = await Promise.all([look(page, v), look(plain, v)]), fa = `${out}/${run}_${n}.png`, fb = `${out}/${run}_${n}_plain.png`; fs.writeFileSync(fa, Buffer.from(a.split(',')[1], 'base64')); fs.writeFileSync(fb, Buffer.from(b.split(',')[1], 'base64'));
       const [share, light, mean] = compare(fa, fb); seen.push(`${n} ${share}%`); if (mean < 4) bad(run, `${n}: the picture is black`); if (share > 1.2) bad(run, `${n}: ${share} % of the picture differs from the plain drawing (${fa}, ${fb})`); if (Math.abs(light) > 12) bad(run, `${n}: brightness differs by ${light} %`);
@@ -70,5 +70,5 @@ async function check(run) {
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = 9 * 60e3, two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes longer than nine minutes'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);

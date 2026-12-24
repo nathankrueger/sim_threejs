@@ -230,7 +230,7 @@ function patchChunks(lampShadows) {
   // the moon has no shadow map: keep it out of the camper and the cab
   const di = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\t#ifdef LZ_NOSUN\n\t\tdirectLight.color = vec3( 0.0 );\n\t\t#endif\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
+  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\tif ( noSun > 0.5 ) directLight.color = vec3( 0.0 );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
   // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
   { const at = lf.indexOf(re, lf.indexOf(di)); if (at < 0) throw new Error('directional light layout changed');
     lf = lf.slice(0, at) + `#if UNROLLED_LOOP_INDEX > 0 && defined( STANDARD )
@@ -306,22 +306,22 @@ export const ownCompile = new WeakMap();
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
-  if (m.userData.noSun) (m.defines ||= {}).LZ_NOSUN = 1;          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
+  const noSun = { value: m.userData.noSun ? 1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = (shader, renderer) => {
-    if (prev) prev.call(m, shader, renderer);
+    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun;
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
     shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\ncentroid varying vec3 vLzView;').replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
+      .replace('#include <common>', '#include <common>\nuniform float noSun;\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + chunks.LENS)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
-  m.customProgramCacheKey = () => 'lz33|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz34|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -512,7 +512,7 @@ function installProbes(app) {
   const HOLD = 1.5;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
-  let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
+  let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
     clock += dt; relistClock += dt;
@@ -554,12 +554,13 @@ function installProbes(app) {
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
-    adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4));
+    // arrived: stays put until the light really changes (a quarter of one step of 255), so a still picture can rest (still.js)
+    if (Math.abs(target - adapt) > adapt * (settled ? 0.002 : 0.0004)) { settled = false; adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4)); } else settled = true;
     lzOutGain.value = Math.min(1, HOLD / adapt);
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
       const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? 0.8 : z === 2 ? 0.15 : 0;
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
-      w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e;
+      if (Math.abs(gr * n - w.x) + Math.abs(n - w.y) + Math.abs(gb * n - w.z) > 0.0015) { w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e; }
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;
