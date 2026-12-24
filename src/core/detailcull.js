@@ -35,11 +35,11 @@ function assignRooms(app) {
   return boxes;
 }
 
-/** The holes in the camper's walls and roof, as four corners each (rig axes), a little larger than cut. */
+/** The holes in the camper's walls and roof, as four corners each (rig axes), 15 mm larger than cut: whatever is seen through one crosses the wall's middle inside it. */
 function openings() {
   return cutList.filter((c) => /^(win\.|door$|heki$|fan\.)/.test(c.name)).map((c) => {
     const q = [...c.center], h = [...c.half], out = /heki|fan/.test(c.name) ? [0, 1, 0] : c.name === 'door' ? [-1, 0, 0] : c.name === 'win.cabThru' ? [1, 0, 0] : [0, 0, Math.sign(q[2])], n = out.findIndex((v) => v), [a, b] = [0, 1, 2].filter((k) => k !== n);
-    const corner = (u, v) => { const p = q.slice(); p[a] += u * (h[a] + 0.05); p[b] += v * (h[b] + 0.05); return new THREE.Vector3(...p); };
+    const corner = (u, v) => { const p = q.slice(); p[a] += u * (h[a] + 0.015); p[b] += v * (h[b] + 0.015); return new THREE.Vector3(...p); };
     return { name: c.name, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], mid: new THREE.Vector3(...q), n, a, b, half: h, out: new THREE.Vector3(...out) };
   });
 }
