@@ -37,7 +37,9 @@ export function buildEngineInternals(root, { lite = false } = {}) {
   // ground faces reflect like the reflectors of the truck's lamps, whose highlight of the sun is capped: no white flares off a journal. The same shader, so nothing new to compile
   { const p = TM.reflector(); M.mach.onBeforeCompile = p.onBeforeCompile; M.mach.customProgramCacheKey = p.customProgramCacheKey; }
   // hidden stand-ins, so that light zones, phone diet and shader preparation reach these materials like all others while the page loads
-  const none = new THREE.BufferGeometry(), stand = {}; for (const k of Object.keys(M)) { stand[k] = new THREE.Mesh(none, M[k]); stand[k].name = 'eng.' + k; g.add(stand[k]); }
+  // (with empty lists of positions and normals: a shape without normals would ask for a flat-shaded shader of its own)
+  const none = new THREE.BufferGeometry(), stand = {}; for (const k of ['position', 'normal']) none.setAttribute(k, new THREE.BufferAttribute(new Float32Array(0), 3)); none.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(0), 2));
+  for (const k of Object.keys(M)) { stand[k] = new THREE.Mesh(none, M[k]); stand[k].name = 'eng.' + k; g.add(stand[k]); }
 
   let run = null, angle = 0, speed = 0;
   const later = () => new Promise((r) => setTimeout(r));

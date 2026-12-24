@@ -61,7 +61,7 @@ test('hidden and free until Explode opens, turning while it is open, gone withou
     const app = window.__app, g = app.root.getObjectByName('engineInternals'), X = app.explode, out = { drawn: {} }, wait = (n) => new Promise((q) => { const f = app._frames, w = () => (app._frames >= f + n ? q() : setTimeout(w, 10)); w(); });
     const plain = () => { let n = 0; app.root.traverse((o) => { if (o.isMesh && o.geometry?.attributes.exDir && !/^eng\./.test(o.name)) n++; }); return { visible: g.visible, at: g.position.toArray(), moved: n, cursor: app.orbit.zoomToCursor }; };
     const count = async (n) => { let c = 0; const M = [], F = new Set(); g.traverse((o) => { if (o.isMesh) { M.push(o); o.onBeforeRender = () => { c++; F.add(app._frames); }; } }); await wait(n); for (const o of M) o.onBeforeRender = () => {}; return c / Math.max(1, F.size); };
-    out.before = { ...plain(), built: !!g.userData.built, vertices: 0, programs: app.renderer.info.programs.length }; g.traverse((o) => { out.before.vertices += o.geometry?.attributes.position?.count || 0; }); out.drawn.before = await count(4);
+    out.before = { ...plain(), built: !!g.userData.built, vertices: 0, programs: app.renderer.info.programs.length, flat: 0 }; g.traverse((o) => { if (o.isMesh && !o.geometry.attributes.normal) out.before.flat++; out.before.vertices += o.geometry?.attributes.position?.count || 0; }); out.drawn.before = await count(4);
     await X.toggle(); X.set(1); await wait(3); out.built = g.userData.built; out.open = plain(); out.drawn.open = await count(4);
     // the drawn instances against the arithmetic, and nothing that is not a number
     const E = app.parts.truck.parts.engineInternals, M = await import('/src/truck/engine-internals-motion.js'), I = {}; let bad = 0; g.traverse((o) => { if (o.isMesh) { I[o.name] = o; for (const v of o.geometry.attributes.position.array) if (!Number.isFinite(v)) bad++; if (o.isInstancedMesh) for (const v of o.instanceMatrix.array) if (!Number.isFinite(v)) bad++; } }); out.bad = bad;
@@ -72,7 +72,7 @@ test('hidden and free until Explode opens, turning while it is open, gone withou
   });
   console.log(`# ${r.built.parts} parts, ${r.built.tris} triangles, ${r.drawn.open} draw calls, built in ${Math.round(r.built.busy)} ms`);
   assert.deepEqual(rig.errors, [], 'page errors');
-  assert.ok(!r.before.visible && !r.before.built && r.before.vertices === 0, 'something is built before Explode opens'); assert.equal(r.drawn.before, 0, 'drawn while Explode is shut');
+  assert.ok(!r.before.visible && !r.before.built && r.before.vertices === 0, 'something is built before Explode opens'); assert.equal(r.drawn.before, 0, 'drawn while Explode is shut'); assert.equal(r.before.flat, 0, 'a stand-in without normals: the page would prepare flat-shaded programs nobody uses');
   assert.ok(r.open.visible && r.drawn.open >= 15 && r.drawn.open <= 32, `${r.drawn.open} draw calls`); assert.ok(r.built.tris < 400000, `${r.built.tris} triangles`); assert.equal(r.bad, 0, 'not a number');
   assert.ok(r.err < 0.01, `pistons or rods are drawn ${r.err} mm from where they belong`); for (const s of r.stroke) near(s, 108, 0.02, 'drawn stroke');
   assert.ok(r.rpm > 14 && r.rpm < 26, `turns at ${r.rpm} a minute`); assert.equal(r.programs, r.before.programs, 'a new shader program was needed: a pause when Explode opens');

@@ -281,5 +281,3 @@ function fuelPump({ alu, mach, steel, black }) {
 
 /** everything that stands still, into the given buffers */
 export function castings(b) { kept = {}; engineBlock(b); mainCaps(b); heads(b); tops(b); covers(b); turbo(b); fuelPump(b); kept = null; }
-export { mains };
-export const _parts = { engineBlock, mainCaps, heads, tops, covers, turbo, fuelPump }, _kept = () => { kept = {}; };

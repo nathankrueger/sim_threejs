@@ -1,6 +1,6 @@
 // The moving parts of the 6.7 L Power Stroke. Crank, camshaft, gears, pulley and turbine shaft are built on their own axis (x), everything that comes in
 // eights, sixteens or thirty-twos is built once and drawn at many places. Sources and frames: engine-internals-motion.js, engine-internals-castings.js.
-import { circle, rect, line, poly, any, all, not, cut, blend, iso, ring, hole, frame, use, look, shift, mul, move, lathe, stack, plate, block, sweep, skin, bolt, gear, spring, Bin } from './engine-internals-kit.js';
+import { circle, rect, line, poly, all, cut, blend, iso, ring, frame, use, look, shift, mul, move, lathe, stack, plate, block, sweep, skin, bolt, gear, spring } from './engine-internals-kit.js';
 import { E, CAMV, cylinders, valves, lifterX, throwX, throwAt, lobe, lobeAngle } from './engine-internals-motion.js';
 
 const { PI, cos, sin, abs, max, min } = Math, hypot = (x, y) => Math.sqrt(x * x + y * y), mains = [2, 1, 0, -1, -2].map((k) => k * E.pitch), HELIX = 5.2;
