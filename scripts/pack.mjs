@@ -72,6 +72,6 @@ from PIL import Image
 t = 0
 for f in sorted(glob.glob('public/mat/*.webp')):
     im = Image.open(f).convert('RGB'); o = 'public/mat/lite/' + os.path.basename(f)
-    im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(o, quality=80 if '_c' in f else 86, method=6); t += os.path.getsize(o)
+    im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(o, quality=85 if '_c' in f else 90, method=6); t += os.path.getsize(o)
 print('public/mat/lite', round(t / 1e6, 2), 'MB')`], { stdio: 'inherit' });
 }

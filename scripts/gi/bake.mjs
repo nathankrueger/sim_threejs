@@ -18,10 +18,11 @@ await server.listen();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, acceptDownloads: true });
 page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.goto(server.resolvedUrls.local[0] + '?nohud&noprobe&nomirror&nogi&q=mobile', { waitUntil: 'load' });
-await page.waitForFunction(() => window.__ready === true && window.__photoReady, null, { timeout: 90000 });
+// q=low, not q=mobile: a phone lets go of its pictures once they are on the chip, and every surface would count as white (the light came out four times too strong)
+await page.goto(server.resolvedUrls.local[0] + '?nohud&noprobe&nomirror&nogi&q=low', { waitUntil: 'load' });
+await page.waitForFunction(() => window.__ready === true && window.__photoReady, null, { timeout: 300000 });
 if (await page.evaluate(() => window.__photoReady) !== true) throw new Error('photo environment missing: run scripts/fetch_assets.sh');
-const dl = page.waitForEvent('download', { timeout: 90000 });
+const dl = page.waitForEvent('download', { timeout: 300000 });
 const meta = await page.evaluate(async () => {
   const app = window.__app, { giVolumes, giZone } = await import('/src/core/gi.js'), { allLights } = await import('/src/core/lights.js'), { cutList } = await import('/src/camper/exterior/util.js');
   // the windowless bathroom only gets light through its door: bake with it open
@@ -35,7 +36,9 @@ const meta = await page.evaluate(async () => {
   const avgCache = new Map();
   const avg = (t) => { // mean linear colour and coverage of a texture
     if (avgCache.has(t.source)) return avgCache.get(t.source);
-    let r = [1, 1, 1, 1];
+    let r = [1, 1, 1, 1]; const im = t.image, px = im?.data;
+    if (px?.length === im?.width * im?.height * 4) { const s = [0, 0, 0]; let a = 0; for (let i = 0; i < px.length; i += 4) { const w = px[i + 3] / 255; a += w; for (let k = 0; k < 3; k++) s[k] += (t.colorSpace === 'srgb' ? lin(px[i + k] / 255) : px[i + k] / 255) * w; } r = a > 0 ? [s[0] / a, s[1] / a, s[2] / a, a / (px.length / 4)] : [1, 1, 1, 0]; avgCache.set(t.source, r); return r; }      // made of numbers (screen gauze, folds)
+    if (!(im?.width > 0)) throw new Error('a surface has lost its picture: ' + (t.name || t.uuid));
     try { g.clearRect(0, 0, 16, 16); g.drawImage(t.image, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let a = 0; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { const w = d[i + 3] / 255; a += w; for (let k = 0; k < 3; k++) s[k] += lin(d[i + k] / 255) * w; } r = a > 0 ? [s[0] / a, s[1] / a, s[2] / a, a / 256] : [1, 1, 1, 0]; } catch { /* data textures */ }
     avgCache.set(t.source, r); return r;
   };

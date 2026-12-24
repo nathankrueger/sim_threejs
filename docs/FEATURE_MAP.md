@@ -38,7 +38,7 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
   - the under-stairs box is a **slide-out tray** (3058–3059);
   - the plumbing bay has an interior light (3064).
 - **Driver-side fittings, front → rear:** furnace double-mesh vent, **30 A shore inlet** (this is the "plug access"), city water, **square fresh-fill hatch** (3060).
-- **Privacy drape:** an accordion-pleated cream curtain across the bed opening (3119–3121).
+- **Privacy drape:** an accordion-pleated cream curtain across the bed opening (3119–3121); pushed together it is drawn as one smooth body with its folds as a picture (3081).
 - **Cabover:** nightstand boxes with lift-up lids, gooseneck reading lights, curved black valances over the windows, closet beside the bed.
 - **Wet bath:** foot-pedal toilet, corner sink, hand shower with clips, mirrored 3-shelf medicine cabinet, black square fan + tall dome light, full-length mirror on the outside of the bath door (3073–3075, 3093).
 - **Truck dimensions** (Ford sheet, 5419): 52.0" rear overhang, 69.1" front track, 74.7" dual-center width, 95.9" over the tires.
