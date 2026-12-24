@@ -1,28 +1,30 @@
-// 2025 Super Duty Lariat instrument panel, from photos 7875, 7874, 5806, 5490, 5488, 1524 and 0111.
-// The pod: a thick satin frame with a bright inner line stands proud round cluster, SYNC screen and two tall vents, a soft
-// spine running back from it to the windshield. Beside it a lower soft pad rolls over the brushed door of the upper
-// glovebox. One brushed band makes the shelf under both (SUPER DUTY) and curls up round each end vent, where a chrome
-// clasp holds it. Under the band: black centre stack and the tan knee panels.
-// Face parts are authored in a frame with a = right, b = up the face, c = toward the seats.
+// 2025 Super Duty Lariat instrument panel, from photos 7875, 7874, 5806, 5490, 5488, 7664, 1524, 1527, 0119 and 0111. Sizes and
+// places were triangulated from those photos (docs/photo-cameras.json), most of them to 2 or 3 mm.
+// The pod: a satin frame with a bright inner line stands round cluster, SYNC screen and two tall vents, a soft spine running
+// back from it to the windshield (dash-top.js). Beside it a soft pad rolls over the brushed door of the upper glovebox. One
+// brushed band makes the shelf under both (SUPER DUTY), comes forward round the foot of the screen, and curls up round each
+// end vent, where a chrome clasp holds it. Under the band: the black centre stack and the tan knee panels (dash-low.js).
+// Face parts are authored in a frame with a = right, b = up the face, c = toward the seats. Everything is made where it ends up.
 import * as THREE from 'three';
 import { TM, decalMat } from './mats.js';
-import { mat } from '../core/materials.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
-import { patch } from './loft.js';
-import { fillet } from './sculpt.js';
-import { buildGlovebox } from './bins.js';
+import { fillet, relief, subdivide } from './sculpt.js';
 import { buildDashTop } from './dash-top.js';
 import { buildDashEnds } from './dash-end.js';
-import { DM, ss, lerp, label, labelMat, labelMesh, skin, sweepRows, knob, vent, std } from './dash-kit.js';
-import { ICON } from './dash-icons.js';
+import { buildKnee } from './dash-low.js';
+import { DM, ss, lerp, label, labelMat, labelMesh, skin, sweepRows, knob, vent, std, toFront, threadRibbon } from './dash-kit.js';
+import { ICON, superDuty } from './dash-icons.js';
 export { label, labelMesh } from './dash-kit.js';
 export { buildWheel, buildColumn } from './dash-wheel.js';
 
-const HW = 0.870;                                               // half width: ends 1 cm inside the closed door panels
-const TAU = 0.12, FX = 3.392, FY = 1.30, sT = Math.sin(TAU), cT = Math.cos(TAU);   // face plane: 7° rake, origin on the centreline
+const TAU = 0.12, FX = 3.457, FY = 1.322, sT = Math.sin(TAU), cT = Math.cos(TAU);   // face plane: 7° rake, origin on the centreline
 const toW = (a, b, c) => [FX + b * sT - c * cT, FY + b * cT + c * sT, a];
 const rr = (w, h, r, cx = 0, cy = 0, n = 8) => fillet([[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]], r, n);
+/** piecewise linear through [x, v] points */
+const lin = (P) => (x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; };
+// The faces are not flat across: between cluster and screen they fall back into a shallow valley, and the stack's outlets turn toward the passenger.
+const VALLEY = lin([[-0.600, 0], [-0.300, -0.021], [-0.240, -0.026], [-0.232, -0.026], [-0.140, 0]]), TURN = lin([[0.120, 0], [0.210, -0.0170]]);
 
 export function buildDash(root, screens, out) {
   const g = new THREE.Group(); g.name = 'dash'; root.add(g);
@@ -38,199 +40,226 @@ export function buildDash(root, screens, out) {
   const poly = (pts) => new THREE.Path(pts.map(([x, y]) => new THREE.Vector2(x, y)));
   /** face slab: outer face at c, thickness d, bevel b */
   const plate = (shape, c, d, b, m, name, parent = F, seg = 2) => add(slab(shape, d, b, m, seg), parent, 0, 0, c, name);
-  const decal = (m, w, h, a, b, c, name, parent = F) => { const o = add(labelMesh(m, w, h), parent, a, b, c, name); return o; };
+  const decal = (m, w, h, a, b, c, name, parent = F) => add(labelMesh(m, w, h), parent, a, b, c, name);
   const surf = (rows, out3, m, name, parent = F, opt) => { const o = add(new THREE.Mesh(skin(rows, out3, opt), m), parent, 0, 0, 0, name); o.castShadow = true; return o; };
   /** push button with its legend, one pickable group */
-  const key = (parent, a, b, w, h, c, id, draw, { m = DM.key(), size = 0.82, r = 0.0016, lw = 0, lh = 0 } = {}) => {
-    const k = new THREE.Group(); k.name = id + 'Key'; k.position.set(a, b, c); parent.add(k); plate(roundedRectShape(w, h, r), 0, 0.006, 0.0008, m, id + 'Cap', k);
-    if (draw) { const W = lw || w * size, H = lh || h * size, px = 5200; decal(label(id, Math.round(W * px), Math.round(H * px), draw), W, H, 0, 0, 0.0004, id + 'Icon', k); } return k;
+  const key = (parent, a, b, w, h, c, id, draw, { m = DM.key(), size = 0.82, r = 0.0012, lw = 0, lh = 0, d = 0.006, y = 0 } = {}) => {
+    const k = new THREE.Group(); k.name = id + 'Key'; k.position.set(a, b, c); parent.add(k); plate(roundedRectShape(w, h, r), 0, d, 0.0007, m, id + 'Cap', k);
+    if (draw) { const W = lw || w * size, H = lh || h * size, px = 6400; decal(label(id, Math.round(W * px), Math.round(H * px), draw), W, H, 0, y, 0.0004, id + 'Icon', k); } return k;
   };
+  /** bend everything in `list` (children of F) by f(a): big flat parts get enough points first */
+  const bend = (list, f) => { for (const o of list) o.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); let ax = 0; for (let p = m; p !== F && p !== K; p = p.parent) ax += p.position.x; m.geometry = subdivide(m.geometry, 0.024); const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + f(P.getX(i) + ax)); m.geometry.deleteAttribute('normal'); m.geometry.computeVertexNormals(); }); };
+  let K = null;
 
   // ================================================================== the pod
-  const IN = fillet([[-0.634, 0.036], [-0.634, 0.248], [0.240, 0.248], [0.240, 0.036]], [0, 0.082, 0.060, 0], 14, false);
-  const outward = (p) => [p[0] - Math.max(-0.5, Math.min(0.1, p[0])), Math.max(0, p[1] - 0.12), 0.02];
-  surf(sweepRows(IN, [[0.0036, -0.004], [0.0036, 0.0060], [0.0036, 0.0060], [0.0048, 0.0088], [0.0075, 0.0108], [0.0075, 0.0108], [0.0230, 0.0084], [0.0272, 0.0070], [0.0316, 0.0032], [0.0341, -0.0028], [0.0352, -0.0110], [0.0356, -0.0300], [0.0360, -0.0760]]), (p) => { const o = outward(p); return [o[0], o[1], 0.05]; }, DM.frame(), 'podFrame');
+  const IN = fillet([[-0.640, 0.030], [-0.640, 0.2475], [0.2085, 0.2475], [0.2085, 0.030]], [0, 0.080, 0.068, 0], 14, false);
+  const outward = (p) => [p[0] - Math.max(-0.52, Math.min(0.09, p[0])), Math.max(0, p[1] - 0.12), 0.02];
+  surf(sweepRows(IN, [[0.0036, -0.004], [0.0036, 0.0048], [0.0040, 0.0066], [0.0060, 0.0084], [0.0100, 0.0084], [0.0140, 0.0066], [0.0175, 0.0026], [0.0192, -0.0030], [0.0200, -0.0100], [0.0203, -0.0300], [0.0205, -0.0640], [0.0200, -0.0652], [0.0170, -0.0655]]), (p) => { const o = outward(p); return [o[0], o[1], 0.05]; }, DM.frame(), 'podFrame');
   surf(sweepRows(IN, [[-0.0014, -0.008], [-0.0014, 0.0030], [-0.0004, 0.0047], [0.0012, 0.0052], [0.0028, 0.0047], [0.0037, 0.0030], [0.0037, -0.004]]), [0, 0, 1], TM.chrome(), 'podAccent');
-  surf(sweepRows(IN, [[-0.0014, 0.0010], [-0.0014, -0.0160]]), (p) => { const o = outward(p); return [-o[0], -o[1], 0]; }, DM.satin(), 'podReveal');
-  // soft spine: a stitched band behind the frame, sinking into the pad toward the glass
-  const SP = [[0.0335, -0.0725], [0.0362, -0.0732], [0.0386, -0.0762], [0.0394, -0.0815], [0.0394, -0.1000], [0.0372, -0.1006], [0.0340, -0.1012]];        // dash-top.js goes on from c = -0.100
-  surf(sweepRows(IN, SP), outward, DM.pad(), 'podSpine');
-  { const L = sweepRows(IN, [[0.0398, -0.0985]]).map((r) => r[0]), len = [0]; for (let i = 1; i < L.length; i++) len.push(len[i - 1] + Math.hypot(...L[i].map((v, k) => v - L[i - 1][k])));
-    const at = (s) => { let i = 1; while (i < L.length - 1 && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1]); return L[i].map((v, k) => lerp(L[i - 1][k], v, t)); }, T = len[len.length - 1], n = Math.round(T / 0.0078);
-    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0006, 0.0006, 0.0050, 5, 1), DM.thread(), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < n; i++) { const a = new THREE.Vector3(...at((T * (i + 0.18)) / n)), b = new THREE.Vector3(...at((T * (i + 0.82)) / n)); m4.compose(a.clone().add(b).multiplyScalar(0.5), q.setFromUnitVectors(up, b.sub(a).normalize()), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); }
-    im.name = 'spineStitch'; F.add(im); }
+  // between the bright line and the face: a dark glossy channel (5488)
+  surf(sweepRows(IN, [[-0.0014, 0.0010], [-0.0020, -0.0100], [-0.0050, -0.0150], [-0.0090, -0.0165], [-0.0110, -0.0400]]), (p) => { const o = outward(p); return [-o[0], -o[1], 0.05]; }, DM.piano(), 'podReveal');
+  // soft spine: a stitched band behind the frame, up to the seam where dash-top.js goes on
+  const D0 = 0.0186, C0 = -0.1125;
+  surf(sweepRows(IN, [[0.0160, -0.0655], [D0 - 0.0010, -0.0664], [D0, -0.0680], [D0 + 0.0002, -0.0900], [D0, C0 + 0.0016], [D0 - 0.0012, C0 + 0.0002], [D0 - 0.0060, C0]]), outward, DM.pad(), 'podSpine');
+  surf(sweepRows(IN, [[D0 - 0.0040, C0 + 0.001], [D0 - 0.0042, C0 - 0.004]]), outward, DM.seam(), 'podSpineSeam');                                    // the dark ground of the seam
+  { const rows = sweepRows(IN, [[D0 + 0.0006, C0 + 0.0024], [D0 + 0.0005, C0 + 0.0060]]).filter((_, i) => i); const fineR = []; rows.forEach((r, i) => { if (i) { const p = rows[i - 1], n = Math.max(1, Math.ceil(Math.hypot(r[0][0] - p[0][0], r[0][1] - p[0][1]) / 0.03)); for (let k = 1; k <= n; k++) fineR.push(r.map((q, j) => q.map((v, m) => lerp(p[j][m], v, k / n)))); } else fineR.push(r); }); add(new THREE.Mesh(threadRibbon(fineR, outward, 0.0034), DM.thread()), F, 0, 0, 0, 'spineStitch'); }
 
-  buildDashTop(g, { FX, FY, sT, cT, d: 0.0394, c: -0.1000, label, labelMesh });
+  buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, labelMesh });
 
   // ------------------------------------------------------------- pod faces
-  const CO = { a: -0.4240, b: 0.1430, w: 0.356, h: 0.166, r: 0.056 };
+  const valley = [], put = (o) => { valley.push(o); return o; };
+  const OPEN = fillet([[-0.619, 0.093], [-0.281, 0.093], [-0.281, 0.180], [-0.316, 0.221], [-0.596, 0.221], [-0.619, 0.200]], [0.032, 0.028, 0.030, 0.030, 0.024, 0.024], 7), CF = -0.0085;
   {
-    const o = sweepRows(IN, [[-0.0010, 0]]).map((r) => r[0].slice(0, 2)); o[0][1] = o[o.length - 1][1] = 0.030; const s = shapeFrom([...o].reverse()); s.holes.push(poly(rr(CO.w, CO.h, CO.r, CO.a, CO.b, 10)), poly(fillet([[-0.236, 0.034], [0.232, 0.034], [0.232, 0.2415], [-0.236, 0.2415]], [0.004, 0.004, 0.0535, 0.002], 10))); plate(s, -0.0090, 0.012, 0.0018, DM.satin(), 'dashFace');
-    // the cluster sits at the back of a deep moulded opening with a faint bright lip
-    const ds = [[0, -0.0092], [0.0012, -0.0104], [0.0034, -0.0170], [0.0056, -0.0340], [0.0068, -0.0640]], L = ds.map(([d]) => { const p = rr(CO.w - 2 * d, CO.h - 2 * d, CO.r - d, CO.a, CO.b, 10); p.push(p[0]); return p; });
-    surf(L[0].map((_, i) => ds.map(([, c], j) => [...L[j][i], c])), (p) => [CO.a - p[0], CO.b - p[1], 0], DM.satin(), 'clusterTunnel');
-    surf(L[0].map((_, i) => [[0.0006, -0.0094], [-0.0002, -0.0084], [-0.0014, -0.0082], [-0.0022, -0.0092]].map(([d, c]) => { const p = L[0][i], q = L[2][i], k = d / 0.0034; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, c]; })), [0, 0, 1], std('clusterLip', { color: 0x6b6e73, roughness: 0.35, metalness: 0.7 }), 'clusterLip');
+    // the cluster's face, cut away round the column below the opening (7664)
+    const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.030], [-0.338, 0.030], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
+    put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
+    // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
+    const ds = [[0, CF - 0.0004], [0.0010, CF - 0.0016], [0.0030, CF - 0.0080], [0.0085, -0.0450], [0.0150, -0.0800], [0.0215, -0.1130], [0.0230, -0.1300]], mid = [(OPEN[0][0] + OPEN[OPEN.length >> 1][0]) / 2, 0.152];
+    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * (ny > 0.5 ? 0.35 : 0.6)]; return q; }); }); for (const L of inset) L.push(L[0]);
+    const hood = put(surf(inset[0].map((_, i) => ds.map(([, c], j) => [...inset[j][i], c])), (p) => [mid[0] - p[0], mid[1] - p[1], 0], clusterHood(), 'clusterTunnel')); { const uv = hood.geometry.attributes.uv, P = hood.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, Math.min(1, Math.max(0, -P.getZ(i) / 0.125))); }
+    out.clusterHood = clusterHood();
+    put(surf(inset[0].map((_, i) => [[0.10, CF + 0.0002], [-0.10, CF + 0.0010], [-0.55, CF + 0.0010], [-0.75, CF]].map(([k, c]) => { const p = inset[0][i], q = inset[2][i]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, c]; })), [0, 0, 1], std('clusterLip', { color: 0x6b6e73, roughness: 0.35, metalness: 0.7 }), 'clusterLip'));
   }
-  const cc = toW(CO.a, CO.b, -0.034), C = frame(cc[0], cc[1], cc[2], 0.2);
-  plate(roundedRectShape(0.352, 0.166, 0.040), 0, 0.01, 0.001, DM.piano(), 'clusterGlass', C);
-  out.clusterScreen = add(new THREE.Mesh(new THREE.PlaneGeometry(0.306, 0.116), screens.clusterMat), C, 0, -0.002, 0.0020, 'clusterScreen');
+  const cc = [3.6035, 1.4445, -0.4515], C = frame(cc[0], cc[1], cc[2], 0.21);
+  plate(roundedRectShape(0.360, 0.150, 0.030), 0, 0.006, 0.001, DM.piano(), 'clusterGlass', C);
+  out.clusterScreen = add(new THREE.Mesh(new THREE.PlaneGeometry(0.292, 0.108), screens.clusterMat), C, 0, -0.0010, 0.0016, 'clusterScreen');
 
-  // centre surround: one raised panel holding the two tall vents, the screen and the trapezoid bar above it
-  const VL = { a0: -0.231, a1: -0.186, b0: 0.096, b1: 0.222, n: 9 }, VR = { a0: 0.152, a1: 0.2215, b0: 0.106, b1: 0.2160, n: 7 };
+  // centre surround: one raised panel holding the two tall vents, the screen, the switch bar above it and the release plate under the right-hand vent
+  const VL = { a0: -0.2005, a1: -0.1660, b0: 0.0985, b1: 0.2070, n: 9 }, VR = { a0: 0.1250, a1: 0.1915, b0: 0.1060, b1: 0.2085, n: 9 };
   {
-    const s = shapeFrom(fillet([[-0.241, 0.030], [0.2380, 0.030], [0.2380, 0.2462], [-0.236, 0.2462]], [0, 0, 0.0575, 0.002], 12)); for (const v of [VL, VR]) s.holes.push(hole(v.a0, v.a1, v.b0, v.b1, 0.007));
-    const bar = fillet([[-0.170, 0.2080], [0.140, 0.2080], [0.118, 0.2400], [-0.156, 0.2400]], 0.002, 3); s.holes.push(poly(bar), hole(0.160, 0.220, 0.052, 0.094, 0.007)); plate(s, -0.0015, 0.014, 0.0030, DM.frame(), 'podSurround', F, 3);
-    // sloped floor of the bar: high at the top edge, falling to a flat strip
-    surf([[-0.172, -0.158], [0.142, 0.120]].map(([lo, hi]) => [[hi, 0.2418, -0.0030], [lerp(hi, lo, 0.28), 0.2305, -0.0115], [lerp(hi, lo, 0.28), 0.2305, -0.0115], [lo, 0.2060, -0.0105]]), [0, 0, 1], DM.satin(), 'podBar');
-  }
-  vent(F, { ...VL, c: -0.004, tab: 0.024 }); vent(F, { ...VR, c: -0.004, tab: 0.030 });
-  // switch pair over the screen with its bright lip (5490, 7875); icons partly inferred
-  { const P = new THREE.Group(); P.position.set(-0.017, 0.2245, -0.0085); P.rotation.x = -0.22; F.add(P);
-    plate(shapeFrom(fillet([[-0.034, -0.0095], [0.030, -0.0095], [0.036, 0.0105], [-0.034, 0.0105]], 0.0022, 4)), 0.0050, 0.014, 0.0016, DM.piano(), 'podSwitchBase', P);
-    for (const [i, id] of [[-1, 'hold'], [1, 'descent']]) key(P, i * 0.0158, -0.0015, 0.0300, 0.0128, 0.0078, id, ICON[id], { lw: 0.012, lh: 0.0105 });
-    plate(roundedRectShape(0.0640, 0.0030, 0.0012, { cx: 0.0005, cy: 0.0072 }), 0.0086, 0.006, 0.0010, DM.silver(), 'podSwitchLip', P); }
-  // release for the upper glovebox under the right-hand vent: a dished surround, embossed icon (7874, 7875)
-  {
-    const cx = 0.190, cy = 0.073, ds = [[0, -0.0040], [0.0020, -0.0090], [0.0050, -0.0110], [0.0050, -0.0150]], L = ds.map(([d]) => { const p = rr(0.060 - 2 * d, 0.042 - 2 * d, 0.0075 - d * 0.6, cx, cy, 6); p.push(p[0]); return p; });
+    const top = 0.2475 - 0.0072, o = fillet([[-0.2345, 0.0265], [0.2000, 0.0265], [0.2000, top], [-0.2310, top]], [0, 0, 0.0600, 0.002], 12), s = shapeFrom(o); for (const v of [VL, VR]) s.holes.push(hole(v.a0, v.a1, v.b0, v.b1, 0.004));
+    const bar = fillet([[-0.1430, 0.2175], [0.1200, 0.2175], [0.1375, 0.2392], [-0.1435, 0.2392]].reverse(), 0.0016, 3); s.holes.push(poly(bar), hole(0.1340, 0.2005, 0.0385, 0.1030, 0.007)); put(plate(s, -0.0015, 0.014, 0.0026, DM.frame(), 'podSurround', F, 3));
+    // the bar's floor: falling away from its top edge, then a flat strip that carries the switches
+    surf([[-0.1445, -0.1445, 0], [-0.1375, -0.1375, 1], [0.1160, 0.1265, 1], [0.1215, 0.1390, 0]].map(([lo, hi, k]) => [[hi, 0.2410, -0.0030], [lerp(lo, hi, 0.55), lerp(0.2300, 0.2300, k), -0.0030 - 0.0085 * k], [lerp(lo, hi, 0.50), 0.2292, -0.0030 - 0.0090 * k], [lo, 0.2160, -0.0030 - 0.0078 * k]]), [0, 0, 1], DM.frame(), 'podBar');
+    // release plate: a flush panel in a fine dark joint, with the dished button of the upper glovebox (7874, 7875)
+    plate(box(0.1340, 0.2005, 0.0385, 0.1030, 0.007), -0.0100, 0.002, 0.0002, DM.seam(), 'releaseJoint');
+    const dish = [0.1660, 0.0722], rp = box(0.1346, 0.1999, 0.0391, 0.1024, 0.0064); rp.holes.push(hole(dish[0] - 0.0260, dish[0] + 0.0260, dish[1] - 0.0155, dish[1] + 0.0155, 0.0060)); plate(rp, -0.0022, 0.010, 0.0010, DM.frame(), 'releasePlate', F, 2);
+    const ds = [[0, -0.0036], [0.0014, -0.0066], [0.0040, -0.0082], [0.0046, -0.0120]], L = ds.map(([d]) => { const p = rr(0.0520 - 2 * d, 0.0310 - 2 * d, 0.0060 - d * 0.6, ...dish, 6); p.push(p[0]); return p; });
     surf(L[0].map((_, i) => ds.map(([, c], j) => [...L[j][i], c])), [0, 0, 1], DM.frame(), 'releaseDish');
-    out.controls.upperBoxBtn = key(F, cx, cy, 0.0485, 0.0305, -0.0040, 'upperBox', ICON.glovebox, { m: DM.satin(), r: 0.004, lw: 0.022, lh: 0.0165 });
+    out.controls.upperBoxBtn = key(F, dish[0], dish[1], 0.0415, 0.0225, -0.0034, 'upperBox', ICON.glovebox, { m: DM.satin(), r: 0.003, lw: 0.0180, lh: 0.0132 });
   }
+  { const V = new THREE.Group(); F.add(V); vent(V, { ...VL, c: -0.004, tab: 0.022, tabAt: [-0.1840, 0.1530] }); put(V); }
+  vent(F, { ...VR, c: -0.004, tab: 0.032, tabAt: [0.1590, 0.1600] });
+  // switch pair over the screen with its bright lip (5490, 7875); icons partly inferred
+  { const P = new THREE.Group(); P.position.set(0.0010, 0.2290, -0.0085); P.rotation.x = -0.10; F.add(P);
+    plate(shapeFrom(fillet([[-0.0305, -0.0092], [0.0205, -0.0092], [0.0290, 0.0092], [-0.0285, 0.0092]], 0.0020, 4)), 0.0050, 0.014, 0.0016, DM.piano(), 'podSwitchBase', P);
+    for (const [i, id] of [[-1, 'hold'], [1, 'descent']]) key(P, -0.0022 + i * 0.0128, -0.0020, 0.0246, 0.0112, 0.0076, id, ICON[id], { lw: 0.0100, lh: 0.0085 });
+    plate(roundedRectShape(0.0540, 0.0030, 0.0012, { cx: 0.0004, cy: 0.0068 }), 0.0086, 0.006, 0.0010, DM.silver(), 'podSwitchLip', P); }
 
   // -------------------------------------------------------- 12" SYNC screen
-  plate(box(-0.1700, 0.1380, 0.0375, 0.2030, 0.0070), 0.0012, 0.01, 0.0014, DM.piano(), 'syncGlass');
-  out.syncScreen = add(new THREE.Mesh(new THREE.PlaneGeometry(0.2745, 0.1545), screens.syncMat), F, -0.016, 0.1203, 0.0026, 'syncScreen');
+  plate(box(-0.1370, 0.1270, 0.0310, 0.2090, 0.0060), 0.0012, 0.01, 0.0014, DM.piano(), 'syncGlass');
+  out.syncScreen = add(new THREE.Mesh(new THREE.PlaneGeometry(0.2500, 0.1570), screens.syncMat), F, -0.0050, 0.1205, 0.0026, 'syncScreen');
   // trailer backup knob below the narrow vent (5806, 7875)
-  { const k = knob(0.0180, 0.0215, { grip: DM.dull(), face: DM.dull(), slots: 12, rimW: 0.14 }); k.position.set(-0.2095, 0.0665, -0.0015); k.name = 'backupKnob'; F.add(k); const n = label('ptba', 90, 90, ICON.trailerKnob); decal(n, 0.024, 0.024, -0.2095, 0.0665, 0.0205, 'backupKnobIcon'); }
+  { const k = knob(0.0205, 0.0230, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.16 }); k.position.set(-0.1735, 0.0745, -0.0110); k.name = 'backupKnob'; F.add(k); decal(label('ptba', 120, 120, ICON.trailerKnob, false), 0.0260, 0.0260, -0.1735, 0.0745, 0.0123, 'backupKnobIcon'); }
+  bend(valley, VALLEY);
+  { const a = std('podApron', { color: 0x46484d, roughness: 0.34, metalness: 0.35 }), P = [[-0.232, 0.052, -0.030, 0.0290, -0.0270], [-0.205, 0.0400, -0.020, 0.0262, -0.0130], [-0.175, 0.0325, -0.010, 0.0235, 0.0000], [-0.146, 0.0315, -0.001, 0.0212, 0.0060], [-0.110, 0.0315, 0.0006, 0.0200, 0.0115], [0, 0.0315, 0.0006, 0.0205, 0.0140], [0.090, 0.0315, 0.0006, 0.0218, 0.0145], [0.126, 0.0315, 0.0002, 0.0240, 0.0110], [0.150, 0.0315, -0.0010, 0.0262, 0.0040], [0.175, 0.0312, -0.0020, 0.0285, -0.0010], [0.192, 0.0308, -0.0024, 0.0300, -0.0030]];
+    const Q = Array.from({ length: 57 }, (_, i) => { const x = lerp(-0.232, 0.192, i / 56); return [x, ...[1, 2, 3, 4].map((k) => lin(P.map((p) => [p[0], p[k]]))(x))]; });
+    surf(Q.map(([x, b1, c1, b0, c0]) => Array.from({ length: 6 }, (_, j) => { const t = j / 5, u = t * t; return [x, lerp(b0, b1, u * 0.75 + t * 0.25), lerp(c0, c1, 1 - (1 - t) * (1 - t))]; })), [0, 0.3, 1], a, 'podApron'); }       // the satin sill that swings from the foot of the screen down to the band (5488)
 
-  // ===================================================== the brushed band
-  const SEC = [[-0.0060, -0.0600], [-0.0010, 0.0120], [0.0002, 0.0168], [0.0030, 0.0206], [0.0062, 0.0224], [0.0062, 0.0224], [0.0290, 0.0190], [0.0290, 0.0190], [0.0336, 0.0166], [0.0368, 0.0118], [0.0382, 0.0050], [0.0385, -0.0040], [0.0385, -0.0500]];
-  const swoop = (P, c0) => P.map(([a, b]) => [a, b, c0(a, b)]);
-  const dense = (P, st2) => { const o = [P[0]]; for (let i = 1; i < P.length; i++) { const k = Math.max(1, Math.ceil(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / st2)); for (let j = 1; j <= k; j++) o.push([lerp(P[i - 1][0], P[i][0], j / k), lerp(P[i - 1][1], P[i][1], j / k)]); } return o; };
-  {
-    const R = [...fillet([[0.6500, 0.190], [0.832, 0.190], [0.832, 0.042], [0.300, 0.042]], [0, 0.036, 0.044, 0], 10, false), ...dense([[0.290, 0.0418], [0.262, 0.0384], [0.234, 0.0346], [0.215, 0.0340], [-0.196, 0.0340], [-0.236, 0.0340]], 0.05).map((p) => p)];
-    const tail = [[-0.244, 0.034], [-0.250, 0.034], [-0.2545, 0.034], [-0.2570, 0.034], [-0.2580, 0.034]]; R.push(...tail);
-    surf(sweepRows(swoop(R, (a, b) => (b > 0.06 ? 0 : 0.010 * ss(0.300, 0.225, a) - 0.070 * (1 - Math.sqrt(Math.max(0, 1 - ((-0.216 - Math.min(a, -0.216)) / 0.042) ** 2))))), SEC, 1), (p) => (p[1] > 0.12 ? [0, 0.2, 1] : [0, -0.2, 1]), DM.brushed(), 'dashBand');
-    // its inner end, closed: a brushed cap where it butts against the roll of the pad (7875)
-    { const cap = shapeFrom(SEC.filter((p, i) => !i || p !== SEC[i - 1]).map(([n, c]) => [c, 0.190 + n])), q = new THREE.ShapeGeometry(cap); q.rotateY(-Math.PI / 2); const o = add(new THREE.Mesh(q, DM.brushed()), F, 0.6500, 0, 0, 'dashBandEnd'); o.material = Object.assign(DM.brushed().clone(), { side: THREE.DoubleSide, name: 'dashBrushedDS' }); }
-    const Lp = fillet([[-0.6555, 0.190], [-0.832, 0.190], [-0.832, 0.042], [-0.560, 0.042]], [0, 0.036, 0.044, 0], 10, false); Lp.push([-0.540, 0.042], [-0.526, 0.042], [-0.517, 0.042], [-0.512, 0.042], [-0.5105, 0.042]);
-    surf(sweepRows(swoop(Lp, (a, b) => (b > 0.06 ? 0 : -0.060 * (1 - Math.sqrt(Math.max(0, 1 - ((Math.max(a, -0.552) + 0.552) / 0.042) ** 2))))), SEC, -1), (p) => (p[1] > 0.12 ? [0, 0.2, 1] : [0, -0.2, 1]), DM.brushed(), 'dashBand');
-  }
-  // chrome clasp on each end: mirror face between two raised bars, five fine ribs round the side (7874, 5490)
-  for (const s of [-1, 1]) {
-    const lift = [[0.1390, 0.0002], [0.1386, 0.0020], [0.1346, 0.0020], [0.1338, 0.0009], [0.1338, 0.0009], [0.1010, 0.0009], [0.1010, 0.0009], [0.1002, 0.0020], [0.0962, 0.0020], [0.0958, 0.0002]];
-    const rowsC = lift.map(([b, h]) => SEC.map(([n, c], i) => { const inn = i < 2, outr = i > 9; return [s * (0.832 + n + (inn ? -h : outr ? h : 0) ), b, c + (inn || i > 11 ? 0 : h)]; }));
-    surf(rowsC, [0, 0, 1], TM.chrome(), 'bandClasp');
-    for (let i = 0; i < 5; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0018, 0.040), TM.chrome()), F, s * 0.8716, 0.1055 + i * 0.0060, -0.026, 'claspRib');
-  }
-  { const sd = decalMat('dashsdline', 1536, 120, (c, w, h) => { c.font = 'italic 900 92px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.letterSpacing = '10px'; c.lineWidth = 7; c.strokeStyle = 'rgba(196,199,204,0.92)'; c.strokeText('SUPER DUTY', w / 2, h / 2 + 4); c.fillStyle = 'rgba(38,40,43,1)'; c.fillText('SUPER DUTY', w / 2, h / 2 + 4); }, { metal: 0.6, rough: 0.4 });
-    const o = add(labelMesh(sd, 0.345, 0.027), F, 0.468, 0.0452, -0.0165, 'dashSuperDuty'); o.rotation.x = -Math.PI / 2 + Math.atan2(0.005, 0.072); }
-
-  // ---------------------------------------------------------- end vents
-  for (const s of [-1, 1]) {
-    const m = (a0, a1) => (s > 0 ? [a0, a1] : [-a1, -a0]), [p0, p1] = m(0.6505, 0.842), [v0, v1] = m(0.690, 0.8225), pl = shapeFrom(fillet([[p0, 0.030], [p1, 0.030], [p1, 0.202], [p0, 0.202]], 0.004, 3)); pl.holes.push(hole(v0, v1, 0.058, 0.180, 0.016)); plate(pl, -0.0240, 0.012, 0.0025, DM.satin(), 'endVentFace', F, 3);
-    vent(F, { a0: v0, a1: v1, b0: 0.058, b1: 0.180, n: 6, c: -0.026, tab: 0.048 });
-  }
+  buildBand({ F, surf, add, plate, out });
 
   // ----------------------------------------------- upper glovebox (door hinged under the pad; the bin behind it is inferred)
   {
-    const a0 = 0.2795, a1 = 0.6465, hb = 0.1755, hc = -0.0500, pivot = new THREE.Group(), D = new THREE.Group(); pivot.name = 'upperGlovebox'; pivot.position.set(0, hb, hc); D.position.set(0, -hb, -hc); pivot.add(D); F.add(pivot);
-    const S = [[0.1760, -0.0560], [0.1755, -0.0480], [0.1730, -0.0435], [0.1640, -0.0395], [0.1480, -0.0362], [0.1280, -0.0345], [0.1060, -0.0348], [0.0860, -0.0375], [0.0680, -0.0425], [0.0560, -0.0480], [0.0495, -0.0525], [0.0480, -0.0560], [0.0480, -0.0600]];
-    const stA = [[a0, 1], [a0 + 0.0006, 0.45], [a0 + 0.0022, 0.12], [a0 + 0.0055, 0], [a0 + 0.12, 0], [a1 - 0.12, 0], [a1 - 0.0055, 0], [a1 - 0.0022, 0.12], [a1 - 0.0006, 0.45], [a1, 1]];
+    const a0 = 0.2170, a1 = 0.6060, hb = 0.1600, hc = -0.0260, pivot = new THREE.Group(), D = new THREE.Group(); pivot.name = 'upperGlovebox'; pivot.position.set(0, hb, hc); D.position.set(0, -hb, -hc); pivot.add(D); F.add(pivot);
+    const S = [[0.1640, -0.0360], [0.1620, -0.0300], [0.1580, -0.0262], [0.1480, -0.0212], [0.1340, -0.0166], [0.1180, -0.0135], [0.1010, -0.0125], [0.0850, -0.0133], [0.0700, -0.0160], [0.0560, -0.0202], [0.0460, -0.0246], [0.0400, -0.0290], [0.0390, -0.0340]];
+    const stA = [[a0, 1], [a0 + 0.0006, 0.45], [a0 + 0.0022, 0.12], [a0 + 0.0055, 0], [a0 + 0.12, 0], [a1 - 0.12, 0], [a1 - 0.0045, 0], [a1 - 0.0018, 0.12], [a1 - 0.0005, 0.45], [a1, 1]];
     const door = surf(stA.map(([a, e]) => S.map(([b, c]) => [a, b, c - 0.0055 * e])), [0, 0, 1], DM.panel(), 'upperBoxDoor', D);
     const back = surf([a0 + 0.001, a1 - 0.001].map((a) => S.map(([b, c]) => [a, b, c - 0.0105])), [0, 0, -1], DM.dull(), 'upperBoxBack', D);
-    // slim chrome strip along the foot of the door, thinning to points
-    const cS = (b) => { for (let i = 1; i < S.length; i++) if (S[i][0] <= b) return lerp(S[i - 1][1], S[i][1], (b - S[i - 1][0]) / (S[i][0] - S[i - 1][0])); return -0.05; };
-    const strip = surf([[0.296, 0.0725, 0.05], [0.306, 0.0660, 1], [0.45, 0.0650, 1], [0.598, 0.0640, 1], [0.606, 0.0635, 1.35], [0.622, 0.0632, 1.35]].map(([a, b, k]) => [[0.0030, 0], [0.0026, 0.0026], [0.0004, 0.0036], [-0.0024, 0.0030], [-0.0032, 0]].map(([v, c]) => [a, b + v * k, cS(b + v * k) + 0.0002 + c * k])), [0, 0, 1], TM.chrome(), 'upperBoxStrip', D);
+    // slim chrome strip along the foot of the door, thinning to a point at the left, a short upturned tab at the right (7874)
+    const cS = (b) => { for (let i = 1; i < S.length; i++) if (S[i][0] <= b) return lerp(S[i - 1][1], S[i][1], (b - S[i - 1][0]) / (S[i][0] - S[i - 1][0])); return -0.03; };
+    const strip = surf([[0.2655, 0.0650, 0.05], [0.2760, 0.0580, 1], [0.41, 0.0568, 1], [0.528, 0.0556, 1], [0.5340, 0.0560, 1.5], [0.5595, 0.0575, 1.5]].map(([a, b, k]) => [[0.0026, 0], [0.0022, 0.0024], [0.0004, 0.0032], [-0.0020, 0.0027], [-0.0028, 0]].map(([v, c]) => [a, b + v * k, cS(b + v * k) + 0.0002 + c * k])), [0, 0, 1], TM.chrome(), 'upperBoxStrip', D);
     for (const m of [door, back, strip]) m.userData.noMerge = true;
-    const bx = { a0: 0.286, a1: 0.640, b0: 0.0520, b1: 0.1700, c0: -0.0610, c1: -0.2350 }, loopA = [[bx.a0, bx.b0], [bx.a1, bx.b0], [bx.a1, bx.b1], [bx.a0, bx.b1], [bx.a0, bx.b0]], liner = std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide });
+    const bx = { a0: 0.2400, a1: 0.6000, b0: 0.0470, b1: 0.1540, c0: -0.0400, c1: -0.2000 }, loopA = [[bx.a0, bx.b0], [bx.a1, bx.b0], [bx.a1, bx.b1], [bx.a0, bx.b1], [bx.a0, bx.b0]], liner = DM.liner();
     surf(loopA.map(([a, b]) => [[a, b, bx.c0], [a, b, bx.c1], [(bx.a0 + bx.a1) / 2, (bx.b0 + bx.b1) / 2, bx.c1]]), [0, 0, 1], liner, 'upperBoxBin');
-    const rim = box(0.2790, 0.6485, 0.0440, 0.1765, 0.004); rim.holes.push(hole(bx.a0, bx.a1, bx.b0, bx.b1, 0.006)); plate(rim, -0.0585, 0.004, 0.0008, DM.satin(), 'upperBoxRim');
+    const rim = box(0.2200, 0.6090, 0.0300, 0.1640, 0.004); rim.holes.push(hole(bx.a0, bx.a1, bx.b0, bx.b1, 0.006)); plate(rim, -0.0385, 0.004, 0.0008, DM.satin(), 'upperBoxRim');
     out.upperGlovebox = pivot;
   }
 
-  // ========================================================== centre stack
-  // It leans: the foot of the panel comes out toward the seats and overhangs the phone tray (7875, 5488).
-  const LEAN = 0.36, K = new THREE.Group(); K.rotation.x = -LEAN; K.position.set(0, -0.0110, 0.0000); F.add(K);
-  {
-    const X = [[-0.266, -0.160], [-0.2660, -0.0620], [-0.2630, -0.0555], [-0.2630, -0.0555], [-0.2080, -0.0035], [-0.2080, -0.0035], [-0.2010, 0], [-0.1520, 0], [-0.1520, 0], [-0.1500, 1], [0, 1], [0.1500, 1], [0.1520, 0], [0.1520, 0], [0.2440, 0], [0.2540, -0.0020], [0.2605, -0.0085], [0.2630, -0.0190], [0.2640, -0.1600]];
-    const dn = (l, i = 0) => [-0.0960 - l * Math.cos(LEAN), -l * Math.sin(LEAN) - i], Y = [[0.0240, -0.030, 0], [0.0060, -0.0130, 0], [-0.0050, -0.0030, 0], [-0.0130, 0, 0], [-0.0930, 0, 0], [-0.0955, -0.0008, 0], [-0.0960, -0.0020, 0], [-0.0960, -0.0020, 0], [...dn(0.0004), 1], [...dn(0.0900), 1], [...dn(0.1060, 0.0040), 1], [...dn(0.1130, 0.0140), 1], [...dn(0.1150, 0.0340), 1]];
-    surf(Y.map(([y, dc, low]) => X.map(([x, c]) => (c === 1 ? [x, y, low ? -0.075 : dc] : [x, y, Math.max(-0.160, c + (c > -0.159 ? dc : 0))]))), (p) => [p[0] > 0.255 ? 1 : p[0] < -0.262 ? -1 : 0, 0, 0.5], DM.satin(), 'stackBody', K);
+  // ---------------------------------------------------------- end vents
+  for (const s of [-1, 1]) {
+    const G = new THREE.Group(); if (s < 0) { G.scale.x = -1; } F.add(G);
+    // the opening follows the ring's curve on its outer side; a dark joint and a bright edge stand toward the glovebox door
+    const O = fillet([[0.6440, 0.0530], [0.7060, 0.0530], [0.7285, 0.0850], [0.7285, 0.1585], [0.6440, 0.1585]], [0.005, 0.022, 0.050, 0.024, 0.005], 7), pl = shapeFrom(fillet([[0.6088, 0.026], [0.7400, 0.026], [0.7400, 0.170], [0.6088, 0.170]], 0.002, 2)); pl.holes.push(poly(O));
+    const right = (b) => { let r = 0.70; O.forEach((p, i) => { const q = O[(i + 1) % O.length]; if ((p[1] - b) * (q[1] - b) <= 0 && p[1] !== q[1]) r = Math.max(r, p[0] + (q[0] - p[0]) * (b - p[1]) / (q[1] - p[1])); }); return [0.6430, r + 0.001]; };
+    plate(pl, -0.0205, 0.012, 0.0022, DM.satin(), 'endVentFace', G, 3);
+    vent(G, { a0: 0.6440, a1: 0.7285, b0: 0.0530, b1: 0.1585, n: 7, c: -0.0235, tab: 0.040, tabAt: [0.6900, 0.1195], sill: 0.0145, edge: right });
   }
-  plate(shapeFrom(fillet([[-0.196, -0.0905], [0.140, -0.0905], [0.156, -0.074], [0.156, -0.020], [0.120, 0.0010], [-0.160, 0.0010], [-0.196, -0.020]], [0.010, 0.012, 0.012, 0.014, 0.010, 0.010, 0.014], 5)), 0.0045, 0.012, 0.0035, DM.piano(), 'hvacPanel', K, 3);
-  const KC = 0.0066;                                              // key faces
-  const kn = (a, b, r, id, draw) => { const k = knob(r, r * 1.02, { grip: DM.alu() }); k.position.set(a, b, 0.0040); k.name = 'hvacKnob'; K.add(k); decal(label(id, 132, 132, draw), r * 1.62, r * 1.62, a, b, 0.0042 + r * 1.02, 'knobCap', K); return k; };
-  kn(-0.0935, -0.0215, 0.0172, 'kVol', ICON.vol); kn(0.0530, -0.0215, 0.0172, 'kTune', ICON.tune); kn(-0.1445, -0.0660, 0.0218, 'kDrv', ICON.dualL); kn(0.1120, -0.0660, 0.0218, 'kPas', ICON.dualR);
-  { // upper cluster: camera / hazard / traction over track keys
-    const w = 0.0350, x0 = -0.0553; ['camera', 'hazard', 'traction'].forEach((id, i) => { const k = key(K, x0 + i * (w + 0.0006), -0.0130, w, 0.0140, KC, id, ICON[id], { lw: 0.0160, lh: 0.0112 }); if (id === 'hazard') out.controls.hazard = k; });
-    ['prev', 'play', 'next'].forEach((id, i) => key(K, x0 + i * (w + 0.0006), -0.0300, w, 0.0140, KC, id, ICON[id], { lw: 0.0140, lh: 0.0090 }));
-    plate(box(-0.0760, 0.0350, -0.0223, -0.0207, 0.0006), KC + 0.0006, 0.004, 0.0004, TM.chrome(), 'keyLine', K);
-    // lower cluster: seven climate keys, chrome line, seat keys either side of the silver fan rocker
-    const u = 0.0306, y0 = -0.1078 + 0.0021; ['maxdef', 'reardef', 'airdir', 'auto', 'recirc', 'ac', 'maxac'].forEach((id, i) => key(K, y0 + i * (u + 0.0006), -0.0570, u, 0.0150, KC, id, ICON[id], { lw: 0.0230, lh: 0.0118 }));
-    plate(box(-0.1230, 0.0905, -0.0666, -0.0650, 0.0006), KC + 0.0006, 0.004, 0.0004, TM.chrome(), 'keyLine', K);
-    [['heatwheel', 0], ['seatheat', 1], ['seatvent', 2], ['seatvent2', 5], ['seatheat2', 6]].forEach(([id, i]) => key(K, y0 + i * (u + 0.0006), -0.0752, u, 0.0142, KC, id, ICON[id], { lw: 0.0150, lh: 0.0112 }));
-    const fx = y0 + 3.5 * (u + 0.0006); surf([[-0.0305, 0.7], [-0.0290, 1], [0.0290, 1], [0.0305, 0.7]].map(([dx, k]) => [[-0.0675, 0.0045], [-0.0680, 0.0085], [-0.0760, 0.0105], [-0.0815, 0.0160], [-0.0832, 0.0168], [-0.0842, 0.0156], [-0.0840, 0.0045]].map(([b, c]) => [fx + dx, b, 0.0040 + (c - 0.0040) * k])), [0, 0, 1], DM.silver(), 'fanRocker', K);
-    const fl = decal(label('fan', 230, 60, ICON.fan), 0.0420, 0.0100, fx, -0.0720, 0.0102, 'fanIcon', K); fl.rotation.x = -0.22;
+
+  // ========================================================== centre stack (7875, 7874, 5488, 5806)
+  // One satin panel parallel to the pod's face, 27 mm in front of it: two shallow troughs hold the knobs and their rows of keys, a flute runs outboard from TUNE.
+  K = new THREE.Group(); K.position.set(0, 0, 0.0270); F.add(K); const turn = [], tk = (o) => { turn.push(o); return o; };
+  const YU = -0.0270, YL = -0.0740, KV = [-0.0540, 0.0380], KD = [-0.0940, 0.0785];
+  {
+    const seg = (a, b, x0, x1, y) => Math.hypot(a - Math.max(x0, Math.min(x1, a)), b - y), trough = (d, r, w) => ss(r + w, r, d);
+    const nf = (a, b) => { const u = trough(seg(a, b, KV[0] - 0.003, KV[1] + 0.003, YU + 0.001), 0.0175, 0.0075), l = trough(seg(a, b, KD[0], KD[1], YL + 0.001), 0.0210, 0.0065), f = ss(0.0535, 0.0600, a) * ss(0.0930, 0.0860, a) * Math.max(0, 1 - Math.abs(b - (YU - 0.0035)) / 0.0052) ** 0.8 * ss(0.095, 0.062, a) * 1.6, field = ss(-0.1440, -0.1330, a + (b < -0.045 ? (b + 0.045) * -0.55 : 0)) * ss(0.1260, 0.1160, a - (b < -0.050 ? (b + 0.050) * 0.55 : 0)) * ss(-0.098, -0.092, b); return -0.0045 * Math.max(u, l) - 0.0016 * field - 0.0045 * Math.min(1, f) * (1 - u); };
+    const o = fillet([[-0.1500, -0.1060], [0.0900, -0.1060], [0.1260, -0.1340], [0.2060, -0.1340], [0.2060, 0.0060], [-0.1500, 0.0060]], [0.014, 0.012, 0.012, 0.010, 0.002, 0.002], 6);
+    tk(add(new THREE.Mesh(toFront(relief(o, [], nf, { cell: 0.0105, k: 3, roll: 0.0030, skirt: -0.030, fine: (a, b) => a < 0.125 && b > -0.106 })), DM.satin()), K, 0, 0, 0, 'stackPanel'));
+  }
+  const KC = 0.0002;                                              // key faces
+  const kn = (a, b, r, id, draw) => { const k = knob(r, 0.0240, { bevel: 0.13 }); k.position.set(a, b, -0.0040); k.name = 'hvacKnob'; K.add(k); decal(label(id, 160, 160, draw), r * 1.66, r * 1.66, a, b, 0.0199, 'knobCap', K); return k; };
+  kn(KV[0], YU, 0.0168, 'kVol', ICON.vol); kn(KV[1], YU, 0.0168, 'kTune', ICON.tune); kn(KD[0], YL, 0.0214, 'kDrv', ICON.dualL); kn(KD[1], YL, 0.0214, 'kPas', ICON.dualR);
+  { // upper cluster: camera / hazard / traction over track keys, a bright bar between them
+    const w = 0.0186, x0 = -0.0080 - w - 0.0005; ['camera', 'hazard', 'traction'].forEach((id, i) => { const k = key(K, x0 + i * (w + 0.0005), YU + 0.0080, w, 0.0128, KC, id, ICON[id], { lw: 0.0104, lh: 0.0060 }); if (id === 'hazard') out.controls.hazard = k; });
+    ['prev', 'play', 'next'].forEach((id, i) => key(K, x0 + i * (w + 0.0005), YU - 0.0080, w, 0.0118, KC, id, ICON[id], { lw: 0.0090, lh: 0.0056 }));
+    const line = (a0, a1, b) => surf([a0, a1].map((a) => [[0.00125, -0.0020], [0.00125, 0.0006], [0.0009, 0.0010], [-0.0009, 0.0010], [-0.00125, 0.0006], [-0.00125, -0.0020]].map(([d, c]) => [a, b + d, c])), [0, 0, 1], DM.silver(), 'keyLine', K);
+    line(-0.0365, 0.0205, YU + 0.0002);
+    // lower cluster: seven climate keys, bright bar, seat keys either side of the silver fan rocker
+    const u = 0.0177, y0 = -0.0078 - 3 * (u + 0.0004); ['maxdef', 'reardef', 'airdir', 'auto', 'recirc', 'ac', 'maxac'].forEach((id, i) => key(K, y0 + i * (u + 0.0004), YL + 0.0092, u, 0.0152, KC, id, ICON[id], { lw: 0.0122, lh: 0.0064, y: -0.0022 }));
+    line(-0.0715, 0.0560, YL);
+    [['heatwheel', 0], ['seatheat', 1], ['seatvent', 2], ['seatvent2', 5], ['seatheat2', 6]].forEach(([id, i]) => key(K, y0 + i * (u + 0.0004), YL - 0.0088, u, 0.0142, KC, id, ICON[id], { lw: 0.0088, lh: 0.0072 }));
+    const fx = y0 + 3.5 * (u + 0.0004) - 0.0002; surf([[-0.0166, 0.7], [-0.0156, 1], [0.0156, 1], [0.0166, 0.7]].map(([dx, k]) => [[-0.0020, 0.0005], [-0.0024, 0.0020], [-0.0092, 0.0036], [-0.0130, 0.0100], [-0.0146, 0.0118], [-0.0164, 0.0106], [-0.0162, -0.0040]].map(([b, c]) => [fx + dx, YL + b, c * k])), [0, 0, 1], DM.silver(), 'fanRocker', K);
+    const fl = decal(label('fan', 230, 60, ICON.fan), 0.0240, 0.0063, fx, YL - 0.0058, 0.0033, 'fanIcon', K); fl.rotation.x = -0.22;
   }
   // two outlets behind hinged covers in one recessed surround (5806, 7875)
   {
-    const s = box(0.1640, 0.2460, -0.1060, 0.0020, 0.010); s.holes.push(hole(0.1660, 0.2440, -0.1040, 0, 0.0085)); plate(s, 0.0004, 0.004, 0.0003, DM.seam(), 'outletSurround', K);
-    for (const [b0, b1, id, t] of [[-0.0430, -0.0030, 'o12', ['12 V']], [-0.1010, -0.0480, 'o110', ['AC 120V', '400W MAX']]]) {
-      plate(box(0.1700, 0.2400, b0, b1, 0.0050), 0.0052, 0.010, 0.0034, DM.satin(), 'outletCover', K, 3); decal(label(id, 210, 90, (c, W, H) => { c.font = '600 27px Arial'; t.forEach((q, i) => c.fillText(q, W / 2, H / 2 + (i - (t.length - 1) / 2) * 31)); }), 0.0420, 0.0180, 0.205, (b0 + b1) / 2, 0.0056, 'outletLabel', K);
+    const s = box(0.1340, 0.2010, -0.1260, -0.0015, 0.008); tk(plate(s, 0.0006, 0.004, 0.0003, DM.seam(), 'outletSurround', K)); tk(plate(box(0.1346, 0.2004, -0.1254, -0.0021, 0.0074), 0.0009, 0.004, 0.0003, DM.satin(), 'outletField', K));
+    for (const [b0, b1, id, t] of [[-0.0470, -0.0085, 'o12', ['12 V']], [-0.1180, -0.0620, 'o110', ['AC 120V', '400W MAX']]]) {
+      tk(plate(box(0.1400, 0.1955, b0, b1, 0.0040), 0.0046, 0.010, 0.0030, DM.key(), 'outletCover', K, 3)); tk(decal(label(id, 230, 100, (c, W, H) => { c.fillStyle = '#c6c9cd'; c.font = '600 32px Arial'; t.forEach((q, i) => c.fillText(q, W / 2, H / 2 + (i - (t.length - 1) / 2) * 38)); }, false), 0.0330, 0.0143, 0.1678, (b0 + b1) / 2 - 0.001, 0.0049, 'outletLabel', K));
     }
+  }
+  bend(turn, TURN);
+  // sides of the stack, running back under the band, and the dark wall behind the phone tray
+  {
+    const R = [[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]], B = [0.0060, -0.0600, -0.1200, -0.1330, -0.1600, -0.2050], fl = (b) => 0.022 * ss(-0.10, -0.205, b);
+    surf(R.map(([a, c]) => B.map((b) => [a + fl(b) * 0.5, b, c + (b < -0.1325 ? -0.030 * ss(-0.13, -0.16, b) * ss(-0.10, -0.02, c) : 0)])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
+    surf([[-0.1500, -0.0035], [-0.1530, -0.0070], [-0.1650, -0.0350], [-0.1780, -0.0600], [-0.1850, -0.1100]].map(([a, c]) => [0.0060, -0.0500, -0.1040, -0.1200, -0.1450].map((b, j) => [a + 0.010 * ss(-0.10, -0.145, b), b, c - (j > 2 ? (j - 2) * 0.012 : 0)])), [-1, 0, 0.4], DM.satin(), 'stackSide', K);
+    surf([-0.1700, -0.1000, 0.0900, 0.1300, 0.2300].map((a, i) => [[-0.1030, -0.0060], [-0.1045, -0.0200], [-0.1120, -0.0420], [-0.1600, -0.0500], [-0.2050, -0.0520]].map(([b, c]) => [a, b - (i > 2 ? 0.0285 : 0), c])), [0, -0.2, 1], DM.dull(), 'stackFoot', K);
   }
   // switches on the flank that faces the driver: brake-gain squeeze tabs, 4x4, exhaust brake, drive mode (7875, 0119)
   {
-    const e = new THREE.Vector3(0.055, 0, 0.052).normalize(), S = new THREE.Group(); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(-0.2355, 0, -0.0295); K.add(S);
-    plate(box(-0.0330, 0.0330, -0.0960, -0.0020, 0.004), 0.0022, 0.004, 0.0010, DM.piano(), 'sideSwitchPlate', S);
-    for (const [x, y, c] of [[-0.0060, -0.0090, 0.020], [0.0060, -0.0175, 0.024]]) plate(roundedRectShape(0.0270, 0.0100, 0.0028, { cx: x, cy: y }), c, 0.022, 0.0026, DM.frame(), 'brakeGainTab', S, 3);
-    key(S, -0.0157, -0.0325, 0.0296, 0.0125, 0.0046, 'k2h', ICON.h2, { lw: 0.014, lh: 0.0095 }); key(S, 0.0157, -0.0325, 0.0296, 0.0125, 0.0046, 'k4h', ICON.h4, { lw: 0.014, lh: 0.0095 }); key(S, 0.0157, -0.0465, 0.0296, 0.0125, 0.0046, 'k4l', ICON.l4, { lw: 0.014, lh: 0.0095 });
-    const eb = key(S, -0.0157, -0.0465, 0.0296, 0.0125, 0.0046, 'exh', ICON.exh, { lw: 0.0155, lh: 0.0095 }); out.controls.exhaustBrake = eb;
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.0080, 0.0010, 0.0006), new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x33ff55, emissiveIntensity: 0 })); add(led, S, -0.0157, -0.0519, 0.0048, 'exhaustBrakeLed'); out.ebLed = led;
-    const k = knob(0.0145, 0.0185, { grip: DM.dull(), face: DM.dull(), slots: 12, rimW: 0.14 }); k.position.set(-0.0040, -0.0735, 0.002); k.name = 'driveModeKnob'; S.add(k); decal(label('dmode', 110, 110, ICON.driveMode), 0.0200, 0.0200, -0.0040, -0.0735, 0.0207, 'driveModeLabel', S);
+    const S = new THREE.Group(), e = new THREE.Vector3(0.46, 0, 0.89).normalize(); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(-0.1655, 0, -0.0335); K.add(S);
+    plate(box(-0.0240, 0.0240, -0.1190, -0.0030, 0.004), 0.0022, 0.004, 0.0010, DM.piano(), 'sideSwitchPlate', S);
+    for (const [x, y, c] of [[-0.0060, -0.0110, 0.020], [0.0050, -0.0205, 0.024]]) plate(roundedRectShape(0.0230, 0.0105, 0.0026, { cx: x, cy: y }), c, 0.022, 0.0026, DM.frame(), 'brakeGainTab', S, 3);
+    const W = 0.0218, X = 0.0114, o = { lw: 0.0110, lh: 0.0072 }; key(S, -X, -0.0385, W, 0.0125, 0.0046, 'k2h', ICON.h2, o); key(S, X, -0.0385, W, 0.0125, 0.0046, 'k4h', ICON.h4, o); key(S, X, -0.0525, W, 0.0125, 0.0046, 'k4l', ICON.l4, o);
+    const eb = key(S, -X, -0.0525, W, 0.0125, 0.0046, 'exh', ICON.exh, { lw: 0.0122, lh: 0.0075 }); out.controls.exhaustBrake = eb;
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.0070, 0.0010, 0.0006), new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x33ff55, emissiveIntensity: 0 })); add(led, S, -X, -0.0577, 0.0048, 'exhaustBrakeLed'); out.ebLed = led;
+    const k = knob(0.0170, 0.0240, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.14 }); k.position.set(-0.0020, -0.0860, 0.002); k.name = 'driveModeKnob'; S.add(k); decal(label('dmode', 120, 120, ICON.driveMode), 0.0220, 0.0220, -0.0020, -0.0860, 0.0258, 'driveModeLabel', S);
   }
-  // black panel under the cluster, start button at its right end beside the column (0119, 5806)
-  plate(shapeFrom(fillet([[-0.560, -0.026], [-0.2620, -0.026], [-0.2560, 0.0440], [-0.560, 0.0440]], [0.004, 0.012, 0.004, 0.004], 5)), 0.0090, 0.022, 0.005, DM.satin(), 'columnPanel', F, 3);
-  const start = new THREE.Group(); start.position.set(-0.2920, 0.0100, 0.0092); start.name = 'startButton'; F.add(start);
+  // black panel beside the column with the start button (0119, 5806)
+  plate(shapeFrom(fillet([[-0.3420, -0.0240], [-0.2380, -0.0240], [-0.2380, 0.0520], [-0.3300, 0.0600]], [0.014, 0.004, 0.004, 0.004], 5)), -0.0420, 0.012, 0.004, DM.satin(), 'columnPanel', F, 3);
+  const start = new THREE.Group(); start.position.set(-0.2860, 0.0165, -0.0418); start.name = 'startButton'; F.add(start);
   { const ring = new THREE.Mesh(new THREE.LatheGeometry([[0.0205, 0], [0.0203, 0.0030], [0.0192, 0.0044], [0.0180, 0.0046], [0.0170, 0.0036], [0.0168, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 48), TM.chromeDS()); ring.rotation.x = Math.PI / 2; ring.name = 'startRing'; start.add(ring); }
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0166, 0.0166, 0.006, 40), DM.piano()); cap.rotation.x = Math.PI / 2; cap.position.z = 0.0000; start.add(cap);
-  const capMat = decalMat('startBtn', 128, 128, (c) => { c.fillStyle = '#e8e8e8'; c.textAlign = 'center'; c.font = 'bold 21px Arial'; c.fillText('ENGINE', 64, 50); c.fillText('START', 64, 74); c.fillText('STOP', 64, 97); c.fillRect(38, 54, 52, 2); }, { emissive: 0xbfeaff });
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0166, 0.0166, 0.006, 40), DM.piano()); cap.rotation.x = Math.PI / 2; start.add(cap);
+  const capMat = decalMat('startBtn', 128, 128, (c) => { c.fillStyle = '#e8e8e8'; c.textAlign = 'center'; c.font = 'bold 21px Arial'; c.fillText('ENGINE', 64, 50); c.fillText('START', 64, 74); c.fillText('STOP', 64, 97); c.fillRect(38, 54, 52, 2); }, { emissive: 0x8eedff });
   const face2 = new THREE.Mesh(new THREE.CircleGeometry(0.0158, 32), capMat); face2.position.z = 0.0033; start.add(face2); out.controls.start = start; out.startCapMat = capMat;
 
-  // ================================================ tan lower dash + glovebox
-  const tan = mat('dashTan');
-  // profile of the lower dash (front edge of the knee panel, rolling under): one smooth curve for both sides
-  const LP = new THREE.CatmullRomCurve3([[3.60, 1.331], [3.402, 1.330], [3.392, 1.321], [3.388, 1.300], [3.384, 1.240], [3.388, 1.180], [3.402, 1.125], [3.435, 1.078], [3.50, 1.045], [3.70, 1.025]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(720);
-  const xL = (y) => { let i = 82; while (i < 718 && LP[i].y > y) i++; const p = LP[i - 1], q = LP[i], t = (p.y - y) / (p.y - q.y || 1); return p.x + (q.x - p.x) * Math.min(1, Math.max(0, t)); };
-  const low = (z0, z1, name, yMax = 2) => {
-    const P = LP.filter((p, i) => p.y <= yMax && (i % (i > 60 && i < 250 ? 6 : 24) === 0 || i === 720)); if (yMax < 2) P.unshift(new THREE.Vector3(xL(yMax), yMax, 0));
-    const Z = [0, 0.004, 0.010, 0.020, 0.10, 0.30].filter((d) => d < (z1 - z0) / 2), zs = [...Z.map((d) => z0 + d), ...Z.reverse().map((d) => z1 - d)];
-    return add(new THREE.Mesh(patch((u, v) => { const z = zs[Math.round(u * (zs.length - 1))], i = Math.min(P.length - 1, Math.round(v * (P.length - 1))), e = 0.012 * (1 - ss(z0, z0 + 0.02, z) * ss(z1, z1 - 0.02, z)); const d = ss(0.795, 0.835, Math.abs(z)), x = P[i].x + e; return [Math.min(x, P[i].y > 1.2 ? lerp(3.61, 3.470, d) : lerp(3.72, 3.572, d)), Math.min(1.3304, Math.max(P[i].y, lerp(1.0, 1.0378, d))), z]; }     // at the doors it ends behind the separate end piece (dash-end.js)
-    , zs.length - 1, P.length - 1), tanDS()), g, 0, 0, 0, name);
-  };
-  function tanDS() { const m = std('dashTanDS', {}); if (!m.userData.set) { m.copy(tan); m.name = 'dashTanDS'; m.side = THREE.DoubleSide; m.userData = { set: true }; } return m; }
-  low(-HW, -0.250, 'lowerDashL');
-  const Y_SEAM = 1.088; low(0.256, HW, 'lowerDashRUnder', Y_SEAM - 0.0006);
-  buildDashEnds(g, { xL, HW, tan });                             // the ends at the doors (dash-end.js)
-  // glovebox: the passenger's knee panel is cut open for it (bins.js)
-  out.glovebox = buildGlovebox(g, { xL, z0: 0.256, z1: HW, yTop: 1.327, ySeam: Y_SEAM, tan });
-
-  // ---------------------------------- lamp switches left of the wheel (5490)
-  const H = frame(3.3810, 1.2300, -0.757, -0.02);
-  plate(roundedRectShape(0.1560, 0.1040, 0.0120), 0.0050, 0.014, 0.0040, DM.satin(), 'lampPanel', H, 3);
-  for (let i = 0; i < 4; i++) surf([-0.0720, -0.0690, 0.0690, 0.0720].map((x, q) => [[0.0024, 0], [0.0012, 0.0018], [-0.0012, 0.0018], [-0.0024, 0]].map(([v, c]) => [x, 0.0415 - i * 0.0072 + v, 0.0048 + c * (q % 3 ? 1 : 0.1)])), [0, 0, 1], DM.satin(), 'lampRib', H);
-  plate(roundedRectShape(0.1480, 0.0560, 0.0090, { cx: 0, cy: -0.0190 }), 0.0068, 0.006, 0.0014, DM.piano(), 'lampPlate', H);
-  const hk = knob(0.0215, 0.0150, { grip: DM.alu(), slots: 40, rimW: 0.10 }); hk.position.set(-0.0270, -0.0190, 0.0066); hk.name = 'headlampKnob'; H.add(hk); out.controls.headlightKnob = hk;
-  const fog = new THREE.Group(); fog.position.set(-0.0270, -0.0190, 0.0214); fog.name = 'fogButton'; H.add(fog); { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0130, 0.0030, 36), DM.piano()); c.rotation.x = Math.PI / 2; c.name = 'fogCap'; fog.add(c); } decal(label('fog', 100, 100, ICON.fog), 0.0150, 0.0150, 0, 0, 0.0018, 'fogIcon', fog); out.controls.fogBtn = fog;
-  key(H, -0.0632, -0.0080, 0.0175, 0.0195, 0.0084, 'truckLamp', ICON.truckLamp); key(H, -0.0632, -0.0290, 0.0175, 0.0195, 0.0084, 'trailer2x', ICON.trailer2x);
-  decal(label('lampPos', 90, 250, ICON.lampPos), 0.0160, 0.0444, 0.0080, -0.0190, 0.0072, 'lampPositions', H);
-  key(H, 0.0315, -0.0080, 0.0210, 0.0195, 0.0084, 'dimUp', ICON.dimUp); key(H, 0.0315, -0.0290, 0.0210, 0.0195, 0.0084, 'dimDn', ICON.dimDn);
-  out.controls.cargoBtn = key(H, 0.0590, -0.0080, 0.0230, 0.0195, 0.0084, 'cargo', ICON.cargo); key(H, 0.0590, -0.0290, 0.0230, 0.0195, 0.0084, 'bedLamp', ICON.bedLamp);
-  // parking brake lever and pedal-adjust rocker below it
-  { const P = frame(3.3855, 1.1420, -0.757, -0.10); plate(shapeFrom(fillet([[-0.066, -0.012], [-0.008, -0.012], [-0.006, 0.013], [-0.066, 0.013]], 0.003, 4)), 0.0085, 0.014, 0.0030, DM.key(), 'parkBrakeLever', P, 3); decal(label('epb', 230, 100, ICON.epb), 0.0420, 0.0183, -0.0365, 0.0004, 0.0089, 'parkBrakeIcon', P);
-    plate(roundedRectShape(0.0230, 0.0400, 0.0050, { cx: 0.030, cy: 0.004 }), 0.0075, 0.012, 0.0030, DM.key(), 'pedalRocker', P, 3); decal(label('pedal', 100, 190, ICON.pedal), 0.0145, 0.0275, 0.030, 0.004, 0.0079, 'pedalRockerIcon', P); }
+  // ================================================ tan knee panels + glovebox, the ends at the doors
+  buildKnee(g, { frame, plate, surf, add, decal, key, poly, out });
+  buildDashEnds(g);
 
   out.labelMat = labelMat();                                    // legends: backlit with the ignition on (controls.js)
-  const anchor = new THREE.Object3D(); anchor.position.set(3.37, 1.3, -0.2); g.add(anchor); out.dashAnchor = anchor;
+  const anchor = new THREE.Object3D(); anchor.position.set(3.43, 1.32, -0.2); g.add(anchor); out.dashAnchor = anchor;
   return g;
+}
+
+/** The cluster's hood: satin black; `emissiveMap` is the glow the display throws on it, falling off toward the driver (0119). */
+function clusterHood() {
+  const m = std('clusterHood', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05, emissive: 0x2f6bb0, emissiveIntensity: 0 });
+  if (!m.emissiveMap) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const q = c.getContext('2d'), f = q.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, '#000'); f.addColorStop(0.12, '#141414'); f.addColorStop(0.75, '#7a7a7a'); f.addColorStop(1, '#fff'); q.fillStyle = f; q.fillRect(0, 0, 4, 64); m.emissiveMap = new THREE.CanvasTexture(c); }
+  return m;
+}
+
+/**
+ * The brushed band. Its section is a list of eight points [d, c] (d = outward from the front inner crease): flat faces joined by
+ * bevels a good millimetre wide, which catch the light as fine bright lines. It changes along the way: a ring round the end vents,
+ * a flat shelf under the upper glovebox, a slim lip in front of the screen.
+ */
+const SIDE = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, 0], [0.0200, -0.0010], [0.0212, -0.0020], [0.0258, -0.0088], [0.0266, -0.0104], [0.0290, -0.060]];
+const TOP = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, 0], [0.0190, -0.0125], [0.0202, -0.0140], [0.0265, -0.0380], [0.0272, -0.0404], [0.0355, -0.1180]];
+const SILL = [[-0.0160, -0.062], [-0.0052, -0.0125], [0.0030, 0], [0.0240, -0.0130], [0.0252, -0.0146], [0.0290, -0.0230], [0.0296, -0.0250], [0.0300, -0.075]];
+const SHELF = [[-0.0150, -0.062], [-0.0010, -0.0026], [0.0002, 0], [0.0305, -0.0195], [0.0318, -0.0208], [0.0340, -0.0262], [0.0344, -0.0280], [0.0345, -0.075]];
+const LIP = [[-0.0050, -0.0150], [-0.0012, -0.0022], [0.0003, 0], [0.0195, -0.0015], [0.0207, -0.0025], [0.0232, -0.0070], [0.0238, -0.0085], [0.0240, -0.055]];
+function buildBand({ F, surf, add, plate }) {
+  const mix = (A, B, t) => A.map((p, i) => [lerp(p[0], B[i][0], t), lerp(p[1], B[i][1], t)]), arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + r * Math.cos(a), cy + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }), H = Math.PI / 2;
+  const row = ([a, b, c, nx, ny, S]) => S.map(([d, e]) => [a + nx * d, b + ny * d, c + e]);
+  // round the end vent (right-hand side; mirrored for the left), from the end beside the roll of the pad to the start of the shelf
+  const ring = (a0) => {
+    const A = 0.7305, r1 = 0.026, r2 = 0.044, bT = 0.1655, bB = 0.0290, o = [];
+    for (let i = 0; i <= 6; i++) { const a = lerp(a0, A - r1, i / 6); o.push([a, bT, lerp(-0.0265, -0.0090, ss(0.62, 0.72, a)), 0, 1, TOP]); }
+    for (const [x, y, nx, ny] of arc(A - r1, bT - r1, r1, H, 0, 14).slice(1)) o.push([x, y, lerp(-0.0040, -0.0090, ny * ny), nx, ny, mix(SIDE, TOP, ss(0.1, 0.95, ny))]);
+    for (const b of [0.125, 0.110, 0.095, 0.082]) o.push([A, b, -0.0040, 1, 0, SIDE]);
+    for (const [x, y, nx, ny] of arc(A - r2, bB + r2, r2, 0, -H, 16)) o.push([x, y, lerp(-0.0040, -0.0150, ny * ny), nx, ny, mix(SIDE, SILL, ss(0.15, 1, -ny))]);
+    return o;
+  };
+  const R = ring(0.6000); for (const [a, c] of [[0.665, -0.0190], [0.640, -0.0225], [0.612, -0.0245], [0.590, -0.0255]]) R.push([a, 0.0290, c, 0, -1, SILL]);
+  // the wide bevel ends in a kink; from there the shelf stands 2.5 cm further out (7874)
+  const Sh = [[0.576, 0.0285, 0.0010, 0], [0.560, 0.0280, 0.0030, 0], [0.45, 0.0280, 0.0032, 0], [0.33, 0.0280, 0.0034, 0], [0.250, 0.0278, 0.0034, 0], [0.225, 0.0272, 0.0036, 0], [0.210, 0.0266, 0.0050, 0.06], [0.196, 0.0258, 0.0085, 0.18], [0.182, 0.0246, 0.0135, 0.36], [0.168, 0.0230, 0.0190, 0.58], [0.155, 0.0212, 0.0235, 0.78], [0.143, 0.0194, 0.0270, 0.92], [0.131, 0.0178, 0.0288, 1], [0.117, 0.0165, 0.0290, 1], [0.095, 0.0156, 0.0280, 1], [0.050, 0.0148, 0.0268, 1], [0, 0.0145, 0.0262, 1], [-0.050, 0.0145, 0.0258, 1], [-0.085, 0.0145, 0.0250, 1], [-0.106, 0.0146, 0.0232, 1], [-0.122, 0.0148, 0.0196, 1], [-0.138, 0.0151, 0.0146, 1], [-0.160, 0.0156, 0.0070, 1], [-0.195, 0.0163, -0.0060, 1], [-0.232, 0.0168, -0.0200, 1], [-0.262, 0.0170, -0.0315, 1], [-0.2700, 0.0170, -0.0345, 1]];
+  for (const [a, b, c, k] of Sh) R.push([a, b, c, 0, -1, mix(SHELF, LIP, k)]);
+  const up = (p) => (p[1] > 0.10 ? [Math.sign(p[0]) * 0.4, 0.6, 1] : [Math.sign(p[0]) * 0.2 * (Math.abs(p[0]) > 0.66), -0.2, 1]);
+  surf(R.map(row), up, DM.brushed(), 'dashBand');
+  const L = ring(0.6560); for (const [a, c] of [[0.665, -0.0190], [0.640, -0.0225], [0.612, -0.0260], [0.5790, -0.0290], [0.5760, -0.0296]]) L.push([a, 0.0290, c, 0, -1, SILL]);
+  surf(L.map(row).map((r) => r.map(([a, b, c]) => [-a, b, c])), up, DM.brushed(), 'dashBand');
+  // its cut ends, closed with a flat cap of the same metal
+  const cap = (r, dir, name) => { const n = r.length, m = [0, 1, 2].map((k) => r.reduce((s, p) => s + p[k], 0) / n), q = new THREE.BufferGeometry(), pos = [], N = new THREE.Vector3(...dir), t = [...r, r[0]]; for (let i = 0; i < n; i++) { const u = new THREE.Vector3(...t[i]), v = new THREE.Vector3(...t[i + 1]), w = new THREE.Vector3(...m), f = v.clone().sub(u).cross(w.clone().sub(u)).dot(N) > 0; for (const p of f ? [u, v, w] : [v, u, w]) pos.push(p.x, p.y, p.z); } q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => (i % 3 ? [] : [pos[i] * 2, pos[i + 1] * 8])), 2)); q.computeVertexNormals(); add(new THREE.Mesh(q, DM.brushed()), F, 0, 0, 0, name); };
+  cap(row(R[0]), [-1, 0, 0], 'dashBandEnd'); cap(row(R[R.length - 1]), [-1, 0, 0], 'dashBandEnd'); cap(row(L[0]).map(([a, b, c]) => [-a, b, c]), [1, 0, 0], 'dashBandEnd'); cap(row(L[L.length - 1]).map(([a, b, c]) => [-a, b, c]), [1, 0, 0], 'dashBandEnd');
+  // chrome clasp on each end: a mirror face between two raised bars; round the side its field is dark, with five bright ribs, two short and three long (7874, 5490)
+  for (const s of [-1, 1]) {
+    const lift = [[0.1335, 0.0002], [0.1331, 0.0016], [0.1297, 0.0016], [0.1290, 0.0007], [0.1290, 0.0007], [0.1042, 0.0007], [0.1042, 0.0007], [0.1035, 0.0016], [0.1001, 0.0016], [0.0997, 0.0002]], X = 0.7305, C = -0.0040;
+    const rows = (I, J) => lift.slice(...I).map(([b, h]) => J.map((i) => { const [d, c] = SIDE[i], inn = i < 2; return [s * (X + d + (inn ? -h : i > 4 ? h : 0)), b, C + c + (inn || i > 6 ? 0 : h * (i > 4 ? 0.4 : 1))]; })), all = [0, 1, 2, 3, 4, 5, 6, 7];
+    const o = (p) => [s * (Math.abs(p[0]) > 0.752 ? 1 : 0.05), 0, 0.5];
+    surf(rows([0, 5], all), o, TM.chrome(), 'bandClasp'); surf(rows([5, 10], all), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [0, 1, 2, 3, 4, 5]), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [5, 6, 7]), [s, 0, 0], DM.piano(), 'claspField');
+    for (let i = 0; i < 5; i++) { const b = 0.1262 - i * 0.0046, c1 = i < 2 ? -0.0300 : -0.0400, a = X + 0.0274; add(new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0018, c1 * -1 - 0.0160), TM.chrome()), F, s * (a + 0.0006), b, C + (c1 - 0.0160) / 2, 'claspRib'); }
+  }
+  // SUPER DUTY, engraved in outline on the shelf, which rises a little toward the door: 32.5 cm long, 24 mm deep (7874, 7875 seen square on)
+  { const t = 0.0140 / 0.0594, m = -0.0133, o = add(labelMesh(label('sdLine', 1690, 132, (c, w, h) => superDuty(c, w, h, { line: 4 }), false), 0.3250, 0.0254), F, 0.4025, 0.0280 + 0.0010 + (-m - 0.0026 + 0.0033) * t + 0.0003, m, 'dashSuperDuty'); o.rotation.x = -Math.PI / 2 + Math.atan(t); }
 }

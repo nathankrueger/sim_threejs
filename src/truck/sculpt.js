@@ -77,15 +77,16 @@ function build(pos, nor, idx, uvScale = 2.5) {
  * k × k near its boundary and wherever fine(x, y) says so, no T-junctions); the rolled edge is a separate band of
  * rings that follows the contour exactly, so lips stay clean on diagonals. Normals are analytic.
  * `rows`: groups of y values that must fall on neighbouring rows of the fine grid (creases; `fine` has to cover them).
+ * `rollOuter`: another radius for the outer contour (0: the field simply ends there). `skip(x, y)`: no rolled edge there (a hole that runs out over the contour).
  */
-export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012, rows = null } = {}) {
-  const loops = [outer, ...holes], sd = sdf(loops);
+export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012, rows = null, rollOuter = roll, skip = null } = {}) {
+  const loops = [outer, ...holes], sd = sdf(loops), sdO = rollOuter === roll ? null : sdf([outer]), sdH = sdO && sdf(holes), inside = sdO ? (x, y) => Math.min(sdO(x, y) - rollOuter, -sdH(x, y) - roll) : (x, y) => sd(x, y) - roll;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
   const knots = [[0, y0]]; for (const g of rows || []) { let j = Math.round((g[0] - y0) / hy); if (j <= knots[knots.length - 1][0]) j = knots[knots.length - 1][0] + 1; g.forEach((v, q) => knots.push([j + q, v])); } knots.push([ny * k, y1]);
   const YR = Float64Array.from({ length: ny * k + 2 }, (_, j) => { let q = 1; while (q < knots.length - 1 && knots[q][0] < j) q++; const [a, p] = knots[q - 1], [b, r] = knots[q]; return p + ((r - p) * (j - a)) / (b - a); }), yAt = rows ? (j) => { const i = Math.floor(j); return YR[i] + (YR[i + 1] - YR[i]) * (j - i); } : (j) => y0 + j * hy;
   const pos = [], nor = [], idx = [], ids = new Map(), dc = new Map();
-  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = sd(x0 + i * hx, yAt(j)) - roll; dc.set(q, d); } return d; };
+  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = inside(x0 + i * hx, yAt(j)); dc.set(q, d); } return d; };
   const grad = (x, y) => { const e = 0.0005; return [-(nf(x + e, y) - nf(x - e, y)) / (2 * e), -(nf(x, y + e) - nf(x, y - e)) / (2 * e)]; };
   const put = (key, x, y) => {
     let v = ids.get(key); if (v !== undefined) return v;
@@ -118,17 +119,17 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
   // rolled edge + side wall, ring by ring along each contour
   const A = [0, 0.25, 0.5, 0.75, 1].map((t) => (t * Math.PI) / 2);
   loops.forEach((L, li) => {
-    const to = li === 0 ? skirt : holeSkirt, P = dense(L, step, true).filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-5; }), n = P.length, base = pos.length / 3;
+    const to = li === 0 ? skirt : holeSkirt, rl = li === 0 ? rollOuter : roll, P = dense(L, step, true).filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-5; }), n = P.length, base = pos.length / 3;
     const N = P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], q = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, u = q(a, p), v = q(p, b); let x = u[0] + v[0], y = u[1] + v[1]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const m = 1 / Math.max(0.55, Math.abs(x * u[0] + y * u[1])), e = 0.0008 / m; x *= m; y *= m; return sd(p[0] + x * e, p[1] + y * e) > sd(p[0] - x * e, p[1] - y * e) ? [x, y] : [-x, -y]; });
     let R = 0; const wall = to !== null && to !== undefined;
     P.forEach((p, i) => {
-      const [ix, iy] = N[i], r = roll; let q = 0;
+      const [ix, iy] = N[i], r = rl; let q = 0;
       const push = (d, dn, c, s) => { const x = p[0] + ix * d, y = p[1] + iy * d, [a, b] = grad(x, y); let u = a * s - ix * c, v = b * s - iy * c; const l = Math.hypot(u, v, s) || 1; pos.push(x, y, -(nf(x, y) - dn)); nor.push(u / l, v / l, -s / l); q++; };
       if (wall) { const nb = typeof to === 'function' ? to(p[0], p[1]) : to, top = nf(p[0], p[1]) - r; const il = Math.hypot(ix, iy); pos.push(p[0], p[1], -Math.min(top, nb)); nor.push(-ix / il, -iy / il, 0); q++; }
       if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, tuck, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), tuck * 1.25, 0, 1); }   // runs on just under the field, so narrow tips stay closed else push(0, 0, 0, 1);
       R = q;
     });
-    for (let i = 0; i < n; i++) for (let j = 0; j < R - 1; j++) { const a = base + i * R + j, b = base + ((i + 1) % n) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (let i = 0; i < n; i++) { if (skip && skip(...P[i]) && skip(...P[(i + 1) % n])) continue; for (let j = 0; j < R - 1; j++) { const a = base + i * R + j, b = base + ((i + 1) % n) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); } }
   });
   return build(pos, nor, idx);
 }

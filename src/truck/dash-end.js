@@ -1,50 +1,39 @@
-// The dash's two ends, seen with a front door open (7874 passenger side; 5490, 5491 driver side): the knee panel turns the corner, and beside it sits a
-// separate tan piece, narrow at the top and the bottom, with a shallow recessed field and the slanted grille of the side window demister. Its far edge
-// tucks in behind the opening's black rubber seal; above it the soft black pad carries on into the foot of the pillar trim.
+// The dash's two ends, seen with a front door open (7874 passenger side; 5490, 5491 driver's side): beside the flank of the knee
+// panel (dash-low.js) sits a separate tan piece from the pad down to the panel's foot, with straight edges, a broad rim, a shallow
+// recessed field and in it the slanted grille of the side window's demister. Its far edge tucks in behind the opening's black rubber
+// seal. Above it the soft black pad rolls over the end of the dash and runs on into the foot of the pillar trim.
 import * as THREE from 'three';
-import { D, skinY } from './dims.js';
+import { mat } from '../core/materials.js';
+import { D } from './dims.js';
 import { fillet } from './sculpt.js';
-import { DM, ss, lerp, label, labelMesh, skin } from './dash-kit.js';
+import { nearEdge, NEAR_Z } from './dash-low.js';
+import { outerY } from './dash-top.js';
+import { DM, ss, lerp, grainUV, label, labelMesh, skin } from './dash-kit.js';
+import { indoors } from './mats.js';
 
-/** What interior.js does to the dash afterwards: its ends are drawn in with the leaning body. These parts are made where they end up (`placed`). */
-const fit = (a, y) => 0.62 + (a - 0.62) * Math.min(1, (skinY(y) - 0.070 - 0.62) / (0.875 - 0.62));
-/** x on a curve [[y, x], …] (y falling) at height y, smooth between its points */
-const curve = (P) => { const c = new THREE.CatmullRomCurve3(P.map(([y, x]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(200); return (y) => { let i = 1; while (i < 200 && c[i].y > y) i++; const a = c[i - 1], b = c[i], t = Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y || 1))); return lerp(a.x, b.x, t); }; };
-
-export function buildDashEnds(g, { xL, HW, tan }) {
-  const SX = D.frontDoor[1] - 0.101, TOP = 1.472, LOW = 1.036;                                                                 // the seal's near side; the piece from top to bottom
-  const near = curve([[1.480, 3.518], [1.440, 3.502], [1.390, 3.490], [1.330, 3.478], [1.250, 3.468], [1.180, 3.471], [1.120, 3.489], [1.075, 3.528], [1.030, 3.590]]);
-  const ring = curve([[1.480, 3.4760], [1.440, 3.4735], [1.400, 3.4675], [1.360, 3.4635], [1.340, 3.4530], [1.320, 3.4470]]);                        // back edge of the brushed ring round the end vent
-  const far = (y) => SX + 0.020 * ss(1.42, 1.50, y), sealZ = (y) => lerp(0.8035, 0.8185, ss(1.17, 1.27, y));
-  const add = (o, name) => { o.name = name; o.userData.placed = true; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-
+export function buildDashEnds(g) {
+  const tan = mat('dashTan'), pad = indoors(DM.pad()), SX = D.frontDoor[1] - 0.101, LOW = 1.012, sealZ = (y) => lerp(0.8035, 0.8185, ss(1.17, 1.27, y));     // the seal's near side
+  const topY = (x) => lerp(1.4740, 1.4900, ss(3.530, 3.610, x)), add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   for (const s of [-1, 1]) {
-    // the knee panel's flank: it follows the panel's own curve, so that corner and flank meet without a step, and dives under the vent's ring above
-    const rowsOf = (y0, y1, n, from, dive) => Array.from({ length: n + 1 }, (_, i) => { const y = lerp(y0, y1, i / n), b = near(y) - 0.0011, a = Math.min(from(y), b - 0.001); return Array.from({ length: 25 }, (_, j) => { const x = lerp(a, b, j / 24); return [x, y, s * (fit(HW + 0.0002, y) - dive(x, y) - (j === 24 ? 0.0012 : 0))]; }); });
-    add(new THREE.Mesh(skin(rowsOf(1.0378, 1.3303, 30, (y) => xL(y) + 0.0106, () => 0), () => [0, 0, s]), tan), 'dashFlank');
-    add(new THREE.Mesh(skin(rowsOf(1.0385, 1.3298, 30, (y) => xL(y) + 0.0112, () => 0.0014), () => [0, 0, s]), tan), 'dashFlankBack');                 // a hair behind it, so that no light shows through the corner
-    add(new THREE.Mesh(skin(rowsOf(1.3303, 1.4745, 18, () => 3.440, (x, y) => 0.0075 * ss(ring(y) + 0.0065, ring(y) - 0.0020, x)), () => [0, 0, s]), tan), 'dashFlankTop');
-
-    // the separate piece: from the flank's edge to the seal, its field set back 6 mm inside a frame that is wide at the top and along the seal
+    // u: from the flank to the seal, v: from the foot to the pad
     const at = (u, v, lift = 0) => {
-      const yA = lerp(LOW + 0.006, TOP - 0.002, v), yB = lerp(LOW + 0.004, TOP + 0.010, v), xA = near(yA), xB = far(yB), w = xB - xA, hgt = TOP - LOW, a = u * w, b = (1 - u) * w, t = (1 - v) * hgt, q = v * hgt;
-      const field = Math.min(ss(0.006, 0.020, a), ss(0.019, 0.034, b), ss(0.022 + 0.10 * a, 0.040 + 0.10 * a, t), ss(0.030, 0.052, q)), rim = Math.min(a, b + 0.004, t + 0.002, q + 0.002), roll = 0.0034 * (1 - Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, rim / 0.0034)) ** 2)));
-      const z = lerp(fit(HW + 0.0016, yA), sealZ(yB), u ** 1.15) + 0.006 * Math.sin(Math.PI * u) - 0.0062 * field - roll + lift; return [lerp(xA, xB, u), lerp(yA, yB, u), s * z]; };
-    const seq = (n, near1) => { const L = new Set([0, 0.0005, 0.0015, 0.004]); for (const k of [0, 1]) for (let i = 0; i <= n; i++) L.add(k ? 1 - near1 * i / n : near1 * i / n); for (let i = 1; i < n; i++) L.add(near1 + (1 - 2 * near1) * i / n); L.add(0.9985); L.add(0.9995); return [...L].sort((a, b) => a - b).filter((x, i, A) => !i || x - A[i - 1] > 3e-4); };
-    const U = seq(12, 0.24), VV = seq(16, 0.14);
-    add(new THREE.Mesh(skin(VV.map((v) => U.map((u) => at(u, v))), () => [-0.2, 0, s]), tan), 'dashEndPiece');
-    // dark behind the joint between the two
-    add(new THREE.Mesh(skin(Array.from({ length: 24 }, (_, i) => { const y = lerp(LOW, TOP, i / 23), z = fit(HW, y) - 0.0045; return [[near(y) - 0.004, y, s * z], [near(y) + 0.012, y, s * z]]; }), () => [0, 0, s]), DM.seam()), 'dashEndJoint');
-    // grille
-    const c = new THREE.Vector3(...at(0.47, 0.60, 0.0006)), up = new THREE.Vector3(...at(0.47, 0.66)).sub(new THREE.Vector3(...at(0.47, 0.54))).normalize(), rt = new THREE.Vector3(...at(0.60, 0.60)).sub(new THREE.Vector3(...at(0.34, 0.60))).multiplyScalar(s).normalize(), n = rt.clone().cross(up).normalize(); rt.crossVectors(up, n);
-    const vent = labelMesh(label('endvent' + s, 240, 300, (k, W, H) => { if (s < 0) { k.translate(W, 0); k.scale(-1, 1); }
-      const P = fillet([[58, 10], [W - 8, 28], [W - 36, H - 10], [10, H - 26]], 10, 5), path = () => { k.beginPath(); P.forEach(([x, y], i) => (i ? k.lineTo(x, y) : k.moveTo(x, y))); k.closePath(); };
-      path(); k.fillStyle = '#a98d6b'; k.fill(); k.lineWidth = 4; k.strokeStyle = 'rgba(70,54,38,0.55)'; k.stroke();
-      k.fillStyle = '#0b0a09'; for (let i = 0; i < 7; i++) { const x = 46 + i * 25; k.beginPath(); k.moveTo(x + 24, 44 + i * 2.4); k.lineTo(x + 38, 46 + i * 2.4); k.lineTo(x + 6, H - 52 + i * 2.4); k.lineTo(x - 8, H - 54 + i * 2.4); k.closePath(); k.fill(); } }), 0.070, 0.0875);
-    vent.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, n)); vent.position.copy(c); add(vent, 'endVent').castShadow = false;
-
-    // soft black pad above it: closes the dash off and runs forward under the pillar trim
-    const pad = Array.from({ length: 13 }, (_, i) => { const x = lerp(3.468, 3.700, i / 12), k = ss(3.50, 3.66, x), y0 = lerp(1.4745, 1.4835, k), out = lerp(fit(HW + 0.001, 1.476), 0.8160, k); return Array.from({ length: 8 }, (_, j) => { const t = j / 7, y = lerp(y0, lerp(1.5085, 1.5145, k), t); return [x, y, s * (lerp(out, fit(HW, y) - 0.004, ss(0, 1, t)) - 0.0025 * (1 - Math.min(1, j)))]; }); });
-    add(new THREE.Mesh(skin(pad, () => [0, 0.2, s]), DM.pad()), 'dashEndUpper');
+      const yA = lerp(LOW + 0.004, 1.4740, v), xA = nearEdge(yA) + 0.0004, xB = SX, x = lerp(xA, xB, u), y = lerp(yA, lerp(LOW, topY(xB), v), ss(0, 1, u) * 0.5 + u * 0.5), w = xB - xA, a = u * w, b = (1 - u) * w, t = topY(x) - y, q = y - LOW;
+      const field = Math.min(ss(0.0100, 0.0230, a - 0.006 * ss(1.33, 1.20, y)), ss(0.0190, 0.0300, b - 0.004 * ss(1.35, 1.10, y)), ss(0.0190, 0.0330, t - 0.10 * a), ss(0.012, 0.040, q)), rim = Math.min(a, t + 0.002, q + 0.002), roll = 0.0030 * (1 - Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, Math.max(0, rim) / 0.0030)) ** 2)));
+      const z = lerp(NEAR_Z, sealZ(y), u ** 0.9) + 0.0030 * Math.sin(Math.PI * u) - 0.0070 * field - roll + lift; return [x, y, s * z]; };
+    const seq = (n, e) => { const L = new Set([0, 0.004, 0.010, 0.022]); for (let i = 0; i <= n; i++) { L.add(e * i / n); L.add(1 - e * i / n); } for (let i = 1; i < n; i++) L.add(e + (1 - 2 * e) * i / n); L.add(0.988); L.add(0.996); return [...L].sort((a, b) => a - b).filter((x, i, A) => !i || x - A[i - 1] > 0.002); };
+    const U = seq(10, 0.34), V = seq(14, 0.14); add(skin(V.map((v) => U.map((u) => at(u, v))), () => [-0.2, 0, s]), tan, 'dashEndPiece');
+    // dark behind the joint between it and the flank
+    add(skin(Array.from({ length: 24 }, (_, i) => { const y = lerp(LOW, 1.4735, i / 23), x = nearEdge(y); return [[x - 0.004, y, s * (NEAR_Z - 0.0045)], [x + 0.012, y, s * (NEAR_Z - 0.0040)]]; }), () => [0, 0, s]), DM.seam(), 'dashEndJoint').castShadow = false;
+    // the grille: a flush parallelogram 9.5 x 5.5 cm with eight slanted openings on its near side and a plain slope beside them
+    const uAt = (x, y) => (x - nearEdge(y)) / (SX - nearEdge(y)), vAt = (y) => (y - LOW) / (1.474 - LOW), q = (x, y, l = 0.0006) => new THREE.Vector3(...at(uAt(x, y), vAt(y), l)), c = q(3.5840, 1.3360), up = q(3.584, 1.352).sub(q(3.584, 1.320)).normalize(), rt = q(3.614, 1.336).sub(q(3.556, 1.336)).multiplyScalar(s).normalize(), n = rt.clone().cross(up).normalize(); rt.crossVectors(up, n);
+    const vent = labelMesh(label('endvent' + s, 400, 250, (k, W, H) => { if (s < 0) { k.translate(W, 0); k.scale(-1, 1); }
+      const P = fillet([[52, 8], [W - 8, 8], [W - 24, H - 8], [8, H - 8]], 9, 5), path = (d = 0) => { k.beginPath(); P.forEach(([x, y], i) => (i ? k.lineTo(x + d, y + d) : k.moveTo(x + d, y + d))); k.closePath(); };
+      path(); k.fillStyle = '#a28b6f'; k.fill(); k.lineWidth = 4; k.strokeStyle = 'rgba(66,50,35,0.55)'; k.stroke(); path(3); k.lineWidth = 2; k.strokeStyle = 'rgba(214,190,160,0.4)'; k.stroke();
+      const g2 = k.createLinearGradient(W * 0.72, 0, W * 0.92, 0); g2.addColorStop(0, 'rgba(60,46,32,0.35)'); g2.addColorStop(1, 'rgba(60,46,32,0)'); k.fillStyle = g2; k.beginPath(); k.moveTo(W * 0.80, 24); k.lineTo(W - 34, 24); k.lineTo(W - 46, H - 24); k.lineTo(W * 0.68, H - 24); k.fill();
+      for (let i = 0; i < 8; i++) { const x = 66 + i * 32; k.fillStyle = '#0b0a09'; k.beginPath(); k.moveTo(x + 8, 28); k.lineTo(x + 27, 28); k.lineTo(x - 11, H - 28); k.lineTo(x - 30, H - 28); k.closePath(); k.fill(); k.strokeStyle = 'rgba(208,184,152,0.55)'; k.lineWidth = 2.5; k.beginPath(); k.moveTo(x + 28.5, 28); k.lineTo(x - 9.5, H - 28); k.stroke(); } }, false), 0.0960, 0.0600);
+    vent.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, n)); vent.position.copy(c); vent.name = 'endVent'; vent.receiveShadow = true; g.add(vent);
+    // the pad's end: level at the top, rolling over and down to the tan piece; toward the pillar the roll flattens out
+    const X = [3.4900, 3.5000, 3.5120, 3.5250, 3.5400, 3.5560, 3.5740, 3.5930, 3.6130, 3.6330, 3.6560, 3.6800, 3.7100, 3.7500, 3.8000, 3.8500], rows = X.map((x) => { const y0 = outerY(x) - 0.0003, k = ss(3.56, 3.65, x), yE = x < 3.532 ? lerp(1.4550, 1.4732, ss(3.490, 3.532, x)) : topY(x) - 0.0010, zE = lerp(lerp(0.7672, NEAR_Z + 0.0005, ss(3.49, 3.53, x)), 0.8180, ss(3.532, 3.652, x)), zI = lerp(0.7640, 0.7490, ss(3.66, 3.86, x)), Y = lerp(yE, y0 - 0.004, ss(3.640, 3.70, x)); return Array.from({ length: 11 }, (_, j) => { const t = j / 10 * Math.PI / 2; return [x, lerp(y0, Y, 1 - Math.cos(t)), s * lerp(zI, zE, lerp(Math.sin(t), j / 10, k * 0.6))]; }); });
+    add(grainUV(skin(rows, () => [0, 0.6, s])), pad, 'dashEndUpper');
   }
 }

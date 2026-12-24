@@ -53,18 +53,6 @@ function zExtrude(profile, z0, z1, material, { bevel = 0.012 } = {}) {
 
 const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
 
-/** The dash's outer ends lean in with the body: everything beyond 62 cm from the middle is drawn in to stay 7 cm inside the skin at its height. */
-function fitToBody(group) {
-  const v = new THREE.Vector3(), Z0 = 0.62, inv = new THREE.Matrix4(); group.updateMatrixWorld(true);
-  group.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes.position || o.userData.placed) return; let P = o.geometry.attributes.position, far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); far = Math.max(far, Math.abs(v.z)); } if (far <= Z0) return;
-    o.geometry = o.userData.fine ? o.geometry.clone() : subdivide(o.geometry, 0.045); P = o.geometry.attributes.position;   // short edges first: big flat panels have to bend with the fine parts on them
-    inv.copy(o.matrixWorld).invert();
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = Math.abs(v.z), k = Math.min(1, (skinY(v.y) - 0.070 - Z0) / (0.875 - Z0)); if (a > Z0 && k < 1) { v.z = Math.sign(v.z) * (Z0 + (a - Z0) * k); v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z); } }
-    P.needsUpdate = true; o.geometry.computeBoundingSphere();
-  });
-}
-
 /** The cab's rear top corners are well rounded: trims there are drawn in to stay `d` behind the painted surface. */
 function keepBehindSkin(root, names, d = 0.018) {
   const S = []; for (let x = 1.28; x <= 1.86; x += 0.0125) for (let t = 1.50, e = topT(x); t <= e; t += 0.0125) { const p = shell(x, t), n = frameAt(shell, x, Math.min(t, e - 0.004), 0.002)[2]; S.push([...p, n.x, n.y, n.z]); }
@@ -122,15 +110,15 @@ export function buildInterior(app, root, { cab }) {
   buildDash(g, screens, out);
 
   // ------------------------------------------------- steering column & wheel
-  const wheelPivot = new THREE.Group(); wheelPivot.position.set(2.70, 1.44, -0.42);
-  wheelPivot.rotation.z = -0.48; // tilt: top of wheel toward the dash
+  const wheelPivot = new THREE.Group(); const WP = { x: 3.265 - DX, y: 1.4485, z: -0.440, tilt: 0.376 }; wheelPivot.position.set(WP.x, WP.y, WP.z);   // rim fitted to four photos
+  wheelPivot.rotation.z = -WP.tilt; // tilt: top of wheel toward the dash
   gs.add(wheelPivot);
   const rimMat = mat('leatherTruckBlack');
   const wheel = buildWheel(rimMat); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
   wheel.userData.oval.material = fordOvalMat();
   out.steering = wheel; out.wheelPivot = wheelPivot;
   // column shroud, shifter and stalk hang off the same axis as the wheel (dash-wheel.js)
-  buildColumn(gs, { x: 2.70, y: 1.44, z: -0.42, tilt: 0.48 }, out.controls);
+  buildColumn(gs, WP, out.controls, DX);
   // pedals: ribbed rubber faces (5490)
   const pedalMat = std('pedalRubber', { color: 0x1b1c1d, roughness: 0.75 });
   const pedal = (w, h, x, y, z, tilt, ribs, vertical) => {
@@ -195,7 +183,6 @@ export function buildInterior(app, root, { cab }) {
     buildDoorPanel(key, d);
   }
   buildApertures(g, cab, { pillarTrim, headliner });
-  { const d = g.getObjectByName('dash'); if (d) fitToBody(d); }
   keepBehindSkin(g, ['headliner', 'cabBackTrim', 'pillarTrim', 'roofRailTrim']);
 
   // ---------------------------------------------------------------- HUD
