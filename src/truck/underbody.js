@@ -95,7 +95,7 @@ function frame(root) {
     // holes and bolt heads along the web (6810 shows pairs of them behind the wheel and ahead of it)
     for (const [x, dy, r] of [[-1.05, 0.05, 0.012], [-0.92, 0.10, 0.010], [-0.86, 0.10, 0.010], [-0.52, 0.06, 0.014], [-0.38, 0.13, 0.010], [0.28, 0.12, 0.010], [0.40, 0.06, 0.014], [0.52, 0.13, 0.010], [0.60, 0.13, 0.010]]) { const y = railAt(x)[0] + dy; rod([x, y, ZF], [x, y, ZF + 0.007], r, UM.cast(), 'frameBolt', g); }
     // bed mounts: a low channel on the rail, tight under the bed floor
-    box(0.24, 0.56, 0.550, 0.730, ZF - 0.024, ZF - 0.020, UM.tub(), 'wheelTubLower', g);       // the housing reaches down behind the rail: no daylight between rail, spring and tyre (6810, 5683)
+    box(0.24, 0.56, 0.550, 0.800, ZF - 0.024, ZF - 0.020, UM.tub(), 'wheelTubLower', g);       // the housing reaches down behind the rail: no daylight between rail, spring and tyre (6810, 5683)
     box(-1.10, 0.80, 0.895, CEIL, ZF - 0.060, ZF - 0.012, UM.frame(), 'bedMountRail', g);
     for (const x of [-0.98, -0.30, 0.45]) box(x - 0.045, x + 0.045, 0.800, 0.905, ZF, ZF + 0.030, UM.frame(), 'bedMountBracket', g);
     // plate from the rail down to the rear tie-down's receiver
