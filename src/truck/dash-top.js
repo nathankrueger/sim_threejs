@@ -109,7 +109,7 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   // ------------------------------------------------- the far deck, a little lower behind the pads, up to the bulging glass (2772, seen from outside)
   // on it the long defroster with its slanted bars, a short one beside it, the light sensor between the two, and a speaker in the passenger's corner
   {
-    const gx = (z) => glassPoint(0.5 + 0.5 * z / 0.800, 0.040, 0.006)[0], yD = (z) => 1.5338 - 0.0130 * ss(0.636, 0.648, z), X = (z, t) => lerp(xEnd(z) - 0.016, gx(z), t), on = (x, z, h) => [x, yD(z) + h, z];
+    const gx = (z) => glassPoint(0.5 + 0.5 * z / 0.800, 0.040, 0.012)[0], yD = (z) => 1.5338 - 0.0130 * ss(0.636, 0.648, z), X = (z, t) => lerp(xEnd(z) - 0.016, gx(z), t), on = (x, z, h) => [x, yD(z) + h, z];
     add(gridOn((a, b) => { const z = lerp(-0.785, 0.785, a); return on(X(z, b), z, 0); }, 96, 2), pad, 'dashFarDeck');
     const mid = (z) => gx(z) - 0.058, wells = [], bars = [];
     for (const [z0, z1, n] of [[0.036, 0.580, 18], [-0.184, -0.015, 8]]) {

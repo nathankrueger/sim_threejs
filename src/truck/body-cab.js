@@ -66,6 +66,19 @@ export function glassPoint(u, v, inset = 0) {
 const softS = (z) => ss(0.252, 0.408, z), jointV = (q) => 0.842 + 0.024 * softS(Math.abs(q) * glassPoint(1, 0.85)[2]);
 /** The glass at z off the middle and height v, `inset` behind its outer face. */
 export const glassAt = (z, v, inset = 0) => glassPoint(0.5 + z / (2 * glassPoint(1, v)[2]), v, inset);
+/**
+ * The pane is 5 mm thick. `paneAt`: the point d behind its outer face, straight through it, not along x: the glass lies so flat that 6 mm along x are only 3 through it, and the mirror's foot stood
+ * out of it (user, 2026-12-24). What is printed on the inside lies a little less than PANE deep, whatever belongs to the cab at least PANE (tests/windshield-edge).
+ */
+export const PANE = 0.005;
+export function paneNormal(u, v) { const e = 0.002, a = glassPoint(u - e, v), b = glassPoint(u + e, v), c = glassPoint(u, v - e), d = glassPoint(u, v + e), x = [0, 1, 2].map((k) => b[k] - a[k]), y = [0, 1, 2].map((k) => d[k] - c[k]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...n) * (n[0] < 0 ? -1 : 1); return n.map((q) => q / l); }
+export const paneAt = (u, v, d) => { const p = glassPoint(u, v), n = paneNormal(u, v); return p.map((q, k) => q - n[k] * d); };
+/** how deep p lies behind the outer face, and where on it: { d, u, v } */
+export function behindPane(p) {
+  let v = Math.min(1, Math.max(0, (p[1] - WS.by) / (WS.ty - WS.by))), u = 0.5, g, n; const e = 1e-3;
+  for (let i = 0; i < 9; i++) { u = 0.5 + p[2] / (2 * glassPoint(1, v)[2]); g = glassPoint(u, v); n = paneNormal(u, v); const h = (p[0] - g[0]) * n[0] + (p[1] - g[1]) * n[1] + (p[2] - g[2]) * n[2], q = glassPoint(u, v + e), a = (q[0] - g[0]) / e, b = (q[1] - g[1]) / e, s = ((p[0] - g[0] - h * n[0]) * a + (p[1] - g[1] - h * n[1]) * b) / (a * a + b * b); if (Math.abs(s) < 1e-6) break; v += s; }
+  return { d: -((p[0] - g[0]) * n[0] + (p[1] - g[1]) * n[1] + (p[2] - g[2]) * n[2]), u, v };
+}
 /** where the pillar trim ends on the glass at height v */
 export const pillarRim = (v) => { const p = glassPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; };
 /**
@@ -321,18 +334,20 @@ export function buildCab(root) {
     const J = Array.from({ length: 121 }, (_, i) => i / 120), up = new THREE.Vector3(WS.tx - WS.bx, WS.ty - WS.by, 0).normalize();
     root.add(sweep(J.length, (i) => { const u = J[i], n = gN(u, jV(u)); return [wsPoint(u, jV(u)), [up.x, up.y, 0], [n.x, n.y, 0]]; }, [[0.0056, -0.004], [0.0054, 0.0002], [0.0040, 0.0009], [-0.0022, 0.0009], [-0.0036, 0.0002], [-0.0038, -0.004]], jambMat, 'roofGlassJoint'));
     const frit = Object.assign(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.5, side: THREE.DoubleSide }), { name: 'glassFrit' }), w = 0.030;
-    const back = (u, v) => { const p = wsPoint(u, v, 0.004); p[1] -= 0.002; return p; }, put = (g) => root.add(Object.assign(new THREE.Mesh(g, frit), { name: 'glassFrit' }));
+    const back = (u, v, d = 0.0047) => paneAt(u, v, d), put = (g) => root.add(Object.assign(new THREE.Mesh(g, frit), { name: 'glassFrit' }));
     for (const s of [1, -1]) put(patch((a, b) => { const v = a, d = w / (2 * (ws.bw + (ws.tw - ws.bw) * v)); return back(s > 0 ? 1 - d * b : d * b, v); }, 30, 1));
     // along the top: from the joint down to the headliner's edge, the same curve, a little beyond it round the corners; the dots below it are in overhead.js
     { const T = [...Array.from({ length: 23 }, (_, i) => i / 22 * RIM_T), ...Array.from({ length: 10 }, (_, i) => RIM_T + (i + 1) / 10 * (1 - RIM_T))], A = [...T.slice(1).reverse().map((t) => -t), ...T], pos = [], idx = [];
       A.forEach((t, i) => { const [z, v] = rimOff(Math.abs(t), rimBlack(Math.abs(t))), sg = Math.sign(t) || 1, u = 0.5 + sg * Math.min(0.5, z / (2 * glassPoint(1, v)[2]) + 0.034 * ss(RIM_T, 1, Math.abs(t))); pos.push(...back(u, jV(u) + 0.006), ...back(0.5 + sg * z / (2 * glassPoint(1, v)[2]), v)); if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b, b - 1, b + 1); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); put(g); }
     // behind the camera and the sensors, with the Ford oval on it (2772, 9575; its lower edge at the same height as from inside in 0111, 5490 and 7874)
-    const onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };
     { const R = [], C = fillet([[-PATCH.solid(0.816), 0.816], [-PATCH.solid(0.7425), 0.7425], [-0.112, PATCH.v0], [0.112, PATCH.v0], [PATCH.solid(0.7425), 0.7425], [PATCH.solid(0.816), 0.816]].map(([z, v]) => [z, v * 0.92]), [0, 0.03, 0.02, 0.02, 0.03, 0], 5).map(([z, v]) => [z, v / 0.92]), n = C.length;
-      for (let i = 0; i < n >> 1; i++) { const [a, b] = [C[i], C[n - 1 - i]]; R.push(Array.from({ length: 9 }, (_, k) => { const p = glassAt(lerp(a[0], b[0], k / 8), a[1], 0.004); p[1] -= 0.002; return p; })); }
+      for (let i = 0; i < n >> 1; i++) { const [a, b] = [C[i], C[n - 1 - i]]; R.push(Array.from({ length: 9 }, (_, k) => { return back(0.5 + lerp(a[0], b[0], k / 8) / (2 * glassPoint(1, a[1])[2]), a[1]); })); }
       const g = patch((a, b) => { const f = b * (R.length - 1), r = Math.min(R.length - 2, Math.floor(f)); return R[r][Math.round(a * 8)].map((x, k) => lerp(x, R[r + 1][Math.round(a * 8)][k], f - r)); }, 8, R.length - 1); put(g); }
-    const mark = new THREE.Mesh(gridOn((a, b) => onGlass(0.069 - 0.098 * a, 0.028 - 0.054 * b, 0.0034), 8, 4), decalMat('glassFordOval', 256, 142, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 5; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
+    // Ford's oval, printed on the black: 115 × 45 mm, a centimetre below the joint, one thin ring, the lettering well inside it (2772; 9575 has it at the same distance from joint and camera window)
+    const OV = [0.0575, 0.0225], mark = new THREE.Mesh(gridOn((a, b) => { const v = 0.802 - OV[1] * (1 - 2 * b) / 0.92; return back(0.5 + OV[0] * (1 - 2 * a) / (2 * glassPoint(1, v)[2]), v, 0.0042); }, 8, 4), decalMat('glassFordOval', 512, 200, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 13; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 12, H / 2 - 12, 0, 0, 7); g.stroke(); g.translate(W / 2, H / 2); g.scale(1.10, 1.10); g.translate(-W / 2 - 8, -H / 2 + 2); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
+    // the window left clear for the camera below it: a wedge that widens downward, the lens's round shade in its lower edge, the grey funnel of the camera behind it (2772, 9575)
+    { const S = shapeFrom([[0.010, 0.772], [-0.013, 0.772], [-0.040, 0.730], ...Array.from({ length: 13 }, (_, i) => { const a = Math.PI * i / 12; return [-0.004 - 0.019 * Math.cos(a), 0.730 + 0.013 * Math.sin(a)]; }), [0.026, 0.730]].map(([z, v]) => [-z, v * 0.92])), g = subdivide(new THREE.ShapeGeometry(S), 0.03), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const v = P.getY(i) / 0.92; P.setXYZ(i, ...back(0.5 - P.getX(i) / (2 * glassPoint(1, v)[2]), v, 0.0043)); } g.computeVertexNormals(); root.add(Object.assign(new THREE.Mesh(g, TM.decalGrey()), { name: 'glassCameraWindow' })); }
   }
   // ------------------------------------------------------------------- roof
   // panel between the two ditches; behind, it carries on over the rear edge down to the rear window
