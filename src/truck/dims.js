@@ -75,9 +75,12 @@ const ssd = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
 export function beltAt(x) {
   const bp = TRUCK.bPillarX;
   if (x <= bp) { const t = Math.min(1, (bp - x) / 0.72); return beltF + 0.019 * (1 - (1 - t) * (1 - t)); }   // 6810: 12 mm up in the first 30 cm, level from there to the kick
-  // front sill traced on 9458, 5546, 5683 and 6810: level behind, an 86 mm drop between x 2.92 and 3.26 (straight at 20° in its middle, 25 cm radius at both ends), level again to the sail
+  return beltF - 0.002 * (x - bp) / (TRUCK.frontDoorX - bp) - beltDip(x);
+}
+/** Front sill traced on 9458, 5546, 5683 and 6810: level behind, an 86 mm drop between x 2.92 and 3.26 (straight at 20° in its middle, 25 cm radius at both ends), level again to the sail. */
+function beltDip(x) {
   const m = 0.358, a = 2.917, b = 3.007, c = 3.142, d = 3.260, up = (q) => (q <= a ? 0 : q < b ? (q - a) ** 2 / (2 * (b - a)) : (b - a) / 2 + q - b), over = q => (q <= c ? 0 : q < d ? (q - c) ** 2 / (2 * (d - c)) : (d - c) / 2 + q - d);
-  return beltF - 0.002 * (x - bp) / (TRUCK.frontDoorX - bp) - m * (up(x) - over(x));
+  return m * (up(x) - over(x));
 }
 
 /**
@@ -100,8 +103,17 @@ export const ghZ = (y) => D.cabHalfW + GH.z0 - (y - D.beltY) * Math.tan(D.tumble
 /** Front fender's top edge and shoulder radius beside the A-pillar's foot (9458, 1957). */
 export const fenderTopY = (x) => HOOD.dome.y(x);
 export const fenderR = () => 0.012;
-/** Painted outer surface of the doors and pillars: bodyS below the belt, then parallel to the glass, 15 mm outside it. */
-const YG = 1.4635, YW = 1.05, BELT_IN = 0.1003;
+/**
+ * Painted outer surface of the doors and pillars: bodyS below the belt, then parallel to the glass, 15 mm outside it. The doors stand upright up to 1.2 m and bend in over a
+ * shoulder of their own right under the belt (SH: where it starts, where the glass's plane takes over, how it gathers): the B-pillar shut line in 1957, 5546 and 7811 is straight up to 1.3 m
+ * and leans in by 7 cm over the last 13, and in 9458 the sky stands in one bright band of 8 cm that follows the belt down its dip, the trees in a dark one under it, the ground below.
+ */
+const YG = 1.4635, YW = 1.05, BELT_IN = 0.1003, TT = Math.tan(D.tumble), SH = { y0: 1.175, y1: 1.4395, p: 2.5 };
+const shoulder = (y, x) => {
+  const { y0, p } = SH, w = 0.010 + 0.035 * (1 - ssd(1.60, 1.95, x) + ssd(3.50, 3.74, x)), y1 = SH.y1 - beltDip(x), h = y1 - y0, A = BELT_IN - (YG - y1) * TT, plane = -BELT_IN - (y - YG) * TT; if (y <= y0) return 0; if (y >= y1 + w) return plane;
+  const f = (v) => -A * ((v - y0) / h) ** p; if (y <= y1 - w) return f(y);
+  const a = y1 - w, t = (y - a) / (2 * w), u = 1 - t, m = -A * p / h * ((a - y0) / h) ** (p - 1) * 2 * w; return (1 + 2 * t) * u * u * f(a) + t * u * u * m + t * t * (3 - 2 * t) * (-BELT_IN - (y1 + w - YG) * TT) + t * t * u * TT * 2 * w;      // the two slopes run into each other over 2 cm, hidden under the belt's moulding, and over 9 cm where there is none
+};
 /**
  * Doors and cab quarters, offset from cabHalfW. Section read off the B-pillar shut line in 1957 and 5546, heights on 9458, 5546, 5683 and 6810:
  * from the bottom edge out by 11 degrees to a small S-shaped step (CR), 6 mm inward over 15 mm of height, which faces the sky and draws a thin light line
@@ -117,7 +129,7 @@ export const CR = { y1: 0.6645, y0: 0.6495, out: 0.006, up: 0.06, in: 0.20, w: 0
 const lowStep = (y, amp, w) => CR.out * amp * ssd(CR.y1, CR.y0, y) - (CR.in - CR.up) * bend(CR.y0 - y, w);
 const ridge = (x) => 0.012 - 0.008 * ssd(3.35, 3.72, x);
 export function bodyS(y, x = 2) {
-  if (y >= YW) return -BELT_IN * ((y - YW) / (YG - YW)) ** 1.67;
+  if (y >= YW) return shoulder(y, x);
   const { m, w, cove } = BAND, R = ridge(x), d = y - SIDE.yL, a = CR.up;
   if (d < w) return R + a * d + lowStep(y, 1 - ssd(3.785, 3.835, x), CR.w) - (m + a) * bend(d, w);      // on the front fender the step ends in a small pit (5484)
   const b = BAND.h(x), V = R - m * b; if (d <= b) return R - m * d;
@@ -144,13 +156,15 @@ function mono(P) {
 }
 const knotMap = (K, v, i, j) => { for (let k = 1; k < K.length; k++) if (v < K[k][i] && v > K[0][i]) return K[k - 1][j] + (K[k][j] - K[k - 1][j]) * (v - K[k - 1][i]) / (K[k][i] - K[k - 1][i]); return v; };
 export const bandY = (x, t) => knotMap(bandKnots(x), t, 0, 1);
-const SKIN_OUT = D.cabHalfW + bodyS(YG) - ghZ(YG);
-export const skinY = (y, x) => (y <= YG ? D.cabHalfW + bodyS(y, x) : ghZ(y) + SKIN_OUT);     // x only matters below 1.05 m, near the front shut line
+const SKIN_OUT = D.cabHalfW - BELT_IN - ghZ(YG);
+export const skinY = (y, x) => (y <= YG ? D.cabHalfW + bodyS(y, x) : ghZ(y) + SKIN_OUT);     // x matters near the front shut line and where the belt dips
 /** Front fender side at (x, y), w = its own half width there: level with the door at the shut line, opening out to the wheel (9575, 1957). */
 export const fenderZ = (x, y, w) => { const t = ssd(3.88, 4.45, x); return skinY(y, x) * (1 - t) + (w + sideS(y)) * t; };
 /** Outer face of the cab's back: upright to the bed rail, then leaning forward with the rear window (7 cm at the roof, drawing 5419). */
 export const backX = (y) => { const d = y - 1.44; return D.cabBackX + 0.142 * (d <= 0 ? 0 : d < 0.05 ? d * d / 0.1 : d - 0.025); };
 
+/** Hood shut line, and the radius with which both sheets round over into it: the gap lies in a soft dark band, not in a line thinner than a pixel that breaks up into dashes. */
+export const GAP = 0.0045, EDGE_R = 0.0045;
 /** Path moved sideways by d (to the left of its direction of travel). */
 export function offPath(P, d) {
   return P.map((p, i) => {
@@ -214,7 +228,7 @@ const LINES = {
   dome: [[3.70, 0.897, 1.4990], [3.85, 0.905, 1.5010], [3.93, 0.901, 1.5020], [4.00, 0.873, 1.5010], [4.05, 0.851, 1.4988], [4.10, 0.830, 1.4950], [4.20, 0.800, 1.4875], [4.30, 0.782, 1.4775], [4.40, 0.766, 1.4660], [4.50, 0.751, 1.4550], [4.60, 0.736, 1.4445], [4.70, 0.719, 1.4335], [4.80, 0.699, 1.4210], [4.90, 0.677, 1.4065], [5.00, 0.655, 1.3900], [5.10, 0.637, 1.3735], [5.22, 0.620, 1.3530]],
   foot: [[3.70, 0.980, 1.4120], [3.85, 0.988, 1.4130], [3.93, 0.983, 1.4130], [4.00, 0.955, 1.4125], [4.05, 0.930, 1.4120], [4.10, 0.9045, 1.4110], [4.20, 0.870, 1.4080], [4.30, 0.850, 1.4015], [4.40, 0.8340, 1.3935], [4.50, 0.8190, 1.3850], [4.60, 0.8045, 1.3770], [4.70, 0.7885, 1.3695], [4.80, 0.7700, 1.3605], [4.90, 0.7480, 1.3500], [5.00, 0.7220, 1.3395], [5.10, 0.6950, 1.3320], [5.22, 0.6700, 1.3280]],
   shut: [[3.70, 0.848], [3.970, 0.848], [3.985, 0.8535], [4.00, 0.8640], [4.02, 0.8740], [4.04, 0.8830], [4.08, 0.8960], [4.12, 0.9070], [4.17, 0.9150], [4.23, 0.9155], [4.32, 0.9120], [4.42, 0.9060], [4.52, 0.9000], [4.62, 0.8950], [4.72, 0.8900], [4.82, 0.8845], [4.92, 0.8790], [5.02, 0.8745], [5.30, 0.8720]],
-  rim: [[3.70, 0.845], [3.76, 0.858], [3.86, 0.8835], [3.93, 0.9045], [4.00, 0.9225], [4.06, 0.9320], [4.15, 0.9355], [4.30, 0.9345], [4.50, 0.9325], [4.90, 0.9315], [5.30, 0.9280]],
+  rim: [[3.70, 0.856], [3.76, 0.859], [3.80, 0.864], [3.86, 0.8785], [3.93, 0.8980], [4.00, 0.9180], [4.06, 0.9305], [4.15, 0.9355], [4.30, 0.9345], [4.50, 0.9325], [4.90, 0.9315], [5.30, 0.9280]],
 };
 const crown = flow([[3.60, hoodTopY(3.95) + 0.35 * 0.06], ...hoodLine.filter((p) => p[0] > 3.95 && p[0] < 4.75).sort((p, q) => p[0] - q[0]).map(([x, y]) => [x, y - 0.004 * ssd(4.1, 4.5, x)]), [4.85, 1.4425], [4.95, 1.4285], [5.05, 1.4115], [5.15, 1.3925], [5.25, 1.3720], [5.36, 1.3480]], 0.04);     // the drawing's line, its front end from 9575 and 9458
 const shelf = flow([[3.70, 0.28], [4.20, 0.28], [4.40, 0.24], [4.60, 0.165], [4.80, 0.105], [4.95, 0.06], [5.10, 0.02], [5.40, 0]], 0.05), rDome = flow([[3.70, 0.011], [4.15, 0.012], [4.40, 0.018], [4.70, 0.030], [4.95, 0.042], [5.40, 0.046]], 0.05);

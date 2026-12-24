@@ -56,10 +56,10 @@ const plateZ = (x) => { const T = [[3.30, 0.8800], [3.40, 0.8765], [3.46, 0.8640
  * over into the cabin and ends behind the windshield's black border (pillar) or under the headliner (rail).
  */
 function pillarTrims(root, cab, { pillarTrim, headliner }) {
-  const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y) - d * CS];   // d behind the painted skin
+  const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y, x) - d * CS];   // d behind the painted skin
   const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014), inw = offPath(line, 1);
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
-  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
+  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y, x) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const i0 = line.findIndex((p) => p[1] > 1.45), TX = D.windshield.tx, i1 = line.findIndex((p) => p[0] < TX - 0.001), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
   const glass = (v) => { const p = cab.wsPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; }, W0 = glass(0.02);
@@ -154,7 +154,7 @@ export function buildApertures(root, cab, mats) {
     // ---- the rubber seal: a round bulb in one closed loop round each opening, with a flat lip on the pillars that reaches back to the paint
     const loop = (side1, top, side2, r) => { const P = [...side1, ...top, ...side2]; put(bead(P.map(([x, y, z]) => [x, y, -z]), r, { seg: 8, per: 1, closed: true, tension: 0.5 }), rubber, 'openingSeal'); };
     const up = (x, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const y = lerp(a, b, i / n); return [x, y, trimZ(y) + 0.0165]; }), arc = (cx, cy, r, a0, a1, zf, n = 5) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n), y = cy + r * Math.sin(a); return [cx + r * Math.cos(a), y, zf(i / n, y)]; }), H = Math.PI / 2, ys = floorY + 0.0020, zs = 0.8875;
-    const run = S.filter((q) => q.cx > 2.735).map((q) => { const z = skinY(q.y) - (q.d - 0.004) * Math.cos(D.tumble); return [q.x, q.y - (q.d - 0.004) * Math.sin(D.tumble), z]; }).filter((p) => p[1] > 1.26), xB = BP + 0.0630, zt = (y) => trimZ(y) + 0.0165, z1 = run[run.length - 1];   // from the hinge side up and back to the B-pillar
+    const run = S.filter((q) => q.cx > 2.735).map((q) => { const z = skinY(q.y, q.cx) - (q.d - 0.004) * Math.cos(D.tumble); return [q.x, q.y - (q.d - 0.004) * Math.sin(D.tumble), z]; }).filter((p) => p[1] > 1.26), xB = BP + 0.0630, zt = (y) => trimZ(y) + 0.0165, z1 = run[run.length - 1];   // from the hinge side up and back to the B-pillar
     loop([...arc(xB + 0.05, ys + 0.05, 0.05, Math.PI * 1.5, Math.PI, (t) => lerp(zs, zt(0.87), t ** 0.6)), ...up(xB, 0.92, 1.86, 12)],
       [...arc(xB + 0.062, z1[1] - 0.062, 0.062, Math.PI, H, (t, y) => lerp(zt(y), z1[2], t)).slice(1), ...run.slice().reverse().filter((_, i) => i % 2 === 0)],
       [[HX, 1.20, 0.8205], [HX, 1.10, 0.8205], [HX, 1.00, 0.8205], ...arc(HX - 0.105, ys + 0.117, 0.105, 0, -H, () => 0, 8).map(([x, y]) => [x, y - 0.012 * ss(3.657, 3.552, x), plateZ(x - 0.0045) + 0.0070]), [3.50, ys, plateZ(3.50) + 0.007], [3.46, ys, plateZ(3.46) + 0.007], [3.40, ys, zs - 0.003], [3.10, ys, zs], [2.85, ys, zs]], 0.0088);
