@@ -139,11 +139,6 @@ const defs = {
   }),
   truckBlackTrim: () => new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.55 }),
   truckBlackGloss: () => new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.15, clearcoat: 1 }),
-  tireRubber: () => {
-    const s = T.tireTread();
-    return new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9, normalMap: s.normalMap, normalScale: new THREE.Vector2(1.2, 1.2) });
-  },
-  tireSidewall: () => new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.82 }),
   leatherTan: () => {
     const s = T.leatherette('tan', '#aa9074');
     return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });

@@ -52,7 +52,7 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
 | Camper finishes | **Greystokes** dark grey-brown oak doors and drawers, face frames and big walls in charcoal ply, the fixed panels of the kitchen base nearly black and plain (3096, 6178), trim round the bed opening stained darker (3085), **Montana Dusk** speckled counter, black + steel-grey leatherette dinette, grey textured wallpaper, fabric ceiling with padded roof-rib covers, grey wood-look tile vinyl floor (three row widths; rows run ACROSS on the step by the cab window, front to back on the platform and aisle: 3105, 3104, 2818) + removable carpet runner, black/silver mosaic backsplash | 2338, 2340, 2818, 5576, 6178 |
 | Truck | **2025 Ford F-350 Super Duty DRW Crew Cab Lariat 4×4, 6.7L High Output Power Stroke**, FX4, 8 ft long box | your note, badges 5484/0230, FX4 decal 6810 |
 | Truck finishes | very dark navy metallic paint, chrome bumpers, polished-aluminum dually wheels + chrome hub covers, Michelin LTX tires, power-deploy running boards, power telescoping tow mirrors, 5 amber cab-roof clearance lights, black + tan two-tone perforated leather, black upper dash / tan lower, "SUPER DUTY" dash trim bar | 6810, 9575, 7811, 6271, 5488, 7874, 7875 |
-| Truck tech | 12" digital cluster ("Diesel Measurements": boost, engine brake, exhaust filter, DEF; gear readout PRNDM 1–10), 12" SYNC screen (CarPlay), head-up display, column shifter, push-button start, 4-knob dual-zone climate, 400 W AC outlet, wireless charger, B&O door speakers | 0111, 1524, 1527, 7664, 5490, 7875 |
+| Truck tech | 12" digital cluster ("Diesel Measurements": boost, engine brake, exhaust filter, DEF; gear readout PRNDM 1–10), 12" SYNC screen (Ford bar and tabs, CarPlay, Off-Road panel), head-up display, column shifter, push-button start, 4-knob dual-zone climate, 400 W AC outlet, wireless charger, B&O door speakers | 0111, 1524, 1527, 7664, 5490, 7875 |
 | Mounting | Torklift frame tie-downs + spring FastGun turnbuckles, 4 HappiJac electric jacks with remote | 0232, 6070, 5911, 2340 |
 
 ### Which side is which
@@ -152,14 +152,15 @@ Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the wat
   - backup camera above the door
   - decals: NORTHERN Lite nose lettering, swooshes, goose, LE badge, "6 Year Structural Warranty"
 - **Wall controls by the door (5603):** monitor panel, light switch panel, awning SIDE/REAR switch, red battery disconnect, fire extinguisher. Clock/weather station, jack remote, fan remote and thermostat on the bath wall (2340).
-- **Truck controls:** power running boards deploy when a door opens. Mirrors telescope. Push-button start brings up the cluster and screen.
+- **Truck controls:** power running boards deploy when a door opens. Mirrors telescope and fold; the passenger's stands swept back toward the driver (6271, 2772, 7811, 9458, 5490). Push-button start brings up the cluster and screen.
 
 ## 6. Gaps — photos that would sharpen the model
 Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered by the second photo set (see section 0).
 6. Inside of the propane / generator / under-stairs compartments.
 
 - **Fridge (3108, 6518):** black glass doors mirror the cabin while both are shut; groceries follow 6518 with plain labels (`interior/fridge-food.js`).
-- **Truck dash (7875, 5806, 5490, 0111, 1527):** `dash.js`, `dash-kit.js`, `dash-icons.js`, `dash-wheel.js`. `truck.upperGlovebox` opens from the button under the right vent; its hinge and inside are inferred.
+- **Truck dash (7875, 7874, 5806, 5490, 5488, 7664, 0111, 0119, 1527):** `dash.js` (pod, band, stack, end vents), `dash-low.js` (tan knee panels, glovebox), `dash-end.js` (tan pieces and pad ends at the doors), `dash-top.js` (hood, airbag pad, outer pads, grille of the middle speaker with its B&O badge, which stands in a trough behind the stitched seam: 0111), `dash-wheel.js` (wheel, column, shifter, stalk), `dash-kit.js` (materials, label atlas, knobs, vents, `fold` for faces with a kink), `dash-icons.js`. Everything is made where it ends up; places and sizes were triangulated from the photos (docs/photo-cameras.json), nothing is bent to the body afterwards. Legends are drawn twice, as dull print and as what glows with the ignition on: `label(…, false)` for things that must not glow. `truck.upperGlovebox` opens from the button under the right vent; its hinge and inside are inferred, so is the bucket of `truck.glovebox`.
+- **Truck screens (`screens.js`):** cluster, SYNC and head-up display as in 0119 (dark, map), 0111 (light by day, head-up row with lane and flag) and 7664 (icon page); `truck.sync` switches between the map and the icon page. SYNC and head-up display are drawn only when something on them changes. The cluster lights its own hood and the bar over the screen (`screens.lit`). When SYNC gets another page, `app.cabLook` changes and lightzones.js renews the cab's reflection, or the windshield would go on mirroring the white day page at night. Inferred: the light look of Ford's tabs by day, News and Google Maps on the icon page.
 
 ## Corrections from the user and the photos, 2026-12-23
 - Fuse panel door: hinged on its rear edge, next to the furnace grille, swings sideways (3105, 3106).

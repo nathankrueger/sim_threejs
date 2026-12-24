@@ -2,6 +2,7 @@
 // Dash parts are authored in a face frame: a = right, b = up the face, c = toward the seats.
 import * as THREE from 'three';
 import { TM } from './mats.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 
@@ -13,50 +14,90 @@ const tiled = (w, h, rep, draw, srgb = true) => { const c = document.createEleme
 let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 
 export const DM = {
-  satin: () => std('dashSatin', { color: 0x2a2b2e, roughness: 0.44, metalness: 0.05 }),
-  /** the thick moulded frame round cluster and screen, a shade lighter and smoother than the face (7875, 5806) */
-  frame: () => std('dashFrame', { color: 0x36373a, roughness: 0.40, metalness: 0.12 }),
+  satin: () => std('dashSatin', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05 }),
+  /** the moulded frame round cluster and screen, a shade lighter and smoother than the face (7875, 5806) */
+  frame: () => std('dashFrame', { color: 0x37383c, roughness: 0.38, metalness: 0.15 }),
   piano: () => std('dashPiano', { color: 0x070708, roughness: 0.12, metalness: 0.2 }),
   cavity: () => std('dashCavity', { color: 0x030303, roughness: 0.95, side: THREE.DoubleSide }),
   vane: () => std('dashVane', { color: 0x222326, roughness: 0.38, metalness: 0.1 }),
   key: () => std('dashKey', { color: 0x17181a, roughness: 0.5 }),
   dull: () => std('dashRubber', { color: 0x161617, roughness: 0.78 }),
-  pad: () => std('dashPad', { color: 0x2b2c2f, roughness: 0.78 }),
+  /** soft pad and airbag cover: fine pebble, uv in metres (grainUV); the airbag cover uses it half as fine (7664) */
+  pad: () => { const m = std('dashPad', { color: 0x333438, roughness: 0.72 }); if (!m.bumpMap) { m.bumpMap = pebble(); m.bumpScale = 0.55; } return m; },
+  /** flocked lining of the gloveboxes */
+  liner: () => std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide }),
   seam: () => std('dashSeam', { color: 0x0c0c0d, roughness: 0.9 }),
-  thread: () => std('dashThread', { color: 0x5a5956, roughness: 0.85 }),
+  /** tone-on-tone thread on a see-through ribbon: at a distance it fades into one soft line instead of dots. v below 0.5 a row of stitches, above it the rim's cross lacing */
+  thread: () => { const m = std('dashThread', { color: 0x3c3e42, roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = threads(); return m; },
   silver: () => std('dashSilver', { color: 0xb4b7bb, roughness: 0.32, metalness: 0.9 }),
   /** turned aluminium of the knob grips: bright from any side (5488) */
-  alu: () => std('knobAlu', { color: 0xdcdee1, roughness: 0.26, metalness: 1 }),
-  /** dark aluminium brushed along its length: v runs across the grain (7874) */
-  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.82, ...grain('#6b6e73', 0.42) }),
-  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.78, ...grain('#62656b', 0.36) }),
+  alu: () => std('knobAlu', { color: 0xc3c7cc, roughness: 0.20, metalness: 1 }),
+  /** dark gunmetal, brushed along its length: v runs across the grain (7874, 7875) */
+  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#565960', 0.31) }),
+  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#4c4f55', 0.29) }),
   /** bright diamond-knurled strip on the console rails and the tray bar (5488) */
   knurl: () => { const m = std('railKnurl', { color: 0xb2b5b9, roughness: 0.42, metalness: 0.85 }); if (!m.bumpMap) { m.bumpMap = tiled(64, 64, [30, 30], (g) => { g.fillStyle = '#888'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = g.createRadialGradient(x * 16 + 8, y * 16 + 8, 0, x * 16 + 8, y * 16 + 8, 8); q.addColorStop(0, '#fff'); q.addColorStop(1, '#222'); g.fillStyle = q; g.fillRect(x * 16, y * 16, 16, 16); } }, false); m.bumpScale = 0.5; } return m; },
 };
-/** brushed metal: hairlines along u, only a few percent apart in tone; the look comes from the roughness */
+/** brushed metal: hairlines along u, in tone and gloss, from a tenth of a millimetre to one and a half wide, so that some of them can still be told apart at half a metre; each fades in and out along its way (skin: v = 8 per metre, one tile = 48 mm) */
 function grain(hex, rough) {
-  const n = parseInt(hex.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], L = Array.from({ length: 512 }, () => rnd());
-  const lines = (f) => tiled(512, 512, [1, 3], (g) => { for (let y = 0; y < 512; y++) { g.fillStyle = f(L[y]); g.fillRect(0, y, 512, 1); } for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.05; g.fillStyle = rnd() < 0.5 ? '#fff' : '#000'; g.fillRect(rnd() * 512 - 60, (rnd() * 512) | 0, 30 + rnd() * 220, 1); } g.globalAlpha = 1; }, false);
-  const map = lines((v) => `rgb(${base.map((c) => Math.round(c * (0.95 + v * 0.10))).join()})`); map.colorSpace = THREE.SRGBColorSpace;
-  return { map, roughnessMap: lines((v) => { const r = Math.round(255 * (rough - 0.05 + v * 0.10)); return `rgb(${r},${r},${r})`; }) };
+  const N = 512, n = parseInt(hex.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], L = new Float32Array(N);
+  for (const [w, k] of [[1, 0.42], [3, 0.34], [7, 0.24], [16, 0.16]]) for (let y = 0; y < N; y += w) { const v = (rnd() - 0.5) * 2 * k; for (let i = y; i < Math.min(N, y + w); i++) L[i] += v; }
+  const E = Array.from({ length: N }, () => [rnd() * 6.283, 0.25 + rnd() * 0.45]), lines = (f) => tiled(N, N, [1, 2.6], (g) => { const im = g.createImageData(N, N); for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) { const c = f(L[y] * (1 + E[y][1] * Math.sin(x / N * 6.283 + E[y][0]))); im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+  const map = lines((v) => base.map((c) => c * (1 + v * 0.075))); map.colorSpace = THREE.SRGBColorSpace;
+  return { map, roughnessMap: lines((v) => { const r = 255 * (rough + v * 0.05); return [r, r, r]; }) };
+}
+/** moulded pebble: 64 mm of 0.9 mm grains, seamless */
+function pebble() {
+  const S = 512, C = 72, px = S / C, P = Array.from({ length: C * C }, () => [0.2 + rnd() * 0.6, 0.2 + rnd() * 0.6, 0.75 + rnd() * 0.25]);
+  return tiled(S, S, [1 / 0.064, 1 / 0.064], (g) => { const im = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let a = 9, b = 9, h = 1; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = P[((iy + j + C) % C) * C + ((ix + i + C) % C)], d = Math.hypot(ix + i + q[0] - fx, iy + j + q[1] - fy); if (d < a) { b = a; a = d; h = q[2]; } else if (d < b) b = d; } const v = 255 * h * Math.min(1, (b - a) * 2.2), o = (y * S + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+}
+/** alpha of the threads: eight stitches of a plain row (lower half), four crossings of a lacing (upper half) per tile */
+function threads() {
+  return tiled(512, 128, [1, 1], (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 128); g.lineCap = 'round';
+    const line = (f) => { for (const [w, a] of [[13, 60], [9, 170], [5.5, 255]]) { g.lineWidth = w; g.strokeStyle = `rgb(${a},${a},${a})`; f(); } };
+    line(() => { for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(i * 64 + 11, 97); g.lineTo(i * 64 + 55, 95); g.stroke(); } });
+    line(() => { for (const s of [-1, 1]) { g.beginPath(); for (let i = -1; i <= 9; i++) { const x = i * 64, y = 32 + s * (i % 2 ? 23 : -23); if (i < 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); } });
+  }, false);
+}
+/** uv in metres, laid flat onto each part of the surface from its nearest axis; k < 1 makes a coarser grain */
+export function grainUV(g, k = 1) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), c = Math.abs(n.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i); uv[i * 2] = (b >= a && b >= c ? x : c > a ? x : y) * k; uv[i * 2 + 1] = (b >= a && b >= c ? z : c > a ? y : z) * k; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+/** ribbon for the thread material along rows of [left, right] points; pitch = length of one stitch (or half a lacing) */
+export function threadRibbon(rows, out, pitch, lacing = false) {
+  const g = skin(rows, out), uv = g.attributes.uv; let s = 0; rows.forEach((r, i) => { if (i) s += Math.hypot(...r[0].map((v, k) => (v + r[1][k] - rows[i - 1][0][k] - rows[i - 1][1][k]) / 2)); for (let j = 0; j < 2; j++) uv.setXY(i * 2 + j, s / (pitch * 8), (lacing ? 0.5 : 0) + 0.5 * j); }); return g;
+}
+/** sculpt.js reliefs face -z; turn one to face +z, toward the driver */
+export function toFront(g) {
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let i = 0; i < p.count; i++) { p.setZ(i, -p.getZ(i)); n.setZ(i, -n.getZ(i)); }
+  for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } return g;
 }
 
-/** All dash/wheel labels share one atlas (one material, so they merge into one draw call). */
+/** Colours the legends are drawn in: dull print by day, and what glows with the ignition on (0119, 5490: ice blue, red, blue, amber). */
+const DAY = { base: '#a2a6ab', red: '#b23a34', blue: '#4367a6', amber: '#a87a3a' }, LIT = { base: '#83edff', red: '#ff3a2c', blue: '#3f7dff', amber: '#ffa531' };
+export const INK = { ...DAY };
+/** All dash/wheel labels share one atlas (one material, so they merge into one draw call); a twin canvas holds what is lit. */
 const atlas = (() => {
-  let c = null, m = null, x = 4, y = 4, row = 0; const W = 2048, H = 2048;
+  let c = null, e = null, m = null, x = 4, y = 4, row = 0; const W = 2048, H = 2048;
+  const sheet = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [cv.getContext('2d'), t]; };
+  const paint = (k, ink, w, h, draw) => { Object.assign(INK, ink); k.save(); k.translate(x, y); k.beginPath(); k.rect(0, 0, w, h); k.clip(); k.fillStyle = k.strokeStyle = INK.base; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineCap = k.lineJoin = 'round'; draw(k, w, h); k.restore(); };
   return {
     mat: () => m,
-    add(w, h, draw) {
-      if (!c) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; c = cv.getContext('2d'); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m = new THREE.MeshStandardMaterial({ name: 'dashLabels', map: t, emissive: 0xdfe8ff, emissiveMap: t, emissiveIntensity: 0, transparent: true, roughness: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
+    add(w, h, draw, lit) {
+      if (!c) { let t, u; [c, t] = sheet(); [e, u] = sheet(); e.fillStyle = '#000'; e.fillRect(0, 0, W, H); m = new THREE.MeshStandardMaterial({ name: 'dashLabels', map: t, emissive: 0xffffff, emissiveMap: u, emissiveIntensity: 0, transparent: true, roughness: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
       if (x + w + 4 > W) { x = 4; y += row + 6; row = 0; }
       if (y + h > H) console.warn('[dash] label atlas is full');
-      c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.fillStyle = c.strokeStyle = '#d9dde2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineCap = c.lineJoin = 'round'; draw(c, w, h); c.restore();
+      paint(c, DAY, w, h, draw); if (lit) { paint(e, LIT, w, h, draw); m.emissiveMap.needsUpdate = true; }
       const r = { m, u0: x / W, u1: (x + w) / W, v0: 1 - (y + h) / H, v1: 1 - y / H }; x += w + 6; row = Math.max(row, h); m.map.needsUpdate = true; return r;
     },
   };
 })();
 export const labelMat = () => atlas.mat();
-export const label = (key, w, h, draw) => atlas.add(w, h, draw);
+/** lit: glows with the ignition on (legends do; paint and mesh do not) */
+export const label = (key, w, h, draw, lit = !key.startsWith('tweeter')) => atlas.add(w, h, draw, lit);
 /** plane for an atlas entry (or a plain material) */
 export function labelMesh(l, w, h) { const g = new THREE.PlaneGeometry(w, h); if (l.m) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, l.u0 + (l.u1 - l.u0) * uv.getX(i), l.v0 + (l.v1 - l.v0) * uv.getY(i)); } return new THREE.Mesh(g, l.m || l); }
 
@@ -75,6 +116,17 @@ export function skin(rows, out, { closed = false, uvS = 2, uvT = 8 } = {}) {
   if (vote < 0) for (let k = 0; k < idx.length; k += 3) { const q = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = q; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+/** Push z out by the piecewise linear P = [[x, z], ...]: triangles are cut at its kinks, so flat faces stay flat and need no more points than that. */
+export function fold(g, P) {
+  g = g.index ? g.toNonIndexed() : g; const names = Object.keys(g.attributes), off = {}; let w = 0; for (const k of names) { off[k] = w; w += g.attributes[k].itemSize; }
+  const n = g.attributes.position.count, V = Array.from({ length: n }, (_, i) => { const v = []; for (const k of names) { const a = g.attributes[k]; for (let j = 0; j < a.itemSize; j++) v.push(a.array[i * a.itemSize + j]); } return v; }), o = off.position, q = off.normal;
+  let T = []; for (let i = 0; i < n; i += 3) T.push([V[i], V[i + 1], V[i + 2]]);
+  for (const [x] of P) { const out = []; for (const t of T) { const d = t.map((v) => v[o] - x); if (d.every((e) => e <= 1e-6) || d.every((e) => e >= -1e-6)) { out.push(t); continue; } for (const s of [-1, 1]) { const c = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, a = d[i] * s, b = d[j] * s; if (a >= 0) c.push(t[i]); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const f = a / (a - b); c.push(t[i].map((e, k) => e + (t[j][k] - e) * f)); } } for (let i = 2; i < c.length; i++) out.push([c[0], c[i - 1], c[i]]); } } T = out; }
+  const arr = Object.fromEntries(names.map((k) => [k, []]));
+  for (const t of T) { const m = (t[0][o] + t[1][o] + t[2][o]) / 3; let i = 0; while (i < P.length && P[i][0] < m) i++; const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i)], k = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    for (const v of t) { const c = [...v]; c[o + 2] += a[1] + (v[o] - a[0]) * k; if (q !== undefined) { const nx = v[q] - k * v[q + 2], l = Math.hypot(nx, v[q + 1], v[q + 2]) || 1; c[q] = nx / l; c[q + 1] = v[q + 1] / l; c[q + 2] = v[q + 2] / l; } for (const e of names) for (let j = 0; j < g.attributes[e].itemSize; j++) arr[e].push(c[off[e] + j]); } }
+  const r = new THREE.BufferGeometry(); for (const k of names) r.setAttribute(k, new THREE.Float32BufferAttribute(arr[k], g.attributes[k].itemSize)); return r;
+}
 /** Outward normals (left of travel when side = 1) along an open 2D path; mitred so an offset keeps its width at corners. */
 export function normals2(path, side = 1) {
   const n = path.length, seg = []; for (let i = 0; i < n - 1; i++) { const dx = path[i + 1][0] - path[i][0], dy = path[i + 1][1] - path[i][1], l = Math.hypot(dx, dy) || 1; seg.push([(-dy / l) * side, (dx / l) * side]); }
@@ -86,27 +138,48 @@ export const sweepRows = (path, section, side = 1) => { const N = normals2(path,
 export function fine(path, step) { const o = [path[0]]; for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let j = 1; j <= k; j++) o.push(a.map((v, q) => v + ((b[q] ?? v) - v) * (j / k))); } return o; }
 
 /**
- * Rotary knob standing on z = 0. Coarse grip segments divided by narrow slots, flat glass or rubber face (7875, 5488).
- * Returns a group; face plane at z = depth − 0.0004.
+ * Rotary knob standing on z = 0 (5488, 7875): broad flat grip blocks with polished rims between narrow slots, a wide polished
+ * bevel round a black glass face. Returns a group; face plane at z = depth - 0.0006. `base`: radius of the smooth foot it stands on.
  */
-export function knob(r, depth, { grip = TM.chrome(), face = DM.piano(), slots = 18, rimW = 0.12 } = {}) {
-  const k = new THREE.Group(), per = 6, n = slots * per, prof = [[0.93, 0], [1, 0.0008], [1, depth * 0.62], [1, depth * 0.62], [0.985, depth - 0.0012], [0.965, depth - 0.0003], [1 - rimW, depth]], rows = [];
-  for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, q = i % per, cut = q === 0 ? 0.045 : 0; rows.push(prof.map(([f, z], j) => { const rr = r * (f - (j >= 1 && j <= 4 ? cut : j === 5 ? cut * 0.4 : 0)); return [Math.cos(a) * rr, Math.sin(a) * rr, z]; })); }
-  const g = new THREE.Mesh(skin(rows, (p) => [p[0], p[1], 0.002]), grip); g.name = 'knobGrip'; g.receiveShadow = true; k.add(g);
-  const cap = new THREE.Mesh(new THREE.LatheGeometry([[0, depth - 0.0004], [r * (0.96 - rimW), depth - 0.0004], [r * (1 - rimW) + 0.0002, depth - 0.0010]].map(([x, y]) => new THREE.Vector2(x, y)), 40), face); cap.rotation.x = Math.PI / 2; cap.name = 'knobFace'; k.add(cap);
-  { const p = cap.geometry; p.computeVertexNormals(); const nn = p.attributes.normal; if (nn.getY(0) < 0) { const ix = p.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } p.computeVertexNormals(); } }
+export function knob(r, depth, { grip = DM.alu(), rim = TM.chrome(), face = DM.piano(), slots = 14, bevel = 0.12 } = {}) {
+  const k = new THREE.Group(), turn = (P, m, name, seg = 48) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); const o = new THREE.Mesh(g, m); o.name = name; o.receiveShadow = true; k.add(o); return o; };
+  // grip: separate blocks over the front half, a dark core shows between them and carries on as the foot
+  const z0 = depth * (slots > 20 ? 0.10 : 0.34), z1 = depth * 0.80, pos = [], idx = [], gap = slots > 20 ? 0.12 : 0.055, e = 0.02, prof = [[-0.075, z0], [-0.012, z0], [0, z0 + 0.0006], [0, z1 - 0.0006], [-0.012, z1], [-0.075, z1]];
+  for (let s = 0; s < slots; s++) { const F = [[gap, -0.075], [gap, -0.008], [gap + e, 0], [0.5, 0], [1 - gap - e, 0], [1 - gap, -0.008], [1 - gap, -0.075]], v0 = pos.length / 3; F.forEach(([f, cut]) => { const a = ((s + f) / slots) * Math.PI * 2; for (const [d, z] of prof) { const q = r * (1 + Math.min(d, cut)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z); } }); for (let i = 0; i < F.length - 1; i++) for (let j = 0; j < 5; j++) { const p = v0 + i * 6 + j; idx.push(p, p + 6, p + 1, p + 1, p + 6, p + 7); } }
+  { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = toCreasedNormals(g, 0.6); const m = new THREE.Mesh(g, grip); m.name = 'knobGrip'; m.receiveShadow = true; k.add(m); }
+  // lathe profiles run so that they face outward
+  turn([[r * 0.935, 0], [r * 0.935, z1 + 0.0004]], DM.dull(), 'knobFoot', 36);
+  turn([[r * 0.95, z1 - 0.0004], [r * 0.985, z1 + 0.0002], [r * 0.985, z1 + 0.0002], [r * 0.975, z1 + (depth - z1) * 0.45], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel), depth], [r * (1 - bevel) - 0.0002, depth - 0.0007]], rim, 'knobRim');
+  const cap = turn([[r * (1 - bevel) + 0.0002, depth - 0.0006], [0, depth - 0.0006]], face, 'knobFace', 40); { const n = cap.geometry.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, 1); }
+  k.traverse((o) => { if (o.isMesh && o.name !== 'knobGrip') outward(o.geometry, o.name === 'knobFace'); });
   return k;
 }
+/** make a lathe's faces look away from the z axis (or along +z) */
+function outward(g, up) {
+  const p = g.attributes.position, ix = g.index.array, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); let v = 0;
+  for (let i = 0; i < ix.length; i += 3) { A.fromBufferAttribute(p, ix[i]); B.fromBufferAttribute(p, ix[i + 1]).sub(A); C.fromBufferAttribute(p, ix[i + 2]).sub(A); B.cross(C); v += up ? B.z : B.x * A.x + B.y * A.y + B.z * 0.2 * Math.hypot(A.x, A.y); }
+  if (v < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  if (!up) g.computeVertexNormals(); return g;
+}
 
-/** Slatted air vent filling the opening [a0, a1] × [b0, b1]: wedge vanes with a lit front edge, rear guides, thumb tab with bright ends. */
-export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabB = null, taper = 0 }) {
-  const w = a1 - a0, h = b1 - b0, cx = (a0 + a1) / 2, cy = (b0 + b1) / 2, add = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.receiveShadow = true; parent.add(m); return m; };
+/**
+ * Air vent filling the opening [a0, a1] x [b0, b1] whose floor lies at depth c: n thin blades 24 mm deep with a fine lit front edge,
+ * a solid sill of height `sill` below them, upright guides far back in the dark, and the thumb tab with bright ends (7874, 5490, 7875).
+ * `edge(b)`: optional [a0, a1] at height b, for an opening that follows the ring's curve.
+ */
+export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = null, sill = 0, edge = null }) {
+  const cx = (a0 + a1) / 2, h = b1 - b0, add = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.receiveShadow = true; parent.add(m); return m; }, at = edge || (() => [a0, a1]);
   const well = [[a0 - 0.002, b0 - 0.002], [a1 + 0.002, b0 - 0.002], [a1 + 0.002, b1 + 0.002], [a0 - 0.002, b1 + 0.002], [a0 - 0.002, b0 - 0.002]];
-  add(new THREE.Mesh(skin(well.map(([x, y]) => [[x, y, c - 0.003], [x, y, c - 0.046], [cx, cy, c - 0.046]]), [0, 0, 1]), DM.cavity()), 0, 0, 0, 'ventWell');
-  const vg = (len) => { const s = shapeFrom([[0, 0.0016], [0.003, 0.0021], [0.024, 0.0011], [0.024, -0.0011], [0.003, -0.0021], [0, -0.0016]]), g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); g.rotateY(Math.PI / 2); return g; };   // nose at z = 0, running back
-  for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, m = new THREE.Mesh(vg(w + 0.002 - taper * f), DM.vane()); m.rotation.x = 0.20; add(m, cx, b0 + h * f, c - 0.006, 'ventVane'); }
-  for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0018, h, 0.012), DM.vane()), a0 + (w * (i + 0.5)) / 4, cy, c - 0.036, 'ventRear');
-  const ty = tabB ?? b0 + (h * (Math.floor(n / 2) + 0.5)) / n, tw = Math.min(tab, w * 0.62);
-  const body = slab(roundedRectShape(tw, 0.0125, 0.0028), 0.016, 0.002, DM.key(), 2); add(body, cx, ty, c + 0.0045, 'ventTab');
-  for (const s of [-1, 1]) add(slab(roundedRectShape(0.0052, 0.0138, 0.0020), 0.0168, 0.0016, TM.chrome(), 2), cx + s * (tw / 2 - 0.0018), ty, c + 0.0052, 'ventTabEnd');
+  add(new THREE.Mesh(skin(well.map(([x, y]) => [[x, y, c - 0.003], [x, y, c - 0.052], [cx, (b0 + b1) / 2, c - 0.052]]), [0, 0, 1]), DM.cavity()), 0, 0, 0, 'ventWell');
+  const bs = b0 + sill, pos = [], idx = [], quad = (P) => { const k = pos.length / 3; pos.push(...P.flat()); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }, dh = Math.sin(0.20) * 0.024;
+  for (let i = 0; i < n; i++) {                                 // a blade: nose 1.5 mm high at z = 0, falling 0.2 rad toward the back
+    const y = bs + ((b1 - bs) * (i + 0.42)) / n, [p, q] = at(y), T = 0.00075, z = c - 0.005, zb = z - 0.024;
+    quad([[p, y - T, z], [q, y - T, z], [q, y + T, z], [p, y + T, z]]); quad([[p, y + T, z], [q, y + T, z], [q, y + dh + T, zb], [p, y + dh + T, zb]]); quad([[q, y - T, z], [p, y - T, z], [p, y + dh - T, zb], [q, y + dh - T, zb]]);
+  }
+  if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]]); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]]); }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, DM.vane()), 0, 0, 0, 'ventVane'); }
+  const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
+  const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
+  add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');
+  for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
 }

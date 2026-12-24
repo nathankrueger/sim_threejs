@@ -80,7 +80,7 @@ export function buildControls(app, root, parts) {
   for (const k of ['fl', 'fr']) {
     const m = cab.mirrors[k];
     const tele = new Actuator({ duration: 2.2, ease: ease.inOut, value: 1, apply: (t) => { m.tele.position.z = t * TRAVEL; } });
-    const fold = new Actuator({ duration: 2.4, ease: ease.inOut, apply: (t) => { m.fold.rotation.y = -t * 1.25; } });
+    const fold = new Actuator({ duration: 2.4, ease: ease.inOut, apply: (t) => { m.fold.rotation.y = -m.rest - t * (1.25 - m.rest); } });
     act['mirror.tele.' + k] = tele; act['mirror.fold.' + k] = fold;
     registerInteractable(m.fold, {
       id: 'truck.mirror.' + k, label: (k === 'fl' ? 'Driver' : 'Passenger') + ' tow mirror', group: G,
@@ -279,9 +279,9 @@ export function buildControls(app, root, parts) {
 
     // visuals: radiator fan, gas pedal, start-button backlight, engine shake
     if (engineBay?.fan) engineBay.fan.rotation.x += (E.rpm / 60) * Math.PI * 2 * dt * 0.7;
-    if (interior.gasPedal) interior.gasPedal.rotation.z = 0.45 - E.throttle * 0.25;
-    if (interior.startCapMat) interior.startCapMat.emissiveIntensity = ignitionOn() ? 1.4 : 0.15;
-    if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? (app.isNight ? 0.16 : 0.1) : 0;
+    if (interior.gasPedal) interior.gasPedal.rotation.z = -0.52 - E.throttle * 0.20;
+    if (interior.startCapMat) interior.startCapMat.emissiveIntensity = (ignitionOn() ? 1 : 0.12) * interior.screens.dim * (app.isNight ? 1 : 0.6);
+    if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;
     if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? 2 : 0;
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
     front.hoodPivot.position.y = front.hoodRestY + shake;

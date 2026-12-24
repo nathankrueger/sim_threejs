@@ -1,110 +1,157 @@
-// Steering wheel, column shroud, column shifter and stalks (photos 5490, 7664, 1524, 5488, 5806).
-// Wheel frame: x right, y up, z toward the driver. One satin carrier runs from the 9 and 3 o'clock wings into a wide
-// lower loop with a brushed inner lip; a domed airbag cover stands proud of it between two black key pods.
+// Steering wheel, column shroud, column shifter and turn stalk (photos 5490, 7664, 1524, 5488, 7874, 7875, 5806).
+// Wheel frame: x right, y up, z toward the driver, z = 0 in the middle of the rim. One satin carrier runs as an arch over the top
+// of the airbag cover from spoke to spoke and down into a wide loop with a brushed lip; the domed, pebbled cover lies inside the
+// rim's outline, between two black key pods. The column's parts are placed by points triangulated from the photos.
 import * as THREE from 'three';
-import { TM } from './mats.js';
+import { TM, decalMat, drawFordScript } from './mats.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
-import { fillet, relief } from './sculpt.js';
-import { DM, ss, lerp, label, labelMesh, skin } from './dash-kit.js';
+import { fillet, relief, sdf } from './sculpt.js';
+import { DM, ss, lerp, grainUV, label, labelMesh, skin, threadRibbon, toFront } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 
-/** sculpt.js reliefs face -z; turn one to face the driver */
-function toFront(g) {
-  const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let i = 0; i < p.count; i++) { p.setZ(i, -p.getZ(i)); n.setZ(i, -n.getZ(i)); }
-  for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } return g;
-}
 /** round tube of varying radius: pts [x, y, z], r(t) → [side, up] half sizes */
 function limb(pts, r, { seg = 28, sides = 20, e = 1 } = {}) {
   const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), fr = c.computeFrenetFrames(seg), rows = [], P = new THREE.Vector3(), mid = new Map(); let U = null;
   for (let i = 0; i <= seg; i++) { const t = i / seg; c.getPointAt(t, P); const T = fr.tangents[i]; if (!U) { U = new THREE.Vector3(0, 0, 1).cross(T).normalize(); } else { U.addScaledVector(T, -U.dot(T)).normalize(); } const V = new THREE.Vector3().crossVectors(T, U), [a, b] = r(t), row = []; for (let k = 0; k <= sides; k++) { const q = (k / sides) * Math.PI * 2, cs = Math.sign(Math.cos(q)) * Math.abs(Math.cos(q)) ** e, sn = Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** e; const v = [P.x + (U.x * cs * a + V.x * sn * b), P.y + (U.y * cs * a + V.y * sn * b), P.z + (U.z * cs * a + V.z * sn * b)]; mid.set(v, P.clone()); row.push(v); } rows.push(row); }
   const flat = rows.flat(); return skin(rows, (p) => { let m = null, d = 1e9; for (let i = 0; i < flat.length; i += sides + 1) { const q = mid.get(flat[i]), e2 = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 + (q.z - p[2]) ** 2; if (e2 < d) { d = e2; m = q; } } return [p[0] - m.x, p[1] - m.y, p[2] - m.z]; });
 }
+/** lathe about +z that faces outward (profile [r, z] from the foot up) */
+function turned(P, seg = 36) { const g = new THREE.LatheGeometry(P.map(([a, b]) => new THREE.Vector2(a, b)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); return g; }
+
+/** the oval on the cover: navy with smoky chrome letters, dark at night (5490, 7664, 0119) */
+const ovalMat = () => decalMat('fordOvalWheel', 512, 200, (g, w, h) => {
+  const q = g.createLinearGradient(0, 0, 0, h), oval = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, 7); g.fill(); }; q.addColorStop(0, '#1b2549'); q.addColorStop(1, '#0f1630');
+  g.fillStyle = '#8b9098'; oval(2); g.fillStyle = q; oval(9); drawFordScript(g, w, h, '#a3a8b0');
+}, { metal: 0.3, rough: 0.32 });
 
 export function buildWheel(rimMat) {
-  const w = new THREE.Group(), R = 0.184;
+  const w = new THREE.Group(), R = 0.180, T = 0.0166;
   const add = (m, x, y, z, name, parent = w) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
-  // rim: fuller at ten-and-two and four-and-eight, where the hands go; leather joints at each change of section
-  const rim = new THREE.TorusGeometry(R, 0.0160, 18, 112), p = rim.attributes.position, bump = (a) => { let k = 0; for (const c of [0.62, Math.PI - 0.62, -0.52, Math.PI + 0.52]) { let d = Math.abs(a - c); d = Math.min(d, Math.PI * 2 - d); k += 1 - ss(0.16, 0.42, d); } return k; };
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), k = 1 + 0.10 * bump(a), rr = Math.hypot(x, y), q = R + (rr - R) * k; p.setXYZ(i, (x / rr) * q, (y / rr) * q, p.getZ(i) * 1.12 * k); } rim.computeVertexNormals();
+  // rim: a little fuller at ten-and-two and four-and-eight, where the hands go; leather uv in metres, so the pebble is as long as it is wide
+  const bump = (a) => { let k = 0; for (const c of [0.62, Math.PI - 0.62, -0.52, Math.PI + 0.52]) { let d = Math.abs(a - c); d = Math.min(d, Math.PI * 2 - d); k += 1 - ss(0.16, 0.42, d); } return k; }, tube = (a) => T * (1 + 0.07 * bump(a));
+  const rim = new THREE.TorusGeometry(R, T, 20, 112), p = rim.attributes.position, uv = rim.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), k = tube(a) / T, rr = Math.hypot(x, y), q = R + (rr - R) * k; p.setXYZ(i, (x / rr) * q, (y / rr) * q, p.getZ(i) * 1.10 * k); uv.setXY(i, uv.getX(i) * Math.PI * 2 * R * 8, uv.getY(i) * Math.PI * 2 * T * 1.05 * 8); } rim.computeVertexNormals();
   add(new THREE.Mesh(rim, rimMat), 0, 0, 0, 'wheelRim');
-  for (const a of [1.02, Math.PI - 1.02, -0.30, Math.PI + 0.30, -1.02, Math.PI + 1.02]) { const t = add(new THREE.Mesh(new THREE.TorusGeometry(0.0169, 0.0006, 5, 28), DM.seam()), Math.cos(a) * R, Math.sin(a) * R, 0, 'wheelJoint'); t.rotation.set(Math.PI / 2, a, 0, 'ZYX'); t.rotation.set(0, 0, 0); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-Math.sin(a), Math.cos(a), 0)); t.scale.set(1.06, 1.06, 1); }
-  { // baseball stitch round the inside of the grip
-    const spans = [[0.24, Math.PI - 0.24], [-1.05, -0.36], [Math.PI + 0.36, Math.PI + 1.05]], N = 168, im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0005, 0.0005, 0.0058, 5, 1), DM.thread(), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tot = spans.reduce((s, [a, b]) => s + b - a, 0); let i = 0;
-    for (const [a, b] of spans) { const n = Math.round((N * (b - a)) / tot); for (let k = 0; k < n && i < N; k++, i++) { const t = a + ((b - a) * (k + 0.5)) / n, s = k % 2 ? 1 : -1, rr = R - 0.0163 * (1 + 0.10 * bump(t)); m4.compose(new THREE.Vector3(Math.cos(t) * rr, Math.sin(t) * rr, 0.0030 + s * 0.0017), q.setFromUnitVectors(up, new THREE.Vector3(-Math.sin(t), Math.cos(t), 0).multiplyScalar(0.8).add(new THREE.Vector3(0, 0, s * 0.6)).normalize()), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); } }
-    im.count = i; im.name = 'wheelStitch'; w.add(im);
+  // the leather's joints: tight dark seams at half past one, half past ten and below
+  for (const a of [Math.PI / 4, Math.PI * 0.75, -Math.PI / 4, -Math.PI * 0.75]) { const t = add(new THREE.Mesh(new THREE.TorusGeometry(tube(a) + 0.00005, 0.0005, 5, 28), DM.seam()), Math.cos(a) * R, Math.sin(a) * R, 0, 'wheelJoint'); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-Math.sin(a), Math.cos(a), 0)); t.scale.set(1.0, 1.10, 1); if (Math.abs(Math.cos(a)) > 0.1) { const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(a), Math.sin(a), 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(a), -Math.cos(a), 0)); t.quaternion.setFromRotationMatrix(M); } }
+  // carrier: arch, spokes and loop in one piece, lying lower than the rim's front
+  const zc = (x, y) => 0.0085 - 0.085 * Math.max(0, Math.abs(x) - 0.088) - 0.0055 * ss(0.045, 0.072, y) - 0.0015 * ss(-0.07, -0.11, y);
+  const half = [[0.0500, 0.0770], [0.0710, 0.0670], [0.0920, 0.0455], [0.1130, 0.0385], [0.1500, 0.0340], [0.1720, 0.0230], [0.1720, -0.0320], [0.1600, -0.0480], [0.1220, -0.0560], [0.0980, -0.0880], [0.0820, -0.1350], [0.0810, -0.1530], [0.0580, -0.1660], [0.0280, -0.1750]];
+  const outline = fillet([...half, ...half.map(([x, y]) => [-x, y]).reverse()], Array.from({ length: 28 }, (_, i) => [0.040, 0.030, 0.024, 0.030, 0.02, 0, 0, 0.014, 0.024, 0.030, 0.030, 0.006, 0.01, 0.02][i < 14 ? i : 27 - i]), 6);
+  const lip = fillet([[-0.0460, -0.0985], [0.0460, -0.0985], [0.0495, -0.1480], [0.0400, -0.1650], [-0.0400, -0.1650], [-0.0495, -0.1480]], [0.010, 0.010, 0.016, 0.014, 0.014, 0.016], 5), inn = fillet([[-0.0350, -0.1150], [0.0350, -0.1150], [0.0385, -0.1460], [0.0300, -0.1595], [-0.0300, -0.1595], [-0.0385, -0.1460]], [0.008, 0.008, 0.013, 0.011, 0.011, 0.013], 5);
+  add(new THREE.Mesh(toFront(relief(outline, [lip], zc, { cell: 0.020, roll: 0.0045, skirt: (x, y) => zc(x, y) - 0.016, holeSkirt: (x, y) => zc(x, y) - 0.010, k: 3 })), DM.satin()), 0, 0, 0, 'wheelCarrier');
+  { // the leather runs from the rim onto both spokes in one soft hollow, as if a ball had been rolled along between the two, and ends in a curved seam on the carrier; its edges are folded round the spoke (7664, 5490) ...
+    const curve = (P) => { const c = new THREE.CatmullRomCurve3(P.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'); return (t) => { const p = c.getPointAt(Math.min(1, Math.max(0, t))); return [p.x, p.y]; }; };
+    const hollow = (x, y, k) => { const a = Math.atan2(y, Math.abs(x)), t = tube(a), q = R - Math.hypot(x, y), ro = 0.0012 + 0.0150 * k, h = (zc(x, y) + 0.0011) / 1.10 + ro, dx = Math.sqrt((t + ro) ** 2 - h * h), qt = dx * t / (t + ro); return q >= dx ? 1.10 * (h - ro) : q >= qt ? 1.10 * (h - Math.sqrt(Math.max(0, ro * ro - (dx - q) ** 2))) - 0.0003 * ss(qt + 0.0030, qt, q) : 1.10 * Math.sqrt(t * t - q * q) - 0.0003 - 0.10 * (qt - q); };      // a hair below the rim's skin where it goes under
+    const level = (x, y) => zc(x, y) + 0.0011;                   // at its edges the leather lies flat on the spoke and runs straight in under the rim's skin, so no ledge stands out beside the grip
+    // outer edges at the top and the bottom of the spoke: along the carrier, round the inner corner, in under the rim's skin
+    const top = curve([[0.1385, 0.0360], [0.1445, 0.0352], [0.1505, 0.0358], [0.1548, 0.0392], [0.1570, 0.0445], [0.1590, 0.0525]]), low = curve([[0.1440, -0.0535], [0.1466, -0.0541], [0.1489, -0.0564], [0.1500, -0.0605], [0.1499, -0.0655], [0.1491, -0.0715], [0.1480, -0.0770]]);
+    const edge = (c, s, r0) => (u) => { const p = c(u), a = c(u - 0.01), b = c(u + 0.01), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l * s, (b[0] - a[0]) / l * s], r = lerp(r0, 0.0010, ss(0.55, 0.95, u)); return { p: [p[0] - n[0] * r, p[1] - n[1] * r], n, r }; }, E0 = edge(top, 1, 0.0040), E1 = edge(low, -1, 0.0026);
+    const A = curve([E0(0).p, [0.1465, 0.0250], [0.1525, 0.0165], [0.1558, 0.0070], [0.1565, -0.0080], [0.1560, -0.0250], [0.1525, -0.0400], E1(0).p]), B0 = E0(1).p, B1 = E1(1).p, a0 = Math.atan2(B0[1], B0[0]), a1 = Math.atan2(B1[1], B1[0]), rB = (t) => lerp(Math.hypot(...B0), Math.hypot(...B1), t) + 0.0016 * Math.sin(Math.PI * t), B = (t) => { const a = lerp(a0, a1, t); return [Math.cos(a) * rB(t), Math.sin(a) * rB(t)]; };
+    const at = (t, u) => { const a = A(t), b = B(t), c = E0(u).p, d = E1(u).p, A0 = E0(0).p, A1 = E1(0).p; return [0, 1].map((k) => (1 - u) * a[k] + u * b[k] + (1 - t) * c[k] + t * d[k] - ((1 - t) * ((1 - u) * A0[k] + u * B0[k]) + t * ((1 - u) * A1[k] + u * B1[k]))); }, soft = (t) => ss(0, 0.24, t) * ss(1, 0.76, t);
+    const U = [0, 0.12, 0.24, 0.36, 0.47, 0.57, 0.66, 0.75, 0.84, 0.92, 1], T1 = [0, 0.02, 0.05, 0.09, 0.14, 0.20, 0.28, 0.36, 0.45, 0.54, 0.63, 0.72, 0.80, 0.86, 0.91, 0.95, 0.98, 1], tilt = [[1, 0.0100], [1, 0], [0.866, 0], [0.5, 0]];
+    const line = (t) => { const o = U.map((u) => { const [x, y] = at(t, u); return [x, y, lerp(level(x, y), hollow(x, y, soft(t)), ss(0, 0.10, t) * ss(1, 0.90, t))]; }), [p, q] = o, l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return [[p[0] - n[0] * 0.0009, p[1] - n[1] * 0.0009, p[2] - 0.0030], [p[0] - n[0] * 0.0006, p[1] - n[1] * 0.0006, p[2] - 0.0004], ...o]; };
+    const fold = (e, t) => { const o = line(t); return tilt.map(([s, d]) => o.map((p, j) => { const { n, r } = e(j < 2 ? 0 : U[j - 2]); return [p[0] + n[0] * r * s, p[1] + n[1] * r * s, p[2] - r * (1 - Math.sqrt(1 - s * s)) - d]; })); }, web = [...fold(E0, 0), ...T1.map(line), ...fold(E1, 1).reverse()], flip = (L) => L.map((r) => r.map(([x, y, z]) => [-x, y, z]));
+    for (const W of [web, flip(web)]) { const g = skin(W, [0, 0, 1]), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - p.getZ(i)) * 8, (p.getY(i) + p.getZ(i)) * 8); add(new THREE.Mesh(g, rimMat), 0, 0, 0, 'wheelSpokeLeather');
+      add(new THREE.Mesh(skin(W.slice(5, -5).map((r) => { const [p, q] = [r[1], r[2]], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [0.0002, 0.0014].map((d) => { const x = p[0] - (q[0] - p[0]) / l * d, y = p[1] - (q[1] - p[1]) / l * d; return [x, y, zc(x, y) + 0.0002]; }); }), [0, 0, 1]), DM.seam()), 0, 0, 0, 'wheelSpokeSeam').castShadow = false; }
+    // ... and the lacing follows the edge: two threads crossing each other all the way, tone on tone, on the innermost side of the grip
+    const grip = (t, q) => { const k = tube(t) + 0.0006, r = R - k * Math.cos(q); return [Math.cos(t) * r, Math.sin(t) * r, k * 1.10 * Math.sin(q) + 0.0002]; };
+    const reach = (e) => { let u = 1; while (u > 0.1) { const { p, n, r } = e(u), x = p[0] + n[0] * r, y = p[1] + n[1] * r; if (Math.hypot(x, y) < R - tube(Math.atan2(y, x)) - 0.0002) return [u, Math.atan2(y, x)]; u -= 0.01; } return [u, 0]; }, [uT, aT] = reach(E0), [uL, aL] = reach(E1);      // how far the edge runs free of the grip
+    const along = (e, last) => Array.from({ length: 9 }, (_, i) => lerp(0.04, last, i / 8)).map((u) => { const { p, n, r } = e(u), z = level(p[0], p[1]) - r, w = Math.max(r, 0.0022); return [0.75, 1.95].map((t) => { const k = (w + 0.0004) / Math.cos(0.60); return [p[0] + n[0] * (k * Math.sin(t) + r - w), p[1] + n[1] * (k * Math.sin(t) + r - w), z + r - w + k * Math.cos(t)]; }); }), up = along(E0, uT), dn = along(E1, uL);
+    const arc = (a, b) => Array.from({ length: Math.round((b - a) * 22) + 1 }, (_, i) => { const t = lerp(a, b, i / Math.round((b - a) * 22)); return [grip(t, 0.36), grip(t, -0.06)]; }), below = [...arc(-1.02, aL - 0.030), ...dn.slice().reverse()];
+    for (const rows of [[...up, ...arc(aT + 0.030, Math.PI - aT - 0.030), ...flip(up).reverse()], below, flip(below)]) add(new THREE.Mesh(threadRibbon(rows, (q) => [-q[0], -q[1], 0.1], 0.0052, true), DM.thread()), 0, 0, 0, 'wheelStitch').castShadow = false;
   }
-  // carrier
-  const zc = (x, y) => { const r = Math.hypot(x, y); return 0.0275 - 0.25 * Math.max(0, r - 0.086) - (y < -0.08 ? 0.02 * ss(0.10, 0.17, r) * 0 : 0); };
-  const half = [[0.050, 0.0880], [0.0790, 0.0660], [0.0960, 0.0470], [0.1500, 0.0440], [0.1755, 0.0400], [0.1755, -0.0360], [0.1560, -0.0500], [0.1080, -0.0560], [0.0860, -0.0680], [0.0800, -0.1120], [0.0860, -0.1470], [0.0880, -0.1560], [0.0600, -0.1690], [0.0300, -0.1775]];
-  const outline = fillet([...half, ...half.map(([x, y]) => [-x, y]).reverse()], half.map(() => 0).concat(half.map(() => 0)).map((_, i) => [0.022, 0.030, 0.014, 0.020, 0, 0, 0.014, 0.020, 0.016, 0.040, 0.020, 0, 0, 0][i < 14 ? i : 27 - i]), 6);
-  const hs = [[-0.0350, -0.0950], [0.0350, -0.0950], [0.0530, -0.1360], [0.0440, -0.1510], [-0.0440, -0.1510], [-0.0530, -0.1360]], hl = fillet(hs, [0.009, 0.009, 0.014, 0.012, 0.012, 0.014], 5);
-  add(new THREE.Mesh(toFront(relief(outline, [hl], zc, { cell: 0.020, roll: 0.0048, skirt: (x, y) => zc(x, y) - 0.020, holeSkirt: (x, y) => zc(x, y) - 0.022, k: 3 })), DM.frame()), 0, 0, 0, 'wheelCarrier');
-  { // brushed lip lining the loop
-    const cx = 0, cy = -0.123, ring = [...hl, hl[0]], ds = [[1.115, 0.0004], [1.105, 0.0018], [1.030, 0.0014], [1.000, -0.0010], [0.975, -0.0060], [0.955, -0.0190]];
-    add(new THREE.Mesh(skin(ring.map(([x, y]) => ds.map(([k, z]) => { const X = cx + (x - cx) * k, Y = cy + (y - cy) * k; return [X, Y, zc(X, Y) + z]; })), (q) => [cx - q[0], cy - q[1], 0.05]), DM.brushed()), 0, 0, 0, 'wheelLoopLip');
+  { // brushed lip lining the loop, sloping down to its opening
+    const ds = [[0.06, 0.0004], [0.10, 0.0012], [0.16, 0.0010], [0.88, -0.0070], [1.0, -0.0090], [1.03, -0.0200]], L = [...lip, lip[0]], I = [...inn, inn[0]];
+    add(new THREE.Mesh(skin(L.map(([x, y], i) => ds.map(([k, z]) => { const X = lerp(x, I[i][0], k), Y = lerp(y, I[i][1], k); return [X, Y, zc(X, Y) + z]; })), (q) => [-q[0], -0.133 - q[1], 0.05]), DM.brushed()), 0, 0, 0, 'wheelLoopLip');
   }
-  // airbag cover: grained, domed, breaking back above the brow line
-  const po = fillet([[-0.0520, 0.0790], [0.0520, 0.0790], [0.0800, 0.0520], [0.0790, -0.0180], [0.0460, -0.0800], [-0.0460, -0.0800], [-0.0790, -0.0180], [-0.0800, 0.0520]], [0.030, 0.030, 0.026, 0.030, 0.022, 0.022, 0.030, 0.026], 8);
-  const zp = (x, y) => 0.0470 + 0.0070 * (1 - (x / 0.085) ** 2) * (1 - (y / 0.095) ** 2) - 0.32 * Math.max(0, y - 0.045) * ss(0.045, 0.056, y);
-  add(new THREE.Mesh(toFront(relief(po, [], zp, { cell: 0.016, roll: 0.0080, skirt: 0.0240, k: 2 })), padSkin()), 0, 0, 0, 'airbagPad');
-  const oy = 0.0110, oz = zp(0, oy) + 0.0006, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0305, 56), null); w.userData.oval = ov; add(ov, 0, oy, oz + 0.0016, 'wheelOval'); ov.scale.set(1, 0.42, 1);
-  { const rO = new THREE.Mesh(new THREE.LatheGeometry([[0.0302, 0.0014], [0.0306, 0.0026], [0.0316, 0.0030], [0.0326, 0.0022], [0.0330, -0.0014]].map(([x, y]) => new THREE.Vector2(x, y)), 56), TM.chromeDS()); rO.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(rO); o.scale.set(1, 0.43, 1); o.position.set(0, oy, oz - 0.0004); rO.name = 'wheelOvalRim'; w.add(o); }
-  add(labelMesh(label('airbag', 220, 120, (c) => { c.strokeStyle = c.fillStyle = 'rgba(8,8,9,0.85)'; c.font = '600 30px Arial'; c.letterSpacing = '4px'; c.fillText('AIRBAG', 110, 30); c.lineWidth = 5; c.beginPath(); c.arc(110, 74, 20, 0.3, 2.84); c.stroke(); c.beginPath(); c.arc(110, 92, 6, 0, 7); c.stroke(); }), 0.0330, 0.0180), 0, -0.0300, zp(0, -0.03) + 0.0007, 'airbagText');
+  // airbag cover: pebbled, gently domed, breaking back above a crisp crease that runs across under its top
+  const po = fillet([[-0.0520, 0.0725], [0.0520, 0.0725], [0.0840, 0.0530], [0.0850, -0.0480], [0.0560, -0.0880], [-0.0560, -0.0880], [-0.0850, -0.0480], [-0.0840, 0.0530]], [0.030, 0.030, 0.024, 0.026, 0.022, 0.022, 0.026, 0.024], 8);
+  const brow = (x) => 0.0440 - 3.0 * x * x, zp = (x, y) => 0.0138 + 0.0048 * (1 - (x / 0.090) ** 2) * (1 - (y / 0.105) ** 2) - 0.15 * (y - brow(x) + Math.hypot(y - brow(x), 0.0045));
+  const pad = toFront(relief(po, [], zp, { cell: 0.013, roll: 0.0062, skirt: 0.0020, k: 3, fine: (x, y) => Math.abs(y - brow(x)) < 0.012 })); grainUV(pad, 0.62);
+  add(new THREE.Mesh(pad, DM.pad()), 0, 0, 0, 'airbagPad');
+  const oy = -0.0130, oz = zp(0, oy) + 0.0003, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0278, 56), ovalMat()); add(ov, 0, oy, oz + 0.0010, 'wheelOval'); ov.scale.set(1, 0.405, 1);
+  { const o = new THREE.Mesh(skin(Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * Math.PI * 2, C = Math.cos(a), S2 = Math.sin(a); return [[0.0276, 0.0109, 0.0009], [0.0281, 0.0114, 0.0018], [0.0287, 0.0120, 0.0020], [0.0293, 0.0126, 0.0015], [0.0296, 0.0129, -0.0008]].map(([rx, ry, z]) => [C * rx, S2 * ry, z]); }), [0, 0, 1]), TM.chrome()); add(o, 0, oy, oz, 'wheelOvalRim'); }
+  add(labelMesh(label('airbag', 220, 120, (c) => { c.strokeStyle = c.fillStyle = 'rgba(8,8,9,0.85)'; c.font = '600 30px Arial'; c.letterSpacing = '4px'; c.fillText('AIRBAG', 110, 30); c.lineWidth = 5; c.beginPath(); c.arc(110, 74, 20, 0.3, 2.84); c.stroke(); c.beginPath(); c.arc(110, 92, 6, 0, 7); c.stroke(); }, false), 0.0300, 0.0164), 0, -0.0445, zp(0, -0.0445) + 0.0006, 'airbagText');
   // key pods
+  const kx = 0.86, ky = 0.70;
   for (const s of [-1, 1]) {
-    const G = new THREE.Group(); G.position.set(s * 0.1215, -0.0015, zc(0.1215, 0) + 0.0016); G.rotation.y = s * 0.245; w.add(G);
-    const mir = (P2) => (s > 0 ? P2 : P2.map(([x, y]) => [-x, y]).reverse()), plate = (P2, z, d, b, m, name) => add(slab(shapeFrom(mir(P2)), d, b, m, 2), 0, 0, z, name, G);
-    plate(fillet([[-0.0405, 0.0325], [0.0200, 0.0355], [0.0370, 0.0220], [0.0390, -0.0140], [0.0250, -0.0370], [-0.0405, -0.0380]], [0.004, 0.008, 0.008, 0.010, 0.010, 0.004], 5), 0.0012, 0.008, 0.0016, DM.piano(), 'wheelPod');
-    const cap = (P2, id, w0, h0, W, H) => { plate(fillet(P2, 0.0014, 3), 0.0032, 0.004, 0.0007, DM.key(), id + 'Cap'); let x = 0, y = 0; for (const q of P2) { x += q[0] / P2.length; y += q[1] / P2.length; } add(labelMesh(label('w_' + id, W, H, ICON[id]), w0, h0), s * x, y, 0.0036, id + 'Icon', G); };
-    const q = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T = -0.0072, Lb = -0.0142;
+    const G = new THREE.Group(); G.position.set(s * 0.1180, -0.0155, zc(0.1180, 0) + 0.0016); G.rotation.y = s * 0.085; w.add(G);
+    const mir = (P2) => (s > 0 ? P2 : P2.map(([x, y]) => [-x, y]).reverse()).map(([x, y]) => [x * kx, y * ky]), plate = (P2, z, d, b, m, name) => add(slab(shapeFrom(mir(P2)), d, b, m, 2), 0, 0, z, name, G);
+    plate(fillet([[-0.0405, 0.0325], [0.0200, 0.0355], [0.0370, 0.0220], [0.0390, -0.0140], [0.0250, -0.0370], [-0.0405, -0.0380]], [0.004, 0.008, 0.008, 0.010, 0.010, 0.004], 5), 0.0012, 0.006, 0.0016, DM.piano(), 'wheelPod');
+    const cap = (P2, id, w0, h0, W, H) => { plate(fillet(P2, 0.0014, 3), 0.0030, 0.004, 0.0006, DM.key(), id + 'Cap'); let x = 0, y = 0; for (const q of P2) { x += q[0] / P2.length; y += q[1] / P2.length; } add(labelMesh(label('w_' + id, W, H, ICON[id]), w0 * 0.80, h0 * 0.80), s * x * kx, y * ky, 0.0034, id + 'Icon', G); };
+    const q = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T2 = -0.0072, Lb = -0.0142;
     // inner column, middle stack, outer column (cut corner), then the bright line and three keys under it
-    if (s > 0) cap(q(-0.0385, -0.0162, T, 0.0310), 'back', 0.0160, 0.0140, 128, 112);
-    else { cap(q(-0.0385, -0.0162, T + 0.0194, 0.0310), 'gap', 0.0130, 0.0130, 104, 104); cap(q(-0.0385, -0.0162, T, T + 0.0184), 'lane', 0.0130, 0.0130, 104, 104); }
+    if (s > 0) cap(q(-0.0385, -0.0162, T2, 0.0310), 'back', 0.0160, 0.0140, 128, 112);
+    else { cap(q(-0.0385, -0.0162, T2 + 0.0194, 0.0310), 'gap', 0.0130, 0.0130, 104, 104); cap(q(-0.0385, -0.0162, T2, T2 + 0.0184), 'lane', 0.0130, 0.0130, 104, 104); }
     [['up', 'setp'], ['ok', 'xo'], ['down', 'setm']].forEach((id, i) => { const y1 = 0.0318 - i * 0.0130; cap(q(-0.0152, 0.0068, y1 - 0.0120, y1), id[s > 0 ? 0 : 1], s > 0 ? 0.0100 : 0.0145, 0.0075, s > 0 ? 80 : 116, 60); });
-    cap([[0.0078, T], [0.0360, T], [0.0352, 0.0205], [0.0195, 0.0332], [0.0078, 0.0328]], s > 0 ? 'menu' : 'acc', s > 0 ? 0.0180 : 0.0165, s > 0 ? 0.0140 : 0.0165, s > 0 ? 144 : 128, s > 0 ? 112 : 128);
-    plate(q(-0.0390, 0.0372, -0.0122, -0.0092), 0.0036, 0.004, 0.0010, DM.silver(), 'wheelPodLine');
+    cap([[0.0078, T2], [0.0360, T2], [0.0352, 0.0205], [0.0195, 0.0332], [0.0078, 0.0328]], s > 0 ? 'menu' : 'acc', s > 0 ? 0.0180 : 0.0165, s > 0 ? 0.0140 : 0.0165, s > 0 ? 144 : 128, s > 0 ? 112 : 128);
+    plate(q(-0.0390, 0.0372, -0.0128, -0.0086), 0.0036, 0.004, 0.0009, DM.silver(), 'wheelPodLine');
     const lo = s > 0 ? ['phone', 'prev', 'next'] : ['voice', 'volp', 'volm']; cap(q(-0.0385, -0.0162, -0.0362, Lb), lo[0], 0.0140, 0.0110, 112, 88); cap(q(-0.0152, 0.0068, -0.0362, Lb), lo[1], 0.0140, 0.0110, 112, 88); cap([[0.0078, -0.0360], [0.0222, -0.0352], [0.0345, Lb], [0.0078, Lb]], lo[2], 0.0130, 0.0100, 104, 80);
   }
   return w;
 }
-let _pad = null;
-const padSkin = () => { if (!_pad) { _pad = new THREE.MeshStandardMaterial({ name: 'airbagSkin', color: 0x232326, roughness: 0.62 }); } return _pad; };
 
 /**
- * Column shroud, shifter and turn stalk, added to `gs` (seat frame) at the wheel pivot (x, y, z) tilted by `tilt`.
- * Fills controls.shifter and controls.turnStalk.
+ * Column shroud, shifter and turn stalk, added to `gs` (seat frame, dx ahead of the world's) at the wheel pivot (x, y, z) tilted by
+ * `tilt`. Column frame: x right, y up across the column, z toward the driver. Fills controls.shifter and controls.turnStalk.
  */
-export function buildColumn(gs, { x, y, z, tilt }, controls) {
+export function buildColumn(gs, { x, y, z, tilt }, controls, dx = 0) {
   const f = new THREE.Group(), s = Math.sin(tilt), c = Math.cos(tilt); f.name = 'steeringColumn'; f.position.set(x, y, z);
   f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(s, c, 0), new THREE.Vector3(-c, s, 0))); gs.add(f);
   const add = (m, parent, name, px = 0, py = 0, pz = 0) => { m.name = name; m.castShadow = m.receiveShadow = true; m.position.set(px, py, pz); parent.add(m); return m; };
-  const sec = (zz, hw, up, dn, e = 0.74) => Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); return [Math.sign(C) * Math.abs(C) ** e * hw, Math.sign(S) * Math.abs(S) ** e * (S > 0 ? up : dn), zz]; });
-  const rad = (p) => [p[0], p[1], 0];
-  add(new THREE.Mesh(skin([sec(-0.012, 0.046, 0.046, 0.050), sec(-0.046, 0.052, 0.046, 0.054)], rad), DM.dull()), f, 'columnGaiter');
-  const RS = [[-0.0385, 0.060, 0.048, 0.058], [-0.0400, 0.0665, 0.0530, 0.0640], [-0.0450, 0.0690, 0.0550, 0.0670], [-0.0800, 0.0750, 0.0570, 0.0710], [-0.1300, 0.0820, 0.0560, 0.0760], [-0.1900, 0.0880, 0.0510, 0.0800], [-0.2500, 0.0920, 0.0440, 0.0830], [-0.3100, 0.0950, 0.0380, 0.0840]];
-  add(new THREE.Mesh(skin(RS.map((r) => sec(...r)), rad), DM.satin()), f, 'columnShroud');
-  add(new THREE.Mesh(skin([[0.0665, -0.0405], [0.046, -0.0386]].map(([hw, zz]) => sec(zz, hw, hw * 0.80, hw * 0.96)), [0, 0, 1]), DM.satin()), f, 'columnFace');
-  for (const q of [-1, 1]) add(new THREE.Mesh(skin(RS.slice(1).map(([zz, hw]) => [-1, 1].map((k) => [q * (hw + 0.0004), -0.004 + k * 0.0007, zz])), [q, 0, 0]), DM.seam()), f, 'columnJoint');
-  // boot in an oval recess on the right flank
-  const B = new THREE.Group(); B.position.set(0.0850, 0.0080, -0.1420); B.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0.10, 0.02).normalize()); f.add(B);
-  { const el = (k, d) => { const p = fillet([[-0.0310 * k, -0.0460 * k], [0.0310 * k, -0.0460 * k], [0.0310 * k, 0.0400 * k], [-0.0310 * k, 0.0400 * k]], 0.027 * k, 7); p.push(p[0]); return p.map(([u, v]) => [u, v, d]); }, prof = [[1.06, -0.006], [1.06, 0.0030], [1.03, 0.0056], [0.98, 0.0060], [0.92, 0.0044], [0.86, -0.0010], [0.80, -0.0060]].map(([k, d]) => el(k, d));
-    add(new THREE.Mesh(skin(prof[0].map((_, i) => prof.map((r) => r[i])), [0, 0, 1]), DM.frame()), B, 'bootBezel');
-    const n = 32, tilt2 = [0.0, 0.022], cone = [[0.026, 0.036, 0, 0.002], [0.0225, 0.031, 0.003, 0.010], [0.0175, 0.0225, 0.010, 0.020], [0.0135, 0.0150, 0.017, 0.030], [0.0105, 0.0105, 0.0215, 0.038], [0.0098, 0.0098, 0.0228, 0.041]].map(([a, b, dy, d], j) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * Math.PI * 2, fold = 1 + (j > 0 && j < 4 ? 0.075 * Math.cos(t * 5 + j) : 0); return [Math.cos(t) * a * fold + tilt2[0], Math.sin(t) * b * fold - 0.006 + dy, d]; }));
-    add(new THREE.Mesh(skin(cone, (p) => [p[0], p[1] - 0.004, 0.02]), DM.dull()), B, 'shiftBoot'); }
-  // shifter: slim stalk out of the boot, swelling into the grip; chrome-ringed M button on the end
+  /** a point of the photos (world) in the column's frame */
+  const at = (wx, wy, wz) => { const a = wx - dx - x, b = wy - y; return [wz - z, a * s + b * c, -a * c + b * s]; };
+  const E = 0.62, side = (u, hw, up, dn) => { const S = Math.min(1, Math.abs(u) / (u > 0 ? up : dn)) ** (1 / E); return hw * Math.sqrt(Math.max(0, 1 - S * S)) ** E; };
+  const sec = (zz, hw, up, dn) => Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); return [Math.sign(C) * Math.abs(C) ** E * hw, Math.sign(S) * Math.abs(S) ** E * (S > 0 ? up : dn), zz]; }), rad = (p) => [p[0], p[1], 0];
+  add(new THREE.Mesh(skin([sec(-0.004, 0.046, 0.044, 0.048), sec(-0.026, 0.050, 0.044, 0.052)], rad), DM.dull()), f, 'columnGaiter');
+  // front shroud behind the wheel, then a joint, then the wide rear shroud that runs into the dash
+  add(new THREE.Mesh(skin([[-0.0225, 0.0560, 0.0450, 0.0600], [-0.0240, 0.0620, 0.0500, 0.0680], [-0.0300, 0.0655, 0.0525, 0.0730], [-0.0600, 0.0715, 0.0555, 0.0880], [-0.0960, 0.0775, 0.0575, 0.0985], [-0.0990, 0.0765, 0.0565, 0.0975]].map((r) => sec(...r)), rad), DM.satin()), f, 'columnShroud');
+  add(new THREE.Mesh(skin([[0.0620, -0.0243], [0.044, -0.0225]].map(([hw, zz]) => sec(zz, hw, hw * 0.80, hw * 1.02)), [0, 0, 1]), DM.satin()), f, 'columnFace');
+  add(new THREE.Mesh(skin([sec(-0.0970, 0.0755, 0.0555, 0.0960), sec(-0.1040, 0.0755, 0.0555, 0.0960)], rad), DM.seam()), f, 'columnJoint');
+  const Z = (zz) => { const P = [[-0.1010, 0.0790, 0.0585, 0.1010], [-0.1030, 0.0825, 0.0600, 0.1040], [-0.1080, 0.0850, 0.0605, 0.1055], [-0.1300, 0.0880, 0.0600, 0.1060], [-0.2300, 0.0890, 0.0560, 0.1040], [-0.3100, 0.0880, 0.0500, 0.1000]]; let i = 1; while (i < P.length - 1 && P[i][0] > zz) i++; const t = Math.min(1, Math.max(0, (P[i - 1][0] - zz) / (P[i - 1][0] - P[i][0]))); return P[i].slice(1).map((v, k) => lerp(P[i - 1][k + 1], v, t)); };
+  // the shifter's recess in its right flank: outline traced from 7875 and 5488 (points [z, up])
+  const RO = [[3.3900, 1.4485], [3.4120, 1.4475], [3.4430, 1.4335], [3.4670, 1.4060], [3.4715, 1.3680], [3.4630, 1.3320], [3.4450, 1.3120], [3.4270, 1.3075], [3.3990, 1.3200], [3.3795, 1.3450], [3.3790, 1.3750], [3.3860, 1.4140]].map(([a, b]) => at(a, b, 0)).map((p) => [p[2], p[1]]), RC = (() => { const q = new THREE.CatmullRomCurve3(RO.map(([a, b]) => new THREE.Vector3(a, b, 0)), true, 'centripetal').getSpacedPoints(64); return q.slice(0, -1).map((v) => [v.x, v.y]); })(), inside = sdf([RC]);
+  const DEEP = 0.0215, flank = (zz, u) => side(u, ...Z(zz));
+  {
+    const rows = [], zs = [-0.1010, -0.1020, -0.1035, -0.1055]; for (let q = -0.108; q > -0.236; q -= 0.0042) zs.push(q); zs.push(-0.250, -0.280, -0.310);
+    for (const zz of zs) { const [hw, up, dn] = Z(zz), row = []; for (let i = 0; i <= 36; i++) { const u = lerp(-0.088, 0.0535, i / 36), k = Math.min(1, Math.max(-1, u / (u > 0 ? 0.0605 : 0.1060))), v = k * (u > 0 ? up : dn), d = DEEP * ss(-0.0005, 0.0060, inside(zz, v)); row.push([side(v, hw, up, dn) - d, v, zz]); } for (let i = 1; i < 26; i++) { const a = lerp(1.17, Math.PI * 2 - 1.02, i / 26), C = Math.cos(a), S = Math.sin(a); row.push([Math.sign(C) * Math.abs(C) ** E * hw, Math.sign(S) * Math.abs(S) ** E * (S > 0 ? up : dn), zz]); } row.push([...row[0]]); rows.push(row); }
+    add(new THREE.Mesh(skin(rows, rad), DM.satin()), f, 'columnShroud');
+    // bezel in two steps round the recess
+    const n = RC.length, ds = [[-0.0042, -0.0006], [-0.0036, 0.0012], [-0.0016, 0.0020], [0.0004, 0.0014], [0.0010, -0.0004], [0.0028, -0.0008], [0.0040, -0.0020], [0.0052, -0.0110]], ring = RC.map((p, i) => { const a = RC[(i - 1 + n) % n], b = RC[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, sg = inside(p[0] + nx * 0.002, p[1] + ny * 0.002) > 0 ? 1 : -1; return ds.map(([d, h]) => { const zz = p[0] + nx * d * sg, u = p[1] + ny * d * sg; return [flank(zz, u) + h, u, zz]; }); }); ring.push(ring[0]);
+    add(new THREE.Mesh(skin(ring, [1, 0, 0]), DM.frame()), f, 'bootBezel');
+  }
   const sh = new THREE.Group(); sh.name = 'shifter'; f.add(sh); controls.shifter = sh;
-  const Q = [[0.1210, 0.0220, -0.1410], [0.1320, 0.0420, -0.1360], [0.1440, 0.0680, -0.1210], [0.1600, 0.0980, -0.0960], [0.1760, 0.1270, -0.0660], [0.1810, 0.1360, -0.0560]].map(([a, b, d]) => [a, b, d]);
-  add(new THREE.Mesh(limb(Q, (t) => { const k = ss(0.30, 0.62, t), e = 1 + 0.10 * ss(0.8, 1, t); return [lerp(0.0072, 0.0158, k) * e, lerp(0.0072, 0.0138, k) * e]; }, { seg: 26, sides: 20, e: 0.86 }), DM.satin()), sh, 'shiftGrip');
-  { const E = new THREE.Vector3(...Q[5]), D = E.clone().sub(new THREE.Vector3(...Q[4])).normalize(), H = new THREE.Group(); H.position.copy(E); H.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), D); sh.add(H);
-    const ringG = new THREE.LatheGeometry([[0.0150, -0.0030], [0.0176, -0.0024], [0.0184, 0.0010], [0.0180, 0.0040], [0.0164, 0.0056], [0.0134, 0.0058], [0.0128, 0.0040]].map(([a, b]) => new THREE.Vector2(a, b)), 40); ringG.rotateX(Math.PI / 2); add(new THREE.Mesh(ringG, TM.chromeDS()), H, 'shiftCap');
-    add(slab(roundedRectShape(0.0240, 0.0220, 0.0080), 0.006, 0.0012, DM.satin(), 2), H, 'shiftButton', 0, 0, 0.0056); add(labelMesh(label('mbtn', 60, 60, (k) => { k.font = '600 34px Arial'; k.fillText('M', 30, 32); }), 0.010, 0.010), H, 'shiftButtonM', 0, 0, 0.0060); }
-  { const a = new THREE.Vector3(...Q[3]), b = new THREE.Vector3(...Q[4]), D = b.clone().sub(a).normalize(), nz = new THREE.Vector3(-0.35, 0, 1).addScaledVector(D, -new THREE.Vector3(-0.35, 0, 1).dot(D)).normalize(), nx = new THREE.Vector3().crossVectors(D, nz), T = new THREE.Group(); T.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nx, D, nz)); T.position.copy(a).lerp(b, 0.55).addScaledVector(nz, 0.0144); sh.add(T);
-    add(slab(shapeFrom(fillet([[-0.0055, -0.0140], [0.0055, -0.0140], [0.0075, 0], [0.0055, 0.0140], [-0.0055, 0.0140], [-0.0075, 0]], 0.0015, 3)), 0.006, 0.0012, DM.key(), 2), T, 'gearRocker', 0, 0, 0.0020); add(labelMesh(label('pm', 60, 130, (k) => { k.font = '600 40px Arial'; k.fillText('+', 30, 30); k.fillText('−', 30, 98); }), 0.0085, 0.0184), T, 'gearRockerIcon', 0, 0, 0.0024); }
-  // turn / high-beam / wiper stalk
+  const V = (p) => new THREE.Vector3(...p), collar = at(3.4300, 1.3880, -0.3555);
+  { // leather boot: wide and creased at its foot, narrowing to the collar
+    const foot = at(3.4270, 1.3300, -0.3720), n = 36, rowsB = [[0.0235, 0.0125, 0], [0.0245, 0.0140, 0.10], [0.0222, 0.0140, 0.28], [0.0182, 0.0130, 0.50], [0.0148, 0.0118, 0.72], [0.0124, 0.0110, 0.90], [0.0116, 0.0108, 1.0]].map(([a, b, t], j) => Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Math.PI * 2, k = j < 5 ? 1 + 0.085 * (1 - t) * Math.cos(q * 5 + 0.6 + t * 1.2) + 0.03 * Math.sin(q * 3) * (1 - t) : 1; return [lerp(foot[0] + 0.004, collar[0], t) + Math.sin(q) * b * k, lerp(foot[1], collar[1] - 0.006, t) + 0.0, lerp(foot[2], collar[2], t) + Math.cos(q) * a * k]; }));
+    const mid = (p) => { const t = (p[1] - foot[1]) / (collar[1] - 0.006 - foot[1]); return [p[0] - lerp(foot[0] + 0.004, collar[0], t), 0, p[2] - lerp(foot[2], collar[2], t)]; };
+    add(new THREE.Mesh(skin(rowsB, mid), DM.key()), f, 'shiftBoot');
+    const ring = add(new THREE.Mesh(turned([[0.0080, -0.0052], [0.0119, -0.0050], [0.0124, -0.0034], [0.0122, -0.0008], [0.0112, 0.0006], [0.0080, 0.0008]], 32), DM.silver()), f, 'bootCollar', ...collar); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.06, 1, 0.12).normalize());
+  }
+  // slim satin rod, bending into a soft-edged grip that thickens toward its end; chrome-ringed M button square to the grip, facing the passenger's side
+  const GA = at(3.4275, 1.4720, -0.3400), GB = at(3.3955, 1.5340, -0.2400);
+  { const rod = [collar, at(3.4275, 1.4250, -0.3515), at(3.4275, 1.4520, -0.3480), GA, V(GA).lerp(V(GB), 0.12).toArray()]; add(new THREE.Mesh(limb(rod, () => [0.0082, 0.0080], { seg: 16, sides: 16 }), DM.satin()), sh, 'shiftRod');
+    const g0 = V(GA).lerp(V(GB), -0.02).toArray(); add(new THREE.Mesh(limb([g0, V(GA).lerp(V(GB), 0.33).toArray(), V(GA).lerp(V(GB), 0.66).toArray(), GB], (t) => { const k = ss(0.0, 0.10, t), q = ss(0.05, 0.95, t); return [lerp(0.0084, lerp(0.0130, 0.0172, q), k), lerp(0.0082, lerp(0.0116, 0.0158, q), k)]; }, { seg: 26, sides: 28, e: 0.72 }), DM.satin()), sh, 'shiftGrip');
+    const D = V(GB).sub(V(GA)).normalize(), H = new THREE.Group(); H.position.copy(V(GB)); H.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), D); sh.add(H);
+    const j = add(new THREE.Mesh(new THREE.TorusGeometry(0.0134, 0.00045, 5, 32), DM.seam()), sh, 'shiftJoint'); j.position.copy(V(GA).lerp(V(GB), 0.16)); j.quaternion.copy(H.quaternion); j.scale.set(1.0, 0.94, 1);
+    add(new THREE.Mesh(turned([[0.0150, -0.0040], [0.0176, -0.0034], [0.0182, 0.0004], [0.0178, 0.0040], [0.0164, 0.0058], [0.0142, 0.0060], [0.0136, 0.0042]], 40), TM.chromeDS()), H, 'shiftCap');
+    add(new THREE.Mesh(turned([[0.0139, 0.0036], [0.0134, 0.0050], [0.0124, 0.0056], [0, 0.0058]], 36), DM.satin()), H, 'shiftButton'); add(labelMesh(label('mbtn', 60, 60, (k) => { k.font = '600 38px Arial'; k.fillText('M', 30, 32); }, false), 0.0088, 0.0088), H, 'shiftButtonM', 0, 0, 0.0061);
+    // the + / - rocker in its long hexagon, on the side that faces the driver
+    const nz = new THREE.Vector3(-0.10, 0.30, 1).addScaledVector(D, -new THREE.Vector3(-0.10, 0.30, 1).dot(D)).normalize(), nx = new THREE.Vector3().crossVectors(D, nz), T = new THREE.Group(); T.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nx, D, nz)); T.position.copy(V(GA)).lerp(V(GB), 0.50).addScaledVector(nz, 0.0128); sh.add(T);
+    const hex = (k) => shapeFrom(fillet([[-0.0062, -0.0160], [0.0062, -0.0160], [0.0086, 0], [0.0062, 0.0160], [-0.0062, 0.0160], [-0.0086, 0]].map(([a, b]) => [a * k, b * (1 - (1 - k) * 0.5)]), 0.0016, 3));
+    add(slab(hex(1.18), 0.006, 0.0010, DM.piano(), 2), T, 'gearRockerWell', 0, 0, 0.0006); add(slab(hex(1), 0.006, 0.0012, DM.key(), 2), T, 'gearRocker', 0, 0, 0.0022); add(labelMesh(label('pm', 60, 130, (k) => { k.font = '600 40px Arial'; k.fillText('+', 30, 32); k.fillText('−', 30, 96); }), 0.0092, 0.0199), T, 'gearRockerIcon', 0, 0, 0.0026); }
+  // turn / high-beam / wiper stalk: an elbow out of the column, then a straight thick barrel; the outer third turns, its end is flat and matt (5490, 7664)
   const ts = new THREE.Group(); ts.name = 'turnStalk'; f.add(ts); controls.turnStalk = ts;
-  const K = [[-0.0700, 0.0180, -0.1060], [-0.1000, 0.0230, -0.1000], [-0.1300, 0.0270, -0.0930], [-0.1700, 0.0310, -0.0830]];
-  add(new THREE.Mesh(limb(K, (t) => { const k = ss(0.15, 0.55, t); return [lerp(0.0090, 0.0150, k), lerp(0.0070, 0.0118, k)]; }, { seg: 18, sides: 20, e: 0.9 }), DM.satin()), ts, 'stalkBody');
-  { const E = new THREE.Vector3(...K[3]), D = E.clone().sub(new THREE.Vector3(...K[2])).normalize(), H = new THREE.Group(); H.position.copy(E); H.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), D); ts.add(H); const e = new THREE.LatheGeometry([[0.0140, -0.0010], [0.0164, 0], [0.0168, 0.0120], [0.0158, 0.0150], [0.0130, 0.0162], [0, 0.0164]].map(([a, b]) => new THREE.Vector2(a, b)), 36); e.rotateX(Math.PI / 2); const m = add(new THREE.Mesh(e, DM.satin()), H, 'stalkEnd'); m.scale.set(1, 0.84, 1); m.material = DM.satin(); m.geometry.computeVertexNormals(); const nn = m.geometry.attributes.normal; let v = 0; for (let i = 0; i < nn.count; i++) v += nn.getZ(i); if (v < 0) { const ix = m.geometry.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } m.geometry.computeVertexNormals(); } }
+  {
+    const A = V(at(3.3655, 1.4585, -0.5930)), B = V(at(3.3350, 1.4770, -0.6600)), D = B.clone().sub(A).normalize(), L = A.distanceTo(B);
+    add(new THREE.Mesh(limb([at(3.4080, 1.3950, -0.4920), at(3.3980, 1.4220, -0.5200), at(3.3850, 1.4430, -0.5520), A.toArray(), A.clone().addScaledVector(D, 0.012).toArray()], (t) => { const k = ss(0.15, 0.85, t); return [lerp(0.0112, 0.0150, k), lerp(0.0098, 0.0148, k)]; }, { seg: 20, sides: 22 }), DM.satin()), ts, 'stalkBody');
+    const H = new THREE.Group(); H.position.copy(A); const zz = D, xx = new THREE.Vector3(0, 0, 1).addScaledVector(D, -D.z).normalize(), yy = new THREE.Vector3().crossVectors(zz, xx); H.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, yy, zz)); ts.add(H);        // H: z along the barrel, x toward the driver
+    add(new THREE.Mesh(turned([[0.0149, 0.004], [0.0150, 0.0250], [0.0146, 0.0256], [0.0146, 0.0264], [0.0151, 0.0270], [0.0152, 0.0345], [0.0148, 0.0350], [0.0148, 0.0356], [0.0154, 0.0362], [0.0157, L - 0.006], [0.0152, L - 0.0020], [0.0142, L], [0.0136, L + 0.0002], [0.0134, L - 0.0006], [0.0130, L - 0.0006], [0.0128, L + 0.0002], [0, L + 0.0003]], 40), DM.satin()), H, 'stalkEnd');
+    for (const q of [0.95, 0.42, -0.42, -0.95, 1.6, -1.6, 2.4, -2.4]) { const r = add(new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0024, L - 0.048), DM.satin()), H, 'stalkRib', Math.cos(q) * 0.0157, Math.sin(q) * 0.0157, (L + 0.0320) / 2); r.rotation.z = q; }
+    // printed on it: high beam and turn arrows on the fixed part, the wiper scale on the ring, washer symbols
+    const l = label('stalk', 360, 330, ICON.stalk), a0 = -1.05, a1 = 0.95, z0 = 0.0080, z1 = 0.0560, r = 0.0158, rowsL = Array.from({ length: 13 }, (_, i) => { const q = lerp(a0, a1, i / 12); return [z0, z1].map((e) => [Math.cos(q) * r, Math.sin(q) * r, e]); }), geo = skin(rowsL, rad), uv = geo.attributes.uv; for (let i = 0; i <= 12; i++) for (let j = 0; j < 2; j++) uv.setXY(i * 2 + j, lerp(l.u1, l.u0, j), lerp(l.v0, l.v1, i / 12)); add(new THREE.Mesh(geo, l.m), H, 'stalkPrint').castShadow = false;
+  }
   return f;
 }

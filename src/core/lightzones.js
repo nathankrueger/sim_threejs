@@ -516,7 +516,7 @@ function installProbes(app) {
     for (const l of lights) s += l.visible && l.intensity > 0 ? (l.intensity * 10 | 0) + ',' : '0,';
     return s;
   };
-  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); };
+  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); }; let look;
   const lite = app.quality === 'mobile';
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
@@ -528,6 +528,7 @@ function installProbes(app) {
   let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
+    if (app.cabLook !== look) { look = app.cabLook; probes[1].todo = Math.max(probes[1].todo, 2); }          // the dash's big screen changed to its night page a moment after the light did: the windshield must not go on mirroring the white one
     clock += dt; relistClock += dt;
     if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
     if (relistClock > 3) { relistClock = 0; relist(); }
