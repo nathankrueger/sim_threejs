@@ -96,7 +96,7 @@ import sys
 from PIL import Image, ImageOps
 ph, sim, out, crop, size = sys.argv[1:6]; a = ImageOps.exif_transpose(Image.open(ph)).convert('RGB'); b = Image.open(sim).convert('RGB'); W, H = a.size
 if crop: c = [float(x) for x in crop.split(',')]; k = b.width / W; b = b.crop([round(x * k) for x in c]); a = a.crop([round(x) for x in c])
-s = float(size) / max(a.size); s = min(s, 1.0); a = a.resize((round(a.width * s), round(a.height * s)), Image.LANCZOS); b = b.resize(a.size, Image.LANCZOS)
+s = float(size) / max(a.size); s = min(s, 4.0); a = a.resize((round(a.width * s), round(a.height * s)), Image.LANCZOS); b = b.resize(a.size, Image.LANCZOS)
 p = Image.new('RGB', (a.width * 2 + 12, a.height), (255, 0, 255)) if a.width <= a.height * 1.25 else Image.new('RGB', (a.width, a.height * 2 + 12), (255, 0, 255)); p.paste(a, (0, 0)); p.paste(b, (a.width + 12, 0) if a.width <= a.height * 1.25 else (0, a.height + 12)); p.save(out + '_pair.jpg', quality=92); b.save(out + '_sim.jpg', quality=92)`, path.join('_assets', P.file), sim, out, o.crop || '', String(size)]); fs.unlinkSync(sim);
     if (ids.length && S.stays) { await S.page.evaluate(async (ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }       // put it back for the next one
     say(`${out}_pair.jpg   (photo ${P.w === undefined ? '' : P.w <= P.h * 1.25 ? 'left, simulator right' : 'above, simulator below'})`);
