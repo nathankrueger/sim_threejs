@@ -120,7 +120,7 @@ export function buildKitchenCabinets(ctx) {
   const pUpperY = [2.660, doorTop - 0.02], capT = (z) => K.ceil(0, K.KF - z) - 0.006;
   const wardY = [KITCHEN.ctlTopY + 0.03, doorTop - 0.02];
   faceFrame(col, cx0, cx1, yFoot, colTop, [
-    [fbx0 + 0.006, fbx1 - 0.006, fridgeY[0] - 0.004, doorTop - 0.02],
+    [fbx0 + 0.013, fbx1 - 0.013, fridgeY[0] + 0.010, doorTop - 0.02],      // the fridge's black surround covers its edge all round: no slot beside or under it
     [fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1]],
     [px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1]],
     ...pDrawers.map(([a, b]) => [px0 + 0.015, px1 - 0.015, a, b]),

@@ -53,6 +53,8 @@ export function buildFridge(ctx) {
   cav(fA, fZ); cav(zA, zZ);
   // black surround around both doors
   for (const [a, b, c, d] of [[x0, x1, yt - RIM.t, yt], [x0, x1, yb, yb + RIM.b], [x0, x0 + RIM.l, yb + RIM.b, yt - RIM.t], [x1 - RIM.r, x1, yb + RIM.b, yt - RIM.t]]) run.add(meshBox(b - a, d - c, 0.026, satin, [(a + b) / 2, (c + d) / 2, 0.0115], { r: 0.002 }));
+  // the ledge inside the surround that the doors' gaskets close on, 5 mm wide: without it one saw past a shut door into the white inside
+  for (const [a, b, c, d] of [[x0 + 0.015, x0 + RIM.l + 0.005, yb + 0.015, yt - 0.015], [x1 - RIM.r - 0.005, x1 - 0.015, yb + 0.015, yt - 0.015], [x0 + 0.015, x1 - 0.015, yb + 0.015, yb + RIM.b + 0.005], [x0 + 0.015, x1 - 0.015, yt - RIM.t - 0.005, yt - 0.015]]) run.add(meshBox(b - a, d - c, 0.004, satin, [(a + b) / 2, (c + d) / 2, -0.0030], { cast: false }));
   // evaporator fins at the back top of the fridge (absorption fridge look)
   const fin = new THREE.MeshStandardMaterial({ color: 0x33353a, metalness: 0.5, roughness: 0.5 });
   for (let i = 0; i < 22; i++) run.add(meshBox(0.002, 0.2, 0.05, fin, [x0 + 0.06 + i * ((w - 0.12) / 21), fZ - 0.13, -D + 0.08], { cast: false }));

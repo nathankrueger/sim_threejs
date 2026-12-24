@@ -164,6 +164,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders) |
 | `engine` | the engine Explode shows: stroke, rod length, firing order, valves clear of the pistons, gears in mesh; nothing built or drawn while Explode is shut, no new shader when it opens, no trace after it closes |
 | `intrusions` | outside parts poking into the cabin and the reverse |
+| `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole) |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 
