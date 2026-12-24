@@ -8,7 +8,7 @@ import { mat } from '../../core/materials.js';
 import { labelPlane } from './util.js';
 import { pipe } from './plumbing-parts.js';
 import { bareAluMat, boxMat } from './hatch-light.js';
-import { skinMat, skinOf, toned, satin, gapV, louvreV, LIP, PLAIN } from './hatch-skin.js';
+import { skinMat, skinOf, toned, satin, gapV, creaseV, louvreV, LIP, PLAIN } from './hatch-skin.js';
 
 /** Outline of a rounded rectangle: points with outward normals, counter-clockwise. step: extra points on the straight sides, at most so far apart. */
 function outline(w, h, r, arc = 10, step = 0) {
@@ -64,8 +64,8 @@ export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0048, FLOOR = 0.0068;
  */
 export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1 }) {
   const front = [], inner = [], zL = -0.014, q = Math.min(0.0055, ledge * 0.60), skin = skinMat();
-  front.push(mesh(satin(joined([ringSweep(w, h, r, [[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST, PLAIN], [0.0040, CREST, gapV(0.02)], [0.0056, CREST - 0.0004, gapV(0.20)], [0.0072, CREST, gapV(0.02)], [0.0072, CREST, PLAIN], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
-    ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), gapV(0.24))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
+  front.push(mesh(satin(joined([ringSweep(w, h, r, [[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST, PLAIN], [0.0040, CREST, creaseV(0)], [0.0056, CREST - 0.0004, creaseV(0.55)], [0.0072, CREST, creaseV(0)], [0.0072, CREST, PLAIN], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
+    ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), creaseV(1))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
   inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));
   inner.push(mesh(split ? joined([-1, 1].map((s) => openBead(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q, s, split))) : beadGeometry(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q), mat('rubberBlack')));
@@ -102,7 +102,7 @@ export const SHEET = Z1 - 0.0011;                                            // 
  */
 export function doorFront(W, H, r, cols = [], zB = Z0 + 0.002) {
   const e = RIM + 0.0030, s = roundedRectShape(W - 2 * e, H - 2 * e, Math.max(0.006, r - e)); for (const c of cols) s.holes.push(columnHole(c));
-  return mesh(joined([ringSweep(W, H, r, [[-RIM - 0.0030, SHEET, gapV(1)], [-RIM - 0.0004, SHEET, gapV(0.80)], [-RIM + 0.0008, SHEET + 0.0004, gapV(0.785)], [-RIM + 0.0036, Z1, gapV(1)], [-RIM + 0.0036, Z1], [-0.0032, Z1], [-0.0011, Z1 - 0.0007], [0, Z1 - 0.0028], [0, zB]], 9, 0.75),
+  return mesh(joined([ringSweep(W, H, r, [[-RIM - 0.0030, SHEET, creaseV(0)], [-RIM - 0.0004, SHEET, creaseV(0.9)], [-RIM + 0.0008, SHEET + 0.0004, creaseV(1)], [-RIM + 0.0036, Z1, creaseV(0)], [-RIM + 0.0036, Z1], [-0.0032, Z1], [-0.0011, Z1 - 0.0007], [0, Z1 - 0.0028], [0, zB]], 9, 0.75),
     toned(new THREE.ShapeGeometry(s, 9).translate(0, 0, SHEET)), ...cols.map((c) => louvreColumn(c).translate(0, 0, SHEET))]), skinMat());
 }
 /** Back of a louvred door: white rim, black bulb seal, the bare sheet with its deep hollows, a small dark hole at each end of every slot (3129, 5662). plate: [y0, y1] pebbled white sheet across it (5662). */
@@ -122,7 +122,7 @@ export function stampedBack(W, H, r, cols, { plate = null, plateMat = null } = {
 }
 /** Hinge along one edge of a door: a white drawn strip round the pin, covering the gap (2824, 6070). Lies along x, pin at the origin, leaf toward -y (into the door), whose face is `up` above the pin. */
 export function hingeStrip(len, up) {
-  return mesh(joined([toned(new THREE.CylinderGeometry(0.0066, 0.0066, len, 14, 1).rotateZ(Math.PI / 2)), toned(new THREE.BoxGeometry(len, 0.0075, 0.0012).translate(0, -0.0088, up + 0.0004), gapV(0.10)), ...[-1, 1].map((s) => toned(new THREE.CircleGeometry(0.0028, 8).rotateY(s * Math.PI / 2).translate(s * (len / 2 + 0.0002), 0, 0), gapV(0.5)))]), skinMat(), 'hatchHinge');
+  return mesh(joined([toned(new THREE.CylinderGeometry(0.0066, 0.0066, len, 14, 1).rotateZ(Math.PI / 2)), toned(new THREE.BoxGeometry(len, 0.0075, 0.0012).translate(0, -0.0088, up + 0.0004), creaseV(0.25)), ...[-1, 1].map((s) => toned(new THREE.CircleGeometry(0.0028, 8).rotateY(s * Math.PI / 2).translate(s * (len / 2 + 0.0002), 0, 0), creaseV(1)))]), skinMat(), 'hatchHinge');
 }
 
 /** Back of a flat door: white trim round the edge, plain or pebbled sheet inside it (3064, 3058). z = back face of the slab. */
@@ -151,7 +151,7 @@ export const lockSteel = () => (_steel ||= Object.assign(new THREE.MeshStandardM
  */
 export function camLatch(zf, zb, { pad = true, dir = 1, tee = false, turn = 0 } = {}) {
   const front = new THREE.Group(), back = new THREE.Group(), zinc = mat('steelGalv'), steel = lockSteel();
-  if (pad) { const w = 0.0400, h = 0.0420, r = 0.0130; front.add(mesh(joined([ringSweep(w, h, r, [[-0.0030, zf + 0.0012], [-0.0008, zf + 0.0009, gapV(0.92)], [0, zf - 0.0002, gapV(0.80)]], 5), toned(new THREE.ShapeGeometry(roundedRectShape(w - 0.006, h - 0.006, r - 0.003), 5).translate(0, 0, zf + 0.0012))]), skinMat())); }
+  if (pad) { const w = 0.0400, h = 0.0420, r = 0.0130; front.add(mesh(joined([ringSweep(w, h, r, [[-0.0030, zf + 0.0012], [-0.0008, zf + 0.0009, creaseV(0.2)], [0, zf - 0.0002, creaseV(1)]], 5), toned(new THREE.ShapeGeometry(roundedRectShape(w - 0.006, h - 0.006, r - 0.003), 5).translate(0, 0, zf + 0.0012))]), skinMat())); }
   const zq = zf + (pad ? 0.0012 : 0);
   front.add(mesh(new THREE.LatheGeometry([[0.0122, 0], [0.0122, 0.0032], [0.0112, 0.0050], [0.0088, 0.0058], [0.0080, 0.0048], [0, 0.0048]].map((p) => new THREE.Vector2(...p)), 22).rotateX(Math.PI / 2).translate(0, 0, zq), steel));
   if (tee) { const s = new THREE.Shape([[-0.0215, -0.0026], [-0.0205, -0.0034], [-0.0070, -0.0024], [0.0070, -0.0024], [0.0205, -0.0034], [0.0215, -0.0026], [0.0215, 0.0026], [0.0205, 0.0034], [0.0070, 0.0024], [-0.0070, 0.0024], [-0.0205, 0.0034], [-0.0215, 0.0026]].map((p) => new THREE.Vector2(...p)));      // thicker toward its ends
