@@ -130,8 +130,10 @@ export function bayMaterials() {
   const mould = S('mould', N, N, [0.050, 0.050], (u, v, x, y) => { const g = grain(x, y), d = broad(x, y), k = 0.90 + 0.10 * d + 0.06 * g; return [wh(k), wh(k), wh(k * 0.995), 0.5 + 0.5 * g, 0.88 + 0.10 * d + 0.10 * g]; }, 0.24);
   // smooth plastic, rubber, lacquer: faint waves, wipe marks and dust
   const gloss = S('gloss', N, N, [0.16, 0.16], (u, v, x, y) => { const d = broad(x, y), s = Math.max(0, broad(y + 90, x) * lines(y, x) * 3), g = grain(x, y), k = 0.93 + 0.07 * d; return [wh(k), wh(k), wh(k), 0.5 + 0.10 * d + 0.03 * g, 0.80 + 0.20 * d + 0.4 * s + 0.05 * g]; }, 0.5);
-  // sand-cast aluminium: grains of half a millimetre, darker hollows, brushed bright on the high spots
-  const cast = S('cast', N, N, [0.036, 0.036], (u, v, x, y) => { const g = grain(x, y), b = blot(x, y), l = broad(x, y), hi = Math.max(0, g * 1.4 + b * 0.5), k = 0.82 + 0.24 * g + 0.15 * b + 0.07 * l; return [wh(k), wh(k), wh(k * 1.004), 0.5 + 0.40 * g + 0.26 * b, 0.95 - 0.34 * hi + 0.10 * l]; }, 1.5);
+  // sand-cast aluminium: an even skin of fine grains, a third of a millimetre high at most; the colour hardly changes, so no blotches show however close one looks
+  const cast = S('cast', N, N, [0.040, 0.040], (u, v, x, y) => { const g = grain(x, y), h = grain(x * 3 + 31, y * 3 + 7), l = broad(x, y), k = 0.93 + 0.055 * g + 0.030 * h + 0.025 * l; return [wh(k), wh(k), wh(k * 1.003), 0.5 + 0.34 * g + 0.16 * h, 0.90 - 0.14 * g + 0.05 * l]; }, 1.05);
+  // polythene of the bottles: no picture at all, only its colour and a soft gloss
+  const poly = generateSet('bay_poly', 4, 4, () => [255, 255, 255, 0.5, 1], { normalStrength: 0 });
   // drawn metal: fine lines along the part, stains
   const metal = S('metal', 128, 128, [0.12, 0.05], (u, v, x, y) => { const s = lines(x * 2, y * 2), d = broad(x * 2, y * 2), k = 0.90 + 0.09 * s + 0.09 * d; return [wh(k), wh(k), wh(k), 0.5 + 0.35 * s, 0.82 + 0.25 * d + 0.22 * s]; }, 0.18);
   // crumpled foil: folds in all directions, sharp on top, smooth between them
@@ -154,7 +156,7 @@ export function bayMaterials() {
   const hose = canvas(2048, 256, hosePrint); hose.wrapS = hose.wrapT = THREE.RepeatWrapping; hose.repeat.set(1 / 0.6, 1); const sheet = canvas(1024, 1024, prints), bat = canvas(1024, 640, batteryTop);
   const M = (name, s, roughness, metalness = 0, ns = 1, o = {}) => bayLit(new THREE.MeshStandardMaterial({ name, map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(ns, ns), roughness, metalness, ...o }));
   return (made = {
-    mould: M('bayMould', mould, 0.66), gloss: M('bayGloss', gloss, 0.40), shine: M('bayShine', gloss, 0.20), cast: M('bayAlu', cast, 0.60, 0.60), steel: M('bayMetal', metal, 0.40, 0.92, 0.6), foil: M('bayFoil', foil, 0.24, 0.96), tape: M('bayTape', tape, 0.86), loom: M('bayLoom', loom, 0.52), braid: M('bayBraid', braid, 0.72), flex: M('bayFlex', flex, 0.42, 0.9), fleece: M('bayFleece', fleece, 1),
+    mould: M('bayMould', mould, 0.66), gloss: M('bayGloss', gloss, 0.40), shine: M('bayShine', gloss, 0.20), poly: M('bayPoly', poly, 0.38), cast: M('bayAlu', cast, 0.60, 0.60), steel: M('bayMetal', metal, 0.40, 0.92, 0.6), foil: M('bayFoil', foil, 0.24, 0.96), tape: M('bayTape', tape, 0.86), loom: M('bayLoom', loom, 0.52), braid: M('bayBraid', braid, 0.72), flex: M('bayFlex', flex, 0.42, 0.9), fleece: M('bayFleece', fleece, 1),
     hose: M('bayHose', { map: hose, normalMap: yarn.normalMap, roughnessMap: yarn.roughnessMap }, 0.50), print: M('bayPrint', { map: sheet, normalMap: flat.normalMap, roughnessMap: flat.roughnessMap }, 0.42), battery: M('bayLidFilm', { map: bat, normalMap: gloss.normalMap, roughnessMap: gloss.roughnessMap }, 0.24, 0, 0.6), paint: M('bayPaint', gloss, 0.36, 0.25, 0.4),
     // shown with the hood shut too, through the wheel arches and the grille: detailcull.js knows these three by name
     low: M('bayPlastic', mould, 0.70), lowCast: M('bayCastDark', cast, 0.70, 0.45), fan: M('baySatin', gloss, 0.52),
