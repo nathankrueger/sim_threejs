@@ -83,7 +83,7 @@ export async function buildInterior(app, root, { cab }) {
     const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x);
     const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], span = (a, b, mid) => [...lip.map((d) => a + d), ...mid.filter((q) => q > a + 0.046 && q < b - 0.046), ...lip.map((d) => b - d).reverse()], step = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));      // rows only where the shape bends
     const X0 = [...step(3.24, 3.44, 5), ...step(3.47, 3.67, 6)], X1 = [3.2715, 3.2730, 3.2860, 3.3000, 3.3140, 3.3270, 3.3285, 3.36, 3.40, 3.44, 3.47, 3.50, 3.5250, 3.5290, 3.5320, 3.5350, 3.5390, 3.555, 3.572, 3.582, 3.592, 3.602, 3.612, 3.63, 3.65, 3.6760], Z0 = step(0.34, 0.72, 6), Z1 = [0.330, 0.347, 0.365, 0.383, 0.40, 0.45, 0.50, 0.55, 0.592, 0.598, 0.606, 0.612, 0.6210, 0.6250, 0.6280, 0.6310, 0.6350, 0.65, 0.664, 0.677, 0.679, 0.70, 0.7300];
-    const rim = (d) => 0.016 * (1 - ss(0.012, 0.036, d)) - 0.012 * (1 - Math.min(1, d / 0.010)) ** 2;      // rolled edge
+    const rim = (d) => 0.016 * (1 - ss(0.012, 0.036, d)) - 0.0205 * (1 - Math.min(1, d / 0.010)) ** 2;      // rolled edge, down to the carpet
     for (const s of [-1, 1]) {
       const drv = s < 0, H = (x, z) => {
         let h = carpetY(x, floorY) + 0.004; if (!drv) return h + 0.010 * ss(3.60, 3.70, x);

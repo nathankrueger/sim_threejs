@@ -64,7 +64,7 @@ function solarPanel(longAlongX, at, feet, tilt = 0) {
     lieOnRoof(pad); pad.applyMatrix4(toPanel); g.add(pad);
   });
   const jb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.12), mat('plasticBlack'));
-  jb.position.set(0, -0.012, L / 2 - 0.2); g.add(jb);
+  jb.position.set(0, T / 2 - 0.0165, L / 2 - 0.2);      // stuck to the panel's back g.add(jb);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
@@ -80,7 +80,7 @@ function fridgeVent() {
   g.add(new THREE.Mesh(ringLoft(rings, { crown: 0.001, capSteps: 2 }), mat('plasticWhite')));
   const dark = hwMat('ventSlot', () => new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.85 })), slots = [];
   for (const s of [-1, 1]) for (let i = 0; i < 8; i++) slots.push(box(0.050, 0.0055, 0.004, (i - 3.5) * 0.0555, 0.0605, s * 0.1078));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const d = new THREE.CylinderGeometry(0.0055, 0.0055, 0.002, 12).toNonIndexed(); d.rotateZ(sx * -0.45); d.translate(sx * 0.296, 0.0605, sz * 0.052); slots.push(d); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const d = new THREE.CylinderGeometry(0.0055, 0.0055, 0.002, 12).toNonIndexed(); d.rotateZ(sx * -0.45); d.translate(sx * 0.296, 0.0565, sz * 0.052); slots.push(d); }
   g.add(new THREE.Mesh(mergeGeometries(slots.map((q) => (q.index ? q.toNonIndexed() : q))), dark));
   const seal = sealant(0.70, 0.276, 0.085, 0.016, { seed: 5, screws: 0, h: 0.004 }); seal.position.y = 0.0004; g.add(seal);
   return g;

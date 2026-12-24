@@ -175,6 +175,8 @@ Publish these from the owning module; call them with optional chaining (`app.dev
 
 Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 
+`node scripts/touch.mjs dump FILE` writes the finished rig with all its movements into a file; the searches then run on that file in node, without a browser: `float` (what hangs on nothing), `clash` (moving parts that stand in what they do not move with), `deep` (parts deep inside others, most visible first; most of these are joints made that way on purpose), `look FILE OUT.jpg NAME,NAME` makes pictures of what floats from where a visitor sees it best.
+
 ### Tests (`npm test`, headless Chrome on the real GPU)
 | Test | Guards against |
 |---|---|
@@ -192,6 +194,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
+| `touch` | parts that float: every connected piece of every mesh must hang on the shell, the truck or the ground through pieces that touch (1 mm), at rest and with each of the 129 movements at its other end. What may hang free, and why, and what is still open stands in `scripts/touch/allowed.mjs` |
 
 ## Performance rules
 **The owner wants speed with the same picture.** Every shortcut must be lossless: `node scripts/lossless.mjs [out-dir]` draws ten views with each shortcut on and off and compares them pixel by pixel. Run it after touching any of these:

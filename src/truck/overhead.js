@@ -82,7 +82,7 @@ export function buildOverhead(g, cab, out) {
     // flat oval pads on either side, the hands-free microphone on the driver's (5491, 7874)
     const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(20)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
     for (const s of [-1, 1]) oval(2.930, s * 0.455, 0.055, 0.029, cloth, 'headlinerPad');
-    const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0060, 0); put(mic, r, 'microphoneSlot'); }
+    const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0004, 0); put(mic, r, 'microphoneSlot'); }
     const hook = oval(3.0600, -0.2150, 0.019, 0.0115, plastic, 'visorClip'); void hook;
   }
 
@@ -132,7 +132,7 @@ export function buildOverhead(g, cab, out) {
     sweep(P, PM.piano(), 'mirrorBezel'); sweep([P[2], [0.0062, 0.2575, 0.0735, 0.0175], [0.0170, 0.2560, 0.0720, 0.0175], [0.0290, 0.2440, 0.0620, 0.020], [0.0350, 0.2200, 0.0440, 0.018], [0.0365, 0.12, 0.012, 0.005]], TM.decalGrey(), 'mirrorHousing');
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.2425, 0.0585), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 })); gl.material.userData.unique = true; gl.name = 'rearViewGlass'; gl.userData.noMerge = true; gl.rotation.y = -Math.PI / 2; gl.position.set(0.0004, 0, 0); r.add(gl);
     const a = [x + 0.030, 1.8115, -0.0120], b = [glassX(1.8420, 0.002) - 0.004, 1.8420, 0.0020]; put(g, cylinderBetween(a, b, 0.0062, plastic, { radialSegments: 12 }), 'mirrorArm'); const foot = slab(small(0.026, 0.034, 0.008), 0.010, 0.0025, plastic, 1); foot.position.set(...b); foot.lookAt(b[0] - 0.52, b[1] - 0.85, b[2]); put(g, foot, 'mirrorFoot');
-    put(g, new THREE.Mesh(bead([[x + 0.022, 1.8255, -0.026], [x + 0.026, 1.8380, -0.028], [x + 0.022, 1.8560, -0.030]], 0.0022, { seg: 6, per: 3 }), black), 'mirrorCable');
+    put(g, new THREE.Mesh(bead([[x + 0.022, 1.8215, -0.026], [x + 0.026, 1.8380, -0.028], [x + 0.020, 1.8560, -0.030], [x + 0.005, 1.8640, -0.031]], 0.0022, { seg: 6, per: 3 }), black), 'mirrorCable');
   }
 
   // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners

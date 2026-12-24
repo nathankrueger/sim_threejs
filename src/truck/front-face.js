@@ -292,7 +292,8 @@ export function buildFrontFace(root, out) {
   dashPos.forEach(([z, y], i) => { m4.makeRotationY(yaw(z)).setPosition(...at(-0.0085, y, z)); dashes.setMatrixAt(i, m4); });
   g.add(dashes);
   // radiator / shutter slats deep behind the lattice
-  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.98), M.recess()); b.name = 'grilleShutter'; b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 1.032), M.recess()); b.name = 'grilleShutter';      // into the frame on both sides
+    b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
 
   for (const [y, d] of [[0.8545, 0.0014], [1.1455, -0.0014]]) add(sweep(line(y, -0.515, 0.515), [[-0.0012, -0.062], [-0.0012, -0.0050], [0.0012, -0.0050], [0.0012, -0.062]], X0), M.honey(), 'grilleInnerFrame'), void d;     // black ledge inside each bar; the lattice ends on it
   // Ford oval: almost black navy badge in a broad domed chrome rim, the front camera's hole at the rim's foot (9575)
@@ -300,6 +301,7 @@ export function buildFrontFace(root, out) {
   const oval = (a, b) => Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2) * a, YC + Math.sin((i / 72) * Math.PI * 2) * b]);
   add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.0200, 0.004], [-0.0195, 0.0245], [-0.0170, 0.0315], [-0.0115, 0.0365], [-0.0035, 0.0390], [0.0035, 0.0378], [0.0085, 0.0332], [0.0113, 0.0250], [0.0118, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
   const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.0275) * r, y = Math.sin(a) * (OH - 0.0275) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
+  add(patch((u, v) => { const a = u * Math.PI * 2, k = v < 0.5 ? 0 : 1; return at(k ? 0.0040 : 0.0096, YC + Math.sin(a) * (k ? OH - 0.0220 : (OH - 0.0275) * 0.985), Math.cos(a) * (k ? OW - 0.0220 : (OW - 0.0275) * 0.985)); }, 64, 1), M.recess(), 'fordOvalSeat');      // the badge's side, down into the rim
   { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.0275)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.0275)) * 0.5); }
   badge.material.side = THREE.DoubleSide;
   { const c = add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(-Math.PI / 2 + 0.12), M.recess(), 'frontCamera'); c.position.set(...at(0.0182, YC - OH + 0.0140, 0)); }
@@ -407,6 +409,7 @@ export function buildFrontFace(root, out) {
     const hb = add(roundedBoxGeo(0.034, 0.040, 0.105, 0.006), gloss, 'towHookMount'), hp = P(c, 0.098); hb.position.copy(hp); hb.rotation.y = yaw(s * c);
   }
   for (let i = 0; i < 9; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.0035, 0.40), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.108, 0.560 + i * 0.0145, 0); sl.rotation.z = 0.35; }
+  for (const z of [-0.200, 0.200]) add(new THREE.BoxGeometry(0.022, 0.150, 0.004), M.plastic(), 'intakeSlat').position.set(XB - 0.108, 0.6200, z);      // the posts that carry them (inferred)
   // fog pockets: four flat walls slope in from the chrome like a funnel to a small lamp with three facets, set a little inboard of the middle (9575)
   for (const s of [1, -1]) {
     const fp = fogP(s), C = [0.843, 0.632], HA = 0.0400, HY = 0.0345, P = dense(fp, 0.012, true), DL = 0.058, inner = P.map(([q, y]) => { const a = -s * q - C[0], b = y - C[1], k = Math.min(HA / Math.max(1e-6, Math.abs(a)), HY / Math.max(1e-6, Math.abs(b))); return [-s * (C[0] + a * k), C[1] + b * k]; });
@@ -427,7 +430,7 @@ export function buildFrontFace(root, out) {
   // ribbed black step pad between the grille and the bumper's top edge; outboard it runs on as a plain filler under the lamps and round to the wheel opening (6271)
   add(patch((u, v) => { const q = -1.10 + 2.20 * u, a = Math.abs(q), rib = 0.003 * Math.max(0, Math.sin(u * Math.PI * 98)) * ss(0.02, 0.1, v) * ss(1, 0.9, v) * ss(0.415, 0.39, a); return inPlan(q, 0.044 + (0.095 - 0.075 * ss(0.80, 1.08, a)) * v, 0.7405 + 0.010 * v + rib); }, 420, 8), M.plastic(), 'bumperStepPad');
   add(patch((u, v) => { const q = -1.212 + 2.424 * u, a = Math.abs(q), d = 0.128 - 0.090 * ss(0.80, 1.10, a); return inPlan(q, d + 0.004 * v, 0.640 + (0.127 + 0.030 * ss(1.06, 1.10, a)) * v); }, 160, 2), M.plastic(), 'bumperFiller');
-  add(patch((u, v) => { const q = -0.70 + 1.40 * u; return inPlan(q, 0.1405, 0.744 + (0.020 + 0.050 * ss(0.600, 0.580, Math.abs(q))) * v); }, 140, 1), M.plastic(), 'stepPadBack');     // closes the space under the grille's lower bar
+  add(patch((u, v) => { const q = -0.70 + 1.40 * u; return inPlan(q, 0.1392, 0.744 + (0.020 + 0.050 * ss(0.600, 0.580, Math.abs(q))) * v); }, 140, 1), M.plastic(), 'stepPadBack');     // closes the space under the grille's lower bar
   // tall black air dam: scooped centre, projecting lower lip, following the bumper round the corners
   const damTop = (q) => { const a = Math.abs(q); return a < 0.33 ? 0.510 : a < 0.45 ? 0.510 - 0.018 * ss(0.33, 0.45, a) : 0.492 + 0.020 * ss(0.75, 0.95, a); };
   { // upright and flat, with a shallow pocket in the middle whose ends slant and whose floor is a crisp ledge; a thin lip along the bottom (9575, 9458). Rows of the mesh lie on the ledge and on the lip
@@ -438,7 +441,7 @@ export function buildFrontFace(root, out) {
       return inPlan(q, 0.050 - 0.006 * v - (j >= ROWS.length - 3 ? 0.0040 : j === ROWS.length - 4 ? 0.0028 : 0) + pocket, y);
     }, 200, ROWS.length - 1, { flip: true }), M.plastic(), 'airDam', g, true);
     for (const e of [1, -1]) add(patch((u, v) => { const q = e * 1.175, yT = damTop(q), yB = 0.298; return inPlan(q, 0.045 + 0.075 * u, yT + (yB - yT) * v); }, 1, 1, { flip: e > 0 }), M.plastic(), 'airDamEnd'); }
-  add(patch((u, v) => { const q = -1.12 + 2.24 * u; return inPlan(q, 0.055 + 0.16 * v, 0.292 + 0.02 * v); }, 80, 2), M.plastic(), 'airDamUnder');
+  add(patch((u, v) => { const q = -1.12 + 2.24 * u; return inPlan(q, 0.0400 + 0.175 * v, 0.2895 + 0.0225 * v); }, 80, 2), M.plastic(), 'airDamUnder');
   // licence plate over the lower bar
   const plateX = XB - 0.004, lp = add(new THREE.PlaneGeometry(0.305, 0.152), plateMat(), 'frontPlate'); lp.rotation.y = Math.PI / 2; lp.position.set(plateX + 0.0005, 0.505, 0);
   const pf = add(frameGeometry(0.318, 0.165, 0.009, 0.008, { r: 0.008 }), TM.chrome(), 'frontPlateFrame'); pf.rotation.y = Math.PI / 2; pf.position.set(plateX + 0.0005, 0.505, 0);

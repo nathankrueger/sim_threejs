@@ -75,7 +75,7 @@ export function buildGrabHandle(app, root) {
   for (const y of [yb, yt]) { // cast bracket: a flange on the wall with two screws each side, a narrower block standing out from it, and the bolt through both ends of the tube (5911, 3059)
     const put = (o, x, yy, z) => { o.position.set(x, yy, zP + z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, top = y + 0.0075, H = 0.0755;
     put(rbox(0.0075, H, 0.0560, blk, { r: 0.002, seg: 1 }), xW - 0.0030, top - H / 2, 0);
-    const s = new THREE.Shape([V2(-0.004, 0), V2(-0.004, H - 0.0015), V2(-0.022, H - 0.0015), V2(-0.030, H - 0.023), V2(-0.063, H - 0.023), V2(-0.066, H - 0.026), V2(-0.066, 0)]);      // the tube lies in the notch at its top
+    const s = new THREE.Shape([V2(-0.004, 0), V2(-0.004, H - 0.0015), V2(-0.022, H - 0.0015), V2(-0.030, H - 0.0205), V2(-0.063, H - 0.0205), V2(-0.066, H - 0.0235), V2(-0.066, 0)]);      // the tube lies in the notch at its top
     const block = new THREE.ExtrudeGeometry(s, { depth: 0.0290, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: -0.0015, bevelSegments: 1 }); put(new THREE.Mesh(block, blk), xW, top - H, -0.0145);
     for (const [a, b] of [[-1, -0.028], [1, -0.028], [-1, -0.060], [1, -0.060]]) put(new THREE.Mesh(new THREE.SphereGeometry(0.0042, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 1).rotateZ(Math.PI / 2), steel), xW - 0.0068, top + b, a * 0.0215);
     put(new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.0050, 14), steel), xW - u0, y + 0.0155, 0);

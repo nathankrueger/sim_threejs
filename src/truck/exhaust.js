@@ -34,7 +34,7 @@ export function buildExhaust(root) {
     for (const x of [x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75]) { const s = new THREE.TorusGeometry(1, 0.012, 6, 48); s.rotateY(Math.PI / 2); s.scale(1, ry + 0.004, rz + 0.004); s.translate(x, y, z); add(s, TM.frameBlack(), 'exhaustStrap'); g.add(Object.assign(cylinderBetween([x, y + ry * 0.7, z + rz * 0.7], [x, 0.60, 0.43], 0.008, TM.frameBlack()), { name: 'exhaustHanger' })); }
   };
   can(1.98, 2.58, 0.490, 0.265, 0.135, 0.150, 'dpf'); can(0.78, 1.42, 0.490, 0.265, 0.120, 0.150, 'muffler');
-  pipe([[3.35, 0.62, 0.30], [3.0, 0.53, 0.27], [2.75, 0.492, 0.265], [2.66, 0.490, 0.265]], 0.047, 'downpipe'); pipe([[1.90, 0.490, 0.265], [1.70, 0.490, 0.265], [1.50, 0.490, 0.265]], 0.050, 'midPipe', 12);
+  pipe([[3.35, 0.62, 0.30], [3.0, 0.53, 0.27], [2.75, 0.492, 0.265], [2.66, 0.490, 0.265]], 0.047, 'downpipe'); pipe([[1.915, 0.490, 0.265], [1.70, 0.490, 0.265], [1.50, 0.490, 0.265]], 0.0515, 'midPipe', 12);
   // over the axle, down behind it, along the inside of the leaf spring to the split
   const R = 0.045; pipe([[0.70, 0.490, 0.265], [0.58, 0.495, 0.275], [0.34, 0.572, 0.345], [0.00, 0.585, 0.360], [-0.28, 0.560, 0.372], [-0.48, 0.495, 0.415], [-0.66, 0.462, 0.436], [-0.744, 0.459, 0.4395]], R, 'overAxlePipe', 90);
   // band clamp with its bolt where the tips' Y slides over the pipe

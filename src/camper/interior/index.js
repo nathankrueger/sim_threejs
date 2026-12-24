@@ -63,8 +63,8 @@ export async function buildCamperInterior(app) {
   root.traverse((g) => { const e = g.userData.entry; if (e) g.traverse((m) => { if (m.isMesh && !m.userData.interactable && !m.userData.noPick) m.userData.interactable = e; }); });
   // follow the rounded nose: no interior corner may stick out through the shell
   try { console.info(`[interior] ${fitToNose(root)} parts shaped to the nose`); } catch (err) { console.error('[interior] nose fit failed:', err); }
-  // bake static geometry that shares a look into one mesh per look (draw calls)
-  try { const r = mergeStatic(root); ctx.mergeStats = r; console.info(`[interior] meshes ${r.before} → ${r.after} (${r.merged} static meshes baked)`); }
+  // bake static geometry that shares a look into one mesh per look (draw calls); ?nomerge=all keeps every part by itself here too (scripts/touch.mjs wants their names)
+  if (!/[?&]nomerge=all\b/.test(globalThis.location?.search || '')) try { const r = mergeStatic(root); ctx.mergeStats = r; console.info(`[interior] meshes ${r.before} → ${r.after} (${r.merged} static meshes baked)`); }
   catch (err) { console.error('[interior] static merge failed:', err); }
   return { group: root, ctx, failed };
 }
