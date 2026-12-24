@@ -94,12 +94,20 @@ export function buildShell(app, group) {
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
-  // the sink cabinet's bottom reaches out of the basement under the passenger wing (sinkWell below) and its hole goes through the basement's wall. Seen from outside
-  // wall and wing are whole there, one even pale strip between wing and bed rail (9458, 2824): a skin in the wall's own plane, another under the wing, that show only their outer side, so that
-  // from the cabin the cabinet stays open behind it. core/lightzones.js knows it by its place and counts it as outdoors
-  const w = SINK_WELL, e = 0.012, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, Z = C.basementHalfWidth + 0.001, Z1 = w.z + e, Zi = Z - 0.033;      // Zi: the second one reaches in over the wall's rounded upper edge
-  const sg = mergeGeometries([new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z), new THREE.PlaneGeometry(X1 - X0, Z1 - Zi).rotateX(Math.PI / 2).translate((X0 + X1) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)]); boxProjectUV(sg, 0.5);
-  const skin = new THREE.Mesh(sg, gel); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
+  // The strip of basement between wing and bed rail (9458, 2824, 5546) wears a skin 1 mm in front of the wall that shows only its outer side. Two reasons. The sink
+  // cabinet's bottom reaches out under the passenger wing (sinkWell below) and its hole goes through wall and wing: from outside both are whole there, while from the
+  // cabin the cabinet stays open behind the skin (core/lightzones.js knows it by its place and counts it as outdoors). And the baked light, whose points stand 24 cm
+  // apart, misses much of what falls into a slot 8 cm high: `slot` gives it back. Taken apart, the strip stands in the open and needs none
+  const hs = C.basementHalfWidth + 0.001, w = SINK_WELL, e = 0.012, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, xS = -0.545, slot = gel.clone(), parts = [];
+  slot.name = 'gelcoatSlot'; slot.onBeforeCompile = gel.onBeforeCompile; slot.customProgramCacheKey = gel.customProgramCacheKey; slot.userData = { noSun: true };
+  for (const s of [1, -1]) {
+    const wall = (x0, x1, z) => { const g = new THREE.PlaneGeometry(x1 - x0, Y1 - Y0); if (s < 0) g.rotateY(Math.PI); parts.push(g.translate((x0 + x1) / 2, (Y0 + Y1) / 2, s * z)); };
+    wall(xS, 1.270, hs); wall(C.rearLower.frontX - 0.010, xS + 0.001, hs + 0.09); parts.push(new THREE.PlaneGeometry(0.09, Y1 - Y0).rotateY(Math.PI / 2).translate(xS + 0.001, (Y0 + Y1) / 2, s * (hs + 0.045)));
+  }
+  { const Zi = hs - 0.033, Z1 = w.z + e; parts.push(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge
+  const sg = mergeGeometries(parts); boxProjectUV(sg, 0.5);
+  const skin = new THREE.Mesh(sg, slot); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
+  app.onUpdate(() => slot.color.copy(gel.color).multiplyScalar(app.explode?.active ? 1 : 1.75));
   // low on the front face two white strips, each with a second, shorter plate on it and a rubber bumper that rests against the front of the truck's bed (8450; measured there: 7 cm wide, 30 cm high, bumper 6 cm across)
   // The face leans: they are built upright and then sheared to it
   const xA = C.basementFrontX - 0.002, lean = (frontXAt(bTop) - 0.002 - xA) / (bTop - C.yB), onFace = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (p.getY(i) - C.yB) * lean); return g; };
