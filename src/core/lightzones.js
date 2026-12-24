@@ -575,7 +575,9 @@ function installProbes(app) {
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
       const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? (app.photoEnv?.active === false ? 0.45 : 0.8) : z === 2 ? 0.15 : 0;      // by lamplight whites stay white and the paper keeps its cream (3085, 3096)
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
-  m.customProgramCacheKey = () => 'lz36|' + (prevKey ? prevKey() : '');
+      if (Math.abs(gr * n - w.x) + Math.abs(n - w.y) + Math.abs(gb * n - w.z) > 0.0015) { w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e; }
+      // the film curve sinks everything dark into black, a phone does the opposite: indoors the shadows are lifted (ao.js), in units of what is exposed to mid grey
+      const lift = z === 1 ? 0.045 / Math.max(0.05, written || 1) : 0; if (Math.abs(lift - w.w) > lift * 0.01 + 1e-6) w.w += (lift - w.w) * e;      // arrived: stays put, so the picture can rest (still.js)
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure
     written = base * adapt;

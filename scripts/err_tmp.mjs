@@ -1,0 +1,6 @@
+import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process';
+const port = 24000 + (Math.random() * 1000 | 0), s = spawn('python3', ['scripts/serve.py', String(port), process.argv[2], '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 600));
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const p = await b.newPage({ viewport: { width: 1000, height: 600 } }); p.on('pageerror', (e) => console.log('PAGE', e.stack.slice(0, 1200))); p.on('response', (r) => { if (r.status() === 404) console.log('404', r.url()); }); p.on('console', (m) => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 300)); });
+await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 400000 }); await p.waitForTimeout(4000);
+console.log(JSON.stringify(await p.evaluate(() => [window.__app._frames, window.__app.still?.resting, window.__app.renderer.info.programs.length]))); await b.close(); s.kill(); process.exit(0);
