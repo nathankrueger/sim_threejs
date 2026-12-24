@@ -45,7 +45,7 @@ function sideParts() {
   const blk = TM.texBlack(), out = [], add = (g, m, n) => out.push([g, m, n]);
   // chrome wing: a narrow facet along the top catches the sky, the lower edge is turned under
   { const w = dense(ccw(fillet([...TOP, ...EDGE, ...LOW], [0.016, 0, 0.030, 0, 0.030, 0.0125, 0.0075, 0.0070, 0.040, 0.030, 0.050, 0, 0.0170, 0.030, 0.030, 0.030, 0.030, 0.0175], 7)), 0.012, true), dT = near(TOP), dL = near([EDGE[6], ...LOW]);
-    const k = w.map(([s, y]) => [ss(0.012, 0.0005, dT(s, y)), ss(0.012, 0.0005, dL(s, y))]), W = k.map(([t, l]) => 0.0045 + 0.0070 * t + 0.0115 * l), H = k.map(([t, l]) => 0.0014 + 0.0036 * t + 0.0060 * l), n0 = 0.0030;
+    const k = w.map(([s, y]) => [ss(0.012, 0.0005, dT(s, y)) * ss(0.374, 0.410, s), ss(0.012, 0.0005, dL(s, y)) * ss(0.348, 0.384, s)]), W = k.map(([t, l]) => 0.0045 + 0.0070 * t + 0.0115 * l), H = k.map(([t, l]) => 0.0014 + 0.0036 * t + 0.0060 * l), n0 = 0.0030;
     add(ribbon(w, (i) => [[0, -0.020], [0, n0 - H[i] - 0.0016], [0.0008, n0 - H[i] - 0.0004], [0.0024, n0 - H[i]], [W[i], n0], [W[i] + 0.004, n0 - 0.0012]], P, true), TM.chromeDS(), 'rearBumperChrome');
     add(on(inward(w, (i) => W[i] - 0.0012, true), () => n0, { cell: 0.030, k: 4, roll: 0, skirt: null, step: 0.02, fine: (s) => s > 0.89 && s < 1.10 }), TM.chromeDS(), 'rearBumperChrome'); }
   // pocket let into the corner, a grained frame round its front and top

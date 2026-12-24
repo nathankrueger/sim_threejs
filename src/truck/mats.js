@@ -14,8 +14,8 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  */
 function silver(m, contrast = 1.25, gain = 1.35) {
   m.onBeforeCompile = (sh) => {
-    // how much of the surroundings a mirror sees is asked 40 cm out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
-    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 0.4 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
+    // how much of the surroundings a mirror sees is asked a metre out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 1.0 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
       .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular )
 { float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);

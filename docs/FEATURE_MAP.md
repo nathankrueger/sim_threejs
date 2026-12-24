@@ -152,7 +152,7 @@ Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the wat
   - backup camera above the door
   - decals: NORTHERN Lite nose lettering, swooshes, goose, LE badge, "6 Year Structural Warranty"
 - **Wall controls by the door (5603):** monitor panel, light switch panel, awning SIDE/REAR switch, red battery disconnect, fire extinguisher. Clock/weather station, jack remote, fan remote and thermostat on the bath wall (2340).
-- **Truck controls:** power running boards deploy when a door opens. Mirrors telescope. Push-button start brings up the cluster and screen.
+- **Truck controls:** power running boards deploy when a door opens. Mirrors telescope and fold; the passenger's stands swept back toward the driver (6271, 2772, 7811, 9458, 5490). Push-button start brings up the cluster and screen.
 
 ## 6. Gaps — photos that would sharpen the model
 Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered by the second photo set (see section 0).
