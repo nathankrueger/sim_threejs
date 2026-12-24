@@ -186,11 +186,11 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
     for (let k = 0; k < M - 1; k++) { const a = i * M + k, b = j * M + k, c = j * M + k + 1, d = i * M + k + 1; k < M / 2 - 1 ? idx.push(a, b, c, a, c, d) : idx.push(a, b, d, b, c, d); }      // cut the same way on both sides: across the bend, or the driver side's corners show facets
   }
   // Behind the joint between the rounded edge and the side panel lies a narrow strip, a millimetre deeper: the panel has corners of its own along that line, and here and there a
-  // pixel fell between the two and showed the dark lining (black dots and dashes along the lower edge)
+  // pixel fell between the two and showed the dark lining (black dots and dashes along the lower edge). Not round the tight corners, where its two edges would run against each other
   for (const s of [1, -1]) {
     const o = pos.length / 3, A = rings[nPhi].pts, B = rings[nPhi - 2].pts, ph = (nPhi - 2) / nPhi * Math.PI / 2;
     for (let i = 0; i < N; i++) { const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i], a = A[i], b = B[i]; pos.push(a.x - n.x * 0.005, a.y - n.y * 0.005, s * (bodyHalfWidth(a.x, a.y) - 0.0012), b.x, b.y, s * (bodyHalfWidth(b.x, b.y) - (b.zi ?? R * (1 - Math.sin(ph))) - 0.0012)); }
-    for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = o + i * 2, b = o + j * 2; s > 0 ? idx.push(a + 1, b + 1, b, a + 1, b, a) : idx.push(a + 1, b, b + 1, a + 1, a, b); }
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = o + i * 2, b = o + j * 2; if (B[i].rear != null || B[j].rear != null || (A[j].x - A[i].x) * (B[j].x - B[i].x) + (A[j].y - A[i].y) * (B[j].y - B[i].y) <= 0) continue; s > 0 ? idx.push(a + 1, b + 1, b, a + 1, b, a) : idx.push(a + 1, b, b + 1, a + 1, a, b); }
   }
   // side panels: innermost ring cut into cells so the surface can follow the contour
   const poly = rings[nPhi].pts.map((p) => [p.x, p.y]);
