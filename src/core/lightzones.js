@@ -497,13 +497,13 @@ function installProbes(app) {
   const lights = [];
   const relist = () => { lights.length = 0; app.scene.traverse((o) => { if (o.isPointLight || o.isSpotLight || o.isRectAreaLight) lights.push(o); }); };
   relist();
-  let sig = '', clock = 0, relistClock = 0, look;
+  let sig = '', clock = 0, relistClock = 0;
   const signature = () => {
     let s = `${app.timeOfDay.toFixed(3)}|${app.scene.environment?.uuid}|`;
     for (const l of lights) s += l.visible && l.intensity > 0 ? (l.intensity * 10 | 0) + ',' : '0,';
     return s;
   };
-  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); };
+  const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); }; let look;
   const lite = app.quality === 'mobile';
   let giSeen = !!app.gi;
   markAll(giSeen ? 1 : 4);       // without baked GI: outdoor-lit first guess, then 3 bounces from it
@@ -515,6 +515,7 @@ function installProbes(app) {
   let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
+    if (app.cabLook !== look) { look = app.cabLook; probes[1].todo = Math.max(probes[1].todo, 2); }          // the dash's big screen changed to its night page a moment after the light did: the windshield must not go on mirroring the white one
     clock += dt; relistClock += dt;
     if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
     if (relistClock > 3) { relistClock = 0; relist(); }
@@ -523,7 +524,6 @@ function installProbes(app) {
       const s = signature();
       if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(3); } }                    // glass in the capture mirrors the capture before it: three rounds flush the old light out
     }
-    if (app.cabLook !== look) { look = app.cabLook; probes[1].todo = Math.max(probes[1].todo, 2); }          // the dash's big screen changed to its night page a moment after the light did: the windshield must not go on mirroring the white one
     // the probe for the zone the camera is in refreshes every few seconds (doors, shades, curtains)
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
