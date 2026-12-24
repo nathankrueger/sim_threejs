@@ -65,7 +65,9 @@ export function buildRange(ctx) {
   // ---------------------------------------------------------------- body
   // hollow: walls round the oven's cavity, a black enamel frame round its mouth (3101)
   { const y0 = RANGE_BOTTOM + 0.0015, y1 = PAN - 0.026, cx = OVEN.w / 2 + 0.002, cy0 = OVEN.y - 0.002, cy1 = OVEN.y + OVEN.h + 0.002, blk = lmat('black'), zb = -0.022 - OVEN.d - 0.004;
-    for (const [a, b] of [[[-HW, y0, -DEPTH], [-cx, y1, -0.02]], [[cx, y0, -DEPTH], [HW, y1, -0.02]], [[-cx, y0, -DEPTH], [cx, cy0, -0.02]], [[-cx, cy1, -DEPTH], [cx, y1, -0.02]], [[-cx, cy0, -DEPTH], [cx, cy1, zb]]]) slab(g, a, b, blk, { cast: false }).name = 'rangeBody'; }
+    for (const [a, b] of [[[-HW, y0, -DEPTH], [-cx, y1, -0.02]], [[cx, y0, -DEPTH], [HW, y1, -0.02]], [[-cx, y0, -DEPTH], [cx, cy0, -0.02]], [[-cx, cy1, -DEPTH], [cx, y1, -0.02]], [[-cx, cy0, -DEPTH], [cx, cy1, zb]]]) slab(g, a, b, blk, { cast: false }).name = 'rangeBody';
+    // the range stands 4 cm proud of the wood beside it (2338, 3101): black cheeks close it there from the body up to the top frame and forward to the knob panel
+    for (const [a, b] of [[[-HW, -0.0865, -0.02], [HW, -0.0205, 0.0004]], [[-HW, y1, -0.06], [0.018 - HW, -0.0205, -0.02]], [[HW - 0.018, y1, -0.06], [HW, -0.0205, -0.02]]]) slab(g, a, b, blk, { cast: false, tile: 0.5 }).name = 'rangeCheek'; }
   // black top frame (one piece): front band over the knob panel, side rails, slotted vent rail at the back; the burner pan inside it
   buildFrame(g, { hole: HOLE, half: HW, back: BACK, z0: -DEPTH, z1: 0.008, top: TOP });
   buildPan(g, { hole: HOLE, pan: PAN, burners: BURNERS, back: BACK });
@@ -75,7 +77,7 @@ export function buildRange(ctx) {
   panel.position.set(0, -0.052, 0.012);
   panel.rotation.x = -0.15;          // near-vertical stainless band (3101); knobs point at the aisle
   g.add(panel);
-  slab(panel, [-HW, -0.035, -0.006], [HW, 0.035, 0.0], steel, { tile: 0.4 });
+  slab(panel, [-HW, -0.035, -0.006], [HW, 0.035, 0.0], steel, { tile: 0.4 }); slab(panel, [-HW, -0.034, -0.0135], [HW, 0.034, -0.006], lmat('black'), { cast: false, tile: 0.5 }).name = 'rangeCheek';
 
   // ---------------------------------------------------------------- grate (one piece cast iron)
   const gg = grateGeometry(); gg.translate(0, GRATE_Y, BACK + GRATE.D / 2);
@@ -213,7 +215,10 @@ export function buildRange(ctx) {
   const dh = ovenTop - ovenBot;
   // a real window: the door is open there behind two tinted panes, so the lit oven shows and the dark one looks black
   const WIN = { w: 0.350, h: 0.206, y: dh * 0.52 + 0.012 };
-  const bodyG = (() => { const e = 0.0025, s = roundedRectShape(W - 0.006, dh, 0.004); s.holes.push(roundedRectShape(WIN.w, WIN.h, 0.012, { path: true, cx: 0, cy: WIN.y - dh / 2 })); const q = new THREE.ExtrudeGeometry(s, { depth: 0.03 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 3, curveSegments: 8 }); q.translate(0, 0, -0.015 + e); return q; })();
+  const bodyG = (() => { const e = 0.0025, s = roundedRectShape(W - 0.006, dh, 0.004); s.holes.push(roundedRectShape(WIN.w, WIN.h, 0.012, { path: true, cx: 0, cy: WIN.y - dh / 2 })); const q = new THREE.ExtrudeGeometry(s, { depth: 0.03 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 3, curveSegments: 8 }); q.translate(0, 0, -0.015 + e);
+    // seen along the door's side, its rounded rear edges and corners mirrored the bright room in a line thinner than a pixel, drawn as dashes: they are shaded like the side they belong to
+    const N = q.attributes.normal, P = q.attributes.position; for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = P.getZ(i) < 0 ? 0 : N.getZ(i), side = Math.hypot(x, y); if (side < 0.05) continue; const k = side / Math.hypot(side, z), up = Math.abs(y) > Math.abs(x); N.setXYZ(i, up ? 0 : Math.sign(x) * k, up ? Math.sign(y) * k : 0, z / Math.hypot(side, z)); }
+    return q; })();
   const doorBody = new THREE.Mesh(bodyG, mat('glassBlack'));
   doorBody.position.set(0, dh / 2, 0.0); doorPivot.add(doorBody);
   const winMat = new THREE.MeshPhysicalMaterial({ name: 'ovenWindow', color: 0x040405, roughness: 0.05, transparent: true, opacity: 0.44, clearcoat: 1, depthWrite: false });

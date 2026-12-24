@@ -21,10 +21,12 @@ export function ovenHandle({ w, gap = 0.024 }) {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); return g;
 }
 
-/** strip along the foot of the door, 45 mm high (measured on 3103). w: door width, z: door's front face */
+/** strip along the foot of the door, 45 mm high (measured on 3103), wrapped round its lower edge (3101). w: door width, z: door's front face. The sheet's own thickness is
+ * shaded like its face: 1 mm of rounded, mirror-bright edge was narrower than a pixel and drew a dashed line above and below (user) */
 export function footStrip({ w, z }) {
   const m = mat('stainless').clone(); m.name = 'ovenFootStrip'; m.roughness = 0.40;
-  const o = new THREE.Mesh(boxGeo(w, 0.045, 0.0022, { r: 0.0009, tile: 0.4 }), m); o.position.set(0, 0.0250, z + 0.0008); o.castShadow = o.receiveShadow = true; o.name = 'ovenFootStrip'; return o;
+  const g = boxGeo(w, 0.0480, 0.0060, { tile: 0.4 }), N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getZ(i) < 0.5) N.setXYZ(i, N.getX(i) * 0.15, N.getY(i) * 0.15, 0.989);      // a hair off the front's own direction: the brushed grain needs that much to lie on these faces, without it they turn to noise
+  const o = new THREE.Mesh(g, m); o.position.set(0, 0.0236, z - 0.0011); o.castShadow = o.receiveShadow = true; o.name = 'ovenFootStrip'; return o;
 }
 
 /** inside of the door (3101): raised frame, dark blue window, screws, side slots. w × h: door, z: its inside face (looks toward −z) */

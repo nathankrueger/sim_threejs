@@ -74,7 +74,10 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
 | Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305 | 3077, 3095, 3104 | A |
 | Aisle face of benches and spice cabinet | z -0.188 | 3104, 3105, 3095, 3072, 3103 | A |
-| Aisle face of the kitchen | z 0.500 (solved: 0.484) | 3096, 3108, 3092 | A |
+| Aisle face of the fridge column and of what stands behind it | z 0.500 (solved: 0.484) | 3108, 3092, 3101 | A |
+| Aisle face of the kitchen's low part: range, sink, forward drawer | z 0.530: fronts at 0.503 to 0.518 (read twice), 21 mm in front of it; the step beside the fridge 0.527 to 0.536 | 2338 with 6178, 2817, 5576 | A |
+| Edge of the counter | z 0.502 | 2817 | B |
+| Oak strip on the partition's edge | z 0.493 to 0.502, 11 mm wide, flush with the paper | 2817, 5576, 3101 | A |
 | Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
 
 ## Openings
