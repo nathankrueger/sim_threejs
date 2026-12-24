@@ -45,7 +45,7 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
   clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));   // sun glint stays under the bloom threshold
 #endif`);
   };
-  m.customProgramCacheKey = () => 'truckPaintCoat2';
+  m.customProgramCacheKey = () => 'truckPaintCoat2';      // batch.js knows this name (SAFE): change both, or every painted part is drawn on its own
   return m;
 }
 
@@ -65,7 +65,7 @@ function glaze(m, gain = 1.8, back = 1) {      // back: how much of the tint cou
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));`)
       .replace('#include <opaque_fragment>', `${back < 1 ? `if ( ! gl_FrontFacing ) diffuseColor.a *= ${back.toFixed(2)};\n` : ''}gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );`);
   };
-  m.customProgramCacheKey = () => 'glaze2|' + gain + '|' + back;
+  m.customProgramCacheKey = () => 'glaze2|' + gain + '|' + back;      // (named in batch.js too)
   return m;
 }
 

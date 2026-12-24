@@ -215,8 +215,8 @@ export function buildCab(root) {
     }
     if (key === 'fl') {                                           // entry keypad under the belt trim: five marks in a row; their print can't be read in any photo (6810, 5683)
       const kp = fillet([[2.585, 1.3850], [2.688, 1.3850], [2.688, 1.4150], [2.585, 1.4150]], 0.0065, 6), at = (x, y) => [x, y, skinY(y)], kx = (i) => 2.6365 + (i - 2) * 0.0172;
-      loc.add(Object.assign(new THREE.Mesh(wrapOn(relief(kp, [], () => 0.0022, { cell: 0.012, k: 2, roll: 0.0010, skirt: -0.001 }), at), blk), { name: 'doorKeypad' }));
-      const m = []; for (let i = 0; i < 5; i++) for (const d of [-0.0031, 0.0031]) m.push(gridOn((a, b) => { const y = 1.3972 + 0.0056 * b, x = kx(i) + d - 0.0008 + 0.0016 * a; return [x, y, skinY(y) + 0.00245]; }, 1, 1)); loc.add(Object.assign(new THREE.Mesh(mergeGeometries(m), TM.badgeSilver()), { name: 'doorKeypadMarks' }));
+      loc.add(Object.assign(new THREE.Mesh(wrapOn(relief(kp, [], () => 0.0022, { cell: 0.012, k: 2, roll: 0.0010, skirt: -0.001 }), at), blk), { name: 'doorKeypad', castShadow: true, receiveShadow: true }));
+      const m = []; for (let i = 0; i < 5; i++) for (const d of [-0.0031, 0.0031]) m.push(gridOn((a, b) => { const y = 1.3972 + 0.0056 * b, x = kx(i) + d - 0.0008 + 0.0016 * a; return [x, y, skinY(y) + 0.00245]; }, 1, 1)); loc.add(Object.assign(new THREE.Mesh(mergeGeometries(m), TM.badgeSilver()), { name: 'doorKeypadMarks', receiveShadow: true }));
     }
     // in the window plane: black inner frame, reveal moulding, gloss B-pillar panel, mirror sail, flush glass
     const upper = new THREE.Group(); upper.name = 'doorUpper_' + key; upper.position.set(0, Yp, GH.z0); upper.rotation.x = -D.tumble; door.add(upper);
@@ -341,7 +341,7 @@ export function buildCab(root) {
   { const sB = backS(0, tTop); for (const s of [1, -1]) { const u = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? 1 - b1 : b1, v = 1.690 + (sB - 0.004 - 1.690) * a, t = topT(v), k = 0.032 * b - 0.012, p = shell(v, t), q = shell(v, t - 0.010); if (k <= 0) { const r = shell(v, t + k), n = frameAt(shell, v, t + Math.min(k, -0.004), 0.002)[2]; return [r[0] - n.x * 0.0022, r[1] - n.y * 0.0022, s * (r[2] - n.z * 0.0022)]; } const h = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = p[0] + (p[0] - q[0]) / h * k, z = Math.max(0, p[2] + (p[2] - q[2]) / h * k); return [x, Math.min(p[1] + 0.3 * k, roofTop(x, z) + blendY(x, z)) - 0.0028, s * z]; }, 90, 12), paint); u.name = 'roofRearEdgeUnder'; root.add(u); } }
   const roof = new THREE.Mesh(gridOn((a, b) => panelAt(1 - a, b), 100, 64), paint);
   roof.name = 'roofPanel'; roof.castShadow = roof.receiveShadow = true; root.add(roof);
-  { const l = new THREE.Mesh(gridOn((a, b) => panelAt(0.62 + 0.378 * a, b, 0.012), 14, 24), new THREE.MeshStandardMaterial({ name: 'headliner', color: 0x262524, roughness: 0.95 })); l.name = 'roofFrontLiner'; root.add(l); }      // from the seats: the roof's front bend is lined down to the glass, no bare paint
+  { const l = new THREE.Mesh(gridOn((a, b) => panelAt(0.62 + 0.378 * a, b, 0.012), 14, 24), new THREE.MeshStandardMaterial({ name: 'headliner', color: 0x262524, roughness: 0.95, side: THREE.DoubleSide })); l.name = 'roofFrontLiner'; l.receiveShadow = true; root.add(l); }      // from the seats: the roof's front bend is lined down to the glass, no bare paint
   for (const s of [1, -1]) {                                     // the ditch itself: black, 9 mm down
     const sA = 1.612, f = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? b1 : 1 - b1, v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b, x = p[0] + T.x * w - N.x * 0.009, z = p[2] + T.z * w - N.z * 0.009; return [x, Math.min(p[1] + T.y * w - N.y * 0.009, roofTop(x, z) + blendY(x, z) - 0.007), s * z]; }, 90, 6), ditchMat); f.name = 'roofDitch'; root.add(f);
     const lip = new THREE.Mesh(gridOn((a, b) => panelAt(a, s > 0 ? 1 : 0, 0.012 * b), 100, 1), ditchMat); lip.name = 'roofDitchLip'; root.add(lip);      // dark: painted, this narrow wall drew a dashed line of its own along the roof
@@ -360,7 +360,7 @@ export function buildCab(root) {
   // antenna pod near the roof's rear edge: rising gently in front, steep behind, 3 to 4 cm high (6810). Its width is not visible there: 12 cm, inferred
   {
     const pod = gridOn((a, b) => { const x = 1.870 - 0.208 * a, w = 0.060 * (1 - 0.30 * (1 - ss(0, 0.45, a)) ** 2 - 0.10 * ss(0.8, 1, a)), z = -w * Math.cos(Math.PI * b), h = 0.038 * ss(0, 0.52, a) ** 0.8 * (1 - 0.12 * ss(0.5, 0.86, a)) * Math.sqrt(Math.max(0, 1 - ((a - 0.86) / 0.14) ** 2 * (a > 0.86 ? 1 : 0))) * Math.max(0, Math.sin(Math.PI * b)) ** 0.42; return [x, roofTop(x, z) + blendY(x, z) - 0.002 + h, z]; }, 28, 26);
-    const o = new THREE.Mesh(pod, blk); o.name = 'roofAntennaPod'; o.castShadow = true; root.add(o);
+    const o = new THREE.Mesh(pod, blk); o.name = 'roofAntennaPod'; o.castShadow = o.receiveShadow = true; root.add(o);
   }
 
   // -------------------------------------------------------- cab back + window
