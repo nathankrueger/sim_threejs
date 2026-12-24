@@ -12,7 +12,7 @@ import { labelPlane } from './util.js';
 import { clipCell } from './contour.js';
 import { buildHatch } from './hatch.js';
 import { ringSweep, sealantRing, joined, lockSteel, pressedText } from './hatch-parts.js';
-import { skinMat, skinOf, toned, satin, bandV } from './hatch-skin.js';
+import { skinMat, skinOf, toned, satin, creaseV, bandV } from './hatch-skin.js';
 import { markDynamic } from './merge.js';
 import { turned } from './driver-fittings.js';
 import { toCreasedNormals } from '../../core/geomfast.js';
@@ -44,9 +44,9 @@ export function exteriorShower(app, group) {
   const S = OPENINGS.compartments.shower, w0 = S.x[1] - S.x[0], h0 = S.y[1] - S.y[0];
   const H = buildHatch(app, group, S, { id: 'shower', label: 'Outdoor shower hatch', hinge: 'bottom', depth: 0.062, r: 0.032, cutDepth: 0.066, openAngle: 2.2, lining: 0xe9e8e2,      // shallow: the bath wall is right behind it
     own: { cut: [w0 + 0.002, h0 + 0.002, 0.033], pivot: [0, -h0 / 2 - BEAD * 0.52, 0.0045], build: ({ root, door, back }) => {
-      add(root, ringSweep(w0, h0, 0.032, [[0, -0.012, bandV(-0.0006)], [0, 0.0072, bandV(-0.0006)], [0.0006, 0.0092, bandV(0.0008)], [0.0030, 0.0112, bandV(0.0030)], [0.0030, 0.0112], [0.0065, 0.0122], [0.0100, 0.0112], [0.0135, 0.0078], [BEAD, 0.0020], [BEAD, -0.001]], 9, 0.8), skinMat(), 'showerFrame');
-      root.add(sealantRing(w0 + 2 * BEAD, h0 + 2 * BEAD, 0.032 + BEAD, { seed: 9, band: 0.0050 }));
-      const W = w0 - 0.0030, h = h0 - 0.0030, L = lidGeometry(W, h), lid = add(door, satin(joined([L.G, ringSweep(W, h, 0.030, [[0, EDGE, bandV(0.0020)], [0.0002, EDGE - 0.0012, bandV(0.0006)], [0.0002, -0.010, bandV(-0.0004)]], 9)])), cool, 'showerLid');
+      add(root, ringSweep(w0, h0, 0.032, [[-0.0032, EDGE - 0.0036, bandV(0)], [0, EDGE - 0.0036, bandV(0)], [0, EDGE - 0.0036, creaseV(1)], [0, 0.0060, creaseV(1)], [0.0006, 0.0092, creaseV(0.4)], [0.0030, 0.0112, creaseV(0)], [0.0030, 0.0112], [0.0065, 0.0122], [0.0100, 0.0112], [0.0135, 0.0078], [BEAD, 0.0020], [BEAD, -0.001]], 9, 0.8), skinMat(), 'showerFrame');      // a ledge behind the slit round the lid: without it the dark box looked through, in dashes
+      root.add(sealantRing(w0 + 2 * BEAD, h0 + 2 * BEAD, 0.032 + BEAD, { seed: 9, band: 0.0050, high: 0.0021 }));
+      const W = w0 - 0.0030, h = h0 - 0.0030, L = lidGeometry(W, h), lid = add(door, satin(joined([L.G, ringSweep(W, h, 0.030, [[0, EDGE, creaseV(0.3)], [0.0002, EDGE - 0.0012, creaseV(1)], [0.0002, -0.010, creaseV(1)]], 9)])), cool, 'showerLid');
       const fp = [[0.0035, EDGE + 0.0002]]; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.42 + i / 10 * 0.78); fp.push([-BEAD * 0.52 + Math.cos(a) * 0.0094, 0.0045 + Math.sin(a) * 0.0094]); } fp.push([0.0035, -0.0030]);      // from the lid's edge over the bead and round the pin
       const flap = add(door, satin(toned(toCreasedNormals(new THREE.ExtrudeGeometry(new THREE.Shape(fp.map(([a, b]) => new THREE.Vector2(a, b))), { depth: LEN - 0.002, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.0006, bevelOffset: -0.0006, bevelSegments: 1 }).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, -LEN / 2 + 0.001, 1, 0, 0, -h0 / 2, 0, 1, 0, 0, 0, 0, 0, 1)), 0.6))), cool, 'showerFlap');
       const lock = add(door, joined([[[0.0122, -0.0010], [0.0122, 0.0036], [0.0112, 0.0050], [0.0090, 0.0054], [0.0084, 0.0040], [0, 0.0040]]].map((p) => new THREE.LatheGeometry(p.map((q) => new THREE.Vector2(...q)), 26).rotateX(Math.PI / 2).translate(0, L.lock, L.floor))), lockSteel()), slot = add(door, new THREE.BoxGeometry(0.0016, 0.0092, 0.0006).translate(0, L.lock, L.floor + 0.0042), mat('plasticBlack'));
