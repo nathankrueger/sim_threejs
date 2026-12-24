@@ -1,16 +1,16 @@
-// Everything above the front seats: headliner with the visors let into it, overhead console, sensor cover on the glass and
-// the mirror on its short arm. Points triangulated from 5490, 5491 and 7874 (rays miss each other by 1 to 5 mm); the header's front edge also from 1524
-// and 0111. The labels carry what can be read in 5490, 5491 and 1524, bars stand for the lines that cannot.
-// The real windshield bulges further forward than ours: what sits against the glass moves back with it (`dx`), so nothing pokes out.
+// Everything above the front seats: headliner with the visors let into it, overhead console, sensor cover behind the glass and the mirror on its foot.
+// Points triangulated from 5490, 5491 and 7874 (rays miss each other by 1 to 5 mm); the labels carry what can be read in 5490, 5491 and 1524, bars stand for the lines that cannot.
+// The headliner's front edge follows one curve on the glass, `headRim` in body-cab.js, which the pillar trims and the glass's black border share: nothing in here may have a place of its own along the windshield.
+// The photos put the real glass 6 to 9 cm further back at that height than ours bulges, so the cover is that much longer than the real one and the mirror's stem too; seen from the seats both fill the same angle.
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { TM, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { roundedRectShape, cylinderBetween } from '../core/geom.js';
-import { slab, shapeFrom, roofY } from './body-cab.js';
+import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
-import { ss, lerp, edge, fillet, relief, bead } from './sculpt.js';
+import { ss, lerp, fillet, dense, relief, bead, sdf } from './sculpt.js';
 
 /** rounded rectangle for small parts: three steps per corner are enough */
 const small = (w, h, r, n = 3) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, n));
@@ -18,14 +18,52 @@ const small = (w, h, r, n = 3) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h
 const ZC = -0.012, OC = [3.1875, 1.8865], TILT = 0.1326;            // console: middle line, middle of its face, how much it falls toward the front
 const faceY = (x) => OC[1] - Math.tan(TILT) * (x - OC[0]);
 const VIS = { x0: 3.036, x1: 3.214, z0: 0.226, z1: 0.612 };         // visor outline, also its pocket
-/** underside of the headliner */
+/** underside of the headliner as far as the visors' front edge (x up to XB); from there `column` takes it to the glass */
 export function headY(x, z) {
-  const a = Math.abs(z), R = roofY(Math.min(x, 3.10), z) - 0.030, d = x - 2.72, P = 2.0085 - 0.232 * d + 0.045 * d * d - 0.040 * Math.max(0, a - 0.22) - 0.020 * (1 - ss(0.25, 0.43, a)) * ss(3.22, 3.345, x);
+  const a = Math.abs(z), R = roofY(Math.min(x, 3.10), z) - 0.030, d = x - 2.72, P = 2.0085 - 0.232 * d + 0.045 * d * d - 0.040 * Math.max(0, a - 0.22);
   const y = lerp(R, P, ss(2.60, 2.92, x)), k = ss(0.215, 0.146, Math.abs(z - ZC)) * ss(2.93, 3.055, x) * ss(3.40, 3.33, x);      // it comes down to meet the console
   return lerp(y, Math.min(y, faceY(x) + 0.0075), k);
 }
 const pocket = (x, z) => 0.0085 * ss(VIS.x0 - 0.014, VIS.x0 - 0.004, x) * ss(VIS.x1 + 0.016, VIS.x1 + 0.006, x) * ss(VIS.z0 - 0.014, VIS.z0 - 0.004, Math.abs(z)) * ss(VIS.z1 + 0.014, VIS.z1 + 0.004, Math.abs(z));
-const edgeX = (z) => lerp(3.335, 3.305, ss(0.25, 0.43, Math.abs(z)));   // front edge: the middle reaches further down the glass, with a step on either side (0111, 1524)
+const XB = 3.236, ZA = 0.55, ZW = 0.630;                         // where the front part begins, its half width there: the columns up to ZA run straight forward, those beyond bend with the corner of the windshield
+const TC = 0.90, zBack = (t) => (t <= RIM_T ? ZA * t / RIM_T : lerp(ZA, ZW, (t - RIM_T) / (TC - RIM_T)));      // TC: the last column; the rest of the corner belongs to the trim over the doors
+/**
+ * The front part, column t (0 middle .. TC), r = 0 at XB .. 1 where the edge begins to roll over, up to 2 at the end of the roll. It sinks a little further, turns up toward the glass and
+ * ends in a soft roll 1 cm short of it, so placed that from the driver's seat its edge covers `headRim` on the glass (1524, 1527: the edge stands off the glass, black shows in the gap).
+ */
+const END = pillarRim(RIM_V).map((v, i) => v - glassAt(...headRim(1), 0.007)[i]);          // the pillar trim ends a little further off the glass
+const cols = new Map(), column = (t) => {
+  let c = cols.get(t); if (c) return c;
+  const [z, v] = headRim(t), G = glassAt(z, v, 0.007), k = 1 - ss(0.86, 1, t), e = 1 - k, Q = [G[0] - 0.0091 * k + END[0] * e, G[1] - 0.0042 * k + END[1] * e, z + END[2] * e], z0 = zBack(t), y0 = headY(XB, z0), s0 = (headY(XB, z0) - headY(XB - 0.004, z0)) / 0.004, R = lerp(0.0035, 0.0085, k), H = Math.SQRT1_2 * R;
+  const L = Math.hypot(Q[0] - XB, Q[2] - z0), d = [(Q[0] - XB) / L, (Q[2] - z0) / L], yk = lerp(lerp(1.8765, 1.8885, ss(0.20, 0.40, z)), (y0 + Q[1]) / 2 - 0.0040, ss(0.82, 0.92, t)), C = [L - H, Q[1] + H]; let a = 0.3, T;      // roll: circle round C in the column's own upright plane
+  for (let i = 0; i < 12; i++) { T = [C[0] + R * Math.sin(a), C[1] - R * Math.cos(a)]; a = Math.atan(2 * (T[1] - yk) / (T[0] * 0.45)); }
+  const at = (r) => {
+    let l, y; if (r > 1) { const e = lerp(a, 1.65, r - 1); l = C[0] + R * Math.sin(e); y = C[1] - R * Math.cos(e); }
+    else { l = r * T[0]; const K = 0.55 * T[0]; if (l < K) { const q = l / K; y = (1 + 2 * q) * (1 - q) ** 2 * y0 + q * (1 - q) ** 2 * K * s0 * d[0] + q * q * (3 - 2 * q) * yk; } else { const q = (l - K) / (T[0] - K); y = lerp(yk, T[1], q * q); } }
+    return [XB + d[0] * l, y, z0 + d[1] * l];
+  };
+  cols.set(t, c = { at, Q }); return c;
+};
+/** outermost point of the rolled edge on column t */
+export const headEdge = (t) => column(t).Q;
+/** the line along which the trim over the doors runs into the headliner: half width at x */
+export const sideZ = (x) => 0.585 + (ZW - 0.585) * ss(2.84, 3.00, x);
+/** how far something may reach up behind the headliner's side line at x before it meets the glass */
+export const hidden = (x) => Math.min(0.024, Math.max(0.001, 0.003 + 0.30 * (headEdge(TC)[0] - x)));
+/**
+ * The same line by its length d from x = 3.00 (behind that: d < 0): forward to XB, down the last column to the edge on the glass, then along the edge into the corner until the pillar trim begins (d = SIDE).
+ * p: point, n: way the headliner faces there, on: 1 on the headliner .. 0 along the glass.
+ */
+const X0 = 3.00, unit = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, sub = (a, b) => a.map((v, k) => v - b[k]), down = (a, b) => { const v = unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]); return v[1] > 0 ? v.map((q) => -q) : v; }, dist = (a, b) => Math.hypot(...sub(a, b));
+const PATH = (() => {
+  const P = [], e = 0.004, add = (p, n, on) => P.push({ p, n, on, d: P.length ? P[P.length - 1].d + dist(P[P.length - 1].p, p) : 0 }), head = (x) => { const z = sideZ(x); return down(sub([x + e, headY(x + e, z), z], [x - e, headY(x - e, z), z]), sub([x, headY(x, z), z], [x, headY(x, z - 2 * e), z - 2 * e])); };
+  for (let x = 1.52; x < XB - 0.002; x += 0.01) add([x, headY(x, sideZ(x)), sideZ(x)], head(x), 1);
+  const c = column(TC), i = column(TC - 0.012); for (let r = 0; r <= 1.001; r += 0.05) add(c.at(r), down(sub(c.at(Math.min(1, r + 0.03)), c.at(r - 0.03)), sub(c.at(r), i.at(r))), r < 0.7 ? 1 : 1 - ss(0.7, 1, r));
+  const n = P[P.length - 1].n; for (let t = TC; t <= 1.0001; t += 0.0025) add(headEdge(Math.min(1, t)), n, 0);
+  const at0 = P.reduce((a, q) => (Math.abs(q.p[0] - X0) < Math.abs(a.p[0] - X0) ? q : a)), o = at0.d + X0 - at0.p[0]; for (const q of P) q.d -= o; return P;
+})();
+export const SIDE = PATH[PATH.length - 1].d;
+export function headSide(d) { let a = 0, b = PATH.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (PATH[m].d <= d) a = m; else b = m; } const A = PATH[a], B = PATH[b], t = Math.min(1, Math.max(0, (d - A.d) / (B.d - A.d))), mix = (k) => A[k].map((v, i) => lerp(v, B[k][i], t)); return { p: mix('p'), n: unit(mix('n')), on: lerp(A.on, B.on, t) }; }
 
 /** all small prints of the cab on one picture (one material): visor labels, floor liner lettering, buckle, pictograms. [u0, v0, u1, v1] in 0..1, v down */
 export const PRINT = { warn: [0, 0, 0.5, 0.41], belt: [0.51, 0, 0.75, 0.24], super: [0, 0.43, 0.75, 0.53], press: [0.76, 0, 0.88, 0.12], cup: [0.89, 0, 0.945, 0.095], grip: [0.946, 0, 1, 0.047], tex: [0.76, 0.13, 1, 0.37] };
@@ -59,25 +97,27 @@ export const cabPrint = () => decalMat('cabPrint', 1024, 1024, (g, W) => {
 /** flat piece of that picture, w × h metres, in its local XY plane */
 export function print(k, w, h, n = 1) { const g = new THREE.PlaneGeometry(w, h, n, 1), uv = g.attributes.uv, [a, b, c, d] = PRINT[k]; for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(a, c, uv.getX(i)), 1 - lerp(d, b, uv.getY(i))); const m = new THREE.Mesh(g, cabPrint()); m.name = 'print_' + k; return m; }
 
-/** dots left clear in the glass's black border (0111): seen from further away they melt into an even dark grey */
+/**
+ * The dots of the glass's black border, 2 mm apart, as one picture for the whole height: V 1 .. 1 - FADE the seven rows that thin out below the headliner's edge, then nine empty ones, so that
+ * the smaller copies used from further away keep the two apart, then the even grid of clear dots beside the sensor cover (1527, 0111, 5490). From a distance both turn into an even haze, never into dashes.
+ */
+const ROWS = 64, FADE = 7, GRID = 16;
 function dotTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#2a2a2a'; for (const [x, y] of [[16, 16], [48, 16], [16, 48], [48, 48]]) { g.beginPath(); g.arc(x, y, 6.6, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const c = document.createElement('canvas'), W = 32, H = ROWS * 16; c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(0, GRID * 16, W, H);
+  for (let i = 0; i < ROWS; i++) { const f = i < FADE, r = f ? 16 * Math.sqrt([0.74, 0.62, 0.49, 0.36, 0.24, 0.14, 0.06][i] / Math.PI) : 3.3; if (i >= FADE && i < GRID) continue; g.fillStyle = f ? '#fff' : '#2a2a2a'; for (let k = -1; k < 3; k++) { g.beginPath(); g.arc(8 + 16 * k + (i % 2) * 8, 8 + 16 * i, r, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
 export function buildOverhead(g, cab, out) {
   const cloth = mat('headliner'), plastic = mat('dashBlack'), black = PM.pocket(), put = (p, o, name, cast = false) => { o.name = name; o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; }, mesh = (p, geo, m, name, cast) => put(p, new THREE.Mesh(geo, m), name, cast);
   cloth.side = THREE.DoubleSide;
-  /** inner face of the windshield at height y, z off the middle */
-  const glassX = (y, z) => { let a = 0, b = 1; const P = (v) => { const e = cab.wsPoint(1, v)[2]; return cab.wsPoint(0.5 + 0.5 * Math.max(-1, Math.min(1, z / e)), v); }; if (P(1)[1] <= y) return P(1)[0]; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (P(m)[1] < y) a = m; else b = m; } return P(a)[0]; };
-  const dx = Math.min(0, glassX(1.8455, 0.17) - 3.462);
-
-  // ---- headliner in one piece, rolled over along the glass
+  // ---- headliner in one piece, up to a soft roll along the glass; closer rows and columns where the visors' pockets, the console's edge and the bends of the front edge are
   {
-    const xs = []; for (let i = 0; i < 11; i++) xs.push(i / 10 * 0.72); for (let i = 1; i <= 4; i++) xs.push(0.72 + 0.105 * i / 4); for (let i = 1; i <= 27; i++) xs.push(0.825 + 0.175 * i / 27);
-    const W = D.roofRailHalfW - 0.002, zh = [0, 0.05, 0.10, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2115, 0.217, 0.2225, 0.255, 0.285, 0.315, 0.345, 0.375, 0.405, 0.44, 0.50, 0.56, 0.6155, 0.621, 0.6265, W], zs = [...zh.slice(1).reverse().map((z) => -z), ...zh];      // close together where the visors' pockets and the console's edge are (it ran out to 0.70 and back again: a black corner stood out of the A-pillar)
-    const rows = xs.map((u) => zs.map((z) => { const x = 1.514 + u * (edgeX(z) - 1.514); return [x, headY(x, z) + pocket(x, z), z]; }));
-    for (const [a, b] of [[0.0035, 0.0012], [0.0060, 0.0045], [0.0070, 0.0120], [0.0060, 0.0300]]) rows.push(zs.map((z) => { const x = edgeX(z), y = headY(x, z) + b; return [Math.min(x + a, glassX(y, z) - 0.007), y, z]; }));
+    const xs = [...Array.from({ length: 12 }, (_, i) => lerp(1.514, 2.84, i / 11)), 2.88, 2.92, 2.96, 3.00, 3.022, 3.0255, 3.0285, 3.032, 3.05, 3.09, 3.13, 3.17, 3.20, 3.2200, 3.2233, 3.2267, 3.2300, XB], T = RIM_T / ZA;
+    const tz = [0, 0.04, 0.08, 0.11, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2120, 0.2155, 0.2185, 0.2220, 0.240, 0.258, 0.274, 0.288, 0.302, 0.316, 0.330, 0.344, 0.358, 0.372, 0.386, 0.402, 0.425, 0.455, 0.485, 0.520].map((z) => z * T), tc = [0.550, 0.559, 0.568, 0.577, 0.586, 0.595, 0.604, 0.612, 0.6160, 0.6195, 0.6225, 0.6260, ZW].map((z) => RIM_T + (TC - RIM_T) * (z - ZA) / (ZW - ZA)), th = [...tz, ...tc];
+    const side = (f) => [...th.slice(1).reverse().map((t) => f(t, -1)), ...th.map((t) => f(t, 1))], wide = (row) => { const e = (q) => { const [x, y, z] = q, k = hidden(x); return [x, y + 0.5 * k, z + Math.sign(z) * 0.9 * k]; }, a = row[0], b = row[row.length - 1]; return [e(a), a, ...row, b, e(b)]; };      // beyond the last column (its points twice: no rounding there) it goes up behind the trim over the doors
+    const rows = xs.map((x) => wide(side((t, s) => { const z = zBack(t); return [x, headY(x, z) + pocket(x, z) + 0.4 * Math.max(0, z - sideZ(x) - 0.004), s * z]; })));
+    for (const r of [0.10, 0.21, 0.32, 0.43, 0.55, 0.66, 0.76, 0.85, 0.93, 1, 1.25, 1.5, 1.75, 2]) rows.push(wide(side((t, s) => { const p = column(t).at(r); return [p[0], p[1], s * p[2]]; })));
     mesh(g, skin(rows, [0, -1, 0]), cloth, 'headliner');
     // flat oval pads on either side, the hands-free microphone on the driver's (5491, 7874)
     const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(20)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
@@ -105,46 +145,58 @@ export function buildOverhead(g, cab, out) {
     const t = labelMesh(label('airbagLamp', 300, 48, (k, w, h) => { k.fillStyle = '#4b86ff'; k.font = '700 34px "Arial Narrow", Arial'; k.fillText('PASSENGER AIRBAG', w / 2, h / 2 + 2, w - 8); }), 0.0330, 0.0053); t.position.set(0.1085, 0.0230, -0.00095); t.rotation.set(0, Math.PI, 0); t.rotation.order = 'ZYX'; t.rotation.z = Math.PI / 2; put(c, t, 'airbagLamp');
   }
 
-  // ---- sensor cover: a wide soft-edged moulding between header and glass, hollowed behind a grained panel; dotted black border round it (5490, 7874, 0111)
+  // ---- sensor cover: one moulded pod between headliner and glass, its underside nearly level, with a wide hollow and in the middle of that a flat wedge framed by a fine line; slots in the hollow's slope
+  // on the driver's side (5490, 7874, 0111). Its own frame: x forward along its face, y toward the driver, +n down into the cab
   {
-    const W = 0.150, xr = 3.330, xf = 3.442 + dx, soft = (z) => { const t = Math.max(0, (Math.abs(z) - (W - 0.034)) / 0.034); return 1 - Math.sqrt(Math.max(0, 1 - t * t)); };
-    const base = (x) => lerp(1.8600, 1.8385, Math.min(1, (x - xr) / (xf - xr))) + 0.0012 * Math.sin(Math.PI * Math.min(1, (x - xr) / (xf - xr)));
-    const under = (x, z) => { const b = base(x), top = 1.8455 + (3.462 + dx - x) * 0.60, t = (x - xr) / (xf - xr); return lerp(b, top, soft(z)) + 0.0085 * ss(0.24, 0.40, t) * ss(0.84, 0.60, t) * ss(0.015, 0.045, z) * ss(0.118, 0.085, z); };
-    const zs = []; for (let i = 0; i <= 40; i++) { const q = i / 40 * 2 - 1; zs.push(W * Math.sign(q) * (1 - (1 - Math.abs(q)) ** 1.35)); }
-    const rows = []; for (let i = 0; i <= 12; i++) { const x = lerp(xr, xf - 0.010, i / 12); rows.push(zs.map((z) => [x, under(x, z), z])); }
-    for (const [a, b] of [[0.0, 0.0002], [0.0060, 0.0016], [0.0105, 0.0050], [0.0125, 0.0100]]) rows.push(zs.map((z) => { const y = Math.min(under(xf, z) + b, 1.852 + (3.462 + dx - xf) * 0.6), x = Math.min(xf - 0.004 + a, glassX(y, z) - 0.0035); return [x, y, z]; }));
-    mesh(g, skin(rows, [0, -1, 0]), plastic, 'sensorCover', true);
-    const at = (x, z, d) => [x, under(x, z) - d, z], lay = (P, m, name, d) => { const r = []; for (let i = 0; i <= 6; i++) r.push(Array.from({ length: 5 }, (_, j) => { const a = i / 6, b = j / 4, x = lerp(lerp(P[0][0], P[1][0], a), lerp(P[3][0], P[2][0], a), b), z = lerp(lerp(P[0][1], P[1][1], a), lerp(P[3][1], P[2][1], a), b); return at(x + dx, z, d); })); return mesh(g, skin(r, [0, -1, 0]), m, name); };
-    lay([[3.4000, -0.049], [3.4000, 0.060], [3.4280, 0.052], [3.4280, -0.012]], DM.dull(), 'sensorPanel', 0.0008);
-    for (let i = 0; i < 9; i++) { const a = at(3.396 + dx + i * 0.0012, -0.0660 - i * 0.0052, 0.0002), b = at(3.420 + dx + i * 0.0010 - Math.abs(i - 4) * 0.0014, -0.0660 - i * 0.0052, 0.0002); put(g, cylinderBetween(a, b, 0.0013, black, { radialSegments: 5 }), 'sensorSlot'); }
-    // black border on the glass behind it, the dotted strips at its sides
-    const onGlass = (y, z, d) => [glassX(y, z) - d, y - d * 0.6, z], y0 = 1.8425, y1 = 1.8860;
-    mesh(g, skin([0, 0.5, 1].map((a) => [-1, -0.5, 0, 0.5, 1].map((q) => onGlass(lerp(y0, y1, a), q * (W - 0.004), 0.0022))), [-1, 0, 0]), black, 'sensorBorder');
+    const X = 3.460, tilt = 0.065, yb = (x) => 1.8715 - tilt * (x - 3.385), c = new THREE.Group(); c.name = 'sensorPod'; c.position.set(X, yb(X), 0); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(tilt), -Math.sin(tilt), 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(Math.sin(tilt), Math.cos(tilt), 0))); g.add(c);
+    const L = (P) => P.map(([x, z]) => [x - X, -z]), out = fillet(L([[3.385, -0.158], [3.480, -0.155], [3.532, -0.136], [3.5485, -0.116], [3.5485, 0.116], [3.532, 0.136], [3.480, 0.155], [3.385, 0.158]]), [0.012, 0.06, 0.04, 0.022, 0.022, 0.04, 0.06, 0.012], 6);
+    const hollow = sdf([fillet(L([[3.398, -0.132], [3.398, 0.114], [3.560, 0.086], [3.560, -0.104]]), 0.030, 6)]), wedge = fillet(L([[3.420, -0.035], [3.420, 0.020], [3.494, 0.032], [3.494, -0.047]]), 0.004, 3), wd = sdf([wedge]), wide = (x) => lerp(0.158, 0.146, ss(-0.02, 0.07, x));
+    const soft = (t) => { const q = Math.min(1, Math.max(0, t)); return q * (1.5 - 0.5 * q * q); };      // deepest at its rear, rising to the front rim: that slope carries the slots
+    const n = (x, y) => { const h = -0.0190 * ss(-0.002, 0.040, hollow(x, y)) * soft((0.048 - x) / 0.080), top = lerp(-0.0080, -0.0008, ss(-0.046, 0.034, x)), e = Math.max(0, 1 - (wide(x) - Math.abs(y)) / 0.034), q = Math.sqrt(Math.max(0, 1 - Math.min(1, e) ** 2)); return lerp(h, Math.max(h, top), ss(-0.024, 0, wd(x, y))) - lerp(0.030, 0.0015, ss(-0.055, 0.070, x)) * (1 - q); };
+    const depth = (x, y) => { const p = x + X; let a = 0.5, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (glassAt(-y, m)[0] > p) a = m; else b = m; } return -Math.max(0.004, Math.min(0.050, glassAt(-y, a)[1] - 0.0065 - yb(p))); };
+    mesh(c, relief(out, [], n, { roll: 0.0075, skirt: depth, cell: 0.020, k: 3, step: 0.012, fine: (x, y) => hollow(x, y) > -0.010 && x < 0.060 && (wd(x, y) < 0.010 || hollow(x, y) < 0.03) }), plastic, 'sensorCover', true);
+    const on = ([x, y], d) => [x, y, -(n(x, y) + d)], loop = dense(wedge, 0.012, true).map((p) => on(p, 0)); put(c, new THREE.Mesh(bead(loop.map(([x, y, z]) => [x, y, -z]), 0.0006, { seg: 5, per: 1, closed: true }), black), 'sensorPanelLine');
+    [5, 9, 13, 16, 17, 17, 15, 12, 8, 4].forEach((h, i) => { const y = 0.1200 - i * 0.0052, x = lerp(3.490, 3.436, i / 9) - X, k = h * 0.00092; const P = [-1, 0, 1].map((q) => { const [a, b, z] = on([x + q * k, y], -0.0002); return [a, b, -z]; }); put(c, new THREE.Mesh(bead(P, 0.0013, { seg: 5, per: 2 }), black), 'sensorSlot'); });
+  }
+  // ---- the glass's dots: a band that thins out below the headliner's edge, and the even grid on either side of the cover (1527, 0111). Two-sided as two skins: one more kind of material would be one more shader
+  {
     const dots = PM.thread().clone(); dots.name = 'glassDots'; dots.color.set(0x050506); dots.alphaMap = dotTex(); dots.side = THREE.FrontSide;
-    for (const s of [-1, 1]) { const r = [], u = []; for (let i = 0; i <= 8; i++) { const a = i / 8, y = lerp(y0 - 0.001, y1, a), z0 = W - 0.008, z1 = lerp(0.178, 0.207, a) - 0.014 * (1 - Math.min(1, a * 5)) ** 2; r.push([0, 0.5, 1].map((b) => onGlass(y, s * lerp(z0, z1, b), 0.0014))); u.push([0, 0.5, 1].map((b) => [lerp(z0, z1, b) / 0.0038, a * 0.052 / 0.0038])); } const o = mesh(g, skin(r, [-1, 0, 0]), dots, 'sensorDots'), uv = o.geometry.attributes.uv; u.flat().forEach(([a, b], i) => uv.setXY(i, a, b)); o.castShadow = false; }
+    const P = 0.002, row = 1 / ROWS, lay = (rows) => { for (const [d, dir] of [[0.0044, -1], [0.0036, 1]]) { const geo = skin(rows.map((r) => r.map(([z, v]) => { const p = glassAt(z, v, d); p[1] -= 0.002; return p; })), [dir, 0, 0]), uv = geo.attributes.uv; rows.flat().forEach(([, , a, b], i) => uv.setXY(i, a, 1 - b)); mesh(g, geo, dots, 'glassDots').castShadow = false; } };
+    const SV = 0.92;                                               // metres of glass per 1 of v, near enough
+    for (const s of [-1, 1]) {
+      const T = Array.from({ length: 38 }, (_, i) => lerp(0.17 / ZA * RIM_T, 0.925, i / 37)); let l = 0, q = null;
+      lay(T.map((t) => { const p = glassAt(...headRim(t)); if (q) l += Math.hypot(...p.map((x, k) => x - q[k])); q = p; const w = FADE * P * (1 - ss(0.76, 0.93, t)); return [0, 0.5, 1].map((b) => { const [z, v] = rimOff(t, rimBlack(t) + b * w); return [s * z, v, l / (2 * P), b * FADE * row]; }); }));
+      const v1 = 0.8078, h = (v1 - PATCH.v0) * SV, r1 = 0.016, N = 14, grid = [];      // beside the cover: from the solid black out to a line with rounded corners
+      for (let i = 0; i <= N; i++) { const a = i <= 8 ? i / 8 * 0.80 : 0.80 + 0.20 * Math.sin((i - 8) / (N - 8) * Math.PI / 2), y = a * h, v = v1 - y / SV, low = h - y, r = low < r1 ? r1 - Math.sqrt(Math.max(0, r1 * r1 - (r1 - low) ** 2)) : 0, top = y < 0.012 ? 0.012 - Math.sqrt(Math.max(0, 0.000144 - (0.012 - y) ** 2)) : 0, z0 = Math.min(PATCH.solid(v), lerp(0.110, 0.146, ss(0, 0.024, low))) - 0.003, z1 = PATCH.dots(v) - r + top; grid.push([0, 0.5, 1].map((b) => { const z = lerp(z0, z1, b); return [s * z, v, z / (2 * P), (GRID + 0.5 + y / P) * row]; })); }
+      lay(grid);
+    }
   }
 
-  // ---- mirror on its arm: black bezel, satin housing tapering to the back
+  // ---- mirror on its foot: black bezel, satin housing tapering to the back; the foot is a plate on the glass with a block on it, just below the cover's front edge, the cable a braided sleeve (7874, 5490, 0111)
   {
-    const y = 1.7920, x = Math.min(3.443, glassX(1.8300, 0.13) - 0.040), r = new THREE.Group(); r.name = 'rearViewMirror'; r.position.set(x, y, -0.0230); r.rotation.y = -0.173; g.add(r);   // turned 10° to the driver (7874, 5490)
+    const y = 1.7930, x = 3.4600, r = new THREE.Group(); r.name = 'rearViewMirror'; r.position.set(x, y, -0.0200); r.rotation.y = -0.173; g.add(r);   // turned 10° to the driver (7874, 5490)
     const ring = (w, h, R, k) => roundedRectShape(w, h, R).getPoints(k).map((p) => [p.x, p.y]), P = [[0.0, 0.244, 0.060, 0.013], [-0.0016, 0.250, 0.066, 0.015], [0.0030, 0.256, 0.0720, 0.017]];
     const sweep = (L, m, name) => { const rows = L.map(([d, w, h, R]) => { const q = ring(w, h, R, 6); q.push(q[0]); return q.map(([a, b]) => [d, b, a]); }); return mesh(r, skin(rows, (p) => [-0.2, p[1], p[2]]), m, name, true); };
     sweep(P, PM.piano(), 'mirrorBezel'); sweep([P[2], [0.0062, 0.2575, 0.0735, 0.0175], [0.0170, 0.2560, 0.0720, 0.0175], [0.0290, 0.2440, 0.0620, 0.020], [0.0350, 0.2200, 0.0440, 0.018], [0.0365, 0.12, 0.012, 0.005]], TM.decalGrey(), 'mirrorHousing');
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.2425, 0.0585), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 })); gl.material.userData.unique = true; gl.name = 'rearViewGlass'; gl.userData.noMerge = true; gl.rotation.y = -Math.PI / 2; gl.position.set(0.0004, 0, 0); r.add(gl);
-    const a = [x + 0.030, 1.8115, -0.0120], b = [glassX(1.8420, 0.002) - 0.004, 1.8420, 0.0020]; put(g, cylinderBetween(a, b, 0.0062, plastic, { radialSegments: 12 }), 'mirrorArm'); const foot = slab(small(0.026, 0.034, 0.008), 0.010, 0.0025, plastic, 1); foot.position.set(...b); foot.lookAt(b[0] - 0.52, b[1] - 0.85, b[2]); put(g, foot, 'mirrorFoot');
-    put(g, new THREE.Mesh(bead([[x + 0.022, 1.8255, -0.026], [x + 0.026, 1.8380, -0.028], [x + 0.022, 1.8560, -0.030]], 0.0022, { seg: 6, per: 3 }), black), 'mirrorCable');
+    const V = (p) => new THREE.Vector3(...p), a = V(glassAt(0, 0.708, 0.006)), b = V(glassAt(0, 0.640, 0.006)), dn = b.clone().sub(a).normalize(), across = new THREE.Vector3(0, 0, 1), nI = dn.clone().cross(across).negate(); if (nI.y > 0) nI.negate(); const f = new THREE.Group(); f.name = 'mirrorMount'; f.position.copy(a).lerp(b, 0.5).addScaledVector(nI, 0.0015); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dn, nI.clone().cross(dn), nI)); g.add(f);
+    const plate = slab(small(0.074, 0.036, 0.008), 0.004, 0.0012, plastic, 2); plate.position.z = 0.0040; put(f, plate, 'mirrorPlate'); const block = slab(small(0.054, 0.028, 0.006), 0.0200, 0.0050, plastic, 3); block.position.set(-0.007, 0, 0.0225); put(f, block, 'mirrorBlock');
+    f.updateMatrix(); const p0 = V([-0.012, 0, 0.018]).applyMatrix4(f.matrix), p1 = V([x + 0.034, y + 0.004, -0.0140]); put(g, cylinderBetween(p0.toArray(), p1.toArray(), 0.0080, plastic, { radialSegments: 14 }), 'mirrorStem');
+    const t0 = V([3.5475, 1.8665, 0.030]), t1 = V([x + 0.020, 1.8240, 0.012]), tm = t0.clone().lerp(t1, 0.45); tm.y -= 0.004; put(g, new THREE.Mesh(bead([t0, tm, t1].map((p) => [p.x, p.y, -p.z]), 0.0026, { seg: 7, per: 4 }), DM.dull()), 'mirrorCable');
   }
 
-  // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners
+  // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners, at the outer ones a cut-out with the hinge's plate and rod (1524)
   out.visors = [];
   for (const s of [-1, 1]) {
     const xm = (VIS.x0 + VIS.x1) / 2, zm = s * (VIS.z0 + VIS.z1) / 2, y = (x) => headY(x, zm) + 0.0005, a = Math.atan((y(VIS.x1) - y(VIS.x0)) / (VIS.x1 - VIS.x0)), w = VIS.x1 - VIS.x0, h = VIS.z1 - VIS.z0;
     const v = new THREE.Group(); v.position.set(VIS.x1, y(VIS.x1), zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; v.add(t);
     const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; t.rotation.x = -Math.atan(lean);
-    const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2], [-w, h / 2]], [0.022, 0.016, 0.016, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
+    const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2 - 0.074], [-0.044, h / 2 - 0.046], [-0.050, h / 2], [-w, h / 2]].map(([a, c]) => [a, s * c]), [0.022, 0.016, 0.020, 0.018, 0.010, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
     const lab = (k, x, z, W, H) => { const p = print(k, W, H); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x - VIS.x1, -0.0017, z - zm); t.add(p); };   // header toward the rear, as the folded-up visor shows it (5490, 5491, 7874)
     lab('warn', 3.1150, s * (s < 0 ? 0.4700 : 0.3800), 0.168, 0.138); if (s < 0) lab('belt', 3.1420, -0.3000, 0.075, 0.075);
     const c = slab(small(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
+    const hz = s * 0.5780, hx = 3.1930, pl = slab(shapeFrom(fillet([[-0.021, -0.020], [0.022, -0.020], [0.022, 0.021], [-0.021, 0.021]], [0.004, 0.014, 0.004, 0.004], 4).map(([a, c]) => [a, s * c])), 0.007, 0.0018, plastic, 2); pl.geometry.rotateX(Math.PI / 2); pl.position.set(hx, headY(hx, hz) - 0.0015, hz); pl.rotation.z = a; put(g, pl, 'visorHinge');
+    put(g, cylinderBetween([3.2080, headY(3.208, hz) - 0.0010, s * 0.5700], [3.2080, headY(3.208, s * 0.535) - 0.0010, s * 0.5350], 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
     out.visors.push(v);
   }
 }
