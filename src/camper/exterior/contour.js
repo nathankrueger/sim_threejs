@@ -162,7 +162,7 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
     0, 0.03, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 0.695, 0.72, 0.8, 0.9, 1, 1.05, 1.075, 1.10];
   const pos = [], idx = [];
   const M = 2 * (nPhi + 1) + zFix.length;
-  const front = (p, n, z) => n.x > 0.75 && p.y < C.caboverUndersideY && p.x < C.frontWallX + 0.1 ? ss(n.x, 0.75, 0.98) * (frontXAt(p.y, z) - frontXAt(p.y, 1.215)) : 0;
+  const front = (p, n, z) => p.x > 0 && n.x > 0.75 && p.y < C.caboverUndersideY && p.x < C.frontWallX + 0.1 ? ss(n.x, 0.75, 0.98) * (frontXAt(p.y, z) - frontXAt(p.y, 1.215)) : 0;
   const relief = (p, n, z, e) => ({ r: ss(-n.x, 0.75, 0.98) * rearOut(z) + front(p, n, z), y: e >= 6 && e <= 8 ? roofRise(p.x, z) : 0 });      // edges 6 to 8 of the outline: nose slope and roof
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i];

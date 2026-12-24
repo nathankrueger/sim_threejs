@@ -104,6 +104,8 @@ A window's `inner` rectangle is the hole in its cream frame inside; the outer on
 
 The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.00 (2824 and 5683, both sides, 1 cm). The box is 3.5 to 6 cm behind it: the small gap the owner asked for. The old notes that put the lamp at -1.29 used a camera that hung on the box's wrong edge.
 
+Read again on 24 December, edge against edge at full size: on the passenger side (2824) 3.4 cm at y 1.31, 4.7 cm at y 1.08, 5.2 cm at y 1.00; on the driver side (5683) 5 cm at y 1.45, 7 cm at 1.33, 8.7 cm at 1.15. It widens downward because the box's front leans back; through it one sees the tub's white side wall. Built: 3.5 cm at the bed rail, 4.3 cm at the upper lens, 8 cm at the box's lower edge, the same on both sides (`tests/clearance.test.mjs` keeps it so). The box's front face is flat: the sweep of the lower front wall belongs to that wall alone.
+
 Behind the bumper one looks into a dark recess: the sill under the end of the bed floor, with an oval hole left of the middle (z -0.21, 9 x 6 cm) and a slot at z 0.39, 10 cm long (5911, 6070). The owner wants it "sunken down in and black": built 9 cm further in than the bed sides end, x -1.112, the line of the bed floor's end. The two photos alone would put it nearer to the bumper, x -1.16 (slot) to -1.24 (oval hole), but they miss each other by 3 to 5 cm there (C).
 
 ## Where the photos do not agree

@@ -60,7 +60,7 @@ export function buildBed(root, cab) {
 
     // tail lamp: bedside.js. The lenses get their light in lighting.js
     const tl = new THREE.Group(); tl.name = 'tailLamp'; side.add(tl);
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, yr - 0.885, 0.105), TM.housingBlack()); pillar.position.set(xr + 0.028, (yr + 0.885) / 2, 0.92); tl.add(pillar);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, yr - 1.335, 0.105), TM.housingBlack()); pillar.position.set(xr + 0.028, (yr + 1.335) / 2, 0.92); tl.add(pillar);      // from the lamp's top to the rail; lower down it stood out behind the lower lens
     const lists = { tail: out.lamps.tail, reverse: out.lamps.reverse, brake: out.lamps.brake, turn: s > 0 ? out.lamps.turnR : out.lamps.turnL };
     for (const [g, k] of lampGeo) { const m = new THREE.Mesh(g, k === 'body' ? TM.tailBody() : k === 'seal' ? TM.texBlack() : k === 'inner' ? TM.texBlackDS() : null); m.name = { body: 'tailBody', seal: 'tailSeal', inner: 'tailHousing' }[k] || 'tailLens'; m.castShadow = k === 'body'; m.receiveShadow = true; tl.add(m); lists[k]?.push(m); }
   }
@@ -83,7 +83,7 @@ export function buildBed(root, cab) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(D.bed.frontX - D.bed.rearX, yr - D.bed.floorY, 0.03), bl);
     wall.position.set((D.bed.frontX + D.bed.rearX) / 2, (yr + D.bed.floorY) / 2, s * (D.bed.innerHalfWidth + 0.015)); bedIn.add(wall);
     const ww = new THREE.Mesh(new THREE.BoxGeometry(D.bed.wheelWellX[1] - D.bed.wheelWellX[0], D.bed.wheelWellTopY - D.bed.floorY, D.bed.innerHalfWidth - D.bed.wheelWellHalfGap), bl);
-    ww.position.set(0, (D.bed.wheelWellTopY + D.bed.floorY) / 2, s * (D.bed.innerHalfWidth + D.bed.wheelWellHalfGap) / 2); bedIn.add(ww);
+    ww.position.set((D.bed.wheelWellX[0] + D.bed.wheelWellX[1]) / 2, (D.bed.wheelWellTopY + D.bed.floorY) / 2, s * (D.bed.innerHalfWidth + D.bed.wheelWellHalfGap) / 2); bedIn.add(ww);
     // tail-lamp pillar inner face
   }
   const fw = new THREE.Mesh(new THREE.BoxGeometry(0.03, yr - D.bed.floorY - 0.003, 2 * D.bed.innerHalfWidth), bl);   // top tucked 3 mm under the front cap

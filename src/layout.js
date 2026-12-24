@@ -62,7 +62,7 @@ export const TRUCK = {
     rearX: -1.120,                  // tailgate line (tailgate removed with camper on)
     innerHalfWidth: 0.880,          // 69.3" inside width
     wheelWellHalfGap: 0.643,        // 50.6" between wheel wells
-    wheelWellX: [-0.560, 0.560],    // wheel-well housings span (around rear axle)
+    wheelWellX: [-0.530, 0.560],    // wheel-well housings span (around rear axle); their rear end stays 1.5 cm clear of the camper's tub, which widens behind x -0.545 (inferred: both are hidden)
     wheelWellTopY: 1.235,
   },
   seats: { // H-points (seat reference) and driver eye
