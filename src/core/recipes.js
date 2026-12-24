@@ -8,8 +8,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 -
 export const RECIPES = {
   /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awnings.js); `long`: metres of the longer side */
   awningCloth(long) {
-    const W = 1024, H = 2048, px8 = new Uint8ClampedArray(W * H * 4), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103];
-    const bands = [[0.266, T], [0.325, C], [0.395, D], [0.459, C], [0.562, D], [0.608, C], [0.80, T], [0.90, D], [0.93, C], [1.03, D], [1.06, C], [1.36, D], [1.69, T], [9, D]];
+    const W = 1024, H = 2048, px8 = new Uint8ClampedArray(W * H * 4), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103], T2 = [136, 129, 120], M = [156, 148, 138], L = [190, 183, 173];
+    const bands = [[0.36, T], [0.43, C], [0.505, D], [0.585, C], [0.69, D], [0.745, C], [0.945, T2], [1.165, M], [1.465, L], [1.80, M], [1.87, D], [1.955, C], [2.06, L], [9, C]];
     const wave = Float32Array.from({ length: W }, (_, x) => { const a = x / W * Math.PI * 2; return 0.0036 * Math.sin(a * 10) + 0.0009 * Math.sin(a * 7 + 1) + 0.0006 * Math.sin(a * 20 + 2); }), px = long / H;
     let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, slub = Float32Array.from({ length: W }, () => (rnd() - 0.5) * 0.05);
     for (let y = 0; y < H; y++) { const pick = 1 + (y % 2 ? 0.035 : -0.035) + (rnd() - 0.5) * 0.05; for (let x = 0; x < W; x++) {
