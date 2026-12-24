@@ -9,11 +9,11 @@ import * as THREE from 'three';
 import { TM, decalMat } from './mats.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
-import { fillet, relief, subdivide } from './sculpt.js';
+import { fillet, relief } from './sculpt.js';
 import { buildDashTop } from './dash-top.js';
 import { buildDashEnds } from './dash-end.js';
 import { buildKnee } from './dash-low.js';
-import { DM, ss, lerp, label, labelMat, labelMesh, skin, sweepRows, knob, vent, std, toFront, threadRibbon } from './dash-kit.js';
+import { DM, ss, lerp, label, labelMat, labelMesh, fold, skin, sweepRows, knob, vent, std, toFront, threadRibbon } from './dash-kit.js';
 import { ICON, superDuty } from './dash-icons.js';
 export { label, labelMesh } from './dash-kit.js';
 export { buildWheel, buildColumn } from './dash-wheel.js';
@@ -22,7 +22,7 @@ const TAU = 0.12, FX = 3.457, FY = 1.322, sT = Math.sin(TAU), cT = Math.cos(TAU)
 const toW = (a, b, c) => [FX + b * sT - c * cT, FY + b * cT + c * sT, a];
 const rr = (w, h, r, cx = 0, cy = 0, n = 8) => fillet([[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]], r, n);
 /** piecewise linear through [x, v] points */
-const lin = (P) => (x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; };
+const lin = (P) => Object.assign((x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; }, { P });
 // The faces are not flat across: between cluster and screen they fall back into a shallow valley, and the stack's outlets turn toward the passenger.
 const VALLEY = lin([[-0.600, 0], [-0.300, -0.021], [-0.240, -0.026], [-0.232, -0.026], [-0.140, 0]]), TURN = lin([[0.120, 0], [0.210, -0.0170]]);
 
@@ -47,8 +47,8 @@ export function buildDash(root, screens, out) {
     const k = new THREE.Group(); k.name = id + 'Key'; k.position.set(a, b, c); parent.add(k); plate(roundedRectShape(w, h, r), 0, d, 0.0007, m, id + 'Cap', k);
     if (draw) { const W = lw || w * size, H = lh || h * size, px = 6400; decal(label(id, Math.round(W * px), Math.round(H * px), draw), W, H, 0, y, 0.0004, id + 'Icon', k); } return k;
   };
-  /** bend everything in `list` (children of F) by f(a): big flat parts get enough points first */
-  const bend = (list, f) => { for (const o of list) o.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); let ax = 0; for (let p = m; p !== F && p !== K; p = p.parent) ax += p.position.x; m.geometry = subdivide(m.geometry, 0.024); const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + f(P.getX(i) + ax)); m.geometry.deleteAttribute('normal'); m.geometry.computeVertexNormals(); }); };
+  /** fold everything in `list` (children of F) along the kinks of f(a) */
+  const bend = (list, f) => { for (const o of list) o.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); let ax = 0; for (let p = m; p !== F && p !== K; p = p.parent) ax += p.position.x; m.geometry = fold(m.geometry, f.P.map(([x, v]) => [x - ax, v])); }); };
   let K = null;
 
   // ================================================================== the pod
@@ -75,7 +75,7 @@ export function buildDash(root, screens, out) {
     put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
     // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
     const ds = [[0, CF - 0.0004], [0.0010, CF - 0.0016], [0.0030, CF - 0.0080], [0.0085, -0.0450], [0.0150, -0.0800], [0.0215, -0.1130], [0.0230, -0.1300]], mid = [(OPEN[0][0] + OPEN[OPEN.length >> 1][0]) / 2, 0.152];
-    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * lerp(0.6, -0.55, ss(0.2, 0.9, ny))]; return q; }); }); for (const L of inset) L.push(L[0]);
+    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (ny < -0.4 ? 0.2 : Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * (ny > 0 ? lerp(0.6, -0.55, ss(0.2, 0.9, ny)) : lerp(0.6, 0.1, ss(0.2, 0.7, -ny)))]; return q; }); }); for (const L of inset) L.push(L[0]);
     const hood = put(surf(inset[0].map((_, i) => ds.map(([, c], j) => [...inset[j][i], c])), (p) => [mid[0] - p[0], mid[1] - p[1], 0], clusterHood(), 'clusterTunnel')); { const uv = hood.geometry.attributes.uv, P = hood.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, Math.min(1, Math.max(0, -P.getZ(i) / 0.125))); }
     screens.lit(clusterHood());
     put(surf(inset[0].map((_, i) => [[0.10, CF + 0.0002], [-0.10, CF + 0.0010], [-0.55, CF + 0.0010], [-0.75, CF]].map(([k, c]) => { const p = inset[0][i], q = inset[2][i]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, c]; })), [0, 0, 1], std('clusterLip', { color: 0x6b6e73, roughness: 0.35, metalness: 0.7 }), 'clusterLip'));
@@ -85,7 +85,7 @@ export function buildDash(root, screens, out) {
   out.clusterScreen = add(new THREE.Mesh(new THREE.PlaneGeometry(0.292, 0.108), screens.clusterMat), C, 0, -0.0010, 0.0016, 'clusterScreen');
 
   // centre surround: one raised panel holding the two tall vents, the screen, the switch bar above it and the release plate under the right-hand vent
-  const VL = { a0: -0.2005, a1: -0.1660, b0: 0.0985, b1: 0.2070, n: 9 }, VR = { a0: 0.1250, a1: 0.1915, b0: 0.1060, b1: 0.2085, n: 9 };
+  const VL = { a0: -0.2050, a1: -0.1625, b0: 0.0985, b1: 0.2070, n: 9 }, VR = { a0: 0.1250, a1: 0.1915, b0: 0.1060, b1: 0.2085, n: 9 };
   {
     const top = 0.2475 - 0.0072, o = fillet([[-0.2345, 0.0265], [0.2000, 0.0265], [0.2000, top], [-0.2310, top]], [0, 0, 0.0600, 0.002], 12), s = shapeFrom(o); for (const v of [VL, VR]) s.holes.push(hole(v.a0, v.a1, v.b0, v.b1, 0.004));
     const bar = fillet([[-0.1430, 0.2175], [0.1200, 0.2175], [0.1375, 0.2392], [-0.1435, 0.2392]].reverse(), 0.0016, 3); s.holes.push(poly(bar), hole(0.1340, 0.2005, 0.0385, 0.1030, 0.007)); put(plate(s, -0.0015, 0.014, 0.0026, DM.frame(), 'podSurround', F, 3));
@@ -98,8 +98,8 @@ export function buildDash(root, screens, out) {
     surf(L[0].map((_, i) => ds.map(([, c], j) => [...L[j][i], c])), [0, 0, 1], DM.frame(), 'releaseDish');
     out.controls.upperBoxBtn = key(F, dish[0], dish[1], 0.0415, 0.0225, -0.0034, 'upperBox', ICON.glovebox, { m: DM.satin(), r: 0.003, lw: 0.0180, lh: 0.0132 });
   }
-  { const V = new THREE.Group(); F.add(V); vent(V, { ...VL, c: -0.004, tab: 0.022, tabAt: [-0.1840, 0.1530] }); put(V); }
-  vent(F, { ...VR, c: -0.004, tab: 0.032, tabAt: [0.1590, 0.1600] });
+  { const V = new THREE.Group(); F.add(V); vent(V, { ...VL, c: 0.0012, tab: 0.024, tabAt: [-0.1838, 0.1530] }); put(V); }
+  vent(F, { ...VR, c: -0.0005, tab: 0.032, tabAt: [0.1590, 0.1600] });
   // switch pair over the screen with its bright lip (5490, 7875); icons partly inferred
   { const P = new THREE.Group(); P.position.set(0.0010, 0.2290, -0.0085); P.rotation.x = -0.10; F.add(P);
     plate(shapeFrom(fillet([[-0.0305, -0.0092], [0.0205, -0.0092], [0.0290, 0.0092], [-0.0285, 0.0092]], 0.0020, 4)), 0.0050, 0.014, 0.0016, DM.piano(), 'podSwitchBase', P);
@@ -214,7 +214,7 @@ export function buildDash(root, screens, out) {
 
 /** The cluster's hood: satin black; `emissiveMap` is the glow the display throws on it, falling off toward the driver (0119). */
 function clusterHood() {
-  const m = std('clusterHood', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05, emissive: 0x3d6ea2, emissiveIntensity: 0 });
+  const m = std('clusterHood', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05, emissive: 0x4a7093, emissiveIntensity: 0 });
   if (!m.emissiveMap) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const q = c.getContext('2d'), f = q.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, '#000'); f.addColorStop(0.12, '#141414'); f.addColorStop(0.75, '#7a7a7a'); f.addColorStop(1, '#fff'); q.fillStyle = f; q.fillRect(0, 0, 4, 64); m.emissiveMap = new THREE.CanvasTexture(c); }
   return m;
 }

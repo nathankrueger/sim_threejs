@@ -28,7 +28,7 @@ export const DM = {
   liner: () => std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide }),
   seam: () => std('dashSeam', { color: 0x0c0c0d, roughness: 0.9 }),
   /** tone-on-tone thread on a see-through ribbon: at a distance it fades into one soft line instead of dots. v below 0.5 a row of stitches, above it the rim's cross lacing */
-  thread: () => { const m = std('dashThread', { color: 0x46484d, roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = threads(); return m; },
+  thread: () => { const m = std('dashThread', { color: 0x3c3e42, roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = threads(); return m; },
   silver: () => std('dashSilver', { color: 0xb4b7bb, roughness: 0.32, metalness: 0.9 }),
   /** turned aluminium of the knob grips: bright from any side (5488) */
   alu: () => std('knobAlu', { color: 0xc3c7cc, roughness: 0.20, metalness: 1 }),
@@ -95,8 +95,8 @@ const atlas = (() => {
   };
 })();
 export const labelMat = () => atlas.mat();
-/** lit: glows with the ignition on */
-export const label = (key, w, h, draw, lit = false) => atlas.add(w, h, draw, lit);
+/** lit: glows with the ignition on (legends do; paint and mesh do not) */
+export const label = (key, w, h, draw, lit = !key.startsWith('tweeter')) => atlas.add(w, h, draw, lit);
 /** plane for an atlas entry (or a plain material) */
 export function labelMesh(l, w, h) { const g = new THREE.PlaneGeometry(w, h); if (l.m) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, l.u0 + (l.u1 - l.u0) * uv.getX(i), l.v0 + (l.v1 - l.v0) * uv.getY(i)); } return new THREE.Mesh(g, l.m || l); }
 
@@ -114,6 +114,17 @@ export function skin(rows, out, { closed = false, uvS = 2, uvT = 8 } = {}) {
   }
   if (vote < 0) for (let k = 0; k < idx.length; k += 3) { const q = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = q; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Push z out by the piecewise linear P = [[x, z], ...]: triangles are cut at its kinks, so flat faces stay flat and need no more points than that. */
+export function fold(g, P) {
+  g = g.index ? g.toNonIndexed() : g; const names = Object.keys(g.attributes), off = {}; let w = 0; for (const k of names) { off[k] = w; w += g.attributes[k].itemSize; }
+  const n = g.attributes.position.count, V = Array.from({ length: n }, (_, i) => { const v = []; for (const k of names) { const a = g.attributes[k]; for (let j = 0; j < a.itemSize; j++) v.push(a.array[i * a.itemSize + j]); } return v; }), o = off.position, q = off.normal;
+  let T = []; for (let i = 0; i < n; i += 3) T.push([V[i], V[i + 1], V[i + 2]]);
+  for (const [x] of P) { const out = []; for (const t of T) { const d = t.map((v) => v[o] - x); if (d.every((e) => e <= 1e-6) || d.every((e) => e >= -1e-6)) { out.push(t); continue; } for (const s of [-1, 1]) { const c = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, a = d[i] * s, b = d[j] * s; if (a >= 0) c.push(t[i]); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const f = a / (a - b); c.push(t[i].map((e, k) => e + (t[j][k] - e) * f)); } } for (let i = 2; i < c.length; i++) out.push([c[0], c[i - 1], c[i]]); } } T = out; }
+  const arr = Object.fromEntries(names.map((k) => [k, []]));
+  for (const t of T) { const m = (t[0][o] + t[1][o] + t[2][o]) / 3; let i = 0; while (i < P.length && P[i][0] < m) i++; const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i)], k = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    for (const v of t) { const c = [...v]; c[o + 2] += a[1] + (v[o] - a[0]) * k; if (q !== undefined) { const nx = v[q] - k * v[q + 2], l = Math.hypot(nx, v[q + 1], v[q + 2]) || 1; c[q] = nx / l; c[q + 1] = v[q + 1] / l; c[q + 2] = v[q + 2] / l; } for (const e of names) for (let j = 0; j < g.attributes[e].itemSize; j++) arr[e].push(c[off[e] + j]); } }
+  const r = new THREE.BufferGeometry(); for (const k of names) r.setAttribute(k, new THREE.Float32BufferAttribute(arr[k], g.attributes[k].itemSize)); return r;
 }
 /** Outward normals (left of travel when side = 1) along an open 2D path; mitred so an offset keeps its width at corners. */
 export function normals2(path, side = 1) {
@@ -169,5 +180,5 @@ export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = nu
   const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
   const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
   add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');
-  for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 2), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
+  for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
 }
