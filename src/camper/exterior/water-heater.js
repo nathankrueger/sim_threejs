@@ -14,7 +14,7 @@ import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 import { relight, boxMat, bareAluMat } from './hatch-light.js';
 import { ringSweep, sealantRing, joined, pressedText } from './hatch-parts.js';
-import { skinOf, toned, satin, creaseV, louvreV, PLAIN } from './hatch-skin.js';
+import { skinOf, toned, satin, bandV, louvreV, PLAIN } from './hatch-skin.js';
 import { Kit, stand, turned, rod, slab, pipe, route, wire } from './plumbing-parts.js';
 
 const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -76,7 +76,7 @@ export function waterHeater(app, group) {
       const louvre = (i, k) => { // from a slanted top to a straight lip; k = 1 outside, -1 the hollow seen from behind
         const yl = y1(i), x0 = -0.1656, x1 = -0.0632, up = 0.0145, d = k > 0 ? 0.0068 : 0.0062, sl = 0.0078, z = k > 0 ? zf + 0.0001 : zf - 0.0010, P = [[x0, yl, z], [x1, yl, z], [x1 - sl, yl + up, z], [x0 + sl, yl + up, z], [x0 + 0.0022, yl, z + d], [x1 - 0.0022, yl, z + d]], F = [[4, 5, 2], [4, 2, 3], [0, 4, 3], [5, 1, 2], [0, 1, 5], [0, 5, 4]], pos = [], uv = [];
         F.forEach((f, n) => (k > 0 ? f : [f[0], f[2], f[1]]).forEach((q) => { pos.push(...P[q]); uv.push(0.5, n > 3 ? louvreV(0.96) : PLAIN); })); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
-      const shade = (i) => { const g = new THREE.PlaneGeometry(0.1010, 0.0032).translate(-0.1144, y1(i) - 0.0017, zf + 0.00015), u = g.attributes.uv; for (let q = 0; q < u.count; q++) u.setY(q, creaseV(u.getY(q) > 0.5 ? 1 : 0)); return g; };      // soft shadow on the sheet under each lip
+      const shade = (i) => { const g = new THREE.PlaneGeometry(0.1010, 0.0032).translate(-0.1144, y1(i) - 0.0017, zf + 0.00015), u = g.attributes.uv; for (let q = 0; q < u.count; q++) u.setY(q, bandV(u.getY(q) > 0.5 ? -0.0019 : 0.0013)); return g; };      // the slot under each lip: a dark line, soft toward the sheet (3061)
       const flipped = (g) => { const i = g.index; for (let q = 0; q < i.count; q += 3) { const a = i.getX(q + 1); i.setX(q + 1, i.getX(q + 2)); i.setX(q + 2, a); } const n = g.attributes.normal; for (let q = 0; q < n.count; q++) n.setXYZ(q, -n.getX(q), -n.getY(q), -n.getZ(q)); return g; };
       const D = new THREE.Group(), B = new THREE.Group(); D.position.y = B.position.y = cy; door.add(D); back.add(B);
       const front = mesh(satin(joined([ringSweep(W, h, r, [[-0.0095, zf], [-0.0042, zf - 0.0002], [-0.0014, zf - 0.0012], [0, zf - 0.0036], [0, zf - 0.0102], [-0.0010, zf - 0.0108]], 9, 0.8), toned(sheet(zf, 0.0095)), ...[0, 1, 2, 3, 4].flatMap((i) => [louvre(i, 1), shade(i)])])), paint, 'hatchDoor.waterHeater'); D.add(front);

@@ -14,6 +14,7 @@ import { onWall, labelPlane, addCut } from './util.js';
 import { markDynamic } from './merge.js';
 import { sealantRing, lockSteel, joined } from './hatch-parts.js';
 import { boxMat } from './hatch-light.js';
+import { trick, SILVER } from '../../core/tricks.js';
 
 const U = OPENINGS.utilities;
 const abs = () => mat('hatchPlastic');
@@ -71,16 +72,18 @@ function reflectorMat() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshPhysicalMaterial({ name: 'reflectorOrange', map: t, roughness: 0.2, clearcoat: 0.8 });
 }
 
-// ---------------------------------------------------------------- furnace intake / exhaust (3060, 8489): a wide plate with a scoop like the peak of a cap pressed out of it, a narrower strip below, two domes of fine woven wire
+// ---------------------------------------------------------------- furnace intake / exhaust (3060, 8489): a wide white plate with a scoop like the peak of a cap pressed out of it, a narrower strip of bare steel below, two domes of fine woven wire
 let _mesh; function wireMesh() { // one tile = 6 mm = two wires each way, over and under; small, it is one even grey
   if (_mesh) return _mesh; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#3a3a38'; g.fillRect(0, 0, 64, 64);
   const wire = (x, y, up) => { for (const [d, q, col] of [[0, 9.5, '#6f706d'], [-1.2, 6.5, '#a3a49f'], [-2.2, 3, '#c9cac4']]) { g.strokeStyle = col; g.lineWidth = 2 * q; g.beginPath(); if (up) { g.moveTo(x + d, y - 17); g.lineTo(x + d, y + 17); } else { g.moveTo(x - 17, y + d); g.lineTo(x + 17, y + d); } g.stroke(); } };
   for (const over of [0, 1]) for (const i of [0, 1]) for (const j of [0, 1]) for (const [ox, oy] of [[0, 0], [64, 0], [-64, 0], [0, 64], [0, -64]]) wire(16 + i * 32 + ox, 16 + j * 32 + oy, ((i + j) % 2 === 0) === !!over);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, color: 0xf4efe4, metalness: 0, roughness: 0.62 }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, color: 0xa8a49c, metalness: 0, roughness: 0.62 }));
 }
+/** polished stainless steel of the inlet's lid and the vent's lower plate: a mirror, but without the forest's green and gold (8489, 5683) */
+let _polished; const polished = () => (_polished ||= trick(new THREE.MeshStandardMaterial({ name: 'inletSteel', color: 0xd6d9dc, metalness: 1, roughness: 0.16 }), SILVER, [0.25, 1.2, 0]));
 export function furnaceVent(group) {
   const g = onWall('left', U.furnaceVent.x, U.furnaceVent.y, 0), white = abs(); group.add(g);
-  const up = rbox(0.1450, 0.0680, 0.0022, white, { r: 0.0009 }), low = rbox(0.0750, 0.1760, 0.0022, white, { r: 0.0009 }); up.position.set(0, 0.1140, 0.0011); low.position.set(0, -0.0050, 0.0010); g.add(up, low);
+  const up = rbox(0.1450, 0.0680, 0.0022, white, { r: 0.0009 }), low = rbox(0.0750, 0.1760, 0.0022, polished(), { r: 0.0009 }); up.position.set(0, 0.1140, 0.0011); low.position.set(0, -0.0050, 0.0010); g.add(up, low);
   for (const [x, y] of [[-0.0560, 0.1400], [0, 0.1400], [0.0560, 0.1400], [-0.0640, 0.0880], [0.0640, 0.0880], [-0.0310, 0.0020], [0.0310, 0.0020], [-0.0310, -0.0860], [0.0310, -0.0860]]) screwAt(g, x, y, 0.0022, 0.0034);
   const domes = [], dark = new THREE.MeshStandardMaterial({ color: 0x3a3b3d, roughness: 0.45, metalness: 0.5 });
   for (const y of [0.0450, -0.0450]) {
@@ -94,7 +97,7 @@ export function furnaceVent(group) {
 
 // ---------------------------------------------------------------- 30 A inlet: steel flange on a black gasket, a low stepped lid between two hinge ears (3060 open, 8489 and 5683 shut); returns what the cord code needs
 export function shoreInlet(group) {
-  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = Object.assign(new THREE.MeshStandardMaterial({ color: 0xc4c6c8, roughness: 0.33, metalness: 0.45 }), { name: 'inletSteel' }), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
+  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = polished(), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
   g.add(turned([[0.0565, -0.0005], [0.0565, 0.0018], [0.0540, 0.0021], [0.0400, 0.0021]].reverse(), mat('rubberBlack'), 48));
   const ring = turned([[0.0535, 0.0018], [0.0535, 0.0040], [0.0525, 0.0050], [0.0430, 0.0050], [0.0420, 0.0035]].reverse(), steel, 48); g.add(ring); for (const a of [0.785, 2.356, 3.927, 5.498]) screwAt(g, Math.cos(a) * 0.0478, Math.sin(a) * 0.0478, 0.0050, 0.0034);
   const well = turned([[0.0430, 0.0045], [0.0425, 0.0030], [0, 0.0030]].reverse(), black, 40), body = turned([[0.0345, 0.0030], [0.0345, 0.0130], [0.0330, 0.0145], [0, 0.0145]].reverse(), black, 36); g.add(well, body);
