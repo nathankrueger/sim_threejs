@@ -54,6 +54,7 @@ export const TM = {
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
   paintUnder: () => once('paintUnder', () => new THREE.MeshStandardMaterial({ name: 'paintUnder', color: 0x1a2946, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })),      // inside of the hood: base coat, no clear
+  jamb: () => once('jamb', () => new THREE.MeshStandardMaterial({ name: 'jamb', color: 0x0b0f18, roughness: 0.38, metalness: 0.25, side: THREE.DoubleSide })),      // painted posts and sills in the shade of the door openings: near black in every photo (5491, 7874)
   hoodBlanket: () => once('hoodBlanket', () => new THREE.MeshStandardMaterial({ name: 'hoodBlanket', color: 0x17181a, roughness: 0.96, side: THREE.DoubleSide })),
   paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
   chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
@@ -108,12 +109,13 @@ export const TM = {
   amberLens: () => mat('amberLens'),
   redLens: () => mat('redLens'),
   // seat upholstery (seats.js): UVs in metres across / along the panel
-  seatTan: () => once('seatTan', () => seatLeather('tan', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x8a6a48) })),
-  seatPerf: () => once('seatPerf', () => seatLeather('perf', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x8a6a48) })),
-  seatBlack: () => once('seatBlack', () => seatLeather('black')),
-  threadLight: () => once('threadLight', () => new THREE.MeshStandardMaterial({ color: 0xaeaca4, roughness: 0.8 })),
+  seatTan: () => once('seatTan', () => seatLeather('tan', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x857868) })),
+  seatPerf: () => once('seatPerf', () => seatLeather('perf', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x857868) })),
+  seatBlack: () => once('seatBlack', () => seatLeather('black', { sheen: 0.18, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x535458) })),   // charcoal with a soft sheen, never a hole (7874, 5490)
+  threadLight: () => once('threadLight', () => new THREE.MeshStandardMaterial({ color: 0x75736e, roughness: 0.8 })),
   threadDark: () => once('threadDark', () => new THREE.MeshStandardMaterial({ color: 0x3a3129, roughness: 0.85 })),
-  seatPlastic: () => once('seatPlastic', () => new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.66 })),
+  postChrome: () => once('postChrome', () => new THREE.MeshStandardMaterial({ name: 'postChrome', color: 0xd6d8db, metalness: 0.72, roughness: 0.16 })),   // headrest posts: bright whatever stands around them (5488)
+  seatPlastic: () => once('seatPlastic', () => new THREE.MeshStandardMaterial({ color: 0x2b2b2d, roughness: 0.60 })),
   webbing: () => once('webbing', () => new THREE.MeshStandardMaterial({ map: webbingTex(), roughness: 0.82, side: THREE.DoubleSide })),
   buckleRed: () => once('buckleRed', () => new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.42 })),
 };
@@ -124,7 +126,7 @@ export const TM = {
  * short diagonals (8 / 5+2 / 5+2 runs), which repeats every 17.4 mm across and 34.8 mm along the seat.
  */
 function seatLeather(kind, extra = {}) {
-  const P = 0.0041, TU = 3 * 3 * Math.SQRT2 * P, TV = 2 * 6 * Math.SQRT2 * P, W = kind === 'perf' ? 512 : 256, H = Math.round((W * TV) / TU), base = kind === 'black' ? [27, 27, 29] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', k = W / TU, mask = perf ? new Float32Array(W * H) : null;
+  const P = 0.0041, TU = 3 * 3 * Math.SQRT2 * P, TV = 2 * 6 * Math.SQRT2 * P, W = kind === 'perf' ? 512 : 256, H = Math.round((W * TV) / TU), base = kind === 'black' ? [43, 44, 46] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', k = W / TU, mask = perf ? new Float32Array(W * H) : null;
   if (perf) {
     const GAP = [[8, 11], [4, 7, 10], [0, 3, 6]], R = 0.00052 * k;
     for (let r = -40; r < 40; r++) for (let c = -40; c < 40; c++) {

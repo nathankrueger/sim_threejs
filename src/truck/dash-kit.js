@@ -14,16 +14,16 @@ const tiled = (w, h, rep, draw, srgb = true) => { const c = document.createEleme
 let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 
 export const DM = {
-  satin: () => std('dashSatin', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05 }),
+  satin: () => std('dashSatin', { color: 0x2c2c2e, roughness: 0.42, metalness: 0.05 }),
   /** the moulded frame round cluster and screen, a shade lighter and smoother than the face (7875, 5806) */
-  frame: () => std('dashFrame', { color: 0x37383c, roughness: 0.38, metalness: 0.15 }),
+  frame: () => std('dashFrame', { color: 0x38383a, roughness: 0.38, metalness: 0.15 }),
   piano: () => std('dashPiano', { color: 0x070708, roughness: 0.12, metalness: 0.2 }),
   cavity: () => std('dashCavity', { color: 0x030303, roughness: 0.95, side: THREE.DoubleSide }),
   vane: () => std('dashVane', { color: 0x222326, roughness: 0.38, metalness: 0.1 }),
   key: () => std('dashKey', { color: 0x17181a, roughness: 0.5 }),
   dull: () => std('dashRubber', { color: 0x161617, roughness: 0.78 }),
   /** soft pad and airbag cover: fine pebble, uv in metres (grainUV); the airbag cover uses it half as fine (7664) */
-  pad: () => { const m = std('dashPad', { color: 0x333438, roughness: 0.72 }); if (!m.bumpMap) { m.bumpMap = pebble(); m.bumpScale = 0.55; } return m; },
+  pad: () => { const m = std('dashPad', { color: 0x343436, roughness: 0.72 }); if (!m.bumpMap) { m.bumpMap = pebble(); m.bumpScale = 0.55; } return m; },
   /** flocked lining of the gloveboxes */
   liner: () => std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide }),
   seam: () => std('dashSeam', { color: 0x0c0c0d, roughness: 0.9 }),
