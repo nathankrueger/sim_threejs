@@ -79,7 +79,7 @@ if (cmd === 'solve') {
   if (opt.save) { keep(P.key, c); console.log('saved'); } process.exit(0);
 }
 async function points(S, a, o, say) {
-  const P = photo(a[0]), cam = a[1] === '-' ? cams[P.key] : parseView(a[1], P); await S.look(cam, P, 1200); await S.page.waitForTimeout(700);
+  const P = photo(a[0]), cam = a[1] === '-' ? JSON.parse(fs.readFileSync(FILE))[P.key] : parseView(a[1], P); if (!cam?.pos) throw new Error(`${P.key} has no saved camera: give a view`); await S.look(cam, P, 1200); await S.page.waitForTimeout(700);
   const file = path.resolve(`${OUT}/${P.key}_guess${o.tag ? '_' + o.tag : ''}.jpg`); await S.page.screenshot({ path: file, type: 'jpeg', quality: 90 });
   const r = await S.page.evaluate(async ({ uv, w, h }) => { const { pickAt } = await import('/src/core/pickat.js'); return uv.map(([u, v]) => pickAt(window.__app, u / w * 2 - 1, 1 - v / h * 2)); }, { uv: a.slice(2).map((s) => s.split(',').map(Number)), w: P.w, h: P.h });
   say(`photo ${P.w} × ${P.h} (upright copy: ${P.small}); the view is in ${file} (same shape, 1200 px along the long side)`); r.forEach((q, i) => say(`${a[i + 2]} → ${q ? `[${q.point.map((x) => x.toFixed(4)).join(', ')}]  ${q.name}  ${q.dist.toFixed(2)} m` : 'nothing'}`));
@@ -106,7 +106,8 @@ const JOBS = { points, shot };
 if (cmd === 'serve') {                                                    // one simulator that stays open: the other commands use it with --via=PORT
   const http = await import('node:http'); let S = await openSim(), queue = Promise.resolve(); S.stays = true; await S.page.evaluate(() => window.__hold(true));
   http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { queue = queue.then(async () => { const { cmd, rest, opt } = JSON.parse(b), out = []; try { if (cmd === 'reload') { await S.close(); S = await openSim(); S.stays = true; out.push('reloaded'); } else { await S.page.evaluate(() => window.__hold(false)); await JOBS[cmd](S, rest, opt, (t) => out.push(t)); } } catch (e) { out.push('FAILED ' + e.message.split('\n')[0]); } await S.page.evaluate(() => window.__hold(true)).catch(() => {}); r.end(out.join('\n') + '\n'); }); }); }).listen(+rest[0], '127.0.0.1', () => console.log(`simulator open on ${rest[0]}`));
-} else if (opt.via) { process.stdout.write(await (await fetch(`http://127.0.0.1:${opt.via}/`, { method: 'POST', body: JSON.stringify({ cmd, rest, opt }) })).text()); process.exit(0); }
+} else if (opt.via) { if (cmd === 'points' && rest[1] === '-') { const P = photo(rest[0]), c = cams[P.key]; if (!c?.pos) { console.log('no saved camera: give a view'); process.exit(1); } const d = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.quat)); rest[1] = `${c.pos}@${d.add(new THREE.Vector3(...c.pos)).toArray()}/${2 * Math.atan(P.h / 2 / c.f) * 180 / Math.PI}`; }      // (without its tilt to the side)
+  process.stdout.write(await (await fetch(`http://127.0.0.1:${opt.via}/`, { method: 'POST', body: JSON.stringify({ cmd, rest, opt }) })).text()); process.exit(0); }
 else if (JOBS[cmd]) { const S = await openSim(cmd === 'points' ? 'low' : undefined); await JOBS[cmd](S, rest, opt, console.log); await S.close(); process.exit(0); }
 else {
   console.log('commands: points, solve, shot, list, serve (see the top of scripts/match.mjs)'); process.exit(1);
