@@ -18,7 +18,7 @@ const small = (w, h, r, n = 3) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h
 const ZC = -0.012, OC = [3.1875, 1.8865], TILT = 0.1326;            // console: middle line, middle of its face, how much it falls toward the front
 const faceY = (x) => OC[1] - Math.tan(TILT) * (x - OC[0]);
 const VIS = { x0: 3.036, x1: 3.214, z0: 0.226, z1: 0.612 };         // visor outline, also its pocket
-/** underside of the headliner as far as the visors' front edge (x up to XB); from there `front` takes it to the glass */
+/** underside of the headliner as far as the visors' front edge (x up to XB); from there `column` takes it to the glass */
 export function headY(x, z) {
   const a = Math.abs(z), R = roofY(Math.min(x, 3.10), z) - 0.030, d = x - 2.72, P = 2.0085 - 0.232 * d + 0.045 * d * d - 0.040 * Math.max(0, a - 0.22);
   const y = lerp(R, P, ss(2.60, 2.92, x)), k = ss(0.215, 0.146, Math.abs(z - ZC)) * ss(2.93, 3.055, x) * ss(3.40, 3.33, x);      // it comes down to meet the console
