@@ -44,12 +44,12 @@ export function installFastPath(app) {
     up = Int32Array.from(from); version++; lively = new Uint8Array(list.length); was = new Float64Array(list.length * 16).fill(NaN); placed = new Float64Array(list.length * 16).fill(NaN); moved = new Uint8Array(list.length); list.forEach((o, i) => { const j = old.get(o); if (j !== undefined) was.set(w.subarray(j * 16, j * 16 + 16), i * 16); }); stale = false;
     at = list.flatMap((o) => [o.position, o.quaternion, o.scale]); notes = list.map((o) => (o.isMesh || o.isLine || o.isPoints ? o._cull || note(o) : null));
   };
-  let anyone = '', all = true; const movers = [], dirtied = [];
+  let anyone = '', all = true, every = true; const movers = [], dirtied = [];
   const place = () => {
-    anyone = ''; movers.length = 0; if (stale) { gather(); anyone = 'new objects'; } dirtied.length = 0;
+    anyone = ''; movers.length = 0; if (stale) { gather(); anyone = 'new objects'; } if (dirtied.length > 5000) { dirtied.length = 0; every = true; }      // flatwalk.js empties it when it draws; a page that rests does not draw
     for (const o of shown.changed) if (o._was !== o.visible) { o._was = o.visible; if (!anyone && !o.isCamera && o.parent) anyone = 'shown or hidden: ' + (o.name || o.type); } shown.changed.clear();
     // Nearly everything stands still for good. While nobody touches anything and no door is moving, things that never moved are looked at in every fourth frame only
-    all = frame < 200 || app.moving > 0 || app.explode?.active || performance.now() - touched < 1500 || app._pressed; frame++; app._pressed = false; const turn4 = frame & 3;
+    all = frame < 200 || app.moving > 0 || app.explode?.active || performance.now() - touched < 1500 || app._pressed; if (all) every = true; frame++; app._pressed = false; const turn4 = frame & 3;
     for (let i = 0; i < list.length; i++) {
       const p = up[i]; let now = p >= 0 && moved[p] === 1; if (!all && !now && !lively[i] && (i & 3) !== turn4) { moved[i] = 0; continue; } const o = list[i], k = i * 16;
       
@@ -70,5 +70,5 @@ export function installFastPath(app) {
   scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
   app.beforeFrame = () => { if (r.info.programs.length !== count) learn(); if (off) { scene.updateMatrixWorld(true); stale = true; } else place(); };
   const unseen = new Set(); let c = app.camera; unseen.add(c); scene.traverse((o) => { if (o.isObject3D && (o.name === 'photoSky' || o.name === 'photoSkyEnv')) unseen.add(o); });        // the sky follows the camera; its place is in the shader's values
-  app.fast = { /** what changed its place since the last picture and can be seen (still.js) */ get moved() { if (off) return 'unknown'; if (anyone || !movers.length) return anyone; const c = app.detailCull; c?.watch(); for (const o of movers) if (o.isLight || !c || c.inView(o)) return o.name || `${o.type} in ${o.parent?.name} (${o.material?.name || ''})`; return ''; }, get count() { return list.length; }, get version() { return stale ? -2 : version; }, get frame() { return frame; }, nodes: () => ({ list, up, version }), get all() { return all; }, dirtied, get turn() { return turn; }, learn, get off() { return off; }, set off(v) { off = v; } };      // off: everything is sent every time, to compare pictures (scripts/lossless.mjs)
+  app.fast = { /** what changed its place since the last picture and can be seen (still.js) */ get moved() { if (off) return 'unknown'; if (anyone || !movers.length) return anyone; const c = app.detailCull; c?.watch(); for (const o of movers) if (o.isLight || !c || c.inView(o)) return o.name || `${o.type} in ${o.parent?.name} (${o.material?.name || ''})`; return ''; }, get count() { return list.length; }, get version() { return stale ? -2 : version; }, get frame() { return frame; }, nodes: () => ({ list, up, version }), /** what flatwalk.js has to look at again since it last asked: everything (true), or the list */ get all() { return every; }, taken() { every = false; dirtied.length = 0; }, dirtied, get turn() { return turn; }, learn, get off() { return off; }, set off(v) { off = v; } };      // off: everything is sent every time, to compare pictures (scripts/lossless.mjs)
 }
