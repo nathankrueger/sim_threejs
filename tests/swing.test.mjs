@@ -7,7 +7,7 @@ import { openRig } from './rig.mjs';
 test('doors, lids and drawers do not swing through walls or furniture', { timeout: 100000 }, async (t) => {
   const rig = await openRig(); t.after(() => rig.close());
   const r = await rig.page.evaluate(async () => {
-    const app = window.__app, THREE = await import('/node_modules/.vite/deps/three.js'), { CAMPER: C } = await import('/src/layout.js'), I = C.interior, { activate, getInteractable } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js');
+    const app = window.__app, THREE = await import('/tests/three.mjs'), { CAMPER: C } = await import('/src/layout.js'), I = C.interior, { activate, getInteractable } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js');
     const ins = app.parts.camperInterior.group, fronts = [], inv = new THREE.Matrix4(), out = []; app.root.updateMatrixWorld(true); inv.copy(app.root.matrixWorld).invert();
     ins.traverse((o) => { if (o.isMesh && o.userData.front) fronts.push(o); });
     const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }, under = (o, a) => { for (let p = o; p; p = p.parent) if (p === a) return true; return false; };

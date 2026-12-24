@@ -86,20 +86,16 @@ export class Picker {
     this.hoverEntry = null;
     this.pointerInside = false;
   }
-  pick(ndcX, ndcY) {
+  /** quick: with the lists of the last picture (flatwalk.js), for the look that follows the mouse. A click asks the plain way: what is there right now */
+  pick(ndcX, ndcY, quick = false) {
     const { camera, scene } = this.app;
     this.mouse.set(ndcX, ndcY);
     this.ray.setFromCamera(this.mouse, camera);
     this.ray.far = 60; // if you can see it and point at it, you can use it
-    const hits = this.ray.intersectObject(scene, true);
-    for (const h of hits) {
-      if (!h.object.visible) continue;
-      if (h.object.userData.noPick) continue;
-      if (isHidden(h.object)) continue;
-      if (h.object.material && h.object.material.transparent && h.object.material.opacity < 0.3 && !h.object.userData.interactable) continue;
-      const e = owner(h.object);
-      return e ? { entry: e, object: h.object, point: h.point, distance: h.distance } : null; // first opaque hit wins
-    }
+    // the nearest thing that is there and can be seen; if it belongs to nothing, there is nothing to do here
+    const counts = (h) => { const o = h.object, m = o.material; return !(!o.visible || o.userData.noPick || isHidden(o) || (m && m.transparent && m.opacity < 0.3 && !o.userData.interactable)); };
+    let h = quick ? this.app.flat?.first(this.ray, counts) : undefined; if (h === undefined) h = this.ray.intersectObject(scene, true).find(counts) || null;
+    if (h) { const e = owner(h.object); return e ? { entry: e, object: h.object, point: h.point, distance: h.distance } : null; }
     return null;
   }
 }
