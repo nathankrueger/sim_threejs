@@ -161,7 +161,8 @@ export function buildConsole(parent, { floorY }) {
     for (const s of [-1, 1]) mesh(lid, grainUV(loft(xs.map((x) => col(x).side.map(([z, y]) => P(x, y, -s * z))), { flip: s > 0 }), col(L / 2).side.length), black, 'consoleLidCheek', true);
     mesh(lid, grainUV(loft(xs.map((x) => full(x, col(x).top))), col(L / 2).top.length * 2 - 1), mat('leatherTan'), 'consoleLidTop', true);
     // nose: the tan cover carries on down the front between the cheeks
-    const a = col(L), r = col(0); mesh(lid, cap(full(L, [...a.side, ...a.top.slice(1)]), [1, 0, 0]), mat('leatherTan'), 'consoleLidNose'); mesh(lid, cap(full(0, [...r.side, ...r.top.slice(1)]), [-1, 0, 0]), black, 'consoleLidRear');
+    const a = col(L), r = col(0); mesh(lid, grainUV(loft([...a.side.slice(0, -1), ...a.top.slice(1)].map(([z, y]) => [-1, -0.94, -0.5, 0, 0.5, 0.94, 1].map((q) => P(L, y, z * q)))), 7), mat('leatherTan'), 'consoleLidNose');      // row by row from cheek to cheek: a fan round the middle left the leaning, hollow outline and came through the cheeks
+    mesh(lid, cap(full(0, [...r.side, ...r.top.slice(1)]), [-1, 0, 0]), black, 'consoleLidRear');
     for (const s of [-1, 1]) mesh(lid, stitches((t) => { const x = lerp(0.012, L - 0.006, t), q = col(x), p = P(x, q.seam[1] + 0.0010, s * (q.seam[0] + 0.0050)); return p; }, 62, 0.0006), TM.threadLight(), 'consoleLidStitch');
     // underside: moulded inner panel with a lined field, plus the latch
     flatPlate(lid, rr(L - 0.060, 2 * W2 - 0.034, 0.03, L / 2 - 0.004, 0), [], Y0 + 0.0035, 0.006, 0.0018, deck, 'consoleLidUnder');
