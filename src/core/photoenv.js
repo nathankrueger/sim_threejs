@@ -15,7 +15,7 @@ const SUN_AZIMUTH = 300;     // rotate the photo so its sun sits here (deg, same
 
 function picture(img, maxSize) {
   let src = img; if (img.width > maxSize) { src = document.createElement('canvas'); src.width = maxSize; src.height = maxSize * img.height / img.width; const g = src.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, src.width, src.height); }
-  const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.userData.whole = true; t.needsUpdate = true; return t;      // whole: a phone keeps the forest as sharp as it came (slim.js), 8 MB
 }
 
 /** the bright pixels, as an RGBE picture that is empty (exponent 0) everywhere else */
