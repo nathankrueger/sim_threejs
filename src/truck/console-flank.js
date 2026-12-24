@@ -40,9 +40,9 @@ export function flank(L) {
 export function buildFlank(f, L, { tan, wall, box, rear }) {
   const S = flank(L), un = L ? fore : (x) => x, put = (geo, m, name, cast = false) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; f.add(o); return o; }, END = L ? 3.922 : 3.645;
   // ---- the upper edge of skirt and box, all the way from the mouth's point round to the rear: a small wall, a round, and along the mouth a slanted facet, 10 mm wide (7874)
-  const lip = []; for (let q = 3.5850; q > 3.095; q -= q > 3.47 ? 0.0050 : 0.030) lip.push([un(q), q < TIP + 0.001 ? lipY(q) : lerp(lipY(TIP), stripY(q) + 0.0035, ss(TIP, 3.572, q))]);
+  const lip = []; for (let q = 3.5850; q > 3.095; q -= q > 3.47 ? 0.0050 : 0.030) lip.push([un(q), q < 3.572 ? lipY(q) : stripY(q) + 0.0145]);      // ahead of the point it rises on behind the strip, so that the facet runs out under the strip's edge
   const mouth = fillet([[3.095, lipY(3.095)], [3.0505, 1.0090], [3.0502, 1.0585], [3.0285, 1.0815], [3.0215, 1.1035]], [0, 0.012, 0.004, 0.008, 0], 5), edge = dense([...lip, ...mouth, ...box], 0.045);
-  const W = edge.map(([x, y]) => (0.0036 + 0.0066 * ss(3.583, 3.562, S.u(x)) * ss(3.060, 3.150, x)));
+  const W = edge.map(([x, y]) => (0.0036 + 0.0066 * ss(3.586, 3.572, S.u(x)) * ss(3.060, 3.150, x)));
   const nor = edge.map((p, i) => { const a = edge[Math.max(0, i - 1)], b = edge[Math.min(edge.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), off = (i, d) => [edge[i][0] + nor[i][0] * d, edge[i][1] + nor[i][1] * d];
   const facet = edge.map(([x, y], i) => {
     const w = W[i], r = 0.0026, n1 = S.skin(...off(i, w)), n0 = Math.min(n1 - 0.0004, S.lipN(x)), at = (d, n) => [...off(i, d), n], m = lerp(n0, n1, r / w), c = Math.SQRT1_2;
@@ -53,8 +53,8 @@ export function buildFlank(f, L, { tan, wall, box, rear }) {
   put(loft([[[3.0245, 1.0830, 0.1530], [3.0492, 1.0572, 0.1530]], [[3.0270, 1.0830, 0.1425], [3.0480, 1.0690, 0.1345]]], { flip: true }), tan, 'consoleFlankCorner');
   // ---- skirt and box: their lower edge goes 8 mm into the carpet, so that the two meet in one line
   const low = []; for (let x = rear; x < (L ? 3.92 : 3.765); x += x > 3.58 ? 0.014 : 0.035) low.push([x, S.low(x) - 0.008]);
-  const under = []; for (let x = END - (L ? 0 : 0.0005); x > un(3.588); x -= 0.018) under.push([x, S.sY(x) + 0.0070]);       // tucked under the strip
-  const front = L ? [[3.924, S.low(3.924) - 0.008], [3.924, 1.060]] : fillet([[3.772, S.low(3.772) - 0.008], [3.774, 0.9560], [3.688, 0.9600], [3.664, 0.9640], [3.6535, 0.9820], [END, 1.0060], [END, S.sY(END) + 0.007]], [0, 0, 0, 0.010, 0.010, 0.006, 0], 4);
+  const under = []; for (let x = END - (L ? 0 : 0.0005); x > un(3.588); x -= 0.018) under.push([x, S.sY(x) + 0.0145]);       // tucked under the strip
+  const front = L ? [[3.924, S.low(3.924) - 0.008], [3.924, 1.060]] : fillet([[3.772, S.low(3.772) - 0.008], [3.774, 0.9560], [3.688, 0.9600], [3.664, 0.9640], [3.6535, 0.9820], [END, 1.0060], [END, S.sY(END) + 0.0145]], [0, 0, 0, 0.010, 0.010, 0.006, 0], 4);
   put(relief([...low, ...front, ...under, ...edge.map((_, i) => off(i, W[i]))], [], S.skin, { roll: 0, skirt: (x, y) => S.skin(x, y) - 0.010, skip: (x, y) => L || x < 3.6440 || y < 0.9600, cell: 0.036, k: 4, step: 0.030 }), tan, 'consoleFlank', true);
 
   // ---- strip: a face leaning in under the satin rail, a chamfer, and an edge turned back into the pocket
