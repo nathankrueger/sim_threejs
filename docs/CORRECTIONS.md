@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 415** · screenshots sent: **253** · videos sent: **4** · as of message 641, 2026-12-24 13:21
+**Fixes suggested by human: 418** · screenshots sent: **256** · videos sent: **4** · as of message 648, 2026-12-24 15:21
 
-That is 415 corrections in 641 messages over 4 days (19, 20, 22 and 23 December 2026). 368 of the 641 messages, or 57%, contain at least one.
+That is 418 corrections in 648 messages over 4 days (19, 20, 22 and 23 December 2026). 371 of the 648 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 337 |
+| fixed: the code, the notes or a commit shows it | 348 |
 | fixed?: probably, but nothing on record proves it | 63 |
-| in progress: being worked on, or not yet committed | 13 |
+| in progress: being worked on, or not yet committed | 5 |
 | open: not started | 2 |
-| **Total** | **415** |
+| **Total** | **418** |
 
 ## By day
 
@@ -28,24 +28,24 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 13:21) | 54 | 34 | 32 |
-| **Total** | **641** | **253** | **415** |
+| Thu 24 Dec (until 15:21) | 61 | 37 | 35 |
+| **Total** | **648** | **256** | **418** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 46 | – |
-| Camper shell, roof and trim | 45 | 2 |
-| Truck body | 43 | 1 |
+| Cabinets and drawers | 47 | – |
+| Camper shell, roof and trim | 45 | – |
+| Truck body | 43 | – |
+| Lights and lighting | 37 | – |
 | Camera, walking, performance | 36 | 3 |
-| Lights and lighting | 36 | 1 |
 | Kitchen | 24 | – |
 | Entry and screen door | 23 | – |
 | Buttons and controls (UI) | 21 | – |
 | Bed and cabover | 20 | – |
 | Windows and skylight | 19 | – |
-| Truck cab | 16 | 5 |
+| Truck cab | 17 | 1 |
 | Bath | 15 | – |
 | Dinette | 14 | 1 |
 | Dots, dashes and shimmer | 14 | 1 |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **415** | **15** |
+| **Total** | **418** | **7** |
 
 ## Repeat offenders
 
@@ -72,14 +72,14 @@ Faults reported three times or more.
 | Truck proportions | 3 | 35, 60, 304 |
 | Mud flaps | 3 | 48, 62, 306 |
 | The cubby under the TV | 3 | 99, 187, 316 |
-| Picture flashing to black | 3 | 161, 178, 193 |
+| Picture flashing or turning black | 4 | 161, 178, 193, 642 |
 | The page still serving an old build | 3 | 164, 257, 259 |
-| Your head inside a pillow, a wall or the structure | 3 | 249, 270, 275 |
+| Your head inside a pillow, a wall or the structure | 4 | 249, 270, 275, 624 |
 | Standing still while vibrating up and down | 3 | 309, 314, 322 |
 
 ## Things Claude made up
 
-33 of the 415 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 418 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -104,6 +104,7 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "There's a truck under there!" (23 December, message 415)
 - "OK this is pretty goddamn impressive Claude" (23 December, message 428: not a correction, kept for morale)
 - "model is looking beuatiful … you should now be proud … and you did blow opus 5.5 out of the water" (23 December, messages 451 to 453: morale again)
+- "it fucks up when i light the stove" (24 December, message 642)
 
 ## The log
 
@@ -517,18 +518,21 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 404 | 12-24 12:35 | 629 | skylight lid is clear, not tinted | Windows and skylight | fixed |
 | 405 | 12-24 12:36 | 630 | tv is floating, there is no gap in reality of course | Bed and cabover | fixed |
 | 406 | 12-24 12:42 | 631 | edge of the carpet looks fake | Entry and screen door | fixed |
-| 407 | 12-24 12:44 | 632 | awning lights are in the wrong spot | Lights and lighting | in progress |
-| 408 | 12-24 12:45 | 634 | plz fix | Camper shell, roof and trim | in progress |
-| 409 | 12-24 12:47 | 635 | also wrong, arms are going through the cloth, they are under only | Camper shell, roof and trim | in progress |
-| 410 | 12-24 13:06 | 636 | end of truck bed is rounded here | Truck body | in progress |
-| 411 | 12-24 13:13 | 637 | some weird glitches on the doors | Truck cab | in progress |
-| 412 | 12-24 13:13 | 638 | needs work lol | Truck cab | in progress |
-| 413 | 12-24 13:20 | 639 | make it a bit less jagged and wierd | Truck cab | in progress |
-| 414 | 12-24 13:21 | 640 | B & O | Truck cab | in progress |
-| 415 | 12-24 13:21 | 641 | this should be tan | Truck cab | in progress |
+| 407 | 12-24 12:44 | 632 | awning lights are in the wrong spot | Lights and lighting | fixed |
+| 408 | 12-24 12:45 | 634 | plz fix | Camper shell, roof and trim | fixed |
+| 409 | 12-24 12:47 | 635 | also wrong, arms are going through the cloth, they are under only | Camper shell, roof and trim | fixed |
+| 410 | 12-24 13:06 | 636 | end of truck bed is rounded here | Truck body | fixed |
+| 411 | 12-24 13:13 | 637 | some weird glitches on the doors | Truck cab | fixed |
+| 412 | 12-24 13:13 | 638 | needs work lol | Truck cab | fixed |
+| 413 | 12-24 13:20 | 639 | make it a bit less jagged and wierd | Truck cab | fixed |
+| 414 | 12-24 13:21 | 640 | B & O | Truck cab | fixed |
+| 415 | 12-24 13:21 | 641 | this should be tan | Truck cab | fixed |
+| 416 | 12-24 15:11 | 642 | it fucks up when i light the stove | Lights and lighting | fixed |
+| 417 | 12-24 15:19 | 644 | ghost above the dinette | Cabinets and drawers | fixed |
+| 418 | 12-24 15:21 | 645 | this is glued to the inside of the windshield, not on the outside of it | Truck cab | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=641` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=648` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **641** (2026-12-24 13:21).
+Last message covered: **648** (2026-12-24 15:21).
