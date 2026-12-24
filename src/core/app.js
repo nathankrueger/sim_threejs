@@ -2,6 +2,9 @@
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
 import { withoutParts } from './batch.js';
+import { pacer } from './pace.js';
+import { attempt, beginAttempt } from './attempt.js';
+import { preheatFailed } from './preheat.js';
 import { lzOutGain } from './outgain.js';
 import { setLampDaylight, tickSignals } from './lights.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9,7 +12,7 @@ import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { HoverPass } from './outline.js';
 import { AmbientPass, CLEAN } from './ao.js';
 import { ViewMeterPass } from './viewmeter.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -18,7 +21,6 @@ import { tickActuators } from './anim.js';
 import { Picker, activate, changed, flash, getInteractable } from './interact.js';
 import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
-import { buildScenery } from './scenery.js';
 import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS, ceilingYAt } from '../layout.js';
 import { HeadSpace } from './headspace.js';
 import { stepWalker, WALK } from './walker.js';
@@ -37,6 +39,7 @@ export class App {
     // touch devices default to the 'mobile' preset (lower resolution, no AO/bloom/mirrors, 2k HDR)
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     this.quality = new URLSearchParams(location.search).get('q') || (this.isTouch ? 'mobile' : 'high');
+    beginAttempt(this.quality === 'mobile');             // did the last one die while loading?
     this.envSize = this.quality === 'mobile' ? 512 : 1024;
     this.lite = this.quality === 'low' || this.quality === 'mobile';
     this.time = 0; // seconds since start
@@ -50,7 +53,7 @@ export class App {
     // ---------- renderer ----------
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
-    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: 1.5 }[this.quality] ?? 1.5);
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : 1.5 }[this.quality] ?? 1.5);
     this._pr = this._prMax;
     r.setPixelRatio(this._pr);
     r.setSize(container.clientWidth, container.clientHeight);
@@ -86,7 +89,6 @@ export class App {
     this._initControls();
     this.picker = new Picker(this);
     this._initPointer();
-    this.scenery = buildScenery(this);
 
     window.addEventListener('resize', () => { this.resize(); if (this._frames) this.composer.render(0); });
     this.setTimeOfDay(this.timeOfDay);
@@ -103,12 +105,13 @@ export class App {
     this.sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
     this.sun.castShadow = true;
     const s = this.sun.shadow;
-    const sm = this.quality === 'low' ? 1024 : this.quality === 'mobile' ? 2048 : 4096;
+    const sm = this.quality === 'low' ? 1024 : this.quality === 'mobile' ? 2048 >> attempt.level : 4096;
     s.mapSize.set(sm, sm);
     s.camera.left = -9; s.camera.right = 9; s.camera.top = 9; s.camera.bottom = -9;
     s.camera.near = 1; s.camera.far = 60;
     s.bias = -0.00025; s.normalBias = 0.025; s.radius = 3;
     this.scene.add(this.sun, this.sun.target);
+    this.addCollider(new THREE.Box3(new THREE.Vector3(-1000, -1, -1000), new THREE.Vector3(1000, 0, 1000)), { walkable: true, solid: false, name: 'ground' });      // the ground you walk on, whatever is seen there
     this.sun.target.position.set(0.5, 1.5, 0);
 
     this.moon = new THREE.DirectionalLight(0x9db4ff, 0);
@@ -192,7 +195,7 @@ export class App {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? 2 : 4, depthTexture: new THREE.DepthTexture(w, h) });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? (attempt.level ? 0 : 2) : 4, depthTexture: new THREE.DepthTexture(w, h) });
     const comp = (this.composer = new EffectComposer(renderer, rt));
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));
@@ -217,7 +220,7 @@ export class App {
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       comp.addPass(this.gtao);
     }
-    this.outline = new OutlinePass(new THREE.Vector2(w, h), scene, camera);
+    this.outline = new HoverPass(this, w, h);
     this.outline.edgeStrength = 3.2; this.outline.edgeGlow = 0.2; this.outline.edgeThickness = 1.2;
     this.outline.visibleEdgeColor.set(0x7fd4ff); this.outline.hiddenEdgeColor.set(0x1d4f66);
     comp.addPass(this.outline);
@@ -705,13 +708,19 @@ export class App {
   async precompile() {
     this._refreshEnv();
     const r = this.renderer, t = performance.now();
-    r.setRenderTarget(this.composer.readBuffer);
-    const done = withoutParts(this, () => r.compileAsync(this.scene, this.camera));
-    r.setRenderTarget(null);
-    await done;
+    // one material after another, so the loading screen keeps moving (pace.js). Programs that are ready already (preheat.js) cost nothing here.
+    const gl = r.getContext(), pace = pacer(gl, { ahead: 3 }), first = []; { const seen = new Set(); withoutParts(this, () => this.scene.traverse((o) => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = `${[].concat(o.material).map((m) => m.uuid)}|${o.isInstancedMesh ? 1 : 0}${o.isBatchedMesh ? 2 : 0}${o.isSkinnedMesh ? 4 : 0}${o.instanceColor ? 8 : 0}|${Object.keys(o.geometry?.attributes || {})}|${o.receiveShadow}`; if (!seen.has(k)) { seen.add(k); first.push(o); } })); }
+    const waiting = []; let t1 = performance.now();
+    for (const o of first) {
+      const n = r.info.programs.length, kids = o.children; o.children = []; r.setRenderTarget(this.composer.readBuffer); try { r.compile(o, this.camera, this.scene); } finally { o.children = kids; r.setRenderTarget(null); }
+      if (r.info.programs.length > n) { waiting.push(...r.info.programs.slice(n)); if (!waiting[waiting.length - 1].isReady()) await pace.sent(); }
+      if (performance.now() - t1 > 14) { await new Promise((k) => setTimeout(k)); t1 = performance.now(); }
+    }
+    for (const p of waiting) while (!p.isReady()) await new Promise((k) => setTimeout(k, 8));
     console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
     // a shader the graphics chip refuses leaves everything drawn with it out of the picture, without a word: say so, with the chip's own reason
-    const gl = r.getContext(), bad = r.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS));
+    const bad = r.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS));
+    if (bad.length && preheatFailed(this, bad)) return new Promise(() => {});                // the page is loading again
     if (bad.length) {
       const p = bad[0], why = [gl.getProgramInfoLog(p.program), gl.getShaderInfoLog(p.vertexShader), gl.getShaderInfoLog(p.fragmentShader)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 220);
       this.refused = `${bad.length} of ${r.info.programs.length} shaders refused (values ${gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)}, varyings ${gl.getParameter(gl.MAX_VARYING_VECTORS)}, pictures ${gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)}): ${why}`; console.error('[compile] ' + this.refused);
@@ -735,10 +744,8 @@ export class App {
       updateAudio(this.camera);
       this._updateHover();
       this._refreshEnv();
-      if (this.gtao) { // GTAO reads the depth of whichever buffer the RenderPass draws into this frame
-        const d = this.composer.readBuffer.depthTexture;
-        if (this.gtao.depthTexture !== d) this.gtao.depth = d;
-      }
+      this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
+      if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
       this.beforeFrame?.();                                  // fastpath.js
       this.composer.render(dt);
       this._governRes(rawDt);

@@ -20,14 +20,14 @@ export function buildLights(ctx) {
   const white = lmat('whitePlastic');
 
   // Every dome in the camper is the same product: one white pillow with a clear checkered lens on each half and a
-  // push button on the white strip between them (3076, 3079, 3093, 2338). Long axis along local x.
+  // push button on the white strip between them (3076, 3079, 3093, 2338): off, one lens, both lenses (user). Long axis along local x.
   const dome = (id, label, pos, { rotY = 0, tilt = 0, roll = 0, group = 'Lights', intensity = 1.0, distance = 3.8 } = {}) => {
     const g = new THREE.Group(); g.name = 'twinDome'; g.userData.static = true; g.position.set(...pos); g.rotation.set(0, rotY, tilt, 'ZYX'); if (roll) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll)); root.add(g);      // roll: on a ceiling that falls sideways
     const p = twinDome();
     const base = new THREE.Mesh(p.base, white), bar = new THREE.Mesh(p.button, white); base.receiveShadow = true; g.add(base, bar);
     const lenses = p.lenses.map((q) => { const l = new THREE.Mesh(q, new THREE.MeshStandardMaterial()); g.add(l); return l; });
-    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: GLOW, soft: true, clickTargets: [...lenses, bar, base] });
-    if (fx.lensMat) { const t = lensTextures(); Object.assign(fx.lensMat, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
+    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: GLOW, soft: true, halves: [-0.064, -0.075, 0], clickTargets: [...lenses, bar, base] });
+    for (const m of [fx.lensMat, fx.lensMat2]) { const t = lensTextures(); Object.assign(m, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
   // Dinette reader (3077; all silver: user): flat round nickel base with a small push button, a short six-sided stem, and a small spot that
@@ -91,7 +91,7 @@ export function buildLights(ctx) {
   app.onUpdate(() => {
     const p = has12V();
     let n = 0;
-    for (const f of allLights()) if (f.id.startsWith('int.') && f.on) n++;
+    for (const f of allLights()) if (f.id.startsWith('int.') && f.on) n += f.level / f.most;
     setLoad('interiorLights', p ? n * 0.5 : 0);
     if (p === had) return;
     had = p;
