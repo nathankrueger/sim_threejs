@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 317 |
+| fixed: the code, the notes or a commit shows it | 319 |
 | fixed?: probably, but nothing on record proves it | 57 |
-| in progress: being worked on, or not yet committed | 7 |
+| in progress: being worked on, or not yet committed | 5 |
 | open: not started | 2 |
 | **Total** | **383** |
 
@@ -48,12 +48,12 @@ How things are counted:
 | Dots, dashes and shimmer | 14 | 1 |
 | Dinette | 13 | 1 |
 | Build and hosting | 12 | 1 |
-| Propane and outside hatches | 12 | 1 |
+| Propane and outside hatches | 12 | – |
 | Truck cab | 11 | – |
-| Engine and sound | 9 | 1 |
+| Engine and sound | 9 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **383** | **9** |
+| **Total** | **383** | **7** |
 
 ## Repeat offenders
 
@@ -486,11 +486,11 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 374 | 12-23 19:56 | 564 | i'd liek your to make sure this doesn't happen again before you release a build | Build and hosting | fixed |
 | 375 | 12-23 19:57 | 566 | the timer (1s 2s etc shoud never hang it shoul smoothly count) | Camera, walking, performance | fixed? |
 | 376 | 12-23 19:57 | 567 | i got the warming up all the way back to 1s and then went through the loading seq again on the iphone | Camera, walking, performance | fixed? |
-| 377 | 12-23 19:59 | 571 | what is this dipstick in the intake manifold hehe | Engine and sound | in progress |
+| 377 | 12-23 19:59 | 571 | what is this dipstick in the intake manifold hehe | Engine and sound | fixed |
 | 378 | 12-23 20:02 | 572 | hood was open, did an explode, exited explode, closed lid, hood stayed open | Camera, walking, performance | fixed |
 | 379 | 12-23 20:06 | 579 | it feels a bit slower | Camera, walking, performance | in progress |
 | 380 | 12-23 20:09 | 581 | performance needs to be as good or better as you add functionality | Camera, walking, performance | in progress |
-| 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | in progress |
+| 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | fixed |
 | 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
 

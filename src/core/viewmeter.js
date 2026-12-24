@@ -8,9 +8,9 @@ import { AsyncNumber } from './asyncnumber.js';
 const W = 24, H = 16, LO = -10, SPAN = 20;          // log2 range covered by a byte
 
 export class ViewMeterPass extends Pass {
-  constructor(every = 6) {
+  constructor(every = 4) {
     super();
-    this.needsSwap = false; this.every = every; this.n = 0; this.value = null;
+    this.needsSwap = false; this.every = every; this.n = 0; this.value = null; this.bright = null;      // bright: only an eighth of the picture is brighter than this
     this.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null } }, depthTest: false, depthWrite: false,
@@ -26,13 +26,16 @@ export class ViewMeterPass extends Pass {
     this.quad = new FullScreenQuad(this.mat);
   }
   render(renderer, writeBuffer, readBuffer) {
-    const meter = this.meter ||= new AsyncNumber(renderer, `uniform sampler2D small;
-      float value() { float s = 0.0, k = 0.0; for ( int y = 0; y < ${H}; y ++ ) for ( int x = 0; x < ${W}; x ++ ) {
-        vec2 p = ( vec2( float( x ), float( y ) ) + 0.5 ) / vec2( ${W}.0, ${H}.0 ) * 2.0 - 1.0; float w = exp( -1.1 * dot( p, p ) ); s += w * texelFetch( small, ivec2( x, y ), 0 ).r; k += w; } return s / k; }`, { small: { value: this.rt.texture } });
+    const meter = this.meter ||= new AsyncNumber(renderer, `uniform sampler2D small; uniform float part;
+      float over(float t) { float s = 0.0, k = 0.0; for ( int y = 0; y < ${H}; y ++ ) for ( int x = 0; x < ${W}; x ++ ) { k += 1.0; s += step( t, texelFetch( small, ivec2( x, y ), 0 ).r ); } return s / k; }
+      float value() { if ( part > 0.0 ) { float a = 0.0, b = 1.0; for ( int i = 0; i < 9; i ++ ) { float m = ( a + b ) * 0.5; if ( over( m ) > part ) a = m; else b = m; } return a; }
+        float s = 0.0, k = 0.0; for ( int y = 0; y < ${H}; y ++ ) for ( int x = 0; x < ${W}; x ++ ) {
+        vec2 p = ( vec2( float( x ), float( y ) ) + 0.5 ) / vec2( ${W}.0, ${H}.0 ) * 2.0 - 1.0; float w = exp( -1.1 * dot( p, p ) ); s += w * texelFetch( small, ivec2( x, y ), 0 ).r; k += w; } return s / k; }`, { small: { value: this.rt.texture }, part: { value: 0 } });
     meter.poll(); if (meter.asked || this.n++ % this.every) return;
     this.mat.uniforms.tDiffuse.value = readBuffer.texture;
     renderer.setRenderTarget(this.rt); this.quad.render(renderer);
-    meter.ask((x) => { this.value = 2 ** (x * SPAN + LO); });
+    const hi = (this.turn = !this.turn); meter.uniforms.part.value = hi ? 0.125 : 0;                        // the two numbers take turns
+    meter.ask((x) => { this[hi ? 'bright' : 'value'] = 2 ** (x * SPAN + LO); });
   }
   dispose() { this.rt.dispose(); this.mat.dispose(); this.quad.dispose(); }
 }

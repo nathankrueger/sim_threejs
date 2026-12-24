@@ -66,7 +66,7 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
   });
   await t.test('on the bed your head stays inside the camper, right up to the nose, and C lies you down', async () => {
     const r = await run(async () => {
-      const { app, w, C, I, L } = T, THREE = app.camera.position.constructor, mTop = C.bedPlatformY + L.ZONES.mattress.thickness, bad = [], ray = new (await import('/node_modules/.vite/deps/three.js')).Raycaster(), o = new THREE(2.0, mTop + 0.45, 0), d = new THREE(), shell = []; let far = -9, lowest = 9, highest = 0;
+      const { app, w, C, I, L } = T, THREE = app.camera.position.constructor, mTop = C.bedPlatformY + L.ZONES.mattress.thickness, bad = [], ray = new (await import('/tests/three.mjs')).Raycaster(), o = new THREE(2.0, mTop + 0.45, 0), d = new THREE(), shell = []; let far = -9, lowest = 9, highest = 0;
       app.root.traverse((m) => { if (m.isMesh && /^(ceiling|nose|innerWall|camperShell)/.test(m.name)) shell.push(m); });
       for (let k = 0; k < 160 && bad.length < 5; k++) {
         const crouch = k % 3 === 0, dt = [1 / 60, 1 / 30, 0.05, 0.2][k % 4], a = k < 50 ? (T.rnd() - 0.5) * 0.9 : T.rnd() * 6.283;
@@ -91,7 +91,7 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
   });
   await t.test('your head is never inside anything drawn: aisle, bench, under the bed header, on the pillows, standing or crouched', async () => {
     const r = await run(async () => {
-      const { app, w, C, I, L } = T, THREE = await import('/node_modules/.vite/deps/three.js'), ray = new THREE.Raycaster(), bad = [], mTop = C.bedPlatformY + L.ZONES.mattress.thickness, dirs = [];
+      const { app, w, C, I, L } = T, THREE = await import('/tests/three.mjs'), ray = new THREE.Raycaster(), bad = [], mTop = C.bedPlatformY + L.ZONES.mattress.thickness, dirs = [];
       for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) dirs.push(new THREE.Vector3(x, y, z).normalize());
       const parts = []; app.root.updateMatrixWorld(true); app.parts.camperInterior.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && !m.userData.noPick) parts.push(m); });
       const sides = new Map(); for (const m of parts) for (const mt of [m.material].flat()) if (mt && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }

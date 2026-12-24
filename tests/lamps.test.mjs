@@ -1,6 +1,7 @@
 // Ceiling lamps cast shadows from one shared depth map (core/lampshadows.js). Two things went wrong while
 // building it: the outer shell's basement box lidded the aisle and left the floor dark, and the map was
 // sampled before it existed (GL errors, surfaces dropped from the picture).
+import { CAMPER, ZONES } from '../src/layout.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openRig } from './rig.mjs';
@@ -23,7 +24,7 @@ test('lamps light the aisle floor, shade under the table, and draw without GL er
   assert.ok(!r.off, 'lamp shadows are not installed');
   assert.ok(r.drawn, 'not every lit lamp drew its shadow tile within 30 frames');
   assert.ok(r.casters > 20, `only ${r.casters} shadow casters`);
-  for (const y of r.floor) assert.ok(y === null || y < 1.36, `something at height ${y} m shades the aisle floor`);
-  assert.ok(r.table > 1.9 && r.table < 2.2, `the table top should be the first thing under the dinette lamp, found ${r.table}`);
+  for (const y of r.floor) assert.ok(y === null || y < CAMPER.floorY + 0.03, `something at height ${y} m shades the aisle floor`);
+  assert.ok(Math.abs(r.table - ZONES.table.topY) < 0.02, `the table top should be the first thing under the dinette lamp, found ${r.table}`);
   assert.deepEqual(gl, [], 'GL errors');
 });

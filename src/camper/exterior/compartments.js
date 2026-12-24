@@ -24,12 +24,12 @@ const OC = OPENINGS.compartments;
 // Propane closet (photo 5965 open; 2824, 9458, 5546, 1370, 1957 shut). Cylinders: lp-tank.js, tray and regulator: lp-rack.js.
 function propane(app, group) {
   // The door as it measures in 5965, 2824 and 9458 against the vinyl swoosh above it: opening 36 × 52 cm, its lower edge 4 cm above the wall's.
-  const s = { ...OC.propane, y: [CAMPER.wingBottomY + 0.043, CAMPER.wingBottomY + 0.561] };
+  const s = OC.propane;
   let trayRef = null;
   // The sealed locker sits inside the kitchen base: its box stops 4 mm short
-  // of the forward base drawer (x 0.92) and under the forward drawer's box (top 2.101).
+  // of the forward base drawer and under the forward drawer's box (top 2.146).
   const ac = (s.x[0] + s.x[1]) / 2, yc = (s.y[0] + s.y[1]) / 2, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0];
-  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: 1.5922 - yc, y1: 2.101 - yc };
+  const box = { x0: 0.903 - ac, x1: 1.232 - ac, y0: 1.5922 - yc, y1: 2.146 - yc };
   const H = buildHatch(app, group, s, { id: 'propane', label: 'Propane closet', hinge: 'right', depth: 0.635, r: 0.062, latches: 1, latchPos: [[-w / 2 + 0.043, 0.005]], box, back: 'stamped', flangeGrow: 0.048, ledge: 0.0058,
     beforeToggle: (act) => { if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1400); return false; } return true; },
     louvered: [-1, 1].flatMap((k) => [{ w: 0.094, h: 0.087, n: 3, x: k * 0.061, y: h / 2 - 0.082 }, { w: 0.094, h: 0.060, n: 2, x: k * 0.061, y: -h / 2 + 0.050 }]) });
@@ -106,7 +106,7 @@ function propane(app, group) {
 // ---------------------------------------------------------------------------
 function battery(app, group) {
   const s = OC.battery;
-  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, back: 'stamped', latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
+  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, flangeGrow: 0.054, back: 'stamped', latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
     louvered: [{ w: 0.12, h: 0.075, n: 3, x: 0.02, y: 0.115 }, { w: 0.12, h: 0.05, n: 2, x: 0.02, y: -0.12 }] });
   const b = new THREE.Group();
   const grey = new THREE.MeshStandardMaterial({ color: 0x9a9fa5, roughness: 0.5 });
@@ -130,6 +130,7 @@ function battery(app, group) {
   for (const z of [-0.055]) { const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0xe6c21a })); lug.position.set(-0.06, 0.135, z); lug.rotation.x = Math.PI / 2; b.add(lug); }
   const neg = labelPlane(0.04, 0.012, (g, W, Hh) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#d0141a'; g.font = `bold ${Hh * 0.8}px Arial`; g.fillText('NEG', 4, Hh * 0.82); }, { pxPerM: 3000 });
   neg.position.set(0.02, 0.165, -0.09); neg.rotation.x = -0.6; b.add(neg);
+  b.scale.set(0.78, 0.80, 0.90); b.position.y = -0.032;                      // the case is 18 cm wide, narrower than its opening (5662)
   H.tub.add(relight(b));
   registerInteractable([body, lid], {
     id: 'battery.lifepo4', label: 'LiFePO4 house battery', group: 'Power',
@@ -142,7 +143,7 @@ function battery(app, group) {
 // ---------------------------------------------------------------------------
 function fridgeAccess(app, group) {
   const s = OC.fridgeAccess;
-  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, latches: 1, cutDepth: 0.025, back: 'stamped',
+  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, flangeGrow: 0.054, latches: 1, cutDepth: 0.025, back: 'stamped',
     louvered: [-1, 0, 1].map((k) => ({ w: 0.112, h: 0.31, n: 14, x: k * 0.122, y: 0.028 })) });
   const w = H.w, h = H.h;
   const blk = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7, metalness: 0.3 });
@@ -179,7 +180,8 @@ function fridgeAccess(app, group) {
 // ---------------------------------------------------------------------------
 function generator(app, group) {
   const s = OC.generator;
-  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.58, r: 0.05, latches: 2, openAngle: 1.45 });
+  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.58, r: 0.055, latches: 2, openAngle: 1.45, flangeGrow: 0.050,      // frame 2.5 cm wide: it stays on the flat of the wall, clear of the box's rounded edges (2824; user)
+    latchPos: [-0.25, 0.26].map((k) => [k * (s.x[1] - s.x[0]), -(s.y[1] - s.y[0]) / 2 + 0.045]) });
   const gen = hondaEU2200i();                                       // stands lengthwise in the cubby, its control face looking out (user)
   markDynamic(gen.g);
   const inPos = new THREE.Vector3(0, -H.h / 2 + 0.005, -0.31);

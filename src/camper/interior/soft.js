@@ -1,5 +1,5 @@
 // Soft goods and moulded parts that a box can't stand in for: channel-stitched cushions,
-// arched padded valances, felt-wrapped soffit bolsters, the rumpled duvet, pillows, carpet and the
+// arched padded valances, the rumpled duvet, pillows, carpet and the
 // twin-lens dome light. Geometry (plus UVs / grain direction) and the fabrics only used here.
 import * as THREE from 'three';
 import { generateSet, leatherette } from '../../core/textures.js';
@@ -96,7 +96,7 @@ export function cushionVinyl(tone, seam) {
   const key = tone + seam; if (_vinyl.has(key)) return _vinyl.get(key);
   const [base, thread] = { black: ['#17181a', '#4e5053'], grey: ['#8c878a', '#625e63'] }[tone].map(hexToRgb);
   let set, color = 0xffffff;
-  if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x17181a : 0x8c878a; }
+  if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x181818 : 0x8c878a; }
   else {
     const n = makeNoise(151), n2 = makeNoise(152), H = 512, W = 512, mm = 80 / W, ST = 19;        // mm per pixel; stitches per tile
     set = generateSet(`cushionSheet_${tone}`, W, H, (u, v) => {
@@ -118,24 +118,24 @@ export function cushionVinyl(tone, seam) {
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)
 /**
  * Upholstered board across the top of a window. Local frame: x along the wall, y up (0 = top),
- * z out of the wall (0 = wall). Returns { board, liner, piping }.
+ * z out of the wall (0 = wall). `top`: height of the top edge at x, for one that ends under a bent ceiling. Returns { board, liner, piping }.
  */
-export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false } = {}) {
-  const hw = w / 2, arc = (end, mid, s, inset) => {
-    s.moveTo(-hw + inset, 0); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
+export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false, top = null } = {}) {
+  const hw = w / 2, crest = (a) => (top ? Array.from({ length: 29 }, (_, i) => a - 2 * a * i / 28) : [a, -a]).map((x) => [x, top ? top(x) : 0]), arc = (end, mid, s, inset) => {      // crest: the top edge, from the right to the left
+    const [r, ...rest] = crest(hw - inset), l = rest.pop(); s.moveTo(...l); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
     s.bezierCurveTo(-hw * 0.62, -mid - (end - mid) * 0.12, -hw * 0.34, -mid, 0, -mid);
     s.bezierCurveTo(hw * 0.34, -mid, hw * 0.62, -mid - (end - mid) * 0.12, hw - flat, -end);
-    s.lineTo(hw - inset, -end); s.lineTo(hw - inset, 0); s.closePath(); return s;
+    s.lineTo(hw - inset, -end); s.lineTo(...r); rest.forEach((q) => s.lineTo(...q)); s.closePath(); return s;
   };
   const ext = (s, d, bev, z) => { const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 28 }); g.translate(0, 0, z + bev); return worldUV(g, 0.5); };
+  const up = top ? top(hw) : 0, end = (x) => [boxGeo(0.024, hEnd + up, depth - 0.010, { tile: 0.5 }), [x, (up - hEnd) / 2 - 0.0002, (depth - 0.010) / 2]];
   const board = mergeAt([
     [ext(arc(hEnd, hMid, new THREE.Shape(), 0), 0.026, 0.008, depth - 0.026)],
     // the ends and the top reach into the front board, so its back edge shows no groove: the leather is wrapped round in one piece (3079)
-    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [-hw + 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
-    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [hw - 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
-    [boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]],
+    end(-hw + 0.01205), end(hw - 0.01205),
+    ...(top ? [] : [[boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]]]),
   ]);
-  const plain = () => { const s = new THREE.Shape(), a = hw - 0.026; s.moveTo(-a, 0); s.lineTo(-a, 0.003 - hEnd); s.lineTo(a, 0.003 - hEnd); s.lineTo(a, 0); s.closePath(); return s; };
+  const plain = () => { const a = hw - 0.026; return new THREE.Shape([[-a, 0.003 - hEnd], [a, 0.003 - hEnd], ...crest(a)].map(([x, y]) => new THREE.Vector2(x, y))); };
   const liner = ext(straight ? plain() : arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
   // piping follows the arch along the front lower edge
   const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
@@ -152,36 +152,6 @@ export function worldUV(g, tile = 0.6) {
     uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
-}
-
-// ---------------------------------------------------------------- felt-wrapped soffit bolster (5576, 3085, 3103)
-/**
- * Half-round padded soffit running along x between x0 and x1, filling the corner between the cabinet
- * tops (yBot) and the ceiling (yTop), bulging `bulge` past the cabinet face at z = face toward the
- * aisle (dir = -1 for the passenger side, +1 for the driver side). Both ends are domed.
- */
-export function bolster(x0, x1, { yBot, yTop, face, dir, bulge = 0.12, endR = 0.07, tile = 0.5 }) {
-  const na = 22, xs = [];
-  for (let i = 0; i <= 8; i++) xs.push(x0 + endR * (1 - Math.cos((i / 8) * Math.PI / 2)));
-  for (let i = 1; i < 10; i++) xs.push(lerp(x0 + endR, x1 - endR, i / 10));
-  for (let i = 8; i >= 0; i--) xs.push(x1 - endR * (1 - Math.cos((i / 8) * Math.PI / 2)));
-  const ym = (yBot + yTop) / 2, hb = (yTop - yBot) / 2, pos = [], uv = [], idx = [];
-  xs.forEach((x, i) => {
-    const d = Math.min(x - x0, x1 - x), s = d >= endR ? 1 : Math.sqrt(Math.max(0, 1 - (1 - d / endR) ** 2));
-    let arc = 0, py = 0, pz = 0;
-    for (let j = 0; j <= na; j++) {
-      const t = (j / na) * Math.PI, cs = Math.cos(t), sn = Math.sin(t);
-      // superellipse: fuller than a half circle, like foam pulled tight under fabric
-      const y = ym - hb * Math.sign(cs) * Math.pow(Math.abs(cs), 0.86) * (0.35 + 0.65 * s) + (1 - s) * hb * 0.25;
-      const z = face + dir * (bulge * Math.pow(sn, 0.72) * s - 0.03 * (1 - sn));
-      if (j) arc += Math.hypot(y - py, z - pz); py = y; pz = z;
-      pos.push(x, y, z); uv.push(x / tile, arc / tile);
-      if (i && j) { const a = (i - 1) * (na + 1) + j - 1, b = a + 1, c = i * (na + 1) + j - 1, e = c + 1; if (dir > 0) idx.push(a, c, b, b, c, e); else idx.push(a, b, c, b, e, c); }
-    }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  return g;
 }
 
 // ---------------------------------------------------------------- duvet cover (3085, 3088, 3083)
@@ -225,7 +195,7 @@ export function clothMat(kind) {
       return [0, 1, 2].map((c) => lerp(w[c], lerp(g[c], w[c], fl + 0.10 * weft[(x * 5 + (y >> 2) * 31) % 512]), a) * t).concat([0, 0.9]);
     }, { roughness: false }).map;
     map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
-  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x1c1c1f; rough = 1; k = 0.45; }
+  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x262627; rough = 1; k = 0.45; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
   const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);
   _cloth.set(kind, m); return m;
@@ -297,6 +267,24 @@ export function carpetGeo(outline, { base, top, tile = 0.42, fuzz = 0.0018, wave
   return g;
 }
 
+/** The chenille door mat (3122, 3069, 3070): a soft field that carries the finger pattern (textures.js chenille), round it one real row of fingers hanging over the edge, and the sewn hem that peeps out at one corner. */
+export function chenilleGeo([x0, x1], [z0, z1], { base, top, pitch, tile, hem = true }) {
+  const pos = [], uv = [], col = [], idx = [], put = (x, y, z, u, v, k) => { pos.push(x, y, z); uv.push(u, v); col.push(k, k, k); return pos.length / 3 - 1; };
+  const nx = Math.round((x1 - x0) / pitch), nz = Math.round((z1 - z0) / pitch), px = (x1 - x0) / nx, pz = (z1 - z0) / nz, X0 = x0 + px * 0.6, X1 = x1 - px * 0.6, Z0 = z0 + pz * 0.6, Z1 = z1 - pz * 0.6;
+  const lie = (x, z) => 1 + 0.16 * (vnoise(x * 9 + 5, z * 10) - 0.5) + 0.12 * (vnoise(x * 31, z * 27 + 5) - 0.5), up = (x, z) => top + 0.005 * (vnoise(x * 13, z * 13 + 5) - 0.5);      // how the pile lies
+  const GX = 16, GZ = 30, id = []; for (let i = 0; i <= GX; i++) for (let j = 0; j <= GZ; j++) { const x = lerp(X0, X1, i / GX), z = lerp(Z0, Z1, j / GZ); id.push(put(x, up(x, z) - (i % GX && j % GZ ? 0.0012 : 0.0055), z, x / tile, z / tile, lie(x, z))); }
+  for (let i = 0; i < GX; i++) for (let j = 0; j < GZ; j++) { const a = i * (GZ + 1) + j, b = a + 1, c = a + GZ + 1, d = c + 1; idx.push(id[a], id[b], id[c], id[b], id[d], id[c]); }
+  const spot = 0.5 * pitch / tile, N = 8, finger = (x, z, ox, oz, s) => { // half an egg, leaning out and down over the backing
+    const r = (k) => hash(s * 7.3 + k, 5.1) - 0.5, L = pitch * (0.98 + 0.30 * r(1)), W = pitch * (0.56 + 0.06 * r(2)), t = up(x, z) - 0.0010 + 0.0018 * r(3), k0 = lie(x, z) * (1 + 0.10 * r(4)), H = t - base, tip = put(x + ox * L * 0.30, t, z + oz * L * 0.30, spot, spot, k0), sx = r(5) * 0.3; let prev = null;
+    for (const [q, y, k] of [[0.62, 0.17, 1], [0.94, 0.50, 0.92], [0.90, 1, 0.55]]) { const ring = []; for (let i = 0; i < N; i++) { const a = i / N * 6.28318, f = Math.cos(a) * L * q, g = Math.sin(a) * W * q + f * sx; ring.push(put(x + ox * (f + L * 0.26) - oz * g, t - H * y, z + oz * (f + L * 0.26) + ox * g, spot, spot, k0 * k)); }
+      for (let i = 0; i < N; i++) { const b = (i + 1) % N; if (prev) idx.push(prev[i], prev[b], ring[i], prev[b], ring[b], ring[i]); else idx.push(tip, ring[b], ring[i]); } prev = ring; } };
+  for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * px; finger(x, z0 + pz * 0.62, 0, -1, i); finger(x, z1 - pz * 0.62, 0, 1, i + 900); }
+  for (let j = 0; j < nz; j++) { const z = z0 + (j + 0.5) * pz; finger(x0 + px * 0.62, z, -1, 0, j + 300); finger(x1 - px * 0.62, z, 1, 0, j + 600); }
+  if (hem) { const a = x1 - 0.030, b = x1 + 0.004, c = z1 - 0.004, d = z1 + 0.001, y = top - 0.004, q = [put(a, y, c, spot, spot, 1.35), put(b, y, c, spot, spot, 1.35), put(b, y, d, spot, spot, 1.35), put(a, y, d, spot, spot, 1.35), put(b, base, c, spot, spot, 0.9), put(b, base, d, spot, spot, 0.9)]; idx.push(q[0], q[3], q[1], q[1], q[3], q[2], q[1], q[2], q[4], q[2], q[5], q[4]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 // ---------------------------------------------------------------- twin-lens dome light (every fixture in the camper: 3076, 3079, 3073, 3093, 2338; unlit 6178)
 /**
  * One white pillow: a low plinth, a clear checkered lens over each half, and between them a white strip, narrow in the
@@ -310,11 +298,11 @@ export function twinDome(L = 0.27, W = 0.114) {
   const strip = (z) => 0.0068 + 0.0062 * Math.pow(Math.min(1, Math.abs(z) / k), 2.2);                       // half the white strip's width
   const build = (pos, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.reduce((o, _, i) => { if (i % 3 === 0) o.push(pos[i] / L + 0.5, pos[i + 2] / W + 0.5); return o; }, []), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
 
-  // plinth and the white pillow under the lenses: stadium rings from the ceiling in to the spine
-  const outline = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI; outline.push([hs, Math.cos(a), Math.sin(a)]); } for (const x of [0.5, 0, -0.5]) outline.push([hs * x, 0, 1]); for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 + i / 24 * Math.PI; outline.push([-hs, Math.cos(a), Math.sin(a)]); } for (const x of [-0.5, 0, 0.5]) outline.push([hs * x, 0, -1]);
-  const rings = [[r, 0], [r, -RIM + 0.0022], [r - 0.0007, -RIM + 0.0008], [r - 0.0020, -RIM], [k, -RIM - 0.0001]]; for (let i = 1; i <= 14; i++) { const d = k * (1 - Math.cos(i / 14 * Math.PI / 2)); rings.push([k - d, null]); }
+  // plinth and the white pillow, sunk 3 mm under the lenses so that nowhere the two run through each other (their edges showed black teeth: 3079, 3088): stadium rings from the ceiling in to the spine
+  const outline = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI; outline.push([hs, Math.cos(a), Math.sin(a)]); } for (const x of [0.5, 0.17, 0, -0.17, -0.5]) outline.push([hs * x, 0, 1]); for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 + i / 24 * Math.PI; outline.push([-hs, Math.cos(a), Math.sin(a)]); } for (const x of [-0.5, -0.17, 0, 0.17, 0.5]) outline.push([hs * x, 0, -1]);
+  const rings = [[r, 0], [r, -RIM + 0.0022], [r - 0.0007, -RIM + 0.0008], [r - 0.0020, -RIM], [k - 0.0012, -RIM - 0.0001]]; for (let i = 1; i <= 14; i++) { const d = k * (1 - Math.cos(i / 14 * Math.PI / 2)); rings.push([k - d, null]); }
   const pos = [], idx = [], n = outline.length;
-  rings.forEach(([d, y], j) => { for (const [cx, c, s] of outline) { const x = cx + c * d, z = s * d; pos.push(x, y ?? -RIM - loaf(x, z) + 0.0004, z); } if (j) for (let i = 0; i < n; i++) { const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n, c = j * n + i, e = j * n + (i + 1) % n; idx.push(a, b, c, b, e, c); } });
+  rings.forEach(([d, y], j) => { for (const [cx, c, s] of outline) { const x = cx + c * d, z = s * d; pos.push(x, y ?? -RIM - loaf(x, z) + (Math.abs(x) > hs * 0.18 ? 0.0030 : 0.0004), z); } if (j) for (let i = 0; i < n; i++) { const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n, c = j * n + i, e = j * n + (i + 1) % n; idx.push(a, b, c, b, e, c); } });
   const base = build(pos, idx);
 
   // a lens: rounded where the strip meets the rim, a small rolled edge all round, sides down to the plinth
@@ -344,17 +332,19 @@ let _lens = null;
 export function lensTextures() {
   if (_lens) return _lens;
   const W = 1024, H = 432, px = W / 0.27, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; }, [cc, c] = mk(), [ce, e] = mk(), [cb, b] = mk();
-  c.fillStyle = '#d9dddd'; c.fillRect(0, 0, W, H); e.fillStyle = '#4a4f52'; e.fillRect(0, 0, W, H); b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
+  c.fillStyle = '#d9dddd'; c.fillRect(0, 0, W, H); e.fillStyle = '#2e3234'; e.fillRect(0, 0, W, H); b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
   const pad = (g, cx, fn) => { g.save(); g.translate(cx, H / 2); fn(g); g.restore(); }, rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, mm = px / 1000;
   for (const cx of [W * 0.245, W * 0.755]) {
     const dir = cx < W / 2 ? 1 : -1;
     pad(c, cx, (g) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(172,177,177,0.38)'; rr(g, -21 * mm, -25 * mm, 42 * mm, 50 * mm, 12 * mm); g.fillStyle = 'rgba(232,232,220,0.45)'; rr(g, -14 * mm, -19 * mm, 28 * mm, 38 * mm, 3 * mm); g.fillStyle = 'rgba(176,176,158,0.40)'; for (let i = 0; i < 4; i++) rr(g, -10 * mm, (-16.5 + i * 9.4) * mm, 20 * mm, 5 * mm, 1 * mm); g.fillStyle = 'rgba(164,170,171,0.40)'; rr(g, dir > 0 ? 15 * mm : -27 * mm, -4 * mm, 12 * mm, 8 * mm, 1 * mm); g.filter = 'none'; });
     pad(e, cx, (g) => {
-      const gr = g.createRadialGradient(0, 0, 8 * mm, 0, 0, 58 * mm); gr.addColorStop(0, 'rgba(235,240,240,1)'); gr.addColorStop(0.35, 'rgba(170,178,180,0.95)'); gr.addColorStop(0.65, 'rgba(116,123,126,0.8)'); gr.addColorStop(1, 'rgba(74,79,82,0)'); g.fillStyle = gr; g.fillRect(-W * 0.245, -H / 2, W * 0.49, H);
+      const gr = g.createRadialGradient(0, 0, 8 * mm, 0, 0, 58 * mm); gr.addColorStop(0, 'rgba(150,154,155,1)'); gr.addColorStop(0.35, 'rgba(106,111,113,0.95)'); gr.addColorStop(0.65, 'rgba(71,76,78,0.8)'); gr.addColorStop(1, 'rgba(46,50,52,0)'); g.fillStyle = gr; g.fillRect(-W * 0.245, -H / 2, W * 0.49, H);
       g.filter = 'blur(4px)'; g.fillStyle = 'rgba(60,66,70,0.5)'; rr(g, -20 * mm, -25 * mm, 40 * mm, 50 * mm, 13 * mm); g.fillStyle = '#e2e7e8'; rr(g, -16 * mm, -21 * mm, 32 * mm, 42 * mm, 5 * mm); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) rr(g, -14 * mm, (-19 + i * 9.8) * mm, 28 * mm, 8 * mm, 3 * mm);
       g.fillStyle = 'rgba(200,206,208,0.8)'; rr(g, dir > 0 ? 17 * mm : -28 * mm, -4 * mm, 11 * mm, 8 * mm, 1 * mm); g.filter = 'none'; });
   }
   const s = 2.6 * mm; for (let j = 0; j * s < H; j++) for (let i = 0; i * s < W; i++) { const k = (i + j) % 2; c.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(70,80,84,0.10)'; c.fillRect(i * s, j * s, s, s); e.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.20)'; e.fillRect(i * s, j * s, s, s); b.fillStyle = k ? '#a8a8a8' : '#5a5a5a'; b.fillRect(i * s, j * s, s, s); }
+  // the relief ends 3 mm before the edge of the lens: a clear, plain border (3079)
+  for (const [g, col] of [[c, '#dfe3e3'], [e, '#42474a'], [b, '#808080']]) for (const sg of [-1, 1]) { const r = (0.114 / 2 - 0.0036) * px, hs = (0.27 / 2 - 0.114 / 2) * px; g.save(); g.translate(W / 2, H / 2); g.scale(sg, 1); g.strokeStyle = col; g.lineWidth = 6 * mm; g.beginPath(); g.moveTo(7 * mm, -r * 0.6); g.lineTo(7 * mm, r * 0.6); g.quadraticCurveTo(9 * mm, r * 0.9, 13 * mm, r); g.lineTo(hs, r); g.arc(hs, 0, r, Math.PI / 2, -Math.PI / 2, true); g.lineTo(13 * mm, -r); g.quadraticCurveTo(9 * mm, -r * 0.9, 7 * mm, -r * 0.6); g.stroke(); g.restore(); }
   const t = (cv, srgb) => { const q = new THREE.CanvasTexture(cv); if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.flipY = false; q.anisotropy = 8; return q; };
   _lens = { map: t(cc, true), glow: t(ce, true), bump: t(cb, false) }; return _lens;
 }

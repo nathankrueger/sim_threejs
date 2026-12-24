@@ -78,10 +78,11 @@ export const TRUCK = {
 // yB = basement bottom (sits on the truck bed floor). Heights below are
 // measured up from yB unless noted.
 // ---------------------------------------------------------------------------
+// Where every number below comes from, and how sure it is: docs/MEASURES.md (one joint solve of 88 photos, inside and outside together).
 const yB = TRUCK.bed.floorY + 0.005;
-const frontWallX = TRUCK.bed.frontX - 0.020;            // lower front wall (faces the cab)
-const rearWallX = frontWallX - (217 - 78.5) * IN;       // -2.168
-const noseTipX = frontWallX + 78.5 * IN;                // cabover nose tip
+const frontWallX = TRUCK.bed.frontX - 0.020;            // lower front wall (faces the cab), at mid height: it leans (BODY.front in contour.js)
+const rearWallX = -2.105;                               // door zone of the rear wall: 136.6" behind the front wall in drawing 5421, -2.10 in the photos
+const noseTipX = rearWallX + 217 * IN;                  // cabover nose tip, 3.407
 const WALL = 0.040;                                     // fiberglass + block-foam wall
 
 export const CAMPER = {
@@ -96,47 +97,60 @@ export const CAMPER = {
   basementHalfWidth: 24.5 * IN,     // 49" lower body that sits between the wheel wells
   // Heights (absolute world y)
   wingBottomY: yB + 23 * IN,        // bottom of full-width body (just above bed rails)
-  rearLowerBottomY: yB - 2 * IN,    // rear lower section hangs 2" below basement
-  floorY: yB + 13 * IN,             // INTERIOR aisle floor (heated basement below)
-  wingFloorY: yB + 24 * IN,         // interior surface over the wings (11" above aisle)
+  rearLowerBottomY: yB + 23 * IN - 23.25 * IN,   // rear lower section: 23.25" below the wing (5421), level with the basement within 6 mm
+  floorY: yB + 16.5 * IN,           // INTERIOR aisle floor (heated basement below): 1.394; only 18 cm under the wing floor (3104, 5813, 0897)
+  wingFloorY: yB + 24 * IN,         // interior surface over the wings (7" above aisle)
   caboverUndersideY: yB + 46 * IN,  // labeled 46" in IMG_5420
   bedPlatformY: yB + 49 * IN,       // top of cabover bed platform
-  ceilingY: yB + 13 * IN + 80 * IN, // 6'8" headroom
-  roofY: yB + 96 * IN,              // outer roof surface (AC adds ~10" → 106" overall)
+  ceilingY: yB + 16.5 * IN + 80 * IN,    // 6'8" headroom, at the ridge in the middle: 3.426; ceilingYAt() below for the rest
+  roofY: 3.460,                     // outer roof surface at its highest (ridge at x 1.45; 3.44 at the rear end)
   // Clamshell seam (side profile): rear part, diagonal step, front part to the nose
   seam: {
-    rearY: yB + 42 * IN,
-    frontY: yB + 60 * IN,
-    stepRearX: noseTipX - 114.6 * IN,   // where the diagonal starts (low end)
-    stepFrontX: noseTipX - 105.9 * IN,  // where the diagonal ends (high end)
+    rearY: 2.035,
+    frontY: 2.482,
+    stepRearX: 0.480,                   // where the diagonal starts (low end)
+    stepFrontX: 0.672,                  // where the diagonal ends (high end)
   },
-  // Side profile of the cabover nose (x, y) — from IMG_5421, vertically corrected
+  // Side profile (x, y) of the roof's outer edge and the nose (5546, 9458, 1370, 2824): the middle of the roof stands higher (contour.js roofRise)
   noseProfile: {
-    tip:        { x: noseTipX,             y: yB + 60 * IN },
-    upperFront: { x: noseTipX - 25 * IN,   y: yB + 91.5 * IN },  // top of sloped nose
-    roofMeet:   { x: noseTipX - 80 * IN,   y: yB + 96 * IN },    // roof reaches full height
-    lowerFront: { x: noseTipX - 6.3 * IN,  y: yB + 46 * IN },    // chamfer to underside
+    tip:        { x: noseTipX,             y: 2.482 },
+    upperFront: { x: 2.765,                y: 3.175 },           // crisp corner at the top of the sloped nose
+    roofMeet:   { x: 1.450,                y: 3.312 },           // from here the edge falls in a straight line
+    rearTop:    { x: rearWallX,            y: 3.287 },
+    lowerFront: { x: noseTipX - 5.4 * IN,  y: yB + 46 * IN },    // chamfer to underside
   },
   // Rear lower section (behind the truck bed, holds generator + plumbing bays)
-  // Square: its front edge drops straight down, flush with the taillights (9458, 2824, 5683). The 21.5" in
-  // drawing 5421 is the depth INTO the picture (wing overhang), not a slope.
-  rearLower: {
-    frontX: TRUCK.bed.rearX - 0.075,        // 4 cm behind the taillights (5683, 2824, 9458: 1.5 to 6 cm, leaning; user)
-  },
+  // Its front edge drops straight down behind the taillights, leaning 3.5 cm over its height, no more (six photos, both sides alike). The
+  // 21.5" in drawing 5421 is the depth INTO the picture (wing overhang), not a slope (user).
+  rearLower: { frontX: -1.240, frontLowX: -1.275 },
+  basementFrontX: 1.285,            // foot of the basement's front, which goes on in the plane of the front wall (8450)
   // Patio bumper + steps (rear)
   bumper: {
-    depth: 25 * IN, topY: yB - 3 * IN, thickness: 0.090, halfWidth: 1.225,
+    depth: 25 * IN, topY: yB, thickness: 0.090, halfWidth: 1.225,
   },
 
   // ---- interior reference -------------------------------------------------
   interior: {
-    xRear: rearWallX + WALL,               // inner face of rear wall  (-2.128)
-    xFront: frontWallX - WALL,             // inner face of lower front wall (1.310)
+    xRear: rearWallX + WALL,               // inner face of rear wall  (-2.065)
+    xFront: frontWallX - WALL,             // inner face of lower front wall (1.305 at the room side of its panel: K.bulkX)
     zLeft: -1.220 + WALL,                  // inner face of driver wall (-1.180)
     zRight: 1.220 - WALL,                  // inner face of passenger wall (+1.180)
     basementInnerHalf: 24.5 * IN - WALL,   // aisle floor spans |z| < 0.582
   },
 };
+
+/** Cabin ceiling at (x, z): a low gable, then the padded roll down to the side ceilings; over the bed all of it falls toward the nose and bends down into
+ * its slope behind the valance (3085, 2802, 3076, 3079). Across the roll this is a line hidden inside it, for the tops of walls: the cloth itself is rollAt(). */
+export const CEIL = { slope: 0.07, fold: [0.612, 0.70], drop: 0.105, side: 0.19, x0: 1.42, fall: 0.128, end: 2.84, tip: [3.332, 2.482],
+  // the roll's outline from its crease to the side ceiling: [toward the wall, share of its height]. Read where it meets a wall: 3085, 3109 (both sides of the front wall), 2802, 5576, 2340
+  roll: [[0, 0], [-0.007, 0.17], [-0.010, 0.36], [-0.0088, 0.56], [-0.0048, 0.73], [0.0035, 0.87], [0.014, 0.97], [0.028, 1.03], [0.052, 1.045], [0.088, 1]] };
+export function ceilingYAt(x, z = 0) {
+  const E = CEIL, a = Math.abs(z), q = Math.min(1, Math.max(0, (x - 2.55) / 0.12)), w = 0.25 * q * q * (3 - 2 * q), a0 = E.fold[0] - w, t = Math.min(1, Math.max(0, (a - a0) / (E.fold[1] + w - a0))), k = t * t * (3 - 2 * t), f = Math.max(0, x - E.x0);
+  const y = CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * a - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose
+  const n = E.tip[1] + (1.217 - 0.070 * Math.min(1, Math.max(0, (a - 0.6) / 0.57))) * (E.tip[0] - x), h = Math.max(0, 0.08 - Math.abs(y - n)) / 0.08; return Math.min(y, n) - h * h * 0.02;      // the slope of the nose, the bend between them 15 cm long. The roll ends before it: from x 2.55 to 2.67 the step spreads out until it is gone (3079, 3085)
+}
+/** The roll's cloth at x, from the crease to the side ceiling: [|z|, y] of every point of its outline. */
+export function rollAt(x) { const [a, b] = CEIL.fold, y = ceilingYAt(x, a), h = y - ceilingYAt(x, b), s = Math.min(1, Math.max(0, (h - 0.010) / 0.026)); return CEIL.roll.map(([d, k]) => [a + (d < 0 ? d * s : d), y - (k * s + Math.max(0, d) / (b - a) * (1 - s)) * h]); }      // where it ends it flattens into the slope
 
 // Convenience: x measured forward from the rear wall's inner face, in inches
 export const xr = (inches) => CAMPER.interior.xRear + inches * IN;
@@ -151,23 +165,23 @@ const I = CAMPER.interior;
 //   Bed: 60x80 queen runs fore-aft (80" along x) from 123" forward, pillows at the nose
 // ---------------------------------------------------------------------------
 export const ZONES = {
-  wetBath:   { x: [xr(0),  -0.922],  z: [I.zLeft, -0.270] },     // to the moulded front wall (bath/mold.js M.xR)
-  rearBench: { x: [-0.696, -0.087],  z: [I.zLeft, -0.164] },
-  table:     { x: [-0.087, 0.675],  z: [I.zLeft, -0.200], topY: CAMPER.floorY + 29 * IN },
-  frontBench:{ x: [0.675, 1.275], z: [I.zLeft, -0.164] },
-  dinetteSeatY: CAMPER.wingFloorY + 6 * IN,     // cushion top ≈ 17" above aisle floor
+  wetBath:   { x: [xr(0),  -0.862],  z: [I.zLeft, -0.270] },     // to the moulded front wall (bath/mold.js M.xR)
+  rearBench: { x: [-0.636, -0.040],  z: [I.zLeft, -0.188] },
+  table:     { x: [-0.040, 0.731],  z: [I.zLeft, -0.200], topY: 2.355 },       // 7 cm under the window's trim, 2 cm above the counter
+  frontBench:{ x: [0.731, 1.305], z: [I.zLeft, -0.188] },
+  dinetteSeatY: 2.095,                          // cushion tops
   kitchenDepth: 22 * IN,                        // counter depth from passenger wall
   kitchenFaceZ: 0.50,                           // aisle face of kitchen cabinets (as built: lets low drawers fit inside the basement)
-  counterTopY: CAMPER.floorY + 36 * IN,
+  counterTopY: 2.335,                           // 93 cm above the aisle floor (3101, 5576)
   closetRear:{ x: [xr(0),  xr(22)] },
-  fridge:    { x: [-1.118, -0.558], bottomY: CAMPER.wingFloorY, height: 51 * IN },   // as built
-  range:     { x: [-0.500, 0.030] },            // Furrion 3-burner + oven (as built)
-  sink:      { x: [0.080, 0.560] },
+  fridge:    { x: [-1.046, -0.432], bottomY: 1.850, height: 1.430 },
+  range:     { x: [-0.386, 0.191] },            // Furrion 3-burner + oven
+  sink:      { x: [0.229, 0.690] },
   counterFwd:{ x: [xr(92), xr(121)] },
-  tvMount:   { x: xr(121.5), y: CAMPER.floorY + 50 * IN, z: I.zRight - 0.02 },
-  radio:     { x: xr(116), y: CAMPER.floorY + 44 * IN, z: I.zRight },
-  bedStep:   { x: [xr(123), I.xFront], height: 8 * IN },   // raised step under bed nose
-  mattress:  { x: [1.32, 3.25], z: [-30 * IN, 30 * IN], thickness: 6 * IN },   // 60x80 queen runs FORE-AFT, pillows at the nose (3085)
+  tvMount:   { x: 1.28, y: CAMPER.floorY + 50 * IN, z: I.zRight - 0.02 },
+  radio:     { x: 1.30, y: 2.62, z: I.zRight },
+  bedStep:   { x: [0.759, I.xFront], height: 10 * IN },   // raised step under the bed
+  mattress:  { x: [1.353, 3.265], z: [-30 * IN, 30 * IN], thickness: 6 * IN },   // 60x80 queen runs FORE-AFT, pillows at the nose (3085)
   // Wall-mounted controls
   doorWallControls: { x: xr(3), z: 0.50 },       // monitor panel, switches, awning SIDE/REAR, battery disconnect (5603)
   bathFrontWall: { x: xr(44), z: [I.zLeft, -0.270] }, // clock, jack remote, fan remote, thermostat (2340)
@@ -179,50 +193,52 @@ export const ZONES = {
 // ---------------------------------------------------------------------------
 export const OPENINGS = {
   entryDoor: {               // rear wall, opens outward, hinged on passenger edge
-    // 57 x 174 cm in a frame of 69 x 187 (proportions rectified from 8489, height from 3092: a good hand of felt between frame and ceiling)
-    wall: 'rear', z: [-0.216, 0.356], y: [CAMPER.floorY, CAMPER.floorY + 1.745],
-    frameZ: [-0.277, 0.417], frameTopY: CAMPER.floorY + 1.842,
+    // 61 x 171 cm in a frame of 74 x 182 (5813, 5597, 5911, 8330, 3057 together; the frame's bars are 6 cm)
+    wall: 'rear', z: [-0.187, 0.429], y: [1.414, 3.129],
+    frameZ: [-0.251, 0.488], frameTopY: 3.190,
   },
   windows: {
-    // rectified from 8489 (driver) and 5546 (passenger) against the seam moulding and its step; the frames (5 cm round each opening) stay clear of
-    // the moulding: cabover windows 6 cm above it, the two big ones behind the diagonal step. Inside: 3077, 3091, 2338
-    kitchen:       { wall: 'right', x: [-0.355, 0.285], y: [2.455, 2.835], kind: 'S4' },   // top edge right under the uppers
-    dinetteExit:   { wall: 'left',  x: [-0.435, 0.531], y: [2.445, 2.978], kind: 'S4', exit: true },   // trim 1.08 m wide. Inside (3077) its rear edge is 15 cm from the bath wall, outside (5683, fitted to the shell) it sits 3 to 16 cm further forward: set between the two (user: toward the front)
-    caboverRight:  { wall: 'right', x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
-    caboverLeft:   { wall: 'left',  x: [1.900, 2.550], y: [2.608, 2.995], kind: 'S4' },
-    cabThru:       { wall: 'front', z: [-0.030, 0.330], y: [CAMPER.yB + 27.5 * IN, CAMPER.yB + 41.5 * IN], kind: 'cabThru' },
+    // the dark pane as seen from outside; `inner`: the opening of the cream frame inside (its own, smaller hole: 3077, 3096, 3079). One object, solved from both sides
+    // at once. The frames stay clear of the seam moulding and of its step (user)
+    kitchen:       { wall: 'right', x: [-0.257, 0.425], y: [2.453, 2.857], inner: { x: [-0.232, 0.390], y: [2.464, 2.826] }, kind: 'S4' },
+    dinetteExit:   { wall: 'left',  x: [-0.446, 0.544], y: [2.456, 3.014], inner: { x: [-0.410, 0.513], y: [2.487, 2.985] }, kind: 'S4', exit: true },   // set back or forward only with a word from the owner
+    caboverRight:  { wall: 'right', x: [2.005, 2.685], y: [2.600, 3.015], inner: { x: [2.043, 2.653], y: [2.625, 2.985] }, kind: 'S4' },
+    caboverLeft:   { wall: 'left',  x: [2.005, 2.685], y: [2.600, 3.015], inner: { x: [2.043, 2.653], y: [2.625, 2.985] }, kind: 'S4' },
+    cabThru:       { wall: 'front', z: [-0.075, 0.345], y: [1.697, 2.012], kind: 'cabThru' },      // 50 x 39.5 cm over its frame, centred on the step (8450, 3107; user)
   },
   roof: {
-    heki:     { x: xr(150), z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
-    mainFan:  { x: xr(22),  z: 0.10, size: 14 * IN },                // rain-sensor fan, smoked lid
-    bathFan:  { x: xr(24),  z: -0.72, size: 14 * IN },               // black square vent over wet bath
-    ac:       { x: 0.25,     z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
-    antenna:  { x: xr(140), z: -0.30 },
-    fridgeVent: { x: -0.81, z: 0.98 },
+    heki:     { x: 2.180, z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
+    mainFan:  { x: -1.330, z: 0.245, size: 14 * IN },                // rain-sensor fan, smoked lid
+    bathFan:  { x: -1.470, z: -0.875, size: 14 * IN },               // black square vent over wet bath
+    ac:       { x: 0.277,    z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
+    antenna:  { x: 1.590, z: 0.0 },
+    fridgeVent: { x: -0.835, z: 0.95 },
+    vents: [[1.370, 1.075], [-0.870, -1.105], [-2.000, -1.090]],   // plumbing vent caps [x, z] on the sloping shoulders
+    panels: { cross: { x: -0.753, y: 3.510 }, side: { x: 0.405, inner: [0.460, 3.525], outer: [1.105, 3.362] } },      // solar panels; the two long ones hang down to the outside [z, y]
   },
   // Exterior compartments: wall + door rectangle (x along body, y absolute)
   compartments: {
-    propane:     { wall: 'right', x: [frontWallX - 0.46, frontWallX - 0.10], y: [CAMPER.wingBottomY + 0.025, CAMPER.wingBottomY + 0.645] },
-    fridgeAccess:{ wall: 'right', x: [-1.125, -0.622], y: [CAMPER.wingBottomY + 0.318, CAMPER.wingBottomY + 0.672] },   // across the seam moulding (5546)
-    battery:     { wall: 'right', x: [xr(3),   xr(14)],  y: [CAMPER.wingBottomY + 0.10, CAMPER.wingBottomY + 0.44] },
-    generator:   { wall: 'right', x: [xr(3.4), xr(36)],  y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.035] },   // fills the lower body (2824, 9458)
-    plumbing:    { wall: 'left',  x: [xr(9.5), xr(26.5)], y: [CAMPER.rearLowerBottomY + 0.045, CAMPER.wingBottomY - 0.105] },   // (5683)
-    waterHeater: { wall: 'left',  x: [0.800, 1.184], y: [CAMPER.wingBottomY + 0.018, CAMPER.wingBottomY + 0.402] },   // flush square Suburban door (3061, 8489)
-    shower:      { wall: 'left',  x: [-1.485, -1.167],   y: [CAMPER.wingBottomY + 0.179, CAMPER.wingBottomY + 0.401] },   // outdoor shower (8489, 3060)
-    underStairs: { wall: 'rear',  z: [-0.42, 0.40],      y: [CAMPER.yB - 0.043, CAMPER.yB + 0.205] },   // its hinge runs 8.5 cm under the door frame, below the step's two catches (5813)
+    // x and y of the opening behind each door, from six to eleven photos (docs/MEASURES.md)
+    propane:     { wall: 'right', x: [0.890, 1.236],   y: [1.602, 2.121] },
+    fridgeAccess:{ wall: 'right', x: [-0.989, -0.436], y: [1.863, 2.204] },   // across the seam moulding (5546)
+    battery:     { wall: 'right', x: [-1.932, -1.707], y: [1.602, 1.952] },
+    generator:   { wall: 'right', x: [-1.950, -1.332], y: [1.016, 1.487] },   // even white all round: 5 cm to the box's front edge, 1.6 below (2824, 9458; user)
+    plumbing:    { wall: 'left',  x: [-1.915, -1.563], y: [1.020, 1.465] },   // (5683, 3060)
+    waterHeater: { wall: 'left',  x: [0.786, 1.164],   y: [1.569, 1.947] },   // flush square Suburban door (3061, 8489)
+    shower:      { wall: 'left',  x: [-1.639, -1.303], y: [1.720, 1.923] },   // outdoor shower (8489, 3060)
+    underStairs: { wall: 'rear',  z: [-0.429, 0.372],  y: [1.015, 1.282] },   // its hinge runs under the door frame, below the step's two catches (5813)
   },
   // Driver-side utilities (fixed fittings, not doors)
   utilities: {
-    // along the wall from 8489 (rectified with the water-heater door and the lower body's front edge; it puts the plumbing door within 1 cm)
-    freshFill:    { wall: 'left', x: 1.268,  y: CAMPER.wingBottomY + 0.343 },   // gravity fill, in front of the water heater (3061)
-    furnaceVent:  { wall: 'left', x: -0.173, y: CAMPER.wingBottomY + 0.182 },
-    shoreInlet:   { wall: 'left', x: -0.539, y: CAMPER.wingBottomY + 0.176 },
-    cityWater:    { wall: 'left', x: -1.063, y: CAMPER.wingBottomY + 0.186 },
-    sewerOutlet:  { x: -1.597, z: -0.982, y: CAMPER.rearLowerBottomY },   // on the underside, straight under the drain in the plumbing bay (5911: 34 cm behind the lower body's front edge, 21 cm in from its side)
+    freshFill:    { wall: 'left', x: 1.247,  y: 1.890 },   // gravity fill, in front of the water heater (3061)
+    furnaceVent:  { wall: 'left', x: -0.255, y: 1.733 },
+    shoreInlet:   { wall: 'left', x: -0.638, y: 1.742 },
+    cityWater:    { wall: 'left', x: -1.182, y: 1.742 },
+    sewerOutlet:  { x: -1.672, z: -0.982, y: CAMPER.rearLowerBottomY },   // on the underside, straight under the drain in the plumbing bay (5911: 21 cm in from the side)
   },
   speakers: [ // passenger side exterior speakers
-    { wall: 'right', x: xr(18), y: CAMPER.wingBottomY + 0.78 },
-    { wall: 'right', x: xr(104), y: CAMPER.wingBottomY + 0.78 },
+    { wall: 'right', x: -1.265, y: 2.246 },
+    { wall: 'right', x: 0.359, y: 2.248 },
   ],
 };
 

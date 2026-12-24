@@ -108,7 +108,7 @@ export function buildUtilities(app, group) {
   buildDriverFittings(app, group);
 
   // ---- exterior speakers (passenger side; positions rectified from photo 2824) ----
-  for (const [sx, sy] of [[-1.41, 2.256], [0.255, 2.253]]) {
+  for (const { x: sx, y: sy } of OPENINGS.speakers) {
     const w = onWall('right', sx, sy, 0);
     const grey = new THREE.MeshStandardMaterial({ color: 0xc9cbcc, roughness: 0.55 });
     const ring = lathe([[0.058, 0], [0.079, 0], [0.079, 0.006], [0.07, 0.014], [0.058, 0.014]], grey, { segments: 40 });
@@ -121,7 +121,7 @@ export function buildUtilities(app, group) {
   }
   // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
   {
-    const K = OPENINGS.windows.kitchen, w = onWall('right', K.x[0] + 0.2, 3.045, 0); w.name = 'rangeHoodVent';
+    const K = OPENINGS.windows.kitchen, w = onWall('right', K.x[0] + 0.142, 3.012, 0); w.name = 'rangeHoodVent';
     const body = rbox(0.35, 0.14, 0.056, mat('hatchPlastic'), { r: 0.012 }); body.position.z = 0.026; w.add(body);
     const flap = rbox(0.33, 0.012, 0.05, mat('hatchPlastic'), { r: 0.004 }); flap.position.set(0, -0.075, 0.031); w.add(flap);
     const seal = rbox(0.374, 0.164, 0.006, mat('gelcoat'), { r: 0.002 }); seal.position.z = 0.002; w.add(seal);

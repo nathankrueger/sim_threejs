@@ -24,7 +24,8 @@ export function giZone(app, p) { return app.zoneOf(p); }   // provided by instal
 // Daylight indoors is physically ~1-2 % of outdoors (small, tinted windows). Part of that gap is
 // closed here and the rest by auto-exposure (lightzones.js), like a phone camera would.
 const LIFT = { 0: 0.32, 1: 0.45, 2: 0.45 };   // shadow lift per zone, 0 = none (see combine)
-const DAYLIGHT = { 0: 1, 1: 16, 2: 5 };
+const DAYLIGHT = { 0: 1, 1: 30, 2: 5 };      // 30: with the oak as dark as it is, half as much daylight is left in the cabin as with the pale wood before (16); the picture stays as bright, and the eye has no longer way to go at the door
+const BOUNCE = { 0: 1, 1: 2.4, 2: 1 }, BATH = 1.4;        // by lamplight a phone also lifts the ceiling and the walls in the shade, which only get light thrown back by floor and furniture (5576, 3085, 2796); the bath is white all round and bright enough (3073, 3074)
 
 export const giUniforms = {
   giOn: { value: 0 },
@@ -141,13 +142,13 @@ export async function installGI(app, D) {
     if (!day) readSky(); else skyEnv = null;
     lift = app.giLift?.() ?? null;
     let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}`;
-    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] : 0; return [k, k, k]; }));
+    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] * (id === 'int.bath' ? BATH : BOUNCE[v.zone]) : 0; return [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {
       const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
       { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
-      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
+      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45 * (v.zone === 1 ? 1.35 / BOUNCE[1] : 1)), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });
   };
   update(); giUniforms.giOn.value = 1;

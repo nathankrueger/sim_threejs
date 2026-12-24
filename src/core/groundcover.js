@@ -95,6 +95,11 @@ float gTyre( vec2 p, vec2 c ) { vec2 d = ( p - c ) / vec2( 0.23, 0.15 ); return 
       .replace('#include <map_fragment>', `{
   vec2 p = vGr, px = dFdx( p ), py = dFdy( p );
   vec4 n1 = texture2D( gNoise, p / 23.0 ), n2 = texture2D( gNoise, p.yx / 7.3 + 0.37 ), n3 = texture2D( gNoise, p / 61.0 + 0.71 );
+  // real ground around the rig, and around the middle of the forest photo out to where its nearest trees stand. Beyond that nothing is painted, and nothing looked up
+  float rr = length( ( p - vec2( ${CX.toFixed(2)}, 0.0 ) ) * vec2( 0.86, 1.0 ) );
+  float ragged = ( n1.b - 0.5 ) * 5.0 + ( n2.r - 0.5 ) * 6.0 + ( n2.b - 0.5 ) * 2.0;
+  diffuseColor.a = max( 1.0 - smoothstep( gEdge.x, gEdge.y, rr + ragged ), 1.0 - smoothstep( 8.0, 13.5, length( p - gMid ) + ragged * 0.55 ) );
+  if ( diffuseColor.a < 0.004 ) discard;
   // wheel tracks: straight under the rig, wandering a little and curving away behind it
   float back = max( - 4.0 - p.x, 0.0 ), wob = ( texture2D( gNoise, vec2( p.x / 40.0, 0.13 ) ).r - 0.5 ) * 0.5 * smoothstep( 2.0, 6.0, abs( p.x - 2.0 ) );
   float lane = p.y + wob + back * back * 0.012, tr = abs( abs( lane ) - 0.95 ) + ( n2.b - 0.5 ) * 0.34;
@@ -113,7 +118,6 @@ float gTyre( vec2 p, vec2 c ) { vec2 d = ( p - c ) / vec2( 0.23, 0.15 ); return 
   vec3 g = mix( duffC, stoneC, w );
   g = mix( g, g * vec3( 1.18, 1.16, 1.14 ), track * 0.6 );                                    // packed, dusty tracks
   g *= 0.64 * mix( 0.56, 1.36, smoothstep( 0.22, 0.78, n3.r * 0.55 + n1.b * 0.20 + n2.r * 0.25 ) );   // big damp and dry areas
-  float rr = length( ( p - vec2( ${CX.toFixed(2)}, 0.0 ) ) * vec2( 0.86, 1.0 ) );
   // moss and grass creeping in from the sides (5614, 5813)
   float moss = smoothstep( 0.52, 0.74, n2.a * 0.5 + n1.a * 0.5 + 0.022 * ( min( rr, 13.0 ) - 8.0 ) ) * smoothstep( 4.5, 9.0, rr ) * ( 1.0 - track );
   g = mix( g, vec3( 0.078, 0.080, 0.022 ) * ( 0.6 + 2.6 * dot( cd, vec3( 0.333 ) ) ) * ( 0.75 + 0.6 * n2.b ), moss * 0.72 );
@@ -124,14 +128,10 @@ float gTyre( vec2 p, vec2 c ) { vec2 d = ( p - c ) / vec2( 0.23, 0.15 ); return 
   vec3 nt = mix( nd, ns, w ); nt.xy *= mix( 1.0, 1.15, w ) * ( 1.0 - 0.45 * track );
   gNrm = normalize( vec3( nt.x, nt.z, - nt.y ) );
   diffuseColor.rgb = g;
-  // real ground around the rig, and around the middle of the forest photo out to where its nearest trees stand
-  float ragged = ( n1.b - 0.5 ) * 5.0 + ( n2.r - 0.5 ) * 6.0 + ( n2.b - 0.5 ) * 2.0;
-  diffuseColor.a = max( 1.0 - smoothstep( gEdge.x, gEdge.y, rr + ragged ), 1.0 - smoothstep( 8.0, 13.5, length( p - gMid ) + ragged * 0.55 ) );
-  if ( diffuseColor.a < 0.004 ) discard;
 }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( gNrm, 0.0 ) ).xyz );');
   };
-  m.customProgramCacheKey = () => 'groundcover2' + (lite ? 'l' : '');
+  m.customProgramCacheKey = () => 'groundcover3' + (lite ? 'l' : '');
   return m;
 }
 

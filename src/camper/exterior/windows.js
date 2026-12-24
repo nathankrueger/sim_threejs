@@ -56,38 +56,43 @@ class RollerShade {
 }
 
 /**
- * Build one S4 window. spec: { wall, x:[x0,x1], y:[y0,y1], exit }.
+ * Build one S4 window. spec: { wall, x:[x0,x1], y:[y0,y1], inner:{x,y}, exit }: x and y the dark pane outside,
+ * inner the opening of the cream frame in the cabin, which is smaller and not quite in its middle.
  * Returns the controller.
  */
 function buildS4(app, group, id, label, spec) {
   const a = (spec.x[0] + spec.x[1]) / 2;
-  const w = spec.x[1] - spec.x[0], h = spec.y[1] - spec.y[0];
+  const W = spec.x[1] - spec.x[0], H = spec.y[1] - spec.y[0], IN = spec.inner, w = IN.x[1] - IN.x[0], h = IN.y[1] - IN.y[0];      // capitals: outside
   const yc = (spec.y[0] + spec.y[1]) / 2;
   const root = onWall(spec.wall, a, yc, 0);
   root.name = 'window.' + id;
   group.add(root);
   const sideZ = spec.wall === 'right' ? 1 : -1;
   // hole through outer + inner skins
-  addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [w / 2 + 0.005, h / 2 + 0.005, 0.07], 0.07, 2);
+  addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [W / 2 + 0.005, H / 2 + 0.005, 0.07], 0.07, 2);
 
   const gel = mat('gelcoat');
   // --- exterior surround: smooth white molded flange, opening nearly square-cornered (photos 2824, 5683) ---
-  const flange = new THREE.Mesh(frameGeometry(w + 0.1, h + 0.1, 0.05, 0.018, { r: 0.055, rIn: 0.02 }), mat('hatchPlastic'));
+  const flange = new THREE.Mesh(frameGeometry(W + 0.07, H + 0.07, 0.035, 0.018, { r: 0.045, rIn: 0.02 }), mat('hatchPlastic'));
   flange.position.z = 0.006; flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
   root.add(flange);
   // reveal (hole jamb) so the wall thickness is closed
   const depthIn = Math.abs(root.position.z) - CAMPER.interior.zRight; // outer surface → inner wall face here
   const dark = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.55 });
-  const reveal = new THREE.Mesh(frameGeometry(w + 0.012, h + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), dark);
+  const reveal = new THREE.Mesh(frameGeometry(W + 0.012, H + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), dark);
   reveal.position.z = -0.0062; root.add(reveal);
+  // the step from the pane's size down to the smaller opening inside: a dark plate behind the sash
+  const off = [((IN.x[0] + IN.x[1]) / 2 - a) * sideZ, (IN.y[0] + IN.y[1]) / 2 - yc];
+  { const sh = roundedRectShape(W + 0.008, H + 0.008, 0.026), hp = roundedRectShape(w + 0.002, h + 0.002, 0.018, { path: true, cx: off[0], cy: off[1] }); sh.holes.push(hp);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 6), dark); m.name = 'windowStep.' + id; m.position.z = -0.0245; m.receiveShadow = true; root.add(m); }
 
   // --- sash (top-hung) ---
   const hinge = new THREE.Group();
-  hinge.position.set(0, h / 2 - 0.012, 0.004);
+  hinge.position.set(0, H / 2 - 0.012, 0.004);
   root.add(hinge);
   const sash = new THREE.Group();
   hinge.add(sash);
-  const sashW = w - 0.022, sashH = h - 0.024;
+  const sashW = W - 0.022, sashH = H - 0.024;
   const paneShape = roundedRectShape(sashW, sashH, 0.045);
   const paneGeo = new THREE.ExtrudeGeometry(paneShape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 10 });
   paneGeo.translate(0, -sashH / 2, -0.012);
@@ -99,13 +104,13 @@ function buildS4(app, group, id, label, spec) {
   border.castShadow = true;
   sash.add(border);
   // hinge rail cover (top)
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.006, 0.014, 0.022), mat('plasticBlack'));
-  rail.position.set(0, h / 2 - 0.006, 0.01);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(W - 0.006, 0.014, 0.022), mat('plasticBlack'));
+  rail.position.set(0, H / 2 - 0.006, 0.01);
   root.add(rail);
 
   // --- interior cassette frame ---
   const inner = new THREE.Group();
-  inner.position.z = -depthIn;
+  inner.position.set(off[0], off[1], -depthIn);
   inner.quaternion.copy(root.userData.plumb); // the cabin wall is vertical, the shell leans
   root.add(inner);
   // flat cream trim: ~65 mm wide, 10 mm proud, small chamfer, screw caps every ~150 mm
@@ -114,7 +119,7 @@ function buildS4(app, group, id, label, spec) {
   // and no direct sun on parts this thin (the shadow map is too coarse for them)
   const cabin = (m, o = {}) => { const c = m.clone(); Object.assign(c, o); c.userData = { ...m.userData, noSun: true, lzPatched: false }; return c; };
   const trimMat = cabin(cream()), railMat = cabin(new THREE.MeshStandardMaterial({ color: 0x9da1a5, roughness: 0.60, metalness: 0.10 }), { name: 'blindRail' }), gripMat = cabin(new THREE.MeshStandardMaterial({ color: 0x8d9398, roughness: 0.62 }), { name: 'blindGrip' });
-  const ow = w + 0.114, oh = h + 0.114, bv = 0.004;
+  const cab = id.startsWith('cabover'), ow = w + (cab ? 0.110 : 0.128), oh = h + 0.114, bv = 0.004;      // border 6.4 cm at the sides, 5.5 over the bed (3077, 3079)
   const fShape = roundedRectShape(ow - 2 * bv, oh - 2 * bv, 0.026);
   fShape.holes.push(roundedRectShape(w - 0.016 + 2 * bv, h - 0.016 + 2 * bv, 0.016, { path: true }));
   const fGeo = new THREE.ExtrudeGeometry(fShape, { depth: 0.009, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 8 });
@@ -168,10 +173,10 @@ function buildS4(app, group, id, label, spec) {
   const latches = [];
   for (const lx of spec.exit ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.06, w / 2 - 0.06]) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.008), mat('plasticBlack'));
-    base.position.set(lx, -sashH + 0.03, -0.016);
+    base.position.set(lx, -sashH + 0.03 + IN.y[0] - spec.y[0], -0.016);
     sash.add(base);
     const lever = new THREE.Group();
-    lever.position.set(lx, -sashH + 0.03, -0.0235);
+    lever.position.set(lx, -sashH + 0.03 + IN.y[0] - spec.y[0], -0.0235);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.013, 0.007), latchMat);
     arm.position.x = 0.022;
     const knob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.009), latchMat);

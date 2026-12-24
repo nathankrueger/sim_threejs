@@ -336,15 +336,16 @@ export function buildCab(root) {
     const sA = 1.612, f = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? b1 : 1 - b1, v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b, x = p[0] + T.x * w - N.x * 0.009, z = p[2] + T.z * w - N.z * 0.009; return [x, Math.min(p[1] + T.y * w - N.y * 0.009, roofTop(x, z) + blendY(x, z) - 0.007), s * z]; }, 90, 6), ditchMat); f.name = 'roofDitch'; root.add(f);
     const lip = new THREE.Mesh(gridOn((a, b) => panelAt(a, s > 0 ? 1 : 0, 0.012 * b), 100, 1), ditchMat); lip.name = 'roofDitchLip'; root.add(lip);      // dark: painted, this narrow wall drew a dashed line of its own along the roof
   }
-  // 5 amber cab-roof clearance lights on the front edge (photos 1957, 2772)
-  for (const z of [-0.50, -0.17, 0.01, 0.19, 0.53]) {
-    const x = Math.abs(z) > 0.3 ? 3.18 : 3.26, y = roofAt(x, z);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.08), TM.gloss());
-    base.position.set(x, y + 0.004, z); base.rotation.z = 0.42; root.add(base);
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), null);
-    lens.scale.set(0.85, 0.42, 1.1); lens.position.set(x + 0.003, y + 0.011, z); lens.rotation.z = 0.42;
-    root.add(lens); out.lamps.roof.push(lens);
-  }
+  // five clearance lamps on the roof's front edge, three close together in the middle and two far out: clear stepped domes on a low black foot (9575, 2772)
+  { const lathe = (P) => new THREE.LatheGeometry(P.map(([r, h]) => new THREE.Vector2(r, h)), 28), foot = lathe([[0.0325, -0.010], [0.0325, 0.0035], [0.0312, 0.0050], [0, 0.0050]]), dome = lathe([[0.0302, 0.0040], [0.0300, 0.0115], [0.0288, 0.0135], [0.0240, 0.0148], [0.0228, 0.0165], [0.0220, 0.0235], [0.0196, 0.0290], [0.0145, 0.0325], [0.0070, 0.0342], [0, 0.0345]]), pos = [], uv = [], idx = [], up = new THREE.Vector3(0, 1, 0);
+    for (const z of [-0.500, -0.180, 0, 0.180, 0.500]) {
+      const x = Math.abs(z) > 0.3 ? 3.18 : 3.26, y = roofAt(x, z), n = new THREE.Vector3(-(roofAt(x + 0.01, z) - roofAt(x - 0.01, z)) / 0.02, 1, -(roofAt(x, z + 0.01) - roofAt(x, z - 0.01)) / 0.02).normalize(), q = new THREE.Quaternion().setFromUnitVectors(up, n);
+      const base = new THREE.Mesh(foot, TM.texBlack()), lens = new THREE.Mesh(dome, null); base.name = 'roofLampFoot'; lens.name = 'roofLampLens'; for (const m of [base, lens]) { m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = true; root.add(m); } out.lamps.roof.push(lens);
+      const b0 = pos.length / 3, N = 8; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const px = x - 0.15 + 0.19 * i / N, pz = z - 0.115 + 0.23 * j / N; pos.push(px, roofAt(px, pz) + 0.0025, pz); uv.push(0.5 + (px - x) / 0.30, j / N); if (i < N && j < N) { const a = b0 + j * (N + 1) + i; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); } }
+    }
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d'), r = g2.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 1], [0.2, 0.72], [0.45, 0.30], [0.75, 0.07], [1, 0]]) r.addColorStop(t, `rgba(255,255,255,${v})`); g2.fillStyle = '#000'; g2.fillRect(0, 0, 64, 64); g2.fillStyle = r; g2.fillRect(0, 0, 64, 64);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ name: 'roofLampSpill', map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); glow.name = 'roofLampSpill'; glow.visible = false; glow.userData.noMerge = glow.userData.noPick = true; root.add(glow); out.lamps.roofGlow = glow; }
 
   // antenna pod near the roof's rear edge: rising gently in front, steep behind, 3 to 4 cm high (6810). Its width is not visible there: 12 cm, inferred
   {
@@ -369,7 +370,7 @@ export function buildCab(root) {
   for (const key of ['fl', 'fr']) {
     const d = out.doors[key];
     const m = buildTowMirror(key);                               // on the door's black sail, ahead of the glass
-    m.mount.position.set(-0.092, 1.47, ghZ(1.47) - W + 0.0145); d.door.add(m.mount);
+    m.mount.position.set(-0.158, 1.47, ghZ(1.47) - W + 0.0145); d.door.add(m.mount);
     out.mirrors[key] = { ...m, side: d.side };
   }
   return out;

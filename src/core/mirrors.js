@@ -19,7 +19,7 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = m.getRenderTarget(), wp = new THREE.Vector3(), c = new THREE.Vector3();
-  let lastFrame = -1, drawn = -1e9; const seen = new Float64Array(33);
+  let lastFrame = -1, drawn = -1e9, onTruck = null; const seen = new Float64Array(33);
   // A mirror that is not drawn for this view must not show the picture of an earlier one (the fridge kept showing the forest after the shades were
   // closed: user). Seen in another mirror or in a light probe, or from too far away, it is a plain dark surface.
   const plain = new THREE.DataTexture(new Uint8Array(shader ? [0, 0, 0, 255] : [5, 5, 5, 255]), 1, 1), pic = m.material.uniforms.tDiffuse; plain.needsUpdate = true;
@@ -32,18 +32,21 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
     this.getWorldPosition(wp);
     const far = wp.distanceTo(camera.position); if (shader) m.material.uniforms.color.value.setScalar(1 - THREE.MathUtils.smoothstep(far, maxDist - 0.8, maxDist));
     if (far > maxDist) { pic.value = plain; return; }
+    // hidden: a dark surface, never the picture of an earlier place. The walls and shut doors you cannot walk through hide a mirror in the camper. The truck's own hang
+    // behind its windows, whose doors are such a wall too: from the driver's seat they stayed black or showed what they had shown outside
+    if (onTruck === null) { onTruck = false; for (let q = this; q; q = q.parent) if (q.name === 'truck') onTruck = true; }
+    if (onTruck ? app.zoneOf?.(camera.position) === 1 : occluded(app, camera.position, wp)) { pic.value = plain; return; }
     pic.value = rt.texture;
     // nothing has moved and you stand still: the last picture is still right. The moment anything moves it is drawn again: only the part of the screen
     // under the glass is ever filled in, so an older picture seen from a new place showed leftover memory in neon colours (user)
     { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; if (camera.projectionMatrix.elements[0] !== seen[32]) same = false; if (same) return; seen.set(e); seen.set(g, 16); seen[32] = camera.projectionMatrix.elements[0]; drawn = now; }
-    if (occluded(app, camera.position, wp)) return;   // e.g. medicine cabinet behind the closed bath door
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
     if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
-    let x1 = 0, y0 = 1, y1 = -1, wide = false;         // mirror's extent on screen; the reflected camera is flipped left-right
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.set(sx * w / 2, sy * h / 2, 0).applyMatrix4(this.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (c.z > -camera.near) wide = true; c.applyMatrix4(camera.projectionMatrix); x1 = Math.max(x1, Math.abs(c.x)); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); }
-    if (wide) { x1 = 1; y0 = -1; y1 = 1; }
-    const px = (v, n) => Math.min(n, Math.max(0, Math.round((v * 0.5 + 0.5) * n))), X0 = Math.max(0, px(-x1, W) - 2), Y0 = Math.max(0, px(y0, H) - 2);
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1, wide = false;         // mirror's extent on screen; the reflected camera is flipped left-right
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.set(sx * w / 2, sy * h / 2, 0).applyMatrix4(this.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (c.z > -camera.near) wide = true; c.applyMatrix4(camera.projectionMatrix); x0 = Math.min(x0, -c.x); x1 = Math.max(x1, -c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); }
+    if (wide) { x0 = -1; x1 = 1; y0 = -1; y1 = 1; }
+    const px = (v, n) => Math.min(n, Math.max(0, Math.round((v * 0.5 + 0.5) * n))), X0 = Math.max(0, px(x0, W) - 2), Y0 = Math.max(0, px(y0, H) - 2);
     rt.scissorTest = true; rt.scissor.set(X0, Y0, Math.min(W, px(x1, W) + 2) - X0, Math.min(H, px(y1, H) + 2) - Y0);
     mirrorState.depth++;
     try { render.call(this, renderer, scene, camera); } finally { mirrorState.depth--; }

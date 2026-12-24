@@ -18,7 +18,7 @@ import { relight, boxMat, boxFill } from './hatch-light.js';
 import { sewerOutlet } from './sewer.js';
 import { Kit, M, stand, route, slack, pipe, turned, rod, slab, skin, PEX, nut, pex, crimp, fitting, ballValve, tHandle, stud, screw, grommet, wire, ribbedHose, sealant, ovalLight } from './plumbing-parts.js';
 
-const OC = OPENINGS.compartments, G = 1.08;
+const OC = OPENINGS.compartments, G = 1;
 const X0 = -0.389, X1 = 0.322, FLOOR = -0.235, TOP = 0.25, BACK = -0.553;   // inside of the bay
 const X = [1, 0, 0], NX = [-1, 0, 0], Y = [0, 1, 0], NY = [0, -1, 0], Z = [0, 0, 1], NZ = [0, 0, -1];
 const SX = -0.068, SZ = -0.222;                                             // axis of the 3" drain
@@ -307,8 +307,8 @@ const LAMP = 0.10, FILL = [0.20, 0.215, 0.235];   // the lamp itself; what the b
 export function plumbing(app, group) {
   const s = OC.plumbing, hw = (s.x[1] - s.x[0]) / 2, hh = (s.y[1] - s.y[0]) / 2;
   let lamp = null, blackV = null, greyV = null;
-  const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: -BACK * G, r: 0.074, latches: 2, ledge: 0.034, openAngle: 2.2, bounce: 0.8, ownGloss: true,   // 3063, 3064: swings well past square; a wide landing, then the rubber
-    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G }, latchPos: [[hw - 0.05, 0.12], [hw - 0.05, -0.12]],
+  const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: -BACK * G, r: 0.074, latches: 2, ledge: 0.034, flangeGrow: 0.044, openAngle: 2.2, bounce: 0.8, ownGloss: true,   // 3063, 3064: swings well past square; a wide landing, then the rubber
+    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G }, latchPos: [[hw - 0.042, 0.103], [hw - 0.042, -0.096]],
     beforeToggle: (act) => { if (act.target > 0.5 && blackV?.target > 0.5) { flash('The black tank valve is pulled out: push it closed first'); return false; } },
     onMove: (t) => { lamp?.fx.setDim(t > 0.01 ? 1 : 0); } });                 // shut, the lamp stays as it was switched, but no light may leave the bay
   { // sticker on the back of the door, near the hinge (3064)

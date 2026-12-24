@@ -48,7 +48,7 @@ const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShad
 export function buildWallDevices(ctx) {
   const { root } = ctx, x = K.bathX1 + 0.0012, top = K.CEIL - 0.079;   // the clock hangs 79 mm under the ceiling, 57 mm in from the wall's aisle edge (5576, 3065)
   const mount = (name, y, z) => { const g = new THREE.Group(); g.name = name; g.userData.static = true; g.position.set(x, y, z); g.rotation.y = Math.PI / 2; root.add(g); return g; };
-  const cy = top - 0.0795, cz = -0.328;
+  const cy = top - 0.0755, cz = -0.350;
   clock(ctx, mount('wallClock', cy, cz));
   fanRemote(ctx, mount('fanRemote', cy - 0.242, cz + 0.072));
   microMonitor(ctx, mount('microMonitor', cy - 0.224, cz - 0.0625));

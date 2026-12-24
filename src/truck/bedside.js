@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, BAND, CR, BED_LINE as YV, bedS, bedRidge } from './dims.js';
+import { dense, fillet, frameAt, relief, wrapOn } from './sculpt.js';
+import { ribbon } from './rear-bumper.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const XR = D.bedRearOuterX, XF = D.bedFrontOuterX, YB = D.bedBotY, YR = D.bed.railY, Z0 = D.bedOuterHalfW;
@@ -54,7 +56,7 @@ export function bedZ(x, y) {
 export const STEP = { x: [1.013, XF - 0.004], y: [0.600, 0.808], slope: [[1.250, 0.808], [1.375, 0.760]], hole: [1.046, 1.354], w: 0.033 };
 const frameTop = (x) => STEP.y[1] - (STEP.slope[0][1] - STEP.slope[1][1]) * clamp((x - STEP.slope[0][0]) / (STEP.slope[1][0] - STEP.slope[0][0])), CUT = [STEP.x[0] + 0.017, 1.366];
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
-export const NOTCH = { x: -0.996, y: YR - 0.600 };
+export const NOTCH = { x: -1.003, y: 0.902 };
 /** Lower edge of the bed side: down at the flare's feet, rising to the step in front and to the bumper behind. */
 export const bodyBottom = (x) => (x > 0 ? AB + (YB - AB) * sm(0.66, 1.00, x) : AB + 0.052 * sm(-0.62, -0.88, x));
 /** Paint's lower edge: behind the fender it ends higher, over the black end piece. */
@@ -141,21 +143,34 @@ export function tailPiece() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return toCreasedNormals(g, 0.45);
 }
 
-// ---------------------------------------------------------------- tail lamp (5683, 9458, 2824)
-const LY0 = YR - 0.585, LY1 = YR - 0.066, zS = (y) => bedZ(XR + 0.05, y) + 0.007, zIn = 0.862, xBack = XR - 0.012, rc = 0.034;
-/** Width of the lamp on the bed side: broad on top, stepping in just below the middle. */
-const lampW = (t) => { const s = clamp((t - 0.36) / 0.20), k = s * s * (3 - 2 * s); return 0.112 + 0.042 * k; };
-/** Point on the lamp: t = height 0..1, u = 0 (front edge on the side) .. 1 (inner end on the rear face); d = depth below the surface. */
-function lampPoint(u, t, d = 0) {
-  const y = LY0 + (LY1 - LY0) * t, z = zS(y) - d, xb = xBack + d, xf = XR + lampW(t), l1 = xf - (xb + rc), l2 = rc * Math.PI / 2, l3 = z - rc - zIn, s = u * (l1 + l2 + l3);
-  if (s <= l1) return [xf - s, y, z]; if (s <= l1 + l2) { const a = (s - l1) / rc; return [xb + rc - Math.sin(a) * rc, y, z - rc + Math.cos(a) * rc]; } return [xb, y, z - rc - (s - l1 - l2)];
+// ---------------------------------------------------------------- tail lamp (6810 square on; 5683, 2824, 9458, 6070)
+// Drawn on one surface: s = distance from x = -1.000 along the bed side (negative: rearward), round the corner and on across the rear face; y = height.
+const LX = -1.000, LZ = 0.820, LR = 0.034, LY0 = 0.900, LY1 = 1.357;
+const lampP = (s, y) => {
+  const z = bedZ(XR + 0.05, Math.min(y, 1.35)) + 0.013, xb = -1.207 + 0.013 * sm(1.215, 1.195, y) + 0.011 * sm(1.08, 0.92, y), l1 = LX - xb - LR, l2 = LR * Math.PI / 2, a = -s;     // the upper lens reaches a little further back
+  if (a <= l1) return [LX - a, y, z]; if (a <= l1 + l2) { const t = (a - l1) / LR; return [xb + LR - Math.sin(t) * LR, y, z - LR + Math.cos(t) * LR]; } return [xb, y, z - LR - (a - l1 - l2)];
+};
+const SE = -(LX + 1.207 - LR + LR * Math.PI / 2 + (Z0 + 0.013 - LR - LZ));                          // s of its inner end
+/** The lamp's parts as [geometry, what]: dark red body and the black seal round it, tail (upper lens), reverse (smoked), brake and turn (lower lens; its front bar), ribbed reflectors on the lenses. */
+export function lampParts() {
+  const lay = (P, r, h, { holes = [], ...o } = {}) => wrapOn(relief(fillet(P, r, 6), holes, typeof h === 'function' ? h : () => h, { cell: 0.027, k: 3, roll: 0.0035, skirt: 0, step: 0.016, fine: (s, y) => Math.abs(s + 0.20) < 0.047 || (o.domed && s > -0.20) || (o.rows && Math.abs(y - 1.205) < 0.024), ...o }), lampP), e = SE + 0.012;
+  const dome = (s0, s1, y0, y1, h0, h) => (s, y) => { const u = clamp((s - s0) / (s1 - s0)) * 2 - 1, v = clamp((y - y0) / (y1 - y0)) * 2 - 1; return h0 + h * (1 - u * u * u * u) * (1 - v * v); };
+  const JOG = [1.195, 1.200, 1.205];      // the 13 mm step below the upper lens: the same rows in the body and in the smoked part, so that neither comes through the other
+  const ribs = (s0, s1, y0, n, pitch, h) => Array.from({ length: n }, (_, i) => { // low rounded bars
+    const y = y0 + i * pitch, E = [[0, 0], [0.0008, 0.55], [0.0024, 0.9], [0.0042, 1]], ends = (a, b) => [...E.map(([d, f]) => [a + d, f]), ...E.map(([d, f]) => [b - d, f]).reverse()], S = ends(s0, s1), Y = ends(y, y + 0.0085).filter((_, k) => k !== 3), pos = [], idx = [], m = Y.length;
+    for (const [u, f] of S) for (const [v, q] of Y) { const p = lampP(u, v), N = frameAt(lampP, u, v, 0.0015)[2], d = 0.0022 + (h - 0.0022) * f * q; pos.push(p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d); }
+    for (let k = 0; k + 1 < S.length; k++) for (let j = 0; j + 1 < m; j++) { const a = k * m + j, b = a + m; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; });
+  const outline = (g) => [[SE + g, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE + g, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
+  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052, rows: [[...JOG, 1.210, 1.215]], holes: [fillet([[e + 0.012, 1.125], [-0.074, 1.125], [-0.060, 1.199], [e + 0.012, 1.199]].reverse(), 0.004, 3)] }), 'body'], [ribbon(dense(fillet(outline(0.005), R, 6), 0.014, true), () => [[0, -0.030], [0, -0.0115], [0.001, -0.0105], [0.012, -0.0105]], lampP, true), 'seal']];      // the seal: a dark line round the lamp
+  out.push([lay([[e, 1.221], [-0.043, 1.221], [-0.043, 1.297], [-0.082, 1.334], [e, 1.334]], [0.006, 0.006, 0.010, 0.012, 0.006], dome(e, -0.043, 1.221, 1.334, 0.0030, 0.0030), { domed: true }), 'tail']);
+  for (const g of ribs(-0.134, -0.080, 1.232, 6, 0.0135, 0.0078)) out.push([g, 'tail']);
+  out.push([lay([[e, 1.113], [-0.064, 1.113], [-0.046, 1.211], [e, 1.211]], [0.004, 0.008, 0.008, 0.004], 0.0024, { roll: 0.0020, k: 4, rows: [JOG] }), 'reverse']);      // the body is open behind it: a fifth of a millimetre apart was less than the two grids differ on the curves, and red broke through
+  out.push([lay([[e, 0.914], [-0.089, 0.914], [-0.089, 1.102], [e, 1.102]], [0.006, 0.004, 0.004, 0.006], dome(e, -0.089, 0.914, 1.102, 0.0030, 0.0028), { domed: true }), 'brake']);
+  out.push([lay([[-0.085, 0.914], [-0.051, 0.914], [-0.051, 1.102], [-0.085, 1.102]], [0.004, 0.006, 0.008, 0.004], (s) => 0.0030 + 0.0030 * (1 - Math.min(1, Math.abs(s + 0.068) / 0.017) ** 2)), 'turn']);
+  for (const g of ribs(-0.128, -0.094, 1.056, 4, 0.0108, 0.0078)) out.push([g, 'brake']);
+  { // black housing behind the lenses: closes the lamp toward the bed (seen when the camper is off)
+    const Y = [LY0 + 0.004, 0.96, 1.02, 1.08, 1.196, 1.216, LY1 - 0.006], B = Y.map((y) => lampP(SE, y)[0] + 0.003), sh = new THREE.ShapeGeometry(new THREE.Shape([...Y.map((y, i) => new THREE.Vector2(B[i], y)), new THREE.Vector2(LX - 0.012, LY1 - 0.006), new THREE.Vector2(LX - 0.012, LY0 + 0.004)])); sh.translate(0, 0, LZ + 0.008); out.push([sh, 'inner']); }
+  out.push([lay([[-0.128, 0.926], [-0.094, 0.926], [-0.094, 1.050], [-0.128, 1.050]], 0.004, 0.0066, { roll: 0.0012, skirt: 0.002 }), 'body']);
+  return out;
 }
-/** Module covering u0..u1 × t0..t1, edges rolled down into the lamp body. */
-export function lampModule(u0, u1, t0, t1, lift = 0, roll = 0.006) {
-  const nu = 34, nv = 20, pos = [], idx = [], uv = [];
-  const edge = (i, n) => (i <= 0 ? 0 : i >= n ? 1 : i === 1 ? 0.012 : i === n - 1 ? 0.988 : 0.012 + 0.976 * (i - 1) / (n - 2));
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const fu = edge(i, nu), fv = edge(j, nv), rim = i === 0 || i === nu || j === 0 || j === nv; pos.push(...lampPoint(u0 + (u1 - u0) * fu, t0 + (t1 - t0) * fv, rim ? roll - lift : -lift)); uv.push(fu, fv); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-export const LAMP = { y0: LY0, y1: LY1 };

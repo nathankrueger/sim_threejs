@@ -9,7 +9,8 @@ import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
 import { K, lmat } from './kit.js';
 import { twinDome, lensTextures } from './soft.js';
-import { OPENINGS } from '../../layout.js';
+import { OPENINGS, CEIL } from '../../layout.js';
+import { M, ceilAt } from './bath/mold.js';
 import { tube as gtube } from '../../core/geom.js';
 
 const GLOW = 1.4;
@@ -20,8 +21,8 @@ export function buildLights(ctx) {
 
   // Every dome in the camper is the same product: one white pillow with a clear checkered lens on each half and a
   // push button on the white strip between them (3076, 3079, 3093, 2338): off, one lens, both lenses (user). Long axis along local x.
-  const dome = (id, label, pos, { rotY = 0, tilt = 0, group = 'Lights', intensity = 1.0, distance = 3.8 } = {}) => {
-    const g = new THREE.Group(); g.name = 'twinDome'; g.userData.static = true; g.position.set(...pos); g.rotation.set(0, rotY, tilt, 'ZYX'); root.add(g);
+  const dome = (id, label, pos, { rotY = 0, tilt = 0, roll = 0, group = 'Lights', intensity = 1.0, distance = 3.8 } = {}) => {
+    const g = new THREE.Group(); g.name = 'twinDome'; g.userData.static = true; g.position.set(...pos); g.rotation.set(0, rotY, tilt, 'ZYX'); if (roll) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll)); root.add(g);      // roll: on a ceiling that falls sideways
     const p = twinDome();
     const base = new THREE.Mesh(p.base, white), bar = new THREE.Mesh(p.button, white); base.receiveShadow = true; g.add(base, bar);
     const lenses = p.lenses.map((q) => { const l = new THREE.Mesh(q, new THREE.MeshStandardMaterial()); g.add(l); return l; });
@@ -62,28 +63,28 @@ export function buildLights(ctx) {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0190, 32), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0535)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
     // cord: plug under the puck, a loose fall to the ledge, then along the wall into the corner
     put(new THREE.BoxGeometry(0.0085, 0.017, 0.0065), black, W(0, -0.0440, 0.0075));
-    const ly = K.PLAT + 0.2275, nx = 3.262 - 0.03 - cx; put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([W(0, -0.050, 0.0075), W(0.004, -0.110, 0.010), W(-0.010, -0.220, 0.016), W(0.006, -0.330, 0.020), W(0.030, ly - cy + 0.035, 0.024), W(0.075, ly - cy, 0.030), W(0.180, ly - cy, 0.026), W(Math.min(nx, 0.34), ly - cy, 0.014)], false, 'centripetal'), 90, 0.0021, 7), black);
+    const ly = K.PLAT + 0.2775, nx = 3.247 - cx; put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([W(0, -0.050, 0.0075), W(0.004, -0.110, 0.010), W(-0.010, -0.220, 0.016), W(0.006, -0.330, 0.020), W(0.030, ly - cy + 0.035, 0.024), W(0.075, ly - cy, 0.030), W(0.180, ly - cy, 0.026), W(Math.min(nx, 0.34), ly - cy, 0.014)], false, 'centripetal'), 90, 0.0021, 7), black);
     return createLight({ id, label, group: 'Bed', parent: g, position: lens.position.toArray(), kind: 'spot', target, angle: 0.45, penumbra: 0.7, color: 0xfff0dc, intensity: 0.6, distance: 2.5, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, cap, puck] });
   };
 
   const L = {};
   // exactly 4 on the main ceiling, on one line near the aisle centre, long axis across (3076): one ahead of
   // the AC shroud, three between it and the entry door; the MaxxFan sits between the 3rd and 4th
-  [[1.08, 'front, by the bed'], [-0.28, 'galley'], [-0.85, 'mid'], [-1.92, 'entry']].forEach(([x, nm], i) => { L['aisle' + i] = dome(`int.ceiling${i + 1}`, `Ceiling light ${i + 1} (${nm})`, [x, K.CEIL - 0.001, 0.03], { rotY: Math.PI / 2 }); });
-  L.kitchenUnder = dome('int.kitchenUnder', 'Kitchen under-cabinet light', [0.585, K.upperBot - 0.0155, 0.865], { intensity: 0.6, distance: 2.6 });
+  [[1.095, 'front, by the bed'], [-0.213, 'galley'], [-0.765, 'mid'], [-1.825, 'entry']].forEach(([x, nm], i) => { L['aisle' + i] = dome(`int.ceiling${i + 1}`, `Ceiling light ${i + 1} (${nm})`, [x, K.CEIL - 0.0035, 0], { rotY: Math.PI / 2 }); });
+  L.kitchenUnder = dome('int.kitchenUnder', 'Kitchen under-cabinet light', [0.718, K.upperBot - 0.0155, 0.865], { intensity: 0.6, distance: 2.6 });
   const DU = ctx.dinetteUppers;
   const du = DU.x, duY = DU.bottom - 0.001;
   const dw = DU.window || [-0.60, 0.41];                    // a swivel reader at each end of the uppers, in the corners, the dome under the joint between the two doors (3077)
-  L.dinetteUnder = dome('int.dinetteUnder', 'Dinette under-cabinet light', [(DU.x[0] + DU.x[1]) / 2 - 0.075, duY, -0.955], { intensity: 0.6, distance: 2.6 });
+  L.dinetteUnder = dome('int.dinetteUnder', 'Dinette under-cabinet light', [(DU.x[0] + DU.x[1]) / 2 - 0.025, duY, -0.930], { intensity: 0.6, distance: 2.6 });
   L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [DU.x[0] + 0.091, duY, K.DUF - 0.046], [DU.x[0] + 0.40, K.tableTop, -0.70]);
-  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.295, duY, K.DUF - 0.046], [DU.x[1] - 0.52, K.tableTop, -0.70]);
+  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.110, duY, K.DUF - 0.046], [DU.x[1] - 0.42, K.tableTop, -0.70]);
   // two in the cabover, one over each side window, long axis across, on the flat strip between the padded rib and the side wall (3079, 3085, 3089)
-  for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.2, 3.2612, side * 0.955], { rotY: Math.PI / 2, tilt: -0.085, group: 'Bed', intensity: 0.7, distance: 3.2 });
+  for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.355, K.ceil(2.355, 0.914) - 0.0015, side * 0.914], { rotY: Math.PI / 2, tilt: -0.101, roll: side * Math.atan(CEIL.side), group: 'Bed', intensity: 0.7, distance: 3.2 });
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {      // in the corner under the two valances, clear of both
     const w = OPENINGS.windows[key];
-    L['gooseneck' + side] = bedReader(side < 0 ? 'int.readerBedLeft' : 'int.readerBedRight', `Bed reading light (${side < 0 ? 'driver' : 'passenger'})`, side, [w.x[1] + 0.135, w.y[1] - 0.075], [w.x[1] - 0.10, K.PLAT + 0.25, side * 0.50]);
+    L['gooseneck' + side] = bedReader(side < 0 ? 'int.readerBedLeft' : 'int.readerBedRight', `Bed reading light (${side < 0 ? 'driver' : 'passenger'})`, side, [w.x[1] + 0.071, w.y[1] - 0.089], [w.x[1] - 0.10, K.PLAT + 0.25, side * 0.50]);
   }
-  L.bath = dome('int.bath', 'Bathroom light', [-1.238, K.CEIL - 0.0095, -0.80], { rotY: Math.PI / 2, intensity: 0.8, distance: 3 });
+  L.bath = dome('int.bath', 'Bathroom light', [-1.205, ceilAt(-0.86) - 0.0015, -0.86], { rotY: Math.PI / 2, roll: -Math.atan(M.fall), intensity: 0.8, distance: 3 });
   ctx.lights = L;
 
   let had = true;

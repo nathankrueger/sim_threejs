@@ -4,12 +4,12 @@
 // any vertex beyond the inner skin is moved back onto it.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
-import { bodyHalfWidth, BODY } from '../exterior/contour.js';
+import { bodyHalfWidth, roofRise, BODY } from '../exterior/contour.js';
 
 const N = CAMPER.noseProfile, WALL = 0.034, R = BODY.rNose - WALL + 0.012;
-const SLICES = [2.70, 3.02, 3.10, 3.155, 3.195, 3.225, 3.25];
+const SLICES = [2.70, 2.95, 3.08, 3.16, 3.215, 3.255, 3.285, 3.31];
 
-/** furthest forward the inner skin reaches at height y */
+/** furthest forward the inner skin reaches at height y (of the side edge: the middle of the roof and nose stands higher by roofRise) */
 function frontX(y) {
   const t = y >= N.tip.y ? (y - N.tip.y) / (N.upperFront.y - N.tip.y) * (N.upperFront.x - N.tip.x) : (N.tip.y - y) / (N.tip.y - N.lowerFront.y) * (N.lowerFront.x - N.tip.x);
   return N.tip.x + t - WALL * 1.25;
@@ -18,8 +18,8 @@ function topY(x) { return x <= N.roofMeet.x ? 9 : N.roofMeet.y + (N.upperFront.y
 
 function clamp(v) { // rig-space point -> nearest allowed point; returns true if moved
   const x0 = v.x, y0 = v.y, z0 = v.z;
-  if (v.x > 2.6) v.y = Math.min(v.y, topY(v.x));
-  const fx = frontX(v.y); v.x = Math.min(v.x, fx);
+  const up = v.x > 2.6 ? roofRise(v.x, v.z) : 0; if (v.x > 2.6) v.y = Math.min(v.y, topY(v.x) + up);
+  const fx = frontX(v.y - up); v.x = Math.min(v.x, fx);
   const hw = bodyHalfWidth(v.x, v.y) - WALL, s = Math.sign(v.z) || 1; let z = Math.min(Math.abs(v.z), hw);
   const cx = fx - R, cz = hw - R, dx = v.x - cx, dz = z - cz;
   if (dx > 0 && dz > 0) { const d = Math.hypot(dx, dz); if (d > R) { v.x = cx + dx / d * R; z = cz + dz / d * R; } }
