@@ -1,5 +1,5 @@
 // The page times its own opening and tells the server it came from, which writes one line per visit into a file on its own disk (scripts/serve.py --reports FILE; a
-// server without that answers 404, and nothing is kept). Every device compiles shaders and moves pictures at its own pace: this is the only way to know why a
+// server without that keeps nothing). Every device compiles shaders and moves pictures at its own pace: this is the only way to know why a
 // MacBook or an iPhone takes long. What is sent: when each step began, every moment the screen stood still, how long the shaders took, the browser's and the
 // graphics chip's names, the size of the window, the pictures per second just after. Nothing about who, where, or what was looked at.
 import { heat } from './preheat.js';

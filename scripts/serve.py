@@ -79,7 +79,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         self.close_connection = True
         size = self.headers.get("Content-Length", "")
-        ok = self.reports and self.path == "/report" and size.isdigit() and int(size) <= REPORT_MAX
+        ok = self.path == "/report" and size.isdigit() and int(size) <= REPORT_MAX
         if ok and self.key:
             cookies = (c.strip().partition("=") for c in self.headers.get("Cookie", "").split(";"))
             ok = any(name == COOKIE and self.is_key(value) for name, _, value in cookies)
@@ -92,7 +92,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             line = json.dumps({"time": time.strftime("%m-%d %H:%M:%S"), **note}, ensure_ascii=True)
         except (ValueError, TypeError):
             line = None
-        if line:
+        if line and self.reports:  # without --reports nothing is kept
             with report_lock:
                 if not os.path.exists(self.reports) or os.path.getsize(self.reports) < REPORTS_MAX:
                     with open(self.reports, "a") as f:
