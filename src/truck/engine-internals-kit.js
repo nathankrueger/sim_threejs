@@ -72,7 +72,7 @@ export const mul = (...m) => { const r = new THREE.Matrix4(); for (const q of m)
 export const move = (x = 0, y = 0, z = 0, w = 0) => { ex = [x, y, z, w]; };
 export const count = { parts: 0 };
 /** fineness: facets round turned parts (of what the drawings ask for), and how far an outline may stray from its field (mm) */
-let FINE = 0.68, TOL = 0.34; export const detail = (lite) => { FINE = lite ? 0.52 : 0.68; TOL = lite ? 0.5 : 0.34; };
+let FINE = 0.68, TOL = 0.38; export const detail = (lite) => { FINE = lite ? 0.52 : 0.68; TOL = lite ? 0.55 : 0.38; };
 
 const half = THREE.DataUtils.toHalfFloat;
 export class Bin {

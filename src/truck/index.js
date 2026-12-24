@@ -37,6 +37,7 @@ export function buildTruck(app) {
   const engineBay = buildEngineBay(g, front);
   const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
   const interior = buildInterior(app, g, { cab });
+  front.hoodPivot.userData.exFirst = 0; if (engineBay?.group) engineBay.group.userData.exFirst = 0.08;      // Explode: the hood goes first, then what lies on the engine, then the engine is lifted out
   const parts = { front, cab, bed, wheels, chassis, engineBay, engineInternals, interior };
   parts.dashAnchor = interior.dashAnchor;
   const lighting = buildLighting(app, g, parts);

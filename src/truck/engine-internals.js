@@ -51,7 +51,7 @@ export function buildEngineInternals(root, { lite = false } = {}) {
     const S = bins(['iron', 'alu', 'mach', 'steel', 'black', 'hot'], { move: true }); castings(S); hang(g, 'static', S, true, true); await pause(0.55);
     // what turns: a node per axis
     const node = (y = 0, z = 0) => { const n = new THREE.Group(); n.position.set(0, y * MM, z * MM); g.add(n); return n; };
-    const crank = node(), cam = node(E.camY), pump = node(2 * E.camY), oil = node(-E.gearR * (1 + E.teeth.oil / E.teeth.crank)), pulley = node(95, -200), rotor = node(TURBO.y); rotor.position.x = TURBO.x * MM;
+    const crank = node(), cam = node(E.camY), pump = node(2 * E.camY), oil = node(-E.gearR * (1 + E.teeth.oil / E.teeth.crank)), pulley = node(112, -222), rotor = node(TURBO.y); rotor.position.x = TURBO.x * MM;
     for (const n of [crank, cam, pump, oil, pulley, rotor]) n.userData.home = n.position.clone();
     const make = (n, name, f, names, o) => { const B = bins(names, o); f(B); hang(n, name, B, false, o?.move); };
     make(crank, 'crank', part.crank, ['steel', 'mach', 'black'], { move: true }); make(cam, 'cam', part.camshaft, ['steel', 'mach', 'black']); await pause(0.8);
@@ -71,10 +71,11 @@ export function buildEngineInternals(root, { lite = false } = {}) {
   return { group: g, get angle() { return angle; }, pose: (a, k) => pose(run, a, k) };
 }
 
-/** The whole engine leaves the truck, up over the hood and out to the front right corner: metres, and between which openings of the slider. The spot is
- *  clear of all drifting parts, a third in from the right of the picture Explode opens with, and stays in it while the view begins to turn (worked out from
- *  a map of where every part is at sixteen openings). */
-const CARRY = { x: [4.35, 0.05, 0.45], y: [3.80, 0.05, 0.45], z: [4.6, 0.25, 0.70] };
+/** The whole engine leaves the truck: metres, and between which openings of the slider. The hood sets off first (index.js), then the engine is lifted
+ *  straight up behind it and taken out over the front right corner. The spot is clear of all drifting parts, a third in from the right of the picture
+ *  Explode opens with, and stays in it while the view begins to turn. Way and spot were worked out from a map of where every part is at sixteen openings:
+ *  it never meets the hood, and from 0.3 on nothing at all. */
+const CARRY = { x: [4.35, 0.24, 0.62], y: [3.80, 0.13, 0.52], z: [4.6, 0.28, 0.70] };
 /** the same easing as in the shader of core/explode.js */
 export const ease = (k, w) => { const q = Math.min(1, Math.max(0, (k - w * 0.4) / 0.6)); return q * q * (3 - 2 * q); };
 const X = new Float64Array(3);
@@ -88,7 +89,7 @@ function put(q, i, side, x, u, v, t = 0, sx = 1) {
 /** Everything that moves, for crank angle a and opening k. Matrices only. */
 export function pose({ I, crank, cam, pump, oil, pulley, rotor }, a, k) {
   const t = turns(a), drop = DROP * ease(k, 0.7), up = LIFT * ease(k, 0.78), at = (n, y) => { n.position.y = n.userData.home.y + y; };
-  crank.rotation.x = t.crank; cam.rotation.x = t.cam; pump.rotation.x = t.pump; oil.rotation.x = t.oil; pulley.rotation.x = t.crank * 1.32; rotor.rotation.x = -a * 4;
+  crank.rotation.x = t.crank; cam.rotation.x = t.cam; pump.rotation.x = t.pump; oil.rotation.x = t.oil; pulley.rotation.x = t.crank * 1.22; rotor.rotation.x = -a * 4;
   at(crank, drop); at(oil, drop); at(cam, up); at(pump, up); at(rotor, UP * ease(k, 0.6)); pulley.position.x = 0.44 * ease(k, 0.44);
   const O = {}; for (const n of ['piston', 'valve', 'rocker', 'push', 'lifter']) O[n] = OUT[n][0] * 1000 * ease(k, OUT[n][1]);
   let v = 0, l = 0, ni = 0, ne = 0; const face = E.deck + E.gasket + E.recess;

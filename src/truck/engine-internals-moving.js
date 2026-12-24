@@ -67,8 +67,8 @@ export function oilGear({ mach }) {
 }
 /** water pump pulley on its own axis */
 export function pulley({ black, mach }) {
-  use(shift(0, 0, 0)); const G = []; for (let i = 0; i < 8; i++) G.push([372 + i * 3.56, 73.4], [373.8 + i * 3.56, 70.6]);
-  lathe(black, [[366, 70], [368, 76], [370.5, 76], ...G, [400.6, 73.4], [402, 76], [404, 76], [405, 74], [402, 70], [388, 52], [384, 30], [386, 26], [386, 0]], 64, { crease: 0.55 }); lathe(black, [[366, 70], [398, 68], [383, 50], [379, 28], [379, 0]].reverse(), 48, { crease: 0.5 }); bolt(black, look([386, 0, 0], [1, 0, 0]), 8, 0, { washer: 2.2 });
+  use(shift(0, 0, 0)); const G = []; for (let i = 0; i < 8; i++) G.push([372 + i * 3.56, 79.4], [373.8 + i * 3.56, 76.6]);
+  lathe(black, [[366, 76], [368, 82], [370.5, 82], ...G, [400.6, 79.4], [402, 82], [404, 82], [405, 80], [402, 75], [388, 54], [384, 30], [386, 26], [386, 0]], 64, { crease: 0.55 }); lathe(black, [[366, 76], [398, 74], [383, 52], [379, 28], [379, 0]].reverse(), 48, { crease: 0.5 }); bolt(black, look([386, 0, 0], [1, 0, 0]), 8, 0, { washer: 2.2 });
 }
 
 /** Turbine and compressor wheel on their shaft (x = turbo axis, 0 = middle of the bearings). 88 mm compressor, 72.5 mm turbine (2015 on). */
@@ -85,9 +85,9 @@ export function rotor(b, { compressor, turbine }) {
 /** All-steel piston: short, the skirt hangs on the pin bosses below an open gap. Origin = pin. Bright parts: rings and pin. */
 export function piston(dark, bright) {
   const H = E.crown, R = 49.15, G = 47.0; use(shift(0, 0, 0)); 
-  lathe(dark, [[H - 20.5, 0], [H - 20.5, 30], [H - 19.5, 38], [H - 19.5, R - 1], [H - 18.8, R], [H - 17.4, R], [H - 17.2, G], [H - 14.2, G], [H - 14, R], [H - 11.4, R], [H - 11.2, G], [H - 8.8, G], [H - 8.6, R], [H - 6.4, R], [H - 6.2, G], [H - 3.6, G], [H - 3.4, R], [H - 0.7, R], [H, R - 0.7], [H, 33.4], [H - 1.6, 31.6], [H - 4, 32.4], [H - 9, 34.6], [H - 13, 32], [H - 14.6, 25], [H - 12, 13], [H - 6.6, 4], [H - 5.4, 0]], 52, { crease: 0.72 });
-  for (const [a, w] of [[H - 6.1, 2.4], [H - 11.1, 2.2]]) lathe(bright, [[a, G], [a, 49.55], [a + w, 49.55], [a + w, G]], 52, { a0: a, a1: a + 2 * PI - 0.02 });
-  lathe(bright, [[H - 17.1, G], [H - 17.1, 49.5], [H - 16.2, 49.5], [H - 16.1, 48.4], [H - 15.3, 48.4], [H - 15.2, 49.5], [H - 14.3, 49.5], [H - 14.3, G]], 52, { a0: 1, a1: 1 + 2 * PI - 0.02 });
+  lathe(dark, [[H - 20.5, 0], [H - 20.5, 30], [H - 19.5, 38], [H - 19.5, R - 1], [H - 18.8, R], [H - 17.4, R], [H - 17.2, G], [H - 14.2, G], [H - 14, R], [H - 11.4, R], [H - 11.2, G], [H - 8.8, G], [H - 8.6, R], [H - 6.4, R], [H - 6.2, G], [H - 3.6, G], [H - 3.4, R], [H - 0.7, R], [H, R - 0.7], [H, 33.4], [H - 1.6, 31.6], [H - 4, 32.4], [H - 9, 34.6], [H - 13, 32], [H - 14.6, 25], [H - 12, 13], [H - 6.6, 4], [H - 5.4, 0]], 46, { crease: 0.72 });
+  for (const [a, w] of [[H - 6.1, 2.4], [H - 11.1, 2.2]]) lathe(bright, [[a, G], [a, 49.55], [a + w, 49.55], [a + w, G]], 46, { a0: a, a1: a + 2 * PI - 0.02 });
+  lathe(bright, [[H - 17.1, G], [H - 17.1, 49.5], [H - 16.2, 49.5], [H - 16.1, 48.4], [H - 15.3, 48.4], [H - 15.2, 49.5], [H - 14.3, 49.5], [H - 14.3, G]], 46, { a0: 1, a1: 1 + 2 * PI - 0.02 });
   // bosses and the bars that carry the skirt, one on either side of the rod; outline (along the bore, across)
   const boss = cut(blend(7, circle(0, 0, 25.5), rect(9, 0, 10, 20, 4), line(-7, 26, -8, 44, 10, 11), line(-7, -26, -8, -44, 10, 11), rect(-10, 0, 10, 30, 6)), circle(0, 0, 17.6), rect(-20.5, 0, 3, 9, 2), circle(-25, 27, 8), circle(-25, -27, 8), (x, y) => hypot(y, 24) - 48.6);
   for (const s of [1, -1]) { use(shift(0, 0, 25.5 * s)); plate(dark, iso(boss, -26, -48, 27, 48, 1.4), -9, 9, 1.6); }
@@ -111,22 +111,22 @@ export function valve(b, r) {
   lathe(b, [[L - 21, 7.4], [L - 18.6, 8.6], [L - 18, 12.4], [L - 16.8, 13], [L - 14.4, 13], [L - 13.4, 12.2], [L - 12.6, 8], [L - 8, 7.2], [L - 7.6, 6.6], [L - 9.4, 3.6]], 16, { crease: 0.5 });
 }
 /** closed valve: spring between seat (0) and retainer (1 = 100 mm; the instance's length does the rest) */
-export function coil(b) { use(shift(0, 0, 0)); spring(b, SPRING, 13.4, 10.6, 4.0, 6.6, 4, 11); }
+export function coil(b) { use(shift(0, 0, 0)); spring(b, SPRING, 13.4, 10.6, 4.0, 6.6, 4, 10); }
 export const SPRING = E.deck + E.gasket + E.recess + E.stem - 18 - 341;      // length when the valve is shut
 /** roller lifter for two pushrods. Origin = middle of the roller, x up the pushrods. Here z along the crank */
 export function lifter(b) {
   use(frame([0, 0, 1], [0, 1, 0], [-1, 0, 0])); const g = (z, y) => rect(0, 0, 17.4, 10.8, 8)(z, y); stack(b, iso(cut(g, rect(0, 0, 7.2, 14)), -20, -14, 20, 14, 1), [[-9.2, 0], [5, 0], [6, 1]], { cap0: null }); const P = iso(g, -20, -14, 20, 14, 1); stack(b, P, [[-52, 1], [-51, 0], [-40, 0], [-39.6, 0.9], [-37.4, 0.9], [-37, 0], [-8.6, 0]]);
   use(frame([0, 0, 1], [1, 0, 0], [0, 1, 0])); lathe(b, [[-6.2, 3], [-6.2, 8.8], [-5.4, 9.5], [5.4, 9.5], [6.2, 8.8], [6.2, 3]], 24); lathe(b, [[-16.6, 0], [-16.6, 3.2], [16.6, 3.2], [16.6, 0]], 10);
-  for (const d of [-7.5, 7.5]) { use(shift(0, 0, d)); lathe(b, [[52, 6.4], [54, 6.2], [54, 5.2], [49, 4.4], [47, 0]], 16, { crease: 0.4 }); }
+  for (const d of [-7.5, 7.5]) { use(shift(0, 0, d)); lathe(b, [[52, 6.4], [54, 6.2], [54, 5.2], [48, 0]], 15, { crease: 0.4 }); }
 }
 export const PUSH = [CAMV + E.base + E.roller + 50, 401];      // foot and head of the pushrods above the crank, along the bore, valves shut
-export function pushrod(b) { use(shift(0, 0, 0)); const L = PUSH[1] - PUSH[0]; lathe(b, [[0, 0], [0.8, 2.6], [3, 4.2], [6, 4.4], [8, 3.6], [11, 4.2], [L - 11, 4.2], [L - 8, 3.6], [L - 6, 4.4], [L - 3, 4.2], [L - 0.8, 2.6], [L, 0]], 10, { crease: 0.6 }); }
+export function pushrod(b) { use(shift(0, 0, 0)); const L = PUSH[1] - PUSH[0]; lathe(b, [[0, 0], [1.4, 3.4], [4, 4.4], [7, 3.7], [L - 7, 3.7], [L - 4, 4.4], [L - 1.4, 3.4], [L, 0]], 10, { crease: 0.6 }); }
 /** Stamped rocker of valve i, origin = its pivot, x up the bore, y to the pushrod. Two cheeks and a floor, as pressed from one sheet */
 export const PIVOT = 411;
 export function rocker(b, i) {
   const q = valves[i], a = CAMV - q.pivot, w = q.v - q.pivot, tip = E.deck + E.gasket + E.recess + E.stem - PIVOT, push = PUSH[1] - PIVOT;
   const f = blend(9, line(push + 5, a, 11, a * 0.4, 5.4, 7), line(11, a * 0.4, 14, -4, 7, 9), line(14, -4, 11, w * 0.5, 9, 7), line(11, w * 0.5, tip + 6, w, 7, 4.2), circle(6, 0, 8)); const field = cut(f, circle(0, 0, 5.7), (x, y) => (abs(y - w) < 6 ? x - tip : 9), circle(push - 3.4, a, 4.6));
-  use(shift(0, 0, 0)); const O = iso(field, -20, w - 12, 30, a + 12, 1.2, 0.3); for (const s of [1, -1]) plate(b, O, s > 0 ? 2.1 : -5, s > 0 ? 5 : -2.1, 0.5, s > 0 ? { c0: 0 } : { c1: 0 });
-  plate(b, iso(all(field, (x, y) => -(f(x, y) + 3.6), (x, y) => 4 - x), -20, w - 12, 30, a + 12, 1.2, 0.3), -2.4, 2.4, 0, { cap0: null, cap1: null });
+  use(shift(0, 0, 0)); const O = iso(field, -20, w - 12, 30, a + 12, 1.2, 0.5); for (const s of [1, -1]) plate(b, O, s > 0 ? 2.1 : -5, s > 0 ? 5 : -2.1, 0.5, s > 0 ? { c0: 0 } : { c1: 0 });
+  plate(b, iso(all(field, (x, y) => -(f(x, y) + 3.6), (x, y) => 4 - x), -20, w - 12, 30, a + 12, 1.2, 0.5), -2.4, 2.4, 0, { cap0: null, cap1: null });
   block(b, tip + 2.2, w, 0, 2.1, 5, 5, 1, 0.6); use(frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, a, 0])); lathe(b, [[push - 1, 5], [push - 1, 6.6], [push + 3, 6.6], [push + 5, 4], [push + 5, 0]], 16);
 }

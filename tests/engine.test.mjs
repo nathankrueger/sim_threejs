@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openRig } from './rig.mjs';
-import { E, CAMV, cylinders, slider, crownAt, faceAt, valveLift, lifterLift, peak, turns, valves } from '../src/truck/engine-internals-motion.js';
+import { E, CAMV, cylinders, slider, crownAt, faceAt, valveLift, lifterLift, peak, turns, valves, throwAt, toEngine, lobe, lobeAngle } from '../src/truck/engine-internals-motion.js';
 import { Bin } from '../src/truck/engine-internals-kit.js';
 import * as part from '../src/truck/engine-internals-moving.js';
 
@@ -29,6 +29,17 @@ test('valves open in the firing order and never touch a piston', () => {
   }
   assert.deepEqual([...cylinders].sort((a, b) => peak(a, true) - peak(b, true)).map((c) => c.n), [1, 3, 7, 2, 6, 5, 4, 8], 'firing order');
   for (const w of valves) near((w.pivot - w.v) / (CAMV - w.pivot), E.ratio, 1e-9, 'rocker ratio');      // all four rockers of a cylinder lift alike
+});
+
+test('rods hold the journals of the crank, rollers touch their lobes', () => {
+  const L = lobe(720);
+  for (const c of cylinders) for (let i = 0; i < 48; i++) {
+    const a = i / 48 * 2 * TAU, t = turns(a), s = slider(c, a), pin = t.crank - throwAt[c.t], [y, z] = toEngine(c.side, s.pu, s.pv); near(y, E.r * Math.cos(pin), 1e-9, `big end ${c.n}, height`); near(z, E.r * Math.sin(pin), 1e-9, `big end ${c.n}, side`);
+    for (const intake of [true, false]) {
+      const lift = lifterLift(c, intake, a), [ry, rz] = toEngine(c.side, CAMV + E.base + E.roller + lift, CAMV), q = lobeAngle(c, intake) + t.cam, d = Math.min(...L.map(([u, v]) => Math.hypot(u * Math.cos(q) - v * Math.sin(q) - (ry - E.camY), u * Math.sin(q) + v * Math.cos(q) - rz)));
+      near(d, E.roller, 0.03, `cylinder ${c.n}: roller and lobe at ${a.toFixed(2)}`);
+    }
+  }
 });
 
 test('the camshaft turns at half speed and the teeth of the gears stand in each other\'s gaps', () => {

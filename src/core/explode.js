@@ -12,6 +12,7 @@
 // build(progress) makes its shapes the first time and returns { parts, tris }. It is moved here, in JavaScript, so that parts in it can turn:
 // x: [metres, from, to] = so far along x while the slider goes from `from` to `to`. tick(dt, k) is called every frame. A geometry in it may bring its
 // own exDir. The engine's inside does this (truck/engine-internals.js).
+// A group that must be out of the way first (the hood, before the engine is lifted out) says so: userData.exFirst = 0…1, when it sets off.
 import * as THREE from 'three';
 
 const K = new Float32Array(1);                                       // shared by every material: typed arrays are passed on by reference
@@ -85,17 +86,17 @@ export function installExplode(app) {
     const P = [];                                                    // one record per shape: centre, lowest point, size, camper or truck
     let clock = performance.now();
     for (let m = 0; m < meshes.length; m++) {
-      const o = meshes[m], two = o.userData.exHalves && halves(o.geometry, o.userData.exHalves), g = two ? two.g : o.geometry, pos = g.attributes.position, lift = isCamper(o); M.multiplyMatrices(inv, o.matrixWorld);
+      const o = meshes[m], two = o.userData.exHalves && halves(o.geometry, o.userData.exHalves), g = two ? two.g : o.geometry, pos = g.attributes.position, lift = isCamper(o), first = early(o); M.multiplyMatrices(inv, o.matrixWorld);
       const e = { mesh: o, own: o.geometry, src: g, first: P.length, lin: null };
       if (o.isInstancedMesh) {
         if (!g.boundingBox) g.computeBoundingBox();
         e.inst = []; const b = new THREE.Box3();
-        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, I); I.premultiply(M); b.copy(g.boundingBox).applyMatrix4(I); e.inst.push(new THREE.Matrix3().setFromMatrix4(I)); P.push(shape(b.min, b.max, lift)); }
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, I); I.premultiply(M); b.copy(g.boundingBox).applyMatrix4(I); e.inst.push(new THREE.Matrix3().setFromMatrix4(I)); P.push(shape(b.min, b.max, lift, undefined, first)); }
         st.tris += ((g.index ? g.index.count : pos.count) / 3 | 0) * o.count;
       } else {
         const whole = o.userData.exPart, c = two || (whole ? { id: new Int32Array(pos.count), count: 1, tris: (g.index ? g.index.count : pos.count) / 3 | 0 } : pieces(g)), lo = new Float32Array(c.count * 3).fill(1e9), hi = new Float32Array(c.count * 3).fill(-1e9);
         for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(M); const k = c.id[i] * 3; for (let a = 0; a < 3; a++) { const q = v.getComponent(a); if (q < lo[k + a]) lo[k + a] = q; if (q > hi[k + a]) hi[k + a] = q; } }
-        for (let k = 0; k < c.count; k++) P.push(shape({ x: lo[k * 3], y: lo[k * 3 + 1], z: lo[k * 3 + 2] }, { x: hi[k * 3], y: hi[k * 3 + 1], z: hi[k * 3 + 2] }, lift, two ? (k ? 'shellUpper' : 'shellLower') : whole));
+        for (let k = 0; k < c.count; k++) P.push(shape({ x: lo[k * 3], y: lo[k * 3 + 1], z: lo[k * 3 + 2] }, { x: hi[k * 3], y: hi[k * 3 + 1], z: hi[k * 3 + 2] }, lift, two ? (k ? 'shellUpper' : 'shellLower') : whole, first));
         e.id = c.id; e.lin = new THREE.Matrix3().setFromMatrix4(M); st.tris += c.tris;
       }
       list.push(e);
@@ -124,7 +125,8 @@ export function installExplode(app) {
   }
   const camper = [app.parts?.camperExterior, app.parts?.camperInterior].map((q) => q?.root || q?.group || q).filter((q) => q?.isObject3D);
   const isCamper = (o) => { for (let q = o; q; q = q.parent) { if (camper.includes(q) || /camper/i.test(q.name)) return true; if (/truck/i.test(q.name)) return false; } return false; };
-  const shape = (a, b, lift, part) => ({ part, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, y0: a.y, d: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), lift });
+  const early = (o) => { for (let q = o; q && q !== app.root; q = q.parent) if (q.userData.exFirst !== undefined) return q.userData.exFirst; return undefined; };
+  const shape = (a, b, lift, part, first) => ({ part, first, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, y0: a.y, d: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), lift });
 
   function spread(P) {
     const cells = new Map(), key = (s) => `${Math.floor(s.x * 2)},${Math.floor(s.y * 2)},${Math.floor(s.z * 2)},${s.lift}`;
@@ -138,6 +140,7 @@ export function installExplode(app) {
       s.oz = vz * 2.5 + (s.z - c.z / c.n) * 2.4;
       if (s.y0 + s.oy < 0.03) s.oy = Math.max(0, 0.03 - s.y0) + rnd() * 0.05;                                            // nothing goes into the ground
       s.w = Math.min(1, Math.max(0, 0.85 * (1 - far) + 0.15 * rnd()));                                                  // the outside sets off first
+      if (s.first !== undefined) s.w = Math.min(s.w, s.first + 0.1 * s.w);
     }
   }
 
