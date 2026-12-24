@@ -21,7 +21,7 @@ const HOLD = 1.35;
 
 /** What hangs below the ceiling, bound to the cabin's light: where the sleeve and the throat pass the ceiling line, the outdoor light would sparkle through. */
 let cabin = null;
-const cabinMats = () => (cabin ||= { white: insideMat('fanWhite', { color: 0xeceae4, roughness: 0.4 }), black: insideMat('fanBlack', { color: 0x161616, roughness: 0.5 }), foam: insideMat('fanFoam', { color: 0x0d0d0d, roughness: 0.95 }), steel: insideMat('fanSteel', { color: 0x9da0a3, metalness: 1, roughness: 0.35 }), slot: insideMat('fanSlot', { color: 0x0b0b0b, roughness: 0.7 }) });
+export const cabinMats = () => (cabin ||= { white: insideMat('fanWhite', { color: 0xeceae4, roughness: 0.4 }), black: insideMat('fanBlack', { color: 0x161616, roughness: 0.5 }), foam: insideMat('fanFoam', { color: 0x0d0d0d, roughness: 0.95 }), steel: insideMat('fanSteel', { color: 0x9da0a3, metalness: 1, roughness: 0.35 }), slot: insideMat('fanSlot', { color: 0x0b0b0b, roughness: 0.7 }) });
 
 /** Mesh added to `root`, positions local to the ceiling. */
 const putter = (root) => (g, m, name, { cast = true, ro = 0 } = {}) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = cast; if (!cast) q.userData.noCast = true; q.receiveShadow = true; q.renderOrder = ro; root.add(q); return q; };

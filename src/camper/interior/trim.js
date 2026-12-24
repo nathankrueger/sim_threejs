@@ -1,26 +1,19 @@
-// Interior finish trim: fabric-covered rounded soffits where the upper
-// cabinets meet the ceiling (2802, 5576), vinyl plank floor with the beige carpet
+// Interior finish trim: pale beads where walls and upper cabinets meet the ceiling, vinyl plank floor with the beige carpet
 // and the grey door mat over it, aluminum transition at the door.
 import * as THREE from 'three';
 import { mat, matTiled } from '../../core/materials.js';
 import { carpet } from '../../core/textures.js';
-import { K, lmat, slab, walkable, layTiles } from './kit.js';
+import { K, lmat, slab, walkable, layTiles, ceilBead } from './kit.js';
 import { OPENINGS } from '../../layout.js';
-import { bolster, carpetGeo } from './soft.js';
-import { KITCHEN } from './kitchen/cabinets.js';
+import { carpetGeo } from './soft.js';
 import { DINETTE } from './dinette.js';
 
 export function buildTrim(ctx) {
   const { root } = ctx;
-  const felt = mat('ceilingFelt');
-  // half-round felt soffits over both upper runs, domed ends (5576, 3085, 3103); the rear column has none
-  const soffit = (x0, x1, yBot, face, dir, bulge) => {
-    const m = new THREE.Mesh(bolster(x0, x1, { yBot, yTop: K.ceil(0, face + dir * bulge * 0.7) + 0.002, face, dir, bulge }), felt); m.name = 'soffitBolster'; m.castShadow = m.receiveShadow = true; root.add(m);
-    slab(root, [x0 + 0.004, yBot + 0.001, dir < 0 ? face + 0.022 : face - 0.030], [x1 - 0.004, K.ceil(0, face) + 0.004, dir < 0 ? face + 0.030 : face - 0.022], felt, { tile: 0.5, cast: false });   // closes the gap behind it
-  };
-  soffit(K.partX[1] + 0.004, K.bulkX - 0.006, K.upperTop, K.UF, -1, 0.085);
-  const DU = ctx.dinetteUppers;
-  soffit(DU.x[0] + 0.002, DU.x[1] - 0.004, DU.top, DU.face, 1, 0.060);
+  // the pale beads: round the ceiling where the partition and the clock's wall meet it, and along the upper cabinets (5576, 3085, 3109, 2340)
+  const DU = ctx.dinetteUppers, bar = (x0, x1, z, dir) => { const y = K.ceil(0, z); slab(root, [x0, y - 0.0022, Math.min(z, z + dir * 0.003)], [x1, y + 0.004, Math.max(z, z + dir * 0.003)], lmat('jointBead'), { cast: false }).name = 'cabinetBead'; };
+  ceilBead(root, K.partX[1], 0.0035, K.KF + 0.022, K.UF); ceilBead(root, K.bathX1, 0.0035, DU.face, K.dinetteAisleZ - 0.012);
+  bar(K.partX[1] + 0.004, K.bulkX - 0.004, K.UF, -1); bar(DU.x[0] + 0.008, DU.x[1] - 0.008, DU.face, 1);
 
   // ---- floor: vinyl planks over the aisle, carpet on top
   const vinyl = matTiled('vinylPlank', 1, 1);

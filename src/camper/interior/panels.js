@@ -124,7 +124,7 @@ function doorWall(ctx) {
     state: () => (sys.batteryDisconnect ? 'OFF (disconnected)' : 'ON'), verb: () => (sys.batteryDisconnect ? 'Reconnect battery' : 'Disconnect battery'),
   });
   app.onUpdate(() => { key.rotation.z = sys.batteryDisconnect ? 0.0 : -Math.PI / 2; });
-  const fe = new THREE.Group(); fe.position.set(K.xR + 0.053, K.F + 0.005, K.KF - 0.07); root.add(fe);
+  const fe = new THREE.Group(); fe.position.set(K.xR + 0.125, K.F + 0.005, K.KF - 0.07); root.add(fe);
   const can = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.33, 24), new THREE.MeshPhysicalMaterial({ color: 0xf3f3f1, roughness: 0.25, clearcoat: 0.6 }));
   can.position.y = 0.165; fe.add(can);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0435, 0.0435, 0.13, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.4 })); band.position.y = 0.11; fe.add(band);

@@ -25,6 +25,7 @@ import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
 import { AsyncNumber } from './asyncnumber.js';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
+import { BODY } from '../camper/exterior/contour.js';
 import { mirrorState } from './mirrors.js';
 import { lzExplode } from './explode.js';
 import { GI_GLSL, giUniforms } from './gi.js';
@@ -79,7 +80,7 @@ uniform vec3 lzWellMin;                    // the sink cabinet reaches down past
 uniform vec3 lzWellMax;
 centroid varying vec3 vLzView;
 uniform float lzOutGain;
-uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and the side walls (|z|)
+uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and, at the seam, of the side walls (|z|), which lean in above it
 uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x0, x1, y0, y1): two in the passenger side, two in the driver side
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
 ${DATA_GLSL}uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
@@ -115,7 +116,7 @@ int lzInWall( vec3 w, vec3 n ) {
   if ( p.y < lzBoxMin[ 0 ].y || p.y > lzBoxMax[ 0 ].y || p.y < lzWing.x && abs( p.z ) > lzWing.y ) return 0;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( p.x > lzWallOut.x && p.x < lzBoxMin[ 0 ].x + 0.002 && p.z > ${(OPENINGS.entryDoor.frameZ[0] - 0.03).toFixed(3)} && p.z < ${(OPENINGS.entryDoor.frameZ[1] + 0.03).toFixed(3)} && p.y < ${(OPENINGS.entryDoor.frameTopY + 0.03).toFixed(3)} ) return q.x > 0.3 || q.x > - 0.5 && p.x > lzWallOut.x + 0.012 ? 1 : 0;
-  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
+  if ( abs( p.z ) > lzBoxMax[ 0 ].z - 0.002 && abs( p.z ) < lzWallOut.y - ${BODY.tumble.toFixed(4)} * ( p.y - ( p.x > 0.6 ? ${CAMPER.seam.frontY.toFixed(3)} : ${CAMPER.seam.rearY.toFixed(3)} ) ) ) for ( int i = 0; i < 4; i ++ ) {          // only round the four side windows: the shell's own rounded corners lie in the wall's thickness too, and turned black
     vec4 o = lzWin[ i ]; if ( ( i < 2 ) == ( p.z > 0.0 ) && p.x > o.x && p.x < o.y && p.y > o.z && p.y < o.w ) return - sign( p.z ) * q.z > - 0.6 ? 1 : 0;       // all but what faces straight out: blind rails, stays, reveals
   }
   return 0;
@@ -194,7 +195,7 @@ function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5; }');
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.2 && abs( lzq.z ) < 0.5;\n  if ( lzq.y < lzWing.x && abs( lzq.z - ' + (CAMPER.basementHalfWidth + 0.001).toFixed(4) + ' ) < 0.0008 && dot( transpose( mat3( viewMatrix ) ) * normal, transpose( mat3( lzWorldToRig ) )[ 2 ] ) > 0.9 ) lzFragZone = 0; }');      // the last line: the skin over the sink cabinet\'s hole in the basement\'s wall (camper/exterior/shell.js)
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -355,7 +356,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzPlanes.value[1].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; shared.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
-  shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
+  shared.lzWallOut.value.set(C.rearWallX + 0.006, BODY.seamHalf - 0.0045);      // 8 mm inside the leaning wall's face: the panes' room side, 12 mm deep, mirrors the room from top to bottom
   shared.lzWellMin.value.set(0.2030, C.floorY + 0.0050, 0.50); shared.lzWellMax.value.set(0.7540, C.wingBottomY + 0.05, 0.8740);      // the white skin round it is outdoors
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145

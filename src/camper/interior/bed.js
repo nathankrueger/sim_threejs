@@ -11,7 +11,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilStops } from './kit.js';
+import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
 import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, CEIL, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
@@ -119,8 +119,9 @@ export function buildBed(ctx) {
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
   slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], wood(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, P + 0.303, zW - 0.003], wood(), { grain: 'z', cast: false });
-  { const y1 = 3.10, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }
-  hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.135, hMid: 0.060, flat: 0.10 }), [2.93, 3.088, 0], -Math.PI / 2, 'noseValance');
+  { const y1 = 3.022, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }
+  // its front stands at x 2.78 right under the ceiling's cloth, which goes on behind it down the slope; black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3085, 8408)
+  { const yV = 3.150; hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.150, hMid: 0.070, flat: 0.10, straight: true, top: (z) => K.ceil(2.782, z) + 0.004 - yV }), [2.93, yV, 0], -Math.PI / 2, 'noseValance'); }
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];
     const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.78 - 0.030);        // stops 3 cm short of the nose valance (its front board stands at x 2.78), wallpaper shows between them (3079)
@@ -206,7 +207,7 @@ export function buildBed(ctx) {
     const hole = new THREE.CircleGeometry(0.0043, 20).rotateY(Math.PI / 2), head = new THREE.SphereGeometry(0.0028, 14, 8).scale(0.42, 1, 1), hz = [-0.700, -0.354, -0.006, 0.349, 0.696], sz = [0.040, 0.274, 0.475];
     root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0194, yR + 0.016, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', map: ht, roughness: 0.9 })));
     root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0004, yT + 0.006, z]])), new THREE.MeshStandardMaterial({ name: 'wallScrew', color: 0x8a857b, roughness: 0.5, metalness: 0.4 }))); }
-  { const bead = lmat('jointBead'), b = 0.0105; for (const [x0, x1] of [[E - 0.003, E + b], [WX - b, WX + 0.003]]) ceilWall(root, [x0, (x, z) => K.ceil(x, z) - 0.0095, -zW + 0.004], [x1, zW - 0.004], bead, { cast: false }).name = 'ceilingBead'; }
+  ceilBead(root, E, 0.004, -zW + 0.004, zW - 0.004); ceilBead(root, WX - 0.0005, -0.0035, K.DUF - 0.010, K.UF + 0.010);
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.056 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
   registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });

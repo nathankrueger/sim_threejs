@@ -3,7 +3,7 @@
 // (wallpaper walls, felt ceiling, floors, bed platform) and the aluminum seam
 // molding with white vinyl insert that wraps the whole camper.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, CEIL, ceilingYAt } from '../../layout.js';
+import { CAMPER, OPENINGS, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -94,11 +94,12 @@ export function buildShell(app, group) {
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
-  // the sink cabinet's bottom stands out of the basement under the passenger wing (sinkWell below): a white skin 4 mm round it, so that from outside the
-  // strip between wing and bed rail is one pale panel (9458) and nobody looks into the cabinet's box
-  const w = SINK_WELL, e = 0.004, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.004, Z0 = C.basementHalfWidth - 0.006, Z1 = w.z + e, face = (...p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => p[i]), 3)); g.computeVertexNormals(); return g; };
-  const skin = [face([X0, Y0, Z0], [X1, Y0, Z0], [X1, Y0, Z1], [X0, Y0, Z1]), face([X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1]), face([X0, Y0, Z0], [X0, Y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0]), face([X1, Y0, Z1], [X1, Y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1])];
-  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL]), ...skin].map(prepMerge));
+  // the sink cabinet's bottom reaches out of the basement under the passenger wing (sinkWell below) and its hole goes through the basement's wall. Seen from outside
+  // the wall is whole there, one even pale strip between wing and bed rail (9458, 2824): a skin in the wall's own plane that shows only its outer side, so that
+  // from the cabin the cabinet stays open behind it. core/lightzones.js knows it by its place and counts it as outdoors
+  const w = SINK_WELL, e = 0.004, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.012, Z = C.basementHalfWidth + 0.001, sg = new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z); boxProjectUV(sg, 0.5);
+  const skin = new THREE.Mesh(sg, gel); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
+  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL])].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
@@ -147,7 +148,7 @@ function buildInnerSkin(app, group) {
   const plainMat = new THREE.MeshStandardMaterial({ color: 0x8e8a83, roughness: 0.9 });
 
   const add = (geo, material, name, uvTile = 0.6, grain = 'x') => {
-    boxProjectUV(geo, uvTile, { grainAxis: grain });
+    if (uvTile) boxProjectUV(geo, uvTile, { grainAxis: grain });
     const m = new THREE.Mesh(geo, material);
     m.name = name; m.receiveShadow = true; m.castShadow = true;
     makeCutMesh(m, app.root);
@@ -158,7 +159,7 @@ function buildInnerSkin(app, group) {
   // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z; their upper edge follows the side ceiling. Over the cabinets and the bath,
   // where nobody sees it, ceiling and walls are tucked in under the outer shell's rounded edge, or they come through it (1 cm) and throw a jagged shadow on it
   const ss = THREE.MathUtils.smoothstep, tuck = (x, z) => Math.max(0, Math.abs(z) - 1.125) * (0.8 * (1 - ss(x, 0.4, CEIL.x0)) + 0.9 * ss(-x, 1.99, -xR));
-  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.52, 2.1, CEIL.x0, 1.0, 0.4, -1.98, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010 - tuck(x, zI + 0.003)));
+  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.77, 2.70, 2.63, 2.52, 2.1, CEIL.x0, 1.0, 0.4, -1.98, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010 - tuck(x, zI + 0.003)));
   const sideShape = new THREE.Shape([V2(xR, yW), V2(xF0, yW), V2(xF, yP), V2(lowI.x, yP), V2(tipI.x, tipI.y), ...top]);
   const right = flipWinding(new THREE.ShapeGeometry(sideShape)); // faces -Z
   { const n = right.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); }
@@ -168,16 +169,21 @@ function buildInnerSkin(app, group) {
   left.translate(0, 0, -zI - 0.003);
   add(left, wallMat, 'innerWallLeft', 0.9);
 
-  // Ceiling (faces down): a net over ceilingYAt(), then the inside of the sloping nose
-  const net = (rows, zs, at) => {             // rows of points across the cabin, rear to front, seen from below
-    const v = [], ix = [], n = zs.length; rows.forEach((x) => zs.forEach((z) => v.push(...at(x, z)))); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  // Ceiling (faces down): a net over ceilingYAt() with the padded roll on both sides, then the inside of the sloping nose
+  const net = (rows, zs, at, tile = 0.8, v0 = 0) => {             // rows of points across the cabin, rear to front, seen from below; the weave follows the cloth round every bend
+    const v = [], uv = [], ix = [], n = zs.length, P = rows.map((x) => zs.map((z) => at(x, z))), run = []; P.forEach((r, i) => { let c = r[0][2] + v0; r.forEach((q, j) => {
+      if (j) c += Math.hypot(q[1] - r[j - 1][1], q[2] - r[j - 1][2]); run[j] = i ? run[j] + Math.hypot(q[0] - P[i - 1][j][0], q[1] - P[i - 1][j][1]) : q[0]; v.push(...q); uv.push(run[j] / tile, c / tile); }); }); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
-  const half = [0.035, 0.3, 0.56, 0.60, 0.615, 0.63, 0.645, 0.66, 0.675, 0.69, 0.70, 0.75, 0.9, 1.125, zC], zs = [...half.map((z) => -z).reverse(), 0, ...half], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z];
-  add(net([xR - 0.012, -1.98, 0.4, 1.0, CEIL.x0], zs, cy), feltMat, 'ceiling', 0.8);
-  add(net([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.52, CEIL.end], zs, cy), feltMat, 'ceilingSlope', 0.8);
-  add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0.8);        // the ceiling's cloth goes on behind the valance (3079, 3085)
-  add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0.8);
+  const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.125, zC], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z], half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
+  const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
+    const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { if (j >= nr) return cy(x, s * out[j - nr]); const [a, y] = rollAt(x)[j]; return [x, y + 0.003, s * a]; };
+    return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
+  };
+  add(cloth([xR - 0.012, -1.98, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
+  add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.66, 2.70, 2.74, 2.78, CEIL.end]), feltMat, 'ceilingSlope', 0);
+  add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
+  add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);
 
   // Bed platform base (top at yP) inside the cabover
   const plat = new THREE.PlaneGeometry(lowI.x - xF, 2 * zC);

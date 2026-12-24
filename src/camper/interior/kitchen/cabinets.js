@@ -69,7 +69,7 @@ export function buildKitchenCabinets(ctx) {
   // under the sink: one open space whose flat floor lies just above the camper's own floor (user), so it reaches below the wing
   // floor; its back stands where the truck's bed side begins. Open top, sides notched: the sink bowl hangs in it
   const sinkFloor = K.F + 0.020, sinkDeep = 0.372;
-  hollowBox(base, sx0, sx1, sinkFloor, trayY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192, back: K.CT - 0.256 } });   // the back stops below the drain, which hangs over it
+  const well = hollowBox(base, sx0, sx1, sinkFloor, trayY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192, back: K.CT - 0.256 } });   // the back stops below the drain, which hangs over it
   // forward drawer bay: a thin deck over the propane locker (compartments.js, top 2.151), closed in front below the drawer box
   hollowBox(base, fx0, fx1, 2.1560, drawerY[1], depth, { t: 0.0045 });
   slab(base, [fx0 - 0.004, drawerY[0] - 0.008, -0.031], [fx1 + 0.004, 2.1512, -0.0200], lmat('cabInterior'), { cast: false });
@@ -83,8 +83,10 @@ export function buildKitchenCabinets(ctx) {
   const tilt = tipDoor({ run: base, x0: sd0 - 0.012, x1: sd1 + 0.012, y0: trayY[0] - 0.012, y1: trayY[1] + 0.012, id: 'kitchen.sinkDrawer', label: 'Sink tilt-out tray (sponge)', group: G, maxAngle: THREE.MathUtils.degToRad(40), pull: { centered: true } });
   spongeTray(tilt.pivot, trayY[1] - trayY[0] + 0.024, sd1 - sd0);
   const sw = (sx1 - sx0) / 2, dh = doorY[1] - doorY[0];
-  hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', maxAngle: THREE.MathUtils.degToRad(80), id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { vertical: true, x: sw + 0.010 - 0.028, y: dh / 2 + 0.012 - 0.287 } });
-  hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { vertical: true, x: -(sw + 0.010 - 0.028), y: dh / 2 + 0.012 - 0.287 } });
+  const doorL = hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', maxAngle: THREE.MathUtils.degToRad(80), id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { vertical: true, x: sw + 0.010 - 0.028, y: dh / 2 + 0.012 - 0.287 } });
+  // the box reaches out under the wing, where from outside only the basement's flat wall shows (camper/exterior/shell.js): out there it is drawn only while one of its fronts is open
+  const doorR = hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { vertical: true, x: -(sw + 0.010 - 0.028), y: dh / 2 + 0.012 - 0.287 } });
+  well.userData.static = false; well.userData.bakeShow = true; app.onUpdate(() => { well.visible = [tilt, doorL, doorR].some((d) => d.act.raw > 0 || d.act.moving) || app.zoneOf?.(app.camera.position) === 1; });
   drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.027, y1: drawerY[1] + 0.012, depth: 0.46, boxX: [fx0 + 0.013, fx1 - 0.013], boxY: [2.1580, drawerY[1] - 0.004], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G });
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
   const [rx0, rx1] = L(...KITCHEN.rangeX);
@@ -158,11 +160,12 @@ export function buildKitchenCabinets(ctx) {
   ctx.hoodTop = hoodTop;
   const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.10), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, U.U3[1] - 0.005);
   const xh = u2[1] + 0.0125;                                       // where the frame steps up: over the hood it ends above the hood's steel
-  faceFrame(up, ux0, xh, K.upperBot, K.upperTop, [
+  const ut = K.ceil(0, K.UF) + 0.004;                              // the frame shows as a dark strip over the doors, up to the bead under the ceiling (3085, 5576)
+  faceFrame(up, ux0, xh, K.upperBot, ut, [
     [u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
     [u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
   ]);
-  faceFrame(up, xh, ux1, hoodTop - 0.010, K.upperTop, [[u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02]]);
+  faceFrame(up, xh, ux1, hoodTop - 0.010, ut, [[u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02]]);
   hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });

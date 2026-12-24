@@ -139,12 +139,18 @@ export const CAMPER = {
   },
 };
 
-/** Cabin ceiling at (x, z): a low gable, then the padded fold down to the side ceilings; over the bed all of it falls toward the nose (3085, 2802, 3076). */
-export const CEIL = { slope: 0.07, fold: [0.60, 0.70], drop: 0.097, side: 0.19, x0: 1.42, fall: 0.128, end: 2.72 };
+/** Cabin ceiling at (x, z): a low gable, then the padded roll down to the side ceilings; over the bed all of it falls toward the nose and bends down into
+ * its slope behind the valance (3085, 2802, 3076, 3079). Across the roll this is a line hidden inside it, for the tops of walls: the cloth itself is rollAt(). */
+export const CEIL = { slope: 0.07, fold: [0.612, 0.70], drop: 0.105, side: 0.19, x0: 1.42, fall: 0.128, end: 2.84, tip: [3.332, 2.482],
+  // the roll's outline from its crease to the side ceiling: [toward the wall, share of its height]. Read where it meets a wall: 3085, 3109 (both sides of the front wall), 2802, 5576, 2340
+  roll: [[0, 0], [-0.007, 0.17], [-0.010, 0.36], [-0.0088, 0.56], [-0.0048, 0.73], [0.0035, 0.87], [0.014, 0.97], [0.028, 1.03], [0.052, 1.045], [0.088, 1]] };
 export function ceilingYAt(x, z = 0) {
-  const E = CEIL, a = Math.abs(z), t = Math.min(1, Math.max(0, (a - E.fold[0]) / (E.fold[1] - E.fold[0]))), k = t * t * (3 - 2 * t), f = Math.max(0, Math.min(x, E.end) - E.x0);
-  return CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * a - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose
+  const E = CEIL, a = Math.abs(z), q = Math.min(1, Math.max(0, (x - 2.55) / 0.12)), w = 0.25 * q * q * (3 - 2 * q), a0 = E.fold[0] - w, t = Math.min(1, Math.max(0, (a - a0) / (E.fold[1] + w - a0))), k = t * t * (3 - 2 * t), f = Math.max(0, x - E.x0);
+  const y = CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * a - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose
+  const n = E.tip[1] + (1.217 - 0.070 * Math.min(1, Math.max(0, (a - 0.6) / 0.57))) * (E.tip[0] - x), h = Math.max(0, 0.08 - Math.abs(y - n)) / 0.08; return Math.min(y, n) - h * h * 0.02;      // the slope of the nose, the bend between them 15 cm long. The roll ends before it: from x 2.55 to 2.67 the step spreads out until it is gone (3079, 3085)
 }
+/** The roll's cloth at x, from the crease to the side ceiling: [|z|, y] of every point of its outline. */
+export function rollAt(x) { const [a, b] = CEIL.fold, y = ceilingYAt(x, a), h = y - ceilingYAt(x, b), s = Math.min(1, Math.max(0, (h - 0.010) / 0.026)); return CEIL.roll.map(([d, k]) => [a + (d < 0 ? d * s : d), y - (k * s + Math.max(0, d) / (b - a) * (1 - s)) * h]); }      // where it ends it flattens into the slope
 
 // Convenience: x measured forward from the rear wall's inner face, in inches
 export const xr = (inches) => CAMPER.interior.xRear + inches * IN;

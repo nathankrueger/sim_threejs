@@ -120,7 +120,7 @@ export function buildDoor(app, group) {
   }
   // etched flying geese on the upper glass, swoosh continuing across the slab (photo 5813, traced)
   const zMid = (z0 + z1) / 2, local = (z, y) => [z - zMid, y - y0];
-  const goose = flatDecal(geese, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (z, y) => [z - 0.0665, y - 2.870 + 1.290]);
+  const goose = flatDecal(geese, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (z, y) => [z - 0.0665, y - 2.870 + 1.425]);
   goose.position.z = -dt / 2 + 0.0065; door.add(goose);
   const dsw = flatDecal(rearSwooshDoor, vinylMat(), (z, y) => local(z, y + 0.021 + 0.021 * z));     // carries on the stripe of the walls beside it
   dsw.position.z = 0.0092; door.add(dsw);

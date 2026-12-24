@@ -5,7 +5,7 @@
 //   +x = viewer's right when facing the cabinet, +y = up, +z = out of the face.
 // makeRun(dir, faceCoord) returns a Group oriented/positioned for that face.
 import * as THREE from 'three';
-import { CAMPER, ZONES, xr, IN, ceilingYAt } from '../../layout.js';
+import { CAMPER, ZONES, xr, IN, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -141,13 +141,31 @@ export function slab(parent, min, max, material, opts = {}) {
 }
 
 /** Places across the cabin where the ceiling bends, between z0 and z1 (for tops that follow it). */
-export const ceilStops = (z0, z1) => [z0, ...[-0.9, -0.70, -0.675, -0.65, -0.625, -0.60, -0.3, 0, 0.3, 0.60, 0.625, 0.65, 0.675, 0.70, 0.9].filter((z) => z > z0 + 0.004 && z < z1 - 0.004), z1];
+export const ceilStops = (z0, z1) => [z0, ...[-0.9, -0.70, -0.66, -0.612, -0.3, 0, 0.3, 0.612, 0.66, 0.70, 0.9].filter((z) => z > z0 + 0.004 && z < z1 - 0.004), z1];
 /** A wall across the cabin (thin along x) whose top runs up to the ceiling's own line; y0 may be a function of z too (a bead along the ceiling). */
 export function ceilWall(parent, [x0, y0, z0], [x1, z1], material, { tile = 0.9, over = 0.005, cast = true } = {}) {
   const zs = ceilStops(z0, z1), g = new THREE.BoxGeometry(x1 - x0, 1, 1, 1, 1, zs.length - 1), p = g.attributes.position, n = zs.length - 1;
   for (let i = 0; i < p.count; i++) { const x = (x0 + x1) / 2 + p.getX(i), z = zs[Math.round((p.getZ(i) + 0.5) * n)]; p.setXYZ(i, x, p.getY(i) > 0 ? K.ceil(x, z) + over : typeof y0 === 'function' ? y0(x, z) : y0, z); }
   boxProjectUV(g, tile, { grainAxis: 'y' }); g.computeVertexNormals();
   const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
+}
+/**
+ * The pale bead where a wall across the cabin meets the ceiling, on the wall's face at x, `d` thick (negative: toward the rear), from z0 to z1: a flat strip under the
+ * ceiling, a thin line round the end of the padded roll (3085, 2802, 5576).
+ */
+export function ceilBead(parent, x, d, z0, z1) {
+  const p = [], flat = (z) => [z, K.ceil(x, z), 0.0085], [a, b] = CEIL.fold, roll = rollAt(x).map(([q, y], i, r) => [q, y, i === r.length - 1 ? 0.0085 : 0.0032]);
+  for (const z of ceilStops(z0, z1)) { const s = Math.sign(z), q = Math.abs(z); if (q < a - 1e-6 || q > b + 1e-6) p.push(flat(z)); else if (z === s * a) (s > 0 ? roll : [...roll].reverse()).forEach(([o, y, t]) => p.push([s * o, y, t])); }
+  const v = [], ix = [], n = p.length, off = p.map((q, i) => {                                                 // down and toward the middle, square to the cloth
+    if (i === 0 || i === n - 1 || q[2] > 0.005) return [q[0], q[1] - q[2]];
+    const [a0, b0] = [p[i - 1], p[i + 1]], dz = b0[0] - a0[0], dy = b0[1] - a0[1], L = Math.hypot(dz, dy) || 1; return [q[0] + dy / L * q[2], q[1] - dz / L * q[2]]; });
+  const quad = (A, B, C, D) => { const o = v.length / 3; v.push(...A, ...B, ...C, ...D); ix.push(...(d < 0 ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2])); };
+  for (let i = 0; i + 1 < n; i++) {
+    const [z, y] = p[i], [zz, yy] = p[i + 1], [w, u] = off[i], [ww, uu] = off[i + 1];
+    quad([x + d, u, w], [x + d, uu, ww], [x + d, yy + 0.004, zz], [x + d, y + 0.004, z]); quad([x, u, w], [x, uu, ww], [x + d, uu, ww], [x + d, u, w]);      // its face and its underside
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'ceilingBead'; m.receiveShadow = true; parent.add(m); return m;
 }
 
 /** Lay the wood-look floor tiles on a slab: rows along `run` ('x' or 'z'), the first row's edge and the tiles' origin at `at` = [x, z] (world). */

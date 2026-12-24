@@ -221,9 +221,9 @@ function buildWaterHeaterPanel(ctx) {
   const [sx0, sx1] = KITCHEN.stileX;
   const g = new THREE.Group();
   g.rotation.y = Math.PI;
-  g.position.set((sx0 + sx1) / 2, K.CT - 0.115, K.KF - 0.002);
+  g.position.set((sx0 + sx1) / 2, 2.2540, K.KF - 0.002);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
   root.add(g);
-  g.add(plate(0.068, 0.09, 0.006, 0.006, lmat('black')));
+  g.add(plate(0.085, 0.0705, 0.006, 0.006, lmat('black')));
   const label = (txt, x, y, size = 9, color = '#ddd') => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 32;
     const x2 = c.getContext('2d'); x2.fillStyle = color; x2.font = `bold ${size * 2}px sans-serif`; x2.textAlign = 'center'; x2.fillText(txt, 64, 22);
@@ -231,20 +231,19 @@ function buildWaterHeaterPanel(ctx) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0075), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.set(x, y, 0.0015); m.userData.noPick = true; g.add(m);
   };
-  label('GAS', -0.021, 0.036); label('ELECTRIC', 0.021, 0.036, 8); label('ON', -0.021, -0.034); label('ON', 0.021, -0.034); label('RESET', 0, -0.022, 7);
-  label('WATER HEATER', 0, -0.041, 6, '#bbb');
-  const gas = rocker({ w: 0.012, h: 0.024 }); gas.group.position.set(-0.021, 0.004, 0.001); g.add(gas.group);
-  const el = rocker({ w: 0.012, h: 0.024 }); el.group.position.set(0.021, 0.004, 0.001); g.add(el.group);
+  label('GAS', -0.0265, 0.0175); label('ELECTRIC', 0.0265, 0.0175, 8); label('ON', -0.0265, -0.0165); label('ON', 0.0265, -0.0165); label('RESET', 0, -0.0175, 7);
+  label('WATER HEATER', 0.006, -0.0262, 7, '#bbb');
+  const gas = rocker({ w: 0.012, h: 0.024 }); gas.group.position.set(-0.0265, 0.0005, 0.001); g.add(gas.group);
+  const el = rocker({ w: 0.012, h: 0.024 }); el.group.position.set(0.0265, 0.0005, 0.001); g.add(el.group);
   const reset = new THREE.Mesh(boxGeo(0.01, 0.018, 0.008, { r: 0.002 }), new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
-  reset.position.set(0, 0.004, 0.004); g.add(reset);
+  reset.position.set(0, 0.0005, 0.004); g.add(reset);
   // warning sticker below
-  const c = document.createElement('canvas'); c.width = 160; c.height = 96;
-  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 160, 96); x2.fillStyle = '#c8101b'; x2.fillRect(0, 0, 160, 26);
-  x2.fillStyle = '#fff'; x2.font = 'bold 20px sans-serif'; x2.textAlign = 'center'; x2.fillText('WARNING', 80, 20);
-  x2.fillStyle = '#c8101b'; x2.font = 'bold 15px sans-serif'; x2.fillText('TURN HOT WATER', 80, 46); x2.fillText('HEATER OFF', 80, 66); x2.fillText('BEFORE DRIVING', 80, 86);
+  const c = document.createElement('canvas'); c.width = 160; c.height = 80;
+  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 160, 80);
+  x2.fillStyle = '#b3202a'; x2.textAlign = 'center'; x2.font = 'bold 25px sans-serif'; x2.fillText('WARNING', 80, 28); x2.font = 'bold 15.5px sans-serif'; x2.fillText('TURN HOT WATER', 80, 50, 150); x2.fillText('OFF BEFORE DRIVING', 80, 70, 150);      // red on white, three lines (3096)
   const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
-  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.036), new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
-  sticker.position.set(0, -0.08, 0.0005); sticker.userData.noPick = true; g.add(sticker);
+  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.026), new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
+  sticker.position.set(0.001, -0.0505, 0.0005); sticker.userData.noPick = true; g.add(sticker);
 
   const w = { gasSw: false, elecSw: false, lockout: false, noGasTime: 0 };
   ctx.waterHeaterPanel = w;
