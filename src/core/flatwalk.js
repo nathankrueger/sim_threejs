@@ -31,7 +31,7 @@ export function installFlatWalk(app) {
     if (all) for (let d = 0; d < draw.length; d++) learn(d); else { for (let d = frame & 3; d < draw.length; d += 4) learn(d); for (const i of fast.dirtied) if (where[i] >= 0) { learn(where[i]); open.push(where[i]); } } fast.taken();
   }; const open = [];
   const back = () => { if (!away) return; scene.children = away; away = null; for (const k of kids) k[0].children = k[1]; cull.given = false; };
-  const sync = () => { if (version !== fast.version) gather(); if (!fine) return false; if (frame !== fast.frame) { frame = fast.frame; refresh(); } if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } } return true; };
+  const sync = () => { if (fast.version < 0) return false; if (version !== fast.version) gather(); if (!fine) return false; if (frame !== fast.frame) { frame = fast.frame; refresh(); } if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } } return true; };
   const walk = (cam) => {
     if (!sync()) return;
     const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, B = app.batch, k2 = (cull.k / cull.minPx) ** 2; F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
