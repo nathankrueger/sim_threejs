@@ -175,7 +175,7 @@ export const GHO = (() => {
   const top = smooth([[bp + 0.002, 1.9180], [2.70, 1.9170], [2.80, 1.9120], [2.90, 1.9025], [3.00, 1.8865], [3.08, 1.8660], [3.16, 1.8375], [3.24, 1.8005], [3.32, 1.7560], [3.42, 1.6930], [3.56, 1.6020]], 3);
   const e = top[top.length - 1], c0 = offPath(top, GAP), ce = c0[c0.length - 1], K = [FX, ce[1] - 0.65 * (FX - ce[0])], cut = [...c0.slice(0, -1), ...turn(ce, K, [FX, 1.30], 0.15), [FX, 1.40]].filter((p, i, a) => !i || p[0] >= a[i - 1][0] - 1e-6);
   const sail = offPath(cut, -(GAP - W));                       // edge of the paint round the window and the mirror sail
-  const front = { x: xF, mould: top, cut, hole: sail, tip: [3.527, 0], foot: 3.527 };       // the visible glass ends on an upright line (9458: 3.52 at both ends; 6810, 5683)
+  const front = { x: xF, mould: top, cut, hole: sail, tip: [3.504, 0], foot: 3.504 };       // the visible glass ends on an upright line (9458, 6810, 5683), right in front of the glass run inside the door
   // rear: level top, 10 cm corner, upright rear edge, tight lower corner, then the belt kicks down over 15 cm
   const kick = smooth([[1.6765, 1.5370], [1.7220, 1.5075], [1.7615, 1.4870], [1.8200, 1.4680], [1.8800, 1.4622], [1.9400, beltAt(1.94)]], 3), P0 = [1.6955, 1.9255], P1 = [1.6765, 1.5370];
   const line = [[bp - 0.002, 1.9180], [2.20, 1.9235], [1.95, 1.9250], ...turn([1.95, 1.9250], P0, P1, 0.098), ...turn(P0, P1, kick[4], 0.034, 10), ...kick.slice(5)]; for (let x = 1.98; x < bp - 0.002; x += 0.04) line.push([x, beltAt(x)]); line.push([bp - 0.002, beltAt(bp - 0.002)]);

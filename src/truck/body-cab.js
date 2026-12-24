@@ -169,12 +169,13 @@ export function buildCab(root) {
   const holeR = rm(M), rearPaint = door(CX, RX, [...R.cut.slice(0, -1).reverse(), ...holeR]);
   const cutF = offPath(F.cut, -0.007), cutR = offPath(R.cut, 0.007);           // the black inner frame stays 7 mm inside the shut line
 
+  const RIM = [[F.foot + 0.052, 1.352], [F.foot + 0.024, 1.650]];                    // the sail's raised slanted rim that catches the light (6810 and 5683 agree)
   const defs = {
     front: {
       hinge: FX, x0: BX, x1: FX, handle: handleAt.front, clipY: beltAt(FX) - 0.004, paint: frontPaint, glass: winF(0.004, 0.012, 0.012, -0.03), open: winF(EYE, 0, 0, M - 0.0025),
       inner: [...belt(BX + 0.006, FX - 0.010, -0.030), ...cutF.slice().reverse().filter((p) => p[1] > beltAt(FX - 0.01) - 0.02 && p[0] > BX + 0.006), [BX + 0.006, cutF[0][1]]],
       panel: [[F.x + 0.0005, beltAt(F.x) + 0.0085], ...upTo(offPath(F.hole, -0.0025), F.x + 0.0005, false).reverse().map(([x, y]) => [Math.max(BX + 0.0015, x), y]), [BX + 0.0015, beltAt(BX) + 0.0085]],
-      mould: [toSail(upTo(F.mould, F.x - 0.003, true), 0.010), belt(BX + 0.0005, F.foot + 0.012, 0)], out: [1, -1],
+      mould: [toSail(upTo(F.mould, F.x - 0.003, true), 0.010), belt(BX + 0.0005, RIM[0][0], 0)], out: [1, -1],
     },
     rear: {
       hinge: RX, x0: CX, x1: RX, handle: handleAt.rear, clipY: D.beltF - 0.004, paint: rearPaint, glass: winR(0.004, 0.012), open: winR(EYE, 0),
@@ -183,8 +184,9 @@ export function buildCab(root) {
       mould: [[[R.x + 0.003, polyAt(R.mould.slice(0, 3), R.x)], ...R.mould.filter((p, i) => p[0] < R.x || i > 40)]], out: [-1],
     },
   };
-  // the moulding's section: a flat satin strip, flush with the paint, with sharp edges, falling away to the glass (7811, 6810, 5683); 2 cm high along the belt, 13 mm round the rest
-  const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[0, -0.008], [0, PO - 0.0010], [0.0006, PO + 0.0003], [0.0016, PO + 0.0005], [0.0140, PO + 0.0005], [0.0150, PO + 0.0003], [0.0156, PO - 0.0008], [0.0159, PO - 0.0110], [0.0162, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
+  // the moulding's section: a flat satin strip, flush with the paint, with sharp edges, falling away to the glass (7811, 6810, 5683); 2 cm high along the belt, 13 mm
+  // round the rest. It lies over the paint's rounded edge: a gap there read as a black line under the strip, and a bevel of its own as a dotted light one
+  const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[-0.0042, PO - 0.0030], [-0.0042, PO + 0.0001], [-0.0040, PO + 0.0004], [0.0138, PO + 0.0005], [0.0150, PO + 0.0001], [0.0156, PO - 0.0010], [0.0159, PO - 0.0110], [0.0162, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
   const plane = (hx) => (pts) => pts.map(([X, Y]) => [X - hx, (Y - Yp) / ct]);
   const dip = (Y) => { const y = Yp + Y * ct; return (skinY(y) - ghZ(y) - (skinY(1.7) - ghZ(1.7))) * ct; };   // below the belt the door skin leaves the glass's plane: what lies on it follows (front window's dropped sill)
   const mould = (L, hx, sg, name) => { const P = plane(hx)(L), N = offPath(P, sg); return sweep(P.length, (i) => { const w = lerp(1.20, 0.84, ss(0.015, 0.110, L[i][1] - beltAt(L[i][0]))), a = [N[i][0] - P[i][0], N[i][1] - P[i][1]], o = (M - 0.0006) * (1 - w); return [[P[i][0] + a[0] * o, P[i][1] + a[1] * o, dip(P[i][1])], [a[0] * w, a[1] * w, 0], [0, 0, 1]]; }, PROF, blkSatin, name); };      // w: width, its outer edge staying where it is
@@ -216,16 +218,18 @@ export function buildCab(root) {
     // in the window plane: black inner frame, reveal moulding, gloss B-pillar panel, mirror sail, flush glass
     const upper = new THREE.Group(); upper.name = 'doorUpper_' + key; upper.position.set(0, Yp, GH.z0); upper.rotation.x = -D.tumble; door.add(upper);
     const frameShape = shapeFrom(up(def.inner)); frameShape.holes.push(new THREE.Path(up(def.open).map(([x, y]) => new THREE.Vector2(x, y))));
-    const frame = slab(frameShape, 0.028, 0.002, jambMat, 2); frame.name = 'doorSurround_' + key; frame.position.z = 0.004; upper.add(frame);
+    const frame = slab(frameShape, 0.028, 0.0003, jambMat, 1); frame.name = 'doorSurround_' + key; frame.position.z = 0.004; upper.add(frame);
     def.mould.forEach((P, i) => upper.add(mould(P, hx, def.out[i], 'windowMoulding_' + key)));
     const pp = slab(shapeFrom(up(def.panel)), 0.018, 0.0015, blk, 2); pp.name = 'bPillarPanel_' + key; pp.position.z = PO - 0.0004; upper.add(pp);
     if (kind === 'front') {                                       // matte sail: front edge parallel to the shut line, carries the mirror (2772, 6271)
       const hl = holeF.length - 1, tipI = holeF.findIndex((p) => p[0] > F.tip[0] - 0.004), edge = offPath(holeF, -0.0035).slice(tipI, hl), X1 = F.hole[F.hole.length - 1][0] - 0.0025, yb = (x) => beltAt(x) - M + 0.0025;
-      const sl = [[sailX(1.34), yb(F.foot)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
+      const xb = RIM[0][0], ya = (x) => beltAt(x) + M + 0.0010, sl = [[sailX(1.34), ya(F.foot)], [xb, ya(xb)], [xb, yb(xb)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
       const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = subdivide(sail.geometry, 0.020), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y)); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
-      const rim = plane(hx)([[3.618, 1.352], [3.548, 1.650]]), nx = [Math.cos(-0.23), Math.sin(0.23), 0];                    // raised slanted rim that catches the light (6810, 5683)
+      const rim = plane(hx)(RIM), rl = Math.hypot(rim[1][0] - rim[0][0], rim[1][1] - rim[0][1]), nx = [(rim[1][1] - rim[0][1]) / rl, (rim[0][0] - rim[1][0]) / rl, 0];
       upper.add(sweep(12, (i) => { const t = i / 11, p = [lerp(rim[0][0], rim[1][0], t), lerp(rim[0][1], rim[1][1], t)]; return [[p[0], p[1], PO + dip(p[1])], nx, [0, 0, 1]]; }, [[-0.0090, -0.002], [-0.0086, 0.0030], [-0.0072, 0.0044], [0.0060, 0.0044], [0.0074, 0.0030], [0.0082, -0.002]], blkSatin, 'mirrorSailRim_' + key));
     }
+    // rounded rubber seal between the pillar panel and the rear glass (6810, 5683, 7811)
+    if (kind === 'rear') { const L = plane(hx)([[R.x - 0.0062, beltAt(R.x) + 0.0105], [R.x - 0.0062, 1.9120]]); upper.add(sweep(2, (i) => [[L[i][0], L[i][1], PO], [1, 0, 0], [0, 0, 1]], [[-0.0055, -0.014], [-0.0055, -0.0040], [-0.0040, -0.0018], [-0.0015, -0.0006], [0.0015, -0.0006], [0.0040, -0.0018], [0.0055, -0.0040]], blkSatin, 'rearGlassSeal_' + key)); }
     const glassMat = outdoors(kind === 'front' ? TM.glassSide() : TM.glassPrivacy());   // rear doors: darker factory privacy glass
     const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     glassMat.clippingPlanes = [clip];
