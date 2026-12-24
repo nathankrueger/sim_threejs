@@ -35,7 +35,6 @@ export function plainMaterials(root) {
     if (!RELIEF.test(m.name)) for (const k of ['normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k] = null;
     for (const k of ['clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap']) if (m[k]) m[k] = null;
     if (m.isMeshPhysicalMaterial && !GLOSS.test(m.name)) { m.clearcoat = 0; m.sheen = 0; m.iridescence = 0; m.anisotropy = 0; }
-    if (m.isMeshPhysicalMaterial && !m.clearcoat && !m.sheen && !m.transmission && m.defines) delete m.defines.PHYSICAL;
     m.needsUpdate = true;
   } });
   console.info(`[slim] ${seen.size} materials`);
