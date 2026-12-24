@@ -186,7 +186,7 @@ export function buildDash(root, screens, out) {
     const P = [[-0.1850, -0.1100, -0.1060], [-0.1780, -0.0600, -0.1060], [-0.1650, -0.0350, -0.1060], [-0.1500, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], Q = [[-0.1600, -0.1100], [-0.1550, -0.0680], [-0.1450, -0.0520], [-0.1360, -0.0490], [0.0900, -0.0490], [0.1260, -0.0490], [0.1840, -0.0490], [0.1935, -0.0530], [0.1995, -0.0640], [0.2060, -0.0960], [0.2110, -0.1500]];      // its outline at the top and further down
     surf(P.map(([a, c, b0], i) => [[0.0020, 0], [0, 0.02], [-0.0060, 0.22], [-0.0200, 0.86], [-0.0260, 1], [-0.2000 - b0, 1.08]].map(([db, k]) => [lerp(a, Q[i][0], k), b0 + db, lerp(c, Q[i][1], k)])), (p) => [p[0] - 0.03, 0, p[2] + 0.12], DM.satin(), 'stackFoot', K);
     // behind it the dark front of the tunnel: nothing shows between stack, console and glovebox
-    const w = new THREE.Mesh(skin([1.19, 0.87].map((y) => [[3.625, y, -0.1650], [3.625, y, 0.2345]]), [-1, 0, 0]), DM.dull()); w.name = 'stackBack'; w.receiveShadow = true; g.add(w);
+    const w = new THREE.Mesh(skin([1.19, 0.985].map((y) => [[3.632, y, -0.2300], [3.632, y, 0.2300]]), [-1, 0, 0]), DM.dull()); w.name = 'stackBack'; w.receiveShadow = true; g.add(w);
   }
   // switches on the flank that faces the driver: brake-gain squeeze tabs, 4x4, exhaust brake, drive mode (7875, 0119)
   {

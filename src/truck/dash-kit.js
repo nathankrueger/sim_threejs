@@ -2,6 +2,7 @@
 // Dash parts are authored in a face frame: a = right, b = up the face, c = toward the seats.
 import * as THREE from 'three';
 import { TM } from './mats.js';
+import { INSIDE } from '../core/lightzones.js';
 import { toCreasedNormals } from '../core/geomfast.js';
 import { far } from '../core/far.js';
 import { roundedRectShape } from '../core/geom.js';
@@ -27,6 +28,8 @@ export const DM = {
   pad: () => { const m = std('dashPad', { color: 0x343436, roughness: 0.72 }); if (!m.bumpMap) { m.bumpMap = pebble(); m.bumpScale = 0.55; } return m; },
   /** flocked lining of the gloveboxes */
   liner: () => std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide }),
+  /** insulating mat under the dash; it reaches past the light zone of the cab */
+  felt: () => { const m = std('dashFelt', { color: 0x404145, roughness: 1 }); m.userData.room = INSIDE; return m; },
   seam: () => std('dashSeam', { color: 0x0c0c0d, roughness: 0.9 }),
   /** tone-on-tone thread on a see-through ribbon: at a distance it fades into one soft line instead of dots. v below 0.5 a row of stitches, above it the rim's cross lacing */
   thread: () => { const m = std('dashThread', { color: 0x3c3e42, roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = threads(); return m; },

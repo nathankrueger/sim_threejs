@@ -20,7 +20,7 @@ export function buildChassis(root) {
   const axleMat = UM.cast();
   // engine oil pan + transmission (10R140) + transfer case
   box(0.7, 0.18, 0.4, axleMat, 4.35, 0.6, 0, g);
-  box(1.0, 0.32, 0.38, axleMat, 3.2, 0.66, 0, g);
+  box(1.0, 0.285, 0.38, axleMat, 3.2, 0.6425, 0, g);      // its top stays under the cab's floor: it used to stand 1 cm out of the carpet beside the console
   box(0.36, 0.3, 0.42, axleMat, 2.55, 0.62, 0.05, g);
   // DEF tank (driver side), clear of the running board's arms
   box(0.36, 0.25, 0.20, TM.texBlack(), 2.40, 0.57, -0.63, g);
