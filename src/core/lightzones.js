@@ -330,7 +330,10 @@ export const ownCompile = new WeakMap();
 // `userData.room`: a material that knows better than the light zones' boxes where it is. 0 outdoors, 1 camper, 2 cab; OUTSIDE: a skin of the cab, its front face outdoors, its
 // back in the cab; INSIDE: cab, however far it reaches (but not in Explode). A number, not a line of its own in the shader, so that all of them share one program.
 export const OUTSIDE = 3, INSIDE = 4;
-const FACE = '#ifdef FLIP_SIDED\n#define lzOuterFace false\n#else\n#define lzOuterFace gl_FrontFacing\n#endif\n';      // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
+// The far side of a pane (twosided.js, `farSide`) is a number too (`ownSide` -1). three writes a program of its own for it (FLIP_SIDED); the finished build leaves that out
+// (vite.config.js). Only for those: a pane that three itself draws twice changes its side in the middle of a picture, and the number would not follow
+const TURN = '#ifndef FLIP_SIDED\ntransformedNormal *= ownSide;\n#endif\n', TURN_B = '#if defined( USE_TANGENT ) && ! defined( FLIP_SIDED )\nvBitangent *= ownSide;\n#endif\n';
+const FACE = '#ifdef FLIP_SIDED\n#define lzOuterFace false\n#else\n#define lzOuterFace ( ownSide > 0.0 && gl_FrontFacing )\n#endif\n';      // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
 
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
@@ -338,13 +341,13 @@ function patchMaterial(m) {
   const noSun = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
   const room = { value: m.userData.room ?? -1 };
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
-  m.onBeforeCompile = (shader, renderer) => {
-    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room;
+  m.onBeforeCompile = function (shader, renderer) {                          // `this` is m or its twin for the far side (twosided.js), which differs in nothing but the side
+    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room; shader.uniforms.ownSide = { value: this?.farSide ? -1 : 1 };
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
-    shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\ncentroid varying vec3 vLzView;').replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
+    shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\nuniform float ownSide;\ncentroid varying vec3 vLzView;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + TURN).replace('#include <normal_vertex>', '#include <normal_vertex>\n' + TURN_B).replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\nuniform float noSun;\nuniform float ownRoom;\n' + FACE + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
+      .replace('#include <common>', '#include <common>\nuniform float noSun;\nuniform float ownRoom;\nuniform float ownSide;\n' + FACE + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + chunks.LENS)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
