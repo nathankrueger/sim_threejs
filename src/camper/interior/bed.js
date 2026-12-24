@@ -86,8 +86,8 @@ export function buildBed(ctx) {
   const stepTop = K.stepTop, half = (ct.z[1] - ct.z[0]) / 2 + 0.115, rodY = Math.min(ct.y[1] + 0.066, P - 0.1), tieY = (rodY + stepTop) / 2 - 0.05;
   slab(root, [WX - 0.024, rodY - 0.008, czc - half], [WX - 0.001, rodY + 0.012, czc + half], lmat('pull'), { r: 0.003, cast: false }).name = 'cabThruTrack';
   const edge = (s) => czc + s * half + (s < 0 ? 0.017 : 0);      // the driver's side one hangs clear of the bench's round register
-  const curt = [-1, 1].map((s) => curtainPanel(root, { x: WX - 0.036, yTop: rodY - 0.004, yBot: stepTop + 0.012, zEdge: edge(s), zMeet: czc - s * 0.012, tieY }));
-  const ties = [-1, 1].map((s) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.010, 8, 22).rotateX(Math.PI / 2).scale(0.9, 1.5, 1.15), mat('curtainBlack')); t.position.set(WX - 0.036, tieY, edge(s) - s * 0.036); root.add(t); return t; });
+  const curt = [-1, 1].map((s) => curtainPanel(root, { x: WX - 0.042, yTop: rodY - 0.004, yBot: stepTop + 0.012, zEdge: edge(s), zMeet: czc - s * 0.012, tieY }));
+  const ties = [-1, 1].map((s) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.010, 8, 22).rotateX(Math.PI / 2).scale(0.9, 1.5, 1.15), mat('curtainBlack')); t.position.set(WX - 0.042, tieY, edge(s) - s * 0.036); root.add(t); return t; });
   const cabAct = new Actuator({ duration: 1.0, ease: ease.inOutCubic, value: 0, apply: (t) => { curt.forEach((c) => c.pose(t)); for (const tie of ties) tie.visible = t < 0.05; }, onStart: () => playSfx('whoosh', curt[0].mesh, { zone: 'camper', volume: 0.2 }) });
   registerInteractable([...curt.map((c) => c.mesh), ...ties], { id: 'bed.cabThruCurtain', label: 'Cab-thru window curtains', group: G, action: () => cabAct.toggle(), state: () => (cabAct.target > 0.5 ? 'Closed' : 'Open (tied back)'), verb: () => (cabAct.target > 0.5 ? 'Tie back' : 'Close') });
 
@@ -270,7 +270,7 @@ function curtainPanel(root, { x, yTop, yBot, zEdge, zMeet, tieY }) {
       const w = THREE.MathUtils.lerp(0.075 + 0.018 * v, Math.abs(zMeet - zEdge), t) * (1 - 0.42 * waist);
       const off = 0.017 * waist, amp = THREE.MathUtils.lerp(0.015, 0.008, t) * (1 - 0.35 * waist) * (0.75 + 0.35 * v) * (0.7 + 0.6 * vnoise(u * 4 + zEdge * 9, 1));
       const ph = u * Math.PI * 2 * folds + 1.6 * vnoise(u * 3 + zEdge * 5, v * 1.8);
-      pos.setXYZ(j * (nu + 1) + i, x + 0.011 * Math.exp(-((v / 0.045) ** 2)) + Math.sin(ph) * amp + 0.004 * (vnoise(u * 9, v * 5) - 0.5), y, zEdge + dir * (off + u * w));
+      pos.setXYZ(j * (nu + 1) + i, x + 0.017 * Math.exp(-((v / 0.045) ** 2)) + Math.sin(ph) * amp + 0.004 * (vnoise(u * 9, v * 5) - 0.5), y, zEdge + dir * (off + u * w));
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
   }
