@@ -133,6 +133,8 @@ export class App {
     // three gives the shadow map a colour picture as well, 67 MB that nobody ever looks at: the same target with one byte per point instead of four
     s.map = new THREE.WebGLRenderTarget(sm, sm, { format: THREE.RedFormat }); { const d = (s.map.depthTexture = new THREE.DepthTexture(sm, sm, THREE.UnsignedIntType)); d.name = 'sun.shadowMap'; d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; }
     s.camera.updateProjectionMatrix();                                       // three does this only when it makes the map itself
+    // and it gets its room on the chip at once: three knows only "no map yet" or "map drawn", and until the first shadows were drawn every surface read from a picture without memory
+    { const r = this.renderer, was = r.getRenderTarget(); r.initRenderTarget(s.map); r.setRenderTarget(s.map); r.clear(true, true, false); r.setRenderTarget(was); }
     this.scene.add(this.sun, this.sun.target);
     this.addCollider(new THREE.Box3(new THREE.Vector3(-1000, -1, -1000), new THREE.Vector3(1000, 0, 1000)), { walkable: true, solid: false, name: 'ground' });      // the ground you walk on, whatever is seen there
     this.sun.target.position.set(0.5, 1.5, 0);
