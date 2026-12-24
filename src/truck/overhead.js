@@ -7,7 +7,7 @@ import { D } from './dims.js';
 import { TM, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { roundedRectShape, cylinderBetween } from '../core/geom.js';
-import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
+import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, glassPoint, paneAt, paneNormal, PANE, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
 import { ss, lerp, fillet, dense, relief, bead, sdf } from './sculpt.js';
@@ -38,7 +38,7 @@ const cols = new Map(), column = (t) => {
   const L = Math.hypot(Q[0] - XB, Q[2] - z0), d = [(Q[0] - XB) / L, (Q[2] - z0) / L], yk = lerp(lerp(1.8765, 1.8885, ss(0.20, 0.40, z)), (y0 + Q[1]) / 2 - 0.0040, ss(0.82, 0.92, t)), C = [L - H, Q[1] + H]; let a = 0.3, T;      // roll: circle round C in the column's own upright plane
   for (let i = 0; i < 12; i++) { T = [C[0] + R * Math.sin(a), C[1] - R * Math.cos(a)]; a = Math.atan(2 * (T[1] - yk) / (T[0] * 0.45)); }
   const at = (r) => {
-    let l, y; if (r > 1) { const e = lerp(a, 1.65, r - 1); l = C[0] + R * Math.sin(e); y = C[1] - R * Math.cos(e); }
+    let l, y; if (r > 1) { const e = lerp(a, 1.45, r - 1); l = C[0] + R * Math.sin(e); y = C[1] - R * Math.cos(e); }
     else { l = r * T[0]; const K = 0.55 * T[0]; if (l < K) { const q = l / K; y = (1 + 2 * q) * (1 - q) ** 2 * y0 + q * (1 - q) ** 2 * K * s0 * d[0] + q * q * (3 - 2 * q) * yk; } else { const q = (l - K) / (T[0] - K); y = lerp(yk, T[1], q * q); } }
     return [XB + d[0] * l, y, z0 + d[1] * l];
   };
@@ -49,7 +49,7 @@ export const headEdge = (t) => column(t).Q;
 /** the line along which the trim over the doors runs into the headliner: half width at x */
 export const sideZ = (x) => 0.585 + (ZW - 0.585) * ss(2.84, 3.00, x);
 /** how far something may reach up behind the headliner's side line at x before it meets the glass */
-export const hidden = (x) => Math.min(0.024, Math.max(0.001, 0.003 + 0.30 * (headEdge(TC)[0] - x)));
+export const hidden = (x) => Math.min(0.024, Math.max(0.0008, 0.0015 + 0.30 * (headEdge(TC)[0] - x)));
 /**
  * The same line by its length d from x = 3.00 (behind that: d < 0): forward to XB, down the last column to the edge on the glass, then along the edge into the corner until the pillar trim begins (d = SIDE).
  * p: point, n: way the headliner faces there, on: 1 on the headliner .. 0 along the glass.
@@ -115,7 +115,7 @@ export function buildOverhead(g, cab, out) {
   {
     const xs = [...Array.from({ length: 12 }, (_, i) => lerp(1.514, 2.84, i / 11)), 2.88, 2.92, 2.96, 3.00, 3.022, 3.0255, 3.0285, 3.032, 3.05, 3.09, 3.13, 3.17, 3.20, 3.2200, 3.2233, 3.2267, 3.2300, XB], T = RIM_T / ZA;
     const tz = [0, 0.04, 0.08, 0.11, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2120, 0.2155, 0.2185, 0.2220, 0.240, 0.258, 0.274, 0.288, 0.302, 0.316, 0.330, 0.344, 0.358, 0.372, 0.386, 0.402, 0.425, 0.455, 0.485, 0.520].map((z) => z * T), tc = [0.550, 0.559, 0.568, 0.577, 0.586, 0.595, 0.604, 0.612, 0.6160, 0.6195, 0.6225, 0.6260, ZW].map((z) => RIM_T + (TC - RIM_T) * (z - ZA) / (ZW - ZA)), th = [...tz, ...tc];
-    const side = (f) => [...th.slice(1).reverse().map((t) => f(t, -1)), ...th.map((t) => f(t, 1))], wide = (row) => { const e = (q) => { const [x, y, z] = q, k = hidden(x); return [x, y + 0.5 * k, z + Math.sign(z) * 0.9 * k]; }, a = row[0], b = row[row.length - 1]; return [e(a), a, ...row, b, e(b)]; };      // beyond the last column (its points twice: no rounding there) it goes up behind the trim over the doors
+    const side = (f) => [...th.slice(1).reverse().map((t) => f(t, -1)), ...th.map((t) => f(t, 1))], wide = (row) => { const e = (q) => { const [x, y, z] = q, k = hidden(x); return [x, y + 0.5 * k, z + Math.sign(z) * 0.7 * k]; }, a = row[0], b = row[row.length - 1]; return [e(a), a, ...row, b, e(b)]; };      // beyond the last column (its points twice: no rounding there) it goes up behind the trim over the doors
     const rows = xs.map((x) => wide(side((t, s) => { const z = zBack(t); return [x, headY(x, z) + pocket(x, z) + 0.4 * Math.max(0, z - sideZ(x) - 0.004), s * z]; })));
     for (const r of [0.10, 0.21, 0.32, 0.43, 0.55, 0.66, 0.76, 0.85, 0.93, 1, 1.25, 1.5, 1.75, 2]) rows.push(wide(side((t, s) => { const p = column(t).at(r); return [p[0], p[1], s * p[2]]; })));
     mesh(g, skin(rows, [0, -1, 0]), cloth, 'headliner');
@@ -149,11 +149,11 @@ export function buildOverhead(g, cab, out) {
   // on the driver's side (5490, 7874, 0111). Its own frame: x forward along its face, y toward the driver, +n down into the cab
   {
     const X = 3.460, tilt = 0.065, yb = (x) => 1.8715 - tilt * (x - 3.385), c = new THREE.Group(); c.name = 'sensorPod'; c.position.set(X, yb(X), 0); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(tilt), -Math.sin(tilt), 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(Math.sin(tilt), Math.cos(tilt), 0))); g.add(c);
-    const L = (P) => P.map(([x, z]) => [x - X, -z]), out = fillet(L([[3.385, -0.158], [3.480, -0.155], [3.532, -0.136], [3.5485, -0.116], [3.5485, 0.116], [3.532, 0.136], [3.480, 0.155], [3.385, 0.158]]), [0.012, 0.06, 0.04, 0.022, 0.022, 0.04, 0.06, 0.012], 6);
+    const L = (P) => P.map(([x, z]) => [x - X, -z]), out = fillet(L([[3.385, -0.158], [3.480, -0.155], [3.522, -0.137], [3.5355, -0.117], [3.5405, -0.050], [3.5405, 0.050], [3.5355, 0.117], [3.522, 0.137], [3.480, 0.155], [3.385, 0.158]]), [0.012, 0.06, 0.035, 0.022, 0.2, 0.2, 0.022, 0.035, 0.06, 0.012], 6);
     const hollow = sdf([fillet(L([[3.398, -0.132], [3.398, 0.114], [3.560, 0.086], [3.560, -0.104]]), 0.030, 6)]), wedge = fillet(L([[3.420, -0.035], [3.420, 0.020], [3.494, 0.032], [3.494, -0.047]]), 0.004, 3), wd = sdf([wedge]), wide = (x) => lerp(0.158, 0.146, ss(-0.02, 0.07, x));
     const soft = (t) => { const q = Math.min(1, Math.max(0, t)); return q * (1.5 - 0.5 * q * q); };      // deepest at its rear, rising to the front rim: that slope carries the slots
     const n = (x, y) => { const h = -0.0190 * ss(-0.002, 0.040, hollow(x, y)) * soft((0.048 - x) / 0.080), top = lerp(-0.0080, -0.0008, ss(-0.046, 0.034, x)), e = Math.max(0, 1 - (wide(x) - Math.abs(y)) / 0.034), q = Math.sqrt(Math.max(0, 1 - Math.min(1, e) ** 2)); return lerp(h, Math.max(h, top), ss(-0.024, 0, wd(x, y))) - lerp(0.030, 0.0015, ss(-0.055, 0.070, x)) * (1 - q); };
-    const depth = (x, y) => { const p = x + X; let a = 0.5, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (glassAt(-y, m)[0] > p) a = m; else b = m; } return -Math.max(0.004, Math.min(0.050, glassAt(-y, a)[1] - 0.0065 - yb(p))); };
+    const depth = (x, y) => { const p = x + X; let a = 0.5, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (glassAt(-y, m)[0] > p) a = m; else b = m; } return -Math.max(0.001, Math.min(0.050, glassAt(-y, a)[1] - (PANE + 0.0015) / 0.85 - yb(p))); };      // its side wall ends 1.5 mm short of the pane's inner face
     mesh(c, relief(out, [], n, { roll: 0.0075, skirt: depth, cell: 0.020, k: 3, step: 0.012, fine: (x, y) => hollow(x, y) > -0.010 && x < 0.060 && (wd(x, y) < 0.010 || hollow(x, y) < 0.03) }), plastic, 'sensorCover', true);
     const on = ([x, y], d) => [x, y, -(n(x, y) + d)], loop = dense(wedge, 0.012, true).map((p) => on(p, 0)); put(c, new THREE.Mesh(bead(loop.map(([x, y, z]) => [x, y, -z]), 0.0006, { seg: 5, per: 1, closed: true }), black), 'sensorPanelLine');
     [5, 9, 13, 16, 17, 17, 15, 12, 8, 4].forEach((h, i) => { const y = 0.1200 - i * 0.0052, x = lerp(3.490, 3.436, i / 9) - X, k = h * 0.00092; const P = [-1, 0, 1].map((q) => { const [a, b, z] = on([x + q * k, y], -0.0002); return [a, b, -z]; }); put(c, new THREE.Mesh(bead(P, 0.0013, { seg: 5, per: 2 }), black), 'sensorSlot'); });
@@ -161,7 +161,7 @@ export function buildOverhead(g, cab, out) {
   // ---- the glass's dots: a band that thins out below the headliner's edge, and the even grid on either side of the cover (1527, 0111). Two-sided as two skins: one more kind of material would be one more shader
   {
     const dots = PM.thread().clone(); dots.name = 'glassDots'; dots.color.set(0x050506); dots.alphaMap = dotTex(); dots.side = THREE.FrontSide;
-    const P = 0.002, row = 1 / ROWS, lay = (rows) => { for (const [d, dir] of [[0.0044, -1], [0.0036, 1]]) { const geo = skin(rows.map((r) => r.map(([z, v]) => { const p = glassAt(z, v, d); p[1] -= 0.002; return p; })), [dir, 0, 0]), uv = geo.attributes.uv; rows.flat().forEach(([, , a, b], i) => uv.setXY(i, a, 1 - b)); mesh(g, geo, dots, 'glassDots').castShadow = false; } };
+    const P = 0.002, row = 1 / ROWS, lay = (rows) => { for (const [d, dir] of [[0.0048, -1], [0.0044, 1]]) { const geo = skin(rows.map((r) => r.map(([z, v]) => { return paneAt(0.5 + z / (2 * glassPoint(1, v)[2]), v, d); })), [dir, 0, 0]), uv = geo.attributes.uv; rows.flat().forEach(([, , a, b], i) => uv.setXY(i, a, 1 - b)); mesh(g, geo, dots, 'glassDots').castShadow = false; } };
     const SV = 0.92;                                               // metres of glass per 1 of v, near enough
     for (const s of [-1, 1]) {
       const T = Array.from({ length: 38 }, (_, i) => lerp(0.17 / ZA * RIM_T, 0.925, i / 37)); let l = 0, q = null;
@@ -179,10 +179,11 @@ export function buildOverhead(g, cab, out) {
     const sweep = (L, m, name) => { const rows = L.map(([d, w, h, R]) => { const q = ring(w, h, R, 6); q.push(q[0]); return q.map(([a, b]) => [d, b, a]); }); return mesh(r, skin(rows, (p) => [-0.2, p[1], p[2]]), m, name, true); };
     sweep(P, PM.piano(), 'mirrorBezel'); sweep([P[2], [0.0062, 0.2575, 0.0735, 0.0175], [0.0170, 0.2560, 0.0720, 0.0175], [0.0290, 0.2440, 0.0620, 0.020], [0.0350, 0.2200, 0.0440, 0.018], [0.0365, 0.12, 0.012, 0.005]], TM.decalGrey(), 'mirrorHousing');
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.2425, 0.0585), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 })); gl.material.userData.unique = true; gl.name = 'rearViewGlass'; gl.userData.noMerge = true; gl.rotation.y = -Math.PI / 2; gl.position.set(0.0004, 0, 0); r.add(gl);
-    const V = (p) => new THREE.Vector3(...p), a = V(glassAt(0, 0.708, 0.006)), b = V(glassAt(0, 0.640, 0.006)), dn = b.clone().sub(a).normalize(), across = new THREE.Vector3(0, 0, 1), nI = dn.clone().cross(across).negate(); if (nI.y > 0) nI.negate(); const f = new THREE.Group(); f.name = 'mirrorMount'; f.position.copy(a).lerp(b, 0.5).addScaledVector(nI, 0.0015); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dn, nI.clone().cross(dn), nI)); g.add(f);
-    const plate = slab(small(0.074, 0.036, 0.008), 0.004, 0.0012, plastic, 2); plate.position.z = 0.0040; put(f, plate, 'mirrorPlate'); const block = slab(small(0.054, 0.028, 0.006), 0.0200, 0.0050, plastic, 3); block.position.set(-0.007, 0, 0.0225); put(f, block, 'mirrorBlock');
+    const V = (p) => new THREE.Vector3(...p), zf = -0.005, vf = 0.686, u = 0.5 + zf / (2 * glassPoint(1, vf)[2]), a = V(paneAt(u, 0.716, 0)), b = V(paneAt(u, 0.656, 0)), dn = b.clone().sub(a).normalize(), nI = V(paneNormal(u, vf)).negate(), T = 0.004;      // glued to the inside of the pane (user, 645): the plate's face touches it, everything else lies behind the plate
+    const f = new THREE.Group(); f.name = 'mirrorMount'; dn.addScaledVector(nI, -dn.dot(nI)).normalize(); f.position.set(...paneAt(u, vf, PANE + 0.0002)); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dn, nI.clone().cross(dn), nI)); g.add(f);
+    const plate = slab(small(0.066, 0.044, 0.008), T, 0.0012, black, 2); plate.position.z = T; put(f, plate, 'mirrorPlate'); const block = slab(small(0.050, 0.030, 0.006), 0.0200, 0.0050, plastic, 3); block.position.set(-0.005, 0, T + 0.0185); put(f, block, 'mirrorBlock');
     f.updateMatrix(); const p0 = V([-0.012, 0, 0.018]).applyMatrix4(f.matrix), p1 = V([x + 0.034, y + 0.004, -0.0140]); put(g, cylinderBetween(p0.toArray(), p1.toArray(), 0.0080, plastic, { radialSegments: 14 }), 'mirrorStem');
-    const t0 = V([3.5475, 1.8665, 0.030]), t1 = V([x + 0.020, 1.8240, 0.012]), tm = t0.clone().lerp(t1, 0.45); tm.y -= 0.004; put(g, new THREE.Mesh(bead([t0, tm, t1].map((p) => [p.x, p.y, -p.z]), 0.0026, { seg: 7, per: 4 }), DM.dull()), 'mirrorCable');
+    const t0 = V([3.5330, 1.8640, 0.030]), t1 = V([x + 0.020, 1.8240, 0.012]), tm = t0.clone().lerp(t1, 0.45); tm.y -= 0.004; put(g, new THREE.Mesh(bead([t0, tm, t1].map((p) => [p.x, p.y, -p.z]), 0.0026, { seg: 7, per: 4 }), DM.dull()), 'mirrorCable');
   }
 
   // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners, at the outer ones a cut-out with the hinge's plate and rod (1524)

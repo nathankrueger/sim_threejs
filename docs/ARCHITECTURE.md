@@ -194,7 +194,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `shell` | folds, creases and notches in the camper's outer skin (no browser) |
 | `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole); the TV off its arm, or air in one of the arm's joints |
 | `stays` | gas struts and stays (list in `src/core/stays.js`): each end within 2 mm of the part it is fastened to over the whole movement, no stretching, nothing passed through |
-| `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield (plain sums, no browser) |
+| `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield; anything of the cab that comes through the pane's inner face (`behindPane`, `PANE`), the mirror's foot not touching it, the Ford oval cut off (builds the cab in plain node with `tests/fake-page.mjs`, no browser, 4 s) |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
