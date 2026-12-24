@@ -7,7 +7,7 @@
 // The defroster slot along the glass shows only at its left end (1527); its length is inferred.
 import * as THREE from 'three';
 import { relief, wrapOn, fillet, dense } from './sculpt.js';
-import { DM, ss, lerp, grainUV, skin } from './dash-kit.js';
+import { DM, ss, lerp, grainUV, skin, boMark } from './dash-kit.js';
 import { indoors } from './mats.js';
 import { glassPoint } from './body-cab.js';
 import { gridOn } from './sculpt.js';
@@ -133,7 +133,7 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
     const bx = 3.6365, bz = -0.0470, n = new THREE.Vector3(-(T2(bx + 0.002, bz) - T2(bx - 0.002, bz)) / 0.004, 1, 0).normalize(), B = new THREE.Group(); B.name = 'speakerBadge'; B.position.set(bx, T2(bx, bz), bz); B.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n.y, -n.x, 0), n)); g.add(B);
     const turn = (Pr, m, name) => { const q = new THREE.LatheGeometry(Pr.map(([r, z]) => new THREE.Vector2(r, z)), 36); q.rotateX(Math.PI / 2); q.deleteAttribute('uv'); q.computeVertexNormals(); const t = new THREE.Mesh(q, m); t.name = name; t.receiveShadow = true; B.add(t); };
     turn([[0.0122, -0.0040], [0.0118, 0.0018], [0.0112, 0.0024], [0.0106, 0.0024], [0.0092, 0.0009]], DM.frame(), 'speakerBadgeRim'); turn([[0.0092, 0.0009], [0, 0.0009]], DM.piano(), 'speakerBadgeFace');
-    const t = labelMesh(label('bando', 96, 96, (c) => { c.fillStyle = '#c4c9cd'; c.font = '600 42px Arial'; c.fillText('B', 30, 60); c.fillText('O', 65, 60); c.font = '600 24px Arial'; c.fillText('&', 49, 26); }, false), 0.0155, 0.0155); t.position.z = 0.0011; t.name = 'speakerBadgeText'; B.add(t);
+    const t = labelMesh(label('bando', 180, 180, (c) => { c.fillStyle = c.strokeStyle = '#c4c9cd'; boMark(c, 180); }, false), 0.0120, 0.0120); t.position.z = 0.0011; t.name = 'speakerBadgeText'; B.add(t);
   }
   return { H };
 }

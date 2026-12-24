@@ -51,11 +51,15 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const HB = [[-0.7440, -0.6160, 1.2480, 1.3260], [-0.7440, -0.7020, 1.1835, 1.2070], [-0.6870, -0.6565, 1.1690, 1.2105]];                      // lamp panel, parking brake, pedal rocker: each sits in a soft hollow
     const rect = HB.map(([a, b, c, d], i) => sdf([fillet([[-b - 0.0045, c - 0.0045], [-a + 0.0045, c - 0.0045], [-a + 0.0045, d + 0.0045], [-b - 0.0045, d + 0.0045]], i ? 0.006 : 0.011, 5)])), deep = [0.0052, 0.0050, 0.0045];
     // from the parking brake a shallow step runs down and toward the middle (5490)
-    const nf = (u, y) => X0 - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
+    // beside the stack the block's face draws back, level with the plate of the four keys there: nothing covers them from the driver's seat (7875, 5490)
+    const zS = -0.1836, drawn = (u, y) => 0.0190 * ss(0.270, 0.1900, u) * ss(1.140, 1.196, y);
+    const nf = (u, y) => X0 - drawn(u, y) - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3180, 1.2900], [0.2940, 1.3180], [0.2200, 1.3210], [0.1400, 1.3240], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
-    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, YM], [0.7120, YM], [0.7300, 1.3440], [-zO, 1.3700]];
+    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [-zO, 1.3700]];
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
     put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
+    // its end beside that plate
+    put(g, skin([1.1870, 1.1960, 1.2200, 1.2500, 1.2800, 1.3100, YM].map((y) => { const z = y < 1.19 ? zI : zS, x = xL(y, yCrease(z)) + drawn(-z, y); return [[x, y, z], [x + 0.0300, y, z + 0.0004], [3.5400, y, z + 0.0008]]; }), [0, 0, 1]), tan, 'dashPanelEnd');
     corner(-1, () => 0.7520, LOW.L, yCrease(-0.756), 0.00025, 'dashCornerL');
     put(g, skin([zO, -0.5, -0.33, zI].map((z) => { const x = xL(LOW.L, yCrease(z)) + 0.0002; return [[x, LOW.L, z], [x + 0.004, LOW.L - 0.001, z], [3.72, LOW.L + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
     // the ledge behind the lip, and the black space over it

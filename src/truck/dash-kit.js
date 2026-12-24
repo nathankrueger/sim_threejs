@@ -101,6 +101,27 @@ export const label = (key, w, h, draw, lit = !key.startsWith('tweeter')) => atla
 /** plane for an atlas entry (or a plain material) */
 export function labelMesh(l, w, h) { const g = new THREE.PlaneGeometry(w, h); if (l.m) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, l.u0 + (l.u1 - l.u0) * uv.getX(i), l.v0 + (l.v1 - l.v0) * uv.getY(i)); } return new THREE.Mesh(g, l.m || l); }
 
+/** The maker's mark as it stands on the door grilles and on the dash's speaker (7874, 7875, 5491, 0111): thin strokes, a tall B with the larger bowl on top, a round O at its foot and a small & on the O's shoulder. Fills h x h pixels. */
+export function boMark(c, h) {
+  const H = h * 0.82, t = H * 0.085, x = h * 0.10 + t / 2, y0 = h * 0.12 + t / 2, y1 = h * 0.12 + H - t / 2, m = y0 + (y1 - y0) * 0.56, R = H * 0.275 - t / 2; c.lineWidth = t; c.lineJoin = 'miter'; c.lineCap = 'butt';
+  const bowl = (a, b, w) => { const r = (b - a) / 2; c.lineTo(x + w - r, a); c.arc(x + w - r, a + r, r, -Math.PI / 2, Math.PI / 2); c.lineTo(x, b); };
+  c.beginPath(); c.moveTo(x, y0); bowl(y0, m, H * 0.38); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x, m); bowl(m, y1, H * 0.36); c.closePath(); c.stroke();
+  const ox = x + H * 0.39 + t * 1.5 + R; c.beginPath(); c.arc(ox, y1 - R, R, 0, 7); c.stroke(); c.font = `400 ${Math.round(H * 0.56)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('&', ox + t * 0.3, y1 - 2 * R - t * 0.7);
+}
+/**
+ * A print that follows the surface it stands on: the triangles of `geo` under a w x h label round `at` (all seen along z), a hair above it. A flat label over a
+ * curved part dips into it. `rt`, `up`: the label's axes in x and y.
+ */
+export function printOn(geo, l, { at, w, h, rt = [1, 0], up = [0, 1], lift = 0.00012 }) {
+  const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index.array, pos = [], nor = [], uv = [], D = rt[0] * up[1] - rt[1] * up[0], cut = (P, k, s) => { const o = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length], d = 0.5 - a[k] * s, e = 0.5 - b[k] * s; if (d >= 0) o.push(a); if ((d > 0 && e < 0) || (d < 0 && e > 0)) { const t = d / (d - e); o.push(a.map((q, j) => q + (b[j] - q) * t)); } }); return o; };
+  for (let i = 0; i < ix.length; i += 3) {
+    let P = [0, 1, 2].map((q) => { const j = ix[i + q], x = p.getX(j) - at[0], y = p.getY(j) - at[1]; return [(x * up[1] - y * up[0]) / D / w, (y * rt[0] - x * rt[1]) / D / h, p.getX(j), p.getY(j), p.getZ(j), n.getX(j), n.getY(j), n.getZ(j)]; }); if (P.some((a) => Math.abs(a[7]) < 0.4)) continue;      // walls and rims carry no print
+    for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) if (P.length) P = cut(P, k, s);
+    for (let q = 2; q < P.length; q++) for (const a of [P[0], P[q - 1], P[q]]) { pos.push(a[2] + a[5] * lift, a[3] + a[6] * lift, a[4] + a[7] * lift); nor.push(a[5], a[6], a[7]); uv.push(l.u0 + (l.u1 - l.u0) * (a[0] + 0.5), l.v0 + (l.v1 - l.v0) * (a[1] + 0.5)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return new THREE.Mesh(g, l.m);
+}
+
 /**
  * Skin over rows[i][j] = [x, y, z]. A point repeated in a row makes a crease there. `out`: a direction, or
  * (point) => direction, the visible side faces. uv = metres along the rows × uvS, metres across × uvT.
