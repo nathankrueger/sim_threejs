@@ -35,7 +35,7 @@ export function buildTruck(app) {
   const wheels = buildWheels(g);
   const chassis = buildChassis(g);
   const engineBay = buildEngineBay(g, front);
-  const engineInternals = buildEngineInternals(g);              // crank, pistons, cam …: hidden and not even built until Explode opens
+  const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
   const interior = buildInterior(app, g, { cab });
   const parts = { front, cab, bed, wheels, chassis, engineBay, engineInternals, interior };
   parts.dashAnchor = interior.dashAnchor;

@@ -1,7 +1,7 @@
 // The inside of the engine, for Explode (user: "when i do explode i want to see the crank, the piston, the cams, etc"): the 6.7 L Power Stroke in its
 // true parts, at its true place and size in the truck. It comes apart along its own axes like an exploded drawing, and turns while it is apart.
 //
-// Costs nothing until then: buildEngineInternals only makes a hidden group and its six materials (they share the shader programs of the truck's plain and
+// Costs nothing until then: buildEngineInternals only makes a hidden group and its seven materials (they share the shader programs of the truck's plain and
 // cast metals). The shapes are built when Explode is opened for the first time (build), and hidden again when it closes.
 //
 //   engine-internals-motion.js     how it moves, in numbers: crank, rods, cam, valves, gears
@@ -10,7 +10,8 @@
 //   engine-internals-moving.js     what turns or slides: crank, camshaft and gears on their axes; pistons, rods, valves … once each, drawn at many places
 import * as THREE from 'three';
 import { makeNoise } from '../core/noise.js';
-import { Bin, count } from './engine-internals-kit.js';
+import { TM } from './mats.js';
+import { Bin, count, detail } from './engine-internals-kit.js';
 import { castings, DROP, LIFT, OUT, TURBO, UP } from './engine-internals-castings.js';
 import * as part from './engine-internals-moving.js';
 import { E, CAMV, cylinders, slider, lifterLift, valves, lifterX, turns } from './engine-internals-motion.js';
@@ -26,13 +27,15 @@ function grain() {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-export function buildEngineInternals(root) {
+export function buildEngineInternals(root, { lite = false } = {}) {
   const g = new THREE.Group(); g.name = 'engineInternals'; g.position.set(...ENGINE_AT); g.visible = false; root.add(g);
   const m = (name, color, roughness, metalness, o) => new THREE.MeshStandardMaterial({ name, color, roughness, metalness, ...o }), bump = { bumpMap: grain(), bumpScale: 0.5 };
   const M = {
-    iron: m('engIron', 0x37383a, 0.62, 0.55, bump), alu: m('engAlu', 0xaeb1b4, 0.46, 0.82, bump), mach: m('engMachined', 0xc9ccd0, 0.24, 1),
-    steel: m('engForged', 0x5d5b59, 0.42, 0.88), black: m('engBlack', 0x17181a, 0.42, 0.45), hot: m('engStainless', 0x8d7a68, 0.40, 0.88),
+    iron: m('engIron', 0x3b3c3e, 0.66, 0.55, bump), alu: m('engAlu', 0xb2b5b8, 0.62, 0.78, bump), mach: m('engMachined', 0xb0b3b7, 0.28, 1), bright: m('engBright', 0xc2c4c6, 0.44, 0.95),
+    steel: m('engForged', 0x625f5c, 0.50, 0.85), black: m('engBlack', 0x17181a, 0.50, 0.42), hot: m('engStainless', 0x8d7a68, 0.48, 0.85),
   };
+  // ground faces reflect like the reflectors of the truck's lamps, whose highlight of the sun is capped: no white flares off a journal. The same shader, so nothing new to compile
+  { const p = TM.reflector(); M.mach.onBeforeCompile = p.onBeforeCompile; M.mach.customProgramCacheKey = p.customProgramCacheKey; }
   // hidden stand-ins, so that light zones, phone diet and shader preparation reach these materials like all others while the page loads
   const none = new THREE.BufferGeometry(), stand = {}; for (const k of Object.keys(M)) { stand[k] = new THREE.Mesh(none, M[k]); stand[k].name = 'eng.' + k; g.add(stand[k]); }
 
@@ -40,12 +43,12 @@ export function buildEngineInternals(root) {
   const later = () => new Promise((r) => setTimeout(r));
   async function build(progress = () => {}) {
     const t0 = performance.now(); let busy = 0, t = t0; const pause = async (p) => { busy += performance.now() - t; progress(p); await later(); t = performance.now(); };
-    const mats = Object.fromEntries(Object.keys(stand).map((k) => [k, stand[k].material])), T = { meshes: 0, tris: 0 }; for (const k of Object.keys(stand)) g.remove(stand[k]); count.parts = 0;
+    const mats = Object.fromEntries(Object.keys(stand).map((k) => [k, stand[k].material])), T = { meshes: 0, tris: 0 }; for (const k of Object.keys(stand)) g.remove(stand[k]); count.parts = 0; detail(lite);
     const bins = (names, o) => Object.fromEntries(names.map((k) => [k, new Bin({ uv: mats[k].bumpMap ? 50 : 0, ...o })])), quiet = () => {};
     const mesh = (parent, name, geo, mat, cast) => { const q = new THREE.Mesh(geo, mat); q.name = 'eng.' + name; q.castShadow = cast; q.receiveShadow = true; q.raycast = quiet; parent.add(q); T.meshes++; T.tris += geo.index.count / 3; return q; };
     const hang = (parent, name, B, cast = false, wide = false) => { for (const [k, b] of Object.entries(B)) if (b.c) { const q = mesh(parent, name + '.' + k, b.geometry(), mats[k], cast); q.frustumCulled = !wide; } };
     // what stands still
-    const S = bins(Object.keys(mats), { move: true }); castings(S); hang(g, 'static', S, true, true); await pause(0.55);
+    const S = bins(['iron', 'alu', 'mach', 'steel', 'black', 'hot'], { move: true }); castings(S); hang(g, 'static', S, true, true); await pause(0.55);
     // what turns: a node per axis
     const node = (y = 0, z = 0) => { const n = new THREE.Group(); n.position.set(0, y * MM, z * MM); g.add(n); return n; };
     const crank = node(), cam = node(E.camY), pump = node(2 * E.camY), oil = node(-E.gearR * (1 + E.teeth.oil / E.teeth.crank)), pulley = node(95, -200), rotor = node(TURBO.y); rotor.position.x = TURBO.x * MM;
@@ -56,7 +59,7 @@ export function buildEngineInternals(root) {
     // what comes in eights, sixteens, thirty-twos; `each`: separate pieces in one of them
     const many = (name, k, n, each, b) => { const geo = b.geometry(), q = new THREE.InstancedMesh(geo, mats[k], n); count.parts += each * n; q.name = 'eng.' + name; q.receiveShadow = true; q.frustumCulled = false; q.raycast = quiet; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(q); T.meshes++; T.tris += geo.index.count / 3 * n; return q; };
     const one = (f, ...a) => { const b = new Bin(); f(b, ...a); return b; }, dark = new Bin(), bright = new Bin(); part.piston(dark, bright);
-    const I = { piston: many('piston', 'steel', 8, 1, dark), rings: many('rings', 'mach', 8, 4, bright), rod: many('rod', 'steel', 8, 5, one(part.rod)), intake: many('intakeValve', 'mach', 16, 2, one(part.valve, 16.9)), exhaust: many('exhaustValve', 'mach', 16, 2, one(part.valve, 15.2)), spring: many('spring', 'mach', 32, 1, one(part.coil)), lifter: many('lifter', 'steel', 16, 4, one(part.lifter)), push: many('pushrod', 'mach', 32, 1, one(part.pushrod)), rocker: valves.map((_, i) => many('rocker' + i, 'steel', 8, 1, one(part.rocker, i))) };
+    const I = { piston: many('piston', 'steel', 8, 1, dark), rings: many('rings', 'bright', 8, 4, bright), rod: many('rod', 'steel', 8, 5, one(part.rod)), intake: many('intakeValve', 'bright', 16, 2, one(part.valve, 16.9)), exhaust: many('exhaustValve', 'bright', 16, 2, one(part.valve, 15.2)), spring: many('spring', 'bright', 32, 1, one(part.coil)), lifter: many('lifter', 'steel', 16, 4, one(part.lifter)), push: many('pushrod', 'bright', 32, 1, one(part.pushrod)), rocker: valves.map((_, i) => many('rocker' + i, 'steel', 8, 1, one(part.rocker, i))) };
     run = { I, crank, cam, pump, oil, pulley, rotor }; pose(run, angle, 0);
     T.busy = busy + performance.now() - t; T.ms = performance.now() - t0; T.parts = count.parts; g.userData.built = T; console.info(`[engine] ${T.parts} parts, ${(T.tris / 1000).toFixed(0)}k triangles, ${T.meshes} draw calls, built in ${T.busy.toFixed(0)} ms`);
     return T;
