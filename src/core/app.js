@@ -708,8 +708,9 @@ export class App {
     } else if (this._ft < 1 / 28.5 && this._pr < this._prMax - 0.01 && this.time > (this._noRaiseUntil || 0)) set(Math.min(this._prMax, this._pr * 1.18));
   }
 
+  /** the room you are in, for sounds and reflections. The light's own test knows the camper's shape: a plain box took the driver's seat, under the cabover, for the kitchen */
   _listenerZone() {
-    const p = this.camera.position;
+    const p = this.camera.position; if (this.zoneOf) return ['outside', 'camper', 'cab'][this.zoneOf(p)] ?? 'outside';
     const I = CAMPER.interior;
     if (p.x > I.xRear && p.x < CAMPER.noseTipX && Math.abs(p.z) < CAMPER.halfWidth && p.y > CAMPER.floorY && p.y < CAMPER.roofY) return 'camper';
     if (p.x > TRUCK.cabBackX && p.x < TRUCK.windshieldBase.x && Math.abs(p.z) < TRUCK.bodyHalfWidthFront && p.y > TRUCK.rideHeight.cabFloor && p.y < TRUCK.roofY) return 'cab';
