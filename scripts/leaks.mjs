@@ -9,7 +9,7 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const rig = await openRig('&nogi&noprobe&nomirror&noao&q=low&photo');
 await rig.page.waitForFunction(() => window.__photoReady !== undefined && window.__photoReady !== false, null, { timeout: 40000 }).catch(() => {});
 const res = await rig.page.evaluate(async ({ PX, ND, SUN }) => {
-  const app = window.__app, THREE = await import('/node_modules/.vite/deps/three.js'), { cutMaterial, updateCutMatrix } = await import('/src/camper/exterior/util.js'), r = app.renderer;
+  const app = window.__app, THREE = await import('/tests/three.mjs'), { cutMaterial, updateCutMatrix } = await import('/src/camper/exterior/util.js'), r = app.renderer;
   app.root.updateMatrixWorld(true); updateCutMatrix(app.root);
   const ins = app.parts.camperInterior.group, exg = app.parts.camperExterior.group, meshes = [], inside = [];
   const path = (o) => { const n = []; for (let p = o; p && n.length < 3 && p !== ins && p !== exg; p = p.parent) if (p.name) n.push(p.name); return n.join(' < ') || `${o.material?.name || o.material?.[0]?.name || '?'} (${o.geometry.type})`; };
