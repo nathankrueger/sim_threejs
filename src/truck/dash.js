@@ -74,8 +74,9 @@ export function buildDash(root, screens, out) {
     const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.030], [-0.338, 0.030], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
     put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
     // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
-    const ds = [[0, CF - 0.0004], [0.0010, CF - 0.0016], [0.0030, CF - 0.0080], [0.0085, -0.0450], [0.0150, -0.0800], [0.0215, -0.1130], [0.0230, -0.1300]], mid = [(OPEN[0][0] + OPEN[OPEN.length >> 1][0]) / 2, 0.152];
-    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (ny < -0.4 ? 0.2 : Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * (ny > 0 ? lerp(0.6, -0.55, ss(0.2, 0.9, ny)) : lerp(0.6, 0.1, ss(0.2, 0.7, -ny)))]; return q; }); }); for (const L of inset) L.push(L[0]);
+    const BACK = fillet([[-0.5975, 0.0810], [-0.3045, 0.0810], [-0.3045, 0.1920], [-0.3200, 0.2150], [-0.5835, 0.2150], [-0.5975, 0.2020]], [0.006, 0.006, 0.016, 0.012, 0.012, 0.012], 7);      // where it meets the display's glass, point for point like OPEN: straight walls between the two, closed in the corners
+    const ds = [[0, CF - 0.0004], [0.045, CF - 0.0016], [0.13, CF - 0.0080], [0.37, -0.0450], [0.65, -0.0800], [0.93, -0.1130], [1, -0.1310]], mid = [(OPEN[0][0] + OPEN[OPEN.length >> 1][0]) / 2, 0.152];
+    const inset = ds.map(([t]) => OPEN.map((p, i) => [lerp(p[0], BACK[i][0], t), lerp(p[1], BACK[i][1], t)])); for (const L of inset) L.push(L[0]);
     const hood = put(surf(inset[0].map((_, i) => ds.map(([, c], j) => [...inset[j][i], c])), (p) => [mid[0] - p[0], mid[1] - p[1], 0], clusterHood(), 'clusterTunnel')); { const uv = hood.geometry.attributes.uv, P = hood.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, Math.min(1, Math.max(0, -P.getZ(i) / 0.125))); }
     screens.lit(clusterHood());
     put(surf(inset[0].map((_, i) => [[0.10, CF + 0.0002], [-0.10, CF + 0.0010], [-0.55, CF + 0.0010], [-0.75, CF]].map(([k, c]) => { const p = inset[0][i], q = inset[2][i]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, c]; })), [0, 0, 1], std('clusterLip', { color: 0x6b6e73, roughness: 0.35, metalness: 0.7 }), 'clusterLip'));
@@ -182,8 +183,8 @@ export function buildDash(root, screens, out) {
   {
     surf([[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]].map(([a, c]) => [0.0060, -0.0600, -0.1200, -0.1345].map((b) => [a, b, c])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
     surf([[-0.1500, -0.0035], [-0.1530, -0.0070], [-0.1650, -0.0350], [-0.1780, -0.0600], [-0.1850, -0.1100]].map(([a, c]) => [0.0060, -0.0500, -0.1060].map((b) => [a, b, c])), [-1, 0, 0.4], DM.satin(), 'stackSide', K);
-    const P = [[-0.1850, -0.1100, -0.1060], [-0.1780, -0.0600, -0.1060], [-0.1650, -0.0350, -0.1060], [-0.1500, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], N = P.map((_, i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
-    surf(P.map(([a, c, b0], i) => [[0.0020, 0], [0, 0.0004], [-0.0060, 0.0050], [-0.0200, 0.0190], [-0.0260, 0.0220], [-0.2000 - b0, 0.0240]].map(([db, d]) => [a - N[i][0] * d, b0 + db, c - N[i][1] * d])), (p) => [p[0] - 0.03, 0, p[2] + 0.12], DM.satin(), 'stackFoot', K);
+    const P = [[-0.1850, -0.1100, -0.1060], [-0.1780, -0.0600, -0.1060], [-0.1650, -0.0350, -0.1060], [-0.1500, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], Q = [[-0.1600, -0.1100], [-0.1550, -0.0680], [-0.1450, -0.0520], [-0.1360, -0.0490], [0.0900, -0.0490], [0.1260, -0.0490], [0.1840, -0.0490], [0.1935, -0.0530], [0.1995, -0.0640], [0.2060, -0.0960], [0.2110, -0.1500]];      // its outline at the top and further down
+    surf(P.map(([a, c, b0], i) => [[0.0020, 0], [0, 0.02], [-0.0060, 0.22], [-0.0200, 0.86], [-0.0260, 1], [-0.2000 - b0, 1.08]].map(([db, k]) => [lerp(a, Q[i][0], k), b0 + db, lerp(c, Q[i][1], k)])), (p) => [p[0] - 0.03, 0, p[2] + 0.12], DM.satin(), 'stackFoot', K);
     // behind it the dark front of the tunnel: nothing shows between stack, console and glovebox
     const w = new THREE.Mesh(skin([1.19, 0.87].map((y) => [[3.625, y, -0.1650], [3.625, y, 0.2345]]), [-1, 0, 0]), DM.dull()); w.name = 'stackBack'; w.receiveShadow = true; g.add(w);
   }
@@ -216,7 +217,7 @@ export function buildDash(root, screens, out) {
 
 /** The cluster's hood: satin black; `emissiveMap` is the glow the display throws on it, falling off toward the driver (0119). */
 function clusterHood() {
-  const m = std('clusterHood', { color: 0x101113, roughness: 0.50, metalness: 0.05, emissive: 0x4a7093, emissiveIntensity: 0 });
+  const m = std('clusterHood', { color: 0x101113, roughness: 0.80, metalness: 0.05, emissive: 0x4a7093, emissiveIntensity: 0 });
   if (!m.emissiveMap) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const q = c.getContext('2d'), f = q.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, '#000'); f.addColorStop(0.12, '#141414'); f.addColorStop(0.75, '#7a7a7a'); f.addColorStop(1, '#fff'); q.fillStyle = f; q.fillRect(0, 0, 4, 64); m.emissiveMap = new THREE.CanvasTexture(c); }
   return m;
 }
