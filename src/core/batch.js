@@ -51,7 +51,8 @@ class Batch extends THREE.Mesh {
     const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun };
     mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch2|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
     super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
-    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.enableAll();                 // the parts are asked about their layers (mirrors, lamp shadows); the batch draws those that said yes this.raycast = () => {};
+    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.raycast = () => {};      // the mouse asks the parts
+    this.layers.enableAll();                                                                  // so do mirrors and lamp shadows; the batch draws the parts that said yes
     const id = new Float32Array(nv),                       // a float although it counts: Apple's chips have no other number for a shader's corners without converting the buffer first
       ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
     let v = 0, i = 0; this.parts = parts.map((o, k) => {
