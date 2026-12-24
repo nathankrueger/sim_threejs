@@ -58,7 +58,7 @@ export function buildKitchenCabinets(ctx) {
 
   // ================================================================== base run (range → bulkhead)
   const base = makeRun(root, '-z', K.KB);
-  const [bx0, bx1] = L(KITCHEN.rangeX[1] + 0.002, K.bulkX + 0.005)          /* casework runs a few mm into the walls it meets: no slit at the joint */;
+  const [bx0, bx1] = L(KITCHEN.rangeX[1], K.bulkX + 0.005)          /* casework runs a few mm into the walls it meets: no slit at the joint */;
   const [sx0, sx1] = L(...KITCHEN.sinkDoorsX), [sd0, sd1] = L(...KITCHEN.sinkTrayX), [fx0, fx1] = L(...KITCHEN.fwdX);
   const drawerY = [2.162, yUnder - 0.02], trayY = [2.207, yUnder - 0.02];      // the forward drawer is 16 cm high, the sink's tilt-out front beside it 10.5 (6178, 2338)
   const doorY = [K.F + 0.212, trayY[0] - 0.037];                 // the doors end 20 cm above the floor, level with the drawer under the oven (3103)
@@ -91,15 +91,16 @@ export function buildKitchenCabinets(ctx) {
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
   const [rx0, rx1] = L(...KITCHEN.rangeX);
   const rangeBottom = K.CT + RANGE_BOTTOM, ovenY = [K.F + 0.206, rangeBottom - 0.016];
-  faceFrame(base, rx0, rx1, yFoot, rangeBottom, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]], { material: charcoal() });
+  // one board from the sink's to the partition: it carries the drawer and goes on up beside the range (3101, 5576). It meets the sink's board under the range's
+  // forward edge: a fine dark seam, no gap (3103; user)
+  const st = L(...KITCHEN.stripX);
+  faceFrame(base, rx0, st[1] + 0.002, yFoot, yUnder, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]], { material: charcoal(), step: [rx1 - 0.003, rangeBottom + 0.002] }).name = 'rangeBayFace';
+  slab(base, [rx0 - 0.0009, yFoot, -0.004], [rx0 + 0.0009, rangeBottom, 0.0004], lmat('edgeDark'), { tile: 0.5, cast: false }).name = 'boardJoint';
   carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.44);
   drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.41, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
   // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
   // doors meet (measured on 3103 from the doors' corners: 12.9 cm wide, middle 24.5 cm behind the left door's front edge)
   for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
-  // narrow stile between the range and the partition
-  const st = L(...KITCHEN.stripX);
-  faceFrame(base, st[0] + 0.002, st[1] - 0.001, yFoot, yUnder, [], { material: charcoal() });
   // thin pale bead where the panels meet the carpet (3101, 3104)
   const bead = (run, a, b) => slab(run, [a, K.F + 0.004, 0.0004], [b, K.F + 0.0135, 0.0050], lmat('birchEdge'), { grain: 'x', r: 0.002, cast: false }); bead(base, st[1] < bx0 ? bx0 : bx0, bx1); bead(base, rx0 + 0.001, st[1] - 0.002);
 

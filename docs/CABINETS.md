@@ -80,6 +80,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Counter front, range → bed: sink tray 50 cm wide over a pair of doors (59 cm for both), water-heater switches beside the tray, 9 cm of panel, forward drawer 52 cm, full-width box.
 - Sink doors, the drawer under the oven and its neighbours end 20 cm above the floor. The panel runs down to the carpet; no toe kick.
 - The low part stands 3 cm behind the fridge column. In that step one sees the partition's white paper, on its edge a strip of oak, both down to the floor (5576, 2817, 3103).
+- Two boards at the foot: the sink's, and one from there to the partition that carries the drawer under the oven. Between them a fine seam (3103).
 - Inside the sink cabinet the floor is flat and just above the camper's floor (user).
 - Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
 - Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.

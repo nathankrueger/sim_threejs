@@ -384,9 +384,9 @@ export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = n
 }
 
 /** Face frame slab (local) covering rect with rectangular holes. Front at z=0. */
-export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material = null } = {}) {
+export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material = null, step = null } = {}) {   // step = [x, y]: left of x the board ends at height y
   const s = new THREE.Shape();
-  s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0);
+  s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); if (step) { s.lineTo(step[0], y1); s.lineTo(step[0], step[1]); s.lineTo(x0, step[1]); } else s.lineTo(x0, y1); s.lineTo(x0, y0);
   for (const [hx0, hx1, hy0, hy1] of holes) {
     const p = new THREE.Path();
     p.moveTo(hx0, hy0); p.lineTo(hx0, hy1); p.lineTo(hx1, hy1); p.lineTo(hx1, hy0); p.lineTo(hx0, hy0);
