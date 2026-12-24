@@ -15,14 +15,22 @@ import { getLight } from './lights.js';
 import { CAMPER } from '../layout.js';
 
 const IDS = ['int.ceiling1', 'int.ceiling2', 'int.ceiling3', 'int.ceiling4', 'int.kitchenUnder', 'int.dinetteUnder', 'int.bath', 'int.caboverL', 'int.cabover'];
-const GRID = 3, HALF = 75 * Math.PI / 180, T = Math.tan(HALF), RISE = 0.04, NEAR = 0.035, FAR = 2.7, LAYER = 7, LENS = 0.045;      // LENS: half the width of a lens, metres; RISE: the light sits 7.5 cm under the ceiling, the lens that throws the shadow 3.5 cm
+const HALF = 75 * Math.PI / 180, T = Math.tan(HALF), RISE = 0.04, NEAR = 0.035, FAR = 2.7, LAYER = 7, LENS = 0.045;      // LENS: half the width of a lens, metres; RISE: the light sits 7.5 cm under the ceiling, the lens that throws the shadow 3.5 cm
 const REF = NEAR / 1.0;                    // nearness is kept as its difference from that of a thing 1 m away: then half precision is enough (counter, table and wall devices lie around there)
-const S0 = 896, S1 = S0 / 2, S2 = S0 / 4, W = GRID * S0, Y1 = GRID * S0, Y2 = Y1 + 2 * S1, H = Y2 + S2;                 // the sharp tiles 3 × 3, below them two rows of six half-size ones, then a row of nine quarter-size ones
-const BLUR = [1.0, 1.8, 2.3], VAR = [1.35, 14.4, 96], at = [(i) => [(i % GRID) * S0, Math.floor(i / GRID) * S0, S0], (i) => [(i % 6) * S1, Y1 + Math.floor(i / 6) * S1, S1], (i) => [i * S2, Y2, S2]];      // width of the blur in pixels of each size; VAR: what the steps add up to (its square, in pixels of the sharp picture)
+// Every lamp has a square tile and two smaller, softer copies of it (half, quarter size). The four lamps of the aisle light everything there is, so theirs are twice as
+// fine: a drawer pull 12 mm thick throws its shadow on the drawer (3096). Sorted by size and laid along a Z-curve the squares fit together without a gap.
+const BIG = 1152, UNIT = BIG / 8, SIZE = IDS.map((id) => (/^int\.ceiling/.test(id) ? BIG : BIG / 2)), TILES = []; let used = 0;
+for (const { i, l, s } of IDS.flatMap((_, i) => [0, 1, 2].map((l) => ({ i, l, s: SIZE[i] >> l }))).sort((a, b) => b.s - a.s)) {
+  let x = 0, y = 0; for (let b = 0; b < 3; b++) { x |= (used >> (2 * b) & 1) << b; y |= (used >> (2 * b + 1) & 1) << b; }
+  const k = used >> 6; TILES[i * 3 + l] = new THREE.Vector3((k % 2 * 8 + x) * UNIT, ((k >> 1) * 8 + y) * UNIT, s); used += (s / UNIT) ** 2;
+}
+const W = 2 * BIG, H = Math.ceil(Math.ceil(used / 64) / 2) * BIG;
+const BLUR = [1.0, 1.8, 2.3], VAR = [1.35, 14.4, 96];      // width of the blur in pixels of each size; VAR: what the steps add up to (its square, in pixels of the sharp tile)
 
 export const lampUniforms = {
   lzLampMap: { value: null },
   lzLampOn: { value: 0 },
+  lzLampTile: { value: TILES },                                           // place and size in the picture: three per lamp
   lzLampPos: { value: IDS.map(() => new THREE.Vector3(0, -100, 0)) },    // rig space
 };
 
@@ -32,14 +40,9 @@ export const LAMP_GLSL = /* glsl */`
 uniform highp sampler2D lzLampMap;
 uniform float lzLampOn;
 uniform vec3 lzLampPos[ ${IDS.length} ];
+uniform vec3 lzLampTile[ ${IDS.length * 3} ];
 bool lzInBath( vec3 p ) { return all( greaterThan( p, lzBathMin ) ) && all( lessThan( p, lzBathMax ) ); }
-vec2 lzLampRead( int level, int k, vec2 uv ) {
-  vec2 o; float s;
-  if ( level == 0 ) { s = ${F(S0)}; o = vec2( float( k % ${GRID} ), float( k / ${GRID} ) ) * s; }
-  else if ( level == 1 ) { s = ${F(S1)}; o = vec2( float( k % 6 ), float( k / 6 ) ) * s + vec2( 0.0, ${F(Y1)} ); }
-  else { s = ${F(S2)}; o = vec2( float( k ) * s, ${F(Y2)} ); }
-  return textureLod( lzLampMap, ( o + clamp( uv * s, vec2( 0.5 ), vec2( s - 0.5 ) ) ) / vec2( ${F(W)}, ${F(H)} ), 0.0 ).rg;
-}
+vec2 lzLampRead( vec3 t, vec2 uv ) { return textureLod( lzLampMap, ( t.xy + clamp( uv * t.z, vec2( 0.5 ), vec2( t.z - 0.5 ) ) ) / vec2( ${F(W)}, ${F(H)} ), 0.0 ).rg; }
 float lzLit( vec2 m, float y, float s2 ) {                                           // part of the blurred patch that is not in front of y (Chebyshev); s2: spread that the slant of the surface makes by itself
   float v = max( m.y - m.x * m.x - s2, 8.0e-4 * y * y + 4.0e-9 ), d = y - m.x - 0.15 * sqrt( s2 );
   return d <= 0.0 ? 1.0 : v / ( v + d * d );
@@ -52,12 +55,13 @@ float lzLampShadow( int k, vec3 w, vec3 n ) {
   vec3 m = mat3( lzWorldToRig ) * n; q += m * 0.0015; float d = max( - q.y, ${F(NEAR)} );
   vec2 c = vec2( q.x, - q.z ) / ( d * ${F(T)} );
   float e = max( abs( c.x ), abs( c.y ) ); if ( e > 0.985 ) return room;
-  float z = ${F(NEAR)} / d, y = ${F(REF)} - z, g = ${F(NEAR * T * 2 / S0)} * length( m.xz ) / max( abs( dot( m, q ) ), 0.02 ); g *= g;      // nearness here, and how fast it changes from pixel to pixel on this surface
-  vec2 uv = c * 0.5 + 0.5, m0 = lzLampRead( 0, k, uv ), m1 = lzLampRead( 1, k, uv ), m2 = lzLampRead( 2, k, uv );
+  vec3 t = lzLampTile[ k * 3 ];
+  float z = ${F(NEAR)} / d, y = ${F(REF)} - z, g = ${F(NEAR * T * 2)} / t.z * length( m.xz ) / max( abs( dot( m, q ) ), 0.02 ); g *= g;      // nearness here, and how fast it changes from pixel to pixel on this surface
+  vec2 uv = c * 0.5 + 0.5, m0 = lzLampRead( t, uv ), m1 = lzLampRead( lzLampTile[ k * 3 + 1 ], uv ), m2 = lzLampRead( lzLampTile[ k * 3 + 2 ], uv );
   float p0 = lzLit( m0, y, g * ${F(VAR[0])} ), p1 = lzLit( m1, y, g * ${F(VAR[1])} ), p2 = lzLit( m2, y, g * ${F(VAR[2])} ), b = 3.0 - p0 - p1 - p2;
   if ( b < 0.01 ) return mix( 1.0, room, smoothstep( 0.92, 0.985, e ) );
   float near = ${F(REF)} - ( m0.x + m1.x + m2.x - ( p0 + p1 + p2 ) * y ) / b;          // the thing that shades: how near it is to the lamp, from all three pictures by how much each sees of it
-  float r = ${F(LENS)} * max( near / z - 1.0, 0.0 ) / ( d * ${F(2 * T / S0)} );       // half width of the half-shadow, in pixels of the sharp picture
+  float r = ${F(LENS)} * max( near / z - 1.0, 0.0 ) * t.z / ( d * ${F(2 * T)} );       // half width of the half-shadow, in pixels of the sharp picture
   float a = clamp( log2( max( r, 1.0e-3 ) / 2.1 ) * 0.70, 0.0, 2.0 ), s = a < 1.0 ? mix( p0, p1, a ) : mix( p1, p2, a - 1.0 );
   s = smoothstep( 0.12, 0.92, s );                                                  // the thin light that leaks where two things shade each other
   return mix( s, room, smoothstep( 0.92, 0.985, e ) );
@@ -68,7 +72,8 @@ export function installLampShadows(app) {
   const r = app.renderer, lamps = IDS.map((id) => getLight(id)).map((f, i) => f?.light && { f, i, dirty: true, on: false }).filter(Boolean);
   if (!lamps.length || !r.extensions.has('EXT_color_buffer_float')) return null;
   const target = (w, h, depth = false) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: depth, samples: depth ? 4 : 0, generateMipmaps: false });      // four samples a pixel: nearness may be averaged, so outlines get smooth and leave no staircase for the blur to carry on
-  const rt = target(W, H), view = target(S0, S0, true), small = [target(S1, S1), target(S1, S1), target(S2, S2), target(S2, S2)]; rt.scissorTest = true;
+  const rt = target(W, H); rt.scissorTest = true;
+  const sets = new Map(), desk = (n) => { if (!sets.has(n)) sets.set(n, { view: target(n, n, true), flat: target(n, n), small: [target(n / 2, n / 2), target(n / 2, n / 2), target(n / 4, n / 4), target(n / 4, n / 4)] }); return sets.get(n); };      // what a tile of this size is drawn and softened in
   const was = new THREE.Color(), none = new THREE.Color().setRGB(REF, REF * REF, 0), wipe = (t) => { r.setRenderTarget(t); r.getClearColor(was); const a = r.getClearAlpha(); r.setClearColor(none, 1); r.clear(true, true, false); r.setClearColor(was, a); };      // nothing there: endlessly far
   { const prev = r.getRenderTarget(); rt.scissorTest = false; wipe(rt); rt.scissorTest = true; r.setRenderTarget(prev); }   // must exist before the first material samples it
   const cam = new THREE.PerspectiveCamera(HALF * 360 / Math.PI, 1, NEAR, FAR); cam.layers.set(LAYER);
@@ -79,7 +84,6 @@ export function installLampShadows(app) {
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: 'uniform highp sampler2D t; uniform vec2 dir; uniform float sigma; varying vec2 vUv; void main() { vec2 s = vec2( 0.0 ); float k = 0.0; for ( int i = -6; i <= 6; i ++ ) { float w = exp( - 0.5 * float( i * i ) / ( sigma * sigma ) ); s += w * textureLod( t, vUv + dir * float( i ), 0.0 ).rg; k += w; } gl_FragColor = vec4( s / k, 0.0, 1.0 ); }' });
   const quad = new FullScreenQuad(blur), soften = (from, to, x, y, sigma, size) => { blur.uniforms.t.value = from.texture; blur.uniforms.dir.value.set(x / size, y / size); blur.uniforms.sigma.value = sigma; r.setRenderTarget(to); quad.render(r); };
-  const flat = target(S0, S0);
 
   // casters: opaque things in the cabin; fixtures that hold a lamp must not shade it
   const I = CAMPER.interior, box = new THREE.Box3(new THREE.Vector3(I.xRear - 0.1, CAMPER.floorY - 0.1, I.zLeft - 0.08), new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.08)), b = new THREE.Box3(), m = new THREE.Matrix4();
@@ -101,7 +105,7 @@ export function installLampShadows(app) {
     const s = app.scene, bg = s.background, om = s.overrideMaterial, prev = r.getRenderTarget(), ac = r.autoClear, sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate;
     lampUniforms.lzLampMap.value = null;            // never read the map while drawing into it
     s.background = null; s.overrideMaterial = ink; r.autoClear = false; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;
-    const tile = (n) => { const [x, y, z] = at[n](k.i); rt.viewport.set(x, y, z, z); rt.scissor.set(x, y, z, z); return rt; };
+    const S0 = SIZE[k.i], S1 = S0 / 2, S2 = S0 / 4, { view, flat, small } = desk(S0), tile = (n) => { const t = TILES[k.i * 3 + n]; rt.viewport.set(t.x, t.y, t.z, t.z); rt.scissor.set(t.x, t.y, t.z, t.z); return rt; };
     const all = app.detailCull, far = all?.sun; if (all) all.sun = true;                                                              // drawn once and kept while you walk up to things: small parts count too (a lamp switched on from afar left the clock without its shadow)
     try {
       wipe(view); r.setRenderTarget(view); r.render(s, cam);
