@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 318 |
+| fixed: the code, the notes or a commit shows it | 319 |
 | fixed?: probably, but nothing on record proves it | 57 |
-| in progress: being worked on, or not yet committed | 6 |
+| in progress: being worked on, or not yet committed | 5 |
 | open: not started | 2 |
 | **Total** | **383** |
 
@@ -48,12 +48,12 @@ How things are counted:
 | Dots, dashes and shimmer | 14 | 1 |
 | Dinette | 13 | 1 |
 | Build and hosting | 12 | 1 |
-| Propane and outside hatches | 12 | 1 |
+| Propane and outside hatches | 12 | – |
 | Truck cab | 11 | – |
 | Engine and sound | 9 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **383** | **8** |
+| **Total** | **383** | **7** |
 
 ## Repeat offenders
 
@@ -490,7 +490,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 378 | 12-23 20:02 | 572 | hood was open, did an explode, exited explode, closed lid, hood stayed open | Camera, walking, performance | fixed |
 | 379 | 12-23 20:06 | 579 | it feels a bit slower | Camera, walking, performance | in progress |
 | 380 | 12-23 20:09 | 581 | performance needs to be as good or better as you add functionality | Camera, walking, performance | in progress |
-| 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | in progress |
+| 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | fixed |
 | 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
 
