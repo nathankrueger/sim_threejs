@@ -4,74 +4,62 @@
 // The shadow-casting sun is placed at the photo's sun (brightest pixel), and the
 // area around the rig gets photographed PBR ground textures that fray out into the
 // photo's own ground. Falls back to the procedural sky at dusk/night.
-// Assets: scripts/fetch_assets.sh → public/env, public/tex.
+// Files: scripts/fetch_assets.sh, packed by scripts/pack.mjs. The photo comes as an 8-bit picture over 0…6 plus the exact HDR pixels that are
+// brighter (sky, sun); the graphics chip puts the two together for the lighting. Small copies first, full quality behind (download.js).
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { photoDome, groundMaterial, buildDebris } from './groundcover.js';
+import { RANGE } from './packed.js';
 
-const HDR_URL = '/env/forest_slope_4k.hdr', HDR_URL_MOBILE = '/env/forest_slope_2k.hdr';
-const DOME_URL = '/env/forest_slope_8k.webp', DOME_RANGE = 6;   // sharper copy of the same photo for the eyes only (scripts/tex/dome.mjs)
 const SKY_HEIGHT = 2.2;      // apparent camera height of the HDRI capture (m)
 const SUN_AZIMUTH = 300;     // rotate the photo so its sun sits here (deg, same convention as app.setTimeOfDay)
 
-function findSun(tex) {
-  const { data, width, height } = tex.image;
-  const half = data instanceof Uint16Array;
-  const get = (i) => (half ? THREE.DataUtils.fromHalfFloat(data[i]) : data[i]);
-  let best = -1, bx = 0, by = 0;
-  const step = 3;
-  for (let y = 0; y < height / 2; y += step) {           // sun is in the upper hemisphere
-    for (let x = 0; x < width; x += step) {
-      const i = (y * width + x) * 4;
-      const l = 0.2126 * get(i) + 0.7152 * get(i + 1) + 0.0722 * get(i + 2);
-      if (l > best) { best = l; bx = x; by = y; }
-    }
-  }
-  const u = (bx + 0.5) / width, v = 1 - (by + 0.5) / height;  // flipY: row 0 is the top
-  const el = (v - 0.5) * Math.PI, az = (u - 0.5) * Math.PI * 2;
-  return { dir: new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)), peak: best, elevationDeg: THREE.MathUtils.radToDeg(el) };
+function picture(img, maxSize) {
+  let src = img; if (img.width > maxSize) { src = document.createElement('canvas'); src.width = maxSize; src.height = maxSize * img.height / img.width; const g = src.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, src.width, src.height); }
+  const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-function loadPBR(loader, base, anisotropy, lite = false) {
-  const ld = (map, srgb) => {
-    const big = `/tex/${base}_${map}_2k.jpg`, t = lite ? loader.load(`/tex/${base}_${map}_1k.webp`, undefined, undefined, () => loader.load(big, (q) => { t.source.data = q.image; t.needsUpdate = true; })) : loader.load(big);      // phones: 1k copies (scripts/tex/ground1k.py), 1.8 instead of 20 MB
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    return t;
-  };
-  return { map: ld('Diffuse', true), normalMap: ld('nor_gl', false) };
+/** the bright pixels, as an RGBE picture that is empty (exponent 0) everywhere else */
+function brightPixels({ width: W, height: H, bright: n, runs: m }, bytes) {
+  const runs = new Uint16Array(bytes.buffer, bytes.byteOffset, m), px = new Uint8Array(W * H * 4), P = [0, 1, 2, 3].map((c) => bytes.subarray(m * 2 + c * n, m * 2 + (c + 1) * n));
+  for (let y = 0, r = 0, k = 0; y < H; y++, r++) for (let x = 0; runs[r] !== 0xffff; r += 2) { x += runs[r]; for (let e = runs[r + 1]; e--; x++, k++) { const o = (y * W + x) * 4; for (let c = 0; c < 4; c++) px[o + c] = P[c][k]; } }
+  const t = new THREE.DataTexture(px, W, H); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
 
-export async function installPhotoEnvironment(app) {
-  const hdr = await new HDRLoader().loadAsync(app.quality === 'mobile' ? HDR_URL_MOBILE : HDR_URL);
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  const sun = findSun(hdr);
+/** photo → the light it gives (three's blurred cube map), the same size whichever copy it is made from, so no shader has to be rebuilt */
+function lightFrom(app, map, hi, width) {
+  const rt = new THREE.WebGLRenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false }), r = app.renderer, prev = r.getRenderTarget();
+  const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, hi: { value: hi } }, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: `varying vec2 q; uniform sampler2D map, hi; void main(){ vec4 h = texture2D( hi, vec2( q.x, 1.0 - q.y ) ) * 255.0; gl_FragColor = vec4( h.a > 0.5 ? h.rgb * exp2( floor( h.a + 0.5 ) - 136.0 ) : texture2D( map, q ).rgb * ${RANGE.toFixed(1)}, 1.0 ); }` });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(); quad.frustumCulled = false; scene.add(quad);
+  r.setRenderTarget(rt); r.render(scene, new THREE.Camera()); r.setRenderTarget(prev);
+  rt.texture.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(r), out = pmrem.fromEquirectangular(rt.texture); pmrem.dispose(); rt.dispose(); mat.dispose(); quad.geometry.dispose(); hi.dispose(); return out;
+}
+
+/** Opens with the small copies; `state.full` is done when the full-quality ones have taken their place (phones: at once). D: download.js */
+export async function installPhotoEnvironment(app, D) {
+  const lite = app.quality === 'mobile', maxSize = app.renderer.capabilities.maxTextureSize, envWidth = lite ? 2048 : 4096;
+  const now = async (small, big) => (big?.here || big === small ? { v: await big.promise, full: true } : { v: await small.promise, full: !big });
+  const [photo, soil] = [await now(D.photo, D.photoFull), await now(D.ground, D.groundFull)], sun = photo.v.info.sun, dir = new THREE.Vector3().fromArray(sun.dir);
 
   // rotate the photo so its sun lands at SUN_AZIMUTH (lights the default exterior view)
-  const photoAz = Math.atan2(sun.dir.x, sun.dir.z);
+  const photoAz = Math.atan2(dir.x, dir.z);
   const wantAz = THREE.MathUtils.degToRad(SUN_AZIMUTH);
   const rotY = wantAz - photoAz;
-  const sunDir = sun.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).normalize();
+  const sunDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).normalize();
 
-  const pmrem = new THREE.PMREMGenerator(app.renderer);
-  const envRT = pmrem.fromEquirectangular(hdr);
-  pmrem.dispose();
+  let dome = picture(photo.v.image, maxSize), envRT = lightFrom(app, dome, brightPixels(photo.v.info, photo.v.hi), envWidth);
 
-  const sky = photoDome(app, hdr, SKY_HEIGHT);
+  const sky = photoDome(app, dome, SKY_HEIGHT); sky.material.color.setScalar(RANGE);
   sky.rotation.y = rotY; const envTwin = sky.userData.envTwin, ev = sky.userData.evening; envTwin.rotation.y = rotY; app.envScene.add(envTwin);
   app.scene.add(sky);
 
-  // Desktop: what you see is an 8-bit 8K copy; the 4K HDR keeps lighting the scene. Optional file.
-  if (app.quality === 'high' || app.quality === 'ultra') if (app.renderer.capabilities.maxTextureSize >= 8192) try {
-    const t = await new THREE.TextureLoader().loadAsync(DOME_URL); await t.image.decode?.();
-    t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-    sky.material.map = t; sky.material.color.setScalar(DOME_RANGE); app.renderer.initTexture(t); hdr.dispose();
-  } catch { console.info('[photoenv] no 8K backdrop, using the HDR'); }
-
   // Photographed ground near the rig, fraying out into the photo's own forest floor
-  const loader = new THREE.TextureLoader(), lite = app.quality === 'mobile';
   const aniso = Math.min(lite ? 4 : 16, app.renderer.capabilities.getMaxAnisotropy());
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: loadPBR(loader, 'forrest_ground_03', aniso, lite), stony: loadPBR(loader, 'forest_ground_04', aniso, lite), lite }));
+  const tex = {}; for (const [k, img] of Object.entries(soil.v)) { const t = tex[k] = new THREE.Texture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = /Diffuse/.test(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; }
+  const pbr = (b) => ({ map: tex[`${b}_Diffuse`], normalMap: tex[`${b}_nor_gl`] });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: pbr('forrest_ground_03'), stony: pbr('forest_ground_04'), lite }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(1.3, 0.004, 0); ground.receiveShadow = true; ground.renderOrder = -1;
   ground.name = 'photoGround';
   const debris = buildDebris(app);
@@ -120,6 +108,11 @@ export async function installPhotoEnvironment(app) {
   });
   app.onTimeOfDay(() => apply());
   apply();
-  console.info(`[photoenv] forest_slope sun elev ${sun.elevationDeg.toFixed(1)}°, peak ${sun.peak.toFixed(0)}, rotated ${THREE.MathUtils.radToDeg(rotY).toFixed(0)}°`);
+  // full quality, when it was not there in time
+  state.full = Promise.all([photo.full || D.photoFull.promise.then((big) => {
+    const map = picture(big.image, maxSize), light = lightFrom(app, map, brightPixels(big.info, big.hi), envWidth), old = [dome, envRT];
+    app.renderer.initTexture(map); sky.material.map = dome = map; envRT = light; state.envTex = light.texture; if (state.active) app.scene.environment = state.envTex; old.forEach((q) => q.dispose());
+  }), soil.full || D.groundFull.promise.then(async (big) => { for (const [k, img] of Object.entries(big)) { const t = tex[k]; t.dispose(); t.image = img; t.needsUpdate = true; app.renderer.initTexture(t); await new Promise((q) => setTimeout(q, 60)); } })]);
+  console.info(`[photoenv] ${photo.full ? 'full quality' : 'small copies first'}, sun elev ${sun.elevationDeg.toFixed(1)}°, peak ${sun.peak.toFixed(0)}, rotated ${THREE.MathUtils.radToDeg(rotY).toFixed(0)}°`);
   return state;
 }

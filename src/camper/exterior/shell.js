@@ -7,7 +7,7 @@ import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BODY, buildBodyGeometry, rearOut, plateauAt } from './contour.js';
+import { BODY, buildBodyGeometry, rearOut, plateauAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 
 const C = CAMPER, I = CAMPER.interior;
@@ -78,7 +78,7 @@ export function buildShell(app, group) {
   bodyGeo.computeVertexNormals();
   boxProjectUV(bodyGeo, 0.5);
   const shell = new THREE.Mesh(bodyGeo, gel);
-  shell.name = 'camperShell';
+  shell.name = 'camperShell'; shell.userData.exHalves = (x, y) => y - seamYAt(x);     // explode.js: moulded in two halves, bonded at the seam (user)
   shell.castShadow = shell.receiveShadow = true;
   makeCutMesh(shell, app.root, true);
   group.add(shell);
@@ -93,14 +93,14 @@ export function buildShell(app, group) {
   const baseGeo = mergeGeometries([base.band, base.capR, base.capL].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
-  basement.name = 'camperBasement';
+  basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
   basement.castShadow = basement.receiveShadow = true;
   makeCutMesh(basement, app.root, true);
   group.add(basement);
   // Dark lining on the inside of the shell: where two panels of the cabin meet, a pixel now and then falls between their triangles and used
   // to show the bright forest (white dots along the joints). With it that pixel is as dark as the joint itself.
   const lining = new THREE.MeshBasicMaterial({ name: 'shellLining', color: 0x1b1916, side: THREE.BackSide });
-  for (const m of [shell, basement]) { const l = new THREE.Mesh(m.geometry, lining); l.name = 'shellLining'; l.position.copy(m.position); l.rotation.copy(m.rotation); l.scale.copy(m.scale); makeCutMesh(l, app.root); l.castShadow = l.receiveShadow = false; l.userData.noPick = l.userData.qaIgnore = true; group.add(l); }
+  for (const m of [shell, basement]) { const l = new THREE.Mesh(m.geometry, lining); l.name = 'shellLining'; Object.assign(l.userData, m.userData); l.position.copy(m.position); l.rotation.copy(m.rotation); l.scale.copy(m.scale); makeCutMesh(l, app.root); l.castShadow = l.receiveShadow = false; l.userData.noPick = l.userData.qaIgnore = true; group.add(l); }
 
   // cabover underside gets a slightly flatter, less glossy look (it's the bottom shell)
   // (handled by shared gelcoat; underside sits in shadow anyway)
@@ -304,7 +304,7 @@ function buildSeam(group) {
   const cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
   const geos = runs.filter((r) => r.length >= 3).map((r) => toCreasedNormals(sweepCapped(r, cross), 0.5));
   const m = new THREE.Mesh(mergeGeometries(geos), cream);
-  m.castShadow = m.receiveShadow = true; m.name = 'seamMolding';
+  m.castShadow = m.receiveShadow = true; m.name = 'seamMolding'; m.userData.exPart = 'seam';
   group.add(m);
 }
 

@@ -94,7 +94,7 @@ export function buildHUD(app) {
       addEventListener('keydown', (e) => { if (e.code === 'Escape' && X.active) X.close(true); });      // Esc or the button up top leaves the mode; the slider never does (user)
       sl.oninput = () => X.set(parseFloat(sl.value));
       X.onChange = () => {
-        const on = X.busy || (X.active && !X.fast); box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy);
+        const on = X.busy || (X.active && !X.fast); box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy); document.body.classList.toggle('apart', on);
         txt.textContent = X.busy ? `Counting the shapes… ${Math.round((X.progress || 0) * 100)}%` : `${n(X.parts)} separate shapes, made of ${n(X.tris)} triangles`;
         if (document.activeElement !== sl) sl.value = X.k; back.textContent = X.to > 0 ? 'Put it back together' : 'Take it apart';
       };

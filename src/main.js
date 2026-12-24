@@ -14,6 +14,7 @@ import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
 import { loadSurfaces } from './core/textures.js';
+import { startDownloads, whileArriving } from './core/download.js';
 import { flash } from './core/interact.js';
 
 const params = new URLSearchParams(location.search);
@@ -27,7 +28,15 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
-try { await loadSurfaces({ lite: app.lite }); } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
+const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; };
+const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
+// The parts' code is fetched while the wood arrives, in the order they are built.
+{ let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
+const wood = loadSurfaces({ lite: app.lite });
+say('Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
+const D = startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') });
+say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
+try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
 const t0 = performance.now();
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
@@ -49,15 +58,14 @@ if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(ap
 if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
 try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
 
-const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; };
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
-const photo = params.has('nophoto') ? Promise.resolve('off') : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app)).then(() => { window.__photoReady = true; })
+const photo = params.has('nophoto') ? Promise.resolve('off') : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app, D)).then((st) => { st.full.catch((e) => console.warn('[photoenv] full quality not there:', e.message)).then(() => { app._shadowDirty = true; window.__photoReady = true; }); })
   .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); window.__photoReady = 'failed'; });
 // Baked global illumination (scripts/gi/bake.mjs); without it the old ambient light is used.
 window.__giReady = false;
-const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() => { window.__giReady = 'off'; }) : import('./core/gi.js').then((m) => m.installGI(app)).then(() => { window.__giReady = true; })
+const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() => { window.__giReady = 'off'; }) : import('./core/gi.js').then((m) => m.installGI(app, D)).then((g) => { g.full.catch((e) => console.warn('[gi] lamps not there:', e.message)).then(() => { window.__giReady = true; }); })
   .catch((e) => { console.info('[gi] not used:', e.message); window.__giReady = 'off'; });
 
 if (!params.has('nohud')) buildHUD(app);
@@ -67,7 +75,7 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');
-await within(Promise.all([photo, gi]), 20000);
+if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) console.warn('[load] nothing has arrived for 25 s: opening without the rest');
 const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');

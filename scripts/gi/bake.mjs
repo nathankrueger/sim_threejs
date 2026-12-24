@@ -89,4 +89,5 @@ execFileSync('nice', ['-n', '5', bin, scene, 'public/env/forest_slope_2k.hdr', '
 fs.renameSync('public/gi/gi.bin.tmp', 'public/gi/gi.bin');
 fs.writeFileSync('public/gi/gi.json', JSON.stringify({ stamp: Date.now(), volumes: meta.vols.map((v, i) => ({ ...v, bases: ['day', 'sky', ...meta.names.filter((n) => n.vol === i).map((n) => n.id), ...(v.zone === 1 ? meta.portals.flatMap((q) => [`day@${q}`, `sky@${q}`]) : [])], ref: [1, 1, ...meta.names.filter((n) => n.vol === i).map((n) => n.intensity), ...(v.zone === 1 ? meta.portals.flatMap(() => [1, 1]) : [])] })) }));
 fs.rmSync(tmp, { recursive: true });
+execFileSync('node', ['scripts/pack.mjs', 'gi'], { stdio: 'inherit' });        // what the page loads
 lap(`baked public/gi/gi.bin (${(fs.statSync('public/gi/gi.bin').size / 1e6).toFixed(1)} MB)`);

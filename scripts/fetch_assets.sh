@@ -46,4 +46,5 @@ for t in forrest_ground_03 forest_ground_04; do
   done
 done
 python3 scripts/tex/ground1k.py   # 1k copies for phones
+node scripts/pack.mjs env gi mat    # what the page really loads: the same content in smaller files
 echo "Assets ready."

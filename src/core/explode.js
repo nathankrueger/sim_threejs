@@ -5,7 +5,8 @@
 // while it moves; one number (exK, 0 to 1) drives everything, shadows included.
 //
 // The offset: away from the middle of the rig, more to the sides than along it; away from the neighbours within half a metre, so a cluster of
-// small parts opens up; the camper as a whole rises off the truck and big shells rise above what they covered.
+// small parts opens up; the camper as a whole rises off the truck and big shells rise above what they covered. The camper's body comes apart as
+// it was made: two mouldings, cut here along the seam (user).
 import * as THREE from 'three';
 
 const K = new Float32Array(1);                                       // shared by every material: typed arrays are passed on by reference
@@ -40,6 +41,29 @@ function pieces(geo) {
   return { id, count: num.size, tris: tri };
 }
 
+/** A surface that is really two mouldings: every triangle is cut along side(x, y, z) = 0, so each half has its own vertices. Used for this demo only. */
+function halves(geo, side) {
+  const names = Object.keys(geo.attributes), A = names.map((k) => geo.attributes[k]), ix = geo.index, n = (ix ? ix.count : A[0].count) / 3 | 0, out = [names.map(() => []), names.map(() => [])], pos = geo.attributes.position;
+  const read = (i) => A.map((a) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))), at = names.indexOf('position');
+  const mix = (a, b, t) => a.map((q, k) => q.map((v, c) => v + (b[k][c] - v) * t)), add = (h, v) => v.forEach((q, k) => { for (const c of q) out[h][k].push(c); });
+  for (let t = 0; t < n; t++) {
+    const V = [0, 1, 2].map((k) => read(ix ? ix.getX(t * 3 + k) : t * 3 + k)), D = V.map((v) => { const d = side(...v[at]); return Math.abs(d) < 1e-6 ? 0 : d; });
+    for (const h of [0, 1]) {
+      const s = h ? 1 : -1, poly = [];
+      if (!D.some((d) => d * s > 0) && !(h && D.every((d) => d === 0))) continue;
+      for (let k = 0; k < 3; k++) { const a = D[k] * s, b = D[(k + 1) % 3] * s; if (a >= 0) poly.push(V[k]); if (a * b < 0) poly.push(mix(V[k], V[(k + 1) % 3], a / (a - b))); }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) add(h, v);
+    }
+  }
+  const g = new THREE.BufferGeometry(), low = out[0][at].length / 3, count = low + out[1][at].length / 3;
+  names.forEach((k, i) => { const q = new Float32Array(count * A[i].itemSize); q.set(out[0][i]); q.set(out[1][i], out[0][i].length); g.setAttribute(k, new THREE.BufferAttribute(q, A[i].itemSize)); });
+  g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
+  return { g, id: Int32Array.from({ length: count }, (_, i) => (i < low ? 0 : 1)), count: 2, tris: count / 3 };
+}
+
+/** how far the mouldings of the camper's body go (metres): the roof half lifts off, the lower half stays above the bed, the seam moulding hangs between them */
+const RISE = { shellLower: 1.35, seam: 3.05, shellUpper: 4.9 };
+
 export function installExplode(app) {
   const st = app.explode = { k: 0, to: 0, active: false, busy: false, ready: false, parts: 0, tris: 0, onChange: null };
   const list = [];                                                   // { mesh, own geometry, geometry with exDir }
@@ -53,17 +77,17 @@ export function installExplode(app) {
     const P = [];                                                    // one record per shape: centre, lowest point, size, camper or truck
     let clock = performance.now();
     for (let m = 0; m < meshes.length; m++) {
-      const o = meshes[m], g = o.geometry, pos = g.attributes.position, lift = isCamper(o); M.multiplyMatrices(inv, o.matrixWorld);
-      const e = { mesh: o, own: g, first: P.length, lin: null };
+      const o = meshes[m], two = o.userData.exHalves && halves(o.geometry, o.userData.exHalves), g = two ? two.g : o.geometry, pos = g.attributes.position, lift = isCamper(o); M.multiplyMatrices(inv, o.matrixWorld);
+      const e = { mesh: o, own: o.geometry, src: g, first: P.length, lin: null };
       if (o.isInstancedMesh) {
         if (!g.boundingBox) g.computeBoundingBox();
         e.inst = []; const b = new THREE.Box3();
         for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, I); I.premultiply(M); b.copy(g.boundingBox).applyMatrix4(I); e.inst.push(new THREE.Matrix3().setFromMatrix4(I)); P.push(shape(b.min, b.max, lift)); }
         st.tris += ((g.index ? g.index.count : pos.count) / 3 | 0) * o.count;
       } else {
-        const c = pieces(g), lo = new Float32Array(c.count * 3).fill(1e9), hi = new Float32Array(c.count * 3).fill(-1e9);
+        const whole = o.userData.exPart, c = two || (whole ? { id: new Int32Array(pos.count), count: 1, tris: (g.index ? g.index.count : pos.count) / 3 | 0 } : pieces(g)), lo = new Float32Array(c.count * 3).fill(1e9), hi = new Float32Array(c.count * 3).fill(-1e9);
         for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(M); const k = c.id[i] * 3; for (let a = 0; a < 3; a++) { const q = v.getComponent(a); if (q < lo[k + a]) lo[k + a] = q; if (q > hi[k + a]) hi[k + a] = q; } }
-        for (let k = 0; k < c.count; k++) P.push(shape({ x: lo[k * 3], y: lo[k * 3 + 1], z: lo[k * 3 + 2] }, { x: hi[k * 3], y: hi[k * 3 + 1], z: hi[k * 3 + 2] }, lift));
+        for (let k = 0; k < c.count; k++) P.push(shape({ x: lo[k * 3], y: lo[k * 3 + 1], z: lo[k * 3 + 2] }, { x: hi[k * 3], y: hi[k * 3 + 1], z: hi[k * 3 + 2] }, lift, two ? (k ? 'shellUpper' : 'shellLower') : whole));
         e.id = c.id; e.lin = new THREE.Matrix3().setFromMatrix4(M); st.tris += c.tris;
       }
       list.push(e);
@@ -72,33 +96,34 @@ export function installExplode(app) {
     st.parts = P.length; spread(P);
     for (let m = 0; m < list.length; m++) {
       const e = list[m], g = new THREE.BufferGeometry(); let attr;
-      g.index = e.own.index; for (const k of Object.keys(e.own.attributes)) g.attributes[k] = e.own.attributes[k];       // same buffers, plus one
-      g.groups = e.own.groups; g.drawRange = e.own.drawRange; g.boundingBox = e.own.boundingBox; g.boundingSphere = e.own.boundingSphere;
+      g.index = e.src.index; for (const k of Object.keys(e.src.attributes)) g.attributes[k] = e.src.attributes[k];       // same buffers, plus one
+      g.groups = e.src.groups; g.drawRange = e.src.drawRange; g.boundingBox = e.src.boundingBox; g.boundingSphere = e.src.boundingSphere;
       if (e.inst) {
         const a = new Float32Array(e.inst.length * 4);
         e.inst.forEach((lin, i) => { const s = P[e.first + i]; v.set(s.ox, s.oy, s.oz).applyMatrix3(lin.invert()); a.set([v.x, v.y, v.z, s.w], i * 4); });
         attr = new THREE.InstancedBufferAttribute(a, 4);
       } else {
-        const n = e.own.attributes.position.count, a = new Float32Array(n * 4), lin = e.lin.invert(), many = P.length;
+        const n = e.src.attributes.position.count, a = new Float32Array(n * 4), lin = e.lin.invert(), many = P.length;
         const cnt = (list[m + 1]?.first ?? many) - e.first, loc = new Float32Array(cnt * 4);
         for (let k = 0; k < cnt; k++) { const s = P[e.first + k]; v.set(s.ox, s.oy, s.oz).applyMatrix3(lin); loc.set([v.x, v.y, v.z, s.w], k * 4); }
         for (let i = 0; i < n; i++) { const k = e.id[i] * 4; a[i * 4] = loc[k]; a[i * 4 + 1] = loc[k + 1]; a[i * 4 + 2] = loc[k + 2]; a[i * 4 + 3] = loc[k + 3]; }
         attr = new THREE.BufferAttribute(a, 4);
       }
-      g.setAttribute('exDir', attr); e.geo = g; e.id = e.inst = e.lin = null;
+      g.setAttribute('exDir', attr); e.geo = g; e.id = e.inst = e.lin = e.src = null;
       if (performance.now() - clock > 24) { progress(0.9 + 0.1 * m / list.length); await new Promise((r) => setTimeout(r)); clock = performance.now(); }
     }
     st.ready = true;
   }
   const camper = [app.parts?.camperExterior, app.parts?.camperInterior].map((q) => q?.root || q?.group || q).filter((q) => q?.isObject3D);
   const isCamper = (o) => { for (let q = o; q; q = q.parent) { if (camper.includes(q) || /camper/i.test(q.name)) return true; if (/truck/i.test(q.name)) return false; } return false; };
-  const shape = (a, b, lift) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, y0: a.y, d: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), lift });
+  const shape = (a, b, lift, part) => ({ part, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, y0: a.y, d: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), lift });
 
   function spread(P) {
     const cells = new Map(), key = (s) => `${Math.floor(s.x * 2)},${Math.floor(s.y * 2)},${Math.floor(s.z * 2)},${s.lift}`;
-    for (const s of P) { const k = key(s); let c = cells.get(k); if (!c) cells.set(k, c = { x: 0, y: 0, z: 0, n: 0 }); c.x += s.x; c.y += s.y; c.z += s.z; c.n++; }
+    for (const s of P) { if (s.part) continue; const k = key(s); let c = cells.get(k); if (!c) cells.set(k, c = { x: 0, y: 0, z: 0, n: 0 }); c.x += s.x; c.y += s.y; c.z += s.z; c.n++; }
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (const s of P) {
+      if (s.part) { s.ox = s.oz = s.w = 0; s.oy = RISE[s.part]; continue; }
       const c = cells.get(key(s)), vx = s.x - 1.3, vz = s.z, far = Math.min(1, Math.hypot(vx / 4.4, (s.y - 1.6) / 2.4, vz / 1.3) / 1.3);
       s.ox = vx * 0.95 + (s.x - c.x / c.n) * 2.2;
       s.oy = Math.max(0, s.y - (s.lift ? 0.9 : 0.35)) * 0.95 + (s.y - c.y / c.n) * 2.0 + (s.lift ? 1.5 : 0) + Math.min(2.6, Math.max(0, s.d - 1.5) * 0.55);

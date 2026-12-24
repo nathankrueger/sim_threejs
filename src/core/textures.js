@@ -2,6 +2,7 @@
 // Each generator fills per-pixel color (sRGB 0..255), height (0..1) and
 // roughness (0..1); we derive normal maps from height. All sets tile.
 import * as THREE from 'three';
+import { getImage } from './download.js';
 import { makeNoise, fbm, heightToNormal, hexToRgb, mix, clamp01, rng } from './noise.js';
 
 const cache = new Map();
@@ -31,9 +32,8 @@ const SURFACES = { oak: 'cnr', ply: 'cnr', plank: 'cnr', linen: 'cn', felt: 'cn'
 const HALF = new Set(['felt']);                                                                        // soft pattern: half size is enough
 const surfaceImg = new Map();
 export async function loadSurfaces({ lite = false } = {}) {
-  const loader = new THREE.ImageLoader();
   await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
-    let img = await loader.loadAsync(`/mat/${name}_${k}.webp`); const d = (lite ? 2 : 1) * (k === 'c' && HALF.has(name) ? 2 : 1);
+    let img = await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true }); const d = !lite && k === 'c' && HALF.has(name) ? 2 : 1;      // phones: half-size copies (scripts/pack.mjs)
     if (d > 1) { const c = document.createElement('canvas'); c.width = img.width / d; c.height = img.height / d; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); img = c; }
     surfaceImg.set(`${name}_${k}`, img);
   })));

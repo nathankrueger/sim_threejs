@@ -146,6 +146,10 @@ body.is-touch #hud .helpbox .desk { display: none; }
 #hud .zoomlbl { position: fixed; right: 20px; bottom: 18px; padding: 3px 9px; border-radius: 9px; background: rgba(12, 14, 17, 0.42); color: rgba(255, 255, 255, 0.82); font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.7s ease; pointer-events: none; z-index: 3; }
 #hud .zoomlbl.on { opacity: 1; transition-duration: 0.12s; }
 #hud .panel.boom .bx { padding: 4px 10px; font-size: 16px; line-height: 1; }
+body.apart .touch .tbtns { display: none; }                          /* the thumb's menu button lay over the × (user) */
+body.is-touch #hud .panel.boom { bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.is-touch #hud .panel.boom .brow button { min-height: 40px; flex: none; }
+body.is-touch #hud .panel.boom .bx { min-width: 44px; font-size: 20px; }
 
 /* everything in the top bar has one height */
 #hud { --bh: 30px; }

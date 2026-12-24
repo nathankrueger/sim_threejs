@@ -1,0 +1,79 @@
+{
+ "made": "2026-12-24",
+ "visits": [
+  {
+   "kind": "pc",
+   "rate": 1000,
+   "open": 25.1,
+   "openMB": 41.2,
+   "full": 25.2,
+   "fullMB": 41.2,
+   "files": 69
+  },
+  {
+   "kind": "phone",
+   "rate": 1000,
+   "open": 18.4,
+   "openMB": 13.2,
+   "full": 18.5,
+   "fullMB": 13.2,
+   "files": 69
+  },
+  {
+   "kind": "pc",
+   "rate": 50,
+   "open": 25.3,
+   "openMB": 27.5,
+   "full": 28,
+   "fullMB": 44.2,
+   "files": 81
+  },
+  {
+   "kind": "pc",
+   "rate": 10,
+   "open": 41.3,
+   "openMB": 16.9,
+   "full": 63,
+   "fullMB": 44.2,
+   "files": 72,
+   "worked": true
+  },
+  {
+   "kind": "pc",
+   "rate": 3.5,
+   "open": 47.3,
+   "openMB": 14.4,
+   "full": 115,
+   "fullMB": 44.2,
+   "files": 72,
+   "worked": true
+  },
+  {
+   "kind": "phone",
+   "rate": 50,
+   "open": 18.7,
+   "openMB": 13.2,
+   "full": 18.8,
+   "fullMB": 13.2,
+   "files": 69
+  },
+  {
+   "kind": "phone",
+   "rate": 10,
+   "open": 29.8,
+   "openMB": 13.2,
+   "full": 30,
+   "fullMB": 13.2,
+   "files": 69
+  },
+  {
+   "kind": "phone",
+   "rate": 3.5,
+   "open": 34,
+   "openMB": 13.2,
+   "full": 34.1,
+   "fullMB": 13.2,
+   "files": 69
+  }
+ ]
+}

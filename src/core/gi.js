@@ -5,6 +5,7 @@
 // uploaded as one 3D texture, and sampled per pixel by the patch in lightzones.js in place of the
 // un-occluded environment light. Without public/gi/gi.json the app falls back to the old look.
 import * as THREE from 'three';
+import { giUnpack } from './packed.js';
 import { CAMPER, TRUCK, ZONES } from '../layout.js';
 import { getLight } from './lights.js';
 
@@ -81,28 +82,30 @@ function liftShadow(v, acc, q) {
   for (let z = Math.max(0, c(q.z[0], 2)); z <= Math.min(nz - 1, c(q.z[1], 2, 1)); z++) for (let x = Math.max(0, c(q.x[0], 0)); x <= Math.min(nx - 1, c(q.x[1], 0, 1)); x++) for (let y = Math.max(0, c(q.y[0], 1)); y < y1; y++) for (let k = 0; k < 12; k++) acc[at(x, y, z) + k] = acc[at(x, y1, z) + k] * 0.94;
 }
 
-export async function installGI(app) {
-  const meta = await fetch('/gi/gi.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('not baked'); return r.json(); });
-  const buf = await fetch(`/gi/gi.bin?${meta.stamp}`).then((r) => r.arrayBuffer());
+/** `D`: what core/download.js is fetching. The daylight comes first and is all the first picture needs; the lamps' bounced light is added when it is there (app.gi.full). */
+export async function installGI(app, D) {
+  const [meta, open] = await Promise.all([D.giMeta, D.giOpen]);
   const { fromHalfFloat, toHalfFloat } = THREE.DataUtils;
-  const W = Math.max(...meta.volumes.map((v) => v.dims[0])), H = Math.max(...meta.volumes.map((v) => v.dims[1])), D = meta.volumes.reduce((s, v) => s + v.dims[2] * 3, 0);
-  const data = new Uint16Array(W * H * D * 4), tex = new THREE.Data3DTexture(data, W, H, D);
+  const W = Math.max(...meta.volumes.map((v) => v.dims[0])), H = Math.max(...meta.volumes.map((v) => v.dims[1])), depth = meta.volumes.reduce((s, v) => s + v.dims[2] * 3, 0);
+  const data = new Uint16Array(W * H * depth * 4), tex = new THREE.Data3DTexture(data, W, H, depth);
   tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.unpackAlignment = 1;
-  let off = 0, slab = 0;
+  let slab = 0;
   const vols = meta.volumes.map((v) => {
-    const np = v.dims[0] * v.dims[1] * v.dims[2], bases = v.bases.map(() => { const h = new Uint16Array(buf, off, np * 12); off += np * 24; const f = new Float32Array(np * 12); for (let i = 0; i < f.length; i++) f[i] = fromHalfFloat(h[i]); return f; });
-    // typical (geometric-mean) level of each basis, for metering
-    const typ = bases.map((f) => { let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * f[i] + 0.7152 * f[i + 4] + 0.0722 * f[i + 8])); return Math.exp(m / np); });
-    const r = { ...v, np, basesF: bases, typ, meter: 0, slab, weights: null }; slab += v.dims[2] * 3;
+    const np = v.dims[0] * v.dims[1] * v.dims[2], r = { ...v, np, basesF: v.bases.map(() => null), typ: v.bases.map(() => 0), meter: 0, slab, weights: null }; slab += v.dims[2] * 3;
     const z = v.zone; giUniforms.giMin.value[z].fromArray(v.min); giUniforms.giInv.value[z] = 1 / v.cell; giUniforms.giDim.value[z].fromArray(v.dims); giUniforms.giSlab.value[z] = r.slab;
     return r;
   });
-  giUniforms.giTex.value = tex; giUniforms.giSize.value.set(W, H, D);
+  const add = ({ volume, basis, half }) => {
+    const v = vols[volume], f = new Float32Array(half.length); for (let i = 0; i < f.length; i++) f[i] = fromHalfFloat(half[i]); v.basesF[basis] = f;
+    let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * f[i] + 0.7152 * f[i + 4] + 0.0722 * f[i + 8])); v.typ[basis] = Math.exp(m / v.np);      // typical (geometric-mean) level, for metering
+  };
+  for (const q of giUnpack(meta, 'open', open)) add(q);
+  giUniforms.giTex.value = tex; giUniforms.giSize.value.set(W, H, depth);
 
   let lift = null;
   const combine = (v, wt) => { // wt: per basis [r,g,b]
     const acc = new Float32Array(v.np * 12), logMean = () => { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); return Math.exp(m / v.np); };
-    const put = (f, [r, g, bl]) => { if (Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } };
+    const put = (f, [r, g, bl]) => { if (!f || Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } };
     put(v.basesF[0], wt[0]); put(v.basesF[1], wt[1]); const open = logMean();
     v.bases.forEach((id, b) => { if (id.includes('@')) put(v.basesF[b], wt[b]); });                    // daylight held back by closed shades (weights below zero)
     for (let i = 0; i < acc.length; i += 4) if (acc[i] < 0) acc[i] = acc[i + 1] = acc[i + 2] = acc[i + 3] = 0;
@@ -160,6 +163,10 @@ export async function installGI(app) {
   const tint = (zone) => vols.find((q) => q.zone === zone)?.tint ?? [1, 1, 1];
   const shade = (zone) => vols.find((q) => q.zone === zone)?.shade ?? 1;          // daylight left by the shades, 1 = all open
   app.gi = { vols, tex, update, irradianceAt, level, tint, shade };
+  app.gi.full = D.giRest.then(async (bytes) => {      // one lamp per breath, so the picture keeps moving
+    for (const q of giUnpack(meta, 'rest', bytes)) { add(q); await new Promise((r) => setTimeout(r)); }
+    for (const v of vols) v.weights = null; sig = ''; update();
+  });
   console.info(`[gi] ${vols.map((v) => `${v.name} ${v.dims.join('x')} (${v.bases.length} bases)`).join(', ')}`);
   return app.gi;
 }

@@ -5,6 +5,9 @@ python's http.server sends no Cache-Control, so browsers (iOS Safari especially)
 heuristically cache index.html and keep showing an old build. Here:
   - index.html and anything not content-hashed: `no-cache` (always revalidate)
   - Vite's hashed files under /assets/: cached for a year (their names change per build)
+  - FILE.gz next to FILE (written by the build, vite.config.js) is sent compressed to browsers that take it;
+    X-Full-Length tells the page how big it will be, for the loading screen
+  - connections stay open for the next file (HTTP/1.1), which saves a round trip per file on a slow line
 
 usage: serve.py PORT DIR [--bind 0.0.0.0] [--key-file FILE]
 
@@ -29,9 +32,13 @@ COOKIE_DAYS = 30
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 60  # an idle connection is closed
+
     def __init__(self, *args, key=None, **kw):
         self.key = key
         self.no_store = False
+        self.packed = 0
         super().__init__(*args, **kw)  # handles the request, so the fields above come first
 
     def is_key(self, given):
@@ -54,7 +61,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.no_store = True
                 self.send_error(404)
                 return None
+        self.packed = 0
+        plain = self.translate_path(self.path)
+        if "gzip" in self.headers.get("Accept-Encoding", "") and os.path.isfile(plain) and os.path.isfile(plain + ".gz"):
+            return self.send_packed(plain)
         return super().send_head()
+
+    def send_packed(self, plain):
+        f = open(plain + ".gz", "rb")
+        st = os.fstat(f.fileno())
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        self.packed = os.path.getsize(plain)
+        if self.headers.get("If-None-Match") == etag:
+            f.close()
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return None
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(plain))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(st.st_size))
+        self.send_header("X-Full-Length", str(self.packed))
+        self.send_header("ETag", etag)
+        self.end_headers()
+        return f
 
     def end_headers(self):
         path = getattr(self, "path", "").split("?", 1)[0]
@@ -64,6 +95,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", f"{'private' if self.key else 'public'}, max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "no-cache")
+        self.send_header("Vary", "Accept-Encoding")
         if self.key:
             self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
