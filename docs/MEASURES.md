@@ -1,0 +1,104 @@
+# Measurements of the camper
+
+One consistent set of numbers for `src/layout.js`, `src/camper/exterior/contour.js` and `K` in `src/camper/interior/kit.js`. Read this before moving anything: a part that looks wrong in one photo is often right in ten others.
+
+## How the numbers were found
+
+1. In 88 photos (21 from outside, 67 from inside) the corners of known parts were read, about 1,800 readings of 730 different corners.
+2. All cameras and all corners were solved **together**, first outside, then inside. A camera fitted to the model alone hides the model's errors; a corner seen in six photos cannot hide.
+3. Fixed points of the frame:
+   - scale: the truck's wheelbase, 4.470 m (Ford's sheet);
+   - height: the underside of the wings at y 1.560 (8450, camper off the truck, confirms it within 1 cm);
+   - length: x = 0 at the rear axle, as an average over all photos, because the camper stands up to 3 cm differently on the truck from one trip to the next.
+4. Inside and outside hang together by the windows: a window is one object, so its middle is the same from both sides.
+5. The solution explains the photos to 0.2 to 0.5 thousandths of the picture's width outside, 0.5 to 1.3 inside. `docs/photo-cameras.json` holds the cameras of this solution (`off` = distance to the measured corners, not to the model).
+
+The owner's words come before every number (`docs/CORRECTIONS.md`), then the maker's drawings (IMG_5420, IMG_5421), then the solution.
+
+**How sure:** A = many photos, 1 to 2 cm · B = two or three photos, 2 to 3 cm · C = one photo or inferred, 3 to 5 cm.
+
+## Body
+
+| What | Value (m) | From | Sure |
+|---|---|---|---|
+| Underside of the wings | y 1.560 | reference | A |
+| Rear wall (door zone) | x -2.105 | 5813, 5597, 5911, 8330, 8489, 2824; drawing 5421: 136.6 in behind the front wall | A |
+| Tip of the nose | x 3.407, y 2.482 | 9458, 5546, 1370, 8489, 5683; drawing: 217 in overall | A |
+| Lower front wall, middle | x 1.326 at y 1.56, 1.367 at y 2.14 (leans) | 8450, 3061, 2824 | A |
+| … its outer 18 cm | sweep back from \|z\| 1.05 to x 1.290 / 1.360 at the corner | 8450, 9458, 2824 | B |
+| Lower rear box, front edge | x -1.240 at the top, -1.275 at the bottom, both sides alike | 2824, 9458, 1370, 5546, 5683, 8489 | A |
+| Lower rear box, underside | y 0.970 | 2824, 9458, 5683; drawing: 23.25 in below the wing | A |
+| Basement behind x -0.545 | 9 cm wider on both sides, upright end face | 9458, 2824, 5683, 5421 | B |
+| Half width at the seam | 1.236; leans in 3.8 cm per metre above, 4.2 below | 5813, 5597 | A |
+| Seam moulding | y 2.035 at the rear, 2.482 in front; step from x 0.480 to 0.672 | eight photos | A |
+| Side edge of the roof | y 3.287 at the rear, 3.312 at x 1.45, crisp corner x 2.765, y 3.175 | 5546, 9458, 1370, 2824 | A |
+| Middle of the roof | low gable, 3.44 at the rear, 3.46 at most; step at \|z\| 0.64 to 0.68; shoulders fall 19 cm per metre | 5597, 5813, 8489, 5614 | B |
+| Cabover underside | y 2.143 | drawing: 46 in | A |
+
+## Heights inside
+
+| What | Value (m) | From | Sure |
+|---|---|---|---|
+| Aisle floor | 1.394 | 3104, 5813, 0897, 3092 | A |
+| Ceiling at the ridge | 3.426 = floor + 6 ft 8 (brochure) | 3076, 3085, 3092 | A |
+| Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, padded fold of 9.7 cm at \|z\| 0.60 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
+| Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
+| Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
+| Counter top | 2.335 | 3101, 5576, 6178 | A |
+| Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
+| Fridge | 1.850 to 3.280 | 6518, 5576, 3108 | A |
+| Doors of the tall cabinets | end at 3.278, 11 cm under the ceiling | 3092, 3108, 5576 | A |
+| Bed platform | 2.220 | drawing: 49 in; 3085 | B |
+
+The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside photos asked for furniture 5 to 12 cm higher, outside photos for windows where they were: both are right once floor and ceiling go up and the ceiling is bent.
+
+## Lengths and widths inside
+
+| What | Value (m) | From | Sure |
+|---|---|---|---|
+| Rear wall, front wall (room side) | x -2.065, 1.305 | 3067, 3085, 3091 | A |
+| Wall with the clock | x -0.636 | 3065, 3066, 2340 | A |
+| Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
+| Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
+| Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
+| Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305 | 3077, 3095, 3104 | A |
+| Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
+
+## Openings
+
+| What | Value (m) | From | Sure |
+|---|---|---|---|
+| Entry door frame | z -0.251 to 0.488, y to 3.190 (74 x 182 cm) | 5813, 5597, 5911, 8330, 3057 | A |
+| Kitchen window | x -0.257 to 0.425, y 2.453 to 2.857 | six outside, five inside | A |
+| Dinette exit window | x -0.446 to 0.544, y 2.456 to 3.014 | 5683, 8489, 3077, 2340 | A |
+| Cabover windows | x 2.005 to 2.685, y 2.600 to 3.015 | 5546, 9458, 8489, 3079 | A |
+| Cab window | z -0.075 to 0.345, y 1.697 to 2.012 | 8450, 3105, 3107 | B |
+| Generator door | x -1.950 to -1.332, y 1.016 to 1.487, frame 2.5 cm wide | 2824, 9458 | A |
+| Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
+| Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
+| Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
+| Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
+| Bath fan | x -1.480, z -0.855 | 3073, 3075, 5614 | B |
+| Antenna | x 1.590 | 9458, 1518, 5614 | B |
+
+A window's `inner` rectangle is the hole in its cream frame inside; the outer one is the dark pane. They belong to one window and move together.
+
+**White margins round the lower doors** (owner, 23 December): generator door 5 cm to the front edge of the box, 1.6 cm to its lower edge, 13 cm to the rear wall. A frame may never reach the rounded edges.
+
+## The truck's end behind the box
+
+The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.00 (2824 and 5683, both sides, 1 cm). The box is 3.5 to 6 cm behind it: the small gap the owner asked for. The old notes that put the lamp at -1.29 used a camera that hung on the box's wrong edge.
+
+## Where the photos do not agree
+
+- Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.
+- The room side of the cab wall and of the tall cabinets comes out 1.5 cm nearer to the aisle than modelled; left alone, within the error.
+- The rear wall's inside comes out at x -2.02 instead of -2.065, by one lock and one switch plate (C); left alone.
+- 3073 and 3074 (bath) are the least certain cameras inside.
+
+## Measured, not yet built
+
+For whoever builds the single parts:
+
+- Valance across the nose: on the plane x 2.76 its upper edge is at y 3.15, falling to 3.10 at the walls; black lower edge 3.08 in the middle; lower edge of the grey band 3.00 (3085, 3079, 8408). The ceiling's cloth goes on behind it down the slope.
+- Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.

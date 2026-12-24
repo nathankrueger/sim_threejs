@@ -149,8 +149,10 @@ function buildInnerSkin(app, group) {
     return m;
   };
 
-  // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z; their upper edge follows the side ceiling
-  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.52, 2.1, CEIL.x0, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010));
+  // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z; their upper edge follows the side ceiling. Over the cabinets and the bath,
+  // where nobody sees it, ceiling and walls are tucked in under the outer shell's rounded edge, or they come through it (1 cm) and throw a jagged shadow on it
+  const ss = THREE.MathUtils.smoothstep, tuck = (x, z) => Math.max(0, Math.abs(z) - 1.125) * (0.8 * (1 - ss(x, 0.4, CEIL.x0)) + 0.9 * ss(-x, 1.99, -xR));
+  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.52, 2.1, CEIL.x0, 1.0, 0.4, -1.98, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010 - tuck(x, zI + 0.003)));
   const sideShape = new THREE.Shape([V2(xR, yW), V2(xF0, yW), V2(xF, yP), V2(lowI.x, yP), V2(tipI.x, tipI.y), ...top]);
   const right = flipWinding(new THREE.ShapeGeometry(sideShape)); // faces -Z
   { const n = right.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); }
@@ -165,10 +167,10 @@ function buildInnerSkin(app, group) {
     const v = [], ix = [], n = zs.length; rows.forEach((x) => zs.forEach((z) => v.push(...at(x, z)))); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
-  const half = [0.035, 0.3, 0.56, 0.60, 0.615, 0.63, 0.645, 0.66, 0.675, 0.69, 0.70, 0.75, 0.9, zC], zs = [...half.map((z) => -z).reverse(), 0, ...half], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003, z];
-  add(net([xR - 0.012, CEIL.x0], zs, cy), feltMat, 'ceiling', 0.8);
+  const half = [0.035, 0.3, 0.56, 0.60, 0.615, 0.63, 0.645, 0.66, 0.675, 0.69, 0.70, 0.75, 0.9, 1.125, zC], zs = [...half.map((z) => -z).reverse(), 0, ...half], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z];
+  add(net([xR - 0.012, -1.98, 0.4, 1.0, CEIL.x0], zs, cy), feltMat, 'ceiling', 0.8);
   add(net([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.52, CEIL.end], zs, cy), feltMat, 'ceilingSlope', 0.8);
-  add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), wallMat, 'noseUpper', 0.8);
+  add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0.8);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0.8);
 
   // Bed platform base (top at yP) inside the cabover
@@ -178,7 +180,7 @@ function buildInnerSkin(app, group) {
   add(plat, plainMat, 'bedPlatformBase', 0.6);
 
   // Rear inner wall (x = xR) T-shape, faces +X; a centimetre past every neighbour: no daylight in the corners
-  const up = zs.map((z) => V2(z, ceilingYAt(xR, z) + 0.010)).reverse(), rear = new THREE.ShapeGeometry(new THREE.Shape([V2(-bI - 0.008, yF), V2(bI + 0.008, yF), V2(bI + 0.008, yW - 0.008), V2(zI + 0.010, yW - 0.008), ...up, V2(-zI - 0.010, yW - 0.008), V2(-bI - 0.008, yW - 0.008)]));
+  const zE = zI + 0.004, up = zs.map((z) => V2(Math.max(-zE, Math.min(zE, z)), ceilingYAt(xR, z) + 0.010 - tuck(xR, z))).reverse(), rear = new THREE.ShapeGeometry(new THREE.Shape([V2(-bI - 0.008, yF), V2(bI + 0.008, yF), V2(bI + 0.008, yW - 0.008), V2(zE, yW - 0.008), ...up, V2(-zE, yW - 0.008), V2(-bI - 0.008, yW - 0.008)]));
   // XY plane, facing +Z → map (u=z, v=y) to face +X
   fixPlane(rear, xR - 0.003, 'x', +1);
   add(rear, wallMat, 'innerWallRear', 0.9);

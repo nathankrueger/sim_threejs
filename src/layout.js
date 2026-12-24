@@ -216,8 +216,8 @@ export const OPENINGS = {
     propane:     { wall: 'right', x: [0.890, 1.236],   y: [1.602, 2.121] },
     fridgeAccess:{ wall: 'right', x: [-0.989, -0.436], y: [1.863, 2.204] },   // across the seam moulding (5546)
     battery:     { wall: 'right', x: [-1.932, -1.707], y: [1.602, 1.952] },
-    generator:   { wall: 'right', x: [-1.950, -1.330], y: [1.004, 1.486] },
-    plumbing:    { wall: 'left',  x: [-1.915, -1.565], y: [1.012, 1.466] },
+    generator:   { wall: 'right', x: [-1.950, -1.332], y: [1.016, 1.487] },   // even white all round: 5 cm to the box's front edge, 1.6 below (2824, 9458; user)
+    plumbing:    { wall: 'left',  x: [-1.915, -1.563], y: [1.020, 1.465] },   // (5683, 3060)
     waterHeater: { wall: 'left',  x: [0.786, 1.164],   y: [1.569, 1.947] },   // flush square Suburban door (3061, 8489)
     shower:      { wall: 'left',  x: [-1.639, -1.303], y: [1.720, 1.923] },   // outdoor shower (8489, 3060)
     underStairs: { wall: 'rear',  z: [-0.429, 0.372],  y: [1.015, 1.282] },   // its hinge runs under the door frame, below the step's two catches (5813)

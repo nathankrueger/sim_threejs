@@ -65,9 +65,9 @@ export function buildLights(app, group) {
   };
   for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.383, 0); w.add(redLamp(0.1, 0.044)); group.add(w); }
   for (const z of [-1.050, 1.050]) { const w = onWall('rear', z, 3.152, 0); w.add(redLamp(0.05, 0.105)); group.add(w); }
-  for (const wall of ['right', 'left']) { const w = onWall(wall, -1.912, 1.536, 0); // small rounded lens in a slim bezel (2824, 9458)
-    const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
-    const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
+  for (const wall of ['right', 'left']) { const w = onWall(wall, -1.905, 1.545, 0); // small rounded lens in a slim bezel, 11 x 5 cm, just above the door's frame (2824, 9458, 5683)
+    const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.060, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.62), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
+    const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0245, 0.060, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.20), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
   const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff0a05, signal: true, lensGlow: 0.26, lensBase: 0x5c0707, register: false });
   markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle

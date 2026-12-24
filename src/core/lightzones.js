@@ -91,8 +91,9 @@ vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - vi
 // (ceilingYAt() in layout.js, roofRise() and frontXAt() in camper/exterior/contour.js)
 bool lzShell( vec3 p ) {
   float a = abs( p.z );
-  return p.y < ${SHELL.y} - 0.115 * max( 0.0, p.x - 1.43 ) - ( a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * ( a - 0.70 ) ) - 0.2 * max( 0.0, a - 1.10 )
-    && ( p.y > 2.14 || p.x < ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) );
+  return p.y < ${SHELL.y} - ( a < 0.65 ? 0.115 : 0.098 ) * max( 0.0, p.x - 1.43 ) - ( a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * ( a - 0.70 ) ) - 0.2 * max( 0.0, a - 1.10 ) - ( p.x < 1.2 ? 2.5 * max( 0.0, a - 1.165 ) : 0.0 )      // over the cabinets the shell's rounded edge is nearer than the cupboards' corners
+    && a < 1.155 + ( p.x - ( ${CAMPER.interior.xRear.toFixed(3)} ) )                       // the rounded corners at the back
+    && ( p.y > 2.14 || p.x < ( p.y > 1.583 ? ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) : 1.288 ) );      // the front wall leans; under the step the space ends further back
 }
 vec3 lzNose( vec3 p ) { float a = abs( p.z ); return vec3( p.x, p.y - ( a < 0.65 ? 0.119 - 0.055 * a : 0.19 * max( 0.0, 1.10 - a ) ) * clamp( ( ${CAMPER.noseTipX.toFixed(3)} - p.x ) / 0.642, 0.0, 1.0 ), p.z ); }      // the roof's middle stands higher, down to the tip
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
@@ -101,8 +102,8 @@ int lzZoneW( vec3 w ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
   if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
-  if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
-       && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
+  if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
+       && dot( lzPlanes[ 1 ].xyz, p ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
   if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
   return 0;
 }
@@ -366,9 +367,9 @@ export function installLightZones(app, { probes = true } = {}) {
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
   const wa = shared.lzWellMin.value, wb = shared.lzWellMax.value, inWell = (q) => q.x > wa.x && q.y > wa.y && q.z > wa.z && q.x < wb.x && q.y < wb.y && q.z < wb.z;
   const noseY = () => { const a = Math.abs(zp.z); return zp.y - (a < 0.65 ? 0.119 - 0.055 * a : 0.19 * Math.max(0, 1.10 - a)) * THREE.MathUtils.clamp((CAMPER.noseTipX - zp.x) / 0.642, 0, 1); };
-  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - 0.115 * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) && (zp.y > 2.14 || zp.x < +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1)); };
+  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - (a < 0.65 ? 0.115 : 0.098) * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) - (zp.x < 1.2 ? 2.5 * Math.max(0, a - 1.165) : 0) && a < 1.155 + (zp.x - CAMPER.interior.xRear) && (zp.y > 2.14 || zp.x < (zp.y > 1.583 ? +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1) : 1.288)); };
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
-  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0) && inShell()) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && inShell() && P.every((q2, k) => q2.x * zp.x + q2.y * (k ? zp.y : noseY()) + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0) && inShell()) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && inShell() && P.every((q2, k) => q2.x * zp.x + q2.y * (k ? zp.y : noseY()) + q2.z * zp.z + 0.40 * Math.max(0, Math.abs(zp.z) - 1.10) < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;

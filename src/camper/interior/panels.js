@@ -153,6 +153,8 @@ function doorWall(ctx) {
     const felt = new THREE.Mesh(g, mat('ceilingFelt')); felt.name = 'doorFelt'; felt.castShadow = felt.receiveShadow = true; root.add(felt);
     const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x5d574c, roughness: 0.85 }), yh = (top + H) / 2;
     root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0146, y, z]])), bm)); }
+  // pale rounded bead in the corner between the wood and the strip of wallpaper beside the door, from floor to ceiling (3069, 3122, 5576)
+  { const y0 = K.F + 0.018, y1 = K.ceil(K.xR, K.KF) - 0.003, m = meshBox(0.010, y1 - y0, 0.013, lmat('jointBead'), [K.xR + 0.005, (y0 + y1) / 2, K.KF - 0.0055], { r: 0.003, cast: false }); m.name = 'cornerBead'; root.add(m); }
   const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, 3.240, 0.045); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
   // 9 × 8.5 cm black plate on top of the felt, raised rim, two wide rockers, printed names under them (3071, 3092)
   sp.add(plate(0.092, 0.086, 0.009, 0.009, lmat('black')));

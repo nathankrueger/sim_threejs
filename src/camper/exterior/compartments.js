@@ -179,7 +179,8 @@ function fridgeAccess(app, group) {
 // ---------------------------------------------------------------------------
 function generator(app, group) {
   const s = OC.generator;
-  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.58, r: 0.05, latches: 2, openAngle: 1.45 });
+  const H = buildHatch(app, group, s, { id: 'generator', label: 'Generator cubby', hinge: 'top', depth: 0.58, r: 0.055, latches: 2, openAngle: 1.45, flangeGrow: 0.050,      // frame 2.5 cm wide: it stays on the flat of the wall, clear of the box's rounded edges (2824; user)
+    latchPos: [-0.25, 0.26].map((k) => [k * (s.x[1] - s.x[0]), -(s.y[1] - s.y[0]) / 2 + 0.045]) });
   const gen = hondaEU2200i();                                       // stands lengthwise in the cubby, its control face looking out (user)
   markDynamic(gen.g);
   const inPos = new THREE.Vector3(0, -H.h / 2 + 0.005, -0.31);

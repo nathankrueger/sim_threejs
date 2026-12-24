@@ -128,6 +128,8 @@ export function buildKitchenCabinets(ctx) {
     [cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1]],
   ]);
   bead(col, cx0 + 0.001, cx1 - 0.001);
+  // the band under the ceiling is three sheets: their joints stand over the rear edges of the fridge and of the pantry (5576, 3108)
+  for (const x of [KITCHEN.fridgeX[0], KITCHEN.pantryX[0]]) slab(col, [-x - 0.0011, doorTop + 0.004, -0.002], [-x + 0.0011, colTop - 0.004, 0.0005], lmat('edgeDark'), { grain: 'y', cast: false }).name = 'bandJoint';
   // black trim above the fridge so the black glass reads floor-to-ceiling (3108)
   slab(col, [fbx0 + 0.008, fridgeY[1] + 0.004, -0.02], [fbx1 - 0.008, doorTop - 0.02, 0.004], lmat('black'));
   carcass(col, fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1], depth);
