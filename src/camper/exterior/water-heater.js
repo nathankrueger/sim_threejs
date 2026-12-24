@@ -65,7 +65,7 @@ const wireMesh = (over) => { const w = 0.1815, h = 0.1310, o = labelPlane(w, h +
   for (let i = 0; i <= 23; i++) { const x = Math.min(W - r, Math.max(r, i * px)); line(x, 0, x, H, '#8f9390', 2 * r); line(x - r * 0.3, 0, x - r * 0.3, H, '#dcdfdb', r * 0.9); } }, { pxPerM: 2900 }); o.material.alphaTest = 0.02; return o; };
 
 export function waterHeater(app, group) {
-  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xc6cbc9), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xb8bec1, metalness: 0.55, roughness: 0.42, side: THREE.DoubleSide }), { name: 'galvanised' }));
+  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xc6cbc9), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0x92989a, metalness: 0.70, roughness: 0.36, side: THREE.DoubleSide }), { name: 'galvanised' }));
   const HX = 0.1830, HY = 0.1310, hx = 0.0605, hy = 0.0968;                            // the hole with the mesh: size and middle in the door
   let clicks = null;
   const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.10, r: 0.05, cutDepth: 0.075, noLiner: true, openAngle: 3.08, bounce: 0.42, duration: 1.1,
@@ -91,7 +91,7 @@ export function waterHeater(app, group) {
       // back: plate, sticker (they stand upright when the door hangs), the clips of the bail
       const up = (o, x, y) => { o.rotation.set(0, Math.PI, Math.PI); o.position.set(x, y - cy, zf - 0.0014); B.add(o); }; const ins = instructions(), re = reinspection(); up(ins, -0.0040, -0.1320); up(re, -0.1130, -0.0030);
       B.add(mesh(joined([-0.1360, 0.1375].map((x) => new THREE.CylinderGeometry(0.0034, 0.0034, 0.0240, 10).rotateZ(Math.PI / 2).translate(x, -h / 2 + 0.0085, zf - 0.0048))), white));
-      root.add(sealantRing(0.3790, 0.3750, 0.050, { seed: 4, band: 0.0030 })); root.children.at(-1).position.set(-0.0040, 0.0010, 0);
+      root.add(sealantRing(0.3789, 0.3814, 0.0722, { seed: 4, band: 0.0030 })); root.children.at(-1).position.set(-0.0080, 0.0025, 0);      // along the edge of the pan's flange
       return (clicks = [front, grid, pull, ...B.children]);
     } } });
 
@@ -101,7 +101,7 @@ export function waterHeater(app, group) {
   { // pan and flange, drawn from one sheet; the bottom is dented a little round the holes
     const bot = new THREE.ShapeGeometry(roundedRectShape(PW - 0.050, PH - 0.050, PR - 0.0250), 10).translate(0, 0, ZB);
     seen.add(mesh(uvs(joined([bot, ringSweep(PW, PH, PR, [[-0.0250, ZB], [-0.0150, ZB + 0.0016], [-0.0085, ZB + 0.0075], [-0.0060, ZB + 0.0170], [-0.0030, -0.0120], [-0.0008, -0.0040], [0.0030, 0.0002], [0.0085, 0.0014], [0.0255, 0.0014], [0.0262, 0.0008], [0.0262, -0.0010]], 9, 0.9)])).translate(PX, PY, 0), galv, 'heaterPan')); }
-  const K = new Kit(), S = new Kit(), steel = std(0x9ea3a5, 0.40, 0.55), dull = std(0x9a9d9c, 0.50, 0.45), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.6, rr * 0.6, 0.0003), [x, y, z + 0.0020]); };
+  const K = new Kit(), S = new Kit(), steel = std(0x9ea3a5, 0.40, 0.55), dull = std(0x858886, 0.44, 0.55), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.6, rr * 0.6, 0.0003), [x, y, z + 0.0020]); };
   for (const [x, y] of [[-0.130, 0.187], [-0.0118, 0.187], [0.1062, 0.188], [-0.1945, 0.1165], [-0.1910, -0.0020], [-0.1850, -0.1185], [0.1745, 0.1210], [0.1755, 0.0028], [0.1762, -0.1145]].map(([x, y]) => [THREE.MathUtils.clamp(x, -0.1810, 0.1650), Math.min(y, 0.1800)])) screwAt(K, x, y, 0.0013);
   // folded burner cover under its open hood; a second sheet with two screws lies along the joint
   const flat = (x0, x1, y0, y1, z, t = 0.001) => new THREE.BoxGeometry(x1 - x0, y1 - y0, t).translate((x0 + x1) / 2, (y0 + y1) / 2, z);
