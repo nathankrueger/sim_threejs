@@ -210,67 +210,74 @@ function patchChunks(lampShadows) {
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
   lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = ownRoom < - 0.5 ? lzZoneW( lzFragWorld ) : ownRoom < 2.5 ? int( ownRoom + 0.5 ) : ownRoom < 3.5 ? ( lzOuterFace ? 0 : 2 ) : ( lzExplode > 0.5 ? 0 : 2 );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.135 && abs( lzq.z ) < 0.5;\n  if ( lzq.y < lzWing.x && abs( lzq.z ) > lzWing.y ) { vec3 lzn = mat3( lzWorldToRig ) * ( transpose( mat3( viewMatrix ) ) * normal ); if ( lzn.z > 0.9 && lzq.z < ' + (CAMPER.basementHalfWidth + 0.0018).toFixed(4) + ' || lzn.y < - 0.9 && abs( lzq.y - ' + (CAMPER.wingBottomY - 0.001).toFixed(4) + ' ) < 0.0008 ) lzFragZone = 0; } }');      // the last line: the skin over the sink cabinet's hole in the basement's wall and in the wing (camper/exterior/shell.js)
-  // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
-  // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
-  // that skips lamps that are off, out of range or in another zone does the same job.
-  const from = lf.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), to = lf.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
-  if (from < 0 || to < from) throw new Error('light loops layout changed');
-  const re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
-  const loop = (T, t, N) => `
-#if ( ${N} > 0 ) && defined( RE_Direct )
-	${T} ${t};
-	for ( int k = 0; k < int( ${T === 'PointLight' ? 'lzLampN.x' : 'lzLampN.y'} ); k ++ ) {
-		int i = ${T === 'PointLight' ? 'k' : 'k + int( lzLampN.x )'};
-		vec4 lzT = lzRow( i, 3 ); if ( int( lzT.x ) != lzFragZone ) continue;
-		vec4 lzP = lzRow( i, 0 ), lzQ = lzRow( i, 1 );
-		${t}.position = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz; ${t}.color = lzQ.rgb; ${t}.distance = lzP.w; ${t}.decay = lzQ.w;
-		${T === 'SpotLight' ? 'vec4 lzK = lzRow( i, 5 ); spotLight.direction = normalize( ( viewMatrix * vec4( lzRow( i, 4 ).xyz, 0.0 ) ).xyz ); spotLight.coneCos = lzK.x; spotLight.penumbraCos = lzK.y;' : ''}
-		get${T}Info( ${t}, geometryPosition, directLight );
-		if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
-		vec4 lzL = lzRow( i, 2 );
-		${T === 'PointLight' ? 'if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzFragWorld, lzP.xyz );\n\t\tif ( lzT.z > 0.5 ) directLight.color *= lzCellPass( lzFragWorld, lzP.xyz );' : ''}
-		${T === 'PointLight' && lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
+  // One loop for every light: sun, moon and the rig's lamps. three pastes the whole calculation once per light into every shader (30 times here), which made shaders slow to
+  // compile and to run. The lamps have no shadow maps, so one real loop does the same job, skipping those that are off, out of range or in another zone; sun and moon are its first
+  // two rounds, so that the calculation stands in the text once and not four times (a fifth to a third less compiling, and in the shade the sun is not worked out at all).
+  const from = lf.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), to = lf.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
+  if (from < 0 || to < from || !lf.includes('getDirectionalLightInfo( directionalLight, directLight );')) throw new Error('light loops layout changed');
+  const loop = `
+#if NUM_SPOT_LIGHT_SHADOWS > 0 || NUM_POINT_LIGHT_SHADOWS > 0 || NUM_DIR_LIGHT_SHADOWS > 1 || NUM_SUN_LIGHTS > 0
+#error only the first directional light may have a shadow map (lightzones.js)
+#endif
+#if defined( RE_Direct )
+	for ( int k = 0; k < NUM_DIR_LIGHTS + int( lzLampN.x + lzLampN.y ); k ++ ) {
+		int i = k - NUM_DIR_LIGHTS;
+		vec4 lzL = vec4( 0.0 ); vec3 lzTo = vec3( 0.0 ), lzTop = vec3( 0.0 );
+		directLight.visible = true;
+		#if NUM_DIR_LIGHTS > 0
+		if ( i < 0 ) {
+			directLight.color = directionalLights[ k ].color; directLight.direction = directionalLights[ k ].direction;
+			if ( k > 0 ) {
+				if ( lzFragZone != 0 ) continue;                             // the moon has no shadow map: keep it out of the camper and the cab
+			} else {
+				float lzUp = dot( geometryNormal, directLight.direction ); if ( noSun > 0.5 || lzUp <= 0.0 ) continue;
+				directLight.color *= smoothstep( 0.0, 0.07, lzUp );          // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth
+				directLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)
+				#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+				if ( receiveShadow ) { DirectionalLightShadow lzSh = directionalLightShadows[ 0 ]; directLight.color *= getShadow( directionalShadowMap[ 0 ], lzSh.shadowMapSize, lzSh.shadowIntensity, lzSh.shadowBias, lzSh.shadowRadius, vDirectionalShadowCoord[ 0 ] ); }
+				#endif
+			}
+			if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
+		} else
+		#endif
+		{
+			vec4 lzT = lzRow( i, 3 ); if ( int( lzT.x ) != lzFragZone ) continue;
+			vec4 lzP = lzRow( i, 0 ), lzQ = lzRow( i, 1 ); bool lzSpot = i >= int( lzLampN.x );
+			lzTo = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz - geometryPosition; directLight.direction = normalize( lzTo ); directLight.color = lzQ.rgb;
+			if ( lzSpot ) { vec4 lzK = lzRow( i, 5 ); directLight.color *= getSpotAttenuation( lzK.x, lzK.y, dot( directLight.direction, normalize( ( viewMatrix * vec4( lzRow( i, 4 ).xyz, 0.0 ) ).xyz ) ) ); }
+			directLight.color *= getDistanceAttenuation( length( lzTo ), lzP.w, lzQ.w );
+			if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
+			lzL = lzRow( i, 2 ); lzTop = lzQ.rgb / max( max( lzQ.r, lzQ.g ), max( lzQ.b, 1e-6 ) ) * abs( lzL.w );
+			if ( ! lzSpot ) {
+				if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzFragWorld, lzP.xyz );
+				if ( lzT.z > 0.5 ) directLight.color *= lzCellPass( lzFragWorld, lzP.xyz );
+				${lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
+			}
+		}
 		#ifdef STANDARD
 		vec3 lzS = reflectedLight.directSpecular;
 		#ifdef USE_CLEARCOAT
 		vec3 lzC = clearcoatSpecularDirect;
 		#endif
 		#endif
-		${re}
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		#ifdef STANDARD
-		{ // a lamp has the size of its lens: shiny things mirror that shape, never brighter than the lens itself, instead of a glaring dot
-			vec3 lzTop = ${t}.color / max( max( ${t}.color.r, ${t}.color.g ), max( ${t}.color.b, 1e-6 ) ) * abs( lzL.w );
-			vec3 lzTo = ${t}.position - geometryPosition;
+		if ( i >= 0 ) { // a lamp has the size of its lens: shiny things mirror that shape, never brighter than the lens itself, instead of a glaring dot
 			reflectedLight.directSpecular = lzS + lzLensSpecular( lzTo, lzL.xyz, geometryNormal, geometryViewDir, material.roughness, material.specularColorBlended, material.specularF90, directLight.color, lzTop );
 			#ifdef USE_CLEARCOAT
 			clearcoatSpecularDirect = lzC + lzLensSpecular( lzTo, lzL.xyz, geometryClearcoatNormal, geometryViewDir, material.clearcoatRoughness, material.clearcoatF0, material.clearcoatF90, directLight.color, lzTop );
+			#endif
+		} else if ( k > 0 ) { // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
+			vec3 lzT = directLight.color * 0.8 + 1e-6, lzD = reflectedLight.directSpecular - lzS; reflectedLight.directSpecular = lzS + lzD / ( 1.0 + lzD / lzT );
+			#ifdef USE_CLEARCOAT
+			lzD = clearcoatSpecularDirect - lzC; clearcoatSpecularDirect = lzC + lzD / ( 1.0 + lzD / lzT );
 			#endif
 		}
 		#endif
 	}
 #endif
 `;
-  lf = lf.slice(0, from) + '\n#if NUM_SPOT_LIGHT_SHADOWS > 0 || NUM_POINT_LIGHT_SHADOWS > 0\n#error lamp shadow maps are not supported by lightzones.js\n#endif\n' + loop('PointLight', 'pointLight', 'NUM_POINT_LIGHTS') + loop('SpotLight', 'spotLight', 'NUM_SPOT_LIGHTS') + lf.slice(to);
-  // the moon has no shadow map: keep it out of the camper and the cab
-  const di = 'getDirectionalLightInfo( directionalLight, directLight );';
-  if (!lf.includes(di)) throw new Error('directional light layout changed');
-  lf = lf.replace(di, di + '\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tif ( lzFragZone != 0 ) directLight.color = vec3( 0.0 );\n\t\t#else\n\t\t\n\t\tif ( noSun > 0.5 ) directLight.color = vec3( 0.0 );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.07, dot( geometryNormal, directLight.direction ) );      // a round edge is made of facets, and each one falls into its own shadow a little early: let the sun fade out before that shows as a sawtooth\n\t\tdirectLight.color *= lzWallSide ? 0.0 : lzFragZone == 1 ? 0.28 : lzFragZone == 2 ? 0.55 : 1.0;   // sun through tinted glass; the room side of a window frame or door never faces the sun outside (the shadow test is too coarse for parts this thin)\n\t\t#endif');
-  // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
-  { const at = lf.indexOf(re, lf.indexOf(di)); if (at < 0) throw new Error('directional light layout changed');
-    lf = lf.slice(0, at) + `#if UNROLLED_LOOP_INDEX > 0 && defined( STANDARD )
-		{ vec3 lzS = reflectedLight.directSpecular;
-		#ifdef USE_CLEARCOAT
-		vec3 lzC = clearcoatSpecularDirect;
-		#endif
-		${re}
-		vec3 lzT = directLight.color * 0.8 + 1e-6, lzD = reflectedLight.directSpecular - lzS; reflectedLight.directSpecular = lzS + lzD / ( 1.0 + lzD / lzT );
-		#ifdef USE_CLEARCOAT
-		lzD = clearcoatSpecularDirect - lzC; clearcoatSpecularDirect = lzC + lzD / ( 1.0 + lzD / lzT );
-		#endif
-		}
-		#else
-		${re}
-		#endif` + lf.slice(at + re.length); }
+  lf = lf.slice(0, from) + loop + lf.slice(to);
   // baked GI already contains the sky/hemisphere ambient, with walls in the way
   const am = 'vec3 iblIrradiance = vec3( 0.0 );';
   if (!lf.includes(am)) throw new Error('ambient layout changed');
@@ -281,9 +288,9 @@ function patchChunks(lampShadows) {
   const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
   if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
   ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return lzHeld( giIrradiance( lzFragWorld, worldNormal, lzFragZone ) );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
-  ep = ep.replace(rad, rad + `\n\t\t\tif ( lzUseProbe() ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
+  ep = ep.replace(rad, rad + `\n\t\t\tbool lzPr = lzUseProbe(); vec3 lzGr = giOn > 0.5 && ( ! lzPr || lzFragZone == 1 ) ? giIrradiance( lzFragWorld, reflectVec, lzFragZone ) : vec3( 0.0 );      // (looked up in one place: the text of it is long)\n\t\t\tif ( lzPr ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
-					vec3 lzG = giIrradiance( lzFragWorld, reflectVec, 1 ) * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
+					vec3 lzG = lzGr * RECIPROCAL_PI; float lzA = dot( lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)}, false ), vec3( 0.333 ) );
 					float lzQ = dot( lzG, vec3( 0.333 ) ) / max( lzA, 1e-4 );
 					// the wet bath is its own white room, which the probe in the cabin cannot see: its gloss mirrors its own walls, never the kitchen
 					vec3 lzp = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; bool lzb = all( greaterThan( lzp, lzBathMin ) ) && all( lessThan( lzp, lzBathMax ) );
@@ -297,10 +304,9 @@ function patchChunks(lampShadows) {
 				return lzR; }
 			float lzOcc = 1.0;
 			if ( giOn > 0.5 ) { // reflections: indoors without a probe use the baked light; outdoors fade where the rig blocks the sky
-				vec3 gr = giIrradiance( lzFragWorld, reflectVec, lzFragZone );
-				if ( lzFragZone != 0 ) return gr * RECIPROCAL_PI;
+				if ( lzFragZone != 0 ) return lzGr * RECIPROCAL_PI;
 				vec3 fr = PI * textureLod( envMap, envMapRotation * reflectVec, ENVMAP_MAX_LOD ).rgb * envMapIntensity;
-				lzOcc = smoothstep( 0.02, 0.5, dot( gr, vec3( 0.333 ) ) / max( dot( fr, vec3( 0.333 ) ), 1e-4 ) );   // open surfaces keep full reflections
+				lzOcc = smoothstep( 0.02, 0.5, dot( lzGr, vec3( 0.333 ) ) / max( dot( fr, vec3( 0.333 ) ), 1e-4 ) );   // open surfaces keep full reflections
 			}`);
   { // dim the specular return of getIBLRadiance only (first plain return after its reflectVec transform)
     const at = ep.indexOf('return envMapColor.rgb * envMapIntensity;', ep.indexOf(rad));
