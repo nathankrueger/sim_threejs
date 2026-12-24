@@ -6,6 +6,22 @@ import { pacer, pause } from './pace.js';
 
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap', 'lightMap'];
 
+/** every picture the rig's materials use */
+function picturesOf(scene) { const all = new Set(); scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) all.add(t); } }); return all; }
+const early = new WeakSet();
+/**
+ * Pictures that go to the chip while the page only waits for the shader programs: an iPhone waited for 14 s with nothing to do, and then took 7 s for the warm-up. Only where compiling happens
+ * outside the graphics thread (Apple's chips, `app.tiled`); elsewhere a picture sent now stands in line behind the compiler, for seconds. If one takes long after all, no more are sent.
+ */
+export async function sendEarly(app, until, sent) {
+  if (!app.tiled || !until) return; const r = app.renderer, pace = pacer(r.getContext(), { ahead: 1 }), t0 = performance.now(); let over = false, n = 0, worst = 0; const end = () => { over = true; }; until.then(end, end);
+  for (const t of picturesOf(app.scene)) {
+    await pause(); if (over) break; const t1 = performance.now(); try { r.initTexture(t); } catch { continue; } early.add(t); sent?.(t); n++; await pace.sent();
+    const ms = performance.now() - t1; worst = Math.max(worst, ms); if (ms > 200) break;
+  }
+  (app.loadNotes ||= {}).early = [n, Math.round(performance.now() - t0), Math.round(worst)]; console.info(`[warmup] ${n} pictures sent while waiting for shaders, the longest took ${worst.toFixed(0)} ms`);
+}
+
 /** `sent(texture)`: called when a picture is on the chip (phones let go of their own copy then) */
 export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const r = app.renderer, scene = app.scene, t0 = performance.now(); const pace = pacer(r.getContext(), { ahead: 1 }); let last = t0, worst = 0, sentPx = 0;
@@ -24,9 +40,8 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const t3 = performance.now();
 
   // pictures
-  const seen = new Set(); let room = 1.5e6, t1 = performance.now();
-  scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) seen.add(t); } });
-  for (const t of seen) { const w = t.image.width || 0, h = t.image.height || 0, t4 = performance.now(); try { r.initTexture(t); note(performance.now() - t4, `${t.image.constructor?.name} ${w}x${h}`); sent?.(t); } catch { /* drawn when it is ready */ } sentPx += w * h; if (sentPx > room) { sentPx = 0; await pace.sent(); last = performance.now(); room = grow(room, last - t1, 1e6, sent ? 4e6 : 1.2e7); t1 = last; parcels++; } else await rest(); }
+  const seen = picturesOf(scene); let room = 1.5e6, t1 = performance.now();
+  for (const t of seen) { if (early.has(t)) continue; const w = t.image.width || 0, h = t.image.height || 0, t4 = performance.now(); try { r.initTexture(t); note(performance.now() - t4, `${t.image.constructor?.name} ${w}x${h}`); sent?.(t); } catch { /* drawn when it is ready */ } sentPx += w * h; if (sentPx > room) { sentPx = 0; await pace.sent(); last = performance.now(); room = grow(room, last - t1, 1e6, sent ? 4e6 : 1.2e7); t1 = last; parcels++; } else await rest(); }
   const t2 = performance.now();
 
   // shapes and shaders: draw a few meshes at a time into a single pixel of the main picture's buffer

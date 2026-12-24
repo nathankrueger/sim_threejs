@@ -13,7 +13,9 @@ export function weld(g) {
   let cap = 1 << 16; while (cap < n * 2) cap <<= 1; if (table.length < cap) table = new Int32Array(cap); const mask = cap - 1, T = table; T.fill(-1, 0, cap);
   const ix = new Uint32Array(n), first = new Uint32Array(n), S = size.reduce((a, b) => a + b, 0); let m = 0;
   if (all.length < n * S) all = new Uint32Array(n * S); const W = all; { let at = 0; for (let k = 0; k < U.length; k++) { const u = U[k], s = size[k]; for (let i = 0, a = 0, o = at; i < n; i++, o += S) for (let c = 0; c < s; c++) W[o + c] = u[a++]; at += s; } }      // each corner's numbers side by side
-  for (let i = 0, o = 0; i < n; i++, o += S) {
+  next: for (let i = 0, o = 0; i < n; i++, o += S) {
+    // half of all corners are one of the last six (the second triangle of a square, the next square of a strip): seen at once, without a trip through the big table
+    for (let b = i < 6 ? i : 6, p = o - S; b > 0; b--, p -= S) if (W[o] === W[p] && W[o + 2] === W[p + 2]) { let c = 1; while (c < S && W[o + c] === W[p + c]) c++; if (c === S) { ix[i] = ix[p / S]; continue next; } }
     let h = 0; for (let c = 0; c < S; c++) h = Math.imul(h ^ W[o + c], 0x9e3779b1) ^ (h >>> 15); h ^= h >>> 13; h &= mask;
     for (;;) {
       const j = T[h]; if (j < 0) { T[h] = m; first[m] = i; ix[i] = m++; break; }

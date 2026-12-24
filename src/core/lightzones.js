@@ -204,7 +204,7 @@ for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.Shad
 				float sum = 0.0; for ( int i = 0; i < 3; i ++ ) for ( int j = 0; j < 3; j ++ ) sum += wu[ i ] * wv[ j ] * texture( shadowMap, vec3( pu[ i ], pv[ j ], shadowCoord.z ) );
 				shadow = sum / 144.0;` + src.slice(b + ') * 0.2;'.length); }
 
-let chunks = null;
+let chunks = null; const texts = [];                    // texts: shader text as three has it, and as it has to be (patchMaterial)
 function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
@@ -350,6 +350,8 @@ function patchMaterial(m) {
   m.onBeforeCompile = function (shader, renderer) {                          // `this` is m or its twin for the far side (twosided.js), which differs in nothing but the side
     if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room; shader.uniforms.ownSide = { value: this?.farSide ? -1 : 1 };
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
+    // nearly a thousand materials come through here with the same few texts, and each time some thirty lines were looked for in 150,000 letters: keep what came out
+    const v0 = shader.vertexShader, f0 = shader.fragmentShader, same = texts.find((q) => q.f0 === f0 && q.v0 === v0 && q.one === !!m.userData.one); if (same) { shader.vertexShader = same.v; shader.fragmentShader = same.f; addSwitches(m, shader, true); return; }
     shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\nuniform float ownSide;\ncentroid varying vec3 vLzView;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + TURN).replace('#include <normal_vertex>', '#include <normal_vertex>\n' + TURN_B).replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
@@ -358,7 +360,7 @@ function patchMaterial(m) {
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
-    addSwitches(m, shader);
+    addSwitches(m, shader); texts.push({ v0, f0, one: !!m.userData.one, v: shader.vertexShader, f: shader.fragmentShader }); if (texts.length > 24) texts.shift();
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
   m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');

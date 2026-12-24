@@ -19,7 +19,7 @@ import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
-import { warmUp } from './core/warmup.js';
+import { warmUp, sendEarly } from './core/warmup.js';
 import { weldAll } from './core/weld.js';
 import { splitTwoSided } from './core/twosided.js';
 import { installStill } from './core/still.js';
@@ -31,6 +31,7 @@ import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat, allHands } from './core/preheat.js';
 import { flash, activate } from './core/interact.js';
 import { getLight } from './core/lights.js';
+import { prepareAudio } from './core/audio.js';
 import { arrived, dismiss } from './core/far.js';
 
 const params = new URLSearchParams(location.search);
@@ -108,10 +109,11 @@ if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.erro
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
 if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); } lap('one shader');
 const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
-allHands(); await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
+const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
+allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); await heads; lap('headspace'); dismiss();
-if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
+if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
 try { installStill(app); } catch (e) { console.error('[still] failed', e); } lap('still');
@@ -121,7 +123,7 @@ app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
+window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000); setTimeout(() => prepareAudio(() => new Promise((r) => setTimeout(r, 120))), 5000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 setTimeout(() => { try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); } }, 20000);

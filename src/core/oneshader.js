@@ -47,10 +47,10 @@ function one(m) {
   m.defines = { STANDARD: '', PHYSICAL: '' }; return true;                                      // the plain kind is the physical one with its usual numbers
 }
 
-/** called while three writes the shader, after all other changes (lightzones.js) */
-export function addSwitches(m, shader) {
+/** called while three writes the shader, after all other changes (lightzones.js); `ready`: the text has them already, only the numbers of this material are missing */
+export function addSwitches(m, shader, ready = false) {
   const has = m.userData.one; if (!has) return;
-  shader.uniforms.oneA = { value: new THREE.Vector4(has[0], has[1], has[2], has[3]) }; shader.uniforms.oneB = { value: new THREE.Vector2(has[4], has[5]) };
+  shader.uniforms.oneA = { value: new THREE.Vector4(has[0], has[1], has[2], has[3]) }; shader.uniforms.oneB = { value: new THREE.Vector2(has[4], has[5]) }; if (ready) return;
   shader.vertexShader = shader.vertexShader.replace('#include <uv_pars_vertex>', 'varying vec2 vOneUv;\n' + without('uv_pars_vertex')).replace('#include <uv_vertex>', 'vOneUv = uv;\n' + without('uv_vertex'));
   let f = shader.fragmentShader.replace('#include <uv_pars_fragment>', () => uvIn()).replace('void main() {', () => 'void main() {\n' + uvMake); const put = (a, b) => { if (!f.includes(a)) { if (!missing.has(a)) { missing.add(a); console.error(`[one] the shader has changed, no switch for: ${a.slice(0, 60)} (${m.name || m.type})`); } return; } f = f.replaceAll(a, () => b); };
   for (const k of ['map_fragment', 'normal_fragment_begin', 'normal_fragment_maps', 'roughnessmap_fragment', 'emissivemap_fragment', 'aomap_fragment', 'lights_physical_pars_fragment', 'lights_fragment_maps']) f = f.replace(`#include <${k}>`, () => C[k]);
