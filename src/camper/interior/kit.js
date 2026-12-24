@@ -142,10 +142,10 @@ export function slab(parent, min, max, material, opts = {}) {
 
 /** Places across the cabin where the ceiling bends, between z0 and z1 (for tops that follow it). */
 export const ceilStops = (z0, z1) => [z0, ...[-0.9, -0.70, -0.66, -0.612, -0.3, 0, 0.3, 0.612, 0.66, 0.70, 0.9].filter((z) => z > z0 + 0.004 && z < z1 - 0.004), z1];
-/** A wall across the cabin (thin along x) whose top runs up to the ceiling's own line; y0 may be a function of z too (a bead along the ceiling). */
+/** A wall across the cabin (thin along x) whose top runs up to the ceiling's own line. */
 export function ceilWall(parent, [x0, y0, z0], [x1, z1], material, { tile = 0.9, over = 0.005, cast = true } = {}) {
   const zs = ceilStops(z0, z1), g = new THREE.BoxGeometry(x1 - x0, 1, 1, 1, 1, zs.length - 1), p = g.attributes.position, n = zs.length - 1;
-  for (let i = 0; i < p.count; i++) { const x = (x0 + x1) / 2 + p.getX(i), z = zs[Math.round((p.getZ(i) + 0.5) * n)]; p.setXYZ(i, x, p.getY(i) > 0 ? K.ceil(x, z) + over : typeof y0 === 'function' ? y0(x, z) : y0, z); }
+  for (let i = 0; i < p.count; i++) { const x = (x0 + x1) / 2 + p.getX(i), z = zs[Math.round((p.getZ(i) + 0.5) * n)]; p.setXYZ(i, x, p.getY(i) > 0 ? K.ceil(x, z) + over : y0, z); }
   boxProjectUV(g, tile, { grainAxis: 'y' }); g.computeVertexNormals();
   const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
 }
