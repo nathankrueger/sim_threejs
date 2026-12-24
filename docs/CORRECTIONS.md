@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 383** · screenshots sent: **219** · videos sent: **4** · as of message 587, 2026-12-23 22:30
+**Fixes suggested by human: 394** · screenshots sent: **229** · videos sent: **4** · as of message 608, 2026-12-24 08:25
 
-That is 383 corrections in 587 messages over 4 days (19, 20, 22 and 23 December 2026). 337 of the 587 messages, or 57%, contain at least one.
+That is 394 corrections in 608 messages over 4 days (19, 20, 22 and 23 December 2026). 348 of the 608 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -16,9 +16,9 @@ How things are counted:
 |---|---:|
 | fixed: the code, the notes or a commit shows it | 319 |
 | fixed?: probably, but nothing on record proves it | 61 |
-| in progress: being worked on, or not yet committed | 1 |
+| in progress: being worked on, or not yet committed | 12 |
 | open: not started | 2 |
-| **Total** | **383** |
+| **Total** | **394** |
 
 ## By day
 
@@ -27,33 +27,34 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 22:30) | 363 | 152 | 245 |
-| **Total** | **587** | **219** | **383** |
+| Wed 23 Dec | 363 | 152 | 245 |
+| Thu 24 Dec (until 08:25) | 21 | 10 | 11 |
+| **Total** | **608** | **229** | **394** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
 | Cabinets and drawers | 46 | – |
-| Camper shell, roof and trim | 41 | – |
+| Camper shell, roof and trim | 43 | 2 |
 | Truck body | 40 | – |
 | Lights and lighting | 35 | – |
-| Camera, walking, performance | 30 | – |
+| Camera, walking, performance | 34 | 4 |
+| Kitchen | 23 | 2 |
 | Entry and screen door | 22 | – |
 | Buttons and controls (UI) | 21 | – |
-| Kitchen | 21 | – |
 | Windows and skylight | 18 | – |
-| Bed and cabover | 15 | – |
-| Bath | 14 | – |
+| Bed and cabover | 16 | 1 |
+| Bath | 15 | 1 |
+| Dinette | 14 | 2 |
 | Dots, dashes and shimmer | 14 | 1 |
-| Dinette | 13 | 1 |
 | Build and hosting | 12 | 1 |
 | Propane and outside hatches | 12 | – |
 | Truck cab | 11 | – |
 | Engine and sound | 9 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **383** | **3** |
+| **Total** | **394** | **14** |
 
 ## Repeat offenders
 
@@ -78,7 +79,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 383 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 394 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -493,9 +494,20 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | fixed |
 | 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
+| 384 | 12-24 08:02 | 589 | i notice it takes longer than before to load :( | Camera, walking, performance | in progress |
+| 385 | 12-24 08:02 | 590 | and nearly crashed the laptop (spinning beachball) | Camera, walking, performance | in progress |
+| 386 | 12-24 08:02 | 591 | this needs to be fixed | Bath | in progress |
+| 387 | 12-24 08:07 | 597 | (picture only: roof vents hover over the bent edge of the roof) | Camper shell, roof and trim | in progress |
+| 388 | 12-24 08:07 | 598 | took 60s to load on phone | Camera, walking, performance | in progress |
+| 389 | 12-24 08:09 | 599 | (picture only: lower rear corners of the camper, skins overlap in a step) | Camper shell, roof and trim | in progress |
+| 390 | 12-24 08:14 | 600 | the surface with the x is the canvasy wallpaper, the gap shouldn't exist | Bed and cabover | in progress |
+| 391 | 12-24 08:19 | 601 | under dinette drawer is sunken in, drawer face should sit flush | Dinette | in progress |
+| 392 | 12-24 08:22 | 603 | the oven flame is blue not red, and this is way to dreamatic | Kitchen | in progress |
+| 393 | 12-24 08:25 | 605 | there may be a seam on the two left lines, but shouldn't be a gap | Kitchen | in progress |
+| 394 | 12-24 08:25 | 608 | i was hoping thats what you'd be doing last night ;) | Camera, walking, performance | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=587` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=608` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **587** (2026-12-23 22:30).
+Last message covered: **608** (2026-12-24 08:25).
