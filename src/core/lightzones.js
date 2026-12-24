@@ -512,6 +512,7 @@ function installProbes(app) {
   const HOLD = 1.5;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
+  let cabStir = false;
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
@@ -527,6 +528,8 @@ function installProbes(app) {
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
     if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4 && (app._stirred || zp.idle > 60)) { zp.idle = 0; zp.todo = 1; app._stirred = false; } }      // only after something moved: six extra pictures of the room every four seconds were felt
+    // standing beside the cab: once a door has come to rest the dash and the seats mirror what is outside it now
+    if (app.moving) cabStir = true; else if (cabStir && !lite && zone === 'outside' && probes[1].todo === 0 && probes[1].face < 0 && app.camera.position.distanceTo(probes[1].pos) < 3.5) { cabStir = false; probes[1].todo = 1; }
     // at most one capture step per frame, camera's zone first
     const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
     const p = order.find((x) => x.todo > 0 || x.face >= 0);

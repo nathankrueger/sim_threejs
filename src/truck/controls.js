@@ -55,6 +55,8 @@ export function buildControls(app, root, parts) {
   }
   const doorOpen = (k) => act['door.' + k].isOpen || act['door.' + k].value > 0.02;
   const anyDoorOpen = () => Object.keys(cab.doors).some(doorOpen);
+  // the light that falls in through open doors (gi.js), in five steps while they swing
+  app.cabDoorways = () => Object.entries(cab.doors).map(([k, d]) => [d.front ? 2.62 : 1.66, d.front ? 3.62 : 2.52, 0.86, 1.48, d.side, Math.round(5 * Math.min(1, act['door.' + k].value * 1.6)) / 5]).filter((q) => q[5] > 0);
   function syncBoards() {
     let want = boardMode === 'out' ? 1 : boardMode === 'in' ? 0 : anyDoorOpen() ? 1 : boardsWant;
     if (boardMode === 'auto' && !anyDoorOpen() && boardsWant === 1 && retractIn <= 0) retractIn = 3;   // retract after a pause
@@ -102,7 +104,7 @@ export function buildControls(app, root, parts) {
 
   // ----------------------------------------------------------------- hood
   act.hood = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { front.hoodPivot.rotation.z = t * 0.98; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', front.hood, { zone: 'any', volume: 1.4 }); } });
-  registerInteractable(front.hood, {
+  registerInteractable([front.hood, interior.hoodRelease].filter(Boolean), {      // the hood itself, or the pull in the driver's kick panel
     id: 'truck.hood', label: 'Hood (6.7L Power Stroke)', group: G,
     action: () => act.hood.toggle(), state: () => (act.hood.isOpen ? 'Open' : 'Closed'), verb: () => (act.hood.isOpen ? 'Close' : 'Open'),
   });
@@ -235,7 +237,7 @@ export function buildControls(app, root, parts) {
     state: () => (lighting.st.cargo ? 'On' : 'Off'), verb: () => (lighting.st.cargo ? 'Turn off' : 'Turn on'),
   });
   const dome = createLight({ id: 'truck.dome', label: 'Dome light', group: GL, parent: root, kind: 'point', position: [1.95, D.roofRailY - 0.06, 0], intensity: 1.6, distance: 3, color: 0xfff1dc, lenses: [interior.lamps.dome], lensGlow: 4 });
-  const map = createLight({ id: 'truck.mapLights', label: 'Map lights', group: GL, parent: root, kind: 'point', position: [2.6, D.roofRailY - 0.08, 0], intensity: 1.2, distance: 2.2, color: 0xfff1dc, lenses: [interior.lamps.mapL, interior.lamps.mapR], lensGlow: 5 });
+  const map = createLight({ id: 'truck.mapLights', label: 'Map lights', group: GL, parent: root, kind: 'point', position: [3.215, 1.800, -0.012], intensity: 1.2, distance: 2.2, color: 0xfff1dc, lenses: [interior.lamps.mapL, interior.lamps.mapR], lensGlow: 5 });
   // courtesy: dome on when any door opens
   let domeAuto = false;
   registerInteractable(interior.syncScreen, { id: 'truck.sync', label: 'SYNC screen (tap to change page)', group: G, action: () => { if (!ignitionOn()) { flash('Screen is off — ignition is off.'); return; } interior.screens.nextPage(); playSfx('beep', interior.syncScreen, { zone: 'cab', volume: 0.4 }); }, state: () => (ignitionOn() ? 'On' : 'Off'), verb: () => 'Next page' });
