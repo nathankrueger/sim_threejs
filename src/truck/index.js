@@ -9,6 +9,7 @@ import { buildBed } from './body-bed.js';
 import { buildWheels } from './wheels.js';
 import { buildChassis } from './chassis.js';
 import { buildEngineBay } from './engine-bay.js';
+import { buildEngineInternals } from './engine-internals.js';
 import { buildInterior } from './interior.js';
 import { buildLighting } from './lighting.js';
 import { buildControls } from './controls.js';
@@ -34,8 +35,10 @@ export function buildTruck(app) {
   const wheels = buildWheels(g);
   const chassis = buildChassis(g);
   const engineBay = buildEngineBay(g, front);
+  const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
   const interior = buildInterior(app, g, { cab });
-  const parts = { front, cab, bed, wheels, chassis, engineBay, interior };
+  front.hoodPivot.userData.exFirst = 0; if (engineBay?.group) engineBay.group.userData.exFirst = 0.08;      // Explode: the hood goes first, then what lies on the engine, then the engine is lifted out
+  const parts = { front, cab, bed, wheels, chassis, engineBay, engineInternals, interior };
   parts.dashAnchor = interior.dashAnchor;
   const lighting = buildLighting(app, g, parts);
   const controls = buildControls(app, g, { ...parts, lighting });
