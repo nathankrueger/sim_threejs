@@ -31,7 +31,7 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
       end = Math.min(meshes.length, i + Math.round(batch)); t1 = performance.now(); for (let k = i; k < end; k++) meshes[k].layers.mask = masks[k];
       r.setRenderTarget(rt); r.render(scene, app.camera); r.setRenderTarget(null);
       for (let k = i; k < end; k++) meshes[k].layers.mask = 0;
-      await pace.sent(); last = performance.now(); batch = grow(batch, last - t1, 6, 400); parcels++;
+      await pace.sent(); last = performance.now(); batch = grow(batch, last - t1, 12, 400); parcels++;
     }
   } finally {
     meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });

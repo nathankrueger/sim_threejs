@@ -8,6 +8,7 @@
 // wallpaper/felt alike), shadows respect the holes (sunbeams through windows),
 // and raycasts through holes pass through. Rig-space coordinates.
 import * as THREE from 'three';
+import { trick, SEALANT } from '../../core/tricks.js';
 import { CAMPER } from '../../layout.js';
 import { wallPoint } from './contour.js';
 
@@ -370,14 +371,7 @@ const bumpy = (a, seed) => 0.45 * Math.sin(a * 3 + seed) + 0.33 * Math.sin(a * 7
 /** grey self-levelling lap sealant, dust-stained (5614) */
 export const sealantMat = () => hwMat('sealant', () => {
   const m = new THREE.MeshStandardMaterial({ color: 0x8f918d, roughness: 0.55 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSe = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSe;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 q = vSe.xz + 0.02 * sin( vSe.zx * vec2( 31.0, 27.0 ) + 1.0 ) + 0.006 * sin( vSe.zx * vec2( 173.0, 149.0 ) ); float v = sin( q.x * 37.0 + 1.3 ) * sin( q.y * 43.0 ) * 0.09 + sin( q.x * 118.0 + q.y * 31.0 ) * sin( q.y * 97.0 - q.x * 22.0 ) * 0.07; diffuseColor.rgb *= 0.92 + v; }`);
-  };
-  m.customProgramCacheKey = () => 'sealant';
-  return m;
+  return trick(m, SEALANT);
 });
 /**
  * Lap sealant: a hand-laid band `band` wide around an a x b fitting (rounded by r), uneven outer edge, a bump over

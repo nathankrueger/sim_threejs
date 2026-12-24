@@ -5,6 +5,7 @@
 //
 // Local frame: origin on the ceiling at the middle of the opening, +X forward, +Y up, +Z passenger side.
 import * as THREE from 'three';
+import { trick, SCREEN } from '../../core/tricks.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from '../../core/geom.js';
 
@@ -64,7 +65,7 @@ export function slab(shape, d, bev = 0.0015, { seg = 3, curve = 12 } = {}) {
 
 // ------------------------------------------------------------------------------------------------ materials
 /** Seen from below these parts belong to the cabin's light although they sit above its ceiling (see core/lightzones.js). */
-const indoors = (m, name, extra) => { m.name = name; if (extra) { m.onBeforeCompile = extra; m.customProgramCacheKey = () => name; } m.userData.dyn = true; m.userData.room = 1; return m; };
+const indoors = (m, name) => { m.name = name; m.userData.dyn = true; m.userData.room = 1; return m; };
 export const insideMat = (name, o) => indoors(new THREE.MeshStandardMaterial(o), name);
 
 /**
@@ -72,17 +73,7 @@ export const insideMat = (name, o) => indoors(new THREE.MeshStandardMaterial(o),
  * and an even grey from afar, without shimmer or moiré.
  */
 export function screenMat({ pitch = 0.0017, wire = 0.00044, color = 0x23221f } = {}) {
-  return indoors(new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'fanScreen', (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWeave;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeave = position.xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vWeave;
-float threads( float x, float w ) {
-  float f = max( length( vec2( dFdx( x ), dFdy( x ) ) ) * 1.25, 1e-4 ), a = x - 0.5 * f, b = x + 0.5 * f;
-  float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
-  return mix( clamp( s, 0.0, 1.0 ), w, smoothstep( 0.28, 0.65, f ) );
-}`).replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 q = vWeave / ${pitch.toFixed(5)}; float w = ${(wire / pitch).toFixed(4)}; diffuseColor.a *= 1.0 - ( 1.0 - threads( q.x, w ) ) * ( 1.0 - threads( q.y, w ) ); }`);
-  });
+  return trick(indoors(new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'fanScreen'), SCREEN, [pitch, wire / pitch]);
 }
 
 /**

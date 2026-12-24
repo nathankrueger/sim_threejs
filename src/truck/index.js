@@ -78,6 +78,7 @@ export async function buildTruck(app) {
   // Transparent glass/HUD must not occlude in override passes (GTAO normals, outline masks)
   g.traverse((o) => {
     if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.transparent) return;
+    o.userData.notInOverride = true;                              // twosided.js: its far side needs the same
     o.onBeforeRender = (r, scene, cam, geo) => { if (scene.overrideMaterial) { o.userData._dr = geo.drawRange.count; geo.setDrawRange(0, 0); } };
     o.onAfterRender = (r, scene, cam, geo) => { if (o.userData._dr !== undefined) { geo.setDrawRange(0, o.userData._dr); o.userData._dr = undefined; } };
   });
