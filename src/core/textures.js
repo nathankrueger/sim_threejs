@@ -113,7 +113,7 @@ export function carpet() {
 /** The door mat's chenille: soft grey fingers 8.5 mm thick in even rows, each leaning over the next, with a dark gap only here and there (3122, 3069). BOBBLE.tile metres per tile. */
 export const BOBBLE = { pitch: 0.0085, n: 30, tile: 0.0085 * 30 };
 export function chenille() {
-  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#b4b1b4', '#a9a6a9', '#bdbabd', '#aeabae'].map(hexToRgb);
+  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#b4b3b2', '#a9a8a7', '#bebdbc', '#afaead'].map(hexToRgb);
   const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.74 + 0.24 * R(), w: 0.55 + 0.10 * R() }));
   return generateSet('chenille', S, S, (u, v, x, y) => {
     const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
