@@ -6,16 +6,15 @@
 import * as THREE from 'three';
 import { D, beltAt, GHO, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
-import { rbox } from '../core/geom.js';
 import { PM } from './doorpanel.js';
 import { bead, dense, fillet, lerp, sdf, ss } from './sculpt.js';
 import { headY } from './overhead.js';
-import { slab } from './body-cab.js';
-import { roundedRectShape } from '../core/geom.js';
+import { slab, shapeFrom } from './body-cab.js';
 import { label, labelMesh } from './dash-kit.js';
 import { FOOT } from './dash-low.js';
 
 const ribGeo = new THREE.CylinderGeometry(0.0034, 0.0034, 0.0640, 5, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);      // half round, lying across the sill
+const tile = (w, h, r) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, 3));
 let handleGeo = null;                                            // the same on both sides
 /** Section [[z, y], ...] run along X from x0 to x1, normals facing out/up. */
 function runX(sec, x0, x1, m, name) {
@@ -79,7 +78,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; for (const r of rows) r.forEach((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); });
   const seam = line.findIndex((p) => p[0] < 3.26), inside = () => [-0.6, -0.2, -0.7];
   root.add(web(rows.slice(0, seam + 1), pillarTrim, 'aPillarTrim', inside));
-  root.add(web(rows.slice(seam).map((r) => r.map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015; return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside));   // the headliner laps over the pillar trim
+  root.add(web(rows.slice(seam).filter((_, i, a) => i < 2 || i % 2 === 0 || i === a.length - 1).map((r) => r.map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015; return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside));   // the headliner laps over the pillar trim
   root.add(web([seam, seam + 1].map((i) => rows[i].map(([x, y, z]) => [x + (i === seam ? 0.0004 : 0), y - 0.0002, z - 0.0002])), PM.pocket(), 'aPillarTrimSeam', inside));
   // painted hinge face between the shut line and the seal, ahead of the front door
   const hf = S.filter((q) => q.h > 0); root.add(web(hf.map((q) => [at(q.cx - q.ux * 0.002, q.cy - q.uy * 0.002, 0.028), at(q.cx - q.ux * 0.0015, q.cy - q.uy * 0.0015, 0.060), at(q.cx + q.ux * 0.001, q.cy + q.uy * 0.001, Math.min(q.d, 0.084)), at(lerp(q.cx, q.x, 0.55), lerp(q.cy, q.y, 0.55), lerp(0.050, 0.098, q.h)), at(q.x, q.y, q.d + 0.006)]), TM.jamb(), 'hingeFace', () => [0, 0, 1]));
@@ -100,11 +99,11 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
       // height over the trim: planes through its points, the nearest ones weighing most, so that it has no steps
       const trim = (a, o, b) => { let w = 0, d = 0; for (let i = 0; i < T.length; i += 6) { const x = a - T[i], y = o - T[i + 1], z = b - T[i + 2], e = x * x + y * y + z * z; if (e > 0.004) continue; const k = 1 / (e * e * e + 1e-15); w += k; d += k * (x * T[i + 3] + y * T[i + 4] + z * T[i + 5]); } return w ? d / w : 0.06; };
       const wing = (a, o, b) => { const x = Math.max(-so(a, o), sr(a, o) - 0.0095) + R, y = Math.abs(b) - HB + R; return Math.min(Math.max(x, y), 0) + Math.hypot(Math.max(x, 0), Math.max(y, 0)) - R; };
-      handleGeo = blob((a, o, b) => { const y = wing(a, o, b); if (y > 0.05) return 0.02; const x = trim(a, o, b) + 0.0022 * ss(K * 0.45, K, y), h = Math.max(0, K - Math.abs(x - y)); return Math.min(x, y) - h * h / (4 * K); }, [-0.175, -0.040, -0.042], [0.200, 0.106, 0.042], 0.0058, (a, o, b) => wing(a, o, b) < K && trim(a, o, b) > -0.004);
+      handleGeo = blob((a, o, b) => { const y = wing(a, o, b); if (y > 0.05) return 0.02; const x = trim(a, o, b) + 0.0022 * ss(K * 0.45, K, y), h = Math.max(0, K - Math.abs(x - y)); return Math.min(x, y) - h * h / (4 * K); }, [-0.175, -0.040, -0.042], [0.200, 0.106, 0.042], 0.0066, (a, o, b) => wing(a, o, b) < K && trim(a, o, b) > -0.004);
     }
     const w = new THREE.Mesh(handleGeo, pillarTrim), I = new THREE.Matrix4().makeBasis(A, O, B); if (I.determinant() < 0) { w.geometry = handleGeo.clone(); const ix = w.geometry.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]]; }
     w.geometry = w.geometry.clone().applyMatrix4(I.setPosition(p)); w.name = 'grabHandle'; w.castShadow = w.receiveShadow = true; root.add(w);
-    const line = dense(ring, 0.010, true); for (const g of [1, -1]) root.add(Object.assign(new THREE.Mesh(bead(line.map(([a, o]) => { const q = p.clone().addScaledVector(A, a).addScaledVector(O, o).addScaledVector(B, g * (HB - 0.0001)); return [q.x, q.y, -q.z]; }), 0.0007, { seg: 5, per: 1, closed: true }), PM.pocket()), { name: 'grabHandleInlay' }));
+    const line = dense(ring, 0.016, true); for (const g of [1, -1]) root.add(Object.assign(new THREE.Mesh(bead(line.map(([a, o]) => { const q = p.clone().addScaledVector(A, a).addScaledVector(O, o).addScaledVector(B, g * (HB - 0.0001)); return [q.x, q.y, -q.z]; }), 0.0007, { seg: 5, per: 1, closed: true }), PM.pocket()), { name: 'grabHandleInlay' }));
   }
   // tweeter: a round mesh, 57 mm across, let into the trim just below the handle (5488, 5490, 7664)
   {
@@ -148,7 +147,7 @@ export function buildApertures(root, cab, mats) {
     // ---- pillar trims: one moulding from the sill up under the headliner, edges rolled over to the seals, flaring where it meets the rail
     const mould = (xa, xb, name, flare) => {                       // xa(y), xb(y): rear and front edge
       const ys = [floorY + 0.004, 0.86, 0.95, 1.05, 1.15, 1.25, 1.34, 1.39, 1.42, 1.4315, 1.4325, 1.4345, 1.4355, 1.46, 1.52, 1.60, 1.70, 1.80, 1.86, 1.89, 1.915, 1.935, 1.950, 1.962, 1.975];
-      put(webOut(ys.map((y) => { const t = Math.max(0, (y - 1.875) / 0.100), k = 0.065 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, t) ** 2))), a = xa(y) - flare[0] * k, b = xb(y) + flare[1] * k, z = trimZ(y) + (y > 1.4320 && y < 1.4350 ? 0.0022 : 0), w = b - a, u = [[0, 0.036], [0.0005, 0.012], [0.004, 0.0045], [0.012, 0.0008], [0.026, -0.0012]], q = [0.30, 0.5, 0.70].map((f) => [w * f, -0.0020]); return [...u.map(([d, n]) => [a + d, y, z + n]), ...q.map(([d, n]) => [a + d, y, z + n]), ...u.slice().reverse().map(([d, n]) => [b - d, y, z + n])]; }), [0, 0, -1]), trim, name);
+      for (const part of [ys.slice(0, 11), ys.slice(10)]) put(webOut(part.map((y) => { const t = Math.max(0, (y - 1.875) / 0.100), k = 0.065 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, t) ** 2))), a = xa(y) - flare[0] * k, b = xb(y) + flare[1] * k, z = trimZ(y) + (y > 1.4320 && y < 1.4350 ? 0.0022 : 0), w = b - a, u = [[0, 0.036], [0.0005, 0.012], [0.004, 0.0045], [0.012, 0.0008], [0.026, -0.0012]], q = [0.30, 0.5, 0.70].map((f) => [w * f, -0.0020]); return [...u.map(([d, n]) => [a + d, y, z + n]), ...q.map(([d, n]) => [a + d, y, z + n]), ...u.slice().reverse().map(([d, n]) => [b - d, y, z + n])]; }), [0, 0, -1]), trim, name);      // two pieces, parted in the joint line at the belt
     };
     mould(() => BP - 0.130, () => BP + 0.0535, 'bPillarTrim', [1, 1]); mould((y) => Math.min(1.545, 1.462 + 0.142 * Math.max(0, y - 1.465)), () => CX + 0.008, 'cPillarTrim', [0, 1]);
 
@@ -170,8 +169,8 @@ export function buildApertures(root, cab, mats) {
 
     if (s < 0) {                                                  // hood release: a pull in a pocket of the driver's kick panel (5490, 5491)
       const h = new THREE.Group(); h.name = 'hoodRelease'; h.position.set(3.6582, 0.8850, 0.7905); h.rotation.y = -Math.PI / 2 - 0.247; g.add(h);
-      const pk = slab(roundedRectShape(0.0350, 0.0640, 0.005), 0.004, 0.0010, rubber, 1); pk.position.z = 0.0012; pk.name = 'hoodReleasePocket'; h.add(pk);
-      const lv = slab(roundedRectShape(0.0290, 0.0540, 0.005), 0.010, 0.0028, PM.lever(), 3); lv.position.set(0, -0.002, 0.0075); lv.rotation.x = -0.12; lv.name = 'hoodReleaseLever'; h.add(lv); out.hoodRelease = h;
+      const pk = slab(tile(0.0350, 0.0640, 0.005), 0.004, 0.0010, rubber, 1); pk.position.z = 0.0012; pk.name = 'hoodReleasePocket'; h.add(pk);
+      const lv = slab(tile(0.0290, 0.0540, 0.005), 0.010, 0.0028, PM.lever(), 2); lv.position.set(0, -0.002, 0.0075); lv.rotation.x = -0.12; lv.name = 'hoodReleaseLever'; h.add(lv); out.hoodRelease = h;
     }
   }
   return out;

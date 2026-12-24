@@ -12,6 +12,9 @@ import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
 import { ss, lerp, edge, fillet, relief, bead } from './sculpt.js';
 
+/** rounded rectangle for small parts: three steps per corner are enough */
+const small = (w, h, r, n = 3) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, n));
+
 const ZC = -0.012, OC = [3.1875, 1.8865], TILT = 0.1326;            // console: middle line, middle of its face, how much it falls toward the front
 const faceY = (x) => OC[1] - Math.tan(TILT) * (x - OC[0]);
 const VIS = { x0: 3.036, x1: 3.214, z0: 0.226, z1: 0.612 };         // visor outline, also its pocket
@@ -70,12 +73,13 @@ export function buildOverhead(g, cab, out) {
 
   // ---- headliner in one piece, rolled over along the glass
   {
-    const xs = []; for (let i = 0; i < 18; i++) xs.push(i / 17 * 0.835); for (let i = 1; i <= 30; i++) xs.push(0.835 + 0.165 * i / 30); const W = D.roofRailHalfW - 0.002, zs = Array.from({ length: 81 }, (_, i) => (i / 80 - 0.5) * 2 * W);
+    const xs = []; for (let i = 0; i < 11; i++) xs.push(i / 10 * 0.72); for (let i = 1; i <= 4; i++) xs.push(0.72 + 0.105 * i / 4); for (let i = 1; i <= 27; i++) xs.push(0.825 + 0.175 * i / 27);
+    const W = D.roofRailHalfW - 0.002, zh = [0, 0.05, 0.10, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2115, 0.217, 0.2225, 0.255, 0.285, 0.315, 0.345, 0.375, 0.405, 0.44, 0.50, 0.56, 0.6155, 0.621, 0.6265, 0.66, 0.70, W], zs = [...zh.slice(1).reverse().map((z) => -z), ...zh];      // close together where the visors' pockets and the console's edge are
     const rows = xs.map((u) => zs.map((z) => { const x = 1.514 + u * (edgeX(z) - 1.514); return [x, headY(x, z) + pocket(x, z), z]; }));
     for (const [a, b] of [[0.0035, 0.0012], [0.0060, 0.0045], [0.0070, 0.0120], [0.0060, 0.0300]]) rows.push(zs.map((z) => { const x = edgeX(z), y = headY(x, z) + b; return [Math.min(x + a, glassX(y, z) - 0.007), y, z]; }));
     mesh(g, skin(rows, [0, -1, 0]), cloth, 'headliner');
     // flat oval pads on either side, the hands-free microphone on the driver's (5491, 7874)
-    const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(28)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
+    const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(20)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
     for (const s of [-1, 1]) oval(2.930, s * 0.455, 0.055, 0.029, cloth, 'headlinerPad');
     const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0060, 0); put(mic, r, 'microphoneSlot'); }
     const hook = oval(3.0600, -0.2150, 0.019, 0.0115, plastic, 'visorClip'); void hook;
@@ -86,15 +90,15 @@ export function buildOverhead(g, cab, out) {
     const c = new THREE.Group(); c.name = 'overheadConsole'; c.position.set(OC[0], OC[1], ZC); const f = new THREE.Vector3(Math.cos(TILT), -Math.sin(TILT), 0), up = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, new THREE.Vector3(0, 0, -1), up)); g.add(c);
     const sq = (x, a, b, w) => ss(a - w, a, x) * ss(b + w, b, x), field = (x, y) => sq(x, -0.074, -0.0235, 0.007) * sq(y, -0.076, 0.082, 0.010), groove = (x, y) => Math.exp(-(((x + 0.0145) / 0.0011) ** 2)) * ss(0.119, 0.115, Math.abs(y)), rec = (x, y) => sq(x, 0.004, 0.022, 0.0012) * sq(y, -0.027, 0.013, 0.0012);
     const n = (x, y) => -0.0045 * field(x, y) - 0.0016 * groove(x, y) - 0.011 * rec(x, y) - 0.004 * ss(0.10, 0.128, Math.abs(y)) ** 2 - 0.0035 * ss(0.120, 0.140, x);
-    mesh(c, relief(fillet([[-0.1420, -0.112], [-0.108, -0.130], [0.100, -0.130], [0.1400, -0.098], [0.1400, 0.098], [0.100, 0.130], [-0.108, 0.130], [-0.1420, 0.112]], [0.03, 0.05, 0.05, 0.035, 0.035, 0.05, 0.05, 0.03], 6), [], n, { roll: 0.0065, skirt: -0.035, cell: 0.016, k: 3, fine: (x, y) => Math.abs(x + 0.0145) < 0.006 || (x > -0.006 && x < 0.034 && y > -0.038 && y < 0.024) || (Math.abs(x + 0.049) < 0.036 && Math.abs(Math.abs(y) - 0.080) < 0.014) }), plastic, 'overheadPod', true);
-    const plate = (x, y, w, h, r, d, m, name, z = 0) => { const o = slab(roundedRectShape(w, h, r), d, Math.min(0.0012, d * 0.35), m, 2); o.geometry.rotateY(Math.PI); o.position.set(x, y, -z); put(c, o, name); return o; };   // z: how far it stands out of the face
+    mesh(c, relief(fillet([[-0.1420, -0.112], [-0.108, -0.130], [0.100, -0.130], [0.1400, -0.098], [0.1400, 0.098], [0.100, 0.130], [-0.108, 0.130], [-0.1420, 0.112]], [0.03, 0.05, 0.05, 0.035, 0.035, 0.05, 0.05, 0.03], 6), [], n, { roll: 0.0065, skirt: -0.035, cell: 0.021, k: 3, step: 0.03, fine: (x, y) => Math.abs(x + 0.0145) < 0.006 || (x > -0.006 && x < 0.034 && y > -0.038 && y < 0.024) || (Math.abs(x + 0.049) < 0.036 && Math.abs(Math.abs(y) - 0.080) < 0.014) }), plastic, 'overheadPod', true);
+    const plate = (x, y, w, h, r, d, m, name, z = 0) => { const o = slab(small(w, h, r), d, Math.min(0.0012, d * 0.35), m, 1); o.geometry.rotateY(Math.PI); o.position.set(x, y, -z); put(c, o, name); return o; };   // z: how far it stands out of the face
     { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0034, 0.098, 4, 10), TM.chrome()); b.position.set(-0.0760, 0.0040, -0.0012); put(c, b, 'binPull'); }
     plate(0.0130, -0.0070, 0.0165, 0.0380, 0.0020, 0.003, black, 'sliderPocket', -0.0090); plate(0.0100, -0.0070, 0.0070, 0.0130, 0.0020, 0.006, plastic, 'slider', -0.0040);
     // chrome-framed panel with the two map lamps and their switches; ahead of it the black bar with the airbag lamp between two slotted grilles
-    { const fr = roundedRectShape(0.0522, 0.1852, 0.0036); fr.holes.push(roundedRectShape(0.0490, 0.1820, 0.0026, { path: true })); const o = slab(fr, 0.005, 0.0008, TM.chrome(), 2); o.geometry.rotateY(Math.PI); o.position.set(0.0632, 0.0025, -0.0014); put(c, o, 'mapLampFrame'); }
+    { const fr = small(0.0522, 0.1852, 0.0036); fr.holes.push(small(0.0490, 0.1820, 0.0026)); const o = slab(fr, 0.005, 0.0008, TM.chrome(), 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, 0.0025, -0.0014); put(c, o, 'mapLampFrame'); }
     plate(0.0632, 0.0025, 0.0494, 0.1824, 0.0026, 0.004, DM.key(), 'mapLampPanel', 0.0002);
     for (const y of [0.0205, -0.0300]) plate(0.0632, y, 0.0170, 0.0230, 0.0020, 0.004, black, 'mapLampSwitch', 0.0012);
-    out.lamps = {}; for (const [k, y] of [['mapL', 0.0584], ['mapR', -0.0681]]) { const o = slab(roundedRectShape(0.0200, 0.0360, 0.0030), 0.004, 0.0008, null, 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, y, -0.0016); c.add(o); o.name = k; out.lamps[k] = o; }
+    out.lamps = {}; for (const [k, y] of [['mapL', 0.0584], ['mapR', -0.0681]]) { const o = slab(small(0.0200, 0.0360, 0.0030), 0.004, 0.0008, null, 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, y, -0.0016); c.add(o); o.name = k; out.lamps[k] = o; }
     plate(0.1085, 0.0025, 0.0250, 0.1000, 0.0040, 0.004, DM.key(), 'overheadBar', 0.0004);
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.0270 - (i > 6 ? (i - 6) * 0.004 : 0), 0.0024, 0.0016), black); o.position.set(0.1080 - (i > 6 ? (i - 6) * 0.0015 : 0), 0.0025 + s * (0.0580 + i * 0.0047), 0.0006); put(c, o, 'overheadGrille'); }
     const t = labelMesh(label('airbagLamp', 300, 48, (k, w, h) => { k.fillStyle = '#4b86ff'; k.font = '700 34px "Arial Narrow", Arial'; k.fillText('PASSENGER AIRBAG', w / 2, h / 2 + 2, w - 8); }), 0.0330, 0.0053); t.position.set(0.1085, 0.0230, -0.00095); t.rotation.set(0, Math.PI, 0); t.rotation.order = 'ZYX'; t.rotation.z = Math.PI / 2; put(c, t, 'airbagLamp');
@@ -115,7 +119,7 @@ export function buildOverhead(g, cab, out) {
     // black border on the glass behind it, the dotted strips at its sides
     const onGlass = (y, z, d) => [glassX(y, z) - d, y - d * 0.6, z], y0 = 1.8425, y1 = 1.8860;
     mesh(g, skin([0, 0.5, 1].map((a) => [-1, -0.5, 0, 0.5, 1].map((q) => onGlass(lerp(y0, y1, a), q * (W - 0.004), 0.0022))), [-1, 0, 0]), black, 'sensorBorder');
-    const dots = PM.thread().clone(); dots.name = 'glassDots'; dots.color.set(0x050506); dots.alphaMap = dotTex(); dots.side = THREE.DoubleSide;
+    const dots = PM.thread().clone(); dots.name = 'glassDots'; dots.color.set(0x050506); dots.alphaMap = dotTex(); dots.side = THREE.FrontSide;
     for (const s of [-1, 1]) { const r = [], u = []; for (let i = 0; i <= 8; i++) { const a = i / 8, y = lerp(y0 - 0.001, y1, a), z0 = W - 0.008, z1 = lerp(0.178, 0.207, a) - 0.014 * (1 - Math.min(1, a * 5)) ** 2; r.push([0, 0.5, 1].map((b) => onGlass(y, s * lerp(z0, z1, b), 0.0014))); u.push([0, 0.5, 1].map((b) => [lerp(z0, z1, b) / 0.0038, a * 0.052 / 0.0038])); } const o = mesh(g, skin(r, [-1, 0, 0]), dots, 'sensorDots'), uv = o.geometry.attributes.uv; u.flat().forEach(([a, b], i) => uv.setXY(i, a, b)); o.castShadow = false; }
   }
 
@@ -126,7 +130,7 @@ export function buildOverhead(g, cab, out) {
     const sweep = (L, m, name) => { const rows = L.map(([d, w, h, R]) => { const q = ring(w, h, R, 6); q.push(q[0]); return q.map(([a, b]) => [d, b, a]); }); return mesh(r, skin(rows, (p) => [-0.2, p[1], p[2]]), m, name, true); };
     sweep(P, PM.piano(), 'mirrorBezel'); sweep([P[2], [0.0062, 0.2575, 0.0735, 0.0175], [0.0170, 0.2560, 0.0720, 0.0175], [0.0290, 0.2440, 0.0620, 0.020], [0.0350, 0.2200, 0.0440, 0.018], [0.0365, 0.12, 0.012, 0.005]], TM.decalGrey(), 'mirrorHousing');
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.2425, 0.0585), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 })); gl.material.userData.unique = true; gl.name = 'rearViewGlass'; gl.userData.noMerge = true; gl.rotation.y = -Math.PI / 2; gl.position.set(0.0004, 0, 0); r.add(gl);
-    const a = [x + 0.030, 1.8115, -0.0120], b = [glassX(1.8420, 0.002) - 0.004, 1.8420, 0.0020]; put(g, cylinderBetween(a, b, 0.0062, plastic, { radialSegments: 12 }), 'mirrorArm'); const foot = slab(roundedRectShape(0.026, 0.034, 0.008), 0.010, 0.0025, plastic, 2); foot.position.set(...b); foot.lookAt(b[0] - 0.52, b[1] - 0.85, b[2]); put(g, foot, 'mirrorFoot');
+    const a = [x + 0.030, 1.8115, -0.0120], b = [glassX(1.8420, 0.002) - 0.004, 1.8420, 0.0020]; put(g, cylinderBetween(a, b, 0.0062, plastic, { radialSegments: 12 }), 'mirrorArm'); const foot = slab(small(0.026, 0.034, 0.008), 0.010, 0.0025, plastic, 1); foot.position.set(...b); foot.lookAt(b[0] - 0.52, b[1] - 0.85, b[2]); put(g, foot, 'mirrorFoot');
     put(g, new THREE.Mesh(bead([[x + 0.022, 1.8255, -0.026], [x + 0.026, 1.8380, -0.028], [x + 0.022, 1.8560, -0.030]], 0.0022, { seg: 6, per: 3 }), black), 'mirrorCable');
   }
 
@@ -139,7 +143,7 @@ export function buildOverhead(g, cab, out) {
     const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2], [-w, h / 2]], [0.022, 0.016, 0.016, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
     const lab = (k, x, z, W, H) => { const p = print(k, W, H); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x - VIS.x1, -0.0017, z - zm); t.add(p); };   // header toward the rear, as the folded-up visor shows it (5490, 5491, 7874)
     lab('warn', 3.1150, s * (s < 0 ? 0.4700 : 0.3800), 0.168, 0.138); if (s < 0) lab('belt', 3.1420, -0.3000, 0.075, 0.075);
-    const c = slab(roundedRectShape(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
+    const c = slab(small(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
     out.visors.push(v);
   }
 }

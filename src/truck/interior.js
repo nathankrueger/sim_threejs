@@ -50,7 +50,7 @@ function keepBehindSkin(root, names, d = 0.018) {
   const v = new THREE.Vector3(), inv = new THREE.Matrix4(); root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!o.isMesh || !(names.includes(o.name) || names.includes(o.material?.name))) return;
-    let P = o.geometry.attributes.position, near = false; for (let i = 0; i < P.count && !near; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); near = v.x < 1.82; } if (!near) return;
+    let P = o.geometry.attributes.position, near = false; for (let i = 0; i < P.count && !near; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); near = v.x < 1.82 && v.y > 1.45; } if (!near) return;
     if (P.count < 1200) { o.geometry = subdivide(o.geometry, 0.035); P = o.geometry.attributes.position; }
     inv.copy(o.matrixWorld).invert(); let moved = false;
     for (let i = 0; i < P.count; i++) {
@@ -79,9 +79,9 @@ export function buildInterior(app, root, { cab }) {
   // SUPER DUTY rubber liners: trays with a rolled lip that folds over the sill and climbs the toe board. The driver's has its own shape: foot rest, block under the brake pedal (5490, 5491, 7874)
   {
     const bump = ribTex(), lm = std('matLiner', { color: 0x2b2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 3.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
-    const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x), up = [];
-    for (let i = 0; i <= 46; i++) up.push(i / 46);
-    const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], ends = (n) => { const o = [...lip.map((d) => d / 0.48)]; for (let i = 1; i < n; i++) o.push(lerp(0.040, 0.440, i / n) / 0.48); return [...o, ...lip.map((d) => 1 - d / 0.48).reverse()]; }, us = ends(38), vs = ends(34);
+    const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x);
+    const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], span = (a, b, mid) => [...lip.map((d) => a + d), ...mid.filter((q) => q > a + 0.046 && q < b - 0.046), ...lip.map((d) => b - d).reverse()], step = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));      // rows only where the shape bends
+    const X0 = [...step(3.24, 3.44, 5), ...step(3.47, 3.67, 6)], X1 = [3.2715, 3.2730, 3.2860, 3.3000, 3.3140, 3.3270, 3.3285, 3.36, 3.40, 3.44, 3.47, 3.50, 3.5250, 3.5290, 3.5320, 3.5350, 3.5390, 3.555, 3.572, 3.582, 3.592, 3.602, 3.612, 3.63, 3.65, 3.6760], Z0 = step(0.34, 0.72, 6), Z1 = [0.330, 0.347, 0.365, 0.383, 0.40, 0.45, 0.50, 0.55, 0.592, 0.598, 0.606, 0.612, 0.6210, 0.6250, 0.6280, 0.6310, 0.6350, 0.65, 0.664, 0.677, 0.679, 0.70, 0.7300];
     const rim = (d) => 0.016 * (1 - ss(0.012, 0.036, d)) - 0.012 * (1 - Math.min(1, d / 0.010)) ** 2;      // rolled edge
     for (const s of [-1, 1]) {
       const drv = s < 0, H = (x, z) => {
@@ -89,7 +89,7 @@ export function buildInterior(app, root, { cab }) {
         const rest = bumpOf(3.532, 3.690, 0.007, x) * bumpOf(0.628 - 0.02 * ss(3.55, 3.69, x), 0.742, 0.007, z); h += rest * (0.012 + 0.016 * ss(3.52, 3.68, x));   // foot rest: a flat pad, slanting up
         return h + ss(3.572, 3.612, x + 0.4 * (z - 0.55)) * ss(0.612, 0.592, z) * ss(0.330, 0.40, z) * (0.020 + 0.028 * ss(3.60, 3.71, x)) + 0.0025 * bumpOf(0.0, 0.027, 0.0015, Math.hypot(x - 3.300, z - 0.650));
       };
-      const rows = us.map((u) => vs.map((v) => { const x = lerp(XA, XB, u), a = zIn(x), b = zOut(x), z = lerp(a, b, v), d = Math.min(x - XA, XB - x, z - a, b - z), fold = ss(0.020, 0.0, b - z) * ss(3.50, 3.42, x); return [x, H(x, z) + rim(d) + 0.004 * fold, s * (z + 0.010 * fold)]; }));
+      const za = zIn(3.35), zb = zOut(3.35), rows = span(XA, XB, drv ? X1 : X0).map((x) => span(za, zb, drv ? Z1 : Z0).map((q) => { const a = zIn(x), b = zOut(x), z = q < 0.45 ? q + (a - za) * ss(0.45, za, q) : q + (b - zb) * ss(0.70, zb, q), d = Math.min(x - XA, XB - x, z - a, b - z), fold = ss(0.020, 0.0, b - z) * ss(3.50, 3.42, x); return [x, H(x, z) + rim(d) + 0.004 * fold, s * (z + 0.010 * fold)]; }));
       const g2 = skin(rows, [0, 1, 0]), uv = g2.attributes.uv, p = g2.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((p.getX(i) - 3.19) / 0.56 + (drv ? 1 : 0)) / 2, (Math.abs(p.getZ(i)) - 0.265) / 0.52);
       const m = new THREE.Mesh(g2, lm); m.name = 'floorLiner'; m.castShadow = m.receiveShadow = true; m.position.x = -DX; gs.add(m);
       const lg = print('super', 0.2120, 0.0283, 12), lx = 3.413, lp = lg.geometry.attributes.position; for (let i = 0; i < lp.count; i++) lp.setZ(i, carpetY(lx + s * lp.getX(i), floorY) - carpetY(lx, floorY));      // it follows the floor where that begins to climb
