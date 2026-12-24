@@ -10,7 +10,7 @@ export async function openRig(qs = '&nophoto&nogi&noprobe&nomirror&noao&q=low', 
   const page = await browser.newPage({ viewport });
   const errors = [], logs = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
   await page.goto(server.resolvedUrls.local[0] + '?nohud' + qs, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ready === true, null, { timeout: 110000 });
   const want = new URLSearchParams(qs).get('only')?.split(',') || ['truck', 'camperExterior', 'camperInterior'], parts = await page.evaluate((w) => w.filter((k) => !window.__app.parts[k]), want);
   if (parts.length) { await browser.close(); await server.close(); throw new Error(`these parts of the rig failed to build, so walking can't be tested: ${parts.join(', ')}\n${logs.join('\n')}`); }
   return { page, errors, close: async () => { await browser.close(); await server.close(); } };

@@ -16,7 +16,7 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
 const silver = (m, contrast = 1.25, gain = 1.35, bowl = 0) => trick(m, SILVER, [contrast - 1, gain, bowl]);      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
 
 /** Car paint: mirror-smooth clear coat over a satin metallic base. No flake is drawn: from half a metre the photos show none (6271, 5484), and any grain here came out as a woven pattern. */
-const glossyCoat = (m) => trick(m, PAINT);
+const glossyCoat = (m) => trick(m, PAINT, [1.3, 0.6]);      // the forest's sky is a deeper blue (blue / green 1.9) than any the owner's paint was photographed under (1957, 9458: 1.2 to 1.4; mirrored in the hood 1.5)
 
 /**
  * Window glass: what you see through it fades with the tint, but the reflection on top does not. (Plain alpha
@@ -45,9 +45,10 @@ export function indoors(m) {
 }
 
 export const TM = {
-  // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
-  // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
-  paint: () => once('paint', () => glossyCoat(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.40, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
+  // Read where the photos show the paint in the shade with only dark trees in its coat (9458, 1957 and 9575, fender; linear light): red 0.02 to 0.5 %, green 0.1 to 0.7 %, blue 0.6 to 1.2 %.
+  // Everything lighter on it is the coat's mirror image. specularIntensity 0: the base coat has no gloss of its own under the clear one; it had laid a grey haze over the whole truck,
+  // six times as bright as the paint itself. In the sun the metal in it lights up blue (2772, 6810). DoubleSide: body shells are single surfaces.
+  paint: () => once('paint', () => glossyCoat(new THREE.MeshPhysicalMaterial({ color: 0x0b1628, metalness: 0.6, specularIntensity: 0, roughness: 0.40, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
   blackOut: () => once('blackOut', () => outdoors(new THREE.MeshStandardMaterial({ name: 'blackOut', color: 0x0c0c0d, roughness: 0.45, metalness: 0.15 }))),
   // cab and front clip: panels inside or next to the cab's light-zone box
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),
@@ -82,7 +83,7 @@ export const TM = {
   // Privacy-tinted side/rear glass and lightly tinted windshield
   glassTint: () => once('glassTint', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x0b0d0f, roughness: 0.04, transparent: true, opacity: 0.8, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false }))),
   glassFront: () => once('glassFront', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
-  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.82, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }), 1.8, 0.72)),
+  glassPrivacy: () => once('glassPrivacy', () => { const m = glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.955, clearcoat: 1, clearcoatRoughness: 0.015, side: THREE.DoubleSide }), 1.8, 0.618); m.userData.baseOpacity = 0.82; return m; }),      // writes its depth: the ambient shadow (ao.js) goes by the depth picture and drew the seats behind the pane over its mirror image. baseOpacity: for the bake (scripts/gi/bake.mjs), which takes anything denser than 0.95 for a wall and would keep the daylight out of the back of the cab
   glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.20, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   lampLens: () => once('lampLens', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0xc8ccd0, roughness: 0.03, transparent: true, opacity: 0.045, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),      // cover of the headlamps: clear, but it mirrors the surroundings (9575, 2772)
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),

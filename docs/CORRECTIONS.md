@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 409** · screenshots sent: **247** · videos sent: **4** · as of message 635, 2026-12-24 12:47
+**Fixes suggested by human: 415** · screenshots sent: **253** · videos sent: **4** · as of message 641, 2026-12-24 13:21
 
-That is 409 corrections in 635 messages over 4 days (19, 20, 22 and 23 December 2026). 362 of the 635 messages, or 57%, contain at least one.
+That is 415 corrections in 641 messages over 4 days (19, 20, 22 and 23 December 2026). 368 of the 641 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 329 |
-| fixed?: probably, but nothing on record proves it | 61 |
-| in progress: being worked on, or not yet committed | 17 |
+| fixed: the code, the notes or a commit shows it | 337 |
+| fixed?: probably, but nothing on record proves it | 63 |
+| in progress: being worked on, or not yet committed | 13 |
 | open: not started | 2 |
-| **Total** | **409** |
+| **Total** | **415** |
 
 ## By day
 
@@ -28,8 +28,8 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 12:47) | 48 | 28 | 26 |
-| **Total** | **635** | **247** | **409** |
+| Thu 24 Dec (until 13:21) | 54 | 34 | 32 |
+| **Total** | **641** | **253** | **415** |
 
 ## By area
 
@@ -37,24 +37,24 @@ How things are counted:
 |---|---:|---:|
 | Cabinets and drawers | 46 | – |
 | Camper shell, roof and trim | 45 | 2 |
-| Truck body | 42 | – |
-| Camera, walking, performance | 36 | 6 |
+| Truck body | 43 | 1 |
+| Camera, walking, performance | 36 | 3 |
 | Lights and lighting | 36 | 1 |
-| Kitchen | 24 | 1 |
-| Entry and screen door | 23 | 1 |
+| Kitchen | 24 | – |
+| Entry and screen door | 23 | – |
 | Buttons and controls (UI) | 21 | – |
-| Bed and cabover | 20 | 4 |
-| Windows and skylight | 19 | 1 |
+| Bed and cabover | 20 | – |
+| Windows and skylight | 19 | – |
+| Truck cab | 16 | 5 |
 | Bath | 15 | – |
 | Dinette | 14 | 1 |
 | Dots, dashes and shimmer | 14 | 1 |
 | Build and hosting | 12 | 1 |
 | Propane and outside hatches | 12 | – |
-| Truck cab | 11 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **409** | **19** |
+| **Total** | **415** | **15** |
 
 ## Repeat offenders
 
@@ -79,13 +79,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 409 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 415 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 34 times, in 34 messages. 23 of those messages contain a correction.
+"lol" was used 35 times, in 35 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -498,7 +498,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 385 | 12-24 08:02 | 590 | and nearly crashed the laptop (spinning beachball) | Camera, walking, performance | in progress |
 | 386 | 12-24 08:02 | 591 | this needs to be fixed | Bath | fixed |
 | 387 | 12-24 08:07 | 597 | (picture only: roof vents hover over the bent edge of the roof) | Camper shell, roof and trim | fixed |
-| 388 | 12-24 08:07 | 598 | took 60s to load on phone | Camera, walking, performance | in progress |
+| 388 | 12-24 08:07 | 598 | took 60s to load on phone | Camera, walking, performance | fixed? |
 | 389 | 12-24 08:09 | 599 | (picture only: lower rear corners of the camper, skins overlap in a step) | Camper shell, roof and trim | fixed |
 | 390 | 12-24 08:14 | 600 | the surface with the x is the canvasy wallpaper, the gap shouldn't exist | Bed and cabover | fixed |
 | 391 | 12-24 08:19 | 601 | under dinette drawer is sunken in, drawer face should sit flush | Dinette | fixed |
@@ -508,21 +508,27 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 395 | 12-24 08:49 | 609 | this would be better sunken down in and black | Truck body | fixed |
 | 396 | 12-24 08:49 | 610 | also the back to the truck like the lights and the frame go into the back of the camper | Truck body | fixed |
 | 397 | 12-24 09:07 | 618 | (picture only: a white, shining band across the ground, on the phone) | Scenery | fixed |
-| 398 | 12-24 12:33 | 623 | some feedback: | Camera, walking, performance | in progress |
-| 399 | 12-24 12:33 | 624 | shouldn't happen | Camera, walking, performance | in progress |
-| 400 | 12-24 12:33 | 625 | (picture only: strut of the microwave cabinet hangs in the air, microwave open) | Kitchen | in progress |
-| 401 | 12-24 12:34 | 627 | the lids are not recessed anywhere ever on this whole camper, then rest on top. | Bed and cabover | in progress |
-| 402 | 12-24 12:34 | 627 | these two lids are exactly the same size, i think you have the back one as smaller | Bed and cabover | in progress |
-| 403 | 12-24 12:35 | 628 | they open the same amount (as much as the left one) on both lids | Bed and cabover | in progress |
-| 404 | 12-24 12:35 | 629 | skylight lid is clear, not tinted | Windows and skylight | in progress |
-| 405 | 12-24 12:36 | 630 | tv is floating, there is no gap in reality of course | Bed and cabover | in progress |
-| 406 | 12-24 12:42 | 631 | edge of the carpet looks fake | Entry and screen door | in progress |
+| 398 | 12-24 12:33 | 623 | some feedback: | Camera, walking, performance | fixed? |
+| 399 | 12-24 12:33 | 624 | shouldn't happen | Camera, walking, performance | fixed |
+| 400 | 12-24 12:33 | 625 | (picture only: strut of the microwave cabinet hangs in the air, microwave open) | Kitchen | fixed |
+| 401 | 12-24 12:34 | 627 | the lids are not recessed anywhere ever on this whole camper, then rest on top. | Bed and cabover | fixed |
+| 402 | 12-24 12:34 | 627 | these two lids are exactly the same size, i think you have the back one as smaller | Bed and cabover | fixed |
+| 403 | 12-24 12:35 | 628 | they open the same amount (as much as the left one) on both lids | Bed and cabover | fixed |
+| 404 | 12-24 12:35 | 629 | skylight lid is clear, not tinted | Windows and skylight | fixed |
+| 405 | 12-24 12:36 | 630 | tv is floating, there is no gap in reality of course | Bed and cabover | fixed |
+| 406 | 12-24 12:42 | 631 | edge of the carpet looks fake | Entry and screen door | fixed |
 | 407 | 12-24 12:44 | 632 | awning lights are in the wrong spot | Lights and lighting | in progress |
 | 408 | 12-24 12:45 | 634 | plz fix | Camper shell, roof and trim | in progress |
 | 409 | 12-24 12:47 | 635 | also wrong, arms are going through the cloth, they are under only | Camper shell, roof and trim | in progress |
+| 410 | 12-24 13:06 | 636 | end of truck bed is rounded here | Truck body | in progress |
+| 411 | 12-24 13:13 | 637 | some weird glitches on the doors | Truck cab | in progress |
+| 412 | 12-24 13:13 | 638 | needs work lol | Truck cab | in progress |
+| 413 | 12-24 13:20 | 639 | make it a bit less jagged and wierd | Truck cab | in progress |
+| 414 | 12-24 13:21 | 640 | B & O | Truck cab | in progress |
+| 415 | 12-24 13:21 | 641 | this should be tan | Truck cab | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=635` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=641` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **635** (2026-12-24 12:47).
+Last message covered: **641** (2026-12-24 13:21).

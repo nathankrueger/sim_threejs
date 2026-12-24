@@ -87,7 +87,7 @@ export function buildBumper(app, group) {
   // one flat plate welded to its back: an upside-down U with rounded corners whose rail ends 2 cm BELOW the door frame. It hangs
   // behind two small catches that stay on the wall; a rubber bumper sits at each end of the tread ----------
   const stepW = 0.591, stepD = 0.215, TT = 0.2115, stepH = TT - 0.017, railTop = 0.366;      // heights above the deck: tread top, rail top (the door frame starts at 0.394)
-  const stool = markDynamic(new THREE.Group()); stool.name = 'removableStep';
+  const stool = markDynamic(new THREE.Group()); stool.name = 'removableStep'; stool.userData.tread = true;
   root.add(stool);
   const stoolParts = [], put = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; stool.add(m); stoolParts.push(m); return m; };
   const HW = stepW / 2, back = stepD / 2, front = -stepD / 2, slant = 0.20 * stepD;

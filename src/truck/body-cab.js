@@ -102,7 +102,7 @@ const section = (() => {
     const key = Math.round(s * 1e5); let r = memo.get(key); if (r) return r;
     const b = ss(2.85, 3.20, s), k = ss(1.74, 1.575, s), cut = s > 1.79 ? (s <= RL[0] ? polyAt(RAIL, s) : RL[1] - 0.65 * (s - RL[0])) : polyAt(CORNER, Math.max(1.576, s));
     const ys = cut + 0.004 + 0.010 * b + 0.002 * k, yk = ys + lerp(0.015, 0.030, b) + 0.045 * k; let zE = 0, ye = 0, w;
-    if (s > 1.76) { [ye, zE] = upperEnd(s); w = skinY(yk) - zE; }
+    if (s > 1.76) { [ye, zE] = upperEnd(s); w = skinY(yk, s) - zE; }
     else { // round the corner the shoulder follows the door's round and rolls in further
       w = lerp(skinY(yk) - ZE, WB, k); zE = skinY(yk) - w; const R = RC - w, a = Math.max(0, backX(yk) + RC - s), z = a < R * HB ? zE - R * (1 - Math.cos(a / R)) : zE - R - (a - R * HB); ye = roofTop(s, Math.max(0, z));
     }
@@ -112,7 +112,7 @@ const section = (() => {
 const wallAt = (s, t) => {                                     // height, side plane, back plane and corner radius at (s, t)
   const q = section(s), u = (t - q.ys) / LS; if (u <= 0) return [t, skinY(t, s), backX(t), RC];
   const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u, w = Math.min(WB, q.w);
-  return [a * q.ys + b * q.yk + c * q.ye, a * skinY(q.ys) + b * skinY(q.yk) + c * q.zE, a * backX(q.ys) + b * backX(q.yk) + c * (backX(q.yk) + w), RC - w * c];
+  return [a * q.ys + b * q.yk + c * q.ye, a * skinY(q.ys, s) + b * skinY(q.yk, s) + c * q.zE, a * backX(q.ys) + b * backX(q.yk) + c * (backX(q.yk) + w), RC - w * c];
 };
 export function shell(s, t) {
   const [y, zs, xb, R] = wallAt(s, t), xc = xb + R; if (s >= xc) return [s, y, zs];
@@ -212,8 +212,8 @@ export function buildCab(root) {
   // round the rest. It lies over the paint's rounded edge: a gap there read as a black line under the strip, and a bevel of its own as a dotted light one
   const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[-0.0044, PO - 0.0004], [-0.0014, PO + 0.0005], [0.0138, PO + 0.0005], [0.0150, PO + 0.0001], [0.0156, PO - 0.0010], [0.0159, PO - 0.0110], [0.0162, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
   const plane = (hx) => (pts) => pts.map(([X, Y]) => [X - hx, (Y - Yp) / ct]);
-  const dip = (Y) => { const y = Yp + Y * ct; return (skinY(y) - ghZ(y) - (skinY(1.7) - ghZ(1.7))) * ct; };   // below the belt the door skin leaves the glass's plane: what lies on it follows (front window's dropped sill)
-  const mould = (L, hx, sg, name) => { const P = plane(hx)(L), N = offPath(P, sg); return sweep(P.length, (i) => { const w = lerp(1.20, 0.84, ss(0.015, 0.110, L[i][1] - beltAt(L[i][0]))), a = [N[i][0] - P[i][0], N[i][1] - P[i][1]], o = (M - 0.0006) * (1 - w); return [[P[i][0] + a[0] * o, P[i][1] + a[1] * o, dip(P[i][1])], [a[0] * w, a[1] * w, 0], [0, 0, 1]]; }, PROF, blkSatin, name); };      // w: width, its outer edge staying where it is
+  const dip = (Y, X = 2) => { const y = Yp + Y * ct; return (skinY(y, X) - ghZ(y) - (skinY(1.7) - ghZ(1.7))) * ct; };   // below the belt the door skin leaves the glass's plane: what lies on it follows (front window's dropped sill)
+  const mould = (L, hx, sg, name) => { const P = plane(hx)(L), N = offPath(P, sg); return sweep(P.length, (i) => { const w = lerp(1.20, 0.84, ss(0.015, 0.110, L[i][1] - beltAt(L[i][0]))), a = [N[i][0] - P[i][0], N[i][1] - P[i][1]], o = (M - 0.0006) * (1 - w), z = dip(P[i][1], L[i][0]); return [[P[i][0] + a[0] * o, P[i][1] + a[1] * o, z], [a[0] * w, a[1] * w, (dip(P[i][1] + a[1] * 0.017, L[i][0]) - z) / 0.0142], [0, 0, 1]]; }, PROF, blkSatin, name); };      // w: width, its outer edge staying where it is
   const geo = {};                                               // left and right doors share their sheet metal
   // rows of points on the ridge and on the facet's upper line with its cove, so the paint breaks cleanly along them
   const yL = SIDE.yL, bw = BAND.w, tB = BAND.t, cv = BAND.cove, CREASE = [CR.rows, [yL - bw, yL, yL + bw], [tB - 0.005, tB, tB + cv * 0.33, tB + cv * 0.66, tB + cv]], onCrease = (t) => (t > CR.rows[0] - 0.008 && t < CR.rows[5] + 0.008) || Math.abs(t - yL) < 0.018 || Math.abs(t - tB - cv / 2) < 0.024;
@@ -248,9 +248,9 @@ export function buildCab(root) {
     if (kind === 'front') {                                       // matte sail: front edge parallel to the shut line, carries the mirror (2772, 6271)
       const hl = holeF.length - 1, tipI = holeF.findIndex((p) => p[0] > F.tip[0] - 0.004), edge = offPath(holeF, -0.0035).slice(tipI, hl), X1 = F.hole[F.hole.length - 1][0] - 0.0025, yb = (x) => beltAt(x) - M + 0.0025;
       const xb = RIM[0][0], ya = (x) => beltAt(x) + M + 0.0010, sl = [[sailX(1.34), ya(F.foot)], [xb, ya(xb)], [xb, yb(xb)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
-      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = subdivide(sail.geometry, 0.020), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y)); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
+      const sail = slab(shapeFrom(up(sl)), 0.020, 0.0015, sailMat, 2); sail.name = 'mirrorSail_' + key; sail.position.z = PO - 0.0002; { const g = subdivide(sail.geometry, 0.020), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + dip(p.getY(i) + sail.position.y, hx + p.getX(i))); sail.geometry = toCreasedNormals(g, 0.5); } upper.add(sail);
       const rim = plane(hx)(RIM), rl = Math.hypot(rim[1][0] - rim[0][0], rim[1][1] - rim[0][1]), nx = [(rim[1][1] - rim[0][1]) / rl, (rim[0][0] - rim[1][0]) / rl, 0];
-      upper.add(sweep(12, (i) => { const t = i / 11, p = [lerp(rim[0][0], rim[1][0], t), lerp(rim[0][1], rim[1][1], t)]; return [[p[0], p[1], PO + dip(p[1])], nx, [0, 0, 1]]; }, [[-0.0090, -0.002], [-0.0086, 0.0030], [-0.0072, 0.0044], [0.0060, 0.0044], [0.0074, 0.0030], [0.0082, -0.002]], blkSatin, 'mirrorSailRim_' + key));
+      upper.add(sweep(12, (i) => { const t = i / 11, p = [lerp(rim[0][0], rim[1][0], t), lerp(rim[0][1], rim[1][1], t)]; return [[p[0], p[1], PO + dip(p[1], hx + p[0])], nx, [0, 0, 1]]; }, [[-0.0090, -0.002], [-0.0086, 0.0030], [-0.0072, 0.0044], [0.0060, 0.0044], [0.0074, 0.0030], [0.0082, -0.002]], blkSatin, 'mirrorSailRim_' + key));
     }
     // rounded rubber seal between the pillar panel and the rear glass (6810, 5683, 7811)
     if (kind === 'rear') { const L = plane(hx)([[R.x - 0.0062, beltAt(R.x) + 0.0105], [R.x - 0.0062, 1.9120]]); upper.add(sweep(2, (i) => [[L[i][0], L[i][1], PO], [1, 0, 0], [0, 0, 1]], [[-0.0055, -0.014], [-0.0055, -0.0040], [-0.0040, -0.0018], [-0.0015, -0.0006], [0.0015, -0.0006], [0.0040, -0.0018], [0.0055, -0.0040]], blkSatin, 'rearGlassSeal_' + key)); }

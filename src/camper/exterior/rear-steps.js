@@ -96,7 +96,7 @@ export function gripMaterial() {
 export function buildRearSteps(root, { edge: [xE, yD, zM], beamX, thick }) {
   const white = mat('powderWhite'), steel = new THREE.MeshStandardMaterial({ color: 0xc2c4c5, metalness: 0.55, roughness: 0.38 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e9091, metalness: 0.6, roughness: 0.5 }), shade = new THREE.MeshStandardMaterial({ color: 0x100f0e, roughness: 1, envMapIntensity: 0.15 }), grip = gripMaterial(), parts = [];
   const hinge = new THREE.Group(); hinge.name = 'rearStepBrackets'; hinge.position.set(xE + HINGE.in, yD - HINGE.below, zM); hinge.scale.setScalar(K); root.add(hinge);
-  const unit = markDynamic(new THREE.Group()); unit.name = 'rearSteps'; hinge.add(unit);
+  const unit = markDynamic(new THREE.Group()); unit.name = 'rearSteps'; unit.userData.tread = true; hinge.add(unit);
   const put = (m, name) => { m.name = name; m.castShadow = m.receiveShadow = true; unit.add(m); parts.push(m); return m; };
   const zi = HW - PT;                                   // inner faces of the side plates
 

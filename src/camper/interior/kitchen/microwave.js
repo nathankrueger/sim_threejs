@@ -14,9 +14,9 @@ export function buildMicrowave(ctx) {
   const { app } = ctx;
   const bay = ctx.microwaveBay;
   if (!bay) return null;
-  const run = bay.run, SET = 0.036;                                                 // stands a little back from the cabinet's face
-  const W = 0.505, H = 0.268, D = Math.min(0.36, bay.depth - SET - 0.03), dW = W * 0.815, TK = 0.030, FOOT = 0.007;
-  const cx = (bay.x[0] + bay.x[1]) / 2 - 0.02, y0 = bay.y0 + 0.0003 + FOOT;
+  const run = bay.run, SET = 0.038;                                                 // stands a little back from the cabinet's face
+  const W = 0.440, H = 0.240, D = Math.min(0.36, bay.depth - SET - 0.03), dW = W * 0.824, TK = 0.030, FOOT = 0.010;      // 44 x 24 cm: 4 cm of room on either side, where the door's struts are, 6 cm above it (3091)
+  const cx = (bay.x[0] + bay.x[1]) / 2 + 0.002, y0 = bay.y0 + 0.0003 + FOOT;
   const g = new THREE.Group(); g.userData.mergeKids = true; g.position.set(cx, y0 + H / 2, -SET); run.add(g);
   const steel = mat('stainless'), paint = lmat('blackMatte'), std = (o) => new THREE.MeshStandardMaterial(o);
   // ---- body behind the front: black painted shell, light enamel cavity, glass plate on its ring
@@ -34,7 +34,7 @@ export function buildMicrowave(ctx) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.003, 8, 40).rotateX(Math.PI / 2), std({ color: 0xd9d9d4, roughness: 0.5 })); ring.position.set(cavX, -cavH / 2 + 0.007, cav.position.z); g.add(ring);
 
   // ---- control column: brushed surround, black membrane panel, the big door button under it (3091)
-  const colW = W - dW - 0.002, colX = W / 2 - colW / 2, pw = colW * 0.80, py0 = H * 0.5 - H * 0.795, py1 = H * 0.5 - H * 0.100, bh2 = H * 0.093, by = -H / 2 + H * 0.105;
+  const colW = W - dW - 0.002, colX = W / 2 - colW / 2, pw = colW * 0.72, py0 = H * 0.5 - H * 0.808, py1 = H * 0.5 - H * 0.107, bh2 = H * 0.112, by = -H / 2 + H * 0.090;
   g.add(meshBox(colW, H, TK, steel, [colX, 0, -TK / 2], { r: 0.004 }));
   const panelTex = (() => {
     const c = document.createElement('canvas'); c.width = 384; c.height = 960; const x = c.getContext('2d'), ink = '#a9adb0'; x.fillStyle = '#060607'; x.fillRect(0, 0, 384, 960); x.textAlign = 'center'; x.strokeStyle = x.fillStyle = ink; x.lineWidth = 3;
@@ -51,7 +51,7 @@ export function buildMicrowave(ctx) {
 
   // ---- door: one sheet of black glass between a brushed top strip and a deeper bottom strip, hinged on the left
   const pivot = new THREE.Group(); pivot.position.set(-W / 2, 0, 0); g.add(pivot);
-  const top = H * 0.092, bot = H * 0.118, gy0 = -H / 2 + bot, gy1 = H / 2 - top, gh = gy1 - gy0, wx = [dW * 0.135, dW * 0.865], wy = [gy0 + gh * 0.17, gy1 - gh * 0.17];
+  const top = H * 0.085, bot = H * 0.135, gy0 = -H / 2 + bot, gy1 = H / 2 - top, gh = gy1 - gy0, wx = [dW * 0.180, dW * 0.835], wy = [gy0 + gh * 0.17, gy1 - gh * 0.17];
   const LAP = 0.0065;      // the strips run on behind the glass, so that it ends on flat steel: their rounded inner edge, a pixel wide, broke up into dashes (user)
   pivot.add(meshBox(dW, top + LAP, TK, steel, [dW / 2, H / 2 - (top + LAP) / 2, -TK / 2], { r: 0.004 }), meshBox(dW, bot + LAP, TK, steel, [dW / 2, -H / 2 + (bot + LAP) / 2, -TK / 2], { r: 0.004 }), meshBox(0.003, gh, TK - 0.001, steel, [0.0015, (gy0 + gy1) / 2, -TK / 2]));
   const frameShape = (z0, d, m, name) => { const s = new THREE.Shape([[0.003, gy0], [dW, gy0], [dW, gy1], [0.003, gy1]].map((q) => new THREE.Vector2(...q))); s.holes.push(new THREE.Path([[wx[0], wy[0]], [wx[0], wy[1]], [wx[1], wy[1]], [wx[1], wy[0]]].map((q) => new THREE.Vector2(...q)))); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), m); q.position.z = z0; q.name = name; pivot.add(q); return q; };

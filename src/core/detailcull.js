@@ -13,7 +13,7 @@ import { CAMPER } from '../layout.js';
 import { cutList } from '../camper/exterior/util.js';
 
 const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5, louvred: 6 };
-const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, sun: false, fr: null, shot: 0, cones: [] };
+const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(64), through: new Uint8Array(64), main: false, sun: false, fr: null, shot: 0, cones: [] };
 const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
 const _b = new THREE.Box3(), _m = new THREE.Matrix4();
 
@@ -28,9 +28,9 @@ function assignRooms(app) {
     g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
     return _b.min.y > C.roofY + 0.005 || _b.min.z > C.halfWidth + 0.005 || _b.max.z < -C.halfWidth - 0.005 || _b.max.x < C.rearWallX - 0.002; };
   app.root.traverse((o) => { if (!o.isMesh) return;
-    const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower|underStairs/.test(p.name));      // louvred or open to view: always drawn
+    const box = up(o, (p) => /^hatchBox\./.test(p.name) && p.userData.hatch);      // box, jamb and back of its door: only to be seen while it is open
     if (box) { if (!inBox.has(box)) { inBox.set(box, 8 + boxes.length); boxes.push(box); } o.userData.room = inBox.get(box); return; }
-    if (up(o, (p) => /^hatchBox\./.test(p.name))) { o.userData.room = ROOM.louvred; return; }                    // seen through its louvres from outside; from the cabin only through a window
+    if (up(o, (p) => /^hatchBox\./.test(p.name))) { o.userData.room = ROOM.louvred; return; }                    // the water heater behind the wire mesh of its door: always to be seen from outside, from the cabin only through a window
     o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? ROOM.truck : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
   app.root.traverse((o) => { if (o._cull) note(o); });      // rooms are known now
   return boxes;

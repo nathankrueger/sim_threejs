@@ -11,6 +11,7 @@ import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom
 import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { addFront } from '../../core/clash.js';
+import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 
@@ -301,13 +302,13 @@ function pullScrews(pivot, x, y, len, vertical) {
  * door; the arm reaches from the cup to a mounting plate just inside the face frame and is redrawn between the two.
  * Returns f(angle) for the door's actuator.
  */
-function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
+function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z, deep = 0.050 }) {      // deep: how far behind the face the arm is held
   const nick = lmat('hingeNickel'), CUP = 0.024, IN = 0.0165;            // cup centre and mounting plate, measured from the hinge edge
   const along = (k, d, zz) => (lift ? [k, -d, zz] : [side * d, k, zz]), sz = (a, b, c) => (lift ? [a, b, c] : [b, a, c]);
   const cup = new THREE.CylinderGeometry(0.0168, 0.0168, 0.0022, 30).rotateX(Math.PI / 2), scr = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0008, 14).rotateX(Math.PI / 2);
   pivot.add(new THREE.Mesh(mergeAt(at.flatMap((k) => [[boxGeo(...sz(0.050, 0.0145, 0.0014), { r: 0.0006 }), along(k, CUP, -0.0007)], [cup, along(k, CUP, -0.0010)], ...[-1, 1].map((s) => [scr, along(k + s * 0.0195, CUP, -0.0017)])])), nick));
   // fixed mounting plates on the inner edge of the frame, inside the box
-  const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + 0.0012, -0.046] : [x + side * (IN - 0.0012), y + k, -0.046]; return [boxGeo(...sz(0.017, 0.0024, 0.040), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; run.add(plate);
+  const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + 0.0012, 0.004 - deep] : [x + side * (IN - 0.0012), y + k, 0.004 - deep]; return [boxGeo(...sz(0.017, 0.0024, Math.min(0.040, deep * 1.4)), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; run.add(plate);
   // the arm: from the plate straight out past the frame's edge, then across to the cup. In one straight piece it cut through the frame and came apart (user; 3072)
   const mk = () => { const m = new THREE.Mesh(mergeAt(at.map((k) => [boxGeo(...sz(0.0105, 0.0046, 1), {}), lift ? [k, 0, 0.5] : [0, k, 0.5]])), nick); m.name = 'hingeArms'; m.userData.noMerge = m.userData.qaIgnore = m.userData.noBoundsCheck = m.userData.noPick = true; m.visible = false; m.receiveShadow = true; run.add(m); return m; };
   const arm = [mk(), mk()], A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), OUT = 0.0195;      // OUT: the bend, clear of the frame's edge (doors overlap it by 13 mm)
@@ -315,25 +316,42 @@ function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z }) {
   return (ang) => {
     const on = ang > 0.10; arm[0].visible = arm[1].visible = on; if (!on) return;
     const s = Math.sin(ang), c = Math.cos(ang), d = CUP - 0.002, back = 0.0045, cz = Math.min(0.0060, d * s * 0.5 - 0.0045);       // the arm meets the cup just behind the door
-    if (lift) { A.set(x, y - OUT, -0.050); C.set(x, y - OUT, cz); B.set(x, pivot.position.y - d * c - back * s, pivot.position.z + d * s - back * c); }
-    else { A.set(x + side * OUT, y, -0.050); C.set(x + side * OUT, y, cz); B.set(pivot.position.x + side * (d * c + back * s), y, z + d * s - back * c); }
+    if (lift) { A.set(x, y - OUT, -deep); C.set(x, y - OUT, cz); B.set(x, pivot.position.y - d * c - back * s, pivot.position.z + d * s - back * c); }
+    else { A.set(x + side * OUT, y, -deep); C.set(x + side * OUT, y, cz); B.set(pivot.position.x + side * (d * c + back * s), y, z + d * s - back * c); }
     span(arm[0], A, C); span(arm[1], C, B);
   };
 }
-/** Gas strut of a lift-up door: body on a ball stud in the cabinet side, slimmer rod to a ball on the door's bracket, all bronze like the handles (3091, 3109; user). */
-function gasStrut(run, pivot, { side, wall, px, h, y1 }) {
-  const dn = Math.min(0.19, h * 0.60), d = Math.min(0.075, h * 0.25), bz = -0.015, xs = wall - side * 0.013, A = new THREE.Vector3(xs, y1 - dn, -0.046), B = new THREE.Vector3(), X = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
-  const closed = Math.hypot(dn - d, 0.046 + bz), body = closed * 0.86, black = mat('oilRubbedBronze'), steel = black;
-  const stud = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0030, 0.0030, 0.013, 12).rotateZ(Math.PI / 2), [xs + side * 0.0065, A.y, A.z]], [new THREE.SphereGeometry(0.0052, 16, 12), A.toArray()], [new THREE.CylinderGeometry(0.0075, 0.0075, 0.0015, 18).rotateZ(Math.PI / 2), [wall - side * 0.0008, A.y, A.z]]]), steel); stud.userData.static = true; run.add(stud);
-  // bracket on the back of the door: a plate with a lug that carries the ball
-  const bx = xs - pivot.position.x; pivot.add(new THREE.Mesh(mergeAt([[boxGeo(0.030, 0.040, 0.0016, { r: 0.0007 }), [bx - side * 0.008, -d, -0.0008]], [boxGeo(0.0018, 0.022, 0.017, { r: 0.0006 }), [bx + side * 0.0065, -d, -0.0085]], [new THREE.CylinderGeometry(0.0028, 0.0028, 0.0075, 12).rotateZ(Math.PI / 2), [bx + side * 0.0032, -d, bz]], [new THREE.SphereGeometry(0.0050, 16, 12), [bx, -d, bz]], ...[-1, 1].map((s) => [new THREE.CylinderGeometry(0.0032, 0.0032, 0.0008, 12).rotateX(Math.PI / 2), [bx - side * 0.012, -d + s * 0.012, -0.0019]])]), steel));
-  const g = new THREE.Group(); g.name = 'gasStrut'; g.userData.noMerge = true; g.position.copy(A); run.add(g);
-  g.add(new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0052, 0.0052, body - 0.012, 18), [0, 0.012 + (body - 0.012) / 2, 0]], [new THREE.CylinderGeometry(0.0040, 0.0052, 0.004, 18), [0, body + 0.002, 0]], [new THREE.CylinderGeometry(0.0062, 0.0046, 0.014, 14), [0, 0.005, 0]]]), black));
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 1, 14).translate(0, 0.5, 0), steel), end = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0060, 0.015, 14), black); rod.userData.noMerge = end.userData.noMerge = true; rod.position.y = body - 0.004; g.add(rod, end);
-  g.traverse((m) => { m.userData.noPick = true; });
-  return () => { // always from stud to ball, whatever the door does
-    const a = -pivot.rotation.x, s = Math.sin(a), c = Math.cos(a); B.set(xs, pivot.position.y - d * c + bz * s, pivot.position.z + d * s + bz * c); dir.copy(B).sub(A); const L = dir.length(); g.quaternion.setFromUnitVectors(X, dir.divideScalar(L)); rod.scale.y = Math.max(0.001, L - body - 0.004); end.position.y = L - 0.005;
-  };
+/**
+ * Roller catch: on the back of the door a slim strike with two screws and a prong, on the cabinet two small rollers that grip it (3108, 3071, 3091, 3109). x, y = its place on the
+ * run's face, at = the same in the door's frame, wall = [dx, dy] from there to the wood it is screwed to, upright = the strike's long side runs up and down.
+ */
+function rollerCatch(run, pivot, { x, y, at, wall: [dx, dy], upright = true }) {
+  const nick = lmat('hingeNickel'), B = (a, b, c) => (upright ? new THREE.BoxGeometry(a, b, c) : new THREE.BoxGeometry(b, a, c)), P = (a, b, c) => (upright ? [a, b, c] : [b, a, c]), scr = new THREE.CylinderGeometry(0.0030, 0.0034, 0.0011, 12).rotateX(-Math.PI / 2), add = (a, b) => a.map((v, i) => v + b[i]);
+  pivot.add(new THREE.Mesh(mergeAt([[B(0.0095, 0.0440, 0.0012), add(at, P(0, 0, -0.0006))], ...[-1, 1].map((s) => [scr, add(at, P(0, s * 0.0165, -0.0017))]), [B(0.0070, 0.0034, 0.0100), add(at, P(0, 0, -0.0060))], [new THREE.CylinderGeometry(0.0030, 0.0030, 0.0070, 10).rotateZ(upright ? Math.PI / 2 : 0), add(at, P(0, 0, -0.0112))]]), nick));
+  const w = Math.abs(upright ? dx : dy), sg = Math.sign(upright ? dx : dy), roll = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0090, 14).rotateZ(upright ? Math.PI / 2 : 0);      // a plate on the wood, two cheeks, a roller on either side of the prong
+  const m = new THREE.Mesh(mergeAt([[B(0.0014, 0.0300, 0.0130), [x + (upright ? sg * (w - 0.0007) : 0), y + (upright ? 0 : sg * (w - 0.0007)), -0.0275]], ...[-1, 1].flatMap((s) => [[B(w + 0.0050, 0.0014, 0.0110), [x + (upright ? sg * (w - 0.0050) / 2 : s * 0.0105), y + (upright ? s * 0.0105 : sg * (w - 0.0050) / 2), -0.0265]], [roll, [x + (upright ? 0 : s * 0.0064), y + (upright ? s * 0.0064 : 0), -0.0238]]])]), nick); m.name = 'rollerCatch'; m.userData.static = true; m.receiveShadow = true; run.add(m);
+}
+/**
+ * Gas strut of a lift-up door, bronze like the handles (user; 3091, 3109). Its foot sits on the cabinet's side, just behind the face frame and 17.5 cm below the
+ * hinge; a black three-cornered lug on the back of the door carries its rod, 5 cm from the hinge. Tube and rod keep their lengths, the rod slides (tests/stays.test.mjs).
+ * `wall` = the side's inner face, `side` = which way it lies (-1: the viewer's left).
+ */
+const STRUT = { dn: 0.175, z: -0.0285, d: 0.050, off: 0.025, gap: 0.0105, tube: 0.070 };
+function gasStrut(run, pivot, { id, side, wall, y1, poses }) {
+  const { dn, z, d, off, gap, tube } = STRUT, xs = wall - side * gap, A = new THREE.Vector3(xs, y1 - dn, z), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), bronze = lmat('pull'), across = (r, l, n = 16) => new THREE.CylinderGeometry(r, r, l, n).rotateZ(Math.PI / 2);
+  const reach = () => { const a = -pivot.rotation.x, s = Math.sin(a), c = Math.cos(a); B.set(xs, pivot.position.y - d * c - off * s, pivot.position.z + d * s - off * c); return dir.copy(B).sub(A).length(); };
+  let long = 0; for (let i = 0; i <= 12; i++) { poses(i / 12); long = Math.max(long, reach()); } poses(0);
+  const foot = new THREE.Mesh(mergeAt([[across(0.0032, gap + 0.004), [wall - side * (gap + 0.004) / 2, A.y, z]], [across(0.0078, 0.0016, 20), [wall - side * 0.0008, A.y, z]]]), bronze), head = new THREE.Mesh(mergeAt([[across(0.0040, 0.0024, 6), [xs - side * 0.0052, A.y, z]]]), lmat('hingeNickel')); foot.userData.static = head.userData.static = true; run.add(foot, head);
+  // the lug hangs on the inner side of the rod, its flange with two screws over the rod's end
+  const bx = xs - pivot.position.x, tri = new THREE.Shape([[-0.0185, 0], [0.0185, 0], [0.0185, -0.004], [0.0062, -off - 0.0030], [0.0030, -off - 0.0064], [-0.0030, -off - 0.0064], [-0.0062, -off - 0.0030], [-0.0185, -0.004]].map((q) => new THREE.Vector2(...q)).reverse());
+  const lug = new THREE.ExtrudeGeometry(tri, { depth: 0.0018, bevelEnabled: false }).applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+  pivot.add(new THREE.Mesh(mergeAt([[lug, [bx - side * 0.0052 - 0.0009, -d, 0]], [boxGeo(0.0150, 0.0370, 0.0016, { r: 0.0005 }), [bx + side * 0.0014, -d, -0.0008]]]), lmat('black')));
+  pivot.add(new THREE.Mesh(mergeAt([...[-1, 1].map((s) => [new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 12).rotateX(-Math.PI / 2), [bx + side * 0.0020, -d + s * 0.0105, -0.0024]]), [across(0.0030, 0.0100, 12), [bx - side * 0.0020, -d, -off]]]), lmat('hingeNickel')));
+  const g = new THREE.Group(), rod = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0027, 0.0027, long - tube + 0.012, 14, 1, true), [0, -(long - tube + 0.012) / 2, 0]], [new THREE.CylinderGeometry(0.0036, 0.0036, 0.010, 14), [0, -0.0085, 0]], [across(0.0046, 0.0050), [0, 0, 0]]]), bronze); g.name = 'gasStrut'; g.position.copy(A); run.add(g);
+  g.add(new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0052, 0.0052, tube - 0.016, 18), [0, 0.008 + (tube - 0.016) / 2, 0]], [new THREE.CylinderGeometry(0.0041, 0.0052, 0.0025, 18), [0, tube - 0.0068, 0]], [new THREE.CylinderGeometry(0.0041, 0.0041, 0.0056, 18), [0, tube - 0.0028, 0]], [new THREE.CylinderGeometry(0.0050, 0.0036, 0.005, 14), [0, 0.0055, 0]], [across(0.0046, 0.0050), [0, 0, 0]]]), bronze), rod);
+  g.userData.noMerge = true; g.traverse((m) => { m.userData.noPick = true; });
+  const stay = addStay({ name: id + (side < 0 ? ' left' : ' right'), space: run, a: A, b: B, foot: [wall, A.y, z], move: pivot, tip: [bx, -d, 0], tube: g.children[0], rod, radius: 0.0052, own: ['int.pull', 'int.black', 'int.hingeNickel'] });
+  return (act) => { if (act) stay.act = act; const L = reach(); g.quaternion.setFromUnitVectors(up, dir.divideScalar(L)); rod.position.y = L; };
 }
 let ductDark = null;
 /** Round black register: a wide domed flange around six thin slats (3101, 3104, 3105, 3106). Faces +z, centred on its axis. `slant`: the kitchen's show their
@@ -488,14 +506,14 @@ export function liftDoor(o) {
     pivot.add(p); targets.push(p);
   }
   // open it stands straight out under the padded roof roll (3091): the concealed hinges drop it by its own thickness as it swings
-  const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.hingeOnFace ? 0 : t + 0.005, zc = o.z ?? FRONT_GAP;
-  const hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, [-w / 2 + Math.min(0.11, w * 0.2), w / 2 - Math.min(0.11, w * 0.2)], { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, z: zc });
-  const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { side: s, wall: s < 0 ? o.x0 + 0.012 : o.x1 - 0.012, px: s * (w / 2 - 0.030), h, y1: o.y1 }));
+  const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.drop ?? (o.hingeOnFace ? 0 : t + 0.005), zc = o.z ?? FRONT_GAP;
+  const hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, [-w / 2 + Math.min(0.11, w * 0.2), w / 2 - Math.min(0.11, w * 0.2)], { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, z: zc, deep: o.hingeDeep });
   if (o.pull !== false && !o.hingeOnFace) pullScrews(pivot, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
-  const act = attachActuator(o, pivot, (e) => {
-    const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a));
-    hinges?.(a); for (const f of struts) f(e);
-  }, 'door');
+  if (o.catches) rollerCatch(o.run, pivot, { x: o.x1 - 0.030, y: o.y0 + 0.050, at: [w / 2 - 0.030, -h + 0.050, 0], wall: [0.0185, 0] });      // one, low on the viewer's right (3091, 3109)
+  const swing = (e) => { const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a)); return a; };
+  // one strut on the viewer's left, as on the rig; the heavy microwave door has two (3091)
+  const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { id: o.id, side: s, wall: s < 0 ? o.x0 + 0.012 : o.x1 - 0.012, y1: o.y1, poses: swing }));
+  const act = attachActuator(o, pivot, (e) => { hinges?.(swing(e)); for (const f of struts) f(); }, 'door'); for (const f of struts) f(act);
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };
 }
