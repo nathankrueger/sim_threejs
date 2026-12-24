@@ -8,7 +8,7 @@ import { mat } from '../../core/materials.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
-import { roundedRectShape } from '../../core/geom.js';
+import { roundedRectShape, rbox } from '../../core/geom.js';
 import { buildHatch } from './hatch.js';
 import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
@@ -49,20 +49,20 @@ const instructions = () => labelPlane(0.306, 0.126, (g, W, H) => {
   T('Suburban:', 0.352, 0.648, 0.034, { b: 'bold' }); g.fillStyle = '#b3202a'; g.fillRect(W * 0.420, H * 0.620, W * 0.088, H * 0.036); T('Competition:', 0.352, 0.698, 0.034, { b: 'bold' }); g.fillStyle = '#1b1c1e'; g.fillRect(W * 0.420, H * 0.670, W * 0.058, H * 0.036); T('20.0', 0.424, 0.650, 0.034, { b: 'bold', c: '#eee' }); T('17.8', 0.424, 0.700, 0.034, { b: 'bold', c: '#eee' });
   C('9-MINUTES', 0.748, 0.044, '#ad2028'); C('FASTER HOT WATER', 0.788, 0.044, '#ad2028'); C('RECOVERY TIME*', 0.828, 0.044, '#ad2028'); T('Suburban: 20.3-MINUTES', 0.372, 0.866, 0.030, { b: 'bold' });
   T('WARNING! HOT WATER CAN PRODUCE 3RD DEGREE BURNS IN 6 SECONDS AT 140°F (60°C). THERMOSTATS WERE FACTORY SET AT 130°F (54°C) OR LESS FOR "D" MODELS AND 120°F (48.9°C) OR LESS FOR "P" MODELS.', 0.018, 0.928, 0.033, { w: 0.965, f: NARROW }); T('VENT AND AIR INTAKE TERMINAL BUILT IN.', 0.985, 0.975, 0.034, { a: 'right', b: 'bold', f: NARROW });
-}, { pxPerM: 6600 });
+}, { pxPerM: 5200 });
 
 /** The white sticker under it: the relief valve has to be looked at again every three years. Its heading can be read, the lines below are grey text. */
 const reinspection = () => labelPlane(0.101, 0.064, (g, W, H) => {
   g.fillStyle = '#d9d8d2'; g.beginPath(); g.roundRect(0, 0, W, H, H * 0.04); g.fill(); g.fillStyle = '#2a2b2c'; g.textAlign = 'center'; g.font = `bold ${H * 0.05}px ${ARIAL}`; g.fillText('REINSPECTION OF T&P RELIEF VALVE:', W * 0.5, H * 0.085, W * 0.5); g.textAlign = 'left';
   ['WARNING: The Temperature and Pressure Relief Valves should be inspected AT LEAST', 'ONCE EVERY THREE YEARS, AND replaced, if necessary, by your dealer or a qualified', 'service technician to ensure that the product has not been affected by corrosive water', 'conditions and to ensure that the valve has not been altered or tampered with.', 'Do not attempt to conduct an inspection on your own. Contact your', 'WARNING: FAILURE TO REINSPECT THE T&P RELIEF VALVE AS DIRECTED COULD', 'RESULT IN UNSAFE TEMPERATURE OR PRESSURE BUILD-UP WHICH CAN RESULT IN', 'SERIOUS INJURY OR DEATH AND/OR SEVERE PROPERTY DAMAGE.', 'If discharge occurs, YOU SHOULD CALL YOUR DEALER OR A QUALIFIED SERVICE', 'TECHNICIAN and have them evaluate the system in order to determine the cause of', 'discharge and correct the cause immediately. SEE', 'WATER HEATER INSTRUCTION MANUAL FOR ADDITIONAL INFORMATION REGARDING', 'THE TEMPERATURE AND PRESSURE RELIEF VALVE.', 'To ensure proper operation any replacement of the T&P relief valve MUST be by', 'your dealer or a qualified service technician in accordance with these instructions.', '                                                              MADE IN CHINA'].forEach((l, i) => { g.font = `${/^[A-Z :&-]{12}|WARN/.test(l) ? 'bold' : ''} ${H * 0.043}px ${ARIAL}`; g.fillText(l, W * 0.045, H * (0.142 + i * 0.054), W * 0.91); });
   g.strokeStyle = '#2a2b2c'; g.lineWidth = 2; g.strokeRect(W * 0.03, H * 0.535, W * 0.94, H * 0.27);
-}, { pxPerM: 7000 });
+}, { pxPerM: 5200 });
 
 /** Welded wire mesh, 23 by 16 cells, as a picture with real holes: it turns an even grey with distance. over = how far its cut ends stick out above and below. */
 const wireMesh = (over) => { const w = 0.1815, h = 0.1310, o = labelPlane(w, h + 2 * over, (g, W, H) => { const k = W / w, px = W / 23, r = 0.00085 * k, e = over * k; g.clearRect(0, 0, W, H);
   const line = (x0, y0, x1, y1, c, l) => { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   for (let j = 0; j <= 16; j++) { const y = e + (H - 2 * e) * (j + 0.3) / 16.6; line(0, y, W, y, '#868a87', 2 * r); line(0, y - r * 0.35, W, y - r * 0.35, '#d3d7d3', r * 0.9); }
-  for (let i = 0; i <= 23; i++) { const x = Math.min(W - r, Math.max(r, i * px)); line(x, 0, x, H, '#8f9390', 2 * r); line(x - r * 0.3, 0, x - r * 0.3, H, '#dcdfdb', r * 0.9); } }, { pxPerM: 3400 }); o.material.alphaTest = 0.02; return o; };
+  for (let i = 0; i <= 23; i++) { const x = Math.min(W - r, Math.max(r, i * px)); line(x, 0, x, H, '#8f9390', 2 * r); line(x - r * 0.3, 0, x - r * 0.3, H, '#dcdfdb', r * 0.9); } }, { pxPerM: 2900 }); o.material.alphaTest = 0.02; return o; };
 
 export function waterHeater(app, group) {
   const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xc6cbc9), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xb8bec1, metalness: 0.55, roughness: 0.42, side: THREE.DoubleSide }), { name: 'galvanised' }));
@@ -72,7 +72,7 @@ export function waterHeater(app, group) {
     own: { cut: [0.350, 0.352, 0.052], light: [0.42, 0.42], pivot: [0, -0.1925, 0.0142], build: ({ root, door, back }) => {
       // ---- the door: one sheet with its edge rolled back, five louvres and two lines of lettering pressed out of it
       const W = 0.3920, h = 0.3880, cy = -0.0025, r = 0.054, zf = 0.0118, hole = (x, y, w, hh) => new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(x + a * w / 2, y + b * hh / 2)));
-      const y1 = (i) => 0.1110 - i * 0.01975 - cy, sheet = (z, inset, cut) => { const f = roundedRectShape(W - 2 * inset, h - 2 * inset, r - inset); f.holes.push(hole(hx, hy, HX, HY), hole(-0.0605, 0.1560, 0.0026, 0.0120)); if (cut) for (let i = 0; i < 5; i++) f.holes.push(new THREE.Path([[-0.1656, 0], [-0.1578, 0.0145], [-0.0710, 0.0145], [-0.0632, 0]].map(([a, b]) => new THREE.Vector2(a, y1(i) + b)))); return new THREE.ShapeGeometry(f, 10).translate(0, 0, z); };
+      const y1 = (i) => 0.1110 - i * 0.01975 - cy, sheet = (z, inset, cut) => { const f = roundedRectShape(W - 2 * inset, h - 2 * inset, r - inset); f.holes.push(hole(hx, hy, HX, HY), new THREE.Path([[0.0013, 0.0060], [0.0013, 0.0024], [0.0030, 0.0014], [0.0030, -0.0014], [0.0013, -0.0024], [0.0013, -0.0060], [-0.0013, -0.0060], [-0.0013, -0.0024], [-0.0030, -0.0014], [-0.0030, 0.0014], [-0.0013, 0.0024], [-0.0013, 0.0060]].map(([a, b]) => new THREE.Vector2(a - 0.0605, b + 0.1560)))); if (cut) for (let i = 0; i < 5; i++) f.holes.push(new THREE.Path([[-0.1656, 0], [-0.1578, 0.0145], [-0.0710, 0.0145], [-0.0632, 0]].map(([a, b]) => new THREE.Vector2(a, y1(i) + b)))); return new THREE.ShapeGeometry(f, 10).translate(0, 0, z); };
       const louvre = (i, k) => { // from a slanted top to a straight lip; k = 1 outside, -1 the hollow seen from behind
         const yl = y1(i), x0 = -0.1656, x1 = -0.0632, up = 0.0145, d = k > 0 ? 0.0068 : 0.0062, sl = 0.0078, z = k > 0 ? zf + 0.0001 : zf - 0.0010, P = [[x0, yl, z], [x1, yl, z], [x1 - sl, yl + up, z], [x0 + sl, yl + up, z], [x0 + 0.0022, yl, z + d], [x1 - 0.0022, yl, z + d]], F = [[4, 5, 2], [4, 2, 3], [0, 4, 3], [5, 1, 2], [0, 1, 5], [0, 5, 4]], pos = [], uv = [];
         F.forEach((f, n) => (k > 0 ? f : [f[0], f[2], f[1]]).forEach((q) => { pos.push(...P[q]); uv.push(0.5, n > 3 ? louvreV(0.96) : 0.05); })); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
@@ -144,6 +144,8 @@ export function waterHeater(app, group) {
     const tag = labelPlane(0.0320, 0.0320, (g, W) => { g.fillStyle = '#2d5a9c'; g.beginPath(); g.arc(W / 2, W / 2, W * 0.495, 0, 7); g.fill(); g.fillStyle = '#c9d4e4'; g.font = `600 ${W * 0.088}px ${ARIAL}`; g.textAlign = 'center'; g.translate(W / 2, W / 2); for (const [t, a0] of [['WATTS · 100XL', -0.95], ['105,000 BTU/HR', 2.1]]) { [...t].forEach((c, i) => { g.save(); g.rotate(a0 + i * 0.165); g.fillText(c, 0, -W * 0.39); g.restore(); }); } g.fillStyle = '#7f97bd'; for (let i = -2; i < 3; i++) g.fillRect(-W * 0.2, i * W * 0.075, W * 0.4, W * 0.022); }, { pxPerM: 8000 }); tag.position.copy(tip); tag.quaternion.copy(q); prv.add(tag);
     lever.position.copy(tip); lever.quaternion.copy(q); prv.add(lever); const L = new Kit(); L.add(steel, joined([new THREE.BoxGeometry(0.0085, 0.0400, 0.0012).translate(0, -0.0150, 0.0040), new THREE.BoxGeometry(0.0085, 0.0012, 0.0050).translate(0, 0.0046, 0.0018), new THREE.BoxGeometry(0.0010, 0.0400, 0.0034).translate(0.0040, -0.0150, 0.0026)]), at(0, 0, 0, -0.52)); L.build(lever, 'reliefLever'); }
   relight(T); relight(seen);
+  { // the tank behind it, in its block of white foam, stands inside the front bench (3116) and closes the hole in the wall from there
+    const foam = rbox(0.3620, 0.3400, 0.3150, std(0xe4e4df, 0.85), { r: 0.012 }); foam.position.set(0, 1.7690 - (s.y[0] + s.y[1]) / 2, -0.2170); foam.name = 'heaterTank'; foam.castShadow = foam.receiveShadow = true; H.root.add(foam); }
   // the flame shows under the burner's cover
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x4a7dff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), flame = new THREE.Mesh(new THREE.CircleGeometry(0.0400, 24, Math.PI * 1.08, Math.PI * 0.84), flameMat); flame.position.set(0.0640, -0.0430, ZB + 0.0040); T.add(flame); markDynamic(flame, flameMat);
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 700 }, { type: 'peaking', frequency: 120, Q: 1.2, gain: 6 }], gain: 0.4, object: H.root, zone: 'outside', refDistance: 1 });

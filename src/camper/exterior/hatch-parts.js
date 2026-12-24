@@ -135,7 +135,7 @@ export function flatBack(W, H, r, z, sheetMat) {
 
 /** Lettering raised out of a moulding or pressed out of sheet, without colour of its own: a light upper and a dark lower edge (3061, 3060). */
 export function pressedText(t, w, h) {      // w × h: the capitals themselves
-  const px = 9000, m = 0.0060, e = 0.0015, o = labelPlane(w + 2 * m, h + 2 * m, (g) => { const X = w * px, Y = h * px, d0 = Math.max(1.2, Y * 0.055); g.font = `600 ${Y / 0.72}px Arial, "Helvetica Neue", Helvetica, sans-serif`; const k = X / g.measureText(t).width, at = (d) => { g.setTransform(k, 0, 0, 1, m * px + d * 0.5, m * px + Y + d); g.fillText(t, 0, 0); };
+  const px = 7000, m = 0.0060, e = 0.0015, o = labelPlane(w + 2 * m, h + 2 * m, (g) => { const X = w * px, Y = h * px, d0 = Math.max(1.2, Y * 0.055); g.font = `600 ${Y / 0.72}px Arial, "Helvetica Neue", Helvetica, sans-serif`; const k = X / g.measureText(t).width, at = (d) => { g.setTransform(k, 0, 0, 1, m * px + d * 0.5, m * px + Y + d); g.fillText(t, 0, 0); };
     for (const [d, c] of [[-d0, 'rgba(255,255,255,0.75)'], [d0, 'rgba(30,32,34,0.80)']]) { g.fillStyle = c; at(d); } g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.92)'; at(0); }, { pxPerM: px });
   const W = w + 2 * m, H = h + 2 * m, uv = o.geometry.attributes.uv, p = o.geometry.attributes.position; for (let i = 0; i < 4; i++) { const x = Math.sign(p.getX(i)) * (w / 2 + e), y = Math.sign(p.getY(i)) * (h / 2 + e); p.setXY(i, x, y); uv.setXY(i, x / W + 0.5, y / H + 0.5); }      // the clear margin of the picture stays outside the shape: labels share one picture, and its small copies would show the neighbour's edge
   return o;
