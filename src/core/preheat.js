@@ -8,7 +8,7 @@ import { attempt } from './attempt.js';
 import { fingerprint } from './fingerprint.js';
 
 const ready = new Map(); export const heat = { asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null };
-const AHEAD = 7;
+const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
 
 export async function preheat(app) {
   const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;

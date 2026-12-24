@@ -3,6 +3,7 @@
 // down the others. ?only=truck,camperExterior limits which parts load.
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
+import { buildScenery } from './core/scenery.js';
 import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
 import { installLightZones } from './core/lightzones.js';
@@ -69,8 +70,10 @@ try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
-const photo = params.has('nophoto') ? Promise.resolve('off') : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app, D)).then((st) => { st.full.catch((e) => console.warn('[photoenv] full quality not there:', e.message)).then(() => { app._shadowDirty = true; window.__photoReady = true; }); })
-  .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); window.__photoReady = 'failed'; });
+// The drawn meadow and trees are only made when the photo is not there (half a second of building, and memory a phone needs).
+const meadow = () => { app.scenery ||= buildScenery(app); };
+const photo = params.has('nophoto') ? Promise.resolve('off').then(meadow) : import('./core/photoenv.js').then((m) => m.installPhotoEnvironment(app, D)).then((st) => { st.full.catch((e) => console.warn('[photoenv] full quality not there:', e.message)).then(() => { app._shadowDirty = true; window.__photoReady = true; }); })
+  .catch((e) => { console.warn('[photoenv] unavailable (run scripts/fetch_assets.sh):', e.message); meadow(); window.__photoReady = 'failed'; });
 // Baked global illumination (scripts/gi/bake.mjs); without it the old ambient light is used.
 window.__giReady = false;
 const gi = params.has('nogi') || params.has('nolz') ? Promise.resolve().then(() => { window.__giReady = 'off'; }) : import('./core/gi.js').then((m) => m.installGI(app, D)).then((g) => { g.full.catch((e) => console.warn('[gi] lamps not there:', e.message)).then(() => { window.__giReady = true; }); })
@@ -83,7 +86,7 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest');
-if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) console.warn('[load] nothing has arrived for 25 s: opening without the rest');
+if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
 const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');

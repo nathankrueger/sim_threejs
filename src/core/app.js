@@ -21,7 +21,6 @@ import { tickActuators } from './anim.js';
 import { Picker, activate, changed, flash, getInteractable } from './interact.js';
 import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
-import { buildScenery } from './scenery.js';
 import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
 import { HeadSpace } from './headspace.js';
 import { stepWalker, WALK } from './walker.js';
@@ -90,7 +89,6 @@ export class App {
     this._initControls();
     this.picker = new Picker(this);
     this._initPointer();
-    this.scenery = buildScenery(this);
 
     window.addEventListener('resize', () => { this.resize(); if (this._frames) this.composer.render(0); });
     this.setTimeOfDay(this.timeOfDay);

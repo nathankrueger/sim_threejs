@@ -28,7 +28,7 @@ async function open(browser, run, [ctxOpts, without], query) {
 }
 const look = (page, [cam, time, ids = '']) => page.evaluate(async ({ cam, time, ids }) => {
   const a = window.__app, [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), press = (id) => a.press?.(id); a._governRes = () => {}; a.renderer.setPixelRatio(1); a.composer.setPixelRatio?.(1); a.setTimeOfDay(time); for (const i of ids.split('+').filter(Boolean)) press(i); a.setMode('seat', { pos: e, target: t });
-  const t0 = performance.now(); let last = 0, calm = 0; while (performance.now() - t0 < 12000 && calm < 25) { await new Promise((r) => requestAnimationFrame(r)); const x = a.renderer.toneMappingExposure; calm = Math.abs(x / last - 1) < 0.0015 && performance.now() - t0 > 2500 ? calm + 1 : 0; last = x; }
+  const t0 = performance.now(); let last = 0, calm = 0; while (performance.now() - t0 < 40000 && calm < 40) { await new Promise((r) => requestAnimationFrame(r)); const x = a.renderer.toneMappingExposure; calm = Math.abs(x / last - 1) < 0.0015 && !a.moving && !a.probes?.busy?.() && performance.now() - t0 > 2000 ? calm + 1 : 0; last = x; }      // everything has come to rest
   const c = a.renderer.domElement, o = document.createElement('canvas'); o.width = 500; o.height = Math.round(500 * c.height / c.width); const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, o.width, o.height); const png = o.toDataURL('image/png'); for (const i of ids.split('+').filter(Boolean)) press(i); return png;
 }, { cam, time, ids });
 const compare = (a, b) => execFileSync('python3', ['-c', `
