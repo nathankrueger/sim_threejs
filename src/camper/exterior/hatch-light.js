@@ -158,15 +158,15 @@ export function bareAluMat() {
     for (let i = 0; i < 140; i++) { const v = r() > 0.5 ? 255 : 150; g.fillStyle = `rgba(${v},${v},${v},${0.006 + r() * 0.010})`; g.fillRect(r() * 512, 0, 0.5 + r() * 0.8, 512); }
     for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, R = 24 + r() * 60, d = r() > 0.5; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, R); q.addColorStop(0, d ? 'rgba(104,104,102,0.09)' : 'rgba(255,255,255,0.08)'); q.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = q; g.fillRect(x + dx - R, y + dy - R, 2 * R, 2 * R); } }
   }, true);
-  alu = Object.assign(new THREE.MeshStandardMaterial({ map, color: 0xd8d6cf, metalness: 0.80, roughness: 0.30, envMapIntensity: 2.0 }), { name: 'bareAluminium' });
+  alu = Object.assign(new THREE.MeshStandardMaterial({ map, color: 0xf2efe6, metalness: 0.48, roughness: 0.32 }), { name: 'bareAluminium' });
   return alu;
 }
 
 let spangle = null;
-/** Hot-dip galvanised sheet: bright, with the flat crystals of the zinc, a few millimetres wide (5965, 3129). One tile = 6 cm. */
+/** Hot-dip galvanised sheet: bright, the flat crystals of the zinc hardly darker than one another, a few millimetres wide (5965, 3129). One tile = 6 cm. */
 export function spangleMat() {
   if (spangle) return spangle;
-  const map = canvasTex(128, 128, (g) => { const r = rng(19), N = 90, P = Array.from({ length: N }, () => [r() * 128, r() * 128, 206 + r() * 49 * r()]), im = g.createImageData(128, 128);
+  const map = canvasTex(128, 128, (g) => { const r = rng(19), N = 150, P = Array.from({ length: N }, () => [r() * 128, r() * 128, 226 + r() * 22]), im = g.createImageData(128, 128);
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { let a = 1e9, v = 0; for (const [px, py, c] of P) { let dx = Math.abs(px - x), dy = Math.abs(py - y); if (dx > 64) dx = 128 - dx; if (dy > 64) dy = 128 - dy; const d = dx * dx * 0.6 + dy * dy + dx * dy * 0.5; if (d < a) { a = d; v = c; } } im.data.set([v * 0.97, v * 0.99, v, 255], (y * 128 + x) * 4); } g.putImageData(im, 0, 0); }, true);
   return (spangle = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map, metalness: 0.62, roughness: 0.34, side: THREE.DoubleSide }), { name: 'spangle' })));
 }
