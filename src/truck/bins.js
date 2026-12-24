@@ -13,6 +13,7 @@ import { rbox, roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM } from './dash-kit.js';
+import { print } from './overhead.js';
 import { ss, lerp, edge, sdf, fillet, dense, relief, loft, cap, bead, stitches } from './sculpt.js';
 import { D } from './dims.js';
 
@@ -116,7 +117,8 @@ export function buildConsole(parent, { floorY }) {
       for (let k = 0; k < 4; k++) { const q = (k + 0.5) * Math.PI / 2, f = rbox(0.0085, 0.062, 0.0150, deck, { r: 0.003 }); f.position.set(x + Math.cos(q) * 0.0415, YD - 0.0450, z + Math.sin(q) * 0.0415); f.rotation.set(0, -q, 0.16, 'YXZ'); f.name = 'cupholderFinger'; g.add(f); }
     });
     // two grips to lift the insert out, each a sloping plate with a raised edge, their pictograms beside them on the waist
-    for (const [z, d] of [[0.0200, -1], [0.1095, 1]]) { const T = shapeFrom([[-0.0335, -0.0085], [0.0335, -0.0085], [0.0225, 0.0085], [-0.0225, 0.0085]]), t = slab(T, 0.010, 0.0020, deck, 2); t.geometry.rotateX(-Math.PI / 2); if (d > 0) t.rotation.y = Math.PI; t.rotation.x = 0.42 * (d > 0 ? -1 : 1); t.rotation.order = 'XYZ'; t.position.set(3.1700, YD + 0.0085, z); t.name = 'cupholderTab'; g.add(t); }
+    for (const [z, d] of [[0.0090, -1], [0.1095, 1]]) { const T = shapeFrom([[-0.0335, -0.0085], [0.0335, -0.0085], [0.0225, 0.0085], [-0.0225, 0.0085]]), t = slab(T, 0.010, 0.0020, deck, 2); t.geometry.rotateX(-Math.PI / 2); if (d > 0) t.rotation.y = Math.PI; t.rotation.x = 0.42 * (d > 0 ? -1 : 1); t.rotation.order = 'XYZ'; t.position.set(3.1700, YD + 0.0085, z); t.name = 'cupholderTab'; g.add(t); if (d > 0) { const p = print('grip', 0.0115, 0.0098); p.rotation.set(-Math.PI / 2, 0, Math.PI); p.position.set(0.0010, 0.0003, 0.0010); t.add(p); } }
+    { const p = print('cup', 0.0115, 0.0200); p.rotation.x = -Math.PI / 2; p.position.set(3.1712, YD + 0.0003, 0.0268); g.add(p); }
   }
   for (const [x, w, h] of [[3.3040, 0.0190, 0.0100], [3.3420, 0.0095, 0.0130]]) { const b = rbox(w, h, 2 * W - 0.010, satin, { r: 0.0030 }); b.position.set(x, 1.1440 - h / 2, 0); b.name = 'consoleCrossBar'; g.add(b); }
   mesh(g, wellGeo(tray, YD - 0.002, 0.060, { taper: 0.003, cove: 0.007 }), liner, 'consoleWell'); { const b = rbox(0.006, 0.034, 2 * W - 0.026, deck, { r: 0.002 }); b.position.set(3.3420, 1.1150, 0); b.name = 'consoleTrayWall'; g.add(b); }

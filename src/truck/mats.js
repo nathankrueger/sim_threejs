@@ -166,7 +166,7 @@ export const TM = {
   // seat upholstery (seats.js): UVs in metres across / along the panel
   seatTan: () => once('seatTan', () => seatLeather('tan', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x857868) })),
   seatPerf: () => once('seatPerf', () => seatLeather('perf', { sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x857868) })),
-  seatBlack: () => once('seatBlack', () => seatLeather('black', { sheen: 0.45, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x535458) })),   // charcoal with a soft sheen, never a hole (7874, 5490)
+  seatBlack: () => once('seatBlack', () => seatLeather('black', { sheen: 0.18, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x535458) })),   // charcoal with a soft sheen, never a hole (7874, 5490)
   threadLight: () => once('threadLight', () => new THREE.MeshStandardMaterial({ color: 0x75736e, roughness: 0.8 })),
   threadDark: () => once('threadDark', () => new THREE.MeshStandardMaterial({ color: 0x3a3129, roughness: 0.85 })),
   postChrome: () => once('postChrome', () => new THREE.MeshStandardMaterial({ name: 'postChrome', color: 0xd6d8db, metalness: 0.72, roughness: 0.16 })),   // headrest posts: bright whatever stands around them (5488)

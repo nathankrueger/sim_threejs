@@ -28,7 +28,7 @@ const pocket = (x, z) => 0.0085 * ss(VIS.x0 - 0.014, VIS.x0 - 0.004, x) * ss(VIS
 const edgeX = (z) => lerp(3.335, 3.305, ss(0.25, 0.43, Math.abs(z)));   // front edge: the middle reaches further down the glass, with a step on either side (0111, 1524)
 
 /** all small prints of the cab on one picture (one material): visor labels, floor liner lettering, buckle, pictograms. [u0, v0, u1, v1] in 0..1, v down */
-export const PRINT = { warn: [0, 0, 0.5, 0.41], belt: [0.51, 0, 0.75, 0.24], super: [0, 0.43, 0.75, 0.53], press: [0.76, 0, 0.88, 0.12], cup: [0.89, 0, 1, 0.11], tex: [0.76, 0.13, 1, 0.37] };
+export const PRINT = { warn: [0, 0, 0.5, 0.41], belt: [0.51, 0, 0.75, 0.24], super: [0, 0.43, 0.75, 0.53], press: [0.76, 0, 0.88, 0.12], cup: [0.89, 0, 0.945, 0.095], grip: [0.946, 0, 1, 0.047], tex: [0.76, 0.13, 1, 0.37] };
 export const cabPrint = () => decalMat('cabPrint', 1024, 1024, (g, W) => {
   const at = (k, f) => { const [a, b, c, d] = PRINT[k].map((v) => v * W); g.save(); g.translate(a, b); g.beginPath(); g.rect(0, 0, c - a, d - b); g.clip(); f(c - a, d - b); g.restore(); };
   const plate = (w, h, r = 14) => { g.fillStyle = '#d6d1c2'; g.beginPath(); g.roundRect(1, 1, w - 2, h - 2, r); g.fill(); g.clip(); }, bars = (x, y, w, n, dy, t = 3) => { g.fillStyle = 'rgba(52,50,46,0.80)'; for (let i = 0; i < n; i++) { let q = x; const end = x + w * (0.72 + 0.28 * Math.abs(Math.sin(i * 2.7 + y))); while (q < end) { const l = 7 + 17 * Math.abs(Math.sin(q * 1.3 + i * 5)); g.fillRect(q, y + i * dy, Math.min(l, end - q), t); q += l + 4; } } };
@@ -53,7 +53,8 @@ export const cabPrint = () => decalMat('cabPrint', 1024, 1024, (g, W) => {
     const n = 10.6, cw = (w - 30) / n; g.fillStyle = '#7b7e83'; let x = 22; for (const c of 'SUPER DUTY') { if (c === ' ') { x += cw * 0.6; continue; } g.save(); g.transform(cw * 0.86 / 100, 0, -0.16, (h - 34) / 100, x + 0.16 * 100 * 0.6, 17); g.fill(new Path2D(G[c]), 'evenodd'); g.restore(); x += cw; }
   });
   at('press', (w, h) => { g.strokeStyle = 'rgba(120,122,126,0.55)'; g.lineWidth = 2; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 6); g.stroke(); g.fillStyle = 'rgba(120,122,126,0.40)'; for (const [y, l] of [[56, 52], [66, 52], [84, 26]]) for (let q = 0; q < l; q += 7) g.fillRect(w / 2 - l / 2 + q, y, 4.5, 5); });      // raised lettering in the buckle's own black, unreadable in the photos
-  at('cup', (w, h) => { g.strokeStyle = 'rgba(150,152,156,0.65)'; g.lineWidth = 4; g.beginPath(); g.roundRect(24, 8, w - 48, 30, 6); g.moveTo(34, 23); g.lineTo(w - 34, 23); for (const [x, y] of [[40, 58], [72, 58], [40, 88], [72, 88]]) { g.moveTo(x + 11, y); g.arc(x, y, 11, 0, 7); } g.stroke(); });
+  at('cup', (w, h) => { g.strokeStyle = 'rgba(140,142,146,0.42)'; g.lineWidth = 3; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 9); g.moveTo(13, 21); g.lineTo(w - 13, 21); for (const y of [44, 72]) for (const x of [w * 0.31, w * 0.69]) { g.moveTo(x + 8, y); g.arc(x, y, 8, 0, 7); } g.stroke(); });      // on the waist between the cups (5488)
+  at('grip', (w, h) => { g.strokeStyle = 'rgba(140,142,146,0.42)'; g.lineWidth = 3; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 7); g.roundRect(13, h * 0.55, w - 26, h * 0.22, 4); g.stroke(); });
 }, { rough: 0.62 });
 /** flat piece of that picture, w × h metres, in its local XY plane */
 export function print(k, w, h, n = 1) { const g = new THREE.PlaneGeometry(w, h, n, 1), uv = g.attributes.uv, [a, b, c, d] = PRINT[k]; for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(a, c, uv.getX(i)), 1 - lerp(d, b, uv.getY(i))); const m = new THREE.Mesh(g, cabPrint()); m.name = 'print_' + k; return m; }

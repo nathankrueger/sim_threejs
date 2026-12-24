@@ -149,7 +149,7 @@ const defs = {
   },
   leatherTruckBlack: () => {
     const s = T.leatherette('truckblack', '#2b2c2e');      // real black trim reflects 2.5 to 3.5 percent; darker, it sank to nothing beside the tan (7874, 5490)
-    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 0.85, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.45, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x535458) });
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, roughness: 0.85, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.18, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x535458) });
   },
   dashBlack: () => new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.66 }),
   dashTan: () => new THREE.MeshStandardMaterial({ color: 0xaa9276, roughness: 0.7 }),

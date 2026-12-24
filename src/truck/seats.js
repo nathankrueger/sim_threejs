@@ -309,7 +309,7 @@ function buildFrontSeats(root, floorY) {
     const h = new THREE.Group(); h.name = 'headrest'; h.position.set(-0.010, 0.697, 0); h.rotation.z = -0.11; b.add(h); fill(h, hd);
     for (const z of [-0.069, 0.069]) {                           // polished posts, each in a low black guide lying on the shoulder panel (5488)
       let u = 0.50; while (u < 0.75 && BACK(u, z)[0] > -0.030) u += 0.002; const P = BACK(u, z), N = BACK.normal(u, z), q = put(b, new THREE.Mesh(guideGeo(), TM.satinBlack()), P[0] + N.x * 0.0040, P[1] + N.y * 0.0040, z, 'headrestGuide'); q.rotation.z = Math.atan2(-N.x, N.y) * 0.75; q.castShadow = q.receiveShadow = true;
-      const t = cylinderBetween([P[0] - 0.004, P[1] - 0.05, z], [-0.040, 0.735, z], 0.0068, TM.postChrome(), { radialSegments: 18 }); t.name = 'headrestPost'; b.add(t);
+      const t = cylinderBetween([P[0] - 0.004, P[1] - 0.05, z], [-0.0425, 0.785, z], 0.0068, TM.postChrome(), { radialSegments: 18 }); t.name = 'headrestPost'; b.add(t);
     }
     buckle(g, -0.020, Y0 + 0.112, -0.2350, -0.44, 0.17);
   }
