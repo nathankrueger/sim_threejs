@@ -1,4 +1,5 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
+import { OUTSIDE, INSIDE } from '../core/lightzones.js';
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { decalTexture, generateSet } from '../core/textures.js';
@@ -82,22 +83,24 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); c
  * leaned-in greenhouse, which made its outside mirror the dark cabin instead of the sky and trees.
  */
 export function outdoors(m) {
-  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
-  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/gl_FrontFacing/g, 'cabOuter').replace('void main() {', `#ifdef FLIP_SIDED
+  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey'); c.userData = { ...m.userData, unique: true, room: OUTSIDE }; delete c.userData.lzPatched;
+  if (own && key.call(m).startsWith('glaze')) {                                              // glass asks for its front face itself
+    c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/gl_FrontFacing/g, 'cabOuter').replace('void main() {', `#ifdef FLIP_SIDED
 #define cabOuter false
 #else
 #define cabOuter gl_FrontFacing
 #endif
-#define lzZoneW( w ) ( cabOuter ? 0 : 2 )
 void main() {`); };   // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
-  c.customProgramCacheKey = () => key.call(m) + '|outdoors'; return c;
+    c.customProgramCacheKey = () => key.call(m) + '|outdoors';
+  } else if (own) { c.onBeforeCompile = pre; c.customProgramCacheKey = key; }
+  return c;
 }
 
 /** Same material, always lit as part of the cab: for the dash's far edge, which runs on under the windshield past the zone's box. */
 export function indoors(m) {
-  const c = m.clone(), pre = m.onBeforeCompile, key = m.customProgramCacheKey; c.userData = { ...m.userData, unique: true }; delete c.userData.lzPatched;
-  c.onBeforeCompile = (sh, r) => { pre.call(c, sh, r); sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define lzZoneW( w ) ( lzExplode > 0.5 ? 0 : 2 )\nvoid main() {'); };
-  c.customProgramCacheKey = () => key.call(m) + '|indoors'; return c;
+  const c = m.clone(); c.userData = { ...m.userData, unique: true, room: INSIDE }; delete c.userData.lzPatched;
+  if (Object.hasOwn(m, 'customProgramCacheKey')) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
+  return c;
 }
 
 export const TM = {

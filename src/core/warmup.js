@@ -11,10 +11,15 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const r = app.renderer, scene = app.scene, t0 = performance.now(); const pace = pacer(r.getContext(), { ahead: 1 }); let last = t0, worst = 0, sentPx = 0;
   const rest = async (force) => { const now = performance.now(); if (!force && now - last < slice) return; worst = Math.max(worst, now - last); await new Promise((k) => setTimeout(k, 0)); last = performance.now(); };
 
+  // how much goes into a parcel follows the device: more as long as one comes back within a picture or so, less when it takes long (a chip that finishes a shader
+  // only at its first use, a phone short of memory). A fixed size small enough for the slowest made every device wait two hundred times.
+  const grow = (v, ms, lo, hi) => Math.max(lo, Math.min(hi, ms < 12 ? v * 1.7 : ms > 30 ? v * 0.5 : v)); let parcels = 0;
+
   // pictures
-  const seen = new Set();
+  const seen = new Set(); let room = 1.5e6, t1 = performance.now();
   scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) seen.add(t); } });
-  for (const t of seen) { try { r.initTexture(t); sent?.(t); } catch { /* drawn when it is ready */ } sentPx += (t.image.width || 0) * (t.image.height || 0); if (sentPx > 1.5e6) { sentPx = 0; await pace.sent(); last = performance.now(); } else await rest(); }
+  for (const t of seen) { try { r.initTexture(t); sent?.(t); } catch { /* drawn when it is ready */ } sentPx += (t.image.width || 0) * (t.image.height || 0); if (sentPx > room) { sentPx = 0; await pace.sent(); last = performance.now(); room = grow(room, last - t1, 1e6, sent ? 4e6 : 1.2e7); t1 = last; parcels++; } else await rest(); }
+  const t2 = performance.now();
 
   // shapes and shaders: draw a few meshes at a time into a single pixel of the main picture's buffer
   const meshes = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.test(app.camera.layers) && !(o._part && !o._part.off)) meshes.push(o); });
@@ -22,16 +27,16 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   for (const o of meshes) { o.layers.mask = 0; o.frustumCulled = false; }
   mirrorState.frozen = true; if (cull) cull.on = false; r.shadowMap.needsUpdate = false; rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
   try {
-    for (let i = 0; i < meshes.length; i += batch) {
-      for (let k = i; k < Math.min(meshes.length, i + batch); k++) meshes[k].layers.mask = masks[k];
+    for (let i = 0, end; i < meshes.length; i = end) {
+      end = Math.min(meshes.length, i + Math.round(batch)); t1 = performance.now(); for (let k = i; k < end; k++) meshes[k].layers.mask = masks[k];
       r.setRenderTarget(rt); r.render(scene, app.camera); r.setRenderTarget(null);
-      for (let k = i; k < Math.min(meshes.length, i + batch); k++) meshes[k].layers.mask = 0;
-      await pace.sent(); last = performance.now();
+      for (let k = i; k < end; k++) meshes[k].layers.mask = 0;
+      await pace.sent(); last = performance.now(); batch = grow(batch, last - t1, 6, 400); parcels++;
     }
   } finally {
     meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
     mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);
-  console.info(`[warmup] ${seen.size} pictures and ${meshes.length} meshes in ${((performance.now() - t0) / 1000).toFixed(1)} s, longest pause ${worst.toFixed(0)} ms`);
+  console.info(`[warmup] ${seen.size} pictures and ${meshes.length} meshes in ${((performance.now() - t0) / 1000).toFixed(1)} s, in ${parcels} parcels, pictures ${((t2 - t0) / 1000).toFixed(1)} s, longest pause ${worst.toFixed(0)} ms`);
 }

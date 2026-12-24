@@ -9,7 +9,10 @@ heuristically cache index.html and keep showing an old build. Here:
     X-Full-Length tells the page how big it will be, for the loading screen
   - connections stay open for the next file (HTTP/1.1), which saves a round trip per file on a slow line
 
-usage: serve.py PORT DIR [--bind 0.0.0.0] [--key-file FILE]
+usage: serve.py PORT DIR [--bind 0.0.0.0] [--key-file FILE] [--reports FILE]
+
+--reports keeps the pages' own loading times (src/core/report.js), one line per message, in
+FILE on this computer: when, which build, browser and chip, steps, freezes. No addresses.
 
 --key-file is for a copy that is shared publicly (Tailscale Funnel). A visitor has to
 open /?key=... once; a cookie remembers it, and every request without either gets a 404.
@@ -20,23 +23,29 @@ import argparse
 import functools
 import hmac
 import http.server
+import json
 import os
 import re
 import secrets
+import threading
+import time
 import sys
 import urllib.parse
 
 HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|svg|woff2?)$")
 COOKIE = "rig_key"
 COOKIE_DAYS = 30
+REPORT_MAX, REPORTS_MAX = 32 * 1024, 8 * 1024 * 1024  # one message, the whole file
+report_lock = threading.Lock()
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60  # an idle connection is closed
 
-    def __init__(self, *args, key=None, **kw):
+    def __init__(self, *args, key=None, reports=None, **kw):
         self.key = key
+        self.reports = reports
         self.no_store = False
         self.packed = 0
         super().__init__(*args, **kw)  # handles the request, so the fields above come first
@@ -66,6 +75,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if "gzip" in self.headers.get("Accept-Encoding", "") and os.path.isfile(plain) and os.path.isfile(plain + ".gz"):
             return self.send_packed(plain)
         return super().send_head()
+
+    def do_POST(self):
+        self.close_connection = True
+        size = self.headers.get("Content-Length", "")
+        ok = self.reports and self.path == "/report" and size.isdigit() and int(size) <= REPORT_MAX
+        if ok and self.key:
+            cookies = (c.strip().partition("=") for c in self.headers.get("Cookie", "").split(";"))
+            ok = any(name == COOKIE and self.is_key(value) for name, _, value in cookies)
+        if not ok:
+            self.no_store = True
+            self.send_error(404)
+            return
+        try:
+            note = json.loads(self.rfile.read(int(size)))
+            line = json.dumps({"time": time.strftime("%m-%d %H:%M:%S"), **note}, ensure_ascii=True)
+        except (ValueError, TypeError):
+            line = None
+        if line:
+            with report_lock:
+                if not os.path.exists(self.reports) or os.path.getsize(self.reports) < REPORTS_MAX:
+                    with open(self.reports, "a") as f:
+                        f.write(line + "\n")
+        self.no_store = True
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def send_packed(self, plain):
         f = open(plain + ".gz", "rb")
@@ -130,10 +165,11 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--bind", help="default 0.0.0.0, or 127.0.0.1 with --key-file")
     ap.add_argument("--key-file", help="require the key in this file (created if missing)")
+    ap.add_argument("--reports", help="keep the pages' loading times in this file")
     a = ap.parse_args()
     key = load_key(a.key_file) if a.key_file else None
     bind = a.bind or ("127.0.0.1" if key else "0.0.0.0")
-    handler = functools.partial(Handler, directory=a.dir, key=key)
+    handler = functools.partial(Handler, directory=a.dir, key=key, reports=os.path.abspath(a.reports) if a.reports else None)
     with Server((bind, a.port), handler) as httpd:
         print(f"serving {a.dir} on http://{bind}:{a.port}{' (key required)' if key else ''}", flush=True)
         httpd.serve_forever()

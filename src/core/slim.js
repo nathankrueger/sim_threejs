@@ -31,7 +31,7 @@ export function plainMaterials(root) {
   const seen = new Set();
   root.traverse((o) => { for (const m of [].concat(o.material || [])) {
     if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
-    if (m.userData.ownShader) continue;            // has a shader of its own (paint, gelcoat, cut-outs …): leave it alone
+    if (m.userData.ownShader || m.userData.room !== undefined) continue;            // has a shader of its own (paint, gelcoat, cut-outs …): leave it alone
     if (!RELIEF.test(m.name)) for (const k of ['normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k] = null;
     for (const k of ['clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap']) if (m[k]) m[k] = null;
     if (m.isMeshPhysicalMaterial && !GLOSS.test(m.name)) { m.clearcoat = 0; m.sheen = 0; m.iridescence = 0; m.anisotropy = 0; }

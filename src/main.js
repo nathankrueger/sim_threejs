@@ -15,6 +15,7 @@ import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
 import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
+import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
@@ -22,6 +23,7 @@ import { weldAll } from './core/weld.js';
 import { splitTwoSided } from './core/twosided.js';
 import { installStill } from './core/still.js';
 import { installBatches } from './core/batch.js';
+import { shareShaders } from './core/oneshader.js';
 import { patchUp } from './core/patches.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
@@ -43,7 +45,7 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
-const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); };
+const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
@@ -100,6 +102,7 @@ say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
 if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); }
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
+if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); }
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
@@ -111,7 +114,7 @@ app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true; stage('first pictures'); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
+window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); }

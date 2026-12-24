@@ -20,6 +20,7 @@
 // Zoning uses the camera-independent world position (from viewMatrix), so it
 // is correct in every render pass: mirrors, probe faces and the main view.
 // ?nolz disables all of this; ?noprobe keeps the zones but skips the probes.
+import { addSwitches, shareLate } from './oneshader.js';
 import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
 import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
@@ -208,7 +209,7 @@ function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
   if (!lf.includes(anchor)) throw new Error('lights_fragment_begin layout changed');
-  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = lzZoneW( lzFragWorld );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.135 && abs( lzq.z ) < 0.5;\n  if ( lzq.y < lzWing.x && abs( lzq.z ) > lzWing.y ) { vec3 lzn = mat3( lzWorldToRig ) * ( transpose( mat3( viewMatrix ) ) * normal ); if ( lzn.z > 0.9 && lzq.z < ' + (CAMPER.basementHalfWidth + 0.0018).toFixed(4) + ' || lzn.y < - 0.9 && abs( lzq.y - ' + (CAMPER.wingBottomY - 0.001).toFixed(4) + ' ) < 0.0008 ) lzFragZone = 0; } }');      // the last line: the skin over the sink cabinet's hole in the basement's wall and in the wing (camper/exterior/shell.js)
+  lf = lf.replace(anchor, anchor + '\nlzFragWorld = lzViewToWorld( - vLzView );\nlzFragZone = ownRoom < - 0.5 ? lzZoneW( lzFragWorld ) : ownRoom < 2.5 ? int( ownRoom + 0.5 ) : ownRoom < 3.5 ? ( lzOuterFace ? 0 : 2 ) : ( lzExplode > 0.5 ? 0 : 2 );\nif ( lzFragZone == 0 ) { lzFragZone = lzInWall( lzFragWorld, transpose( mat3( viewMatrix ) ) * normal ); lzWallSide = lzFragZone == 1; }\nelse if ( lzFragZone == 1 ) { vec3 lzq = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzWallSide = lzq.x < lzBoxMin[ 0 ].x + 0.090 && lzq.y > lzBoxMin[ 0 ].y + 0.135 && abs( lzq.z ) < 0.5;\n  if ( lzq.y < lzWing.x && abs( lzq.z ) > lzWing.y ) { vec3 lzn = mat3( lzWorldToRig ) * ( transpose( mat3( viewMatrix ) ) * normal ); if ( lzn.z > 0.9 && lzq.z < ' + (CAMPER.basementHalfWidth + 0.0018).toFixed(4) + ' || lzn.y < - 0.9 && abs( lzq.y - ' + (CAMPER.wingBottomY - 0.001).toFixed(4) + ' ) < 0.0008 ) lzFragZone = 0; } }');      // the last line: the skin over the sink cabinet's hole in the basement's wall and in the wing (camper/exterior/shell.js)
   // Lamps: three unrolls its loops, pasting the full BRDF once per light (30x here) into every shader,
   // which made shaders slow to compile and to run. The rig's lamps have no shadow maps, so one real loop
   // that skips lamps that are off, out of range or in another zone does the same job.
@@ -326,23 +327,29 @@ vec3 lzLensSpecular( vec3 to, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, floa
 
 /** what a material's own shader changes were before the light was added: batch.js needs them again for its copy */
 export const ownCompile = new WeakMap();
+// `userData.room`: a material that knows better than the light zones' boxes where it is. 0 outdoors, 1 camper, 2 cab; OUTSIDE: a skin of the cab, its front face outdoors, its
+// back in the cab; INSIDE: cab, however far it reaches (but not in Explode). A number, not a line of its own in the shader, so that all of them share one program.
+export const OUTSIDE = 3, INSIDE = 4;
+const FACE = '#ifdef FLIP_SIDED\n#define lzOuterFace false\n#else\n#define lzOuterFace gl_FrontFacing\n#endif\n';      // see-through double-sided glass is drawn in two passes; in the back-face pass three turns gl_FrontFacing round
 
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
   const noSun = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
+  const room = { value: m.userData.room ?? -1 };
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = (shader, renderer) => {
-    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun;
+    if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room;
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
     shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\ncentroid varying vec3 vLzView;').replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\nuniform float noSun;\n' + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
+      .replace('#include <common>', '#include <common>\nuniform float noSun;\nuniform float ownRoom;\n' + FACE + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + chunks.LENS)
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
+    addSwitches(m, shader);
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
   m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');
@@ -390,7 +397,7 @@ export function installLightZones(app, { probes = true } = {}) {
     const mm = o.material; if (!mm) return;
     // every lit surface takes the sun's shadow: a mesh without the flag is sunlit straight through the walls
     if (o.isMesh && !o.receiveShadow && (Array.isArray(mm) ? mm[0] : mm)?.isMeshStandardMaterial) o.receiveShadow = true;
-    if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
+    for (const m of Array.isArray(mm) ? mm : [mm]) { patchMaterial(m); shareLate(m, o); }
   });
   sweep(); app.lightSweep = sweep;
   let late = false; app.scene.addEventListener('childadded', () => { late = true; });      // the photo ground arrives later: unpatched, it glared white through the door for its first 90 frames
