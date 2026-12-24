@@ -3,6 +3,7 @@
 // running lights; oval LED stop/tail/turn lamps reading app.vehicleLights;
 // rear + passenger porch lights.
 import * as THREE from 'three';
+import { far } from '../../core/far.js';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { createLight, getLight } from '../../core/lights.js';
@@ -42,12 +43,7 @@ function spill() {
 
 /** The tail lens as pictures: colour, surface slopes and what shines when it is on. */
 function tailMaps() {
-  const W = 480, H = 332, SX = 0.150, SY = 0.104, col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4), glow = new Uint8Array(W * H * 4), ss = THREE.MathUtils.smoothstep, near = (x) => Math.max(-1.5, Math.min(1.5, Math.round(x / 0.0188 - 0.5) + 0.5)) * 0.0188;
-  const inner = (x, y) => Math.hypot(x / 0.0545, y / 0.0330), opt = (x, y) => Math.hypot(x - near(x), y) / 0.0098, high = (x, y) => { const o = opt(x, y); if (o < 1) return 0.00042 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2) + 0.0006 * (1 - o * o); return inner(x, y) < 1 ? 0.00006 * (Math.cos(x / 0.0012 * Math.PI * 2) + Math.cos(y / 0.0012 * Math.PI * 2)) : 0; };
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W - 0.5) * SX, y = ((j + 0.5) / H - 0.5) * SY, o = opt(x, y), n = inner(x, y), q = (j * W + i) * 4, e = 0.0002, a = 1 - ss(o, 0.93, 1.0), b = 1 - ss(n, 0.985, 1.0);
-    const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [124 - 34 * b, 14 - 10 * b, 18 - 10 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
-    const sx = (high(x + e, y) - high(x - e, y)) / (2 * e), sy = (high(x, y + e) - high(x, y - e)) / (2 * e), l = 1 / Math.hypot(sx, sy, 1); nor.set([127.5 - 127.5 * sx * l, 127.5 - 127.5 * sy * l, 127.5 + 127.5 * l, 255], q);
-    const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 5 + 9 * halo + 74 * a * (1 - 0.5 * o), 5 + 6 * halo + 58 * a * (1 - 0.6 * o), 255], q); }
+  const W = 480, H = 332, [col, nor, glow] = [0, 1, 2].map(() => new Uint8Array(W * H * 4)); far('tailLens', [], (px) => { col.set(px.col); nor.set(px.nor); glow.set(px.glow); });      // worked out by another core
   const tex = (d, srgb) => { const t = new THREE.DataTexture(d, W, H); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
   return { map: tex(col, true), normal: tex(nor), glow: tex(glow, true) };
 }

@@ -3,11 +3,8 @@
 //   node scripts/geohash.mjs [--kind=pc|phone] [--qs=…] URL_BEFORE URL_AFTER       or one URL and --save=file.json / --with=file.json
 import { chromium, devices } from 'playwright-core'; import fs from 'node:fs';
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, kind = opt('kind', 'pc'), urls = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-// Chrome playing a phone paints letters now and then in this computer's own scale, not the phone's (edges of letters on the grid of pixels: another picture). A real phone has only one
-// scale, so here the browser gets the phone's for good.
-const hint = kind === 'phone' ? [`--force-device-scale-factor=${devices['Pixel 7'].deviceScaleFactor}`] : [];
 const take = async (url) => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', ...hint] });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
   try {
     const p = await (await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error') console.log('ERROR', m.text().slice(0, 300)); });
@@ -19,6 +16,8 @@ const take = async (url) => {
       Math.random = () => { Error.captureStackTrace(at); return at.stack.includes('generateUUID') ? ids() : rest(); };
       Date.prototype.getHours = () => 10; Date.prototype.getMinutes = () => 9;                                      // the clock in the dash
       let app; Object.defineProperty(window, '__app', { get: () => app, set(a) { app = a; a.precompile = () => { window.__stop = true; return new Promise(() => {}); }; } }); });
+    // Chrome playing a phone rounds the edges of letters in one of two ways, by chance (2 of 20 starts, old build and new alike). In a page that has shown something before it is always the same (16 of 16)
+    if (kind === 'phone') { await p.goto(new URL('/favicon.svg', url).href); await p.waitForTimeout(400); }
     await p.goto(url + (url.includes('?') ? '&' : '?') + 'noheat' + opt('qs', '')); await p.waitForFunction(() => window.__stop && window.__photoReady && window.__giReady && (window.__app._heads?.ready ?? true), null, { timeout: 100000, polling: 200 });
     return await p.evaluate(() => {
       const app = window.__app, mix = (bytes) => { const n = bytes.byteLength, w = n >> 2, a = (bytes.byteOffset & 3) ? new Uint32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + w * 4)) : new Uint32Array(bytes.buffer, bytes.byteOffset, w); let h = 0x9e3779b9 ^ n, k = 0x85ebca6b; for (let i = 0; i < w; i++) { h = Math.imul(h ^ a[i], 0x01000193); h ^= h >>> 15; k = Math.imul(k + a[i], 0x5bd1e995); k ^= k >>> 13; } const t = new Uint8Array(bytes.buffer, bytes.byteOffset + w * 4, n - w * 4); for (const x of t) h = Math.imul(h ^ x, 0x01000193); return (h >>> 0).toString(36) + (k >>> 0).toString(36); };
