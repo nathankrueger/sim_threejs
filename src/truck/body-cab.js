@@ -60,10 +60,27 @@ export function glassPoint(u, v, inset = 0) {
   return [WS.bx + (WS.tx - WS.bx) * v + (0.165 - 0.035 * c + 0.026 * Math.sin(c * Math.PI)) * (1 - q * q) - 0.012 * Math.sin(v * Math.PI) - inset, WS.by + (WS.ty - WS.by - WSC * q * q) * v - cornerDrop(xe, q), z];
 }
 /**
- * The black joint between roof and glass, as v on column q (−1..1): the middle part lies 4 cm further forward than the outer ones, an S-shaped step
- * between them at |z| 0.33 to 0.39 (9575, 2772).
+ * The black joint between roof and glass, as v on column q (-1..1): its middle part lies 2.5 cm further down the glass than the outer ones, with a soft S between them at |z| 0.25 to 0.41. Rays from 9575 (low, from
+ * the front) and 2772 (from above) put it at 0.81 to 0.85 in the middle, 0.86 to 0.88 outside: this is the mean of the two. The headliner's edge inside (`headRim`) runs parallel, 3 cm lower.
  */
-const jointV = (() => { const X = (z) => (z < 0.33 ? 3.452 : z < 0.39 ? 3.452 - 0.037 * ss(0.33, 0.39, z) : 3.415 - 0.115 * ((z - 0.39) / 0.28) ** 1.6), f = (q) => { let lo = 0.6, hi = 1; for (let i = 0; i < 26; i++) { const v = (lo + hi) / 2, p = glassPoint(0.5 + q / 2, v); if (p[0] > X(Math.abs(p[2]))) lo = v; else hi = v; } return lo; }; const memo = new Map(); return (q) => { const k = Math.round(Math.abs(q) * 2e4); let v = memo.get(k); if (v === undefined) memo.set(k, v = f(k / 2e4)); return v; }; })();
+const softS = (z) => ss(0.252, 0.408, z), jointV = (q) => 0.842 + 0.024 * softS(Math.abs(q) * glassPoint(1, 0.85)[2]);
+/** The glass at z off the middle and height v, `inset` behind its outer face. */
+export const glassAt = (z, v, inset = 0) => glassPoint(0.5 + z / (2 * glassPoint(1, v)[2]), v, inset);
+/** where the pillar trim ends on the glass at height v */
+export const pillarRim = (v) => { const p = glassPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; };
+/**
+ * The upper edge of the view through the windshield, [z, v] at t = 0 (middle) .. 1 (where the pillar trim takes over): one even curve that comes down 25 mm in the middle over a soft
+ * S on either side and turns into the pillar with a 5 to 6 cm radius. Rays through the headliner's edge in 0111, 1524 and 1527, all three from the driver's seat, meet our glass 0 to 15 mm above it, those
+ * from outside (2772) 30 mm below: the real glass stands a little differently, so it lies between the two.
+ */
+export const RIM_V = 0.75, RIM_T = 0.80;
+const rimV = (z) => 0.808 + 0.027 * softS(z) - 0.0835 * Math.max(0, z - 0.30) ** 2, RIM = (() => { const Z = 0.55, V = rimV(Z), k = -0.167 * (Z - 0.30), P = (v) => [pillarRim(v)[2], v]; return [[Z, V], [Z + 0.05, V + 0.05 * k], P(0.79), P(RIM_V)]; })();
+export function headRim(t) {
+  if (t <= RIM_T) { const z = RIM[0][0] * t / RIM_T; return [z, rimV(z)]; }
+  const q = Math.min(1, (t - RIM_T) / (1 - RIM_T)), u = 1 - q, w = [u ** 3, 3 * u * u * q, 3 * u * q * q, q ** 3]; return [0, 1].map((k) => RIM.reduce((a, p, i) => a + p[k] * w[i], 0));
+}
+/** outer edge of the black patch behind the sensor cover, half width at v: [solid black, dots] (0111, 5490, 7874) */
+export const PATCH = { v0: 0.722, solid: (v) => lerp(0.142, 0.168, (v - 0.7425) / 0.0745), dots: (v) => lerp(0.172, 0.200, (v - 0.7255) / 0.092) };
 /** Roof height as the headliner needs it: the panel, drawn down to the rail at the sides and the back. */
 export function roofY(x, z) {
   const f = ss(D.roofRailHalfW + 0.004, D.roofHalfW - 0.03, Math.abs(z)) * ss(1.50, 1.60, x);
@@ -302,11 +319,16 @@ export function buildCab(root) {
     const frit = Object.assign(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.5, side: THREE.DoubleSide }), { name: 'glassFrit' }), w = 0.030;
     const back = (u, v) => { const p = wsPoint(u, v, 0.004); p[1] -= 0.002; return p; }, put = (g) => root.add(Object.assign(new THREE.Mesh(g, frit), { name: 'glassFrit' }));
     for (const s of [1, -1]) put(patch((a, b) => { const v = a, d = w / (2 * (ws.bw + (ws.tw - ws.bw) * v)); return back(s > 0 ? 1 - d * b : d * b, v); }, 30, 1));
-    put(patch((a, b) => back(a, jV(a) + 0.006 - 0.062 * b), 80, 2));
-    // the dark cover of the camera and the mirror's foot behind the glass, with the Ford oval on it (triangulated from 2772 and 9575)
-    const cover = [[-0.225, 0], [0.176, 0], [0.172, 0.084], [-0.138, 0.090]], onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };
-    { const S = new THREE.ShapeGeometry(shapeFrom(fillet(cover, [0, 0, 0.012, 0.030], 5)), 6), g = subdivide(S, 0.05), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, ...onGlass(P.getX(i), P.getY(i), 0)); g.computeVertexNormals(); put(g); }
-    const mark = new THREE.Mesh(gridOn((a, b) => onGlass(0.069 - 0.098 * a, 0.028 - 0.054 * b, 0.0012), 8, 4), decalMat('glassFordOval', 256, 142, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 5; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
+    // along the top: from the joint down to the headliner's edge, the same curve; the dots below it are in overhead.js
+    { const T = [...Array.from({ length: 23 }, (_, i) => i / 22 * RIM_T), ...Array.from({ length: 10 }, (_, i) => RIM_T + (i + 1) / 10 * (1 - RIM_T))], A = [...T.slice(1).reverse().map((t) => -t), ...T], pos = [], idx = [];
+      A.forEach((t, i) => { const [z, v] = headRim(Math.abs(t)), sg = Math.sign(t) || 1, u = 0.5 + sg * Math.min(0.5, z / (2 * glassPoint(1, v)[2]) + 0.034 * ss(RIM_T, 1, Math.abs(t))); pos.push(...back(u, jV(u) + 0.006), ...back(0.5 + sg * z / (2 * glassPoint(1, v)[2]), v)); if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b, b - 1, b + 1); } });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); put(g); }
+    // behind the camera and the sensors, with the Ford oval on it (2772, 9575; its lower edge at the same height as from inside in 0111, 5490 and 7874)
+    const onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };
+    { const R = [], C = fillet([[-PATCH.solid(0.816), 0.816], [-PATCH.solid(0.7425), 0.7425], [-0.112, PATCH.v0], [0.112, PATCH.v0], [PATCH.solid(0.7425), 0.7425], [PATCH.solid(0.816), 0.816]].map(([z, v]) => [z, v * 0.92]), [0, 0.03, 0.02, 0.02, 0.03, 0], 5).map(([z, v]) => [z, v / 0.92]), n = C.length;
+      for (let i = 0; i < n >> 1; i++) { const [a, b] = [C[i], C[n - 1 - i]]; R.push(Array.from({ length: 9 }, (_, k) => { const p = glassAt(lerp(a[0], b[0], k / 8), a[1], 0.004); p[1] -= 0.002; return p; })); }
+      const g = patch((a, b) => { const f = b * (R.length - 1), r = Math.min(R.length - 2, Math.floor(f)); return R[r][Math.round(a * 8)].map((x, k) => lerp(x, R[r + 1][Math.round(a * 8)][k], f - r)); }, 8, R.length - 1); put(g); }
+    const mark = new THREE.Mesh(gridOn((a, b) => onGlass(0.069 - 0.098 * a, 0.028 - 0.054 * b, 0.0034), 8, 4), decalMat('glassFordOval', 256, 142, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 5; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
   }
   // ------------------------------------------------------------------- roof
   // panel between the two ditches; behind, it carries on over the rear edge down to the rear window
@@ -341,7 +363,6 @@ export function buildCab(root) {
   { const sB = backS(0, tTop); for (const s of [1, -1]) { const u = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? 1 - b1 : b1, v = 1.690 + (sB - 0.004 - 1.690) * a, t = topT(v), k = 0.032 * b - 0.012, p = shell(v, t), q = shell(v, t - 0.010); if (k <= 0) { const r = shell(v, t + k), n = frameAt(shell, v, t + Math.min(k, -0.004), 0.002)[2]; return [r[0] - n.x * 0.0022, r[1] - n.y * 0.0022, s * (r[2] - n.z * 0.0022)]; } const h = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = p[0] + (p[0] - q[0]) / h * k, z = Math.max(0, p[2] + (p[2] - q[2]) / h * k); return [x, Math.min(p[1] + 0.3 * k, roofTop(x, z) + blendY(x, z)) - 0.0028, s * z]; }, 90, 12), paint); u.name = 'roofRearEdgeUnder'; root.add(u); } }
   const roof = new THREE.Mesh(gridOn((a, b) => panelAt(1 - a, b), 100, 64), paint);
   roof.name = 'roofPanel'; roof.castShadow = roof.receiveShadow = true; root.add(roof);
-  { const l = new THREE.Mesh(gridOn((a, b) => panelAt(0.62 + 0.378 * a, b, 0.012), 14, 24), new THREE.MeshStandardMaterial({ name: 'headliner', color: 0x262524, roughness: 0.95, side: THREE.DoubleSide })); l.name = 'roofFrontLiner'; l.receiveShadow = true; root.add(l); }      // from the seats: the roof's front bend is lined down to the glass, no bare paint
   for (const s of [1, -1]) {                                     // the ditch itself: black, 9 mm down
     const sA = 1.612, f = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? b1 : 1 - b1, v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b, x = p[0] + T.x * w - N.x * 0.009, z = p[2] + T.z * w - N.z * 0.009; return [x, Math.min(p[1] + T.y * w - N.y * 0.009, roofTop(x, z) + blendY(x, z) - 0.007), s * z]; }, 90, 6), ditchMat); f.name = 'roofDitch'; root.add(f);
     const lip = new THREE.Mesh(gridOn((a, b) => panelAt(a, s > 0 ? 1 : 0, 0.012 * b), 100, 1), ditchMat); lip.name = 'roofDitchLip'; root.add(lip);      // dark: painted, this narrow wall drew a dashed line of its own along the roof

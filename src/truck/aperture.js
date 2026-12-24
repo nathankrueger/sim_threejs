@@ -8,8 +8,8 @@ import { D, beltAt, GHO, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { PM } from './doorpanel.js';
 import { bead, dense, fillet, lerp, sdf, ss } from './sculpt.js';
-import { headY } from './overhead.js';
-import { slab, shapeFrom } from './body-cab.js';
+import { headSide, hidden, SIDE } from './overhead.js';
+import { slab, shapeFrom, pillarRim, RIM_V } from './body-cab.js';
 import { label, labelMesh } from './dash-kit.js';
 import { FOOT } from './dash-low.js';
 
@@ -57,28 +57,34 @@ const plateZ = (x) => { const T = [[3.30, 0.8800], [3.40, 0.8765], [3.46, 0.8640
  */
 function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y) - d * CS];   // d behind the painted skin
-  const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014), inw = offPath(line, 1);
+  const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014).flatMap((p, i, a) => { const q = a[i + 1]; return q && p[0] > 3.09 && p[0] < 3.27 ? [p, ...[1, 2].map((k) => Object.assign(p.map((v, j) => lerp(v, q[j], k / 3)), { extra: true }))] : [p]; }), inw = offPath(line, 1);
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
   const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const i0 = line.findIndex((p) => p[1] > 1.45), TX = D.windshield.tx, i1 = line.findIndex((p) => p[0] < TX - 0.001), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
-  const glass = (v) => { const p = cab.wsPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; }, W0 = glass(0.02);
-  const inner = (i) => {                                         // where the trim ends: along the glass, then along the headliner
-    const x = line[i][0]; if (i < i0) return [W0[0], W0[1] - (1.45 - line[i][1]), W0[2]];
-    const g = glass(lerp(0.02, 0.985, Math.min(1, (len[i] - len[i0]) / (len[i1] - len[i0])))); if (x > 3.40) return g;
-    const X = Math.max(1.53, x); return mix3([x, g[1] - 0.012, g[2]], [X, headY(X, 0.585) - 0.0015, 0.585], ss(3.40, 3.27, x));
+  const W0 = pillarRim(0.02), seam = line.findIndex((p) => p[0] < 3.25), up = (i) => (len[i] - len[i0]) / (len[i1] - len[i0]), VS = lerp(0.02, 0.985, up(seam));      // seam: where the headliner laps over the pillar trim (5490, 5488, 7874)
+  // where the trim ends: along the glass up to the seam, round the corner of the windshield on the headliner's own edge, then into the headliner without a crease (n: which way it faces there)
+  const inner = (i) => {
+    const x = line[i][0]; if (i < i0) return { p: [W0[0], W0[1] - (1.45 - line[i][1]), W0[2]], on: 0 };
+    if (i <= seam) { const v = lerp(0.02, 0.985, up(i)); return { p: pillarRim(v - (VS - RIM_V) * ss(0.45, 1, v / VS) ** 1.5), on: 0 }; }
+    const d = Math.max(1.53, x) - 3.00, D1 = line[seam][0] - 3.00; return headSide(d <= 0 ? d : d + (SIDE - D1) * (d / D1) ** 2);
   };
   const rows = S.map((q, i) => {
-    const w = inner(i), r = ss(3.42, 3.27, line[i][0]), a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036), a2 = mix3([w[0] - 0.034, w[1] - 0.026, w[2] - 0.006], [w[0], w[1] - 0.012, w[2] + 0.030], r);
+    const { p: w, n, on } = inner(i), r = ss(3.42, 3.27, line[i][0]), k = i > seam ? Math.max(on, ss(0, 12, i - seam)) : 0, a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036); let a2 = [w[0] - 0.034, w[1] - 0.026, w[2] - 0.006];
+    if (n && k > 0) { const e = a0.map((v, j) => v - w[j]), h = e[0] * n[0] + e[1] * n[1] + e[2] * n[2], f = e.map((v, j) => v - h * n[j]), l = 0.42 * Math.hypot(...e) / Math.hypot(...f); a2 = mix3(a2, w.map((v, j) => v + f[j] * l), k); }
     const pts = Array.from({ length: 19 }, (_, j) => { const t = j / 18, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1, 2].map((k) => c[0] * a0[k] + c[1] * a1[k] + c[2] * a2[k] + c[3] * w[k]); });
-    const q2 = ss(3.40, 3.29, line[i][0]), tail = (a, b) => w.map((v, k) => v + lerp(a[k], b[k], q2));   // the last two: closing up to 1 mm short of the glass, or up behind the headliner
-    return [...pts, tail([0.0014, 0.0025, 0], [0.004, 0.012, -0.002]), tail([0.0025, 0.0044, 0], [0.008, 0.024, -0.003])];
+    const q2 = on, tail = (a, b) => w.map((v, k) => v + lerp(a[k], b[k], q2));   // the last two: closing up to 1 mm short of the glass, or up behind the headliner
+    return [...pts, tail([0.0014, 0.0025, 0], [0, 0.5 * hidden(w[0]), -0.002]), tail([0.0025, 0.0044, 0], [0, hidden(w[0]), -0.003])];
   });
   // the trim swells to meet the tweeter's mesh, so that it lies flush in it, and stands on the end of the dash as wide as that (7874, 5490); this point is where the views of 5488 and 5490 meet, within 0.2 mm
   const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; for (const r of rows) r.forEach((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); });
-  const seam = line.findIndex((p) => p[0] < 3.26), inside = () => [-0.6, -0.2, -0.7];
+  const inside = () => [-0.6, -0.2, -0.7];
   root.add(web(rows.slice(0, seam + 1), pillarTrim, 'aPillarTrim', inside));
-  root.add(web(rows.slice(seam).filter((_, i, a) => i < 2 || i % 2 === 0 || i === a.length - 1).map((r) => r.map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015; return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside));   // the headliner laps over the pillar trim
+  // the headliner's own edge over the doors laps over the pillar trim; its last columns take the headliner's direction, so that light runs across from one to the other
+  { const I = rows.map((_, i) => i).slice(seam).filter((i, k, a) => line[i][0] > 2.98 || k % 2 === 0 || k === a.length - 1), E = I.map(inner), C = rows[0].length;
+    const o = web(I.map((i, r) => rows[i].map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015 * (1 - E[r].on * ss(12, 18, j)); return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside), N = o.geometry.attributes.normal, was = N.array.slice(), F = I.findIndex((i) => line[i][0] < 3.04);
+    for (let r = 0; r < F; r++) for (let j = 2; j < 19; j++) { let x = 0, y = 0, z = 0; for (let k = -11; k <= 11; k++) { const q = (Math.min(F, Math.max(0, r + k)) * C + j) * 3, w = 12 - Math.abs(k); x += was[q] * w; y += was[q + 1] * w; z += was[q + 2] * w; } const l = Math.hypot(x, y, z); N.setXYZ(r * C + j, x / l, y / l, z / l); }      // round the windshield's corner, where the line it ends on turns: one soft bend of light, no fan of creases
+    E.forEach(({ n, on }, r) => { if (on) for (const [j, k] of [[13, 0.1], [14, 0.25], [15, 0.45], [16, 0.7], [17, 0.9], [18, 1], [19, 1], [20, 1]]) { const q = r * C + j, m = [N.getX(q), N.getY(q), N.getZ(q)].map((v, c) => lerp(v, n[c], k * on)), l = Math.hypot(...m); N.setXYZ(q, m[0] / l, m[1] / l, m[2] / l); } }); root.add(o); }
   root.add(web([seam, seam + 1].map((i) => rows[i].map(([x, y, z]) => [x + (i === seam ? 0.0004 : 0), y - 0.0002, z - 0.0002])), PM.pocket(), 'aPillarTrimSeam', inside));
   // painted hinge face between the shut line and the seal, ahead of the front door
   const hf = S.filter((q) => q.h > 0); root.add(web(hf.map((q) => [at(q.cx - q.ux * 0.002, q.cy - q.uy * 0.002, 0.028), at(q.cx - q.ux * 0.0015, q.cy - q.uy * 0.0015, 0.060), at(q.cx + q.ux * 0.001, q.cy + q.uy * 0.001, Math.min(q.d, 0.084)), at(lerp(q.cx, q.x, 0.55), lerp(q.cy, q.y, 0.55), lerp(0.050, 0.098, q.h)), at(q.x, q.y, q.d + 0.006)]), TM.jamb(), 'hingeFace', () => [0, 0, 1]));
@@ -111,7 +117,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
     const o = new THREE.Mesh(new THREE.LatheGeometry([[0.0340, -0.0060], [0.0318, -0.0006], [0.0306, 0.0004], [0.0296, 0.0001], [0.0291, -0.0014]].map(([r, z]) => new THREE.Vector2(r, z)), 36), pillarTrim); o.geometry.rotateX(Math.PI / 2); o.name = 'tweeterRim'; o.castShadow = o.receiveShadow = true; tw.add(o);
     const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#17181a'; k.fillRect(0, 0, W, H); k.fillStyle = '#75777b'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 5.4, 5.4); }), 0.0585, 0.0585); gr.position.z = -0.0006; gr.name = 'tweeterGrille'; tw.add(gr);
   }
-  return S;
+  return S.filter((_, i) => !line[i].extra);
 }
 
 export function buildApertures(root, cab, mats) {

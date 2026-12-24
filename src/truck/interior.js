@@ -59,7 +59,7 @@ function keepBehindSkin(root, names, d = 0.018) {
       for (let k = 0; k < 2; k++) { let b = null, bd = 0.02, at = -1; const az = Math.abs(v.z), { x, y } = v; for (let i = 0; i < Q.length; i += 6) { const dx = Q[i] - x, dy = Q[i + 1] - y, dz = Q[i + 2] - az, e = dx * dx + dy * dy + dz * dz; if (e < bd) { bd = e; at = i; } } if (at < 0) break; b = S[at / 6]; const h = (v.x - b[0]) * b[3] + (v.y - b[1]) * b[4] + (az - b[2]) * b[5] + d; if (h <= 0) break; v.set(v.x - b[3] * h, v.y - b[4] * h, sg * (az - b[5] * h)); moved = true; }
       v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z);
     }
-    if (moved) { P.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }
+    if (moved) { P.needsUpdate = true; const N = o.geometry.attributes.normal, was = N && N.count === P.count ? N.array.slice() : null; o.geometry.computeVertexNormals(); if (was) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.x > 1.90) o.geometry.attributes.normal.setXYZ(i, was[i * 3], was[i * 3 + 1], was[i * 3 + 2]); } o.geometry.computeBoundingSphere(); }
   });
 }
 
