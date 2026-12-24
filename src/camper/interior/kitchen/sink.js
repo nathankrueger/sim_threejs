@@ -63,7 +63,7 @@ export function buildSink(ctx) {
   const coverShape = roundedRectShape(bw - 0.006, bd - 0.006, 0.036); coverShape.holes.push(finger());
   const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 10 });
   cg.rotateX(-Math.PI / 2); cg.translate(0, 0.003, 0);
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 });
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1b, roughness: 0.55 });
   const board = new THREE.Mesh(cg, boardMat);
   { const f = new THREE.Shape(), X = bw / 2 - 0.013, Y = bd / 2 - 0.013, r = 0.026, d = holeY - 0.026;
     f.moveTo(-X + r, -Y); f.lineTo(X - r, -Y); f.quadraticCurveTo(X, -Y, X, -Y + r); f.lineTo(X, Y - r); f.quadraticCurveTo(X, Y, X - r, Y);

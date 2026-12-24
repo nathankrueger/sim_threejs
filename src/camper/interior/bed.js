@@ -115,7 +115,7 @@ export function buildBed(ctx) {
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [3.262, P, -zW + 0.003], [3.27, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
-  slab(root, [3.246, P + 0.002, -zW + 0.003], [3.261, P + 0.30, zW - 0.003], wood(), { grain: 'z', cast: false });
+  slab(root, [3.246, P + 0.002, -zW + 0.003], [3.261, P + 0.30, zW - 0.003], ply(), { grain: 'z', cast: false });
   { const y1 = 3.19, dy = y1 - 2.5, L = Math.hypot(dy, 0.8435 * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(0.8435); m.name = 'noseFeltSlope'; root.add(m); }
   hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.185, hMid: 0.095, flat: 0.10 }), [2.80, 3.222, 0], -Math.PI / 2, 'noseValance');
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
@@ -143,10 +143,10 @@ export function buildBed(ctx) {
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
     const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
     const [fz0, fz1] = lo(zi, zf), [dz0, dz1] = lo(zf, zh + side * 0.002), [rz0, rz1] = lo(zh + side * 0.002, zwall), [cz0, cz1] = lo(zf, zh);
-    slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], wood(), { grain: 'x' }).name = 'ledgeFace';
-    slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], wood(), { grain: 'x' }).name = 'ledgeWallRail';
+    slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], ply(), { grain: 'x' }).name = 'ledgeFace';
+    slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], ply(), { grain: 'x' }).name = 'ledgeWallRail';
     // fixed top between / beside the lids (the plain stretch next to the cubby in 3083)
-    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], wood(), { grain: 'x' }).name = 'ledgeTop';
+    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], ply(), { grain: 'x' }).name = 'ledgeTop';
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     const lidDepth = Math.abs(zh - zf) - 0.003;
@@ -176,8 +176,8 @@ export function buildBed(ctx) {
   faceFrame(tvRun, -cx1, -bx, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
   slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
-  slab(root, [bx, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], wood(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
-  for (const [a, b, gr] of [[[bx, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], wood(), { grain: gr, r: 0.002 });
+  slab(root, [bx, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], ply(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
+  for (const [a, b, gr] of [[[bx, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], ply(), { grain: gr, r: 0.002 });
   tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: THREE.MathUtils.degToRad(84), pull: {} });
   ctx.tvCubbyTop = cb1 + 0.058;
   { const sp = new THREE.Group(); sp.userData.static = true; sp.rotation.y = Math.PI / 2; sp.position.set(cx1 + 0.001, (nsTop + cb1) / 2 + 0.008, (zIn + zW) / 2 - 0.02); root.add(sp);
@@ -218,7 +218,7 @@ export function buildBed(ctx) {
   { const bead = new THREE.MeshStandardMaterial({ name: 'jointBead', color: 0xd9d5ca, roughness: 0.5 }), b = 0.0105; for (const [x0, x1] of [[E - 0.003, E + b], [WX - b, WX + 0.003]]) slab(root, [x0, K.CEIL - 0.0095, -zW + 0.004], [x1, K.CEIL + 0.006, zW - 0.004], bead, { r: 0.003, cast: false }).name = 'ceilingBead'; }
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.056 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
-  registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
+  registerInteractable([drape.mesh, drape.stack, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
   return { drapeAct, cabAct };
 }
@@ -230,14 +230,20 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
   g.rotateY(Math.PI / 2);
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'drapeCream', color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
+  // pushed together it is a stack of 34 folds in 10 cm: far too fine to be drawn fold by fold (every shadow edge across it broke up into dots, 3081). Then one smooth
+  // body stands in for it, and the folds are a picture that fades with distance
+  const PW = 0.10, D = 0.028, px = new Uint8Array(16 * 4); for (let i = 0; i < 16; i++) { const v = 255 * (0.80 + 0.20 * Math.sin((i + 0.5) / 16 * Math.PI) ** 0.6); px.set([v, v, v * 0.985, 255], i * 4); }
+  const lines = new THREE.DataTexture(px, 16, 1); lines.colorSpace = THREE.SRGBColorSpace; lines.wrapS = THREE.RepeatWrapping; lines.minFilter = THREE.LinearMipmapLinearFilter; lines.magFilter = THREE.LinearFilter; lines.generateMipmaps = true; lines.anisotropy = 8; lines.needsUpdate = true;
+  const pg = new THREE.BoxGeometry(D, H, PW), stack = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ name: 'drapeParked', color: 0xf4eddb, map: lines, roughness: 0.85 })); stack.castShadow = stack.receiveShadow = true; stack.position.set(x, (yTop + yBot) / 2, zStow + PW / 2);
+  { const n = pg.attributes.normal, uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, Math.abs(n.getX(i)) > 0.5 ? uv.getX(i) * N : 0.5); }
   const base = g.attributes.position.array.slice();
   const stile = meshBox(0.018, H + 0.006, 0.026, mat('plasticWhite'), [x, (yTop + yBot) / 2, zStow], { r: 0.003 });
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), mat('brass'));
-  root.add(mesh, stile, knob);
+  root.add(mesh, stack, stile, knob);
   const full = zFull - zStow - 0.026, pleat = full / N;
   function pose(t) {
-    const pos = g.attributes.position;
-    const width = 0.10 + (full - 0.10) * t, seg = width / (N * 2);
+    const pos = g.attributes.position; stack.visible = t < 0.01; mesh.visible = !stack.visible;
+    const width = PW + (full - PW) * t, seg = width / (N * 2);
     const depth = Math.min(0.03, Math.sqrt(Math.max(0, (pleat * 0.56) ** 2 - seg ** 2)) + 0.003);
     for (let i = 0; i < pos.count; i++) {
       const u = base[i * 3 + 2] + 0.5, y = base[i * 3 + 1], k = Math.round(u * N * 2);
@@ -247,7 +253,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
     stile.position.z = zStow + width + 0.013; knob.position.set(x - 0.016, (yTop + yBot) / 2, stile.position.z);
   }
   pose(0);
-  return { mesh, stile, knob, pose };
+  return { mesh, stack, stile, knob, pose };
 }
 
 /** One black curtain: hangs from the track at zEdge, gathered at the tie when open, drawn to zMeet when closed. */

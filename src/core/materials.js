@@ -38,7 +38,7 @@ const defs = {
   decalBlack: () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35 }),
   decalCharcoal: () => new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.4 }),
   windowFrameBlack: () => new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.55 }),
-  windowFrameCream: () => new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5 }),
+  windowFrameCream: () => new THREE.MeshStandardMaterial({ color: 0xdad4c2, roughness: 0.5 }),
   // Dometic acrylic double-pane: dark tint, glossy, slightly see-through
   acrylicTinted: () => new THREE.MeshPhysicalMaterial({
     color: 0x2a2c2e, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.55,
@@ -85,16 +85,16 @@ const defs = {
   // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m
   greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.4, 0.4), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
   // the same oak stained darker: the trim round the bed opening, the rail over it (3085)
-  greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.50, 0.49, 0.47); return m; },
+  greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.40, 0.385, 0.36); return m; },
   // charcoal-stained veneer behind them and on the big walls, satin; tile 2.4 × 1.2 m
   greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
   counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.7 }), T.surface('counter'), 1, 1),
   wallpaper: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84 }), T.surface('linen'), DENSITY.wallpaper, DENSITY.wallpaper),
-  ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
+  ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.36, 0.36), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
   // the black padded accents of the camper (window valances, bed valances, over the bath door): one smooth leather everywhere, only a hint of grain (user; 3079, 3093)
   valanceLeather: () => {
     const s = T.leatherette('black', '#1c1c1d');
-    return noSun(new THREE.MeshPhysicalMaterial({ name: 'valanceLeather', color: 0x19191b, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.50, sheen: 0.18, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x3a3a3c) }));
+    return noSun(new THREE.MeshPhysicalMaterial({ name: 'valanceLeather', color: 0x191918, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.50, sheen: 0.18, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x3a3a39) }));
   },
   valanceLining: () => {
     const s = T.leatherette('steelgrey', '#585b5f');

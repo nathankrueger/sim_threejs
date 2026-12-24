@@ -96,7 +96,7 @@ export function cushionVinyl(tone, seam) {
   const key = tone + seam; if (_vinyl.has(key)) return _vinyl.get(key);
   const [base, thread] = { black: ['#17181a', '#4e5053'], grey: ['#8c878a', '#625e63'] }[tone].map(hexToRgb);
   let set, color = 0xffffff;
-  if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x17181a : 0x8c878a; }
+  if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x181818 : 0x8c878a; }
   else {
     const n = makeNoise(151), n2 = makeNoise(152), H = 512, W = 512, mm = 80 / W, ST = 19;        // mm per pixel; stitches per tile
     set = generateSet(`cushionSheet_${tone}`, W, H, (u, v) => {

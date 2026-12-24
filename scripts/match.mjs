@@ -7,6 +7,7 @@
 //   node scripts/match.mjs set PHOTO [--ids=a+b] [--time=0.9] [--js=…] [--note=…] [--skip=why]   what has to be open or lit for this photo; --skip: it cannot be matched
 //   node scripts/match.mjs list                                            photos with a saved camera
 //   node scripts/match.mjs js 'return app.renderer.info.render' --via=PORT  runs a line in the simulator that is open there
+//   node scripts/match.mjs view "x,y,z@tx,ty,tz[/fov]" FILE.png …          any other camera, with --ids, --time, --js, --size=1200x900
 //   node scripts/match.mjs serve PORT                                      keeps one simulator open; add --via=PORT to `points` and `shot` and they answer in seconds.
 //                                                                          After a change of the code: node scripts/match.mjs reload --via=PORT. --tag=NAME keeps the files of several users apart
 // PHOTO: name in _assets/ without ending (IMG_3062 or 3062). Pixels are those of the upright photo at its full size. Cameras: docs/photo-cameras.json.
@@ -107,7 +108,17 @@ p = Image.new('RGB', (a.width * 2 + 12, a.height), (255, 0, 255)) if a.width <= 
 }
 /** runs a line of javascript in the open simulator (it gets `app`) and prints what it returns */
 async function js(S, [code], o, say) { say(JSON.stringify(await S.page.evaluate(async (c) => (0, eval)(`(async (app) => { ${c} })`)(window.__app), code)) ?? 'nothing'); }
-const JOBS = { points, shot, js };
+/** any camera: view "x,y,z@tx,ty,tz[/fov]" FILE.png … with --ids, --time, --js, --size=WxH like `shot` */
+async function view(S, list, o, say) {
+  const [w, h] = String(o.size || '1200x900').split('x').map(Number), ids = String(o.ids ?? '').split('+').filter(Boolean);
+  for (let i = 0; i + 1 < list.length; i += 2) {
+    const v = parseView(list[i], { w, h, f: h / 2 / Math.tan(Math.PI / 8) }); await S.look(v, { w, h }, Math.max(w, h));
+    if (!i) { await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app; app.setTimeOfDay(time); for (const id of ids) app.press(id, true); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? 0.5), ids, js: o.js || '' }); }
+    await S.page.waitForTimeout(+(o.settle || 1500)); if (!o.settle) await settled(S.page); await S.page.screenshot({ path: path.resolve(list[i + 1]) }); say(list[i + 1]);
+  }
+  if (ids.length && S.stays) { await S.page.evaluate((ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }
+}
+const JOBS = { points, shot, js, view };
 if (cmd === 'serve') {                                                    // one simulator that stays open: the other commands use it with --via=PORT
   const http = await import('node:http'); let S = await openSim(), queue = Promise.resolve(); S.stays = true; await S.page.evaluate(() => window.__hold(true));
   http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { queue = queue.then(async () => { const { cmd, rest, opt } = JSON.parse(b), out = []; try { if (cmd === 'reload') { await S.close(); S = await openSim(); S.stays = true; out.push('reloaded'); } else { await S.page.evaluate(() => window.__hold(false)); await JOBS[cmd](S, rest, opt, (t) => out.push(t)); } } catch (e) { out.push('FAILED ' + e.message.split('\n')[0]); } await S.page.evaluate(() => window.__hold(true)).catch(() => {}); r.end(out.join('\n') + '\n'); }); }); }).listen(+rest[0], '127.0.0.1', () => console.log(`simulator open on ${rest[0]}`));

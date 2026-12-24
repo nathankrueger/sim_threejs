@@ -72,7 +72,8 @@ function wood(name, [W, H], TU, TV, boards, { seed, light, mid, dark, poreDepth,
       let r = Math.sqrt(yy * yy + z * z) + 0.0024 * fbm(n[1], u, v, { freqX: 7, freqY: 26, octaves: 4 }) + (b.wob ?? 0.0009) * fbm(n[4], u, v, { freqX: Math.round(TU / 0.085), freqY: Math.round(TV / 0.030), octaves: 3 });      // ragged tips
       r += b.w * 0.9 * Math.sin(r / b.w * 0.41 + k) + b.w * 0.6 * Math.sin(r / b.w * 0.17 + 2 * k);                              // good and bad years
       const p = r / b.w, f = p - Math.floor(p), yr = Math.abs(Math.sin(Math.floor(p) * 12.9898 + k) * 43758.5453) % 1;
-      early[y * W + x] = (f < 0.10 ? f / 0.10 : Math.max(0, 1 - (f - 0.10) / (0.34 + 0.24 * yr)) ** 1.3) * (0.55 + 0.45 * yr);
+      const lw = (b.line ?? 0.44) * (0.75 + 0.5 * yr), rag = b.line ? 0.17 * fbm(n[2], u, v, { freqX: 24, freqY: 700, octaves: 2 }) : 0;                // width of the dark band as a part of the ring; torn along the grain
+      early[y * W + x] = (f < 0.06 ? f / 0.06 : Math.max(0, 1 - Math.max(0, f + rag - 0.06) / lw) ** 1.1) * (0.55 + 0.45 * yr) * (b.line ? clamp01(1 + 1.5 * fbm(n[3], u, v, { freqX: 30, freqY: 260, octaves: 2 })) : 1);
     }
   }
   const mm = pu / 1000, across = pv / 1000;
@@ -101,25 +102,25 @@ const gen = {
     wood('oak', [1024, 4096], 1.2, 1.2, [
       flat(0, 0.050, 0.0032, 0.11, 0.05, 0.6, 0.004), flat(1, 0.060, 0.0040, -0.14, -0.07, 0.1, 0.006), flat(2, 0.045, 0.0030, 0.13, 0.10, 0.8, 0.004), flat(3, 0.050, 0.0045, -0.09, -0.01, 0.3, 0.007),
       flat(4, 0.055, 0.0036, 0.15, -0.10, 0.0, 0.004), flat(5, 0.050, 0.0048, 0.08, 0.06, 0.9, 0.008), flat(6, 0.060, 0.0033, -0.12, 0.07, 0.3, 0.004), [0.525, 0.6, { z: 0.052, w: 0.0042, y: 0.10, tone: 0, warm: 0, amp: 0.006, pores: 0, end: true }],
-      [0.6, 0.9, { z: 0.075, w: 0.0082, y: 0.030, tone: -0.06, warm: 0.45, amp: 0.004, rise: 0.085, pores: 0.8, ring: 1.15, wob: 0.0045 }], [0.9, 1.2, { z: 0.080, w: 0.0074, y: -0.045, tone: -0.10, warm: 0.25, amp: 0.005, rise: -0.080, pores: 0.8, ring: 1.1, wob: 0.0045 }],
-    ], { seed: 101, light: hex('#b49b7e'), mid: hex('#907a63'), dark: hex('#4b4038'), poreDepth: 0.86, ringDepth: 0.20, relief: 0.30, gloss: 0.50, mean: [0.2456, 0.1806, 0.1192] });
+      [0.6, 0.9, { z: 0.066, w: 0.0060, y: 0.030, tone: -0.06, warm: 0.45, amp: 0.004, rise: 0.075, wob: 0.0034, line: 0.36 }], [0.9, 1.2, { z: 0.070, w: 0.0054, y: -0.045, tone: -0.10, warm: 0.25, amp: 0.005, rise: -0.070, wob: 0.0034, line: 0.36 }],
+    ], { seed: 101, light: hex('#b49b7e'), mid: hex('#907a63'), dark: hex('#4b4038'), poreDepth: 0.86, ringDepth: 0.20, relief: 0.30, gloss: 0.50, mean: [0.2520, 0.1800, 0.1175] });
   },
   // oak veneer, stained charcoal: every fixed panel, face frame and the wall at the dinette (3110, 3122, 3096, 3103). Broad arches 10-20 cm wide of dark wavy
   // lines with calm fields between them, straight lines only toward the sides of a leaf; satin, so it goes pale grey in raking light
   ply() {
-    const b = (v0, v1, z, w, y, tone, rise) => [v0, v1, { z, w, y, tone, warm: 0.1, amp: 0.010, rise, wob: 0.0052 }];
-    wood('ply', [1536, 3072], 2.4, 1.2, [b(0, 0.27, 0.115, 0.0142, 0.030, 0.03, 0.150), b(0.27, 0.61, 0.130, 0.0165, -0.030, -0.02, 0.170), b(0.61, 0.90, 0.110, 0.0134, -0.040, 0.01, 0.160), b(0.90, 1.2, 0.125, 0.0155, 0.020, -0.03, 0.180)],
-      { seed: 211, light: hex('#5b5654'), mid: hex('#4c4745'), dark: hex('#292424'), poreDepth: 0.46, ringDepth: 0.33, relief: 0.22, gloss: 0.46, mean: [0.1160, 0.1060, 0.0990], strength: 0.7 });
+    const b = (v0, v1, z, w, y, tone, rise) => [v0, v1, { z, w, y, tone, warm: 0.1, amp: 0.009, rise, wob: 0.0034, line: 0.30 }];
+    wood('ply', [1536, 3072], 2.4, 1.2, [b(0, 0.16, 0.062, 0.0082, 0.012, 0.03, 0.105), b(0.16, 0.33, 0.070, 0.0096, -0.020, -0.02, 0.120), b(0.33, 0.47, 0.055, 0.0076, 0.030, 0.01, 0.090), b(0.47, 0.64, 0.066, 0.0090, -0.010, -0.01, 0.115), b(0.64, 0.80, 0.060, 0.0080, 0.022, 0.03, 0.100), b(0.80, 0.97, 0.072, 0.0098, -0.028, 0, 0.125), b(0.97, 1.2, 0.068, 0.0086, 0.015, -0.03, 0.110)],
+      { seed: 211, light: hex('#5a5652'), mid: hex('#4d4945'), dark: hex('#2b2726'), poreDepth: 0.55, ringDepth: 0.36, relief: 0.22, gloss: 0.46, mean: [0.1140, 0.1070, 0.0920], strength: 0.7 });
   },
   // linen-look vinyl on the walls (3066, 3065, 3096): plain weave of 0.78 mm threads. In some places the upright threads lie on top, in others the
   // level ones, in between they alternate like a chessboard; every thread changes its tone along its length, and dark grey-brown ones run 5-60 mm.
-  // Contrast by size of detail as in 3066 and 3065 (box means over 0.25 / 0.5 / 1 / 2 / 4 / 8 mm: 0.34 0.28 0.18 0.11 0.06 0.03), no blotches. One tile = 0.40 m
+  // Contrast by size of detail as in 3066 and 3065 (box means over 0.25 / 0.5 / 1 / 2 / 4 / 8 mm: 0.36 0.31 0.23 0.15 0.09 0.05), no blotches. One tile = 0.40 m
   linen() {
     const R = rng(31), P = 4, N = S / P, mm = S / 400, buf = () => [new Float32Array(S * S), new Float32Array(S * S)], dark = buf(), pale = buf(), n = [32, 33, 34, 35, 36, 37].map(makeNoise);      // [level threads, upright threads]
     for (let d = 0; d < 2; d++) {
       const lay = (b, count, len, w, a, wob = 0.03) => { for (let k = 0; k < count; k++) stroke(b[d], d, Math.floor(R() * N) * P + 1.5 + (R() - 0.5) * 0.8, R() * S, len() * mm, w(), a(), R, wob); };
-      lay(dark, d ? 1700 : 2100, () => 5 + 42 * R() ** 1.9, () => 0.60 + 0.6 * R(), () => 0.42 + 0.55 * R());                 // the dark threads one sees from a metre away
-      lay(dark, 7500, () => 5 + 22 * R() ** 1.5, () => 0.6 + 0.6 * R(), () => 0.18 + 0.36 * R() ** 1.2);
+      lay(dark, d ? 1500 : 1900, () => 7 + 46 * R() ** 1.8, () => 0.95 + 0.85 * R(), () => 0.55 + 0.45 * R());                 // the dark threads one sees from a metre away, about a millimetre thick
+      lay(dark, 5200, () => 5 + 20 * R() ** 1.5, () => 0.8 + 0.7 * R(), () => 0.18 + 0.36 * R() ** 1.2);
       lay(dark, 13000, () => 2.5 + 9 * R(), () => 0.7 + 0.5 * R(), () => 0.12 + 0.28 * R());
       lay(pale, 8000, () => 6 + 30 * R() ** 1.7, () => 1.0 + 0.5 * R(), () => 0.25 + 0.75 * R());
     }
@@ -139,38 +140,38 @@ const gen = {
     for (let i = 0; i < S * S; i++) { const l = L[i] / mean, k = clamp01(1 - l) * 0.22; [1.052 + k, 1, 0.885 - k * 0.8].forEach((t, c) => { col[i * 3 + c] = 255 * Math.min(1, l * M * t) ** (1 / 2.2); }); }
     save('linen', col, h, ro, 1.0, { mean: [0.6056, 0.5723, 0.5159], quality: 80 });
   },
-  // the knitted cloth on ceiling, soffits, nose and over the door (3067, 3093, 3121, 3079): fat loops in offset rows, 7.0 mm apart along a row and 3.2 mm from
-  // row to row, so that they line up in slanting ribs 4.8 mm apart; each loop leans along its rib, no two alike, with a thin nap on top. One tile = 0.40 m
+  // the knitted cloth on ceiling, soffits, nose and over the door (3067, 3093, 3121, 3079): little fat loops in offset rows, 5.7 mm apart along a row and 2.7 mm from
+  // row to row, no two alike, with dark gaps between them, so that one sees the loops in flat light too; a thin nap on top. One tile = 0.40 m
   felt() {
-    const R = rng(44), C = 57, Q = 124, mm = S / 400, loop = new Float32Array(S * S), nap = new Float32Array(S * S), n = [41, 42, 43, 44, 45].map(makeNoise), base = hex('#c9beab');
-    for (let k = 0; k < 210000; k++) stroke(nap, R() < 0.5 ? 0 : 1, R() * S, R() * S, 4 + 12 * R(), 0.6, 0.2 + 0.8 * R(), R, 1.6);
+    const R = rng(44), C = 70, Q = 148, mm = S / 400, loop = new Float32Array(S * S), nap = new Float32Array(S * S), n = [41, 42, 43, 44, 45].map(makeNoise), base = hex('#c9beab');
+    for (let k = 0; k < 260000; k++) stroke(nap, R() < 0.5 ? 0 : 1, R() * S, R() * S, 4 + 12 * R(), 0.6, 0.2 + 0.8 * R(), R, 1.6);
     for (let j = 0; j < Q; j++) for (let i = 0; i < C; i++) {
-      const cx = (i + (j & 1) / 2 + 0.25) * S / C + (R() - 0.5) * 1.3 * mm, cy = (j + 0.5) * S / Q + (R() - 0.5) * 1.0 * mm, a = Math.PI / 4 + (R() - 0.5) * 0.7, ca = Math.cos(a), sa = Math.sin(a), la = (1.50 + 0.7 * R()) * mm, lb = (1.15 + 0.3 * R()) * mm, top = 0.72 + 0.56 * R(), r = Math.ceil(la * 2.2);
+      const cx = (i + (j & 1) / 2 + 0.25) * S / C + (R() - 0.5) * 1.7 * mm, cy = (j + 0.5) * S / Q + (R() - 0.5) * 1.3 * mm, a = Math.PI / 4 + (R() - 0.5) * 1.5, ca = Math.cos(a), sa = Math.sin(a), la = (1.15 + 0.6 * R()) * mm, lb = (0.95 + 0.3 * R()) * mm, top = 0.62 + 0.76 * R(), r = Math.ceil(la * 2.2);
       for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const dx = x - cx, dy = y - cy, p = (dx * ca + dy * sa) / la, q = (-dx * sa + dy * ca) / lb; loop[wrap(y) * S + wrap(x)] += top * Math.exp(-p * p - q * q); }
     }
     const col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S).fill(0.95);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const u = x / S, v = y / S, X = wrap(Math.round(x + 9 * fbm(n[3], u, v, { freqX: 90, freqY: 90, octaves: 2 }))), Y = wrap(Math.round(y + 9 * fbm(n[4], u, v, { freqX: 90, freqY: 90, octaves: 2 }))), i = y * S + x;      // frayed outlines
-      const f = fbm(n[0], u, v, { freqX: 260, freqY: 260, octaves: 2 }), g = fbm(n[1], u, v, { freqX: 80, freqY: 80, octaves: 3 }), l = 1 - Math.exp(-1.5 * loop[Y * S + X]), t = l + g * 0.16 + f * 0.14 + (nap[i] - 0.3) * 0.10;
-      const m = 0.96 * (0.90 + 0.15 * t); for (let c = 0; c < 3; c++) col[i * 3 + c] = base[c] * m; h[i] = 0.60 * t;
+      const u = x / S, v = y / S, X = wrap(Math.round(x + 9 * fbm(n[3], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), Y = wrap(Math.round(y + 9 * fbm(n[4], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), i = y * S + x;      // frayed outlines
+      const f = fbm(n[0], u, v, { freqX: 260, freqY: 260, octaves: 2 }), g = fbm(n[1], u, v, { freqX: 80, freqY: 80, octaves: 3 }), l = 1 - Math.exp(-1.7 * loop[Y * S + X]), t = l + g * 0.20 + f * 0.16 + (nap[i] - 0.3) * 0.10;
+      const m = 0.96 * (0.81 + 0.23 * t); for (let c = 0; c < 3; c++) col[i * 3 + c] = Math.min(255, base[c] * m); h[i] = 0.60 * t;
     }
-    save('felt', col, h, ro, 2.2, { small: true, mean: [0.5194, 0.4578, 0.3642] });
+    save('felt', col, h, ro, 1.8, { small: true, mean: [0.5194, 0.4578, 0.3642] });
   },
   // Montana Dusk laminate (3096, 3098): short torn bristles, 1-3 mm long, of brown-black, warm grey, tan and cream lying over each other every which way, darker and
   // paler spots of about a centimetre; no blue and no big patches. One tile = 0.40 m
   counter() {
-    SX = SY = 1536; const N = SX * SY, mm = SX / 400, R = rng(56), n = [51, 52, 53].map(makeNoise), pal = ['#292522', '#3f3a35', '#625c54', '#857d70', '#ab9f86', '#d6ccb3'].map(hex), buf = new Float32Array(N * 3), lum = new Float32Array(N);
+    SX = SY = 1536; const N = SX * SY, mm = SX / 400, R = rng(56), n = [51, 52, 53].map(makeNoise), pal = ['#292522', '#3f3a35', '#625c54', '#857d70', '#a69b84', '#c6bba2'].map(hex), buf = new Float32Array(N * 3), lum = new Float32Array(N);
     for (let y = 0; y < SY; y++) for (let x = 0; x < SX; x++) { const i = y * SX + x, t = clamp01(0.5 + 1.1 * fbm(n[0], x / SX, y / SY, { freqX: 90, freqY: 90, octaves: 3, gain: 0.6 })); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(pal[1][c], pal[3][c], t); lum[i] = t; }
-    for (let k = 0; k < 330000; k++) {
+    for (let k = 0; k < 300000; k++) {
       const x0 = R() * SX, y0 = R() * SY, u = x0 / SX, v = y0 / SY, spot = fbm(n[1], u, v, { freqX: 44, freqY: 44, octaves: 4, gain: 0.75 }), turn = fbm(n[2], u, v, { freqX: 40, freqY: 40, octaves: 2 });
-      const g = clamp01(0.46 + 1.75 * spot + (R() - 0.5) * 0.85), j = Math.min(5, g ** 1.15 * 6 | 0), p = pal[j], a = turn * 9 + (R() - 0.5) * 1.3, dx = Math.cos(a), dy = Math.sin(a), len = (0.7 + 1.5 * R() ** 1.6) * mm, w = (0.18 + 0.30 * R()) * mm, al = 0.30 + 0.45 * R();
+      const g = clamp01(0.46 + 0.95 * spot + (R() - 0.5) * 0.92), j = Math.min(5, g ** 1.15 * 6 | 0), p = pal[j], a = turn * 9 + (R() - 0.5) * 1.3, dx = Math.cos(a), dy = Math.sin(a), len = (0.8 + 1.4 * R() ** 1.6) * mm, w = (0.26 + 0.34 * R()) * mm, al = 0.30 + 0.45 * R();
       for (let y = Math.floor(y0 - len / 2 - w); y <= y0 + len / 2 + w; y++) for (let x = Math.floor(x0 - len / 2 - w); x <= x0 + len / 2 + w; x++) {
         const X = x - x0, Y = y - y0, l = Math.abs(X * dx + Y * dy) / (len / 2), q = Math.abs(-X * dy + Y * dx); if (l > 1) continue; const f = clamp01(w * (1 - 0.7 * l) + 0.5 - q) * al; if (f <= 0) continue;
         const i = wrap(y, SY) * SX + wrap(x, SX); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(buf[i * 3 + c], p[c], f); lum[i] = lerp(lum[i], j / 5, f);
       }
     }
     const h = lum.map((v) => 0.5 + v * 0.05), ro = lum.map((v) => 0.43 + v * 0.03);
-    save('counter', Uint8ClampedArray.from(buf), h, ro, 0.5, { mean: [0.1680, 0.1520, 0.1260], quality: 80 });
+    save('counter', Uint8ClampedArray.from(buf), h, ro, 0.5, { mean: [0.1560, 0.1390, 0.1100], quality: 80 });
   },
   // wood-look tile vinyl on the raised floor (3105, 3104, 3106): rows of three widths, thin pale joints. Rows and joints of the first 0.62 m are the ones on the step in 3104/3105.
   // One tile = 1.24 m; u runs along the rows
