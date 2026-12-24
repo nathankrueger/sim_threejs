@@ -57,7 +57,7 @@ const plateZ = (x) => { const T = [[3.30, 0.8800], [3.40, 0.8765], [3.46, 0.8640
  */
 function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y) - d * CS];   // d behind the painted skin
-  const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014).flatMap((p, i, a) => { const q = a[i + 1]; return q && p[0] > 3.09 && p[0] < 3.27 ? [p, ...[1, 2].map((k) => Object.assign(p.map((v, j) => lerp(v, q[j], k / 3)), { extra: true }))] : [p]; }), inw = offPath(line, 1);
+  const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014).flatMap((p, i, a) => { const q = a[i + 1]; return q && p[0] > 3.16 && p[0] < 3.27 ? [p, ...[1, 2].map((k) => Object.assign(p.map((v, j) => lerp(v, q[j], k / 3)), { extra: true }))] : [p]; }), inw = offPath(line, 1);
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
   const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));

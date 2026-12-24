@@ -79,6 +79,10 @@ export function headRim(t) {
   if (t <= RIM_T) { const z = RIM[0][0] * t / RIM_T; return [z, rimV(z)]; }
   const q = Math.min(1, (t - RIM_T) / (1 - RIM_T)), u = 1 - q, w = [u ** 3, 3 * u * u * q, 3 * u * q * q, q ** 3]; return [0, 1].map((k) => RIM.reduce((a, p, i) => a + p[k] * w[i], 0));
 }
+/** the same curve moved d metres into the view, square to itself, as [z, v] */
+export const rimOff = (t, d) => { const S = 0.92, [z, v] = headRim(t), [a, b] = headRim(Math.max(0, t - 0.002)), [e, f] = headRim(Math.min(1, t + 0.002)), dz = e - a, dv = (f - b) * S, m = Math.hypot(dz, dv) || 1; return [z + dv / m * d, v - dz / m * d / S]; };
+/** how far the black border shows below the headliner: nothing along the top, 8 mm round the corners and down the pillars (5490) */
+export const rimBlack = (t) => 0.008 * ss(0.82, 0.93, t);
 /** outer edge of the black patch behind the sensor cover, half width at v: [solid black, dots] (0111, 5490, 7874) */
 export const PATCH = { v0: 0.722, solid: (v) => lerp(0.142, 0.168, (v - 0.7425) / 0.0745), dots: (v) => lerp(0.172, 0.200, (v - 0.7255) / 0.092) };
 /** Roof height as the headliner needs it: the panel, drawn down to the rail at the sides and the back. */
@@ -319,9 +323,9 @@ export function buildCab(root) {
     const frit = Object.assign(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.5, side: THREE.DoubleSide }), { name: 'glassFrit' }), w = 0.030;
     const back = (u, v) => { const p = wsPoint(u, v, 0.004); p[1] -= 0.002; return p; }, put = (g) => root.add(Object.assign(new THREE.Mesh(g, frit), { name: 'glassFrit' }));
     for (const s of [1, -1]) put(patch((a, b) => { const v = a, d = w / (2 * (ws.bw + (ws.tw - ws.bw) * v)); return back(s > 0 ? 1 - d * b : d * b, v); }, 30, 1));
-    // along the top: from the joint down to the headliner's edge, the same curve; the dots below it are in overhead.js
+    // along the top: from the joint down to the headliner's edge, the same curve, a little beyond it round the corners; the dots below it are in overhead.js
     { const T = [...Array.from({ length: 23 }, (_, i) => i / 22 * RIM_T), ...Array.from({ length: 10 }, (_, i) => RIM_T + (i + 1) / 10 * (1 - RIM_T))], A = [...T.slice(1).reverse().map((t) => -t), ...T], pos = [], idx = [];
-      A.forEach((t, i) => { const [z, v] = headRim(Math.abs(t)), sg = Math.sign(t) || 1, u = 0.5 + sg * Math.min(0.5, z / (2 * glassPoint(1, v)[2]) + 0.034 * ss(RIM_T, 1, Math.abs(t))); pos.push(...back(u, jV(u) + 0.006), ...back(0.5 + sg * z / (2 * glassPoint(1, v)[2]), v)); if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b, b - 1, b + 1); } });
+      A.forEach((t, i) => { const [z, v] = rimOff(Math.abs(t), rimBlack(Math.abs(t))), sg = Math.sign(t) || 1, u = 0.5 + sg * Math.min(0.5, z / (2 * glassPoint(1, v)[2]) + 0.034 * ss(RIM_T, 1, Math.abs(t))); pos.push(...back(u, jV(u) + 0.006), ...back(0.5 + sg * z / (2 * glassPoint(1, v)[2]), v)); if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b, b - 1, b + 1); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); put(g); }
     // behind the camera and the sensors, with the Ford oval on it (2772, 9575; its lower edge at the same height as from inside in 0111, 5490 and 7874)
     const onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };

@@ -7,7 +7,7 @@ import { D } from './dims.js';
 import { TM, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { roundedRectShape, cylinderBetween } from '../core/geom.js';
-import { slab, shapeFrom, roofY, headRim, glassAt, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
+import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
 import { ss, lerp, fillet, dense, relief, bead, sdf } from './sculpt.js';
@@ -154,7 +154,7 @@ export function buildOverhead(g, cab, out) {
     const soft = (t) => { const q = Math.min(1, Math.max(0, t)); return q * (1.5 - 0.5 * q * q); };      // deepest at its rear, rising to the front rim: that slope carries the slots
     const n = (x, y) => { const h = -0.0190 * ss(-0.002, 0.040, hollow(x, y)) * soft((0.048 - x) / 0.080), top = lerp(-0.0080, -0.0008, ss(-0.046, 0.034, x)), e = Math.max(0, 1 - (wide(x) - Math.abs(y)) / 0.034), q = Math.sqrt(Math.max(0, 1 - Math.min(1, e) ** 2)); return lerp(h, Math.max(h, top), ss(-0.024, 0, wd(x, y))) - lerp(0.030, 0.0015, ss(-0.055, 0.070, x)) * (1 - q); };
     const depth = (x, y) => { const p = x + X; let a = 0.5, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (glassAt(-y, m)[0] > p) a = m; else b = m; } return -Math.max(0.004, Math.min(0.050, glassAt(-y, a)[1] - 0.0065 - yb(p))); };
-    mesh(c, relief(out, [], n, { roll: 0.0075, skirt: depth, cell: 0.018, k: 3, step: 0.012, fine: (x, y) => hollow(x, y) > -0.010 && x < 0.060 && (wd(x, y) < 0.010 || hollow(x, y) < 0.03) }), plastic, 'sensorCover', true);
+    mesh(c, relief(out, [], n, { roll: 0.0075, skirt: depth, cell: 0.020, k: 3, step: 0.012, fine: (x, y) => hollow(x, y) > -0.010 && x < 0.060 && (wd(x, y) < 0.010 || hollow(x, y) < 0.03) }), plastic, 'sensorCover', true);
     const on = ([x, y], d) => [x, y, -(n(x, y) + d)], loop = dense(wedge, 0.012, true).map((p) => on(p, 0)); put(c, new THREE.Mesh(bead(loop.map(([x, y, z]) => [x, y, -z]), 0.0006, { seg: 5, per: 1, closed: true }), black), 'sensorPanelLine');
     [5, 9, 13, 16, 17, 17, 15, 12, 8, 4].forEach((h, i) => { const y = 0.1200 - i * 0.0052, x = lerp(3.490, 3.436, i / 9) - X, k = h * 0.00092; const P = [-1, 0, 1].map((q) => { const [a, b, z] = on([x + q * k, y], -0.0002); return [a, b, -z]; }); put(c, new THREE.Mesh(bead(P, 0.0013, { seg: 5, per: 2 }), black), 'sensorSlot'); });
   }
@@ -165,7 +165,7 @@ export function buildOverhead(g, cab, out) {
     const SV = 0.92;                                               // metres of glass per 1 of v, near enough
     for (const s of [-1, 1]) {
       const T = Array.from({ length: 38 }, (_, i) => lerp(0.17 / ZA * RIM_T, 0.925, i / 37)); let l = 0, q = null;
-      lay(T.map((t) => { const [z, v] = headRim(t), p = glassAt(z, v), e = 0.002, [za, va] = headRim(t - e), [zb, vb] = headRim(Math.min(1, t + e)), m = Math.hypot(zb - za, (vb - va) * SV), nz = (vb - va) * SV / m, nv = -(zb - za) / m; if (q) l += Math.hypot(...p.map((x, k) => x - q[k])); q = p; const w = FADE * P * (1 - ss(0.76, 0.93, t)); return [0, 0.5, 1].map((b) => [s * (z + nz * b * w), v + nv * b * w / SV, l / (2 * P), b * FADE * row]); }));
+      lay(T.map((t) => { const p = glassAt(...headRim(t)); if (q) l += Math.hypot(...p.map((x, k) => x - q[k])); q = p; const w = FADE * P * (1 - ss(0.76, 0.93, t)); return [0, 0.5, 1].map((b) => { const [z, v] = rimOff(t, rimBlack(t) + b * w); return [s * z, v, l / (2 * P), b * FADE * row]; }); }));
       const v1 = 0.8078, h = (v1 - PATCH.v0) * SV, r1 = 0.016, N = 14, grid = [];      // beside the cover: from the solid black out to a line with rounded corners
       for (let i = 0; i <= N; i++) { const a = i <= 8 ? i / 8 * 0.80 : 0.80 + 0.20 * Math.sin((i - 8) / (N - 8) * Math.PI / 2), y = a * h, v = v1 - y / SV, low = h - y, r = low < r1 ? r1 - Math.sqrt(Math.max(0, r1 * r1 - (r1 - low) ** 2)) : 0, top = y < 0.012 ? 0.012 - Math.sqrt(Math.max(0, 0.000144 - (0.012 - y) ** 2)) : 0, z0 = Math.min(PATCH.solid(v), lerp(0.110, 0.146, ss(0, 0.024, low))) - 0.003, z1 = PATCH.dots(v) - r + top; grid.push([0, 0.5, 1].map((b) => { const z = lerp(z0, z1, b); return [s * z, v, z / (2 * P), (GRID + 0.5 + y / P) * row]; })); }
       lay(grid);

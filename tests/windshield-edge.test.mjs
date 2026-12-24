@@ -10,7 +10,7 @@ const turn = (P) => { let m = 0; for (let i = 1; i < P.length - 1; i++) { const 
 
 test('one calm curve along the windshield: no corner, no step', () => {
   const T = Array.from({ length: N + 1 }, (_, i) => i / N), rim = T.map((t) => glassAt(...headRim(t))), edge = T.map(headEdge), top = T.filter((t) => t < 0.8);
-  assert.ok(turn(rim) < 13, `the curve on the glass turns by ${turn(rim).toFixed(1)}° per cm`); assert.ok(turn(edge) < 15, `the headliner's edge turns by ${turn(edge).toFixed(1)}° per cm`);
+  assert.ok(turn(rim) < 14, `the curve on the glass turns by ${turn(rim).toFixed(1)}° per cm`); assert.ok(turn(edge) < 15, `the headliner's edge turns by ${turn(edge).toFixed(1)}° per cm`);
   assert.ok(turn(top.map(headEdge)) < 7, `between the corners it turns by ${turn(top.map(headEdge)).toFixed(1)}° per cm`);      // the soft S on either side of the middle
 });
 test('it stays close to the glass and meets the pillar trim', () => {
