@@ -7,6 +7,7 @@ import { CAMPER, OPENINGS, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 
@@ -14,6 +15,8 @@ const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
 /** the sink cabinet's box below the wing floor: x, underside, outer side (kitchen/cabinets.js) */
 const SINK_WELL = { x: [0.2045, 0.7525], y0: C.floorY + 0.007, z: 0.872 };
+/** the bath's front wall seen from the aisle (K.bathX1 in interior/kit.js) */
+const BATH_FRONT = -0.636;
 const prepMerge = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
 
 /** Remove triangles that collapsed when vertices were welded (they would yield NaN normals). */
@@ -194,10 +197,11 @@ function buildInnerSkin(app, group) {
   };
   const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.125, zC], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z], half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
   const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
-    const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { if (j >= nr) return cy(x, s * out[j - nr]); const [a, y] = rollAt(x)[j]; return [x, y + 0.003, s * a]; };
+    const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { const p = j >= nr ? cy(x, s * out[j - nr]) : rollAt(x)[j]; if (j < nr) { p[1] += 0.003; p.splice(0, 2, x, p[1], s * p[0]); }
+      if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return p; };      // over the bath the roll stays above the white moulded ceiling (3073; user)
     return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
   };
-  add(cloth([xR - 0.012, -1.98, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
+  add(cloth([xR - 0.012, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
   add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.66, 2.70, 2.74, 2.78, CEIL.end]), feltMat, 'ceilingSlope', 0);
   add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);

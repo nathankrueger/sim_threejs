@@ -62,3 +62,21 @@ test('no inside part pokes out through the camper shell', { timeout: 200000 }, a
   const list = Object.entries(r.out).map(([k, v]) => `${k}: ${v}`);
   assert.equal(list.length, 0, `inside parts sticking out of the camper (shell: ${r.shell.join(', ')}):\n  ${list.slice(0, 40).join('\n  ')}`);
 });
+
+test('in the bath there is nothing but the bath: no ceiling cloth, no wallpaper, no shell', { timeout: 90000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge');
+  t.after(() => rig.close());
+  const seen = await rig.page.evaluate(async () => {
+    const app = window.__app, { M } = await import('/src/camper/interior/bath/mold.js'), { acceleratePicking } = await import('/src/truck/merge.js'), V = app.camera.position.constructor;
+    app.scene.updateMatrixWorld(true); acceleratePicking(app.root); const ray = app.picker.ray, d = new V(), out = {}, list = []; ray.camera = app.camera;
+    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    app.root.traverse((o) => { if (o.isMesh && shown(o) && o.geometry?.attributes?.position) list.push(o); });
+    // rays from eye height in all upward directions; what they meet first
+    for (const [x, z] of [[-1.35, -0.55], [-1.10, -0.50], [-1.60, -0.60]]) for (let i = 0; i < 900; i++) {
+      const u = 0.12 + 0.88 * ((i + 0.5) / 900), f = i * 2.39996, r = Math.sqrt(1 - u * u); d.set(r * Math.cos(f), u, r * Math.sin(f)); ray.set(new V(x, 3.0, z), d); ray.near = 0; ray.far = 2;
+      const h = ray.intersectObjects(list, false)[0]; if (h && h.point.z < M.zD && /^(ceiling|innerWall|rearInner|camperShell|shellLining)/.test(h.object.name)) { const e = (out[h.object.name] ||= { n: 0, at: h.point.toArray().map((q) => +q.toFixed(3)) }); e.n++; }
+    }
+    return out;
+  });
+  assert.deepEqual(seen, {}, 'seen from inside the bath: ' + JSON.stringify(seen));
+});
