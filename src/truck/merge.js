@@ -9,7 +9,7 @@
 // Originals stay in the scene graph as invisible anchors (code uses some of them
 // for sound positions), with their heavy geometry swapped for an empty one.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 
 const EMPTY = new THREE.BufferGeometry();
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });   // keeps children of absorbed meshes visible

@@ -13,6 +13,7 @@ import { playSfx } from '../../core/audio.js';
 import { cabinMats } from './fans.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
+import { lieOnRoof } from './roof-bed.js';
 import { markDynamic } from './merge.js';
 
 
@@ -58,7 +59,7 @@ export function buildHeki(app, group) {
   group.add(root);
   // exterior frame (raised curb)
   const curb = new THREE.Mesh(frameGeometry(sz + 0.18, sx + 0.18, 0.095, 0.06, { r: 0.07, rIn: 0.03 }), mat('plasticWhite'));
-  curb.rotation.x = -Math.PI / 2; curb.rotation.z = Math.PI / 2; curb.position.y = 0.027; curb.castShadow = true; curb.name = 'hekiCurb'; root.add(curb);
+  curb.rotation.x = -Math.PI / 2; curb.rotation.z = Math.PI / 2; curb.position.y = 0.027; curb.castShadow = true; curb.name = 'hekiCurb'; root.add(curb); lieOnRoof(curb, { frame: root, full: 0.004, none: 0.05 });      // its top stays level across the ridge, its foot follows the roof down on both sides
   // lid: domed acrylic, hinged at the FRONT edge (+x, toward the cab); lifts at the rear (photos 8408, 3078)
   const hinge = new THREE.Group(); hinge.position.set(sx / 2 + 0.07, 0.065, 0); root.add(hinge);
   const lidShape = roundedRectShape(sx + 0.13, sz + 0.13, 0.07);

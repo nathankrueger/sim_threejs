@@ -50,8 +50,8 @@ export function buildAC(app, group) {
   shroud.add(grille); grille.name = 'acHoles';
   const logo = labelPlane(0.17, 0.026, (g, Wd, Hh) => { g.fillStyle = '#26282b'; g.beginPath(); g.moveTo(Hh * 0.1, Hh * 0.82); g.lineTo(Hh * 0.55, Hh * 0.18); g.lineTo(Hh * 0.9, Hh * 0.18); g.lineTo(Hh * 0.5, Hh * 0.82); g.closePath(); g.fill(); g.font = `900 ${Hh * 0.84}px "Arial Black", Arial`; g.textBaseline = 'middle'; g.fillText('DOMETIC', Hh * 1.15, Hh * 0.53, Wd - Hh * 1.2); }, { pxPerM: 2600 });
   { const lx = 0.27; logo.position.set(lx, 0.056, W(lx) - 0.0165); logo.rotation.set(-0.12, 0.04, 0); shroud.add(logo); }
-  const base = rbox(Lx - 0.10, 0.03, 0.62, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), { r: 0.01 });
-  base.position.set(x, yR + 0.005, z); root.add(base);
+  const base = rbox(Lx - 0.10, 0.044, 0.62, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), { r: 0.01 });
+  base.position.set(x, yR - 0.002, z); root.add(base);      // reaches into the roof on both sides of the ridge, where that is 2 cm lower
 
   // ---- ceiling unit (ac-ceiling.js): stands 7 cm ahead of the roof unit's middle, measured in 3076 ----
   const cx = 0.6, cz = 0.536, ceil = new THREE.Group(); ceil.position.set(PLACE.x, C.ceilingY - 0.012, PLACE.z); root.add(ceil);

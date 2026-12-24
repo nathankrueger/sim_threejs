@@ -2,7 +2,7 @@
 // flip-lid port, orange reflector | furnace intake/exhaust: two wire domes under a scoop | steel 30 A inlet | CITY WATER dish |
 // SHOWER hatch (shower.js). Positions: layout.js OPENINGS.utilities.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe, tube } from '../../core/geom.js';

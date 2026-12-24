@@ -98,7 +98,7 @@ bool lzShell( vec3 p ) {
   float a = abs( p.z );
   return p.y < ${SHELL.y} - ( a < 0.65 ? 0.115 : 0.098 ) * max( 0.0, p.x - 1.43 ) - ( a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * ( a - 0.70 ) ) - 0.2 * max( 0.0, a - 1.10 ) - ( p.x < 1.2 ? 2.5 * max( 0.0, a - 1.165 ) : 0.0 )      // over the cabinets the shell's rounded edge is nearer than the cupboards' corners
     && a < 1.155 + ( p.x - ( ${CAMPER.interior.xRear.toFixed(3)} ) )                       // the rounded corners at the back
-    && ( p.y > 2.14 || p.x < ( p.y > 1.583 ? ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) : 1.288 ) );      // the front wall leans; under the step the space ends further back
+    && ( p.y > 2.14 || p.x < ( p.y > 1.583 ? ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) : 1.288 - 0.3 * max( 0.0, a - 1.165 ) ) );      // the front wall leans; under the step the space ends further back, and more so at the skin's rounded lower corner
 }
 vec3 lzNose( vec3 p ) { float a = abs( p.z ); return vec3( p.x, p.y - ( a < 0.65 ? 0.119 - 0.055 * a : 0.19 * max( 0.0, 1.10 - a ) ) * clamp( ( ${CAMPER.noseTipX.toFixed(3)} - p.x ) / 0.642, 0.0, 1.0 ), p.z ); }      // the roof's middle stands higher, down to the tip
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
@@ -204,7 +204,7 @@ for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.Shad
 				float sum = 0.0; for ( int i = 0; i < 3; i ++ ) for ( int j = 0; j < 3; j ++ ) sum += wu[ i ] * wv[ j ] * texture( shadowMap, vec3( pu[ i ], pv[ j ], shadowCoord.z ) );
 				shadow = sum / 144.0;` + src.slice(b + ') * 0.2;'.length); }
 
-let chunks = null;
+let chunks = null; const texts = [];                    // texts: shader text as three has it, and as it has to be (patchMaterial)
 function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
   const anchor = 'vec3 geometryPosition = - vViewPosition;';
@@ -350,6 +350,8 @@ function patchMaterial(m) {
   m.onBeforeCompile = function (shader, renderer) {                          // `this` is m or its twin for the far side (twosided.js), which differs in nothing but the side
     if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room; shader.uniforms.ownSide = { value: this?.farSide ? -1 : 1 };
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
+    // nearly a thousand materials come through here with the same few texts, and each time some thirty lines were looked for in 150,000 letters: keep what came out
+    const v0 = shader.vertexShader, f0 = shader.fragmentShader, same = texts.find((q) => q.f0 === f0 && q.v0 === v0 && q.one === !!m.userData.one); if (same) { shader.vertexShader = same.v; shader.fragmentShader = same.f; addSwitches(m, shader, true); return; }
     shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\nuniform float ownSide;\ncentroid varying vec3 vLzView;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + TURN).replace('#include <normal_vertex>', '#include <normal_vertex>\n' + TURN_B).replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
@@ -358,7 +360,7 @@ function patchMaterial(m) {
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
-    addSwitches(m, shader);
+    addSwitches(m, shader); texts.push({ v0, f0, one: !!m.userData.one, v: shader.vertexShader, f: shader.fragmentShader }); if (texts.length > 24) texts.shift();
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
   m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');
@@ -398,7 +400,7 @@ export function installLightZones(app, { probes = true } = {}) {
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
   const wa = shared.lzWellMin.value, wb = shared.lzWellMax.value, inWell = (q) => q.x > wa.x && q.y > wa.y && q.z > wa.z && q.x < wb.x && q.y < wb.y && q.z < wb.z;
   const noseY = () => { const a = Math.abs(zp.z); return zp.y - (a < 0.65 ? 0.119 - 0.055 * a : 0.19 * Math.max(0, 1.10 - a)) * THREE.MathUtils.clamp((CAMPER.noseTipX - zp.x) / 0.642, 0, 1); };
-  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - (a < 0.65 ? 0.115 : 0.098) * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) - (zp.x < 1.2 ? 2.5 * Math.max(0, a - 1.165) : 0) && a < 1.155 + (zp.x - CAMPER.interior.xRear) && (zp.y > 2.14 || zp.x < (zp.y > 1.583 ? +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1) : 1.288)); };
+  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - (a < 0.65 ? 0.115 : 0.098) * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) - (zp.x < 1.2 ? 2.5 * Math.max(0, a - 1.165) : 0) && a < 1.155 + (zp.x - CAMPER.interior.xRear) && (zp.y > 2.14 || zp.x < (zp.y > 1.583 ? +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1) : 1.288 - 0.3 * Math.max(0, a - 1.165))); };
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
   app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0) && inShell()) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && inShell() && P.every((q2, k) => q2.x * zp.x + q2.y * (k ? zp.y : noseY()) + q2.z * zp.z + 0.40 * Math.max(0, Math.abs(zp.z) - 1.10) < q2.w)) ? 1 : within(2) ? 2 : 0; };
 

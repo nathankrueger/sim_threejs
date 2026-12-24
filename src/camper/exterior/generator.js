@@ -3,8 +3,8 @@
 // switch and choke are on the viewer's left when facing the controls (−x). The far side and the exhaust end are not in the photo:
 // they repeat the louvres and logo, and a plain slotted cover.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from '../../core/geomfast.js';
+import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { loft } from '../interior/bath/parts.js';
 import { labelPlane } from './util.js';
 

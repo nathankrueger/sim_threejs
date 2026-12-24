@@ -41,7 +41,9 @@ if ( gelPeel > 0.0 ) gelGlossy = smoothstep( 0.1, 0.4, vMapUv.x );
   float gdet = dot( vx, r1 );
   if ( abs( gdet ) > 1e-12 ) clearcoatNormal = normalize( clearcoatNormal - ( dot( gs, gdx ) * r1 + dot( gs, gdy ) * r2 ) / gdet ); }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-if ( gelPeel > 0.0 ) material.clearcoatRoughness = max( material.clearcoatRoughness, 0.34 * ( 1.0 - gelGlossy ) );`)
+if ( gelPeel > 0.0 ) material.clearcoatRoughness = max( material.clearcoatRoughness, 0.34 * ( 1.0 - gelGlossy ) );
+// the lower body's undersides are not polished: a soft grey smear, no picture of the trees (6070, 5911)
+else material.clearcoatRoughness = mix( material.clearcoatRoughness, 0.45, smoothstep( 0.30, 0.80, dot( normal, normalize( ( viewMatrix * vec4( 0.0, -1.0, 0.0, 0.0 ) ).xyz ) ) ) * step( vGelP.y, ${(CAMPER.wingBottomY + 0.06).toFixed(3)} ) );`)
       .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
 { // what faces the ground mirrors only what lies below it: a dull, nearly colourless grey, darkest over the cab roof 25 cm under it (9458, 1957)

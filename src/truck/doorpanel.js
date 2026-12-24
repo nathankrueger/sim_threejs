@@ -11,7 +11,7 @@
 // Estimated, not in any photo: pocket depths, everything under the map pocket's wall (it draws back at once below its rim, or it would cut through the scuff plate on the sill), the front half of the rear doors (they repeat the front's design).
 // Panel coordinates: x forward from the hinge, y world height, n inboard of the door's inner shell.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { D, GHO, beltAt, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';

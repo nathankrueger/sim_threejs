@@ -11,7 +11,7 @@ import { onWall, labelPlane } from './util.js';
 import { surfacePoint } from './contour.js';
 import { markDynamic } from './merge.js';
 import { sealantRing, joined } from './hatch-parts.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { skinMat, toned } from './hatch-skin.js';
 import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 

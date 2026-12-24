@@ -4,8 +4,8 @@
 // y from the lip at the front, z ≤ 0 to the back. Heights were measured in an opening 232 mm high and stretch with h.
 // Not visible in any photo, so inferred: the back wall, the holes and ledges further back, the second cross wire and the right-hand back stop.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from '../../../core/geomfast.js';
+import { RoundedBoxGeometry } from '../../../core/geomfast.js';
 import { fbm, heightToNormal, makeNoise, rng } from '../../../core/noise.js';
 import { outline, rect, rolled, Solid } from './outline.js';
 
@@ -39,7 +39,7 @@ function enamel() {
   const e = document.createElement('canvas'); e.width = e.height = n; e.getContext('2d').putImageData(new ImageData(heightToNormal(H, n, n, 0.05), n, n), 0, 0);
   const T = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const ao = shade();
-  return new THREE.MeshStandardMaterial({ name: 'ovenEnamel', map: T(c, true), roughnessMap: T(q), normalMap: T(e), roughness: 1, metalness: 0, aoMap: ao, emissiveMap: ao, emissive: 0xff5a10, emissiveIntensity: 0 });
+  return new THREE.MeshStandardMaterial({ name: 'ovenEnamel', map: T(c, true), roughnessMap: T(q), normalMap: T(e), roughness: 1, metalness: 0, aoMap: ao, emissiveMap: ao, emissive: 0x31456c, emissiveIntensity: 0 });      // it glows only for the oven's lamp: very dark blue, lit, stays so (user)
 }
 
 /** Side walls, roof and back in one skin, the ledges pressed out of it. */
@@ -95,6 +95,17 @@ function rack(W, D, y) {
   return [mergeGeometries(G.map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; })), up + WIRE];
 }
 
+/** The gas burner: one tube from front to back along the middle, under the baffle, its front end at the igniter's holder. No photo shows it (or the oven alight): the
+ * owner's words, 2026-12-24. Its small flames are drawn with the cooktop's (flames.js); what they throw on the floor is this faint patch, seen through the baffle's
+ * slots and the gap round it. */
+export const TUBE = { y: 22, r: 7, z0: -66, z1: -352 };
+function floorGlow(W, D) {
+  const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), I = g.createImageData(n, n), h = TUBE.y - PIT / 2, at = (d, q) => q / Math.sqrt(q * q + d * d);
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) { const x = ((i + 0.5) / n - 0.5) * W, z = -(j + 0.5) / n * D, d2 = h * h + x * x, e = 0.5 * h * h / d2 * (at(Math.sqrt(d2), TUBE.z0 - z) - at(Math.sqrt(d2), TUBE.z1 - z)); I.data[o] = I.data[o + 1] = I.data[o + 2] = 255 * Math.pow(e, 1 / 2.2); I.data[o + 3] = 255; }      // light of a line on a plane h below it
+  g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ name: 'ovenFloorGlow', color: 0x000000, map: t, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+}
+
 export function ovenInside({ w = 0.458, h = 0.30, d = 0.42 } = {}) {
   const root = new THREE.Group(); root.name = 'ovenInside'; const W = w * 1000, H = h * 1000, D = d * 1000, k = H / 232, ledges = LEDGES.map((y) => y * k), mm = (g) => g.scale(0.001, 0.001, 0.001);
   const add = (g, m, name, cast = true) => { const o = new THREE.Mesh(mm(g), m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
@@ -103,7 +114,9 @@ export function ovenInside({ w = 0.458, h = 0.30, d = 0.42 } = {}) {
   add(dim(g, yB, 0.25, W), wall, 'ovenEnamel');
   add(new THREE.PlaneGeometry(W - 4, D - 4).rotateX(-Math.PI / 2).translate(0, PIT - 5.2, -D / 2), new THREE.MeshBasicMaterial({ name: 'ovenBelow', color: 0x010101 }), 'ovenBelow', false);   // the dark under the holes
   const zinc = [new RoundedBoxGeometry(30, 14, 10, 2, 0.8).translate(7, yB - 19, -49)]; for (const x of [-14, 4]) zinc.push(new THREE.CylinderGeometry(5, 5.6, 1, 20).translate(x, yB + 0.5, -61), new THREE.SphereGeometry(3.6, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(x, yB + 1, -61));
-  add(mergeGeometries(zinc.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })), new THREE.MeshStandardMaterial({ name: 'ovenZinc', color: 0xa39d90, metalness: 0.85, roughness: 0.42 }), 'ovenBracket');   // the two screws and the holder of the igniter under them
+  zinc.push(new THREE.CylinderGeometry(TUBE.r, TUBE.r, TUBE.z0 - TUBE.z1, 14).rotateX(Math.PI / 2).translate(0, TUBE.y, (TUBE.z0 + TUBE.z1) / 2));
+  const blue = add(new THREE.PlaneGeometry(W - 4, D - 4).rotateX(-Math.PI / 2).translate(0, 0.6, -D / 2), floorGlow(W, D), 'ovenFloorGlow', false); blue.visible = false; blue.receiveShadow = false; blue.userData.noPick = blue.userData.noCast = true;
+  add(mergeGeometries(zinc.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })), new THREE.MeshStandardMaterial({ name: 'ovenZinc', color: 0xa39d90, metalness: 0.85, roughness: 0.42 }), 'ovenBracket');   // the two screws and the holder of the igniter under them, and the burner
   const [wires, top] = rack(W, D, ledges[ON] + 9.5), chrome = add(dim(wires, -99, 0.45), new THREE.MeshStandardMaterial({ name: 'ovenChrome', color: 0xcdc8be, metalness: 1, roughness: 0.24, aoMap: wall.aoMap }), 'ovenRack');   // plated wire, a little yellowed by heat
-  Object.assign(root.userData, { rackY: top / 1000, wall, rack: chrome }); return root;
+  Object.assign(root.userData, { rackY: top / 1000, wall, rack: chrome, blue }); return root;
 }

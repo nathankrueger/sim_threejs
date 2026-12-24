@@ -2,7 +2,7 @@
 // grooves run out, washer nozzles, open pockets round the wiper pivots and a rounded lip along the glass; the glass's black foot, both wipers at rest and the
 // short antenna. Measured on 2772 (camera solved with 1957 and 9575); heights from 1957.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { D, flow, hoodRear, hoodSkin } from './dims.js';
 import { outdoors } from './mats.js';
 import { sheet } from './hood.js';

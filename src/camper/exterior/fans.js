@@ -11,6 +11,7 @@ import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
 import { addCut, labelPlane, sealant, roundQuad, ringLoft } from './util.js';
 import { roofYAt, roofTiltAt } from './shell.js';
+import { lieOnRoof } from './roof-bed.js';
 import { ceilAt } from '../interior/bath/mold.js';
 import { markDynamic } from './merge.js';
 import { rrect, circleLike, skin, turn, join, splitUp, slab, insideMat, screenMat, lidMats, buildRotor, deckShape, wingKnob, openRing } from './fan-parts.js';
@@ -100,7 +101,7 @@ function buildFan(app, group, spec, { id, label, manualLid = false }) {
 
 /** Roof flange under its lap sealant, and the raised lip with the rubber seal the lid closes on (5614). */
 function roofFlange(put, id, s, H, white, inner, { lip }) {
-  put(frameGeometry(s + 0.17, s + 0.17, 0.082, 0.025, { r: 0.05, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, H + 0.009, 0), white, 'fanFlange.' + id);
+  bedded(put(frameGeometry(s + 0.15, s + 0.15, 0.072, 0.010, { r: 0.08, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, 0.002, 0), white, 'fanFlange.' + id), H);
   put(skin([rrect(0.193, 0.193, 0.022, H), rrect(0.193, 0.193, 0.022, H + lip), rrect(0.1845, 0.1845, 0.0145, H + lip)], [0, 1, 0], { at: 1 }), white, 'fanLip.' + id);
   put(skin([rrect(0.1845, 0.1845, 0.0145, H + lip), rrect(0.1845, 0.1845, 0.0145, H - 0.004), rrect(0.1835, 0.1835, 0.0135, H - 0.004)], [0, 1, 0], { at: 1 }), inner, 'fanLip.' + id);        // its inside lies in the shade of the lid
 }
@@ -199,9 +200,9 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   putter(rotor.group)(turn([[0.0120, 0.036], [0.0122, 0.0060], [0.0108, 0.002], [0.0098, -0.003], [0.0088, -0.0085], [0.0072, -0.0106], [0.0004, -0.0110]], { seg: 28, out: -1, crease: 0.9 }), insideMat('fanShaftCap', { color: 0x131211, roughness: 0.55 }), 'fanShaftCap', { cast: false });
 
   // ---- roof side (5614)
-  roofFlange(put, 'main', s, H, white, inWhite, { lip: 0.0290 }); root.add(roofSeal(s, H, 2));
+  roofFlange(put, 'main', s, H, white, inWhite, { lip: 0.0290 }); roofSeal(root, s, H, 2, 0.075, 0.066);
   put(skin([[0.1880, 0.0285], [0.1915, 0.0300], [0.1918, 0.0325], [0.1895, 0.0342], [0.1862, 0.0342], [0.1842, 0.0325], [0.1845, 0.0300], [0.1880, 0.0285]].map(([h, y]) => rrect(h, h, 0.022 + h - 0.192, H + y)), [0, 1, 0], { at: 3, crease: 3 }), mat('rubberBlack'), 'fanGasket');
-  for (const [a, c] of [[-0.115, -1], [0.10, -1], [-0.115, 1], [0.10, 1]]) put(join([rbox(0.019, 0.012, 0.010, white, { r: 0.002 }).geometry.translate(a, H + 0.031, c * 0.221), rbox(0.010, 0.016, 0.004, white, { r: 0.0015 }).geometry.translate(a, H + 0.036, c * 0.2265)]), white, 'fanClip');
+  for (const [a, c] of [[-0.115, -1], [0.10, -1], [-0.115, 1], [0.10, 1]]) put(join([rbox(0.019, 0.012, 0.010, white, { r: 0.002 }).geometry.translate(a, H + 0.0125, c * 0.238), rbox(0.010, 0.016, 0.004, white, { r: 0.0015 }).geometry.translate(a, H + 0.0175, c * 0.2435)]), white, 'fanClip');
   { // motor lead along the rear passenger-side arm, two zip ties, white cover over its end
     const dirA = [Math.cos(TAU / 3), Math.sin(TAU / 3)], on3 = (r, o, y) => [dirA[0] * r - dirA[1] * o, yD + y, dirA[1] * r + dirA[0] * o], wire = foam;
     for (const o of [-0.0022, 0.0022]) put(tube([on3(0.028, o * 0.5, -0.006), on3(0.040, o * 2.2, 0.0035), on3(0.062, o * 1.3, 0.0022), on3(0.105, o, 0.0024), on3(0.150, o, 0.0022), on3(0.168, o, 0.0024)], 0.0015, wire, { segments: 28, radial: 7 }).geometry, wire, 'fanWire');
@@ -217,7 +218,7 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   });
   const lines = (g, X, Y, w, n, h) => { for (let i = 0; i < n; i++) { let q = X; const e = X + w * (i === n - 1 ? 0.55 : 0.88 + 0.12 * Math.sin(i * 5.1)); while (q < e) { const l = h * (1 + 2.2 * Math.abs(Math.sin(q * 3.7 + i * 9.1))); g.fillRect(q, Y + i * h * 1.9, Math.min(l, e - q), h); q += l + h * 0.8; } } };
   sticker(0.050, 0.030, -0.150, -0.138, -Math.PI / 2, (g, W, Hh) => { g.fillStyle = '#2c2f3a'; g.font = `bold ${Hh * 0.17}px Arial`; g.textBaseline = 'top'; g.fillText('MAXXFAN', W * 0.36, Hh * 0.06); lines(g, W * 0.36, Hh * 0.32, W * 0.60, 5, Hh * 0.06); g.strokeStyle = '#2c2f3a'; g.lineWidth = W * 0.022; g.beginPath(); g.arc(W * 0.17, Hh * 0.45, W * 0.115, 0, TAU); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${Hh * 0.22}px Arial`; g.fillText('SA', W * 0.175, Hh * 0.47); });
-  sticker(0.050, 0.022, -0.092, -0.1665, -Math.PI / 2 + 0.5, (g, W, Hh) => { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#2c2f3a'; lines(g, W * 0.05, Hh * 0.08, W * 0.9, 6, Hh * 0.075); });
+  sticker(0.050, 0.022, -0.110, -0.157, -Math.PI / 2 + 0.5, (g, W, Hh) => { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#2c2f3a'; lines(g, W * 0.05, Hh * 0.08, W * 0.9, 6, Hh * 0.075); });
 
   // ---- lid: smoked, stepped skirt, hinged at the front edge
   const glass = new THREE.MeshPhysicalMaterial({ name: 'smokedFanLid', color: 0x14120d, roughness: 0.07, transparent: true, opacity: 0.90, clearcoat: 1, clearcoatRoughness: 0.04, depthWrite: false });
@@ -236,7 +237,10 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   const pose = (t) => { const f = t * 0.62; L.hinge.rotation.z = -f; lift.rotation.z = -(f + Math.asin(Math.min(0.95, d0 * Math.sin(f) / reach))) * 0.97 - t * 0.01; };
   return { rotor, hinge: L.hinge, garn, pose, knob, dial: null, kBase: 0.016, glowK: 0.72 };
 }
-const roofSeal = (s, H, seed, grow = 0.13, band = 0.052) => { const q = openRing(sealant(s + grow, s + grow, 0.04, band, { seed, screws: 16, h: 0.006 })); q.position.set(0, H + 0.0215, 0); return q; };
+/** a part whose y = 0 is the roof's skin, H above the ceiling: put there and bent to the roof */
+const bedded = (q, H) => { q.position.y = H; return lieOnRoof(q); };
+/** Lap sealant over the flange and down onto the roof; beside the lid's frame a narrow strip of the flange stays white (5614). */
+const roofSeal = (root, s, H, seed, grow, band) => { const q = openRing(sealant(s + grow, s + grow, 0.04, band, { seed, screws: 16, h: 0.0085, wave: 0.007 / band })); root.add(q); bedded(q, H); };
 
 // =====================================================================================
 // Bath vent (3073–3075): white trim, the white plate 15 mm up inside it with a big round mouth and a shallow raised band,
@@ -267,7 +271,7 @@ function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   { const k = putter(knob); k(turn([[0.0120, 0], [0.0112, -0.0010], [0.0100, -0.0180]], { seg: 28, out: -1 }), B, 'fanCrank.bath'); k(wingKnob({ bar: 0.0142, R: 0.0385, tip: 0.0080, h: 0.0130, cham: 0.0045 }).translate(0, -0.0170, 0), B, 'fanCrank.bath'); screw(k, 'fanCrank.bath', [0, -0.0300, 0], 0.0052); }
   // roof side: black lid 35 cm square on a white curb; all of it lies on the shoulder, its sealant ends at the foot of the roof's step (5614)
   put(frameGeometry(s - 0.018, s - 0.018, 0.012, 0.0745, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, H + 0.03725, 0), white, 'fanCurb.bath');
-  put(frameGeometry(s + 0.045, s + 0.045, 0.034, 0.025, { r: 0.03, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, H + 0.009, 0), white, 'fanFlange.bath'); root.add(roofSeal(s, H, 6, 0.020, 0.034));
+  bedded(put(frameGeometry(s + 0.045, s + 0.045, 0.034, 0.010, { r: 0.03, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, 0.002, 0), white, 'fanFlange.bath'), H); roofSeal(root, s, H, 6, 0.020, 0.034);
   const L = lidOn(root, s, H + 0.084, [[0, 0], [0, 0.012], [0.004, 0.022], [0.016, 0.040], [0.030, 0.050], [0.046, 0.055]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.3 }), [0.50, 0.55, 0.66], uni); L.hinge.scale.set(0.86, 1, 0.86); L.hinge.position.x *= 0.86;
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), mat('plasticGrey')); markDynamic(arm); arm.name = 'fanLidArm.bath'; root.add(arm);
   const pose = (t) => {

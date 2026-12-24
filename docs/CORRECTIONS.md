@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 323 |
+| fixed: the code, the notes or a commit shows it | 329 |
 | fixed?: probably, but nothing on record proves it | 61 |
-| in progress: being worked on, or not yet committed | 11 |
+| in progress: being worked on, or not yet committed | 5 |
 | open: not started | 2 |
 | **Total** | **397** |
 
@@ -36,17 +36,17 @@ How things are counted:
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
 | Cabinets and drawers | 46 | – |
-| Camper shell, roof and trim | 43 | 2 |
+| Camper shell, roof and trim | 43 | – |
 | Truck body | 42 | – |
 | Lights and lighting | 35 | – |
 | Camera, walking, performance | 34 | 4 |
-| Kitchen | 23 | 1 |
+| Kitchen | 23 | – |
 | Entry and screen door | 22 | – |
 | Buttons and controls (UI) | 21 | – |
 | Windows and skylight | 18 | – |
-| Bed and cabover | 16 | 1 |
-| Bath | 15 | 1 |
-| Dinette | 14 | 2 |
+| Bed and cabover | 16 | – |
+| Bath | 15 | – |
+| Dinette | 14 | 1 |
 | Dots, dashes and shimmer | 14 | 1 |
 | Build and hosting | 12 | 1 |
 | Propane and outside hatches | 12 | – |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **397** | **13** |
+| **Total** | **397** | **7** |
 
 ## Repeat offenders
 
@@ -496,13 +496,13 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
 | 384 | 12-24 08:02 | 589 | i notice it takes longer than before to load :( | Camera, walking, performance | in progress |
 | 385 | 12-24 08:02 | 590 | and nearly crashed the laptop (spinning beachball) | Camera, walking, performance | in progress |
-| 386 | 12-24 08:02 | 591 | this needs to be fixed | Bath | in progress |
-| 387 | 12-24 08:07 | 597 | (picture only: roof vents hover over the bent edge of the roof) | Camper shell, roof and trim | in progress |
+| 386 | 12-24 08:02 | 591 | this needs to be fixed | Bath | fixed |
+| 387 | 12-24 08:07 | 597 | (picture only: roof vents hover over the bent edge of the roof) | Camper shell, roof and trim | fixed |
 | 388 | 12-24 08:07 | 598 | took 60s to load on phone | Camera, walking, performance | in progress |
-| 389 | 12-24 08:09 | 599 | (picture only: lower rear corners of the camper, skins overlap in a step) | Camper shell, roof and trim | in progress |
-| 390 | 12-24 08:14 | 600 | the surface with the x is the canvasy wallpaper, the gap shouldn't exist | Bed and cabover | in progress |
-| 391 | 12-24 08:19 | 601 | under dinette drawer is sunken in, drawer face should sit flush | Dinette | in progress |
-| 392 | 12-24 08:22 | 603 | the oven flame is blue not red, and this is way to dreamatic | Kitchen | in progress |
+| 389 | 12-24 08:09 | 599 | (picture only: lower rear corners of the camper, skins overlap in a step) | Camper shell, roof and trim | fixed |
+| 390 | 12-24 08:14 | 600 | the surface with the x is the canvasy wallpaper, the gap shouldn't exist | Bed and cabover | fixed |
+| 391 | 12-24 08:19 | 601 | under dinette drawer is sunken in, drawer face should sit flush | Dinette | fixed |
+| 392 | 12-24 08:22 | 603 | the oven flame is blue not red, and this is way to dreamatic | Kitchen | fixed |
 | 393 | 12-24 08:25 | 605 | there may be a seam on the two left lines, but shouldn't be a gap | Kitchen | fixed |
 | 394 | 12-24 08:25 | 608 | i was hoping thats what you'd be doing last night ;) | Camera, walking, performance | in progress |
 | 395 | 12-24 08:49 | 609 | this would be better sunken down in and black | Truck body | fixed |

@@ -2,6 +2,7 @@
 // Parts are imported dynamically and isolated so one broken part never takes
 // down the others. ?only=truck,camperExterior limits which parts load.
 import './core/seenswitch.js';                                      // first of all: before any object exists
+import './core/geomfast.js';
 import './core/raychunks.js';
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
@@ -18,7 +19,7 @@ import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
-import { warmUp } from './core/warmup.js';
+import { warmUp, sendEarly } from './core/warmup.js';
 import { weldAll } from './core/weld.js';
 import { splitTwoSided } from './core/twosided.js';
 import { installStill } from './core/still.js';
@@ -30,6 +31,8 @@ import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat, allHands } from './core/preheat.js';
 import { flash, activate } from './core/interact.js';
 import { getLight } from './core/lights.js';
+import { prepareAudio } from './core/audio.js';
+import { arrived, dismiss } from './core/far.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
@@ -46,15 +49,16 @@ const PARTS = [
 ];
 
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
+const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
-const wood = loadSurfaces({ lite: app.lite });
-say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
-const D = startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') });
-say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
-try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
-const t0 = performance.now();
+// The wood comes first (its speed says which copies of the rest to fetch), but nobody waits for it: the rig is built meanwhile, and the pictures take their place when they are here.
+const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null;
+const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') }); }, begun = wood.then(begin);
+say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
+lap('download'); say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
+const t0 = performance.now(); lap('wood');
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
   if (only && !only.includes(name)) continue;
@@ -63,18 +67,19 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
-    if (app.quality === 'mobile') shrinkTextures(app.root);      // at once: all prints at full size together are too much for a phone
+    lap(name); if (app.quality === 'mobile') { await arrived(); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`)); say('Building the rig'); shrinkTextures(app.root); }      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
-try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
-if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }
-try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); }   // hover ray tests: ~10x faster on merged meshes
-if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
-if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
-if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
-try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
+lap('parts'); if (!D) { await whileArriving(begun, 60000, (p) => say(`Loading${mb(p)}`)); begin(); } lap('wood late');
+try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
+if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); } lap('weld');
+try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); } lap('picking');   // hover ray tests: ~10x faster on merged meshes
+if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); } lap('detailcull');
+if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); } lap('mirrors');
+if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); } lap('lightzones');
+try { installExplode(app); } catch (e) { console.error('[explode] failed', e); } lap('explode');
 
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
@@ -94,29 +99,31 @@ if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
 if (params.has('view')) app.setView(params.get('view')); else if (!params.has('nohud') && !restorePlace(app)) app.startWalking();
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
-say('Loading the forest');
+say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
-const phone = app.quality === 'mobile';
+await arrived(); lap('forest and light'); const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
-await new Promise((r) => setTimeout(r, 30));
-if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); }
-if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
-if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); }
-try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
-allHands(); await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
-try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
-if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); }
-if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
-if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); }
-try { installStill(app); } catch (e) { console.error('[still] failed', e); }
+await new Promise((r) => setTimeout(r, 30)); lap('slim');
+if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
+if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
+if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); } lap('one shader');
+const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
+const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
+allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
+try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); await heads; lap('headspace'); dismiss();
+if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
+if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
+if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
+try { installStill(app); } catch (e) { console.error('[still] failed', e); } lap('still');
 // one whole picture, with shadows and everything that is done to it afterwards, while the loading screen still stands in front of it
-try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await new Promise((r) => setTimeout(r)); } catch (e) { console.warn('[first picture]', e.message); }
+try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await new Promise((r) => setTimeout(r)); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
+window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000); setTimeout(() => prepareAudio(() => new Promise((r) => setTimeout(r, 120))), 5000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 setTimeout(() => { try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); } }, 20000);

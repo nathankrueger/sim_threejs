@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { TM } from './mats.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { buildExhaust } from './exhaust.js';
 import { buildMudflaps } from './mudflaps.js';
 import { buildUnderbody, UM } from './underbody.js';

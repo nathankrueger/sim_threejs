@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { TM, fordOvalMat } from './mats.js';
-import { generateSet } from '../core/textures.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { farSet } from '../core/textures.js';
+import { mergeGeometries } from '../core/geomfast.js';
 
 const TR = D.tire.radius, TW = D.tire.width;
 const RIM_R = 0.216;
@@ -15,16 +15,7 @@ const made = {}, once = (k, f) => (made[k] ||= f());
 
 const PITCH = 60, LUG_Y = 0.352;                                // blocks round the tyre (4.2 cm each: 0232, 6271); where the shoulder lugs begin, in tyre widths from the middle
 /** Tread of a Michelin LTX A/T2, ten blocks of the round per tile: five rows, zigzag grooves between them, cross grooves, thin wavy sipes, neighbouring rows half a block apart (6271, 0232). */
-const treadTiles = () => {
-  const GR = [-0.215, -0.072, 0.072, 0.215], zig = (u, k) => 0.015 * (Math.abs(((u * 10 + k * 0.5) % 1) * 2 - 1) * 2 - 1), cl = (x) => Math.min(1, Math.max(0, x));
-  return generateSet('treadAT2', 1024, 512, (u, v) => {
-    const y = 0.5 - v; let row = 0, dg = 1; GR.forEach((g, k) => { const z = g + zig(u, k); if (y > z) row = k + 1; dg = Math.min(dg, Math.abs(y - z)); });                        // y, dg: in tyre widths
-    const mid = [-0.32, -0.143, 0, 0.143, 0.32][row], p = u * 10 + (row % 2) * 0.5 + (y - mid) * [2.2, 1.6, -1.6, 1.6, 2.2][row] + 0.05 * Math.sin((y - mid) * 40), f = ((p % 1) + 1) % 1, dc = Math.min(f, 1 - f) * 0.171;      // distance to the cross groove, in tyre widths
-    const g1 = cl((dg - 0.0165) / 0.006), g2 = cl((dc - 0.0105) / 0.006); let h = Math.min(g1, g2);
-    for (const c of [0.34, 0.66]) { const d = Math.abs(f - c - 0.0075 * Math.sin((y - mid) * 150 + c * 9)) * 0.171; if (d < 0.0024) h = Math.min(h, 0.80); }
-    const t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
-  }, { normalStrength: 7, roughness: false });
-};
+const treadTiles = () => farSet('treadAT2', 1024, 512, 'tread', [], { roughness: false });
 function sharedGeo() {
   if (shared) return shared;
   const T = treadTiles(); for (const t of [T.map, T.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(PITCH / 10, 1); t.anisotropy = 16; t.needsUpdate = true; }

@@ -15,7 +15,7 @@ import { ringSweep, sealantRing, joined, lockSteel, pressedText } from './hatch-
 import { skinMat, skinOf, toned, satin, bandV } from './hatch-skin.js';
 import { markDynamic } from './merge.js';
 import { turned } from './driver-fittings.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 
 const BEAD = 0.0160, EDGE = 0.0085, RISE = 0.0150;                      // width of the frame, height of the lid at its edge, and from there to its middle
 

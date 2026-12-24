@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { trick, GAUZE } from '../../core/tricks.js';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../../core/geomfast.js';
 import { roundedRectShape, frameGeometry, rbox } from '../../core/geom.js';
 import { PleatShade } from './pleat-shade.js';
 import { Actuator, ease } from '../../core/anim.js';
