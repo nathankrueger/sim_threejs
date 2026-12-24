@@ -71,21 +71,24 @@ export function roofSlopeAt(x, z = 0) { const d = 0.05; return Math.atan2(roofYA
 /** Sideways slope of the roof (radians, about X): what lies on a shoulder leans outward. */
 export function roofTiltAt(x, z) { const d = 0.05; return -Math.atan2(roofRise(x, z + d) - roofRise(x, z - d), 2 * d); }
 
-export function buildShell(app, group) {
-  const gel = mat('gelcoat');
-  const prof = outerProfile();
-
-  // ---------------- outer body ----------------
-  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges);
-  roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
-  { const top = body.outline.out.flatMap((n, i) => (n.y > 0.02 && body.outline.pts[i].y > C.seam.frontY ? [i] : [])); roofNet = { ...body.net, i0: top[0], i1: top[top.length - 1] }; }
-  let bodyGeo = mergeVertices(body.geometry, 2e-4);
-  bodyGeo = dropDegenerate(bodyGeo);
-  bodyGeo.computeVertexNormals();
+/** The outer body as it is drawn: one closed skin, every corner stored once, with its directions (tests/shell.test.mjs). */
+export function bodyGeometry() {
+  const { corners, radii, edges } = outerProfile(), body = buildBodyGeometry(corners, radii, edges), geometry = dropDegenerate(mergeVertices(body.geometry, 2e-4));
+  geometry.computeVertexNormals();
   { // the two lower rear corners: a tight rolled edge running round a wide rounding. Averaged from its long thin triangles the shine flickers there, so it is worked out
-    const P = bodyGeo.attributes.position, N = bodyGeo.attributes.normal, R = BODY.rRear, r = BODY.rLow, y0 = C.rearLowerBottomY, x0 = C.rearWallX + R;
+    const P = geometry.attributes.position, N = geometry.attributes.normal, R = BODY.rRear, r = BODY.rLow, y0 = C.rearLowerBottomY, x0 = C.rearWallX + R;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), dz = Math.abs(z) - (bodyHalfWidth(x, y) - R); if (y > y0 + r + 1e-4 || y < y0 + 1e-4 || x > x0 + 1e-4 || dz < -1e-4) continue;
       const S = 1 - (y - y0) / r, c = Math.sqrt(1 - S * S), q = R - r * (1 - c), t = Math.atan2(dz / q, (x0 - x) / (q + BODY.rearProud)), a = -q * Math.cos(t), b = (q + BODY.rearProud) * Math.sin(t), l = Math.hypot(a, b); N.setXYZ(i, a / l * c, -S, Math.sign(z) * b / l * c); } }
+  return { ...body, geometry };
+}
+
+export function buildShell(app, group) {
+  const gel = mat('gelcoat');
+
+  // ---------------- outer body ----------------
+  const body = bodyGeometry(), bodyGeo = body.geometry;
+  roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
+  { const top = body.outline.out.flatMap((n, i) => (n.y > 0.02 && body.outline.pts[i].y > C.seam.frontY ? [i] : [])); roofNet = { ...body.net, i0: top[0], i1: top[top.length - 1] }; }
   boxProjectUV(bodyGeo, 0.5);
   const shell = new THREE.Mesh(bodyGeo, gel);
   shell.name = 'camperShell'; shell.userData.exHalves = (x, y) => y - seamYAt(x);     // explode.js: moulded in two halves, bonded at the seam (user)

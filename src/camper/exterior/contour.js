@@ -17,7 +17,7 @@ export const BODY = {
   draft: 0.042,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
   rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.028,   // edge radii
-  roof: { edge: 1.10, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable
+  roof: { edge: 1.10, soft: 0.03, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable
   front: { crease: 1.05, mid: [1.326, 1.367], side: [1.290, 1.360] },                             // x of the lower front wall at the wing's underside and at the cabover's: middle, outer corner
   rearProud: 0.018,
 };
@@ -43,7 +43,7 @@ export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.605, 0.655
 /** How far the roof stands above its side edge line at (x, z). On the nose it runs out toward the tip. */
 export function roofRise(x, z) {
   const R = BODY.roof, N = C.noseProfile, a = Math.abs(z), t = THREE.MathUtils.clamp((x - N.roofMeet.x) / (N.upperFront.x - N.roofMeet.x), 0, 1);
-  const y = R.side * THREE.MathUtils.clamp(R.edge - a, 0, R.edge - R.step[1]) + (R.stepH[0] + (R.stepH[1] - R.stepH[0]) * t) * (1 - ss(a, ...R.step)) + R.gable * Math.max(0, R.step[0] - a);
+  const d = R.edge - a, w = R.soft, y = R.side * Math.min(R.edge - R.step[1], d >= w ? d : d <= -w ? 0 : (d + w) * (d + w) / (4 * w)) + (R.stepH[0] + (R.stepH[1] - R.stepH[0]) * t) * (1 - ss(a, ...R.step)) + R.gable * Math.max(0, R.step[0] - a);
   return y * THREE.MathUtils.clamp((N.tip.x - x) / (N.tip.x - N.upperFront.x), 0, 1);
 }
 
@@ -84,7 +84,7 @@ function lineIntersect(p, d, q, e) {
   const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / den;
   return new THREE.Vector2(p.x + d.x * t, p.y + d.y * t);
 }
-function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, column = null } = {}) {
+function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, column = null, edgeR = null } = {}) {
   const P = corners.map(([x, y]) => new THREE.Vector2(x, y)), n = P.length;
   const dir = P.map((p, i) => P[(i + 1) % n].clone().sub(p).normalize());
   const nrm = dir.map((d) => new THREE.Vector2(d.y, -d.x));
@@ -99,7 +99,11 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, 
     const I = P.map((p, i) => { const q = (i - 1 + n) % n; return lineIntersect(P[q].clone().addScaledVector(nrm[q], -inset[q]), dir[q], p.clone().addScaledVector(nrm[i], -inset[i]), dir[i]); });
     const F = P.map((_, i) => {
       const q = (i - 1 + n) % n, convex = dir[q].x * dir[i].y - dir[q].y * dir[i].x > 0;
-      const avg = (inset[q] + inset[i]) / 2, rho = convex ? Math.max(i < 4 ? 0 : 0.010, radii[i] - Math.min(inset[q], inset[i])) : radii[i] + avg;      // two edges rounded differently: the corner keeps the radius of the smaller one, else the surface folds. Below (corners 0 to 3) the three roundings end in a ball
+      const avg = (inset[q] + inset[i]) / 2, R = edgeR ? Math.min(edgeR[q], edgeR[i]) : 0, ball = R * Math.cos(phi) + 0.004;
+      // Below (corners 0 to 3) the three roundings end in a ball. Above, the edge across the body is rounded tighter than the two that meet in the corner: a ball of its radius ended half
+      // way, and from there on the two ran into each other in a mitre, a crease from the roof's step down to the corner (user, 2026-12-24). So the corner keeps the edge's own radius until
+      // it meets the ball that belongs to the two, and follows that one: wider than the ball, the light's edge would sag in the corner
+      const rho = !convex ? radii[i] + avg : i < 4 ? Math.max(0, radii[i] - Math.min(inset[q], inset[i])) : radii[i] >= R ? radii[i] - Math.min(inset[q], inset[i]) : 0.5 * (radii[i] + ball - Math.hypot(radii[i] - ball, 0.008));
       const ang = Math.acos(THREE.MathUtils.clamp(dir[q].dot(dir[i]), -1, 1)), t = rho * Math.tan(ang / 2);
       const A = I[i].clone().addScaledVector(dir[q], -t), B = I[i].clone().addScaledVector(dir[i], t);
       const cen = A.clone().addScaledVector(nrm[q], convex ? -rho : rho);
@@ -152,9 +156,20 @@ export function clipCell(poly, x0, x1, y0, y1) {
   return cut(p, (a) => a[1] <= y1, Y(y1));
 }
 
+/** Triangles of a small polygon, best ears first. Every corner is used, also those on a straight side: three's own triangulation skips them, which opens the seam to the neighbour. */
+function fill(P) {
+  const L = P.map((_, i) => i), out = [], area = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  while (L.length > 2) {
+    let best = -Infinity, at = 0; const n = L.length;
+    for (let i = 0; i < n; i++) { const T = [L[(i + n - 1) % n], L[i], L[(i + 1) % n]], [a, b, c] = T.map((k) => P[k]), h = area(a, b, c) / Math.max(side(a, b), side(b, c), side(c, a)); if (h > best && (h < 1e-9 || !L.some((k) => !T.includes(k) && area(a, b, P[k]) > -1e-12 && area(b, c, P[k]) > -1e-12 && area(c, a, P[k]) > -1e-12))) { best = h; at = i; } }
+    out.push([L[(at + n - 1) % n], L[at], L[(at + 1) % n]]); L.splice(at, 1);
+  }
+  return out;
+}
+
 /** Contoured body geometry (indexed, welded by the caller) + its outer outline. */
-export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, cell = 0.06, dense } = {}) {
-  const outline = outlineBuilder(corners, cornerRadii, { dense, column: { R: edgeRadii.at(-1), r: edgeRadii[0] } });
+export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, cell = 0.12, dense } = {}) {
+  const outline = outlineBuilder(corners, cornerRadii, { dense, edgeR: edgeRadii, column: { R: edgeRadii.at(-1), r: edgeRadii[0] } });
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
   const base = rings[0], N = base.pts.length;
@@ -166,49 +181,41 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   // difference; faded out inside the roundings it left a wave in the corner under the cabover. Only up there: the rear section's own front face is flat (2824, 6070), it had been given
   // the same sweep and folded over into the wing above and the corner below (user, 2026-12-24)
   const swept = base.pts.map((p, i) => p.x > C.frontWallX - 0.12 && p.x < C.frontWallX + 0.06 && p.y < C.caboverUndersideY + 1e-6 && (base.out[i].x > 0.01 || p.y > C.wingBottomY + 0.1)), front = (y, z) => frontXAt(y, z) - frontXAt(y, 1.215);
-  // `rear`: in the lower rear corner the proud outer zone moves the whole rolled edge with it and runs out round the corner; faded out inside the 2 cm roll it left a crease and a notch
-  // r: along the outline's normal · x, y: straight forward, straight up (edges 6 to 8 of the outline: nose slope and roof)
-  const relief = (p, n, z, e, i) => (p.rear != null ? { r: 0, x: -rearOut(z) * p.rear, y: 0, turned: true } : { r: ss(-n.x, 0.75, 0.98) * rearOut(z), x: swept[i] ? front(p.y, z) : 0, y: e >= 6 && e <= 8 ? roofRise(p.x, z) : 0 });
+  // The rear wall's proud outer zones: wall, both rolled edges and all move straight back, and the flat roof takes up the difference. `rear`: how much of it in the lower corner, where
+  // it runs out round the column. Faded out inside the roundings it left creases and a notch, below (22 mm roll) as well as above (user, 2026-12-24)
+  // x: straight forward · y: straight up (roof: from the nose's tip, where the rise sets in along the rounding, to the rounded rear edge)
+  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) : i1 === 6 ? roofRise(p.x, z) * ss(t, 0, 1) : 0 });
   for (let i = 0; i < N; i++) {
-    const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i];
+    const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] + (edgeRadii[e1] - edgeRadii[e0]) * ss(t, 0, 1);      // eased: in a straight line from one radius to the other it left a kink where the bend begins
     const side = (s, k) => {
       const phi = (k / nPhi) * Math.PI / 2, p = rings[k].pts[i];
-      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), q = relief(p, n, z, e0, i), c = Math.cos(phi), f = q.r * c;
-      pos.push(p.x + n.x * f + q.x * (q.turned ? 1 : c), p.y + n.y * f + q.y, z);
+      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), q = relief(p, z, base.edge[i], i);
+      pos.push(p.x + q.x * (p.rear != null ? 1 : Math.cos(phi)), p.y + q.y, z);
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);
     const p = base.pts[i], lim = bodyHalfWidth(p.x, p.y) - (p.zi ?? R);      // never past the start of the rounding: a fold there cancels the normals and shows as a black line down the corner
-    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, n, z, e0, i); pos.push(p.x + n.x * f.r + f.x, p.y + n.y * f.r + f.y, z); }
+    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, z, base.edge[i], i); pos.push(p.x + f.x, p.y + f.y, z); }
     for (let k = 0; k <= nPhi; k++) side(1, k);
   }
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
     for (let k = 0; k < M - 1; k++) { const a = i * M + k, b = j * M + k, c = j * M + k + 1, d = i * M + k + 1; k < M / 2 - 1 ? idx.push(a, b, c, a, c, d) : idx.push(a, b, d, b, c, d); }      // cut the same way on both sides: across the bend, or the driver side's corners show facets
   }
-  // Behind the joint between the rounded edge and the side panel lies a narrow strip, a millimetre deeper: the panel has corners of its own along that line, and here and there a
-  // pixel fell between the two and showed the dark lining (black dots and dashes along the lower edge). Not round the tight corners, where its two edges would run against each other
-  for (const s of [1, -1]) {
-    const o = pos.length / 3, A = rings[nPhi].pts, B = rings[nPhi - 2].pts, ph = (nPhi - 2) / nPhi * Math.PI / 2;
-    for (let i = 0; i < N; i++) { const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i], a = A[i], b = B[i]; pos.push(a.x - n.x * 0.005, a.y - n.y * 0.005, s * (bodyHalfWidth(a.x, a.y) - 0.0012), b.x, b.y, s * (bodyHalfWidth(b.x, b.y) - (b.zi ?? R * (1 - Math.sin(ph))) - 0.0012)); }
-    for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = o + i * 2, b = o + j * 2; if (B[i].rear != null || B[j].rear != null || (A[j].x - A[i].x) * (B[j].x - B[i].x) + (A[j].y - A[i].y) * (B[j].y - B[i].y) <= 0) continue; s > 0 ? idx.push(a + 1, b + 1, b, a + 1, b, a) : idx.push(a + 1, b, b + 1, a + 1, a, b); }
-  }
-  // side panels: innermost ring cut into cells so the surface can follow the contour
-  const poly = rings[nPhi].pts.map((p) => [p.x, p.y]);
-  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-  const X0 = Math.min(...xs), X1 = Math.max(...xs), Y0 = Math.min(...ys), Y1 = Math.max(...ys);
-  const nx = Math.ceil((X1 - X0) / cell), ny = Math.ceil((Y1 - Y0) / cell);
-  for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
-    const x0 = X0 + (X1 - X0) * a / nx, x1 = X0 + (X1 - X0) * (a + 1) / nx, y0 = Y0 + (Y1 - Y0) * b / ny, y1 = Y0 + (Y1 - Y0) * (b + 1) / ny;
-    const q = clipCell(poly, x0, x1, y0, y1).filter((p, i, A) => { const o = A[(i + 1) % A.length]; return Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-6; });
+  // Side panels: the area inside the last ring, laid out in cells so that it follows the bow and the kink at the seam. Panel and rounded edge share every corner: where a line of
+  // the grid meets the ring it goes to the nearer end of that piece of the ring. Before, the panel had corners of its own along the joint, and all of it was an open seam, a hundredth
+  // of a millimetre wide, through which here and there a dark pixel showed
+  const ring = rings[nPhi].pts, poly = ring.map((p, i) => Object.assign([p.x, p.y], { i })), xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
+  const lines = (v, fix) => { const K = [Math.min(...v), ...fix, Math.max(...v)], o = [K[0]]; for (let i = 1; i < K.length; i++) { const k = Math.ceil((K[i] - K[i - 1]) / cell); for (let j = 1; j <= k; j++) o.push(j === k ? K[i] : K[i - 1] + (K[i] - K[i - 1]) * j / k); } return o; };
+  const LX = lines(xs, [C.seam.stepRearX, C.seam.stepFrontX]), LY = lines(ys, [C.seam.rearY, C.seam.frontY]), node = new Map();
+  const onRing = ([x, y]) => { let best = 1e-6, at = 0; for (let i = 0; i < N; i++) { const a = poly[i], b = poly[(i + 1) % N], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; if (l < 1e-16) continue; const t = THREE.MathUtils.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1), d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (d < best) { best = d; at = t < 0.5 + 1e-6 ? i : (i + 1) % N; } } return at; };
+  // corners of a cell: [x, y, number on the passenger side, on the driver side]
+  const corner = (q, a, b) => {
+    if (q.i == null && (a && q[0] === LX[a] || a + 2 < LX.length && q[0] === LX[a + 1]) && (b && q[1] === LY[b] || b + 2 < LY.length && q[1] === LY[b + 1])) { const k = q[0] + '|' + q[1]; if (!node.has(k)) { const o = pos.length / 3, w = bodyHalfWidth(q[0], q[1]); pos.push(q[0], q[1], w, q[0], q[1], -w); node.set(k, [q[0], q[1], o, o + 1]); } return node.get(k); }
+    const i = q.i ?? onRing(q); return [ring[i].x, ring[i].y, i * M + M - 1, i * M]; };
+  for (let a = 0; a < LX.length - 1; a++) for (let b = 0; b < LY.length - 1; b++) {
+    const q = clipCell(poly, LX[a], LX[a + 1], LY[b], LY[b + 1]).map((p) => corner(p, a, b)).filter((p, i, A) => p[2] !== A[(i + 1) % A.length][2]);
     if (q.length < 3) continue;
-    const v = q.map((p) => new THREE.Vector2(p[0], p[1]));
-    if (Math.abs(THREE.ShapeUtils.area(v)) < 1e-8) continue;
-    const tris = v.length === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(v, []);
-    for (const s of [1, -1]) {
-      const o = pos.length / 3;
-      for (const p of v) pos.push(p.x, p.y, s * bodyHalfWidth(p.x, p.y));
-      for (const [i, j, k] of tris) s > 0 ? idx.push(o + i, o + j, o + k) : idx.push(o + i, o + k, o + j);
-    }
+    for (const [i, j, k] of q.length === 4 ? [[0, 1, 2], [0, 2, 3]] : fill(q)) idx.push(q[i][2], q[j][2], q[k][2], q[i][3], q[k][3], q[j][3]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
