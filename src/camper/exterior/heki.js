@@ -89,7 +89,8 @@ export function buildHeki(app, group) {
   const ifs = roundedRectShape(sx + 0.136, sz + 0.136, 0.058); ifs.holes.push(roundedRectShape(sx + 0.006, sz + 0.006, HR, { path: true }));
   const ifg = new THREE.ExtrudeGeometry(ifs, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: 0, bevelSegments: 6, curveSegments: 12 });
   ifg.rotateX(Math.PI / 2); ifg.translate(0, -0.012, 0);                  // rounded lip toward the bed, back against the ceiling
-  const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite);      // frame and shaft belong to the cabin's light, whole: the ceiling's line runs across them (8408) iframe.castShadow = iframe.receiveShadow = true;
+  // frame and shaft belong to the cabin's light, whole: the ceiling's line runs across them (8408)
+  const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite); iframe.castShadow = iframe.receiveShadow = true;
   iframe.name = 'hekiInnerFrame'; inner.add(iframe);
   // perforated vent inserts: a long one in the rear member, a short one in each side (3078, 8408)
   // one tile holds one hole: 2.2 mm wide, every 4.2 mm; the rows end half a step before the edge
