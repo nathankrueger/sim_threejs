@@ -14,10 +14,10 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 311 |
+| fixed: the code, the notes or a commit shows it | 313 |
 | fixed?: probably, but nothing on record proves it | 53 |
-| in progress: being worked on, or not yet committed | 4 |
-| open: not started | 3 |
+| in progress: being worked on, or not yet committed | 3 |
+| open: not started | 2 |
 | **Total** | **371** |
 
 ## By day
@@ -36,7 +36,7 @@ How things are counted:
 |---|---:|---:|
 | Cabinets and drawers | 46 | – |
 | Camper shell, roof and trim | 41 | – |
-| Truck body | 40 | 1 |
+| Truck body | 40 | – |
 | Lights and lighting | 34 | – |
 | Camera, walking, performance | 23 | 2 |
 | Entry and screen door | 22 | – |
@@ -50,10 +50,10 @@ How things are counted:
 | Build and hosting | 11 | 1 |
 | Propane and outside hatches | 11 | – |
 | Truck cab | 11 | – |
-| Engine and sound | 8 | 1 |
+| Engine and sound | 8 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **371** | **7** |
+| **Total** | **371** | **5** |
 
 ## Repeat offenders
 
@@ -476,8 +476,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 364 | 12-23 16:35 | 524 | systems should be collapsed by defualt | Buttons and controls (UI) | fixed |
 | 365 | 12-23 16:40 | 529 | then went back to 0 | Build and hosting | open |
 | 366 | 12-23 16:52 | 540 | doors range should limit eachother | Cabinets and drawers | fixed |
-| 367 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | open |
-| 368 | 12-23 16:58 | 552 | when i do explode i want to see the crank, the piston, the cams, etc | Engine and sound | in progress |
+| 367 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | fixed |
+| 368 | 12-23 16:58 | 552 | when i do explode i want to see the crank, the piston, the cams, etc | Engine and sound | fixed |
 | 369 | 12-23 17:02 | 556 | in the explode view, why is the camper fiberglass body 1 shape | Camper shell, roof and trim | fixed |
 | 370 | 12-23 17:04 | 557 | let me know when the quicker load fix for my friend is in | Build and hosting | fixed |
 | 371 | 12-23 17:07 | 558 | the = hamburger icon should be hidden when i explode view, and the same x button as PC should be there inline | Buttons and controls (UI) | fixed |
