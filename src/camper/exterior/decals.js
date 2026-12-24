@@ -4,7 +4,7 @@
 // extruded gloss-black mouldings, as on the camper.
 import { noseCaps, noseGaps, noseLite } from './nose-letters.js';
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { CAMPER } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
 import { clipCell, surfacePoint, roofRise } from './contour.js';
 import * as PATHS from './decal-paths.js';

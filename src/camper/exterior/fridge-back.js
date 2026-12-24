@@ -21,7 +21,7 @@ const lines = (g, r, x, y, w, n, step, t = 0.42) => { g.fillStyle = 'rgba(28,30,
 export function fridgeAccess(app, group) {
   const s = OPENINGS.compartments.fridgeAccess, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0], lip = h / 2 - 0.0048 - 0.0415;
   const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.118, bounce: 0.62, r: 0.060, cutDepth: 0.025, back: 'stamped', joint: true, hingeLen: 0.76, box: { x0: -0.300, y0: -0.1690, y1: 0.1850 },
-    latches: [{ x: 0, y: -0.1235, tee: true, turn: 0 }], louvres: [-1, 0, 1].map((k) => ({ x: k * 0.1655, lip, w: 0.141, n: k ? 15 : 13, p: 0.01735, hood: 0.0119 })) });
+    latches: [{ x: 0, y: -0.1235, tee: true, turn: 0 }], louvres: [-1, 0, 1].map((k) => ({ x: k * 0.1655, lip, w: 0.141, n: k ? 15 : 13, p: 0.01735, hood: 0.0142 })) });
   const T = H.tub, k = new Kit(), r = rng(41), gloss = std(0x111213, 0.20), blk = std(0x18191a, 0.42), dull = std(0x1d1e1f, 0.62), grey = std(0x9ea2a4, 0.52), white = std(0xe9e8e3, 0.38), tin = std(0xb6babb, 0.38, 0.55), ZC = -0.080;
   const galv = spangleMat();
   // absorber vessel, its pipes above: long slanting runs with thin fins between them, a bend at the front end

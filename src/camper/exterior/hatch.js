@@ -3,7 +3,6 @@
 // in groups called hatchBox.*: detailcull.js draws none of it while the door is shut.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
-import { mat } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -11,7 +10,7 @@ import { addCut, onWall, makeCutMesh } from './util.js';
 import { markDynamic } from './merge.js';
 import { registerBox, linerMat, pebbleMat, lumpyMat, boxMat } from './hatch-light.js';
 import { skinMat, satin } from './hatch-skin.js';
-import { ringSweep, mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip, camLatch, boxInside, throatFace, FACE, GAP, SHEET } from './hatch-parts.js';
+import { mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip, camLatch, boxInside, throatFace, FACE, GAP, SHEET } from './hatch-parts.js';
 
 /**
  * Build a compartment on a wall.
@@ -104,5 +103,6 @@ export function buildHatch(app, group, spec, opts) {
     verb: () => (act.target > 0.5 ? 'Close' : 'Unlock & open'),
   });
   for (const g of rooms) g.userData.hatch = act;                                    // detailcull.js: shut, they are not drawn
+  for (const g of [jamb, back]) g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noCast = true; } });      // nor do they shade the sun, which would show at the door's edge: the door itself does
   return Object.assign(H, { act });
 }

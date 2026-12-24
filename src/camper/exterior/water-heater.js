@@ -15,7 +15,7 @@ import { markDynamic } from './merge.js';
 import { relight, boxMat, bareAluMat } from './hatch-light.js';
 import { ringSweep, sealantRing, joined, pressedText } from './hatch-parts.js';
 import { skinOf, toned, satin, gapV, louvreV } from './hatch-skin.js';
-import { Kit, M, stand, turned, rod, slab, pipe, route, wire } from './plumbing-parts.js';
+import { Kit, stand, turned, rod, slab, pipe, route, wire } from './plumbing-parts.js';
 
 const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const at = (x, y, z, rz = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationZ(rz));

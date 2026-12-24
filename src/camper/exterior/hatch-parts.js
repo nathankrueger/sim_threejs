@@ -109,7 +109,8 @@ export function doorFront(W, H, r, cols = []) {
 export function stampedBack(W, H, r, cols, { plate = null, plateMat = null } = {}) {
   const rim = 0.0155, ri = Math.max(0.006, r - rim), zp = SHEET - 0.0009, out = [];
   out.push(mesh(satin(toned(ringSweep(W, H, r, [[0, Z0 + 0.002], [-0.002, Z0], [-rim, Z0], [-rim, zp]], 9))), skinMat()));
-  const s = roundedRectShape(W - 2 * rim + 0.002, H - 2 * rim + 0.002, ri); const deep = cols.map((c) => ({ ...c, hood: c.p > 0.024 ? c.hood : c.p * 0.95, d: 0.0070 })); for (const c of deep) s.holes.push(columnHole(c));
+  const s = roundedRectShape(W - 2 * rim + 0.002, H - 2 * rim + 0.002, ri); const deep = cols.map((c) => ({ ...c, d: 0.0043 }));      // never deeper than they stand out on the other side of the sheet
+  for (const c of deep) s.holes.push(columnHole(c));
   const bare = joined([flip(new THREE.ShapeGeometry(s, 9)).translate(0, 0, zp), ...deep.map((c) => flip(louvreColumn(c, true)).translate(0, 0, zp))]);
   { const p = bare.attributes.position, uv = bare.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.4, p.getY(i) / 0.4); }
   out.push(mesh(bare, boxMat(bareAluMat())));

@@ -3,17 +3,15 @@
 // in metres from the middle of the opening (x toward the front, y up, z out), read off the photo with its solved camera; the depths are judged by eye.
 import * as THREE from 'three';
 import { OPENINGS } from '../../layout.js';
-import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { sys } from '../../core/systems.js';
 import { buildHatch } from './hatch.js';
 import { labelPlane } from './util.js';
 import { relight } from './hatch-light.js';
-import { Kit, M, stand, turned, rod, slab, pipe, slack, wire } from './plumbing-parts.js';
+import { Kit, stand, turned, rod, slab, pipe, slack, wire } from './plumbing-parts.js';
 
 const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-const OUT = [0, 0, 1];
 
 export function battery(app, group) {
   const s = OPENINGS.compartments.battery, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0];

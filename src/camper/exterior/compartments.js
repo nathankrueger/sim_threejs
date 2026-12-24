@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS, IN } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, lathe, tube, cylinderBetween } from '../../core/geom.js';
+import { rbox, lathe, tube } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';

@@ -17,7 +17,7 @@ import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 import { relight, boxMat, boxFill } from './hatch-light.js';
 import { sewerOutlet } from './sewer.js';
-import { Kit, M, stand, route, slack, pipe, turned, rod, slab, skin, PEX, nut, pex, crimp, fitting, ballValve, tHandle, stud, screw, grommet, wire, ribbedHose, sealant, ovalLight } from './plumbing-parts.js';
+import { Kit, M, stand, route, pipe, turned, rod, slab, skin, PEX, nut, pex, crimp, fitting, ballValve, tHandle, stud, screw, grommet, wire, ribbedHose, sealant, ovalLight } from './plumbing-parts.js';
 
 const OC = OPENINGS.compartments, G = 1;
 const X0 = -0.389, X1 = 0.322, FLOOR = -0.235, TOP = 0.25, BACK = -0.553;   // inside of the bay
