@@ -1,9 +1,12 @@
 // Geometry helpers shared by every builder.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from './geomfast.js';
+import { mergeGeometries, mergeVertices } from './geomfast.js';
 
 export { mergeGeometries, mergeVertices };
+
+/** the numbers of an attribute, three to a corner */
+const triples = (a) => (a.isBufferAttribute && a.itemSize === 3 && !a.normalized ? a.array : Float64Array.from({ length: a.count * 3 }, (_, i) => a.getComponent(i / 3 | 0, i % 3)));
 
 /**
  * Re-project UVs from object-space positions using box (tri-planar) mapping so
@@ -14,11 +17,11 @@ export { mergeGeometries, mergeVertices };
 export function boxProjectUV(geometry, metersPerTile = 1, { grainAxis = 'x', offset = [0, 0, 0] } = {}) {
   const pos = geometry.attributes.position;
   const nrm = geometry.attributes.normal || (geometry.computeVertexNormals(), geometry.attributes.normal);
-  const uv = new Float32Array(pos.count * 2);
+  const uv = new Float32Array(pos.count * 2), P = triples(pos), N = triples(nrm);
   const s = 1 / metersPerTile; let ax = 0, ay = 0, az = 0;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + offset[0], y = pos.getY(i) + offset[1], z = pos.getZ(i) + offset[2];
-    if (geometry.index || i % 3 === 0) { ax = ay = az = 0; for (let j = 0; j < (geometry.index ? 1 : 3); j++) { ax += Math.abs(nrm.getX(i + j)); ay += Math.abs(nrm.getY(i + j)); az += Math.abs(nrm.getZ(i + j)); } }      // loose triangles (rounded boxes): all three corners from the same side, or the edges show smears
+    const x = P[i * 3] + offset[0], y = P[i * 3 + 1] + offset[1], z = P[i * 3 + 2] + offset[2];
+    if (geometry.index || i % 3 === 0) { ax = ay = az = 0; for (let j = 0; j < (geometry.index ? 1 : 3); j++) { ax += Math.abs(N[(i + j) * 3]); ay += Math.abs(N[(i + j) * 3 + 1]); az += Math.abs(N[(i + j) * 3 + 2]); } }      // loose triangles (rounded boxes): all three corners from the same side, or the edges show smears
     let u, v;
     if (ax >= ay && ax >= az) { // face points along X → plane YZ
       if (grainAxis === 'y') { u = y; v = z; } else { u = z; v = y; }

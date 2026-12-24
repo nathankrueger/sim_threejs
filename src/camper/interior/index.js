@@ -5,6 +5,7 @@ import { pause } from '../../core/pace.js';
 import * as THREE from 'three';
 import { buildKitchenCabinets } from './kitchen/cabinets.js';
 import { buildRange } from './kitchen/range.js';
+import { pizzaReady } from './kitchen/pizza.js';
 import { buildSink } from './kitchen/sink.js';
 import { buildHood } from './kitchen/hood.js';
 import { buildMicrowave } from './kitchen/microwave.js';
@@ -31,7 +32,7 @@ export async function buildCamperInterior(app) {
   const ctx = { app, root, mods: {} };
   window.__interior = ctx; // debug/test handle
   const steps = [
-    ['kitchen cabinets', buildKitchenCabinets], ['range', buildRange], ['sink', buildSink], ['hood', buildHood], ['microwave', buildMicrowave],
+    ['kitchen cabinets', buildKitchenCabinets], ['range', buildRange, pizzaReady], ['sink', buildSink], ['hood', buildHood], ['microwave', buildMicrowave],
     ['fridge', buildFridge], ['dinette', buildDinette], ['furnace', buildFurnace], ['bed', buildBed],
     ['bath', buildBath], ['tv', buildTV], ['radio', buildRadio], ['lights', buildLights], ['panels', buildPanels], ['trim', buildTrim],
   ];
@@ -47,8 +48,8 @@ export async function buildCamperInterior(app) {
       else o.name = step;
     });
   };
-  for (const [name, fn] of steps) {
-    await pause(); try { ctx.mods[name] = fn(ctx); }
+  for (const [name, fn, first] of steps) {      // first: what another core works on and this step needs
+    await pause(); await first?.(); try { ctx.mods[name] = fn(ctx); }
     catch (err) { failed.push(name); console.error(`[interior] ${name} failed:`, err); }
     tag(name.replace(/\s+/g, ''));
   }

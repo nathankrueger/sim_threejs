@@ -59,7 +59,7 @@ class Batch extends THREE.Mesh {
       const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, run: 0, near: 0, patches: null };
       for (const { name, size, a } of arrays) { const s = g.attributes[name].array; a.set(s.length === n * size ? s : s.subarray(0, n * size), v * size); if (flip && !indexed) for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (v + t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } }
       id.fill(part.row, v, v + n);
-      if (indexed) { const s = g.index, c = s.count; for (let t = 0; t < c; t++) ix[i + t] = s.getX(t) + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
+      if (indexed) { const s = g.index.array, c = g.index.count; for (let t = 0; t < c; t++) ix[i + t] = s[t] + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
       v += n; return part;
     });
     for (const { name, size, a } of arrays) geo.setAttribute(name, new THREE.BufferAttribute(a, size)); geo.setAttribute('partId', new THREE.BufferAttribute(id, 1)); if (ix) geo.setIndex(new THREE.BufferAttribute(ix, 1));

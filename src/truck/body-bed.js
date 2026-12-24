@@ -10,7 +10,7 @@ import { UM } from './underbody.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { buildRearBumper } from './rear-bumper.js';
 import { roundedRectShape } from '../core/geom.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 
 /** Oval side marker, 5.4 × 2.6 cm, facing +z: the lens and the seal it sits in. */
 function fenderMarker() {

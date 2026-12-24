@@ -45,14 +45,16 @@ export function resample(pts, n) {
 /** signed distance to a closed polygon set (positive inside) */
 export function sdf(loops) {
   const S = []; for (const L of loops) L.forEach((p, i) => { const q = L[(i + 1) % L.length]; const dx = q[0] - p[0], dy = q[1] - p[1]; S.push(p[0], p[1], dx, dy, dx * dx + dy * dy || 1); });
-  const F = new Float64Array(S), n = F.length;
-  return (x, y) => {
-    let m = 1e9, c = false;
-    for (let i = 0; i < n; i += 5) {
+  const F = new Float64Array(S), n = F.length, RUN = 40, B = new Float64Array(Math.ceil(n / RUN) * 4);      // boxes round every eight edges: most of them are farther away than the nearest edge so far, and level with none
+  for (let r = 0, b = 0; r < n; r += RUN, b += 4) { B[b] = B[b + 1] = 1e9; B[b + 2] = B[b + 3] = -1e9; for (let i = r; i < Math.min(n, r + RUN); i += 5) { const x = F[i], y = F[i + 1], u = x + F[i + 2], v = y + F[i + 3]; B[b] = Math.min(B[b], x, u); B[b + 1] = Math.min(B[b + 1], y, v); B[b + 2] = Math.max(B[b + 2], x, u); B[b + 3] = Math.max(B[b + 3], y, v); } }
+  let last = 0; return (x, y) => {
+    let m = 1e9, c = false; const run = (r, near, level) => { for (let i = r, end = Math.min(n, r + RUN); i < end; i += 5) {
       const ax = F[i], ay = F[i + 1], dx = F[i + 2], dy = F[i + 3], px = x - ax, py = y - ay;
-      if ((ay > y) !== (ay + dy > y) && x < (dx * py) / dy + ax) c = !c;
-      let t = (px * dx + py * dy) / F[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ey = py - dy * t, e = ex * ex + ey * ey; if (e < m) m = e;
-    }
+      if (level && (ay > y) !== (ay + dy > y) && x < (dx * py) / dy + ax) c = !c;
+      if (near) { let t = (px * dx + py * dy) / F[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ey = py - dy * t, e = ex * ex + ey * ey; if (e < m) { m = e; last = r; } }
+    } };
+    const first = last; run(first, true, false);                                  // neighbouring questions have the same nearest edge
+    for (let r = 0, b = 0; r < n; r += RUN, b += 4) { const u = x < B[b] ? B[b] - x : x > B[b + 2] ? x - B[b + 2] : 0, v = y < B[b + 1] ? B[b + 1] - y : y > B[b + 3] ? y - B[b + 3] : 0, near = r !== first && (u * u + v * v) * 0.999999 <= m, level = y >= B[b + 1] && y <= B[b + 3]; if (near || level) run(r, near, level); }
     m = Math.sqrt(m); return c ? m : -m;
   };
 }
@@ -85,8 +87,8 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
   const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
   const knots = [[0, y0]]; for (const g of rows || []) { let j = Math.round((g[0] - y0) / hy); if (j <= knots[knots.length - 1][0]) j = knots[knots.length - 1][0] + 1; g.forEach((v, q) => knots.push([j + q, v])); } knots.push([ny * k, y1]);
   const YR = Float64Array.from({ length: ny * k + 2 }, (_, j) => { let q = 1; while (q < knots.length - 1 && knots[q][0] < j) q++; const [a, p] = knots[q - 1], [b, r] = knots[q]; return p + ((r - p) * (j - a)) / (b - a); }), yAt = rows ? (j) => { const i = Math.floor(j); return YR[i] + (YR[i + 1] - YR[i]) * (j - i); } : (j) => y0 + j * hy;
-  const pos = [], nor = [], idx = [], ids = new Map(), dc = new Map();
-  const dist = (i, j) => { const q = j * W + i; let d = dc.get(q); if (d === undefined) { d = inside(x0 + i * hx, yAt(j)); dc.set(q, d); } return d; };
+  const pos = [], nor = [], idx = [], NODES = W * (ny * k + 1), ids = new Map(), dc = new Float64Array(NODES).fill(NaN);
+  const dist = (i, j) => { const q = j * W + i; let d = dc[q]; if (d !== d) d = dc[q] = inside(x0 + i * hx, yAt(j)); return d; };
   const grad = (x, y) => { const e = 0.0005; return [-(nf(x + e, y) - nf(x - e, y)) / (2 * e), -(nf(x, y + e) - nf(x, y - e)) / (2 * e)]; };
   const put = (key, x, y) => {
     let v = ids.get(key); if (v !== undefined) return v;
@@ -100,7 +102,7 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
       if (da >= 0) o.push(V(...a));
       if ((da >= 0) !== (db >= 0)) {
         const ka = a[1] * W + a[0], kb = b[1] * W + b[0], [lo, hi, dl, dh] = ka < kb ? [a, b, da, db] : [b, a, db, da], t = dl / (dl - dh);
-        o.push(put(`${Math.min(ka, kb)}_${Math.max(ka, kb)}`, x0 + (lo[0] + (hi[0] - lo[0]) * t) * hx, yAt(lo[1]) + (yAt(hi[1]) - yAt(lo[1])) * t));
+        o.push(put((Math.min(ka, kb) + 1) * NODES + Math.max(ka, kb), x0 + (lo[0] + (hi[0] - lo[0]) * t) * hx, yAt(lo[1]) + (yAt(hi[1]) - yAt(lo[1])) * t));
       }
     }
     for (let q = 1; q < o.length - 1; q++) idx.push(o[0], o[q], o[q + 1]);
@@ -114,7 +116,7 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
     const ring = [], side = (f, from, to) => { const m = f ? k : 1; for (let q = 0; q < m; q++) ring.push([from[0] + ((to[0] - from[0]) * q) / m, from[1] + ((to[1] - from[1]) * q) / m]); };
     side(at(i, j - 1), [I, J], [I + k, J]); side(at(i + 1, j), [I + k, J], [I + k, J + k]); side(at(i, j + 1), [I + k, J + k], [I, J + k]); side(at(i - 1, j), [I, J + k], [I, J]);
     if (ring.length === 4) { const v = ring.map((p) => V(...p)); idx.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
-    else { const c = put(`c${i}_${j}`, x0 + (I + k / 2) * hx, yAt(J + k / 2)), v = ring.map((p) => V(...p)); for (let q = 0; q < v.length; q++) idx.push(c, v[q], v[(q + 1) % v.length]); }
+    else { const c = put(-1 - (j * nx + i), x0 + (I + k / 2) * hx, yAt(J + k / 2)), v = ring.map((p) => V(...p)); for (let q = 0; q < v.length; q++) idx.push(c, v[q], v[(q + 1) % v.length]); }
   }
   // rolled edge + side wall, ring by ring along each contour
   const A = [0, 0.25, 0.5, 0.75, 1].map((t) => (t * Math.PI) / 2);
@@ -185,8 +187,12 @@ export function frameAt(P, s, t, h) {
 export function wrapOn(g, P, h = 0.0015) {
   const p = g.attributes.position, n = g.attributes.normal, I = g.index.array;
   for (let i = 0; i < p.count; i++) {
-    const s = p.getX(i), t = p.getY(i), d = p.getZ(i), q = P(s, t), [S, T, N] = frameAt(P, s, t, h), a = n.getX(i), b = n.getY(i), c = -n.getZ(i);
-    p.setXYZ(i, q[0] - N.x * d, q[1] - N.y * d, q[2] - N.z * d); n.setXYZ(i, S.x * a + T.x * b + N.x * c, S.y * a + T.y * b + N.y * c, S.z * a + T.z * b + N.z * c);
+    const s = p.getX(i), t = p.getY(i), d = p.getZ(i), q = P(s, t), a = n.getX(i), b = n.getY(i), c = -n.getZ(i);
+    // frameAt(P, s, t, h), written out
+    const A = P(s - h, t), E = P(s + h, t), C = P(s, t - h), D = P(s, t + h); let sx = E[0] - A[0], sy = E[1] - A[1], sz = E[2] - A[2], l = 1 / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1); sx *= l; sy *= l; sz *= l;
+    const ux = D[0] - C[0], uy = D[1] - C[1], uz = D[2] - C[2]; let nx = sy * uz - sz * uy, ny = sz * ux - sx * uz, nz = sx * uy - sy * ux; l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= l; ny *= l; nz *= l;
+    const tx = ny * sz - nz * sy, ty = nz * sx - nx * sz, tz = nx * sy - ny * sx;
+    p.setXYZ(i, q[0] - nx * d, q[1] - ny * d, q[2] - nz * d); n.setXYZ(i, sx * a + tx * b + nx * c, sy * a + ty * b + ny * c, sz * a + tz * b + nz * c);
   }
   for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; }
   return g;

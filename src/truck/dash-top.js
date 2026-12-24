@@ -11,7 +11,7 @@ import { DM, ss, lerp, grainUV, skin } from './dash-kit.js';
 import { indoors } from './mats.js';
 import { glassPoint } from './body-cab.js';
 import { gridOn } from './sculpt.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 
 /** Smooth monotone curve through [x, v] points. */
 function mono(P) {

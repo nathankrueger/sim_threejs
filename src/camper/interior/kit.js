@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { CAMPER, ZONES, xr, IN, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, roundedRectShape } from '../../core/geom.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { addFront } from '../../core/clash.js';
 import { registerInteractable } from '../../core/interact.js';

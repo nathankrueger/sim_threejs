@@ -5,7 +5,6 @@
 // uploaded as one 3D texture, and sampled per pixel by the patch in lightzones.js in place of the
 // un-occluded environment light. Without public/gi/gi.json the app falls back to the old look.
 import * as THREE from 'three';
-import { giUnpack } from './packed.js';
 import { CAMPER, TRUCK, ZONES } from '../layout.js';
 import { getLight } from './lights.js';
 
@@ -101,7 +100,7 @@ function doorLight(v, acc, out, d) {
 /** `D`: what core/download.js is fetching. The daylight comes first and is all the first picture needs; the lamps' bounced light is added when it is there (app.gi.full). */
 export async function installGI(app, D) {
   const [meta, open] = await Promise.all([D.giMeta, D.giOpen]);
-  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils;
+  const { toHalfFloat } = THREE.DataUtils;
   const W = Math.max(...meta.volumes.map((v) => v.dims[0])), H = Math.max(...meta.volumes.map((v) => v.dims[1])), depth = meta.volumes.reduce((s, v) => s + v.dims[2] * 3, 0);
   const data = new Uint16Array(W * H * depth * 4), tex = new THREE.Data3DTexture(data, W, H, depth);
   tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.unpackAlignment = 1;
@@ -111,11 +110,8 @@ export async function installGI(app, D) {
     const z = v.zone; giUniforms.giMin.value[z].fromArray(v.min); giUniforms.giInv.value[z] = 1 / v.cell; giUniforms.giDim.value[z].fromArray(v.dims); giUniforms.giSlab.value[z] = r.slab;
     return r;
   });
-  const add = ({ volume, basis, half }) => {
-    const v = vols[volume], f = new Float32Array(half.length); for (let i = 0; i < f.length; i++) f[i] = fromHalfFloat(half[i]); v.basesF[basis] = f;
-    let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * f[i] + 0.7152 * f[i + 4] + 0.0722 * f[i + 8])); v.typ[basis] = Math.exp(m / v.np);      // typical (geometric-mean) level, for metering
-  };
-  for (const q of giUnpack(meta, 'open', open)) add(q);
+  const add = ({ volume, basis, f, typ }) => { const v = vols[volume]; v.basesF[basis] = f; v.typ[basis] = typ; };      // unpacked by fetcher.js, on another core
+  open.forEach(add);
   giUniforms.giTex.value = tex; giUniforms.giSize.value.set(W, H, depth);
 
   let lift = null, doors = [];
@@ -181,8 +177,8 @@ export async function installGI(app, D) {
   const tint = (zone) => vols.find((q) => q.zone === zone)?.tint ?? [1, 1, 1];
   const shade = (zone) => vols.find((q) => q.zone === zone)?.shade ?? 1;          // daylight left by the shades, 1 = all open
   app.gi = { vols, tex, update, irradianceAt, level, tint, shade };
-  app.gi.full = D.giRest.then(async (bytes) => {      // one lamp per breath, so the picture keeps moving
-    for (const q of giUnpack(meta, 'rest', bytes)) { add(q); await new Promise((r) => setTimeout(r)); }
+  app.gi.full = D.giRest.then((rest) => {
+    rest.forEach(add);
     for (const v of vols) v.weights = null; sig = ''; update();
   });
   console.info(`[gi] ${vols.map((v) => `${v.name} ${v.dims.join('x')} (${v.bases.length} bases)`).join(', ')}`);

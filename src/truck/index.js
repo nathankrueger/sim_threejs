@@ -29,7 +29,7 @@ export async function buildTruck(app) {
   app.root.add(g);
 
   const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
-  const front = buildFront(sub('frontClip'));
+  const front = await buildFront(sub('frontClip'));
   await pause(); const cab = buildCab(sub('cab')); await pause();
   buildCowl(sub('cowlPanel'), cab.wsPoint);
   const bed = buildBed(sub('bed'), cab);
@@ -37,7 +37,7 @@ export async function buildTruck(app) {
   const chassis = buildChassis(g);
   await pause(); const engineBay = buildEngineBay(g, front); await pause();
   const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
-  const interior = buildInterior(app, g, { cab });
+  await pause(); const interior = await buildInterior(app, g, { cab });
   front.hoodPivot.userData.exFirst = 0; if (engineBay?.group) engineBay.group.userData.exFirst = 0.08;      // Explode: the hood goes first, then what lies on the engine, then the engine is lifted out
   const parts = { front, cab, bed, wheels, chassis, engineBay, engineInternals, interior };
   parts.dashAnchor = interior.dashAnchor; await pause();
@@ -54,7 +54,7 @@ export async function buildTruck(app) {
     app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 0.90 : -1.04], [D.boardX[1], 0.41, s > 0 ? 1.04 : -0.90]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
   }
 
-  // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)
+  await pause(); // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)
   const dynamic = [front.hoodPivot, bed.fuelDoor, interior.consoleLid, interior.glovebox, interior.gasPedal, interior.wheelPivot, engineBay?.fan, ...(interior.visors || [])];
   for (const d of Object.values(cab.doors)) dynamic.push(d.hinge, d.glass);
   for (const m of Object.values(cab.mirrors)) dynamic.push(m.fold, m.tele);

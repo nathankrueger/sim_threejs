@@ -8,7 +8,7 @@
 //   inferred: the number of infrared LEDs (5911 only shows light dots both sides of the lens) and the lens glass itself.
 // Origin at the middle on the wall, +x = right seen from behind the truck, +z out. No maker's name can be read, so none is printed.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { mergeGeometries } from '../../core/geom.js';
 import { arcs, moulded, rrect, inset } from '../../core/moulded.js';
 

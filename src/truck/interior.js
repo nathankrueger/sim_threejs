@@ -3,6 +3,7 @@
 // HUD, steering wheel/column/stalks, center stack (4 chrome knobs), console,
 // seats (seats.js), door trims (attached to door groups), everything overhead (overhead.js).
 import * as THREE from 'three';
+import { pause } from '../core/pace.js';
 import { D, ghZ, backX } from './dims.js';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
@@ -46,7 +47,7 @@ const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name =
 
 /** The cab's rear top corners are well rounded: trims there are drawn in to stay `d` behind the painted surface. */
 function keepBehindSkin(root, names, d = 0.018) {
-  const S = []; for (let x = 1.28; x <= 1.86; x += 0.0125) for (let t = 1.50, e = topT(x); t <= e; t += 0.0125) { const p = shell(x, t), n = frameAt(shell, x, Math.min(t, e - 0.004), 0.002)[2]; S.push([...p, n.x, n.y, n.z]); }
+  const S = []; for (let x = 1.28; x <= 1.86; x += 0.0125) for (let t = 1.50, e = topT(x); t <= e; t += 0.0125) { const p = shell(x, t), n = frameAt(shell, x, Math.min(t, e - 0.004), 0.002)[2]; S.push([...p, n.x, n.y, n.z]); } const Q = new Float64Array(S.flat());
   const v = new THREE.Vector3(), inv = new THREE.Matrix4(); root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!o.isMesh || !(names.includes(o.name) || names.includes(o.material?.name))) return;
@@ -55,14 +56,14 @@ function keepBehindSkin(root, names, d = 0.018) {
     inv.copy(o.matrixWorld).invert(); let moved = false;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.x > 1.84 || v.y < 1.50) continue; const sg = Math.sign(v.z) || 1;
-      for (let k = 0; k < 2; k++) { let b = null, bd = 0.02; const az = Math.abs(v.z); for (const q of S) { const e = (q[0] - v.x) ** 2 + (q[1] - v.y) ** 2 + (q[2] - az) ** 2; if (e < bd) { bd = e; b = q; } } if (!b) break; const h = (v.x - b[0]) * b[3] + (v.y - b[1]) * b[4] + (az - b[2]) * b[5] + d; if (h <= 0) break; v.set(v.x - b[3] * h, v.y - b[4] * h, sg * (az - b[5] * h)); moved = true; }
+      for (let k = 0; k < 2; k++) { let b = null, bd = 0.02, at = -1; const az = Math.abs(v.z), { x, y } = v; for (let i = 0; i < Q.length; i += 6) { const dx = Q[i] - x, dy = Q[i + 1] - y, dz = Q[i + 2] - az, e = dx * dx + dy * dy + dz * dz; if (e < bd) { bd = e; at = i; } } if (at < 0) break; b = S[at / 6]; const h = (v.x - b[0]) * b[3] + (v.y - b[1]) * b[4] + (az - b[2]) * b[5] + d; if (h <= 0) break; v.set(v.x - b[3] * h, v.y - b[4] * h, sg * (az - b[5] * h)); moved = true; }
       v.applyMatrix4(inv); P.setXYZ(i, v.x, v.y, v.z);
     }
     if (moved) { P.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }
   });
 }
 
-export function buildInterior(app, root, { cab }) {
+export async function buildInterior(app, root, { cab }) {
   const g = new THREE.Group(); g.name = 'truckInterior'; root.add(g);
   // Interior authored around a 2.33 m H-point; shift to layout's H-point and lower the dash to the 56" cowl.
   const DX = D.hx - 2.33;
@@ -102,7 +103,7 @@ export function buildInterior(app, root, { cab }) {
   // -------------------------------------------------------------- dash (dash.js)
   const screens = buildScreens(app);
   out.screens = screens;
-  buildDash(g, screens, out);
+  await pause(); buildDash(g, screens, out); await pause();
 
   // ------------------------------------------------- steering column & wheel
   const wheelPivot = new THREE.Group(); const WP = { x: 3.265 - DX, y: 1.4485, z: -0.440, tilt: 0.376 }; wheelPivot.position.set(WP.x, WP.y, WP.z);   // rim fitted to four photos
@@ -127,7 +128,7 @@ export function buildInterior(app, root, { cab }) {
   out.consoleLid = buildConsole(gs, { floorY }).lid;
 
   // -------------------------------------------------------------- seats and belts (seats.js)
-  buildSeats(g, { floorY });
+  await pause(); buildSeats(g, { floorY }); await pause();
 
   // ------------------------------------------- cab walls, headliner, pillars
   const headliner = mat('headliner');
@@ -143,9 +144,9 @@ export function buildInterior(app, root, { cab }) {
 
   // --------------------------------------------- door panels (doorpanel.js, in the door groups)
   for (const [key, d] of Object.entries(cab.doors)) {
-    buildDoorPanel(key, d);
+    await pause(); buildDoorPanel(key, d);
   }
-  out.hoodRelease = buildApertures(g, cab, { pillarTrim, headliner }).hoodRelease;
+  await pause(); out.hoodRelease = buildApertures(g, cab, { pillarTrim, headliner }).hoodRelease; await pause();
   keepBehindSkin(g, ['headliner', 'cabBackTrim', 'pillarTrim', 'roofRailTrim']);
 
   // ---------------------------------------------------------------- HUD

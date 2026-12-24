@@ -3,7 +3,7 @@
 // bed side (5683, 9458, 6810). Every part returns [geometry, material, name] laid onto a body surface P(x, y) → [x, y, z]
 // in right-side convention; `flip` = left side, where lettering has to run the other way along x.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { TM } from './mats.js';
 import { D } from './dims.js';
 import { relief, fillet, dense, lerp, ss, wrapOn, gridOn, frameAt } from './sculpt.js';
@@ -95,7 +95,7 @@ export const ventOpening = (x, y) => { const u = x - VX; return y < 1.292 && y >
 export function fenderVent(P0, flip) {
   const P = (u, y) => P0(VX + u, y), out = [], add = (g, m, n) => out.push([g, m, n]);
   const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
-  const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; for (let i = 1; i < outer.length; i++) d = Math.min(d, seg([x, y], outer[i - 1], outer[i])); return d; };
+  const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; const p = [x, y]; for (let i = 1; i < outer.length; i++) { const a = outer[i - 1], b = outer[i], m = d * 1.000001; if ((x < a[0] - m && x < b[0] - m) || (x > a[0] + m && x > b[0] + m) || (y < a[1] - m && y < b[1] - m) || (y > a[1] + m && y > b[1] + m)) continue; d = Math.min(d, seg(p, a, b)); } return d; };
   const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
   add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [grow(VENT, -0.0040)], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');

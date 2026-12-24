@@ -4,8 +4,8 @@
 // y from the lip at the front, z ≤ 0 to the back. Heights were measured in an opening 232 mm high and stretch with h.
 // Not visible in any photo, so inferred: the back wall, the holes and ledges further back, the second cross wire and the right-hand back stop.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from '../../../core/geomfast.js';
+import { RoundedBoxGeometry } from '../../../core/geomfast.js';
 import { fbm, heightToNormal, makeNoise, rng } from '../../../core/noise.js';
 import { outline, rect, rolled, Solid } from './outline.js';
 

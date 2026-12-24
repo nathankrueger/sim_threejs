@@ -4,7 +4,7 @@
 // upright edges are crisp; where the ramps turn into the side the sheet bends softly.
 // Round the wheel a lip of two tiers. All of it is one height field z(x, y); the mesh has a row of points on every line.
 import * as THREE from 'three';
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from '../core/geomfast.js';
 import { D, BAND, CR, BED_LINE as YV, bedS, bedRidge } from './dims.js';
 import { dense, fillet, frameAt, relief, wrapOn } from './sculpt.js';
 import { ribbon } from './rear-bumper.js';

@@ -22,8 +22,11 @@ export class HeadSpace {
     const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.visible === false || mt.colorWrite === false || mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.05)) return false;
     return !!m.geometry?.attributes?.position;
   }
-  build() {
-    const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
+  build() { for (const _ of this._steps()) { /* all in one go */ } return this; }
+  /** The same beside other work (main.js: while the graphics driver compiles), a few milliseconds at a time. */
+  async buildBeside(pause, slice = 12) { let t = performance.now(); for (const _ of this._steps()) { if (this.ready) break; if (performance.now() - t > slice) { await pause(); t = performance.now(); } } return this; }
+  *_steps() {
+    this.movers = []; const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
     // which meshes move at all?
     const before = new Map(); root.traverse((o) => { if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
     const acts = [...allActuators()]; for (const a of acts) { try { a.apply(a.easeFn(1), 1); } catch { /* a part that can't be posed now stays put */ } }
@@ -35,18 +38,18 @@ export class HeadSpace {
       if (moving.has(m)) { const s = g.boundingBox.getSize(_a), d = [s.x, s.y, s.z].sort((p, q) => p - q); if (d[2] > 0.08) this.movers.push({ m, bb: g.boundingBox, box: new THREE.Box3(), inv: new THREE.Matrix4(), r: g.boundingBox.getSize(_a).length() / 2 }); continue; }
       if (!shown(m)) continue; _m.multiplyMatrices(inv, m.matrixWorld); bb.copy(g.boundingBox).applyMatrix4(_m);
       if (bb.max.x < lo.x || bb.min.x > hi.x || bb.max.y < lo.y || bb.min.y > hi.y || bb.max.z < lo.z || bb.min.z > hi.z) continue;
-      this._mark(g, _m, this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null);
+      this._mark(g, _m, this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null); yield;
     }
-    this.ready = true; this.ms = performance.now() - t0; return this;
+    this.ready = true; this.ms = performance.now() - t0;
   }
   _mark(g, m, inCut) {
     const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, { min: lo } = this, [nx, ny, nz] = this.n, G = this.grid, e = m.elements;
-    const X = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); X[i * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12] - lo.x) / CELL; X[i * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13] - lo.y) / CELL; X[i * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14] - lo.z) / CELL; }
-    const put = (x, y, z) => { const i = x | 0, j = y | 0, k = z | 0; if (x >= 0 && y >= 0 && z >= 0 && i < nx && j < ny && k < nz && !G[(i * ny + j) * nz + k] && !(inCut && inCut(_c.set(lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL)))) G[(i * ny + j) * nz + k] = 1; };
+    const X = new Float32Array(P.count * 3), raw = P.isBufferAttribute && P.itemSize === 3 && !P.normalized ? P.array : null; for (let i = 0; i < P.count; i++) { const x = raw ? raw[i * 3] : P.getX(i), y = raw ? raw[i * 3 + 1] : P.getY(i), z = raw ? raw[i * 3 + 2] : P.getZ(i); X[i * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12] - lo.x) / CELL; X[i * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13] - lo.y) / CELL; X[i * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14] - lo.z) / CELL; }
+    const put = (x, y, z) => { const i = x | 0, j = y | 0, k = z | 0; if (x >= 0 && y >= 0 && z >= 0 && i < nx && j < ny && k < nz && !G[(i * ny + j) * nz + k] && !(inCut && inCut(_c.set(lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL)))) G[(i * ny + j) * nz + k] = 1; }, ix = I ? I.array : null;
     for (let t = 0; t < n; t += 3) {
-      const a = (I ? I.getX(t) : t) * 3, b = (I ? I.getX(t + 1) : t + 1) * 3, c = (I ? I.getX(t + 2) : t + 2) * 3, ax = X[a], ay = X[a + 1], az = X[a + 2], ux = X[b] - ax, uy = X[b + 1] - ay, uz = X[b + 2] - az, vx = X[c] - ax, vy = X[c + 1] - ay, vz = X[c + 2] - az;
+      const a = (ix ? ix[t] : t) * 3, b = (ix ? ix[t + 1] : t + 1) * 3, c = (ix ? ix[t + 2] : t + 2) * 3, ax = X[a], ay = X[a + 1], az = X[a + 2], ux = X[b] - ax, uy = X[b + 1] - ay, uz = X[b + 2] - az, vx = X[c] - ax, vy = X[c + 1] - ay, vz = X[c + 2] - az;
       if (Math.max(ax, X[b], X[c]) < 0 || Math.max(ay, X[b + 1], X[c + 1]) < 0 || Math.max(az, X[b + 2], X[c + 2]) < 0 || Math.min(ax, X[b], X[c]) > nx || Math.min(ay, X[b + 1], X[c + 1]) > ny || Math.min(az, X[b + 2], X[c + 2]) > nz) continue;
-      const L = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)), k = Math.min(400, Math.max(1, Math.ceil(L / 0.8)));      // sample points closer than a cell
+      const L = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2)), k = Math.min(400, Math.max(1, Math.ceil(L / 0.8)));      // sample points closer than a cell
       for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const p = i / k, q = j / k; put(ax + ux * p + vx * q, ay + uy * p + vy * q, az + uz * p + vz * q); }
     }
   }

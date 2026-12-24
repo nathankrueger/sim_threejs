@@ -9,8 +9,9 @@ const P = TRUCK.profileSide;
 const ws = TRUCK.windshieldBase, wt = TRUCK.windshieldTop;
 
 /** Interpolate y along a polyline of [x, y] points (any x order). */
+const inOrder = new Map();      // sorted once: the roof and the hood ask a hundred thousand times
 function polyY(pts, x) {
-  const a = [...pts].sort((p, q) => p[0] - q[0]);
+  let a = inOrder.get(pts); if (!a) inOrder.set(pts, a = [...pts].sort((p, q) => p[0] - q[0]));
   if (x <= a[0][0]) return a[0][1];
   if (x >= a[a.length - 1][0]) return a[a.length - 1][1];
   for (let i = 1; i < a.length; i++) if (x <= a[i][0]) { const t = (x - a[i - 1][0]) / (a[i][0] - a[i - 1][0]); return a[i - 1][1] + (a[i][1] - a[i - 1][1]) * t; }

@@ -1,7 +1,7 @@
 // Small moulded plastic parts: closed outlines, inset rings and rounded edges, made into one smooth-shaded shell with
 // flat-projected UVs (wall devices, porch lamps, backup camera).
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from './geomfast.js';
 
 // ---------- outlines (metres, centred, counter-clockwise; `i` = inset) ----------
 export const arcs = (C, n) => C.flatMap(([cx, cy, r, a0]) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (k / n) * Math.PI / 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }));

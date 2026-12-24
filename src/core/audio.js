@@ -112,7 +112,7 @@ export class Source {
     sources.add(this);
   }
   setVolume(v, tc = 0.05) { this.out.gain.setTargetAtTime(v, ctx.currentTime, tc); }
-  update() {
+  update(k = 0.15) {
     if (this.panner && this.object) {
       this.object.getWorldPosition(_v);
       const p = this.panner;
@@ -121,7 +121,7 @@ export class Source {
     }
     const muffled = this.zone !== 'any' && listenerZone !== this.zone;
     const target = muffled ? (this.zone === 'cab' || listenerZone === 'cab' ? 0.85 : 0.65) : 0;
-    this.occlusion += (target - this.occlusion) * 0.15;
+    this.occlusion += (target - this.occlusion) * k;
     const f = 18000 * Math.pow(1 - this.occlusion, 3) + 380;
     this.occl.frequency.setTargetAtTime(f, ctx.currentTime, 0.03);
   }
@@ -129,10 +129,23 @@ export class Source {
 }
 
 /**
- * Looping noise bed (fans, water, burners, AC). Returns { source, setLevel(0..1), filter }.
+ * The loops below (29 of them: fans, water, burners, motors) are only made when they are first heard. They used to be made while the rig was built, and all of them ran on in silence.
+ * What was asked of one before that (pitch, speed) is remembered, and it starts as muffled as it should be from where you are.
+ */
+const waiting = [];                                                      // sounds worked out sample by sample: prepareAudio() does that before anybody asks
+function onDemand(make, level) {
+  let it = null, hz = null, rate = null; const get = () => { if (!it) { it = make(); it.source.update(1); if (hz !== null) it.setFreq(hz, 0.001); if (rate !== null) it.setRate(rate, 0.001); } return it; }; if (level > 0) get();
+  return { setLevel(v, tc) { if (it || (v > 0 && audioCtx())) get().setLevel(v, tc); }, setFreq(v, tc) { if (it) it.setFreq(v, tc); else hz = v; }, setRate(v, tc) { if (it) it.setRate(v, tc); else rate = v; }, restart() { it?.restart(); }, get source() { return get().source; }, get level() { return get().level; } };
+}
+/** some seconds after the page has opened: the noises are filled in one by one, so that the first tap turned on does not hold up a picture */
+export async function prepareAudio(pause) { if (!audioCtx()) return; for (const f of [() => noiseBuffer('pink'), () => noiseBuffer('brown'), () => noiseBuffer('white'), ...waiting.splice(0)]) { await pause(); try { f(); } catch { return; } } }
+
+/**
+ * Looping noise bed (fans, water, burners, AC). Returns { source, setLevel(0..1) }.
  * filters: array of { type, frequency, Q, gain }.
  */
-export function noiseLoop({ type = 'pink', filters = [{ type: 'lowpass', frequency: 1200 }], level = 0, gain = 0.4, ...srcOpts } = {}) {
+export const noiseLoop = (o = {}) => onDemand(() => makeNoiseLoop(o), o.level);
+function makeNoiseLoop({ type = 'pink', filters = [{ type: 'lowpass', frequency: 1200 }], level = 0, gain = 0.4, ...srcOpts } = {}) {
   const c = audioCtx();
   const src = new Source(srcOpts);
   const n = c.createBufferSource();
@@ -155,9 +168,12 @@ export function noiseLoop({ type = 'pink', filters = [{ type: 'lowpass', frequen
 }
 
 /** A sound of your own as a loop: fill(t, i) gives the sample at time t. For a clean loop everything in it should fit whole into `seconds`. */
-export function bufferLoop(fill, seconds, { level = 0, gain = 0.5, ...srcOpts } = {}) {
-  const c = audioCtx(), src = new Source(srcOpts), n = Math.round(c.sampleRate * seconds), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = fill(i / c.sampleRate, i);
+export function bufferLoop(fill, seconds, o = {}) {
+  let b = null; const samples = () => { if (b) return b; const c = audioCtx(), n = Math.round(c.sampleRate * seconds); b = c.createBuffer(1, n, c.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = fill(i / c.sampleRate, i); return b; };
+  waiting.push(samples); return onDemand(() => makeBufferLoop(samples(), o), o.level);
+}
+function makeBufferLoop(b, { level = 0, gain = 0.5, ...srcOpts } = {}) {
+  const c = audioCtx(), src = new Source(srcOpts);
   const start = () => { const q = c.createBufferSource(); q.buffer = b; q.loop = true; return q; }; let s = start(); const lvl = c.createGain(); lvl.gain.value = level * gain; s.connect(lvl).connect(src.input); s.start();
   return { source: src, get node() { return s; },
     /** from the top again */ restart() { const q = start(); q.playbackRate.value = s.playbackRate.value; q.connect(lvl); q.start(); s.stop(); s.disconnect(); s = q; },
@@ -165,7 +181,8 @@ export function bufferLoop(fill, seconds, { level = 0, gain = 0.5, ...srcOpts } 
 }
 
 /** Looping oscillator (hums, motor whine). */
-export function toneLoop({ type = 'sawtooth', frequency = 120, level = 0, gain = 0.15, filter = null, ...srcOpts } = {}) {
+export const toneLoop = (o = {}) => onDemand(() => makeToneLoop(o), o.level);
+function makeToneLoop({ type = 'sawtooth', frequency = 120, level = 0, gain = 0.15, filter = null, ...srcOpts } = {}) {
   const c = audioCtx();
   const src = new Source(srcOpts);
   const o = c.createOscillator(); o.type = type; o.frequency.value = frequency;
