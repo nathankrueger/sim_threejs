@@ -143,6 +143,7 @@ export const TM = {
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
   aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels
+  mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
   aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
   sidewall: () => once('sidewall', () => {
     const t = michelinSidewall();

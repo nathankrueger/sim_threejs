@@ -10,15 +10,14 @@ import { D } from './dims.js';
 import { fillet } from './sculpt.js';
 
 export const TRAVEL = 0.088;                                   // how far the head telescopes: a few cm of tube show when in (7875), about 12 cm when out (6271, 9575)
-const PIN = 0.045, SLEEVE = 0.098, INNER = 0.166;              // fold frame: pin's distance from the sail, sleeve end, head's inner face when in
+const PIN = 0.045, SLEEVE = 0.095, INNER = 0.161;              // fold frame: pin's distance from the sail, sleeve end, head's inner face when in
 const ARM_Y = [0.055, -0.0665], HEAD_Y = 0.0695;               // tube axes and the head's middle, from the door's belt line up (9575, camera at mirror height)
 const HW = 0.124, HT = 0.150, SPLIT = 0.0495, TILT = 0.045;    // head: half width, half height, seam under the glossy cap, rising a little outboard
 
 // `outdoors`: the brackets reach into the cab's light zone, and would show its light on one half
-let _matte = null, _bezel = null, _cap = null;
+let _matte = null, _bezel = null;
 const matte = () => (_matte ||= outdoors(new THREE.MeshStandardMaterial({ name: 'mirrorPlastic', color: 0x262523, roughness: 0.62 })));
 const bezel = () => (_bezel ||= outdoors(new THREE.MeshStandardMaterial({ name: 'mirrorBezel', color: 0x101112, roughness: 0.6 })));
-const glossCap = () => (_cap ||= Object.assign(new THREE.MeshPhysicalMaterial({ color: 0x040405, roughness: 0.15, specularIntensity: 0.4 }), { name: 'mirrorCap' }));   // black first, shine second (6271)
 
 // ---- the head's outline seen from the front, [z, y, corner radius], and the same outline with every edge pulled in by its own amount
 const CORNERS = [[-HW, -HT, 0.034], [HW, -HT, 0.050], [HW, 0.064, 0.036], [0.040, HT, 0.036], [-HW, HT, 0.022]];   // big chamfer on the upper outer corner
@@ -57,7 +56,7 @@ function splitAt(g, h, tilt) {
 // broad soft corner outboard and below, a fairly crisp one inboard, where the side leans in toward the front (6271, 7811)
 const FRONT = [[-0.070, 0.0070, 0.0085, 0.0070, 0.0070, 0.0070], [-0.0685, 0.0030, 0.0040, 0.0030, 0.0030, 0.0030], [-0.0655, 0.0008, 0.0012, 0.0008, 0.0008, 0.0008], [-0.060, 0, 0, 0, 0, 0], [-0.044, 0, 0, 0, 0, 0.0004], [-0.042, 0.0006, 0.0014, 0.0008, 0.0006, 0.0012], [-0.005, 0.0012, 0.0024, 0.0016, 0.0012, 0.0062], [0.020, 0.0026, 0.0045, 0.0034, 0.0024, 0.0098],
   [0.038, 0.0055, 0.0078, 0.0066, 0.0046, 0.0120], [0.052, 0.0102, 0.0132, 0.0110, 0.0080, 0.0138], [0.063, 0.0162, 0.0202, 0.0168, 0.0124, 0.0154], [0.072, 0.0240, 0.0290, 0.0242, 0.0182, 0.0174], [0.079, 0.0335, 0.0396, 0.0332, 0.0256, 0.0206], [0.0835, 0.0440, 0.0510, 0.0430, 0.0340, 0.0250], [0.0862, 0.0560, 0.0630, 0.0540, 0.0440, 0.0318], [0.0875, 0.0690, 0.0770, 0.0670, 0.0560, 0.0420], [0.0882, 0.0830, 0.0920, 0.0810, 0.0700, 0.0560]];
-const BACK = [[-0.070, 0.0070, 0.0085, 0.0070, 0.0070, 0.0070], [-0.0702, 0.0125], [-0.0690, 0.0165], [-0.0660, 0.0185], [-0.0340, 0.0200]];
+const BACK = [[-0.070, 0.0070, 0.0085, 0.0070, 0.0070, 0.0070], [-0.0702, 0.0125], [-0.0690, 0.0165], [-0.0660, 0.0185], [-0.0200, 0.0200]];
 const ringOf = ([x, ...d]) => [x, outline(d.length > 1 ? d : d[0])];
 
 const LAMP = [-0.0405, 0.046];                                  // turn lamp: from just ahead of the crease on the side, round the corner, to this z on the front face (6271, 7811, 9575)
@@ -97,7 +96,7 @@ function bar(st, y = 0, x = 0) {
 
 export function buildTowMirror(key) {
   const add = (parent, geo, m, name, shadow = true) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = shadow; q.receiveShadow = true; parent.add(q); return q; };
-  const left = key === 'fl', mount = new THREE.Group(), P = matte(), yaw = left ? -0.108 : -0.010, rest = left ? 0 : 0.47, toe = left ? -0.24 : -0.47;      // head against the arms; arms swept back; where the glass has to point for the driver
+  const left = key === 'fl', mount = new THREE.Group(), P = matte(), yaw = left ? -0.108 : -0.010, rest = left ? 0 : 0.47, toe = left ? -0.27 : -0.44;      // head against the arms; arms swept back; where the glass has to point for the driver
 
   // foot: one moulding on the sail that carries both arms, lying in the leaned plane of the door frame
   const foot = add(mount, bar([[-0.020, 0.054, 0.112, 0.020], [0.012, 0.053, 0.110, 0.020], [0.022, 0.050, 0.106, 0.019], [0.028, 0.045, 0.100, 0.017], [0.0305, 0.038, 0.092, 0.014]]), P, 'mirrorFoot');
@@ -118,8 +117,8 @@ export function buildTowMirror(key) {
       plate(0.0013, 0.0371, TM.blackOut(), 'mirrorSleeveGap'); plate(0, 0.0378, P, 'mirrorSleeveCap');
     }
     add(tele, prism([[-0.022], [INNER + 0.030]].map(([z]) => [z, [[0.019, y - 0.0235, 0.003], [0.025, y - 0.0125, 0.003], [0.025, y + 0.0165, 0.003], [0.0185, y + 0.0235, 0.003], [-0.0185, y + 0.0235, 0.003], [-0.025, y + 0.0165, 0.003], [-0.025, y - 0.0125, 0.003], [-0.019, y - 0.0235, 0.003]]])), P, 'mirrorTube');      // slides in the sleeve: 4 cm still inside it when fully out, its end hidden in the bracket when fully in (user)
-    const collar = (z, k) => [z, [[0.026 + k, y - 0.027 - k, 0.007], [0.031 + k, y - 0.012, 0.007], [0.031 + k, y + 0.032 + k, 0.007], [-0.031 - k, y + 0.032 + k, 0.007], [-0.031 - k, y - 0.012, 0.007], [-0.026 - k, y - 0.027 - k, 0.007]]];
-    add(tele, prism([collar(INNER - 0.024, -0.003), collar(INNER - 0.0225, -0.0008), collar(INNER - 0.020, 0), collar(INNER - 0.004, 0.0008), collar(INNER + 0.034, 0.010)]), P, 'mirrorCollar');
+    const collar = (z, k, b = 0.0255) => [z, [[0.026 + k, y - b, 0.005], [0.031 + k, y - Math.min(0.012, b - 0.006), 0.005], [0.031 + k, y + 0.032 + k, 0.007], [-0.031 - k, y + 0.032 + k, 0.007], [-0.031 - k, y - Math.min(0.012, b - 0.006), 0.005], [-0.026 - k, y - b, 0.005]]];      // the lower one runs into the head just above its bottom edge
+    add(tele, prism([collar(INNER - 0.024, -0.003, 0.0245), collar(INNER - 0.0225, -0.0008), collar(INNER - 0.020, 0), collar(INNER - 0.004, 0.0008, 0.0215), collar(INNER + 0.034, 0.010, 0.0060)]), P, 'mirrorCollar');
   }
   // rounded cover of the fold pin, hanging under the lower bracket (6271, 9458, 7811)
   { const y = ARM_Y[1] - 0.030, b = (z0, z1, d, h) => fillet([[d, z0], [d, z1], [-d, z1], [-d, z0]], Math.min(d, 0.022), 5).map(([x, z]) => [x, h, z]), R = [b(0.008, 0.0905, 0.0345, y), b(0.010, 0.0890, 0.0340, y - 0.018), b(0.018, 0.0850, 0.0320, y - 0.033), b(0.027, 0.0790, 0.0280, y - 0.0445), b(0.038, 0.0720, 0.0200, y - 0.0515), b(0.048, 0.0630, 0.0100, y - 0.0535)], k = R[0].length, idx = [];
@@ -128,13 +127,13 @@ export function buildTowMirror(key) {
 
   const head = new THREE.Group(); head.rotation.y = yaw; head.position.set(HW * Math.sin(yaw), HEAD_Y, INNER + HW * Math.cos(yaw)); tele.add(head);
   const [low, cap] = splitAt(skin(FRONT.map(ringOf), true), SPLIT, TILT);
-  add(head, low, P, 'mirrorHousing'); add(head, cap, glossCap(), 'mirrorCap');
+  add(head, low, P, 'mirrorHousing'); add(head, cap, TM.mirrorCap(), 'mirrorCap');
   add(head, skin(BACK.map(ringOf)), bezel(), 'mirrorBezel', false).material.side = THREE.DoubleSide;
-  { const o = outline(0.019), s = new THREE.ShapeGeometry(new THREE.Shape(o.map(([z, y]) => new THREE.Vector2(z, y)))); s.rotateY(-Math.PI / 2); const b = add(head, s, bezel(), 'mirrorBack', false); b.position.x = -0.0345; }
+  { const o = outline(0.019), s = new THREE.ShapeGeometry(new THREE.Shape(o.map(([z, y]) => new THREE.Vector2(z, y)))); s.rotateY(-Math.PI / 2); const b = add(head, s, bezel(), 'mirrorBack', false); b.position.x = -0.0205; }
   add(head, bar([[-0.106, 0.0085, 0.0052, 0.003], [0.102, 0.0085, 0.0052, 0.003]], -0.0420, -0.0590), bezel(), 'mirrorDivider', false);   // between the flat glass and the wide-angle one
 
   // glass: the upper one is made a real reflector by core/mirrors.js, which lays a rectangle on it; give that the glass's own outline
-  const pivot = new THREE.Group(); pivot.position.x = -0.0545; pivot.rotation.y = toe + rest - yaw; head.add(pivot);
+  const pivot = new THREE.Group(); pivot.position.x = -0.0480; pivot.rotation.set(0, toe + rest - yaw, left ? -0.070 : -0.050, 'YXZ'); head.add(pivot);      // turned and tipped up toward the driver's eye, 35 cm above it: the horizon stands in the upper part
   const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xe8eef2, metalness: 1, roughness: 0.02 });
   const pane = (x0, x1, y0, y1, c, m, name) => { // x runs outboard; c: size of the chamfer on the outer top corner
     const w = x1 - x0, h = y1 - y0, a = w / 2, b = h / 2, r = 0.012, s = new THREE.Shape();
@@ -151,11 +150,11 @@ export function buildTowMirror(key) {
   const y0 = -0.0815, y1 = -0.0285, ym = (y0 + y1) / 2, front = LAMPLEN - 0.078;
   add(head, wrap([[[y0 - 0.0016, -0.003], [y0 - 0.0016, 0.0006], [y1 + 0.0016, 0.0006], [y1 + 0.0016, -0.003]]], { a: -0.0016, b: LAMPLEN + 0.0016, end: 0.008 }), TM.blackOut(), 'mirrorLampSeam', false);
   const bright = [wrap([[[y0, 0.0008], [y0 + 0.002, 0.0044], [y0 + 0.010, 0.0014]], [[y1 - 0.010, 0.0014], [y1 - 0.002, 0.0044], [y1, 0.0008]]], { a: 0.001, b: LAMPLEN - 0.001, end: 0.008 }), wrap([[[ym - 0.0095, 0.0022], [ym, 0.0010], [ym + 0.0095, 0.0022]]], { a: 0.002, b: front }), wrap([[[ym - 0.011, 0.0010], [ym - 0.011, 0.0040], [ym + 0.011, 0.0040], [ym + 0.011, 0.0010]]], { a: front, b: front + 0.004, step: 0.002 })];
-  for (let k = -2; k <= 2; k++) bright.push(wrap([[[ym + k * 0.0034 - 0.0004, 0.0020], [ym + k * 0.0034, 0.0026], [ym + k * 0.0034 + 0.0004, 0.0020]]], { a: front + 0.006, b: LAMPLEN - 0.004 }));
+  for (const k of [-1.5, -0.5, 0.5, 1.5]) bright.push(wrap([[[ym + k * 0.0042 - 0.0008, 0.0019], [ym + k * 0.0042, 0.0025], [ym + k * 0.0042 + 0.0008, 0.0019]]], { a: front + 0.006, b: LAMPLEN - 0.004 }));
   for (const g of bright) add(head, g, TM.reflector(), 'mirrorLampHousing', false);
   add(head, wrap([[[ym - 0.010, 0.0018], [ym + 0.010, 0.0018]]], { a: front, b: LAMPLEN - 0.002 }), TM.blackOut(), 'mirrorLampWindow', false);
   const lamps = [ym + 0.0135, ym - 0.0135].map((y) => add(head, wrap([[[y - 0.0032, 0.0014], [y - 0.0024, 0.0042], [y, 0.0050], [y + 0.0024, 0.0042], [y + 0.0032, 0.0014]]], { a: 0.007, b: LAMPLEN - 0.006, end: 0.003 }), null, 'mirrorLampBar', false));
-  add(head, wrap([[[y0, 0.0004], [y0 + 0.0004, 0.0044], [y0 + 0.0024, 0.0068], [y0 + 0.007, 0.0080], [ym, 0.0084], [y1 - 0.007, 0.0080], [y1 - 0.0024, 0.0068], [y1 - 0.0004, 0.0044], [y1, 0.0004]]], { end: 0.008 }), TM.lensClear(), 'mirrorLampLens', false);
+  add(head, wrap([[[y0, 0.0004], [y0 + 0.0004, 0.0044], [y0 + 0.0024, 0.0068], [y0 + 0.007, 0.0080], [ym, 0.0084], [y1 - 0.007, 0.0080], [y1 - 0.0024, 0.0068], [y1 - 0.0004, 0.0044], [y1, 0.0004]]], { end: 0.008 }), TM.lampLens(), 'mirrorLampLens', false);
 
   // underside: puddle lamp in the middle of a long dark hollow, the small square round-view camera nearer the door (7811, 6271)
   const slot = (rings) => { const n = 28, pos = [], idx = []; for (const [k, y] of rings) for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, c = Math.cos(t), q = Math.sin(t); pos.push(Math.sign(c) * Math.max(0, 0.0245) + c * (0.0155 - k), y, q * (0.0155 - k)); } for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); } const m = pos.length / 3, l = (rings.length - 1) * n; pos.push(0, rings.at(-1)[1], 0); for (let i = 0; i < n; i++) idx.push(l + i, m, l + (i + 1) % n); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };

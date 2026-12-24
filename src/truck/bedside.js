@@ -106,7 +106,7 @@ export function lampParts() {
   const lay = (P, r, h, o = {}) => wrapOn(relief(fillet(P, r, 6), [], typeof h === 'function' ? h : () => h, { cell: 0.018, k: 2, roll: 0.0035, skirt: 0, step: 0.012, fine: (s) => Math.abs(s + 0.20) < 0.045, ...o }), lampP), e = SE + 0.012;
   const dome = (s0, s1, y0, y1, h0, h) => (s, y) => { const u = clamp((s - s0) / (s1 - s0)) * 2 - 1, v = clamp((y - y0) / (y1 - y0)) * 2 - 1; return h0 + h * (1 - u * u * u * u) * (1 - v * v); };
   const ribs = (s0, s1, y0, n, pitch, h) => Array.from({ length: n }, (_, i) => lay([[s0, y0 + i * pitch], [s1, y0 + i * pitch], [s1, y0 + i * pitch + 0.0085], [s0, y0 + i * pitch + 0.0085]], 0.002, h, { roll: 0.0030, cell: 0.012, step: 0.02, fine: null }));
-  const outline = (g) => [[SE, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
+  const outline = (g) => [[SE + g, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE + g, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
   const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052 }), 'body'], [lay(outline(0.005), R, -0.0105, { roll: 0.001, skirt: -0.030 }), 'seal']];      // the seal: a dark line round the lamp
   out.push([lay([[e, 1.221], [-0.043, 1.221], [-0.043, 1.297], [-0.082, 1.334], [e, 1.334]], [0.006, 0.006, 0.010, 0.012, 0.006], dome(e, -0.043, 1.221, 1.334, 0.0030, 0.0030)), 'tail']);
   for (const g of ribs(-0.134, -0.080, 1.232, 6, 0.0135, 0.0078)) out.push([g, 'tail']);
@@ -114,7 +114,8 @@ export function lampParts() {
   out.push([lay([[e, 0.914], [-0.089, 0.914], [-0.089, 1.102], [e, 1.102]], [0.006, 0.004, 0.004, 0.006], dome(e, -0.089, 0.914, 1.102, 0.0030, 0.0028)), 'brake']);
   out.push([lay([[-0.085, 0.914], [-0.051, 0.914], [-0.051, 1.102], [-0.085, 1.102]], [0.004, 0.006, 0.008, 0.004], (s) => 0.0030 + 0.0030 * (1 - Math.min(1, Math.abs(s + 0.068) / 0.017) ** 2)), 'turn']);
   for (const g of ribs(-0.128, -0.094, 1.056, 4, 0.0108, 0.0078)) out.push([g, 'brake']);
-  out.push([lay([[-0.288, 0.938], [-0.236, 0.938], [-0.236, 1.084], [-0.270, 1.084], [-0.270, 0.972]], [0.004, 0.003, 0.003, 0.003, 0.004], 0.0068, { roll: 0.0022, skirt: 0.003, cell: 0.012 }), 'brake']);      // the clear facet of the light guide inside the lens, seen from behind (6070)
+  { // black housing behind the lenses: closes the lamp toward the bed (seen when the camper is off)
+    const Y = [LY0 + 0.004, 0.96, 1.02, 1.08, 1.196, 1.216, LY1 - 0.006], B = Y.map((y) => lampP(SE, y)[0] + 0.003), sh = new THREE.ShapeGeometry(new THREE.Shape([...Y.map((y, i) => new THREE.Vector2(B[i], y)), new THREE.Vector2(LX - 0.012, LY1 - 0.006), new THREE.Vector2(LX - 0.012, LY0 + 0.004)])); sh.translate(0, 0, LZ + 0.008); out.push([sh, 'inner']); }
   out.push([lay([[-0.128, 0.926], [-0.094, 0.926], [-0.094, 1.050], [-0.128, 1.050]], 0.004, 0.0066, { roll: 0.0012, skirt: 0.002 }), 'body']);
   return out;
 }

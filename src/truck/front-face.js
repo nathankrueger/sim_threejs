@@ -402,14 +402,14 @@ export function buildFrontFace(root, out) {
   for (let i = 0; i < 9; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.0035, 0.40), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.108, 0.560 + i * 0.0145, 0); sl.rotation.z = 0.35; }
   // fog pockets: four flat walls slope in from the chrome like a funnel to a small lamp with three facets, set a little inboard of the middle (9575)
   for (const s of [1, -1]) {
-    const fp = fogP(s), C = [0.843, 0.632], HA = 0.0300, HY = 0.0265, P = dense(fp, 0.012, true), DL = 0.058, inner = P.map(([q, y]) => { const a = -s * q - C[0], b = y - C[1], k = Math.min(HA / Math.max(1e-6, Math.abs(a)), HY / Math.max(1e-6, Math.abs(b))); return [-s * (C[0] + a * k), C[1] + b * k]; });
+    const fp = fogP(s), C = [0.843, 0.632], HA = 0.0400, HY = 0.0345, P = dense(fp, 0.012, true), DL = 0.058, inner = P.map(([q, y]) => { const a = -s * q - C[0], b = y - C[1], k = Math.min(HA / Math.max(1e-6, Math.abs(a)), HY / Math.max(1e-6, Math.abs(b))); return [-s * (C[0] + a * k), C[1] + b * k]; });
     const rings = [[P, (y) => -0.012 - V(y)], [P, () => 0.010], [P.map((p, i) => [p[0] + (inner[i][0] - p[0]) * 0.06, p[1] + (inner[i][1] - p[1]) * 0.06]), () => 0.0135], [inner, () => DL], [inner, () => DL + 0.030]], pos = [], n = P.length, pt = (r, i) => { const [q, y] = rings[r][0][i % n], d = rings[r][1](y); return r ? inPlan(q, V(y) + d, y) : onBumper(q, y, -0.012); };
     for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const A = pt(r, i), B = pt(r, i + 1), c = pt(r + 1, i), e = pt(r + 1, i + 1); pos.push(...A, ...B, ...c, ...B, ...e, ...c); }
     { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.computeVertexNormals(); add(f, M.plastic(), 'fogBezel'); }
     const n1 = planAt(s * (C[0] + 0.01)), m1 = planAt(s * (C[0] - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * C[0], V(C[1]) + DL, C[1])); F.rotation.y = Math.atan2((n1[0] - m1[0]) * s, (n1[1] - m1[1]) * s); g.add(F);
-    add(roundedBoxGeo(0.010, 0.056, 0.058, 0.004), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.044, 0.050), gloss, 'fogBack', F).position.x = -0.006;
+    add(roundedBoxGeo(0.010, 0.072, 0.082, 0.004), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.060, 0.070), gloss, 'fogBack', F).position.x = -0.006;
     // lens: a flat middle, both sides turned away, a dark line between them
-    const L3 = [[-0.0240, -0.0040], [-0.0088, 0.0036], [-0.0076, 0.0024], [0.0076, 0.0024], [0.0088, 0.0036], [0.0240, -0.0040]], pl = []; for (let i = 0; i < 5; i++) { const [z0, x0] = L3[i], [z1, x1] = L3[i + 1], y0 = -0.0200 + 0.0030 * (i === 0 || i === 4), A = [x0, y0, z0], B = [x1, y0, z1], c = [x1, -y0, z1], e = [x0, -y0, z0]; pl.push(...A, ...c, ...B, ...A, ...e, ...c); }
+    const L3 = [[-0.0350, -0.0040], [-0.0170, 0.0036], [-0.0158, 0.0024], [0.0158, 0.0024], [0.0170, 0.0036], [0.0350, -0.0040]], pl = []; for (let i = 0; i < 5; i++) { const [z0, x0] = L3[i], [z1, x1] = L3[i + 1], y0 = -0.0300 + 0.0060 * (i === 0 || i === 4), A = [x0, y0, z0], B = [x1, y0, z1], c = [x1, -y0, z1], e = [x0, -y0, z0]; pl.push(...A, ...c, ...B, ...A, ...e, ...c); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3)); fg.computeVertexNormals(); const fl = add(fg, null, 'fogLens', F); fl.position.x = 0.0045; out.lamps.fog.push(fl);
   }
   // parking sensors

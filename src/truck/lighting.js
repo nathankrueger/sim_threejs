@@ -82,7 +82,7 @@ export function buildLighting(app, root, parts) {
     const left = blinking && st.phase && (st.hazard || st.turn === 'left');
     const right = blinking && st.phase && (st.hazard || st.turn === 'right');
     // front side markers and the mirrors' amber bars burn steadily with the parking lamps, and blink bright as turn signals (2772)
-    for (const [k, on, turning] of [['L', left, blinking && (st.hazard || st.turn === 'left')], ['R', right, blinking && (st.hazard || st.turn === 'right')]]) for (const [n, w] of [['turnF', 0.38], ['turnSpot', 1.15], ['mirror', 1]]) level(L[n + k], w * (turning ? (on ? 2.6 : 0) : parking ? 0.7 : 0));
+    for (const [k, on, turning] of [['L', left, blinking && (st.hazard || st.turn === 'left')], ['R', right, blinking && (st.hazard || st.turn === 'right')]]) for (const [n, w] of [['turnF', 0.38], ['turnSpot', 1.15], ['mirror', 0.5]]) level(L[n + k], w * (turning ? (on ? 2.6 : 0) : parking ? 0.7 : 0));
     L.turnRL.set(left); L.turnRR.set(right);
     for (const [k, off, lit] of CLEAR) L[k].lensMat.color.setHex(L[k].on ? lit : off);
     // puddle lamps when any front door open or approach at night

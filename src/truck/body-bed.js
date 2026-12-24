@@ -57,7 +57,7 @@ export function buildBed(root, cab) {
     const tl = new THREE.Group(); tl.name = 'tailLamp'; side.add(tl);
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, yr - 0.885, 0.105), TM.housingBlack()); pillar.position.set(xr + 0.028, (yr + 0.885) / 2, 0.92); tl.add(pillar);
     const lists = { tail: out.lamps.tail, reverse: out.lamps.reverse, brake: out.lamps.brake, turn: s > 0 ? out.lamps.turnR : out.lamps.turnL };
-    for (const [g, k] of lampGeo) { const m = new THREE.Mesh(g, k === 'body' ? TM.tailBody() : k === 'seal' ? TM.texBlack() : null); m.name = { body: 'tailBody', seal: 'tailSeal' }[k] || 'tailLens'; m.castShadow = k === 'body'; m.receiveShadow = true; tl.add(m); lists[k]?.push(m); }
+    for (const [g, k] of lampGeo) { const m = new THREE.Mesh(g, k === 'body' ? TM.tailBody() : k === 'seal' ? TM.texBlack() : k === 'inner' ? TM.texBlackDS() : null); m.name = { body: 'tailBody', seal: 'tailSeal', inner: 'tailHousing' }[k] || 'tailLens'; m.castShadow = k === 'body'; m.receiveShadow = true; tl.add(m); lists[k]?.push(m); }
   }
 
   // ---------------------------------------------------------- bed interior

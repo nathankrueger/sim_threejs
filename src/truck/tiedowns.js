@@ -82,7 +82,7 @@ export function buildTiedowns(root) {
     const y1 = -0.575, y2 = -L + 0.150, rod = new THREE.CylinderGeometry(0.0064, 0.0064, y1 - y2, 16, 1, true), uv = rod.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * Math.round((y1 - y2) / 0.0021)); geo(rod.translate(0, (y1 + y2) / 2, 0), thread, 'fastgunRod', F);
     // from the plain part on in truck coordinates: straight down, a round bend, the tip through the slot toward the truck
     const p = (y) => top.clone().addScaledVector(up, y), bend = foot.clone().addScaledVector(up, 0.012), tip = V(foot.x - a.end * 0.030, py - 0.006, pz - 0.034), hole = V(px + a.end * (0.0355 + 0.031 * Math.cos(0.42)), py - 0.006, pz - 0.0145);
-    put(tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, galv, { segments: 60, radial: 12, tension: 0.35 }), 'fastgunRodEnd');
+    { const m = tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, thread, { segments: 60, radial: 12, tension: 0.35 }), uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.27); put(m, 'fastgunRodEnd'); }     // the same worn steel without the thread
   }
   return td;
 }
