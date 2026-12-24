@@ -8,7 +8,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from '../../core/geomfast.js';
 import { RoundedBoxGeometry } from '../../core/geomfast.js';
-import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
+import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt, skinZ } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 import { bodyHalfWidth } from './contour.js';
 import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
@@ -185,8 +185,12 @@ function buildInnerSkin(app, group) {
   // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z; their upper edge follows the side ceiling. Over the cabinets and the bath,
   // where nobody sees it, ceiling and walls are tucked in under the outer shell's rounded edge, or they come through it (1 cm) and throw a jagged shadow on it
   const ss = THREE.MathUtils.smoothstep, tuck = (x, z) => Math.max(0, Math.abs(z) - 1.125) * (0.8 * (1 - ss(x, 0.4, CEIL.x0)) + 0.9 * ss(-x, 1.99, -xR));
-  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.77, 2.70, 2.63, 2.52, 2.1, CEIL.x0, 1.0, 0.4, -1.98, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010 - tuck(x, zI + 0.003)));
-  const sideShape = new THREE.Shape([V2(xR, yW), V2(xF0, yW), V2(xF, yP), V2(lowI.x, yP), V2(tipI.x, tipI.y), ...top]);
+  // In the rear corners the shell rounds off and leans in: high up, from yK, the two walls end before their corner and a narrow slanting strip joins them, 4 mm inside the skin. They met
+  // in a sharp corner before, which came out through the skin together with the ceiling's cloth (up to 15 mm). From outside neither is drawn, but both threw a shadow: a thin dark slit
+  // in the smooth side wall, 10 cm long (user, 2026-12-24; tests/intrusions.test.mjs)
+  const yK = 2.90, xK = -2.054;
+  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.77, 2.70, 2.63, 2.52, 2.1, CEIL.x0, 1.0, 0.4, -1.98, xK].map((x) => V2(x, ceilingYAt(x, zI) + 0.010 - tuck(x, zI + 0.003)));
+  const sideShape = new THREE.Shape([V2(xR, yW), V2(xF0, yW), V2(xF, yP), V2(lowI.x, yP), V2(tipI.x, tipI.y), ...top, V2(xR, yK)]);
   const right = flipWinding(new THREE.ShapeGeometry(sideShape)); // faces -Z
   { const n = right.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); }
   right.translate(0, 0, zI + 0.003); // 3 mm behind furniture planes
@@ -201,13 +205,13 @@ function buildInnerSkin(app, group) {
       if (j) c += Math.hypot(q[1] - r[j - 1][1], q[2] - r[j - 1][2]); run[j] = i ? run[j] + Math.hypot(q[0] - P[i - 1][j][0], q[1] - P[i - 1][j][1]) : q[0]; v.push(...q); uv.push(run[j] / tile, c / tile); }); }); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
-  const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.125, zC], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z], half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
+  const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.125, zC], keep = (p) => { p[2] = Math.sign(p[2]) * Math.min(Math.abs(p[2]), skinZ(p[0], p[1]) - 0.003); return p; }, cy = (x, z) => keep([x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z]), half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
   const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
     const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { const p = j >= nr ? cy(x, s * out[j - nr]) : rollAt(x)[j]; if (j < nr) { p[1] += 0.003; p.splice(0, 2, x, p[1], s * p[0]); }
-      if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return p; };      // over the bath the roll stays above the white moulded ceiling (3073; user)
+      if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return keep(p); };      // over the bath the roll stays above the white moulded ceiling (3073; user)
     return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
   };
-  add(cloth([xR - 0.012, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
+  add(cloth([xR - 0.012, xR - 0.003, xK, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
   add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.66, 2.70, 2.74, 2.78, CEIL.end]), feltMat, 'ceilingSlope', 0);
   add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);
@@ -219,10 +223,12 @@ function buildInnerSkin(app, group) {
   add(plat, plainMat, 'bedPlatformBase', 0.6);
 
   // Rear inner wall (x = xR) T-shape, faces +X; a centimetre past every neighbour: no daylight in the corners
-  const zE = zI + 0.004, up = zs.map((z) => V2(Math.max(-zE, Math.min(zE, z)), ceilingYAt(xR, z) + 0.010 - tuck(xR, z))).reverse(), rear = new THREE.ShapeGeometry(new THREE.Shape([V2(-bI - 0.008, yF), V2(bI + 0.008, yF), V2(bI + 0.008, yW - 0.008), V2(zE, yW - 0.008), ...up, V2(-zE, yW - 0.008), V2(-bI - 0.008, yW - 0.008)]));
+  const zE = zI + 0.004, up = zs.map((z) => { const y = ceilingYAt(xR, z) + 0.010 - tuck(xR, z), w = Math.min(zE, skinZ(xR - 0.003, y) - 0.005); return V2(Math.max(-w, Math.min(w, z)), y); }).reverse(), rear = new THREE.ShapeGeometry(new THREE.Shape([V2(-bI - 0.008, yF), V2(bI + 0.008, yF), V2(bI + 0.008, yW - 0.008), V2(zE, yW - 0.008), V2(zE, yK), ...up, V2(-zE, yK), V2(-zE, yW - 0.008), V2(-bI - 0.008, yW - 0.008)]));
   // XY plane, facing +Z → map (u=z, v=y) to face +X
   fixPlane(rear, xR - 0.003, 'x', +1);
-  add(rear, wallMat, 'innerWallRear', 0.9);
+  { const v = [], t = top[top.length - 1], u = up[0], z = zI + 0.003, P = [[xR - 0.003, yK, zE], [xR - 0.003, u.y, u.x], [t.x, t.y, z], [xR, yK, z]], g = new THREE.BufferGeometry();      // the slanting strips in its upper corners
+    for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) { v.push(...P[a], ...P[b], ...P[c]); for (const i of [a, c, b]) v.push(P[i][0], P[i][1], -P[i][2]); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.computeVertexNormals(); add(mergeGeometries([rear.toNonIndexed(), g]), wallMat, 'innerWallRear', 0.9); }
   // Front inner wall below the bed (x = xF), faces -X: the middle is flat, the outer strips draw back toward the foot as the shell does; under the step it stands a little further back
   { const v = [], ix = [], quad = (a, b, c, d) => { const o = v.length / 3; v.push(...a, ...b, ...c, ...d); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }, m = 1.03, x = xF + 0.003;
     quad([x, yW, -m], [x, yW, m], [x, yP, m], [x, yP, -m]); quad([x, yW, m], [xF0, yW, zC], [x, yP, zC], [x, yP, m]); quad([xF0, yW, -zC], [x, yW, -m], [x, yP, -m], [x, yP, -zC]);

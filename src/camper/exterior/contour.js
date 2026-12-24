@@ -40,6 +40,13 @@ export function bodyHalfWidth(x, y) {
 /** How far the rear wall stands proud (toward -X) at z. */
 export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.605, 0.655) : ss(-z, 0.615, 0.665)); }      // the passenger side's step crosses the stripe and the seam at z 0.61 to 0.655 (5813, 5911)
 
+/** How far out (|z|) the skin reaches at (x, y), under the roof's rounded edge and in the rounded rear corners too: what is inside must stay inside of it. */
+export function skinZ(x, y) {
+  const N = C.noseProfile, bend = (R, k) => R * (1 - Math.sqrt(1 - THREE.MathUtils.clamp(k, 0, 1) ** 2)), [a, b, R] = x < N.roofMeet.x ? [N.rearTop, N.roofMeet, BODY.rRoof] : x < N.upperFront.x ? [N.roofMeet, N.upperFront, BODY.rRoof] : [N.upperFront, N.tip, BODY.rNose];
+  const under = (a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) - y) * (b.x - a.x) / Math.hypot(b.x - a.x, b.y - a.y);      // how far below the side edge of roof or nose
+  return bodyHalfWidth(x, y) - bend(BODY.rRear, (C.rearWallX + BODY.rRear - x) / (BODY.rRear + BODY.rearProud)) - bend(R, 1 - under / R);
+}
+
 /** How far the roof stands above its side edge line at (x, z). On the nose it runs out toward the tip. */
 export function roofRise(x, z) {
   const R = BODY.roof, N = C.noseProfile, a = Math.abs(z), t = THREE.MathUtils.clamp((x - N.roofMeet.x) / (N.upperFront.x - N.roofMeet.x), 0, 1);
