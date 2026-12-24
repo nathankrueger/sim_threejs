@@ -19,8 +19,8 @@ import { D } from './dims.js';
 const cache = new Map();
 const std = (k, o) => { if (!cache.has(k)) { const m = new THREE.MeshStandardMaterial(o); m.name = k; cache.set(k, m); } return cache.get(k); };
 const M = {
-  liner: () => std('binLiner', { color: 0x232325, roughness: 0.96, side: THREE.DoubleSide }),   // flocked lining
-  deck: () => std('consoleSatin', { color: 0x2c2d2f, roughness: 0.44, metalness: 0.05 }),
+  liner: () => std('binLiner', { color: 0x222223, roughness: 0.96, side: THREE.DoubleSide }),   // flocked lining
+  deck: () => std('consoleSatin', { color: 0x2c2c2e, roughness: 0.44, metalness: 0.05 }),
 };
 const mesh = (parent, geo, m, name, cast = false) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
 const rr = (w, h, r, cx = 0, cy = 0) => fillet([[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]], r, 6);
@@ -84,7 +84,7 @@ export function buildConsole(parent, { floorY }) {
     const f = new THREE.Group(); if (s > 0) f.scale.z = -1; g.add(f);
     const back = []; for (let x = XR; x < 2.735; x += 0.025) back.push([x, bandY(x)]);
     const out = [[XR, floorY + 0.006], [3.37, floorY + 0.006], [3.45, 0.820], [3.52, 0.842], [3.67, 0.878], [3.78, 0.925], [3.72, 0.955], [3.65, 0.990], [3.622, 1.024], [3.60, 1.1035], [3.0215, 1.1035], [X1, YL + 0.004], [2.735, YL + 0.004], ...back.reverse()];
-    mesh(f, relief(out, [cub], flankN, { roll: 0.004, skirt: (x, y) => flankN(x, y) - 0.020, holeSkirt: (x, y) => flankN(x, y) - 0.013, cell: 0.036, step: 0.04, fine: (x, y) => x > 3.0 && x < 3.62 && y > 0.96 && y < 1.11 }), tan, 'consoleFlank', true);
+    mesh(f, relief(out, [cub], flankN, { roll: 0.004, skirt: (x, y) => flankN(x, y) - (x < 2.735 && y > 1.12 ? 0.010 : 0.020), holeSkirt: (x, y) => flankN(x, y) - 0.013, cell: 0.036, step: 0.04, fine: (x, y) => x > 3.0 && x < 3.62 && y > 0.96 && y < 1.11 }), tan, 'consoleFlank', true);
     { // the cubby: black inside, its floor sunk behind the skirt; the tray above stays clear
       const xs = [3.040]; for (let i = 0; i <= 14; i++) xs.push(lerp(3.050, 3.590, i / 14)); const rows = xs.map((x) => { const y = cubTop(x) + 0.003, o = Math.max(0.150, flankN(x, 1.0) - 0.0085), e = x < 3.05 || x > 3.58 ? 0.02 : 0; return [[Math.max(0.132, stripN(x) - 0.004), y], [0.1275, y - 0.002], [0.1245, y - 0.012], [0.1245 + e, 1.0], [0.1265 + e, 0.966], [0.134 + e, 0.956], [o - 0.010 - e, 0.956], [o - 0.002 - e, 0.966], [o - e, 1.004]].map(([n, q]) => [x, q, n]); });
       mesh(f, loft(rows, { flip: true }), liner, 'consoleCubby'); for (const [r, d] of [[rows[0], 1], [rows[rows.length - 1], -1]]) mesh(f, cap(r, [d, 0, 0]), liner, 'consoleCubbyEnd');
@@ -94,7 +94,8 @@ export function buildConsole(parent, { floorY }) {
     const wide = (x) => ss(3.262, 3.296, x), tipX = 3.3585;                // where the polished edge ends the strip grows inward over its place
     const sec = (x) => { const a = seamN(x), c = crestN(x), y = crestY(x), r = ridgeN(x), q = ridgeY(x), e = edge(x - 3.0208, 0.004), i = x < tipX ? r - 0.0150 - 0.0045 : r - 0.010; return [[a - 0.013, 1.0990], [a - 0.0010, 1.1030], [a + 0.0002, 1.1050], [lerp(a, c, 0.55) + 0.0032, 1.1300], [lerp(a, c, 0.62) + 0.0030, 1.1335], [c + 0.0016, y - 0.0065], [c + 0.0004, y - 0.0018], [c - 0.0024, y + 0.0002], [lerp(c, r, 0.55), lerp(y, q, 0.45)], [r, q], [r - 0.0008, q - 0.0016], [i, YD + 0.001], [i - 0.0008, YD - 0.030]].map(([n, v]) => [x, v - (v > 1.14 ? e : 0), n - (n > 0.13 ? e : 0)]); };
     const rail = xs.map(sec); mesh(f, loft(rail), satin, 'consoleRail', true); mesh(f, cap(rail[0], [-1, 0, 0]), satin, 'consoleRailEnd');
-    const strip = [], bright = []; for (const x of [3.0225, 3.06, 3.12, 3.18, 3.24, 3.262, 3.270, 3.279, 3.288, 3.296, 3.310, 3.327, 3.3585]) { const r = ridgeN(x), q = ridgeY(x), w = wide(x), L = lerp(0.0125, 0.0185, w) * (x > 3.3275 ? Math.max(0.02, (3.3585 - x) / 0.031) : 1), o = [[-0.0002, 0.0002], [0.0004, 0.0013]], c = Math.SQRT1_2; strip.push([[r - 0.0002, q + 0.0001], [r - 0.0010, q + 0.0010], [r - 0.0010 - (L - 0.001) * c, q + 0.0010 - (L - 0.001) * c], [r - L * c, q - L * c - 0.0004]].map(([n, y]) => [x, y, n])); if (x < 3.299) { const n0 = r - L * c, y0 = q - L * c - 0.0004, k = 1 - 0.95 * w; bright.push([[n0 + 0.0002, y0 + 0.0002], [n0 - 0.0012 * k, y0 - 0.0006 * k], [n0 - 0.0040 * k, y0 - 0.0052 * k], [n0 - 0.0048 * k, y0 - 0.0082 * k]].map(([n, y]) => [x, y, n])); } }
+    const strip = [], bright = []; for (const x of [3.0225, 3.06, 3.12, 3.18, 3.24, 3.262, 3.270, 3.279, 3.288, 3.296, 3.310, 3.327, 3.3585]) { const r = ridgeN(x), q = ridgeY(x), w = wide(x), L = lerp(0.0125, 0.0185, w) * (x > 3.3275 ? Math.max(0.02, (3.3585 - x) / 0.031) : 1), o = [[-0.0002, 0.0002], [0.0004, 0.0013]], c = 0.93, d = 0.37;      // it lies nearly flat: seen from either seat (5488)
+      strip.push([[r - 0.0002, q + 0.0001], [r - 0.0010, q + 0.0010], [r - 0.0010 - (L - 0.001) * c, q + 0.0010 - (L - 0.001) * d], [r - L * c, q - L * d - 0.0004]].map(([n, y]) => [x, y, n])); if (x < 3.299) { const n0 = r - L * c, y0 = q - L * d - 0.0004, k = 1 - 0.95 * w; bright.push([[n0 + 0.0002, y0 + 0.0002], [n0 - 0.0012 * k, y0 - 0.0006 * k], [n0 - 0.0040 * k, y0 - 0.0052 * k], [n0 - 0.0048 * k, y0 - 0.0082 * k]].map(([n, y]) => [x, y, n])); } }
     mesh(f, loft(strip), DM.knurl(), 'consoleRailStrip'); mesh(f, loft(bright), chrome, 'consoleRailEdge');
     mesh(f, bead([3.361, 3.38, 3.402, 3.43, 3.466].map((x) => [x, ridgeY(x) + 0.0004, ridgeN(x) - 0.0006]), 0.0007, { seg: 5 }), chrome, 'consoleRailLine');       // thin line that carries on along the tray (5488)
   }
@@ -112,7 +113,7 @@ export function buildConsole(parent, { floorY }) {
     cups.forEach(([x, z], i) => {
       mesh(g, wellGeo(L[i], YD - 0.0165, 0.066, { taper: 0.005, cove: 0.005 }), liner, 'cupholder');
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.003, 32), TM.rubber()); pad.position.set(x, YD - 0.0815, z); pad.name = 'cupholderPad'; g.add(pad);
-      for (let k = 0; k < 4; k++) { const q = (k + 0.5) * Math.PI / 2, f = rbox(0.0085, 0.052, 0.0150, deck, { r: 0.003 }); f.position.set(x + Math.cos(q) * 0.0425, YD - 0.0480, z + Math.sin(q) * 0.0425); f.rotation.set(0, -q, 0.12, 'YXZ'); f.name = 'cupholderFinger'; g.add(f); }
+      for (let k = 0; k < 4; k++) { const q = (k + 0.5) * Math.PI / 2, f = rbox(0.0085, 0.062, 0.0150, deck, { r: 0.003 }); f.position.set(x + Math.cos(q) * 0.0415, YD - 0.0450, z + Math.sin(q) * 0.0415); f.rotation.set(0, -q, 0.16, 'YXZ'); f.name = 'cupholderFinger'; g.add(f); }
     });
     // two grips to lift the insert out, each a sloping plate with a raised edge, their pictograms beside them on the waist
     for (const [z, d] of [[0.0200, -1], [0.1095, 1]]) { const T = shapeFrom([[-0.0335, -0.0085], [0.0335, -0.0085], [0.0225, 0.0085], [-0.0225, 0.0085]]), t = slab(T, 0.010, 0.0020, deck, 2); t.geometry.rotateX(-Math.PI / 2); if (d > 0) t.rotation.y = Math.PI; t.rotation.x = 0.42 * (d > 0 ? -1 : 1); t.rotation.order = 'XYZ'; t.position.set(3.1700, YD + 0.0085, z); t.name = 'cupholderTab'; g.add(t); }
@@ -121,7 +122,7 @@ export function buildConsole(parent, { floorY }) {
   mesh(g, wellGeo(tray, YD - 0.002, 0.060, { taper: 0.003, cove: 0.007 }), liner, 'consoleWell'); { const b = rbox(0.006, 0.034, 2 * W - 0.026, deck, { r: 0.002 }); b.position.set(3.3420, 1.1150, 0); b.name = 'consoleTrayWall'; g.add(b); }
   { // gloss bar across the front of the tray with a knurled insert and bright edges (5488, 7875)
     const T = new THREE.Group(); T.position.set(3.4470, 1.1530, 0); T.rotation.z = 0.35; g.add(T); const put = (o, x, y, z, n) => { o.position.set(x, y, z); o.name = n; o.receiveShadow = true; T.add(o); };
-    put(rbox(0.034, 0.008, 0.240, PM.piano(), { r: 0.003 }), 0, 0, 0, 'trayBar'); put(rbox(0.0024, 0.0024, 0.234, chrome, { r: 0.001 }), -0.0148, 0.0040, 0, 'trayBarEdge'); put(rbox(0.0024, 0.0024, 0.234, chrome, { r: 0.001 }), 0.0148, 0.0040, 0, 'trayBarEdge');
+    put(rbox(0.034, 0.008, 0.240, PM.piano(), { r: 0.003 }), 0, 0, 0, 'trayBar'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), -0.0148, 0.0040, 0, 'trayBarEdge'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), 0.0148, 0.0040, 0, 'trayBarEdge');
     const kn = loft([-1, 1].map((q) => [[-0.0105, 0.0042], [-0.0095, 0.0054], [0.0095, 0.0054], [0.0105, 0.0042]].map(([x, y]) => [x, y, -(0.030 + q * 0.050)])), { flip: true }); put(new THREE.Mesh(kn, DM.knurl()), 0, 0, 0, 'trayBarKnurl');
   }
   { // charging pad with its ribbed field (5806)
@@ -148,10 +149,10 @@ export function buildConsole(parent, { floorY }) {
   {
     const L = 0.323, H = 0.092, W2 = 0.1495, ZS = 0.1265, Y0 = -0.0800, xs = [0, 0.0006, 0.002, 0.005, 0.009, 0.014]; for (let i = 1; i < 12; i++) xs.push(lerp(0.014, L - 0.046, i / 12)); for (const d of [0.046, 0.038, 0.030, 0.023, 0.0165, 0.011, 0.0065, 0.003, 0.0008, 0]) xs.push(L - d);
     const col = (x) => {                                         // half section, bottom → crown: [z, y]
-      const eR = edge(x, 0.010), eF = edge(L - x, 0.045), eT = edge(L - x, 0.034) * 0.9 + eR, w = W2 - eF * 0.95 - eR, h = H - eT, zs = ZS - eF * 0.80, r = Math.min(0.026, h - 0.012), c = [[w - 0.0075, 0.002], [w - 0.0040, 0.004], [w - 0.0024, 0.0085], [w - 0.0006, 0.022], [w, 0.036], [w - 0.0006, h - r - 0.004]];
+      const eR = edge(x, 0.004), eF = edge(L - x, 0.045), eT = edge(L - x, 0.034) * 0.9 + eR, w = W2 - eF * 0.95 - eR, h = H - eT, zs = ZS - eF * 0.80, r = Math.min(0.026, h - 0.012), c = [[w - 0.0075, 0.002], [w - 0.0040, 0.004], [w - 0.0024, 0.0085], [w - 0.0006, 0.022], [w, 0.036], [w - 0.0006, h - r - 0.004]];
       for (let k = 1; k <= 7; k++) { const a = (k / 8) * Math.PI / 2; c.push([lerp(w - r, w - 0.0006, Math.cos(a)), h - r - 0.004 + (r - 0.0045) * Math.sin(a)]); }
       const ys = h - 0.0085; c.push([zs + 0.0016, ys + 0.0004], [zs, ys - 0.0016]);
-      return { side: c, seam: [zs, ys - 0.0016], top: [[zs, ys - 0.0016], [zs - 0.0016, ys + 0.0006], ...[0.92, 0.80, 0.62, 0.42, 0.2, 0].map((q) => [zs * q, ys + 0.0006 + 0.0080 * (1 - q * q) ** 0.8])] };
+      return { side: c, seam: [zs, ys - 0.0016], top: [[zs, ys - 0.0016], [zs - 0.0016, ys + 0.0006], ...[0.92, 0.80, 0.62, 0.42, 0.2, 0].map((q) => [zs * q, ys + 0.0006 + 0.0042 * (1 - q * q) ** 0.8])] };
     };
     const X = (x, y) => x + 0.018 * (1 - y / H) * Math.max(0, 1 - x / 0.12) - 0.027 * Math.max(0, 1 - y / 0.040) ** 1.3 * ss(L - 0.10, L, x);   // rear edge slants, the nose rolls back under
     const P = (x, y, n) => [X(x, y), y + Y0, n], full = (x, half) => { const up = half.map(([z, y]) => P(x, y, z)); return [...up, ...up.slice(0, -1).reverse().map(([a, y, n]) => [a, y, -n])]; };
@@ -159,7 +160,7 @@ export function buildConsole(parent, { floorY }) {
     mesh(lid, grainUV(loft(xs.map((x) => full(x, col(x).top))), col(L / 2).top.length * 2 - 1), mat('leatherTan'), 'consoleLidTop', true);
     // nose: the tan cover carries on down the front between the cheeks
     const a = col(L), r = col(0); mesh(lid, cap(full(L, [...a.side, ...a.top.slice(1)]), [1, 0, 0]), mat('leatherTan'), 'consoleLidNose'); mesh(lid, cap(full(0, [...r.side, ...r.top.slice(1)]), [-1, 0, 0]), black, 'consoleLidRear');
-    for (const s of [-1, 1]) mesh(lid, stitches((t) => { const x = lerp(0.012, L - 0.006, t), q = col(x), p = P(x, q.seam[1] + 0.0012, s * (q.seam[0] + 0.0050)); return p; }, 62, 0.0006), PM.thread(), 'consoleLidStitch');
+    for (const s of [-1, 1]) mesh(lid, stitches((t) => { const x = lerp(0.012, L - 0.006, t), q = col(x), p = P(x, q.seam[1] + 0.0010, s * (q.seam[0] + 0.0050)); return p; }, 62, 0.0006), TM.threadLight(), 'consoleLidStitch');
     // underside: moulded inner panel with a lined field, plus the latch
     flatPlate(lid, rr(L - 0.060, 2 * W2 - 0.034, 0.03, L / 2 - 0.004, 0), [], Y0 + 0.0035, 0.006, 0.0018, deck, 'consoleLidUnder');
     { const o = slab(shapeFrom(rr(0.205, 0.20, 0.022, L / 2 - 0.010, 0)), 0.004, 0.0015, liner, 2); o.geometry.rotateX(Math.PI / 2); o.position.y = Y0 - 0.0030; o.name = 'consoleLidLiner'; lid.add(o); }
@@ -171,14 +172,14 @@ export function buildConsole(parent, { floorY }) {
     const HB = 0.1435, HI = 0.1295, xs = [2.7300, 2.7210, 2.7060, 2.690, 2.675, 2.660, 2.645, 2.630, 2.615, 2.600, 2.585, 2.570, 2.551, 2.530, 2.51, 2.49, 2.47, 2.45, 2.435, 2.428, XR];
     for (const s of [-1, 1]) {                                     // side band from the rim down over the tan box, then over the rim into the hollow
       const f = new THREE.Group(); if (s > 0) f.scale.z = -1; g.add(f);
-      mesh(f, loft(xs.map((x) => { const y = rimY(x), b = bandY(x) - 0.003, e = edge(x - XR, 0.010), n = HB - e; return [[n + 0.0010, b], [n + 0.0024, b + 0.002], [n + 0.0020, y - 0.012], [n, y - 0.003], [n - 0.0030, y], [HI + 0.0025 - e, y], [HI - e, y - 0.002], [HI - 0.002 - e, Math.min(y - 0.004, x > 2.535 ? 1.216 : 1.160)]].map(([q, v]) => [x, v, q]); }), { flip: true }), deck, 'consoleRearShell', true);
+      mesh(f, loft(xs.map((x) => { const y = rimY(x), b = bandY(x) - 0.003, e = edge(x - XR, 0.010), n = HB - e; return [[n + 0.0010, b], [n + 0.0024, b + 0.002], [n + 0.0020, y - 0.012], [n, y - 0.003], [n - 0.0030, y], [HI + 0.0025 - e, y], [HI - e, y - 0.002], [HI - 0.002 - e, Math.min(y - 0.004, x > 2.535 ? 1.186 : 1.150)]].map(([q, v]) => [x, v, q]); }), { flip: true }), deck, 'consoleRearShell', true);
       mesh(f, bead([2.664, 2.63, 2.60, 2.57, 2.54, 2.51].map((x) => [x, rimY(x) + 0.0002, HI + 0.0030]), 0.0009, { seg: 5 }), chrome, 'consoleRearLine');
     }
-    const st = rbox(0.0050, 0.0060, 0.2740, chrome, { r: 0.0018 }); st.position.set(2.7070, 1.2830, 0); st.name = 'consoleHingeStrip'; g.add(st);
+    const st = rbox(0.0028, 0.0060, 0.2740, chrome, { r: 0.0012 }); st.position.set(2.7075, 1.2822, 0); st.name = 'consoleHingeStrip'; g.add(st);
     const top = loft([[2.7050, 1.2790], [2.7040, 1.2825], [2.7000, 1.2835], [2.6720, 1.2835], [2.6660, 1.2820], [2.6630, 1.2760], [2.6610, 1.2130]].map(([x, y]) => [-1, -0.5, 0, 0.5, 1].map((q) => [x, y, q * 0.1355]))); mesh(g, top, PM.piano(), 'consoleRearDeck');
-    { const w = rbox(0.022, 0.110, 0.272, deck, { r: 0.004 }); w.position.set(2.7170, 1.2220, 0); w.name = 'consoleHingeWall'; g.add(w); }
-    const cups = [-0.0560, 0.0560].map((z) => circle(2.6000, z, 0.0420)), yc = 1.2150;
-    flatPlate(g, rr(0.128, 2 * HI, 0.004, 2.5990, 0), cups, yc, 0.010, 0.0030, deck, 'consoleRearDeck'); cups.forEach((l) => mesh(g, wellGeo(l, yc - 0.002, 0.070, { taper: 0.004, cove: 0.005 }), liner, 'rearCupholder'));
+    { const w = rbox(0.022, 0.110, 0.272, PM.pocket(), { r: 0.004 }); w.position.set(2.7170, 1.2220, 0); w.name = 'consoleHingeWall'; g.add(w); }
+    const cups = [-0.0560, 0.0560].map((z) => circle(2.6000, z, 0.0420)), yc = 1.1950;
+    flatPlate(g, rr(0.134, 2 * HI + 0.006, 0.004, 2.5990, 0), cups, yc, 0.010, 0.0030, PM.pocket(), 'consoleRearDeck'); cups.forEach((l) => mesh(g, wellGeo(l, yc - 0.002, 0.070, { taper: 0.004, cove: 0.005 }), liner, 'rearCupholder'));
     { const b = rbox(0.114, 0.060, 2 * HI + 0.004, deck, { r: 0.006 }); b.position.set(2.4830, 1.1290, 0); b.name = 'consoleRearStep'; g.add(b); const e = rbox(0.012, 0.345, 0.280, deck, { r: 0.005 }); e.position.set(XR + 0.004, 0.982, 0); e.name = 'consoleRearEnd'; g.add(e); }
   }
   return { lid, group: g };

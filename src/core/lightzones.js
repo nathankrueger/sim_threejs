@@ -537,7 +537,7 @@ function installProbes(app) {
   const HOLD = 1.5;
 
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
-  let cabStir = false, cabSide = 0;                         // cabSide: 1 beside an open truck door, looking in
+  const look3 = new THREE.Vector3(); let cabStir = false, cabSide = 0;                         // cabSide: 1 beside an open truck door, looking in
   let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
     for (const m of waiting) m.poll();
@@ -588,8 +588,9 @@ function installProbes(app) {
         const shade = THREE.MathUtils.clamp(Math.sqrt(0.10 / Math.max(1e-4, seen * b0)), 1, 1.45);          // close to the camper's shady side the picture is lifted; ordinary outdoor views stay as they are (exposure test)
         target = app.photoEnv?.active === false ? Math.min(open, 1.5) + Math.max(0, open - 1.5) * door : Math.max(shade, Math.min(open, shade) + Math.max(0, open - shade) * door);
         // the same beside an open truck door: the eye settles on the dark cab, not on the woods beyond it (7874, 5490)
-        let cab = 0; cabSide = 0; for (const [x0, x1, , , side, k] of w > 0 ? app.cabDoorways?.() ?? [] : []) if (side * bathP.z > 0) cab = Math.max(cab, k * (1 - THREE.MathUtils.smoothstep(Math.hypot(Math.max(x0 - bathP.x, 0, bathP.x - x1), Math.max(0, side * bathP.z - 0.95)), 0.5, 1.7)));
-        if (cab > 0) { const keep = viewK; target = Math.max(target, Math.exp(Math.log(Math.max(b0, inside(2)) / b0) * 0.75 * w * cab)); viewK = keep; cabSide = w * cab; }
+        let cab = 0; app.camera.getWorldDirection(look3).transformDirection(app.root.matrixWorld.clone().invert());
+        for (const [x0, x1, , , side, k] of app.cabDoorways?.() ?? []) if (side * bathP.z > 0) { const X = (x0 + x1) / 2 - bathP.x, Y = 1.25 - bathP.y, Z = side * 0.6 - bathP.z; cab = Math.max(cab, k * (1 - THREE.MathUtils.smoothstep(Math.hypot(Math.max(x0 - bathP.x, 0, bathP.x - x1), Math.max(0, side * bathP.z - 0.95)), 0.5, 1.7)) * THREE.MathUtils.smoothstep((X * look3.x + Y * look3.y + Z * look3.z) / Math.hypot(X, Y, Z), 0.35, 0.80)); }
+        if (cab > 0) { const keep = viewK; target = Math.max(target, Math.exp(Math.log(Math.max(b0, inside(2)) / b0) * 0.75 * cab)); viewK = keep; } cabSide = cab;
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
@@ -601,7 +602,7 @@ function installProbes(app) {
       const gr = Math.pow(THREE.MathUtils.clamp(1 / tr, 0.55, 1.6), k), gb = Math.pow(THREE.MathUtils.clamp(1 / tb, 0.6, 2.2), k), n = 1 / (0.2126 * gr + 0.7152 + 0.0722 * gb), e = 1 - Math.exp(-dt / 0.5), w = app.whiteBalance;
       if (Math.abs(gr * n - w.x) + Math.abs(n - w.y) + Math.abs(gb * n - w.z) > 0.0015) { w.x += (gr * n - w.x) * e; w.y += (n - w.y) * e; w.z += (gb * n - w.z) * e; }
       // the film curve sinks everything dark into black, a phone does the opposite: indoors the shadows are lifted (ao.js), in units of what is exposed to mid grey
-      const lift = (z === 1 ? 0.045 : 0.022 * (z === 2 ? 1 : cabSide)) / Math.max(0.05, written || 1);      // the cab's black leather and trim keep their form, as in 5488 and 7874
+      const lift = (z === 1 ? 0.045 : (z === 2 ? 0.010 : 0.022 * cabSide)) / Math.max(0.05, written || 1);      // the cab's black leather and trim keep their form, as in 5488 and 7874
       if (Math.abs(lift - w.w) > lift * 0.01 + 1e-6) w.w += (lift - w.w) * e;      // arrived: stays put, so the picture can rest (still.js)
     }
     if (r.toneMappingExposure !== written) base = r.toneMappingExposure;   // someone else set a new base exposure

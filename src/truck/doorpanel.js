@@ -26,14 +26,14 @@ const std = (k, o) => once(k, () => { const m = new THREE.MeshStandardMaterial(o
 export const PM = {
   tan: () => mat('dashTan'),
   arm: () => mat('leatherTan'),
-  upper: () => std('doorUpper', { color: 0x313234, roughness: 0.66 }),
-  satin: () => std('bridgeSatin', { color: 0x38393b, roughness: 0.40, metalness: 0.10 }),
+  upper: () => std('doorUpper', { color: 0x343436, roughness: 0.66 }),
+  satin: () => std('bridgeSatin', { color: 0x38383a, roughness: 0.40, metalness: 0.10 }),
   piano: () => std('dashPiano2', { color: 0x070708, roughness: 0.14, metalness: 0.2 }),
-  pocket: () => std('pocketBlack', { color: 0x1c1c1e, roughness: 0.84, side: THREE.DoubleSide }),
+  pocket: () => std('pocketBlack', { color: 0x1c1c1d, roughness: 0.84, side: THREE.DoubleSide }),
   strip: () => std('grilleStrip', { color: 0x8b8e92, roughness: 0.34, metalness: 0.40 }),
   thread: () => once('doorThread', () => threadMat('doorThread', 0x7d7a74)),       // pale on the black upper (5488, 7874)
   threadTan: () => once('doorThreadTan', () => threadMat('doorThreadTan', 0x6d5438)),
-  lever: () => std('releaseLever', { color: 0x2b2c2f, roughness: 0.5 }),
+  lever: () => std('releaseLever', { color: 0x2b2b2d, roughness: 0.5 }),
   wood: () => once('wood', () => new THREE.MeshPhysicalMaterial({ name: 'doorWood', map: woodTex(), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.09 })),
   grille: () => once('grille', () => { const t = perfTex(); return new THREE.MeshStandardMaterial({ name: 'speakerPerf', map: t, roughness: 0.50, metalness: 0.10 }); }),
 };

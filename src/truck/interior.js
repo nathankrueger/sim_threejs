@@ -78,7 +78,7 @@ export function buildInterior(app, root, { cab }) {
   const tunnel = rbox(1.1, 0.16, 0.36, carpet, { r: 0.06 }); tunnel.position.set(2.55, floorY + 0.07, 0); gs.add(tunnel);
   // SUPER DUTY rubber liners: trays with a rolled lip that folds over the sill and climbs the toe board. The driver's has its own shape: foot rest, block under the brake pedal (5490, 5491, 7874)
   {
-    const bump = ribTex(), lm = std('matLiner', { color: 0x2a2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 2.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
+    const bump = ribTex(), lm = std('matLiner', { color: 0x2b2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 2.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
     const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x), up = [];
     for (let i = 0; i <= 46; i++) up.push(i / 46);
     const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], ends = (n) => { const o = [...lip.map((d) => d / 0.48)]; for (let i = 1; i < n; i++) o.push(lerp(0.040, 0.440, i / n) / 0.48); return [...o, ...lip.map((d) => 1 - d / 0.48).reverse()]; }, us = ends(38), vs = ends(34);
@@ -137,7 +137,7 @@ export function buildInterior(app, root, { cab }) {
   const rwIn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.36), TM.glassTint()); rwIn.rotation.y = Math.PI / 2; rwIn.position.set(backX(1.72) + 0.036, 1.72, 0); rwIn.rotation.order = 'ZYX'; rwIn.rotation.z = -Math.atan(0.142); g.add(rwIn);
   backTrim.visible = true;
   const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.12), null); dome.position.set(2.3, headY(2.3, 0) - 0.004, 0); g.add(dome); out.lamps.dome = dome;
-  const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x39393b, roughness: 0.66, side: THREE.DoubleSide });
+  const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x3b3b3d, roughness: 0.66, side: THREE.DoubleSide });
   // pillar trims with grab handles and tweeters, sills, seals and the rails over the doors: aperture.js
 
   // --------------------------------------------- door panels (doorpanel.js, in the door groups)
