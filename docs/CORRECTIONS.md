@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 380** · screenshots sent: **217** · videos sent: **4** · as of message 583, 2026-12-23 20:09
+**Fixes suggested by human: 383** · screenshots sent: **219** · videos sent: **4** · as of message 587, 2026-12-23 22:30
 
-That is 380 corrections in 583 messages over 4 days (19, 20, 22 and 23 December 2026). 334 of the 583 messages, or 57%, contain at least one.
+That is 383 corrections in 587 messages over 4 days (19, 20, 22 and 23 December 2026). 337 of the 587 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 315 |
+| fixed: the code, the notes or a commit shows it | 317 |
 | fixed?: probably, but nothing on record proves it | 57 |
-| in progress: being worked on, or not yet committed | 6 |
+| in progress: being worked on, or not yet committed | 7 |
 | open: not started | 2 |
-| **Total** | **380** |
+| **Total** | **383** |
 
 ## By day
 
@@ -27,8 +27,8 @@ How things are counted:
 | Sat 19 Dec | 158 | 43 | 90 |
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
-| Wed 23 Dec (until 20:09) | 359 | 150 | 242 |
-| **Total** | **583** | **217** | **380** |
+| Wed 23 Dec (until 22:30) | 363 | 152 | 245 |
+| **Total** | **587** | **219** | **383** |
 
 ## By area
 
@@ -37,23 +37,23 @@ How things are counted:
 | Cabinets and drawers | 46 | – |
 | Camper shell, roof and trim | 41 | – |
 | Truck body | 40 | – |
-| Lights and lighting | 34 | – |
+| Lights and lighting | 35 | – |
 | Camera, walking, performance | 30 | 4 |
 | Entry and screen door | 22 | – |
 | Buttons and controls (UI) | 21 | – |
 | Kitchen | 21 | – |
 | Windows and skylight | 18 | – |
+| Bed and cabover | 15 | – |
 | Bath | 14 | – |
-| Bed and cabover | 14 | – |
 | Dots, dashes and shimmer | 14 | 1 |
 | Dinette | 13 | 1 |
 | Build and hosting | 12 | 1 |
-| Propane and outside hatches | 11 | – |
+| Propane and outside hatches | 12 | 1 |
 | Truck cab | 11 | – |
 | Engine and sound | 9 | 1 |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **380** | **8** |
+| **Total** | **383** | **9** |
 
 ## Repeat offenders
 
@@ -78,7 +78,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 380 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 383 corrections (9%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -490,9 +490,12 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 378 | 12-23 20:02 | 572 | hood was open, did an explode, exited explode, closed lid, hood stayed open | Camera, walking, performance | fixed |
 | 379 | 12-23 20:06 | 579 | it feels a bit slower | Camera, walking, performance | in progress |
 | 380 | 12-23 20:09 | 581 | performance needs to be as good or better as you add functionality | Camera, walking, performance | in progress |
+| 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | in progress |
+| 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
+| 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=583` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=587` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **583** (2026-12-23 20:09).
+Last message covered: **587** (2026-12-23 22:30).

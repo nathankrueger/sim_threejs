@@ -111,6 +111,7 @@ export class App {
     s.camera.near = 1; s.camera.far = 60;
     s.bias = -0.00025; s.normalBias = 0.025; s.radius = 3;
     this.scene.add(this.sun, this.sun.target);
+    this.addCollider(new THREE.Box3(new THREE.Vector3(-1000, -1, -1000), new THREE.Vector3(1000, 0, 1000)), { walkable: true, solid: false, name: 'ground' });      // the ground you walk on, whatever is seen there
     this.sun.target.position.set(0.5, 1.5, 0);
 
     this.moon = new THREE.DirectionalLight(0x9db4ff, 0);

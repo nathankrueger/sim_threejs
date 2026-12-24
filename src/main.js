@@ -21,12 +21,13 @@ import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat } from './core/preheat.js';
 import { flash, activate } from './core/interact.js';
+import { getLight } from './core/lights.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
 const app = new App(document.getElementById('app'));
 window.__app = app; // for scripts/shot.mjs and debugging
-app.press = activate;                                                   // scripts/release-check.mjs
+app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
 if (!params.has('noheat')) preheat(app).catch((e) => console.warn('[preheat]', e.message));
 
