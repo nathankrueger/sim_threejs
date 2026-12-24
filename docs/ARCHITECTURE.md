@@ -94,6 +94,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - Dome lamps (`createLight({ soft: true })`) shine by a lobe: almost nothing up at the ceiling, no hot spot right beside the lens. `LOBE` in `core/lightzones.js` and `lampE()` in `scripts/gi/tracer.c` must use the same numbers.
 - Cabinet doors (`userData.bakeOpen`) are left out of the bake, so an opened cabinet is lit by the room. `app.giLift` swaps the light under the table for the light above it once the dinette is a bed.
 - A box let into the wall but lit from outside (the outdoor shower) is excepted from the camper's light zone with `lzNicheMin/Max`.
+- The sink cabinet reaches out of the basement under the wing (`lzWellMin/Max` counts it as indoors). From outside the basement's wall is whole: `basementSkin` in `shell.js` closes the hole in the wall's own plane and shows only its outer side, and the cabinet's box is drawn from outside only while one of its fronts is open. The bake sees the box anyway (`userData.bakeShow`).
 - The bath box (`ZONES.wetBath`, `lzBathMin/Max`) must reach the moulded front wall: whatever it leaves out mirrors the brown kitchen.
 - Rebake after moving walls, windows, or anything large. Stale light shows up as blown-out or dark patches. The bake opens `bath.door`.
 - Every probe shoots the same set of rays, so leftover noise varies smoothly instead of staining flat ceilings. Rooms get four times the rays of the outside.

@@ -17,6 +17,7 @@ const want = opt.views ? String(opt.views).split(',') : Object.keys(VIEWS), old 
 const server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 600));
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
 const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 100000 });
+await p.waitForFunction(() => window.__app.batch?.sorted, null, { timeout: 120000 }).catch(() => {});                // the big parts are sorted into patches after the page has opened: before that they are drawn whole, and the counts say more than the truth
 const load = () => +fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0];
 async function measure(v) {
   const [cam, time = '0.5'] = VIEWS[v].split(':');

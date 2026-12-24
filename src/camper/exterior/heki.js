@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape, rbox } from '../../core/geom.js';
+import { frameGeometry, roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -92,13 +92,13 @@ export function buildHeki(app, group) {
   const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite);      // frame and shaft belong to the cabin's light, whole: the ceiling's line runs across them (8408) iframe.castShadow = iframe.receiveShadow = true;
   iframe.name = 'hekiInnerFrame'; inner.add(iframe);
   // perforated vent inserts: a long one in the rear member, a short one in each side (3078, 8408)
-  const vent = (len, w, vx, vz, turn) => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * w / len); const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#6f6d68';
-    const px = 1024 / len, step = 0.0042 * px; for (let yy = step; yy < c.height - step / 2; yy += step) for (let xx = step; xx < 1024 - step / 2; xx += step) { g.beginPath(); g.arc(xx, yy, 0.0011 * px, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.rotation.set(Math.PI / 2, 0, turn); m.position.set(vx, -0.0462, vz); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return m;
-  };
-  const vents = [vent(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), vent(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), vent(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)];
+  // one tile holds one hole: 2.2 mm wide, every 4.2 mm; the rows end half a step before the edge
+  const vents = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#6f6d68'; g.beginPath(); g.arc(32, 32, 0.0011 / 0.0042 * 64, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const strip = (len, w, vx, vz, turn) => { const q = new THREE.PlaneGeometry(len, w), uv = q.attributes.uv, nu = Math.round(len / 0.0042), nv = Math.round(w / 0.0042); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv); return q.rotateZ(turn).rotateX(Math.PI / 2).translate(vx, -0.0462, vz); };
+    const m = new THREE.Mesh(mergeGeometries([strip(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), strip(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), strip(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return [m];
+  })();
   // light-shaft lining: closes the cut through the roof sandwich between the inner frame and the
   // outer curb (without it you looked sideways out through the roof edge and the dome seemed open)
   // one continuous wall with rounded corners, flush with the opening of the inner frame (3078). It stands in front of the curb up to the glass: the curb's own
@@ -110,7 +110,7 @@ export function buildHeki(app, group) {
     const area = Q.reduce((s2, p, i) => { const q = Q[(i + 1) % n]; return s2 + p.x * q.y - q.x * p.y; }, 0);
     for (let i = 0; i < n; i++) { const a = i * 2, d = ((i + 1) % n) * 2; idx.push(...(area > 0 ? [a, d, a + 1, d, d + 1, a + 1] : [a, a + 1, d, d, a + 1, d + 1])); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 2)); g.setIndex(idx);
-    const wall = new THREE.Mesh(g, inWhite); wall.name = 'hekiShaft'; wall.castShadow = wall.receiveShadow = true; root.add(wall);
+    iframe.geometry = mergeGeometries([ifg, g.toNonIndexed().translate(0, -inner.position.y, 0)]);      // one piece with the frame
   }
   // bow handle, pivoted on the lid's sides halfway back; it lies flat under the glass when the lid is shut
   const handle = new THREE.Group(); handle.name = 'hekiHandle';

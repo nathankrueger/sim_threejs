@@ -24,7 +24,8 @@ export const note = (o) => (o._cull = { room: o.userData.room | 0, own: o.boundi
 function assignRooms(app) {
   const boxes = [], inBox = new Map(), up = (o, f) => { for (let p = o; p && p !== app.root; p = p.parent) if (f(p)) return p; return null; }, inv = app.root.matrixWorld.clone().invert(), C = CAMPER;
   // mounted wholly outside the camper's walls: jacks, ladder, awnings, roof gear
-  const outside = (o) => { const g = o.geometry; if (!g?.attributes.position || o.isInstancedMesh) return false; g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
+  const outside = (o) => { const g = o.geometry; if (!g?.attributes.position || o.isInstancedMesh) return false; if (o.name === 'basementSkin') return true;      // shows only its outer side
+    g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
     return _b.min.y > C.roofY + 0.005 || _b.min.z > C.halfWidth + 0.005 || _b.max.z < -C.halfWidth - 0.005 || _b.max.x < C.rearWallX - 0.002; };
   app.root.traverse((o) => { if (!o.isMesh) return;
     const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower|underStairs/.test(p.name));      // louvred or open to view: always drawn

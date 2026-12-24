@@ -41,11 +41,15 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 |---|---|---|---|
 | Aisle floor | 1.394 | 3104, 5813, 0897, 3092 | A |
 | Ceiling at the ridge | 3.426 = floor + 6 ft 8 (brochure) | 3076, 3085, 3092 | A |
-| Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, padded fold of 9.7 cm at \|z\| 0.60 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
+| Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, the padded roll from \|z\| 0.612 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
+| Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed it ends at x 2.64 | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
+| Nose valance | front at x 2.78, right under the ceiling's cloth (y 3.15 in the middle, 3.08 at the walls); black down to 3.08, the grey board behind it ends level at 3.00 | 3085, 3079, 8408 | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
 | Counter top | 2.335 | 3101, 5576, 6178 | A |
 | Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
+| Water-heater panel | 8.5 x 7 cm, middle at x 0.710, y 2.258 | 3096, 2338, 6178 | A |
+| Baskets of the spice rack | 0.165, 0.470 and 0.870 above the cabinet's floor | 3072 | C |
 | Fridge | 1.850 to 3.280 | 6518, 5576, 3108 | A |
 | Doors of the tall cabinets | end at 3.278, 11 cm under the ceiling | 3092, 3108, 5576 | A |
 | Bed platform | 2.220 | drawing: 49 in; 3085 | B |
@@ -78,6 +82,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Generator door | x -1.950 to -1.332, y 1.016 to 1.487, frame 2.5 cm wide | 2824, 9458 | A |
 | Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
+| Side awning, stowed | cover y 3.15 to 3.23, folded arms 3.08 to 3.15, front at z 1.36, gap between the arms x -0.44 to -0.36 | 9458, 5546, 2824 | A |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
@@ -96,13 +101,13 @@ The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.
 - Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.
 - The kitchen's aisle face comes out 1.5 cm nearer to the wall than modelled; left alone, the low drawers need the depth.
 - The rear wall's inside comes out at x -2.02 instead of -2.065, by one lock and one switch plate (C); left alone.
-- 3073 and 3074 (bath) are the least certain cameras inside.
+- 3073 and 3074 (bath) are the least certain cameras inside. 3107 was solved again with the counter's front edge as a line; the first solution hung on the front wall alone and lay 11 cm too low.
+- The ceiling is not quite straight along the cabin. The roll's crease lies at y 3.40 by the clock, 3.37 under the air conditioner, 3.39 at x 0.8 and 3.43 at the front wall's room side (3085 and 3109 agree), but 3.39 on the wall's bed side (2802). Built is one height, 3.383. The rise in front would need a higher roof than the outside photos allow; so the dark strip over the front upper door is 2.5 cm high instead of 6.
 
 ## Measured, not yet built
 
 For whoever builds the single parts:
 
-- Valance across the nose: on the plane x 2.76 its upper edge is at y 3.15, falling to 3.10 at the walls; black lower edge 3.08 in the middle; lower edge of the grey band 3.00 (3085, 3079, 8408). The ceiling's cloth goes on behind it down the slope.
 - Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
 - The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
 - Rear awning: its end caps cover part of the red corner lamps, which stand free beside them in 8489 (lamp: middle at z 1.055, y 3.145, 7 x 11 cm with its base).
