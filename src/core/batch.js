@@ -113,7 +113,7 @@ class Table {
 export function installBatches(app, { least = 2 } = {}) {
   const groups = new Map(), scene = app.scene; app.root.updateMatrixWorld(true);
   app.root.traverse((o) => { const k = kind(o); if (!k) return; const g = groups.get(k.key); if (g) g.parts.push(o); else groups.set(k.key, { use: k.use, own: k.own, parts: [o] }); });
-  const list = [...groups.values()].filter((g) => g.parts.length >= least), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;
+  const list = [...groups.values()].filter((g) => g.parts.length >= (/^gelGloss/.test(g.own?.key()) ? 1 : least)), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;      // glossy gelcoat even when there is only one part: drawn by itself it would need a shader of its own
   const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
   const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
   const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
