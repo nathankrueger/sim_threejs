@@ -11,6 +11,8 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
+import { boxProjectUV } from '../../core/geom.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { K, lmat, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
 import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, CEIL, IN } from '../../layout.js';
@@ -127,40 +129,42 @@ export function buildBed(ctx) {
     const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.78 - 0.030);        // stops 3 cm short of the nose valance (its front board stands at x 2.78), wallpaper shows between them (3079)
     hangValance(root, valance(vb - va, { depth: 0.125, hEnd: 0.113, hMid: 0.050 }), [(va + vb) / 2, w.y[1] + 0.077, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
   }
-  // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
-  // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
-  // lean back on the window trim (~92°). Both open the same papered cavity, down to the platform.
-  const nsTop = P + 0.275, lids = [[2.063, 2.524], [2.582, 3.040]], cxc = 1.875, cx1 = 1.926;      // cxc, cx1: front sides of the closet (driver) and of the cubby under the TV (passenger)
+  // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083, 3088, 3089)
+  // One board of the darker oak (measured in 3083: 0.46 of the lids' light, the same brown) from the cabinet at the foot of the bed to the nose, two openings in it, each edged with a strip of the same wood 8 mm wide and 34 mm deep. The two
+  // light oak lids lie ON the board with their whole thickness, larger than the openings (user: no lid in this camper is recessed), and are exactly the same size. All
+  // places from the four photos' cameras, which agree to 1 cm: lids 44.5 x 27 cm, 5 cm apart, 2 cm behind the board's front edge, 7.5 cm off the wall.
+  // Two nickel cup hinges at the wall edge: open, a lid stands on the board behind its opening and leans a little to the wall. Rear and front one open equally far (user);
+  // 95 degrees is where the front one's handle comes to the wall. In 3083 the rear one leans back to about 105, into the window's niche, where the front one has the wall behind it.
+  const nsTop = P + 0.275, LW = 0.445, lids = [2.067, 2.564].map((x) => [x, x + LW]), cxc = 1.875, cx1 = 1.926;      // cxc, cx1: front sides of the closet (driver) and of the cubby under the TV (passenger)
+  const LZ = [0.834, 1.104], HZ = [LZ[0] + 0.030, LZ[1] - 0.0165], holes = lids.map(([a, b]) => [a + 0.016, b - 0.028]), rim = 0.008, zLedge = 0.812;      // |z| of the lids and of the clear openings; the board's front edge
   const joint = (a, b) => { slab(root, [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])], [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])], lmat('jointBead'), { r: 0.002, cast: false }).name = 'jointBead'; };
   for (const side of [-1, 1]) {
     const nsX = [side < 0 ? cxc : cx1, NX0 - 0.057];      // the ledge runs tight against the cabinet at the foot of the bed (3083, 3088; user)
-    const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
-    const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
-    const [fz0, fz1] = lo(zi, zf), [dz0, dz1] = lo(zf, zh + side * 0.002), [rz0, rz1] = lo(zh + side * 0.002, zwall), [cz0, cz1] = lo(zf, zh);
-    slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], ply(), { grain: 'x' }).name = 'ledgeFace';
-    slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], ply(), { grain: 'x' }).name = 'ledgeWallRail';
-    // fixed top between / beside the lids (the plain stretch next to the cubby in 3083)
-    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], ply(), { grain: 'x' }).name = 'ledgeTop';
+    const zi = side * zLedge, zwall = side * (zW - 0.003), lo = (a, b) => [Math.min(a, b), Math.max(a, b)], at = (x0, y0, z0, x1, y1, z1) => { const [p, q] = lo(side * z0, side * z1); return [[x0, y0, p], [x1, y1, q]]; };
+    { // the board, its edges a little rounded: light catches the front one (3079, 3083). That edge runs on down to the bed base as the ledge's face, in one piece: a joint drew as a dashed line
+      const e = 0.003, V = (x, z) => new THREE.Vector2(x, -side * z), sh = new THREE.Shape([V(nsX[0] - 0.001, zLedge + e), V(nsX[1], zLedge + e), V(nsX[1], zW - 0.004), V(nsX[0] - 0.001, zW - 0.004)]);
+      for (const [a, b] of holes) sh.holes.push(new THREE.Path([V(a - rim, HZ[0] - rim), V(a - rim, HZ[1] + rim), V(b + rim, HZ[1] + rim), V(b + rim, HZ[0] - rim)]));
+      const raw = new THREE.ExtrudeGeometry(sh, { depth: 0.0198 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelSegments: 3 }).rotateX(-Math.PI / 2).translate(0, nsTop - 0.0198 + e, 0), q = raw.attributes.position, keep = [];
+      for (let i = 0; i < q.count; i += 3) { const v = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(q, i + k)), low = v.map((p) => p.y < nsTop - 0.0198 + e + 1e-5 && Math.abs(p.z) < zLedge + e + 1e-5); if (v.every((p) => p.y < nsTop - 0.0197) || low.every(Boolean)) continue; v.forEach((p, k) => { if (low[k]) p.set(p.x, P, side * zLedge); keep.push(p.x, p.y, p.z); }); }      // without its underside, which nobody sees
+      const g = toCreasedNormals(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)), 0.7);
+      const uv = boxProjectUV(g, 0.6, { offset: [-nsX[0], 0.1 - P, side < 0 ? 1.352 : -0.64] }).attributes.uv, fit = 1.19 / (nsX[1] - nsX[0] + 0.01); for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * fit);      // from the wide panels of the oak picture, fitted to its length (kit.js, cutBoard)
+      add(g, woodDark(), 'ledgeTop'); }
+    for (const [a, b] of holes) for (const [q, grain] of [[at(a - rim, 0, HZ[0] - rim, b + rim, 0, HZ[0]), 'x'], [at(a - rim, 0, HZ[1], b + rim, 0, HZ[1] + rim), 'x'], [at(a - rim, 0, HZ[0], a, 0, HZ[1]), 'z'], [at(b, 0, HZ[0], b + rim, 0, HZ[1]), 'z']]) { q[0][1] = nsTop - 0.034; q[1][1] = nsTop; slab(root, ...q, woodDark(), { grain, cast: false }).name = 'ledgeRim'; }
     // pale bead in the three joints that meet in that corner: ledge and cabinet, ledge and wall, cabinet and wall (3079, 3083 on the passenger side)
     { const h = 0.0065, x = nsX[0], w = side * (zW + 0.002), c = side * (zW - h); joint([x, nsTop, zi], [x + h, nsTop + h, c]); joint([x, nsTop, c], [nsX[1], nsTop + h, w]); joint([x, nsTop + h, c], [x + h, side < 0 ? K.ceil(x, zW) : P + 0.472, w]); }
-    const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
-    holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
-    const lidDepth = Math.abs(zh - zf) - 0.003;
-    { // one open space under both lids, no partition (user, 2026-12-23): papered floor, ends and long sides; the wood between the lids is only a top
-      const t = 0.01, x0 = lids[0][0], x1 = lids[1][1], yb = P + t, yt = tb - 0.002, w = x1 - x0, d = cz1 - cz0, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
+    { // one open space under both lids, no partition (user, 2026-12-23): papered floor, ends and long sides, flush with the openings; the wood between the lids is only a top
+      const t = 0.01, x0 = holes[0][0], x1 = holes[1][1], yb = P + t, yt = nsTop - 0.0205, w = x1 - x0, [cz0, cz1] = lo(side * HZ[0], side * HZ[1]), d = cz1 - cz0 + 2 * t, cx = (x0 + x1) / 2, cz = (cz0 + cz1) / 2;
       const m = new THREE.Mesh(mergeAt([
         [boxGeo(w + 2 * t, t, d, { tile: 0.9 }), [cx, P + t / 2, cz]],
-        [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x0 - t / 2, (yb + yt) / 2, cz]], [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x1 + t / 2, (yb + yt) / 2, cz]],
-        [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz0 + t / 2]], [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz1 - t / 2]],
+        [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x0 - t / 2 - 0.0004, (yb + yt) / 2, cz]], [boxGeo(t, yt - yb, d, { tile: 0.9 }), [x1 + t / 2 + 0.0004, (yb + yt) / 2, cz]],
+        [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz0 - t / 2 - 0.0004]], [boxGeo(w, yt - yb, t, { tile: 0.9 }), [cx, (yb + yt) / 2, cz1 + t / 2 + 0.0004]],
       ]), wp); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
     }
-    lids.forEach(([x0, x1], i) => { // the front one opens as far as the sloping felt wall at its front corner allows
-      const w = x1 - x0;
-      const a = x0 + 0.002, b = x1 - 0.002;
-      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: -lidDepth, y1: 0, t: 0.02, z: 0, hingeOnFace: true, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: i ? Math.asin(Math.min(0.98, (2.5 + (NX0 - (b + 0.012)) / NXS - nsTop - 0.014) / lidDepth)) : THREE.MathUtils.degToRad(92), pull: { len: 0.128, fromBottom: 0.045 } });
-      for (const hx of [0.16, w - 0.16]) lid.pivot.add(meshBox(0.034, 0.016, 0.006, mat('satinNickel'), [hx - w / 2, -0.012, -0.022], { cast: false }));   // hinge leaves under the lid (3083)
-      const [sz0, sz1] = lo(zi, zwall);
-      solid(app, [x0, P, sz0], [x1, nsTop, sz1], { enabled: () => lid.act.value < 0.05 });
+    const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, side * LZ[1]); root.add(holder);            // hinge line: the lids' wall edge on the board
+    holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
+    lids.forEach(([a, b], i) => {
+      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: LZ[0] - LZ[1], y1: 0, t: 0.02, drop: 0.009, hingeDeep: 0.016, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(95), pull: { len: 0.140, fromBottom: 0.023 } });      // handle 15.6 cm over its feet, 2.3 cm behind the lid's edge (3079, 3088)
+      solid(app, ...at(a, P, zLedge, b, nsTop + 0.022, zW - 0.003), { enabled: () => lid.act.value < 0.05 });
     });
   }
 
