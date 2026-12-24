@@ -225,7 +225,7 @@ export function clothMat(kind) {
       return [0, 1, 2].map((c) => lerp(w[c], lerp(g[c], w[c], fl + 0.10 * weft[(x * 5 + (y >> 2) * 31) % 512]), a) * t).concat([0, 0.9]);
     }, { roughness: false }).map;
     map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
-  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x1c1c1f; rough = 1; k = 0.45; }
+  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x262627; rough = 1; k = 0.45; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
   const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);
   _cloth.set(kind, m); return m;
@@ -296,6 +296,24 @@ export function carpetGeo(outline, { base, top, tile = 0.42, fuzz = 0.0018, wave
   return g;
 }
 
+/** The chenille door mat (3122, 3069, 3070): a soft field that carries the finger pattern (textures.js chenille), round it one real row of fingers hanging over the edge, and the sewn hem that peeps out at one corner. */
+export function chenilleGeo([x0, x1], [z0, z1], { base, top, pitch, tile, hem = true }) {
+  const pos = [], uv = [], col = [], idx = [], put = (x, y, z, u, v, k) => { pos.push(x, y, z); uv.push(u, v); col.push(k, k, k); return pos.length / 3 - 1; };
+  const nx = Math.round((x1 - x0) / pitch), nz = Math.round((z1 - z0) / pitch), px = (x1 - x0) / nx, pz = (z1 - z0) / nz, X0 = x0 + px * 0.6, X1 = x1 - px * 0.6, Z0 = z0 + pz * 0.6, Z1 = z1 - pz * 0.6;
+  const lie = (x, z) => 1 + 0.16 * (vnoise(x * 9 + 5, z * 10) - 0.5) + 0.12 * (vnoise(x * 31, z * 27 + 5) - 0.5), up = (x, z) => top + 0.005 * (vnoise(x * 13, z * 13 + 5) - 0.5);      // how the pile lies
+  const GX = 16, GZ = 30, id = []; for (let i = 0; i <= GX; i++) for (let j = 0; j <= GZ; j++) { const x = lerp(X0, X1, i / GX), z = lerp(Z0, Z1, j / GZ); id.push(put(x, up(x, z) - (i % GX && j % GZ ? 0.0012 : 0.0055), z, x / tile, z / tile, lie(x, z))); }
+  for (let i = 0; i < GX; i++) for (let j = 0; j < GZ; j++) { const a = i * (GZ + 1) + j, b = a + 1, c = a + GZ + 1, d = c + 1; idx.push(id[a], id[b], id[c], id[b], id[d], id[c]); }
+  const spot = 0.5 * pitch / tile, N = 8, finger = (x, z, ox, oz, s) => { // half an egg, leaning out and down over the backing
+    const r = (k) => hash(s * 7.3 + k, 5.1) - 0.5, L = pitch * (0.98 + 0.30 * r(1)), W = pitch * (0.56 + 0.06 * r(2)), t = up(x, z) - 0.0010 + 0.0018 * r(3), k0 = lie(x, z) * (1 + 0.10 * r(4)), H = t - base, tip = put(x + ox * L * 0.30, t, z + oz * L * 0.30, spot, spot, k0), sx = r(5) * 0.3; let prev = null;
+    for (const [q, y, k] of [[0.62, 0.17, 1], [0.94, 0.50, 0.92], [0.90, 1, 0.55]]) { const ring = []; for (let i = 0; i < N; i++) { const a = i / N * 6.28318, f = Math.cos(a) * L * q, g = Math.sin(a) * W * q + f * sx; ring.push(put(x + ox * (f + L * 0.26) - oz * g, t - H * y, z + oz * (f + L * 0.26) + ox * g, spot, spot, k0 * k)); }
+      for (let i = 0; i < N; i++) { const b = (i + 1) % N; if (prev) idx.push(prev[i], prev[b], ring[i], prev[b], ring[b], ring[i]); else idx.push(tip, ring[b], ring[i]); } prev = ring; } };
+  for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * px; finger(x, z0 + pz * 0.62, 0, -1, i); finger(x, z1 - pz * 0.62, 0, 1, i + 900); }
+  for (let j = 0; j < nz; j++) { const z = z0 + (j + 0.5) * pz; finger(x0 + px * 0.62, z, -1, 0, j + 300); finger(x1 - px * 0.62, z, 1, 0, j + 600); }
+  if (hem) { const a = x1 - 0.030, b = x1 + 0.004, c = z1 - 0.004, d = z1 + 0.001, y = top - 0.004, q = [put(a, y, c, spot, spot, 1.35), put(b, y, c, spot, spot, 1.35), put(b, y, d, spot, spot, 1.35), put(a, y, d, spot, spot, 1.35), put(b, base, c, spot, spot, 0.9), put(b, base, d, spot, spot, 0.9)]; idx.push(q[0], q[3], q[1], q[1], q[3], q[2], q[1], q[2], q[4], q[2], q[5], q[4]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 // ---------------------------------------------------------------- twin-lens dome light (every fixture in the camper: 3076, 3079, 3073, 3093, 2338; unlit 6178)
 /**
  * One white pillow: a low plinth, a clear checkered lens over each half, and between them a white strip, narrow in the
@@ -309,11 +327,11 @@ export function twinDome(L = 0.27, W = 0.114) {
   const strip = (z) => 0.0068 + 0.0062 * Math.pow(Math.min(1, Math.abs(z) / k), 2.2);                       // half the white strip's width
   const build = (pos, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.reduce((o, _, i) => { if (i % 3 === 0) o.push(pos[i] / L + 0.5, pos[i + 2] / W + 0.5); return o; }, []), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
 
-  // plinth and the white pillow under the lenses: stadium rings from the ceiling in to the spine
-  const outline = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI; outline.push([hs, Math.cos(a), Math.sin(a)]); } for (const x of [0.5, 0, -0.5]) outline.push([hs * x, 0, 1]); for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 + i / 24 * Math.PI; outline.push([-hs, Math.cos(a), Math.sin(a)]); } for (const x of [-0.5, 0, 0.5]) outline.push([hs * x, 0, -1]);
-  const rings = [[r, 0], [r, -RIM + 0.0022], [r - 0.0007, -RIM + 0.0008], [r - 0.0020, -RIM], [k, -RIM - 0.0001]]; for (let i = 1; i <= 14; i++) { const d = k * (1 - Math.cos(i / 14 * Math.PI / 2)); rings.push([k - d, null]); }
+  // plinth and the white pillow, sunk 3 mm under the lenses so that nowhere the two run through each other (their edges showed black teeth: 3079, 3088): stadium rings from the ceiling in to the spine
+  const outline = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI; outline.push([hs, Math.cos(a), Math.sin(a)]); } for (const x of [0.5, 0.17, 0, -0.17, -0.5]) outline.push([hs * x, 0, 1]); for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 + i / 24 * Math.PI; outline.push([-hs, Math.cos(a), Math.sin(a)]); } for (const x of [-0.5, -0.17, 0, 0.17, 0.5]) outline.push([hs * x, 0, -1]);
+  const rings = [[r, 0], [r, -RIM + 0.0022], [r - 0.0007, -RIM + 0.0008], [r - 0.0020, -RIM], [k - 0.0012, -RIM - 0.0001]]; for (let i = 1; i <= 14; i++) { const d = k * (1 - Math.cos(i / 14 * Math.PI / 2)); rings.push([k - d, null]); }
   const pos = [], idx = [], n = outline.length;
-  rings.forEach(([d, y], j) => { for (const [cx, c, s] of outline) { const x = cx + c * d, z = s * d; pos.push(x, y ?? -RIM - loaf(x, z) + 0.0004, z); } if (j) for (let i = 0; i < n; i++) { const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n, c = j * n + i, e = j * n + (i + 1) % n; idx.push(a, b, c, b, e, c); } });
+  rings.forEach(([d, y], j) => { for (const [cx, c, s] of outline) { const x = cx + c * d, z = s * d; pos.push(x, y ?? -RIM - loaf(x, z) + (Math.abs(x) > hs * 0.18 ? 0.0030 : 0.0004), z); } if (j) for (let i = 0; i < n; i++) { const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n, c = j * n + i, e = j * n + (i + 1) % n; idx.push(a, b, c, b, e, c); } });
   const base = build(pos, idx);
 
   // a lens: rounded where the strip meets the rim, a small rolled edge all round, sides down to the plinth
@@ -354,6 +372,8 @@ export function lensTextures() {
       g.fillStyle = 'rgba(200,206,208,0.8)'; rr(g, dir > 0 ? 17 * mm : -28 * mm, -4 * mm, 11 * mm, 8 * mm, 1 * mm); g.filter = 'none'; });
   }
   const s = 2.6 * mm; for (let j = 0; j * s < H; j++) for (let i = 0; i * s < W; i++) { const k = (i + j) % 2; c.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(70,80,84,0.10)'; c.fillRect(i * s, j * s, s, s); e.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.20)'; e.fillRect(i * s, j * s, s, s); b.fillStyle = k ? '#a8a8a8' : '#5a5a5a'; b.fillRect(i * s, j * s, s, s); }
+  // the relief ends 3 mm before the edge of the lens: a clear, plain border (3079)
+  for (const [g, col] of [[c, '#dfe3e3'], [e, '#6d7477'], [b, '#808080']]) for (const sg of [-1, 1]) { const r = (0.114 / 2 - 0.0036) * px, hs = (0.27 / 2 - 0.114 / 2) * px; g.save(); g.translate(W / 2, H / 2); g.scale(sg, 1); g.strokeStyle = col; g.lineWidth = 6 * mm; g.beginPath(); g.moveTo(7 * mm, -r * 0.6); g.lineTo(7 * mm, r * 0.6); g.quadraticCurveTo(9 * mm, r * 0.9, 13 * mm, r); g.lineTo(hs, r); g.arc(hs, 0, r, Math.PI / 2, -Math.PI / 2, true); g.lineTo(13 * mm, -r); g.quadraticCurveTo(9 * mm, -r * 0.9, 7 * mm, -r * 0.6); g.stroke(); g.restore(); }
   const t = (cv, srgb) => { const q = new THREE.CanvasTexture(cv); if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.flipY = false; q.anisotropy = 8; return q; };
   _lens = { map: t(cc, true), glow: t(ce, true), bump: t(cb, false) }; return _lens;
 }

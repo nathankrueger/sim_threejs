@@ -94,7 +94,7 @@ export function buildBath(ctx) {
   // plain face to the floor; proud two-panel overlay door from 0.25 m up, the opening's sill just above that (3094, 3072)
   const po = [px0 + 0.041, px1 - 0.033, K.F + 0.27, pTop - 0.018];
   hollowBox(pr, po[0] - 0.010, po[1] + 0.010, po[2] - 0.010, po[3] + 0.010, pDepth, { mat: wp });
-  faceFrame(pr, px0, px1 + 0.0015, K.F + 0.006, K.CEIL + 0.005, [po]).name = 'spicePantryFace';
+  faceFrame(pr, px0, px1 + 0.0030, K.F + 0.006, K.CEIL + 0.005, [po]).name = 'spicePantryFace';
   slab(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, K.CEIL + 0.005, zP - 0.0195], ply(), { grain: 'y' }).name = 'spicePantrySide';
   // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
   let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.08 - (pTop + po[2] - 0.018) / 2;

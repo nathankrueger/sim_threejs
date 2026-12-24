@@ -83,12 +83,14 @@ const defs = {
 
   // ---------------- camper interior ----------------
   // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m
-  greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.7, 0.7), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
-  // vinyl-printed ply behind them and on the big walls; tile 2.4 × 1.2 m
-  greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.45, 0.45), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
+  greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.4, 0.4), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
+  // the same oak stained darker: the trim round the bed opening, the rail over it (3085)
+  greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.50, 0.49, 0.47); return m; },
+  // charcoal-stained veneer behind them and on the big walls, satin; tile 2.4 × 1.2 m
+  greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
   counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.7 }), T.surface('counter'), 1, 1),
   wallpaper: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84 }), T.surface('linen'), DENSITY.wallpaper, DENSITY.wallpaper),
-  ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
+  ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
   // the black padded accents of the camper (window valances, bed valances, over the bath door): one smooth leather everywhere, only a hint of grain (user; 3079, 3093)
   valanceLeather: () => {
     const s = T.leatherette('black', '#1c1c1d');

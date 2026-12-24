@@ -29,13 +29,10 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
 // Loaded before the rig is built, so every material can use them straight away.
 // ---------------------------------------------------------------------------
 const SURFACES = { oak: 'cnr', ply: 'cnr', plank: 'cnr', linen: 'cn', felt: 'cn', counter: 'cn' };   // colour, normal, roughness
-const HALF = new Set(['felt']);                                                                        // soft pattern: half size is enough
 const surfaceImg = new Map();
 export async function loadSurfaces({ lite = false } = {}) {
   await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
-    let img = await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true }); const d = !lite && k === 'c' && HALF.has(name) ? 2 : 1;      // phones: half-size copies (scripts/pack.mjs)
-    if (d > 1) { const c = document.createElement('canvas'); c.width = img.width / d; c.height = img.height / d; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); img = c; }
-    surfaceImg.set(`${name}_${k}`, img);
+    surfaceImg.set(`${name}_${k}`, await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true }));      // phones: half-size copies (scripts/pack.mjs)
   })));
 }
 /** { map, normalMap, roughnessMap } of one offline surface */
@@ -95,15 +92,14 @@ export function leatherette(name, hex, { perforated = false, fine = false } = {}
 }
 
 /**
- * Cut-pile carpet: every twisted tuft is its own little dome, shaded between the tufts. Default: the beige
- * aisle carpet, 3 mm flecks from light to brown (3098, 3104). `shag`: the grey-violet door mat, fat noodles
- * lying across it (3072, 3108). 0.42 m per tile.
+ * Cut-pile carpet: every twisted tuft is its own little dome, shaded between the tufts: the beige aisle carpet,
+ * 3 mm flecks from light to brown (3098, 3104). 0.42 m per tile.
  */
-export function carpet({ shag = false } = {}) {
-  const S = shag ? 512 : 1024, C = shag ? 62 : 132, R = rng(shag ? 73 : 72), n = makeNoise(71), px = S / C;
-  const tones = (shag ? ['#6e6b6b', '#656262', '#767373'] : ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899']).map(hexToRgb);
-  const cell = Array.from({ length: C * C }, () => { const a = shag ? (R() - 0.5) * 1.1 : R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
-  return generateSet(shag ? 'carpetShag' : 'carpet', S, S, (u, v, x, y) => {
+export function carpet() {
+  const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
+  const tones = ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899'].map(hexToRgb);
+  const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
+  return generateSet('carpet', S, S, (u, v, x, y) => {
     const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let best = 9, at = null;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b;
@@ -111,7 +107,23 @@ export function carpet({ shag = false } = {}) {
     }
     const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.50 + 0.56 * Math.sqrt(dome) + yarn);
     return [at.t[0] * k, at.t[1] * k, at.t[2] * k, dome + yarn, 1];
-  }, { normalStrength: shag ? 2.2 : 1.5, roughness: false });
+  }, { normalStrength: 1.5, roughness: false });
+}
+
+/** The door mat's chenille: soft grey fingers 8.5 mm thick in even rows, each leaning over the next, with a dark gap only here and there (3122, 3069). BOBBLE.tile metres per tile. */
+export const BOBBLE = { pitch: 0.0085, n: 30, tile: 0.0085 * 30 };
+export function chenille() {
+  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#b4b1b4', '#a9a6a9', '#bdbabd', '#aeabae'].map(hexToRgb);
+  const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.74 + 0.24 * R(), w: 0.55 + 0.10 * R() }));
+  return generateSet('chenille', S, S, (u, v, x, y) => {
+    const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx + dy * q.a) / q.l, b = (dy - dx * q.a) / q.w, d = a * a + b * b;
+      const h = d < 1 ? Math.sqrt(1 - d) * q.h - a * 0.16 : 0; if (h > top) { top = h; at = q; }                       // a finger lies on the next one
+    }
+    const nap = 0.06 * fbm(n, u, v, { freqX: 150, freqY: 150, octaves: 2 }), k = 0.50 + 0.52 * Math.min(1, Math.max(0, top)) ** 0.75 + nap;
+    return [at.t[0] * k, at.t[1] * k, at.t[2] * k, top + nap * 0.5, 1];
+  }, { normalStrength: 3.0, roughness: false });
 }
 
 /** Brushed stainless: streaks along U. Used as roughness/normal; color near-white. */

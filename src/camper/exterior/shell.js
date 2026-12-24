@@ -90,7 +90,11 @@ export function buildShell(app, group) {
   const base = roundedSlab([
     [bx0, C.yB], [C.frontWallX - 0.002, C.yB], [C.frontWallX - 0.002, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)], [bx0, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)],   // never above the cabin's wing floor (it showed as a curb under the dinette)
   ], [0.02, 0.05, 0.0, 0.0], C.basementHalfWidth, 0.03, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 });
-  const baseGeo = mergeGeometries([base.band, base.capR, base.capL].map(prepMerge));
+  // under the sink the cabinet reaches down to the camper's own floor (cut 'sinkWell' below): outside, its box wears the same moulded skin (9458, 2824)
+  const well = { x: [0.0455, 0.6425], y: [C.floorY + 0.0005, C.wingBottomY + 0.012], z: 0.8750 }, skin = new THREE.BoxGeometry(well.x[1] - well.x[0], well.y[1] - well.y[0], well.z - C.basementHalfWidth + 0.030, 1, 1, 1);
+  skin.translate((well.x[0] + well.x[1]) / 2, (well.y[0] + well.y[1]) / 2, (well.z + C.basementHalfWidth - 0.030) / 2);
+  { const idx = [...skin.index.array]; skin.setIndex([0, 1, 3, 4].flatMap((f) => idx.slice(f * 6, f * 6 + 6))); }                // no top and no inner side: the two ends, the bottom and the outer side
+  const baseGeo = mergeGeometries([base.band, base.capR, base.capL, skin].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half

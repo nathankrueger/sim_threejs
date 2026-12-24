@@ -11,7 +11,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles } from './kit.js';
+import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles } from './kit.js';
 import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
@@ -52,10 +52,10 @@ export function buildBed(ctx) {
   }
   // wood trim around the opening: flat boards wrapping face and jamb, butt-jointed like the real one
   const tx0 = WX - 0.011, tx1 = E + 0.004;
-  const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], wood(), { grain, r: 0.002 });
+  const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], woodDark(), { grain, r: 0.002 });
   board(oz0 - T, oz1 + T, oT, oT + T, 'z');                                 // head
   board(oz0 - T, oz0, nY - T, oT, 'y'); board(oz1, oz1 + T, nY - T, oT, 'y'); // posts
-  slab(root, [tx0 - 0.004, P - 0.085, nl], [tx1, oB, nz], wood(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // deeper rail across the foot of the bed
+  slab(root, [tx0 - 0.004, P - 0.085, nl], [tx1, oB, nz], woodDark(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // deeper rail across the foot of the bed
   board(nz, nz + T, P - 0.085, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');
   board(nl - T, nl, P - 0.085, nY - T, 'y'); board(oz0, nl, nY - T, nY, 'z');                                     // the step over the counter end
   solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
@@ -204,8 +204,8 @@ export function buildBed(ctx) {
   // post from the rail up to the ceiling, three screws in the wallpaper, and the pale bead where wall and ceiling meet. All placed by working out
   // where 2802 was taken from: post 48 mm wide on the driver side of the middle, holes every 35 cm, rail 30 mm above a 25 mm track
   { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = tvBox.z - 0.002, yR = oT + 0.0185, yT = yR + 0.030;
-    slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], wood(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
-    slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.CEIL + 0.004, -0.111], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
+    slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], woodDark(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
+    slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.CEIL + 0.004, -0.111], woodDark(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
     const tr = new THREE.Shape([[0, 0.0185], [0.021, 0.0185], [0.021, 0.0155], [0.0245, 0.0142], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
     const tg = new THREE.ExtrudeGeometry(tr, { depth: zb - za - 0.004, bevelEnabled: false }), tm = new THREE.Mesh(tg, ivory); tm.name = 'drapeTrack'; tm.position.set(E + 0.0010, oT, za + 0.002); tm.castShadow = tm.receiveShadow = true; root.add(tm);
     // sunk screws: a shallow brown hole, shaded at the top, with a dull screw at the bottom; small round-head screws in the wallpaper, no brighter than the paper

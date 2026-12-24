@@ -189,12 +189,13 @@ export function buildDoor(app, group) {
   const kickInset = new THREE.Mesh(frameGeometry(sw - 0.12, 0.16, 0.012, 0.006, { r: 0.03, rIn: 0.02 }), blackAlu);
   kickInset.position.set(0, 0.16, -kickD / 2 - 0.002); scr.add(kickInset);
   // screen mesh panels
-  const gridC = document.createElement('canvas'); gridC.width = gridC.height = 64;
-  { const g = gridC.getContext('2d'); g.fillStyle = '#6a6c70'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#1c1c1e'; g.lineWidth = 3; for (let i = 0; i <= 64; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } }
-  const gridT = new THREE.CanvasTexture(gridC); gridT.colorSpace = THREE.SRGBColorSpace; gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping; gridT.repeat.set(60, 120);
-  // charcoal fiberglass screen: reads as an even dark veil (slight moiré up close)
-  const mesh = new THREE.MeshStandardMaterial({ color: 0x55575b, map: gridT, roughness: 0.95, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-  const panel = (x, y, pw, ph) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
+  // grey fibreglass gauze, square mesh of 1.2 mm, threads a quarter of that (3123, 3126). Holes are really open: the threads catch the light and lay a grey haze over
+  // what is black behind them. In the smaller copies for a distance the weave fades into its even average, so that it never shimmers
+  const GAUZE = 8 * 0.0012, gauze = (n) => { const px = n / 8, fade = [1, 0.35][Math.round(Math.log2(64 / n))] ?? 0, d = new Uint8Array(n * n * 4), lit = (i) => { let s = 0; for (let k = 0; k < 8; k++) { const q = ((i + (k + 0.5) / 8) / px) % 1; s += THREE.MathUtils.smoothstep(0.155 - Math.abs(q - 0.5), 0, 0.06) / 8; } return px < 1 ? 0.25 : s; };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = 1 - (1 - lit(x)) * (1 - lit(y)); d.set([255, 255, 255, 255 * (0.4375 + (a - 0.4375) * fade)], (y * n + x) * 4); } return { data: d, width: n, height: n }; };
+  const gridT = new THREE.DataTexture(gauze(64).data, 64, 64); gridT.mipmaps = [64, 32, 16, 8, 4, 2, 1].map(gauze); gridT.generateMipmaps = false; gridT.minFilter = THREE.LinearMipmapLinearFilter; gridT.magFilter = THREE.LinearFilter; gridT.anisotropy = 8; gridT.colorSpace = THREE.SRGBColorSpace; gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping; gridT.needsUpdate = true;
+  const mesh = new THREE.MeshStandardMaterial({ color: 0x8a8a86, map: gridT, roughness: 0.9, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const panel = (x, y, pw, ph) => { const pg = new THREE.PlaneGeometry(pw, ph), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw / GAUZE, uv.getY(i) * ph / GAUZE); const m = new THREE.Mesh(pg, mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
   // middle band (photos 5603 / 3123): latch side (driver, local -X) is the
   // slide panel's opening; the hinge-side half is screened (3123). The panel rides
   // in a track on the inside face and slides over the screened part.
@@ -202,7 +203,7 @@ export function buildDoor(app, group) {
   const bandY = (railL + railU) / 2, bandH = railU - railL - rb;
   const meshes = [
     (() => { const m = panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar), W = sw / 2 - bar + 0.003, y0 = -(sh - railU - bar) / 2, y1 = (sh - railU) / 2 - bar + 0.003, r = 0.079, q = new THREE.Shape(); q.moveTo(-W, y0); q.lineTo(W, y0); q.lineTo(W, y1 - r); q.quadraticCurveTo(W, y1, W - r, y1); q.lineTo(-W + r, y1); q.quadraticCurveTo(-W, y1, -W, y1 - r); q.closePath();      // round at the top like the frame: its square corners stuck out as little ears (user)
-      const g = new THREE.ShapeGeometry(q, 16), P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / (2 * W) + 0.5, P.getY(i) / (y1 - y0) + 0.5); m.geometry = g; return m; })(),
+      const g = new THREE.ShapeGeometry(q, 16), P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / GAUZE, P.getY(i) / GAUZE); m.geometry = g; return m; })(),
     panel(0, (0.28 + railL) / 2, sw - 2 * bar, railL - 0.28 - rb / 2),
   ];
   // black plastic beside the slide panel, toward the hinges (user; 3124 and 5603 show screen there)

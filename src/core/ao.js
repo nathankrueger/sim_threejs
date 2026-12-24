@@ -14,7 +14,8 @@ const VIEW = /vec3 getViewPosition\([^{]*\{[\s\S]*?\n\t\t\}/, FAST = `vec3 getVi
 /** three's own check: a bit-level test the driver cannot optimise away. NaN → 0, infinite → 30000 */
 export const CLEAN = `float fixv(float x) { uint b = floatBitsToUint(x);
 	if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) != 0u || (b & 0x80000000u) != 0u) ? 0.0 : 3.0e4;
-	return clamp(x, 0.0, 3.0e4); }`;
+	return clamp(x, 0.0, 3.0e4); }
+vec3 develop(vec3 c, vec4 wb) { c *= wb.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return c * (1.0 + wb.w / (l + wb.w + 1.0e-7)); }`;      // white balance, and up to twice the light in the shadows
 
 export class AmbientPass extends GTAOPass {
   constructor(scene, camera, w, h, { depthTexture, whiteBalance }) {
@@ -27,8 +28,8 @@ export class AmbientPass extends GTAOPass {
     const head = g.fragmentShader.slice(0, g.fragmentShader.indexOf('void main()'));
     this.normalMat = new THREE.ShaderMaterial({ ...quad, defines: { ...g.defines, NORMAL_VECTOR_TYPE: 0 }, uniforms: { tDepth: { value: depthTexture }, cameraProjectionMatrixInverse: g.uniforms.cameraProjectionMatrixInverse }, fragmentShader: head + 'void main() { gl_FragColor = vec4( computeNormalFromDepth( vUv ), 1.0 ); }' });
     this.lastMat = new THREE.ShaderMaterial({ ...quad, uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse, tAO; uniform float intensity; uniform vec3 wb;\n${CLEAN}
-        void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ) * wb * mix( vec3( 1.0 ), texture2D( tAO, vUv ).rgb, intensity ), 1.0 ); }` });
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse, tAO; uniform float intensity; uniform vec4 wb;\n${CLEAN}
+        void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( develop( vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ), wb ) * mix( vec3( 1.0 ), texture2D( tAO, vUv ).rgb, intensity ), 1.0 ); }` });
     this.lastMat.uniforms.wb.value = whiteBalance; this.lastMat.uniforms.tAO.value = this.pdRenderTarget.texture;
   }
   /** the depth of the picture that is being worked on (it changes between two buffers) */
