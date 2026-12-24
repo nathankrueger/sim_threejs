@@ -253,7 +253,7 @@ let _guide = null; const guideGeo = () => (_guide ||= (() => {
   return skinOf([ring(-0.0290, 0.0330, 0.0350, -0.0090), ring(-0.0290, 0.0330, 0.0350, 0.0010), ring(-0.0282, 0.0300, 0.0340, 0.0045), ring(-0.0265, 0.0190, 0.0320, 0.0082), ring(-0.0230, 0.0130, 0.0280, 0.0098), ring(-0.0050, 0.0010, 0.0060, 0.0102)], [0, -0.02, 0]);
 })());
 /** Belt buckle: slim black body with a groove under its cap and a recessed field of raised lettering, red push button sunk between dark rims, flat strap below (7874, 5488). Origin at the top centre; `len`: its height. */
-function buckle(parent, x, y, z, lean, stalk = 0.16, len = 0.072) {
+function buckle(parent, x, y, z, lean, stalk = 0.16, len = 0.072, foot = 0) {      // foot: how far its anchor reaches over to the seat's side, out of sight
   const g = new THREE.Group(); g.name = 'buckle'; g.position.set(x, y, z); g.rotation.z = lean; parent.add(g); const blk = TM.seatPlastic();
   put(g, rbox(0.0500, len - 0.015, 0.0230, blk, { r: 0.0045, seg: 2 }), 0, -0.0150 - (len - 0.015) / 2, 0, 'buckleBody');
   // cap: a rounded frame round the button's shaft
@@ -261,7 +261,7 @@ function buckle(parent, x, y, z, lean, stalk = 0.16, len = 0.072) {
   const cg = new THREE.ExtrudeGeometry(cap, { depth: 0.0125, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0010, bevelSegments: 2, curveSegments: 4 }); cg.rotateX(-Math.PI / 2); put(g, new THREE.Mesh(cg, blk), 0, -0.0140, 0, 'buckleCap');
   put(g, rbox(0.0424, 0.0120, 0.0164, TM.buckleRed(), { r: 0.0026, seg: 2 }), 0, -0.0068, 0, 'buckleButton'); put(g, rbox(0.0460, 0.0040, 0.0190, TM.linerBlack(), { r: 0.0006 }), 0, -0.0125, 0, 'buckleSlot');
   for (const s of [-1, 1]) { const t = print('press', 0.0310, 0.0310); t.position.set(0, -0.0180 - (len - 0.018) * 0.50, s * 0.01165); if (s < 0) t.rotation.y = Math.PI; g.add(t); }
-  put(g, rbox(0.0330, stalk, 0.0050, blk, { r: 0.0018 }), 0, -len - stalk / 2 + 0.006, 0, 'buckleStrap'); return g;
+  put(g, rbox(0.0330, stalk, 0.0050, blk, { r: 0.0018 }), 0, -len - stalk / 2 + 0.006, 0, 'buckleStrap'); if (foot) put(g, rbox(0.0300, 0.0260, foot, blk, { r: 0.0020 }), 0, -len - stalk * 0.55, foot / 2, 'buckleFoot'); return g;
 }
 /** Flat webbing through points [x, y, z], `w` wide along direction `dir` */
 function strap(parent, pts, w, dir, name) {
@@ -311,7 +311,7 @@ function buildFrontSeats(root, floorY) {
       let u = 0.50; while (u < 0.75 && BACK(u, z)[0] > -0.030) u += 0.002; const P = BACK(u, z), N = BACK.normal(u, z), q = put(b, new THREE.Mesh(guideGeo(), TM.satinBlack()), P[0] + N.x * 0.0040, P[1] + N.y * 0.0040, z, 'headrestGuide'); q.rotation.z = Math.atan2(-N.x, N.y) * 0.75; q.castShadow = q.receiveShadow = true;
       const t = cylinderBetween([P[0] - 0.004, P[1] - 0.05, z], [-0.0425, 0.785, z], 0.0068, TM.postChrome(), { radialSegments: 18 }); t.name = 'headrestPost'; b.add(t);
     }
-    buckle(g, -0.020, Y0 + 0.112, -0.2350, -0.44, 0.17);
+    buckle(g, -0.020, Y0 + 0.112, -0.2350, -0.44, 0.17, 0.072, 0.040);
   }
 }
 

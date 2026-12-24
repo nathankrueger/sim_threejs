@@ -122,7 +122,7 @@ export function buildOverhead(g, cab, out) {
     // flat oval pads on either side, the hands-free microphone on the driver's (5491, 7874)
     const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(20)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
     for (const s of [-1, 1]) oval(2.930, s * 0.455, 0.055, 0.029, cloth, 'headlinerPad');
-    const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0060, 0); put(mic, r, 'microphoneSlot'); }
+    const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0004, 0); put(mic, r, 'microphoneSlot'); }
     const hook = oval(3.0600, -0.2150, 0.019, 0.0115, plastic, 'visorClip'); void hook;
   }
 

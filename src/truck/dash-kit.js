@@ -172,7 +172,7 @@ export function knob(r, depth, { grip = DM.alu(), rim = TM.chrome(), face = DM.p
   for (let s = 0; s < slots; s++) { const F = [[gap, -0.075], [gap, -0.008], [gap + e, 0], [0.5, 0], [1 - gap - e, 0], [1 - gap, -0.008], [1 - gap, -0.075]], v0 = pos.length / 3; F.forEach(([f, cut]) => { const a = ((s + f) / slots) * Math.PI * 2; for (const [d, z] of prof) { const q = r * (1 + Math.min(d, cut)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z); } }); for (let i = 0; i < F.length - 1; i++) for (let j = 0; j < 5; j++) { const p = v0 + i * 6 + j; idx.push(p, p + 6, p + 1, p + 1, p + 6, p + 7); } }
   { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = toCreasedNormals(g, 0.6); const m = new THREE.Mesh(g, grip); m.name = 'knobGrip'; m.receiveShadow = true; k.add(m); }
   // lathe profiles run so that they face outward
-  turn([[r * 0.935, 0], [r * 0.935, z1 + 0.0004]], DM.dull(), 'knobFoot', 36);
+  turn([[r * 0.935, -0.0018], [r * 0.935, z1 + 0.0004]], DM.dull(), 'knobFoot', 36);      // its foot goes a little into the panel
   turn([[r * 0.95, z1 - 0.0004], [r * 0.985, z1 + 0.0002], [r * 0.985, z1 + 0.0002], [r * 0.975, z1 + (depth - z1) * 0.45], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel), depth], [r * (1 - bevel) - 0.0002, depth - 0.0007]], rim, 'knobRim');
   const cap = turn([[r * (1 - bevel) + 0.0002, depth - 0.0006], [0, depth - 0.0006]], face, 'knobFace', 40); { const n = cap.geometry.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, 1); }
   k.traverse((o) => { if (o.isMesh && o.name !== 'knobGrip') outward(o.geometry, o.name === 'knobFace'); });
@@ -202,7 +202,7 @@ export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = nu
   }
   if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]]); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]]); }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, DM.vane()), 0, 0, 0, 'ventVane'); }
-  const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
+  const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h + 0.0044, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
   const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
   add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');
   for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');

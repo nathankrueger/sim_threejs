@@ -76,7 +76,7 @@ export function buildSink(ctx) {
   const boardG = new THREE.Group();
   boardG.add(board);
   root.add(boardG);
-  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(1.00, K.CT + 0.0006, 0.79);
+  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(0.964, K.CT + 0.0006, 0.79);      // just short of the wooden box under the radio
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {

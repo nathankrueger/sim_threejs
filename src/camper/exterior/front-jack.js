@@ -44,6 +44,6 @@ export function frontJack(g, d) {
     const lean = (q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + wallX(p.getY(i))); q.computeVertexNormals(); return q; };
     const sh = new THREE.Shape([V(xO, yT), V(xO, ym), ...arc(R), V(xO - back, yB), V(xO - back, yB - T), ...arc(R + T).reverse(), V(xO + T, yT)]);
     put(lean(new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 })), white, 0, 0, s * (1.1380 - 0.0550) - 0.054).name = 'jackPlate'; }
-  for (const y of [Y1 + 0.0140, Y1 - 0.0040, ym + 0.0350, ym - 0.1050]) bolt(xF + wallX(y, 1.110) + 0.0105, y, s * 1.1100, 'x');
+  for (const y of [Y1 + 0.0140, Y1 - 0.0040, ym + 0.0350, ym - 0.1050]) bolt(xF + wallX(y) + 0.0112, y, s * 1.1100, 'x');      // on the plate, which leans with the wall where its own middle is
   return { outer, head };
 }

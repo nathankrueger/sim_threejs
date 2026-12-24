@@ -85,8 +85,9 @@ export function buildBed(ctx) {
   }
   const stepTop = K.stepTop, half = (ct.z[1] - ct.z[0]) / 2 + 0.115, rodY = Math.min(ct.y[1] + 0.066, P - 0.1), tieY = (rodY + stepTop) / 2 - 0.05;
   slab(root, [WX - 0.024, rodY - 0.008, czc - half], [WX - 0.001, rodY + 0.012, czc + half], lmat('pull'), { r: 0.003, cast: false }).name = 'cabThruTrack';
-  const curt = [-1, 1].map((s) => curtainPanel(root, { x: WX - 0.036, yTop: rodY - 0.004, yBot: stepTop + 0.012, zEdge: czc + s * half, zMeet: czc - s * 0.012, tieY }));
-  const ties = [-1, 1].map((s) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.010, 8, 22).rotateX(Math.PI / 2).scale(0.9, 1.5, 1.15), mat('curtainBlack')); t.position.set(WX - 0.036, tieY, czc + s * (half - 0.036)); root.add(t); return t; });
+  const edge = (s) => czc + s * half + (s < 0 ? 0.017 : 0);      // the driver's side one hangs clear of the bench's round register
+  const curt = [-1, 1].map((s) => curtainPanel(root, { x: WX - 0.042, yTop: rodY - 0.004, yBot: stepTop + 0.012, zEdge: edge(s), zMeet: czc - s * 0.012, tieY }));
+  const ties = [-1, 1].map((s) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.010, 8, 22).rotateX(Math.PI / 2).scale(0.9, 1.5, 1.15), mat('curtainBlack')); t.position.set(WX - 0.042, tieY, edge(s) - s * 0.036); root.add(t); return t; });
   const cabAct = new Actuator({ duration: 1.0, ease: ease.inOutCubic, value: 0, apply: (t) => { curt.forEach((c) => c.pose(t)); for (const tie of ties) tie.visible = t < 0.05; }, onStart: () => playSfx('whoosh', curt[0].mesh, { zone: 'camper', volume: 0.2 }) });
   registerInteractable([...curt.map((c) => c.mesh), ...ties], { id: 'bed.cabThruCurtain', label: 'Cab-thru window curtains', group: G, action: () => cabAct.toggle(), state: () => (cabAct.target > 0.5 ? 'Closed' : 'Open (tied back)'), verb: () => (cabAct.target > 0.5 ? 'Tie back' : 'Close') });
 
@@ -109,7 +110,7 @@ export function buildBed(ctx) {
   const dv = duvet({ x0: mx0, top: mTop }), stripe = clothMat('stripe'); add(dv.geo, stripe, 'duvet');
   { // its buttoned end is the hem at the foot: grey shell buttons, visible on the driver half (3085)
     const btn = new THREE.LatheGeometry([[0.0072, 0], [0.0074, 0.0014], [0.0066, 0.0030], [0.0052, 0.0028], [0.0042, 0.0017], [0, 0.0017]].map(([r, y]) => new THREE.Vector2(r, y)), 20), up = new THREE.Vector3(0, 1, 0), geos = [];
-    for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0016); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
+    for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0002); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
     add(mergeAt(geos), new THREE.MeshStandardMaterial({ name: 'duvetButton', color: 0x8f8a8a, roughness: 0.35 }), 'duvetButtons');
   }
   // two plump black shams, plain cloth inside a loose flat border (user: a seam round the edge, no pleats), leaning back on two cream
@@ -178,7 +179,7 @@ export function buildBed(ctx) {
   slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
   slab(root, [bx, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], ply(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
   for (const [a, b, gr] of [[[bx, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], ply(), { grain: gr, r: 0.002 });
-  tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: THREE.MathUtils.degToRad(84), pull: {} });
+  tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: THREE.MathUtils.degToRad(84), over: 0.009, pull: {} });      // its hinges: no photo shows it open, taken from the lids beside it (3083)
   ctx.tvCubbyTop = cb1 + 0.058;
   { const sp = new THREE.Group(); sp.userData.static = true; sp.rotation.y = Math.PI / 2; sp.position.set(cx1 + 0.001, (nsTop + cb1) / 2 + 0.008, (zIn + zW) / 2 - 0.02); root.add(sp);
     sp.add(new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.006, 10, 48), lmat('black')));
@@ -196,7 +197,7 @@ export function buildBed(ctx) {
   ceilWall(root, [cxc - 0.014, P, -zW + 0.003], [cxc, -zIn - 0.0195], wp).name = 'closetSide';      // papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   { const b = lmat('jointBead'), h = 0.0075, bar = (len, x, z, along, tilt) => { const m = slab(root, [x - (along ? len / 2 : h / 2), 0, z - (along ? h / 2 : len / 2)], [x + (along ? len / 2 : h / 2), h, z + (along ? h / 2 : len / 2)], b, { r: 0.002, cast: false }); m.position.y = K.ceil(x, z) - h / 2 + 0.001; if (along) m.rotation.z = tilt; else m.rotation.x = tilt; m.name = 'ceilingBead'; };
     bar(cxc - cx0, (cx0 + cxc) / 2, -zIn + h / 2, true, Math.atan((K.ceil(cxc, zIn) - K.ceil(cx0, zIn)) / (cxc - cx0))); bar(zW - zIn + h, cxc + h / 2, -(zW + zIn - h) / 2, false, -Math.atan(CEIL.side)); }
-  hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
+  hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', over: 0.010, id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
   const trackY = oT - 0.002;
@@ -256,7 +257,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
   return { mesh, stack, stile, knob, pose };
 }
 
-/** One black curtain: hangs from the track at zEdge, gathered at the tie when open, drawn to zMeet when closed. */
+/** One black curtain: hangs from the track (its top goes back into it) at zEdge, gathered at the tie when open, drawn to zMeet when closed. */
 function curtainPanel(root, { x, yTop, yBot, zEdge, zMeet, tieY }) {
   const nu = 120, nv = 26, H = yTop - yBot, dir = Math.sign(zMeet - zEdge);
   const g = new THREE.PlaneGeometry(1, 1, nu, nv), mesh = new THREE.Mesh(g, mat('curtainBlack'));
@@ -269,7 +270,7 @@ function curtainPanel(root, { x, yTop, yBot, zEdge, zMeet, tieY }) {
       const w = THREE.MathUtils.lerp(0.075 + 0.018 * v, Math.abs(zMeet - zEdge), t) * (1 - 0.42 * waist);
       const off = 0.017 * waist, amp = THREE.MathUtils.lerp(0.015, 0.008, t) * (1 - 0.35 * waist) * (0.75 + 0.35 * v) * (0.7 + 0.6 * vnoise(u * 4 + zEdge * 9, 1));
       const ph = u * Math.PI * 2 * folds + 1.6 * vnoise(u * 3 + zEdge * 5, v * 1.8);
-      pos.setXYZ(j * (nu + 1) + i, x + Math.sin(ph) * amp + 0.004 * (vnoise(u * 9, v * 5) - 0.5), y, zEdge + dir * (off + u * w));
+      pos.setXYZ(j * (nu + 1) + i, x + 0.017 * Math.exp(-((v / 0.045) ** 2)) + Math.sin(ph) * amp + 0.004 * (vnoise(u * 9, v * 5) - 0.5), y, zEdge + dir * (off + u * w));
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
   }

@@ -333,7 +333,7 @@ const icon = {
 let _lip = null; const roundLip = () => (_lip ||= (() => {
   const lip = new THREE.CapsuleGeometry(0.0011, 0.0140, 3, 8).rotateX(Math.PI / 2).translate(0.0112, 0.0088, 0).toNonIndexed(), k = 0.0062 / 56, w = 0.00022, pos = [], P = [[12, 34], [12, 20], [24, 8], [44, 8], [44, 34], [12, 34], null, [12, 24], [44, 24]].map((p) => p && [(p[0] - 28) * k, (22 - p[1]) * k]);
   for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (!a || !b) continue; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l * w, y = (b[1] - a[1]) / l * w, q = [[a[0] - x + y, a[1] - y - x], [b[0] + x + y, b[1] + y - x], [b[0] + x - y, b[1] + y + x], [a[0] - x - y, a[1] - y + x]]; for (const m of [0, 1, 2, 0, 2, 3]) pos.push(...q[m], 0.0001); }
-  const sign = new THREE.BufferGeometry(); sign.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sign.computeVertexNormals(); sign.rotateX(-Math.PI / 2 + 0.10).translate(-0.0020, 0.0061, 0); lip.deleteAttribute('uv'); return mergeGeometries([lip, sign]);
+  const sign = new THREE.BufferGeometry(); sign.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sign.computeVertexNormals(); sign.rotateX(-Math.PI / 2 + 0.10).translate(-0.0020, 0.0049, 0); lip.deleteAttribute('uv'); return mergeGeometries([lip, sign]);
 })()).clone();
 /** Attach a finished panel to door `d` (from buildCab). Sets d.trim, d.windowSwitch and, on the driver's door, d.windowSwitches. */
 export function buildDoorPanel(key, d) {

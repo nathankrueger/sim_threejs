@@ -67,7 +67,7 @@ export function strainer({ steel, dark, y }) {
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.0212, 0.0212, 0.03, 24, 1, true), dark); pipe.position.y = -0.0525; g.add(pipe);
   const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.0212, 24), dark); bottom.rotation.x = -Math.PI / 2; bottom.position.y = -0.067; g.add(bottom);
   // the underside, seen with the cabinet doors open
-  const shell = new THREE.Mesh(new THREE.LatheGeometry([[0.0235, -0.068], [0.0235, -0.0395], [0.040, -0.037], [0.0455, -0.030], [0.0475, -0.006], [0.056, -0.006], [0.056, -0.0032]].map(([r, h]) => new THREE.Vector2(r, h)), 32), dark); g.add(shell);
+  const shell = new THREE.Mesh(new THREE.LatheGeometry([[0.0208, -0.0676], [0.0235, -0.068], [0.0235, -0.0395], [0.040, -0.037], [0.0455, -0.030], [0.0475, -0.006], [0.056, -0.006], [0.056, -0.0032]].map(([r, h]) => new THREE.Vector2(r, h)), 32), dark); g.add(shell);
   g.position.y = y;
   g.traverse((m) => { if (m.isMesh) m.receiveShadow = true; });
   return g;

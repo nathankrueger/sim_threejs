@@ -163,7 +163,7 @@ function frontAxle(root) {
     const zc = 0.590, xc = FX - 0.015, y0 = 0.485, y1 = 0.905;
     // the coil: five and a half open turns of 19 mm wire, black (0230)
     put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 177 }, (_, i) => { const t = i / 176, a = t * Math.PI * 11; return new THREE.Vector3(xc + Math.cos(a) * 0.072, y0 + 0.012 + (y1 - y0 - 0.024) * t, zc + Math.sin(a) * 0.072); })), 260, 0.0095, 9, false), UM.spring(), 'coilSpring', g);
-    rod([xc, WY + 0.02, zc], [xc, y0, zc], 0.050, UM.cast(), 'coilSeat', g); rod([xc, y0 - 0.010, zc], [xc, y0, zc], 0.088, UM.cast(), 'coilSeat', g, { radialSegments: 28 }); rod([xc, 0.52, zc], [xc, 0.62, zc], 0.030, UM.rubber(), 'bumpStop', g);
+    rod([xc, WY + 0.02, zc], [xc, y0, zc], 0.050, UM.cast(), 'coilSeat', g); rod([xc, y0 - 0.010, zc], [xc, y0, zc], 0.088, UM.cast(), 'coilSeat', g, { radialSegments: 28 }); rod([xc, 0.52, zc], [xc, y1, zc], 0.030, UM.rubber(), 'bumpStop', g);
     // tower: cup over the coil, and the pressed plate with its two bolts ahead of it (0230)
     rod([xc, y1, zc], [xc, y1 + 0.060, zc], 0.094, UM.frame(), 'springTower', g, { radialSegments: 28, rTop: 0.082 }); box(xc - 0.10, xc + 0.10, 0.700, y1 + 0.060, 0.488, 0.500, UM.frame(), 'springTowerBack', g);
     box(xc + 0.098, xc + 0.106, 0.600, 0.985, 0.500, 0.690, UM.frame(), 'springTowerPlate', g); for (const [y, z] of [[0.930, 0.600], [0.790, 0.655]]) rod([xc + 0.106, y, z], [xc + 0.116, y, z], 0.013, UM.cast(), 'towerBolt', g, { radialSegments: 6 });
@@ -174,7 +174,7 @@ function frontAxle(root) {
     beam([{ x: 3.40, y0: 0.440, y1: 0.500, z0: 0.440, z1: 0.480 }, { x: FX - 0.10, y0: WY - 0.060, y1: WY + 0.050, z0: 0.500, z1: 0.545 }, { x: FX + 0.09, y0: WY - 0.045, y1: WY + 0.045, z0: 0.500, z1: 0.545 }], UM.cast(), 'radiusArm', g); box(3.34, 3.46, 0.425, 0.530, 0.425, 0.500, UM.frame(), 'radiusArmBracket', g);
     // steering knuckle, ball joints, splash shield behind the disc
     rod([FX, WY - 0.150, 0.700], [FX, WY + 0.150, 0.690], 0.034, UM.cast(), 'knuckle', g); rod([FX, WY, 0.690], [FX, WY, 0.800], 0.085, UM.cast(), 'knuckle', g, { radialSegments: 24 }); rod([FX, WY, 0.796], [FX, WY, 0.801], 0.196, UM.frame(), 'splashShield', g, { radialSegments: 40 });
-    hose([[FX - 0.10, WY + 0.10, 0.770], [FX - 0.17, WY + 0.24, 0.720], [FX - 0.14, 0.78, 0.640], [FX - 0.12, 0.80, 0.52]], 0.007, 'brakeHose', g);
+    hose([[FX - 0.13, WY + 0.08, 0.798], [FX - 0.17, WY + 0.24, 0.720], [FX - 0.14, 0.78, 0.640], [FX - 0.12, 0.80, 0.470]], 0.007, 'brakeHose', g);
     // inner wall of the housing below the engine bay's apron, ahead of the opening (0230: the moulded liner runs down to the bumper)
     sheet((u, v) => { const x = xc + 0.125 + (FX + 0.480 - xc - 0.125) * u, y = 0.560 + 0.285 * v; return [x, y, 0.700 - 0.028 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - 0.6 * v)]; }, 14, 4, UM.tub(), 'frontLinerLower', g);
     sheet((u, v) => [FX - 0.485 + 0.165 * u, 0.560 + 0.285 * v, 0.700 - 0.020 * Math.sin(Math.PI * u)], 8, 2, UM.tub(), 'frontLinerLower', g);
@@ -183,7 +183,7 @@ function frontAxle(root) {
   // tie rod, drag link, track bar, steering damper
   const y = WY + 0.055, x = FX + 0.175;
   rod([x, y, -0.68], [x, y, 0.68], 0.019, UM.cast(), 'tieRod', root); for (const s of [1, -1]) { rod([x, y, s * 0.68], [FX, y, s * 0.71], 0.024, UM.cast(), 'steeringArm', root); }
-  rod([x + 0.045, y + 0.055, 0.600], [x + 0.060, 0.600, -0.400], 0.018, UM.cast(), 'dragLink', root); rod([FX + 0.115, WY + 0.080, 0.480], [FX + 0.130, 0.640, -0.440], 0.022, UM.cast(), 'trackBar', root); rod([x + 0.035, y - 0.045, 0.02], [x + 0.035, y - 0.045, 0.44], 0.024, UM.spring(), 'steeringDamper', root);
+  rod([x + 0.045, y + 0.055, 0.600], [x + 0.060, 0.600, -0.400], 0.018, UM.cast(), 'dragLink', root); rod([FX + 0.115, WY + 0.080, 0.480], [FX + 0.130, 0.640, -0.440], 0.022, UM.cast(), 'trackBar', root); rod([x + 0.026, y - 0.033, 0.02], [x + 0.026, y - 0.033, 0.44], 0.024, UM.spring(), 'steeringDamper', root);
 }
 
 export function buildUnderbody(root) {

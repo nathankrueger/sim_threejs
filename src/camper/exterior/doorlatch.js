@@ -76,7 +76,7 @@ export function innerLatch() {
   for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.0030, 0.0018), dark); p.position.set(0.0470, 0.0110 - k * 0.0042, 0.0033); g.add(p); }
   // paddle hinged at the slot side; its free edge faces the middle of the door
   const paddle = new THREE.Group(); paddle.position.set(0.0390, -0.0035, 0.0060); g.add(paddle);
-  const pad = new THREE.Mesh(ext(roundedRectShape(0.0300, 0.0620, 0.0028, { cx: -0.0150 }), 0.0050, 0.0012), steel); pad.castShadow = true; paddle.add(pad);
+  const pad = new THREE.Mesh(ext(roundedRectShape(0.0300, 0.0620, 0.0028, { cx: -0.0150 }), 0.0050, 0.0012), steel); pad.castShadow = true; paddle.add(pad); { const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0540, 10), steel); pin.position.z = -0.0012; paddle.add(pin); }      // the pin it turns on
   const dot = new THREE.Mesh(new THREE.TorusGeometry(0.0040, 0.0006, 6, 24), chrome); dot.position.set(-0.0175, -0.0005, 0.0050); paddle.add(dot);
   // red lever, pointing down and away from the latch edge when unlocked
   const lock = new THREE.Group(); lock.position.set(-0.0070, -0.0330, 0.0030); g.add(lock);

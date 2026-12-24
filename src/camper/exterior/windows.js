@@ -148,10 +148,10 @@ function buildS4(app, group, id, label, spec) {
   scr.renderOrder = 3;
   inner.add(scr);
   // rails: a long extrusion with a raised rib along its middle, softened edges (3113)
-  const railG = (hh, d, rib) => { const s = new THREE.Shape([[0, -hh / 2], [d * 0.72, -hh / 2], [d, -hh / 2 + d * 0.22], [d, -rib], [d + 0.0016, -rib + 0.0012], [d + 0.0016, rib - 0.0012], [d, rib], [d, hh / 2 - d * 0.22], [d * 0.72, hh / 2], [0, hh / 2]].map(([a, b]) => new THREE.Vector2(a, b)));
-    const g = new THREE.ExtrudeGeometry(s, { depth: w - 0.018, bevelEnabled: false }); g.translate(0, 0, -(w - 0.018) / 2); return g.rotateY(Math.PI / 2).translate(0, 0, d / 2); };
+  const railG = (hh, d, rib, len = w - 0.018) => { const s = new THREE.Shape([[0, -hh / 2], [d * 0.72, -hh / 2], [d, -hh / 2 + d * 0.22], [d, -rib], [d + 0.0016, -rib + 0.0012], [d + 0.0016, rib - 0.0012], [d, rib], [d, hh / 2 - d * 0.22], [d * 0.72, hh / 2], [0, hh / 2]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g.rotateY(Math.PI / 2).translate(0, 0, d / 2); };
   const railMesh = (g) => { const m = new THREE.Mesh(g, railMat); m.castShadow = m.receiveShadow = true; return m; };
-  const scrRail = railMesh(railG(0.0145, 0.010, 0.0028));
+  const scrRail = railMesh(railG(0.0145, 0.010, 0.0028, w - 0.0118));      // its ends run in the frame's sides
   scrRail.position.z = 0.0145;
   inner.add(scrRail);
   // the clip (3113, 3114): on the screen's rail a broad tongue that tips out over the seam, on the shade's rail a tray between two upright wings
@@ -299,7 +299,7 @@ function buildCabThru(app, group) {
   const root = onWall('front', zc, yc, 0);
   root.name = 'cabThru';
   group.add(root);
-  addCut('win.cabThru', [CAMPER.frontWallX - WALL_T / 2, yc, zc], [0.07, h / 2, w / 2], 0.06, 0);
+  addCut('win.cabThru', [CAMPER.frontWallX - WALL_T / 2, yc, zc], [0.07, h / 2 + 0.003, w / 2 + 0.003], 0.05, 0);      // its corners no rounder than the frame's: the white wall looked out in them as a bright sickle
   const rubber = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.85 });
   // inner trim ring (inside the camper) + outer flange
   const fi = new THREE.Mesh(frameGeometry(w + 0.08, h + 0.08, 0.05, 0.022, { r: 0.08, rIn: 0.05 }), rubber);

@@ -140,6 +140,7 @@ export function buildDinette(ctx) {
   const cover = meshBox(PBW, PBH + 0.001, 0.0035, plateBlack, [PBW / 2, 0, 0.0022], { r: 0.0016 }); coverPivot.add(cover);
   for (const [w, h, x, y] of [[PBW - 0.006, 0.0025, PBW / 2, PBH / 2 - 0.002], [PBW - 0.006, 0.0025, PBW / 2, -PBH / 2 + 0.002], [0.0025, PBH - 0.004, PBW - 0.002, 0], [0.0025, PBH - 0.004, 0.003, 0]]) coverPivot.add(meshBox(w, h, 0.0045, plateBlack, [x, y, -0.0010], { cast: false }));   // stiffening rim behind it
   coverPivot.add(meshBox(0.005, 0.003, 0.005, plateBlack, [PBW - 0.012, -0.0065, -0.002], { cast: false }));
+  bp.add(meshBox(0.0045, PBH - 0.004, 0.0130, plateBlack, [-PBW / 2 - 0.0005, 0, 0.0100], { cast: false }));      // the strip it is hinged on
   const chart = tex(740, 1100, (c, W, H) => { // the circuit chart exactly as filled in (3106)
     c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#141414'; c.fillRect(0, 0, W, 74); c.fillStyle = '#f3f1ea'; c.textAlign = 'center'; c.font = 'bold 30px Arial'; c.fillText('120VAC Branch Circuits', 192, 48); c.font = 'bold 26px Arial'; c.fillText('12VDC Branch Circuits', 560, 48);
     c.strokeStyle = '#141414'; c.lineWidth = 4; const L = [['30A', ['MAIN']], ['15A', ['CONVERTER']], ['15A', ['KITCHEN/TV/', 'MICROWAVE (opt)']], ['15A', ['FRIDGE BENCH']], ['15A', ['WTR HEATER.']], ['20A', ['AIR', 'CONDITIONER (opt.)']]], R = [[[''], 'A'], [[''], 'A'], [['RH Bunk &', 'Kitchen Lights'], '15A'], [['Ceiling Lighting', '& Fan'], '15A'], [['LH Bunk & Dinette', 'Lights, Wtr Htr.'], '15A'], [['Water Pump'], '15A'], [['Furnace'], '7.5A'], [['USB'], '10A'], [['Rear & Side', 'Awnings'], '15A']];
@@ -174,14 +175,14 @@ export function buildDinette(ctx) {
   const wb = new THREE.Group(); wb.userData.static = true; root.add(wb);
   const bx = (Fr.x0 + Fr.x1) / 2 - 0.05;
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.36, 28), new THREE.MeshStandardMaterial({ color: 0xd9dad6, roughness: 0.5, metalness: 0.2 }));
-  tank.rotation.x = Math.PI / 2; tank.position.set(bx, K.F + 0.21, -0.39); wb.add(tank);
+  tank.rotation.x = Math.PI / 2; tank.position.set(bx, K.F + 0.1355, -0.39); wb.add(tank);      // on the camper's floor, the pipes on it
   for (const [dz, c] of [[-0.06, 0xc0392b], [0.06, 0x2e6fb5]]) {
     const pm = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 8), pm); p.rotation.z = Math.PI / 2; p.position.set(bx, K.F + 0.385, -0.39 + dz); wb.add(p);
-    wb.add(meshBox(0.03, 0.03, 0.03, mat('brass'), [Fr.x0 + 0.12, K.F + 0.385, -0.39 + dz]), meshBox(0.04, 0.006, 0.012, pm, [Fr.x0 + 0.12, K.F + 0.405, -0.39 + dz]));
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 8), pm); p.rotation.z = Math.PI / 2; p.position.set(bx, K.F + 0.2930, -0.39 + dz); wb.add(p);
+    wb.add(meshBox(0.03, 0.03, 0.03, mat('brass'), [Fr.x0 + 0.12, K.F + 0.2930, -0.39 + dz]), meshBox(0.04, 0.006, 0.012, pm, [Fr.x0 + 0.12, K.F + 0.3108, -0.39 + dz]));
   }
   const duct = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 10, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0xb8b8b4, metalness: 0.7, roughness: 0.4 }));
-  duct.position.set(Fr.x1 - 0.22, K.F + 0.17, -0.36); duct.rotation.y = Math.PI / 2; wb.add(duct);
+  duct.position.set(Fr.x1 - 0.22, K.F - 0.0145, -0.36); duct.rotation.y = Math.PI / 2; wb.add(duct);
   let conv;
   const seatAct = new Actuator({ duration: 0.9, ease: ease.inOutCubic, apply: (t) => { frontSeat.rotation.z = -t * 1.2; }, onArrive: (tg) => playSfx(tg ? 'click' : 'thunk', frontSeat, { zone: 'camper', volume: 0.5 }) });
   registerInteractable([lid, ...fs.children], {
@@ -206,16 +207,16 @@ export function buildDinette(ctx) {
     for (const [x, z, len, turn] of [[-a, 0, 2 * b, 0], [a, 0, 2 * b, 0], [0, -b, 2 * a, 1], [0, b, 2 * a, 1]]) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.016, len + 0.004).rotateX(-Math.PI / 2), lm); if (turn) ln.rotation.y = Math.PI / 2; ln.position.set(x, TT / 2 + 0.0004, z); ln.receiveShadow = true; ln.userData.noPick = true; table.add(ln); } }
   // wall side: wood cap over a cream bracket frame (seen when the table is down, 3102, 3110)
   const cream = new THREE.MeshStandardMaterial({ name: 'tableCream', color: 0xe6dcc4, roughness: 0.45, metalness: 0.3 });
-  const by = K.tableTop - TT - 0.001, wallZ = zW + 0.0105;
+  const by = K.tableTop - TT - 0.0004, wallZ = zW + 0.0045;      // on the wall's panel
   slab(root, [tcx - 0.19, by - 0.022, wallZ], [tcx + 0.19, by, wallZ + 0.05], wood(), { grain: 'x', r: 0.003 }).name = 'tableWallCap';
-  for (const [a, b, c, d] of [[-0.155, 0.155, -0.045, -0.024], [-0.155, -0.137, -0.16, -0.045], [0.137, 0.155, -0.16, -0.045]]) slab(root, [tcx + a, by + c, wallZ], [tcx + b, by + d, wallZ + 0.022], cream);
+  for (const [a, b, c, d] of [[-0.155, 0.155, -0.045, -0.0215], [-0.155, -0.137, -0.16, -0.045], [0.137, 0.155, -0.16, -0.045]]) slab(root, [tcx + a, by + c, wallZ], [tcx + b, by + d, wallZ + 0.022], cream);
   // light plywood board on the wall below it with a black pocket (3095)
   slab(root, [tcx - 0.11, deckY, wallZ], [tcx + 0.11, by - 0.16, wallZ + 0.016], lmat('birch'), { grain: 'y' }).name = 'tableBracketBoard';
-  root.add(meshBox(0.12, 0.1, 0.006, lmat('blackMatte'), [tcx, deckY + 0.075, wallZ + 0.02]));
+  root.add(meshBox(0.12, 0.1, 0.006, lmat('blackMatte'), [tcx, deckY + 0.075, wallZ + 0.0185]));
   // hinge plate, release bar with black grips, and the single leg down to the platform at the foot of the wall
   const hz = tz0 + 0.31 - tzc, hy = -TT / 2 - 0.012;
   table.add(meshBox(0.11, 0.005, 0.16, cream, [0, -TT / 2 - 0.0026, hz], { cast: false }), meshBox(0.036, 0.022, 0.04, cream, [0, hy - 0.004, hz], { r: 0.003 }));
-  const barC = new THREE.CatmullRomCurve3([[-0.03, hy, hz], [-0.032, hy, hz + 0.26], [-0.022, hy, hz + 0.3], [0.022, hy, hz + 0.3], [0.032, hy, hz + 0.26], [0.03, hy, hz]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.15);
+  const barC = new THREE.CatmullRomCurve3([[-0.03, hy + 0.0025, hz], [-0.032, hy, hz + 0.26], [-0.022, hy, hz + 0.3], [0.022, hy, hz + 0.3], [0.032, hy, hz + 0.26], [0.03, hy + 0.0025, hz]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.15);
   table.add(new THREE.Mesh(new THREE.TubeGeometry(barC, 60, 0.005, 8), cream));
   for (const sx of [-0.03, 0.03]) { const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 14).rotateX(Math.PI / 2), lmat('black')); grip.position.set(sx, hy, hz + 0.235); table.add(grip); }
   const legPivot = new THREE.Group(); legPivot.position.set(0, hy - 0.004, hz); table.add(legPivot);
@@ -269,7 +270,7 @@ export function buildDinette(ctx) {
   // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Each door's strut is on the viewer's left like the
   // kitchen's (3109 shows the front one); there is no cabinet side behind it, so its foot sits on a cleat behind the frame's edge (inferred: hidden in the photo)
   hollowBox(up6, fx0 + 0.014, fx1 - 0.014, UB + 0.014, UT - 0.014, uDepth, { cap: (z) => K.ceil(0, UFz + z) - 0.006 });
-  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: i ? b - 0.018 : b, y0: UB, y1: UT, catches: true, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
+  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: i ? b - 0.018 : b, y0: UB, y1: UT, catches: i ? [0.016, 0.0222] : [0.030, 0.0182], id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
   for (const [a] of ux) slab(up6, [a - 0.026, UB + 0.0145, -0.060], [a + 0.012, UB + 0.062, -0.0190], ply(), { grain: 'y' }).name = 'strutCleat';
   slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
@@ -302,8 +303,8 @@ export function buildDinette(ctx) {
 function dishes(run, x0, y0, depth) {
   const plateM = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.25 });
   const pg = new THREE.CylinderGeometry(0.12, 0.1, 0.012, 28);
-  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(pg, plateM); p.position.set(x0 + 0.14, y0 + 0.01 + i * 0.013, -depth / 2); run.add(p); }
-  const bg = new THREE.CylinderGeometry(0.075, 0.045, 0.06, 20, 1, true);
-  const bm = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.3, side: THREE.DoubleSide });
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bg, bm); b.position.set(x0 + 0.36, y0 + 0.035 + i * 0.03, -depth / 2); run.add(b); }
+  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(pg, plateM); p.position.set(x0 + 0.14, y0 - 0.0058 + i * 0.012, -depth / 2); run.add(p); }
+  const bg = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.075, 0.06], [0.073, 0.06], [0.0432, 0.003], [0, 0.003]].map(([r, y]) => new THREE.Vector2(r, y)), 20);      // they stand in each other
+  const bm = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.3 });
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bg, bm); b.position.set(x0 + 0.36, y0 - 0.0118 + i * 0.0075, -depth / 2); run.add(b); }
 }

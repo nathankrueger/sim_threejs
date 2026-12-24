@@ -70,7 +70,7 @@ export function buildLights(app, group) {
   const noseAt = (t, z) => {
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
     const at = (k) => { const q = p7.clone().lerp(p8, k); q.y += roofRise(q.x, z); q.z = z; return q; }, y = at(t).sub(at(t - 0.05)).normalize(), n = new THREE.Vector3(y.y, -y.x, 0);      // the face bulges up toward the middle
-    g.matrix.makeBasis(X, y, n).setPosition(at(t).addScaledVector(n, 0.002));
+    g.matrix.makeBasis(X, y, n).setPosition(at(t).addScaledVector(n, 0.0003));
     group.add(g); return g;
   };
   for (const [t, z] of [[0.940, -0.23], [0.940, 0], [0.940, 0.23], [0.906, -1.045], [0.906, 1.045]]) {

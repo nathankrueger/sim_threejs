@@ -22,7 +22,7 @@ export function buildExtinguisher(root) {
     // strap two thirds up with its buckle, back plate of the bracket and its arm under the neck
     [new THREE.CylinderGeometry(R + 0.0014, R + 0.0014, 0.0190, 32, 1, true), [0, 0.2360, 0]], [boxGeometry(0.0050, 0.0240, 0.0230).rotateY(0.62), [0.0375, 0.2350, -0.0262]],
     [boxGeometry(0.0560, 0.2100, 0.0050), [-0.0060, 0.2700, 0.0490]], [boxGeometry(0.0400, 0.0160, 0.0400), [-0.0080, 0.3620, 0.0300]], [boxGeometry(0.0300, 0.0190, 0.0100), [-0.0060, 0.2360, 0.0450]]], lmat('blackMatte'), 'extinguisherBlack');
-  add([[boxGeometry(0.0110, 0.0300, 0.0008).rotateX(0.75), [0.0060, 0.3900, 0.0370]], [rot(cyl(0.0150, 0.0010, 22), H), [0.0040, 0.3790, -0.0438]]], lmat('whitePlastic'), 'extinguisherTag');
+  add([[boxGeometry(0.0110, 0.0300, 0.0008).rotateX(0.75), [0.0060, 0.3858, 0.0198]], [rot(cyl(0.0150, 0.0010, 22), H), [0.0040, 0.3790, -0.0430]]], lmat('whitePlastic'), 'extinguisherTag');
   const c = document.createElement('canvas'), W = c.width = 512, Q = c.height = 640, g = c.getContext('2d'); g.fillStyle = '#f1f0ed'; g.fillRect(0, 0, W, Q);
   let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, print = (x0, x1, y, h, col) => { g.fillStyle = col; for (let x = x0; x < x1 - 4;) { const w = Math.min(x1 - x, 6 + rnd() * 22); g.fillRect(x, y, w, h); x += w + 3; } };
   for (let y = 26, k = 0; y < 590; y += 9.2, k++) print(58, 236 - (k % 9 === 8 ? 90 : 0), y, 4.2, [8, 9, 21, 22, 23, 40, 41, 42, 59, 60, 61].includes(k) ? '#b0474a' : '#6d6e72');

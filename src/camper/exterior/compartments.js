@@ -191,7 +191,7 @@ function underStairs(app, group) {
   const w = H.w, h = H.h;
   // under the passenger-side lock a white moulded tab to lift the lid by (5813, 3058)
   { const t = new THREE.Shape(); t.moveTo(-0.0110, 0); t.lineTo(0.0110, 0); t.quadraticCurveTo(0.0095, -0.0120, 0.0070, -0.0235); t.lineTo(-0.0070, -0.0235); t.quadraticCurveTo(-0.0095, -0.0120, -0.0110, 0); const g = new THREE.ExtrudeGeometry(t, { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1, curveSegments: 6 }), P = g.attributes.position;
-    for (let k = 0; k < P.count; k++) P.setZ(k, P.getZ(k) + 0.0010 + 0.0090 * Math.sin(Math.min(1, -P.getY(k) / 0.020) * 1.35)); g.computeVertexNormals(); const tab = new THREE.Mesh(g, mat('plasticWhite')); tab.position.set(0.2195, -h / 2 + 0.0280, 0.0125); tab.castShadow = true; H.door.add(tab); }
+    for (let k = 0; k < P.count; k++) P.setZ(k, P.getZ(k) + 0.0010 + 0.0090 * Math.sin(Math.min(1, -P.getY(k) / 0.020) * 1.35)); g.computeVertexNormals(); const tab = new THREE.Mesh(g, mat('plasticWhite')); tab.position.set(0.2195, -h / 2 + 0.0280, 0.0106); tab.castShadow = true; H.door.add(tab); }
   // moulded tub, 1.40 m long, in the passenger half of the hold (3058, 3059): walls leaning in toward the bottom, a rolled rim all round, a loop of black webbing to pull it by. Slid out it tips
   // until it lies on the front edge of the deck and its end hangs 14 cm lower
   const LEN = 1.40, TH = 0.175, X0 = 0.1465, sill = -h / 2 + 0.012, OUT = 1.31, TILT = 0.125, EDGE = 0.548, deckY = CAMPER.bumper.topY + 0.004 - (s.y[0] + 0.012);
@@ -216,7 +216,7 @@ function underStairs(app, group) {
     },
   });
   // in it a coiled black power cable (3059). The driver half is empty hold with an upright post a little way in (3058)
-  { const p = []; for (let k = 0; k <= 84; k++) { const a = k / 84 * Math.PI * 7, e = 1 + 0.06 * Math.sin(a * 0.83); p.push(new THREE.Vector3(X0 + Math.cos(a) * 0.145 * e, 0.022 + k / 84 * 0.040 + 0.010 * Math.sin(a * 2.3), -0.62 + Math.sin(a) * 0.225 * e)); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 150, 0.0068, 7), new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.6 })); m.castShadow = m.receiveShadow = true; T.add(m); }
+  { const p = []; for (let k = 0; k <= 84; k++) { const a = k / 84 * Math.PI * 7, e = 1 + 0.06 * Math.sin(a * 0.83); p.push(new THREE.Vector3(X0 + Math.cos(a) * 0.145 * e, 0.0180 + k / 84 * 0.040 + 0.010 * Math.sin(a * 2.3), -0.62 + Math.sin(a) * 0.225 * e)); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 150, 0.0068, 7), new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.6 })); m.castShadow = m.receiveShadow = true; T.add(m); }
   { const post = rbox(0.045, h - 0.004, 0.090, new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.9 }), { r: 0.002, seg: 1 }); post.position.set(-0.2430, 0, -0.145); H.tub.add(post); }
   return H;
 }

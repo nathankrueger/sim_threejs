@@ -104,7 +104,7 @@ function doorWall(ctx) {
   const cb = ctx.cubby;
   if (cb) {
     const remote = plate(0.06, 0.13, 0.02, 0.014, new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.5 }));
-    remote.rotation.x = -Math.PI / 2; remote.position.set((cb.x[0] + cb.x[1]) / 2, cb.y[0] + 0.024, -0.1); cb.run.add(remote);
+    remote.rotation.x = -Math.PI / 2; remote.position.set((cb.x[0] + cb.x[1]) / 2, cb.y[0] + 0.0204, -0.1); cb.run.add(remote);
     const jcall = (fn) => { playSfx('beep', remote, { zone: 'camper', volume: 0.3 }); const d = app.devices.jacks; if (!d) { flash('Jacks not available yet'); return; } d[fn]?.(); };
     registerInteractable(remote, {
       id: 'jacks.remote', label: 'HappiJac jack remote (in cubby)', group: 'Jacks',

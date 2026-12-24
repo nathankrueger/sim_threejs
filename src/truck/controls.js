@@ -109,14 +109,14 @@ export function buildControls(app, root, parts) {
     action: () => act.hood.toggle(), state: () => (act.hood.isOpen ? 'Open' : 'Closed'), verb: () => (act.hood.isOpen ? 'Close' : 'Open'),
   });
   // -------------------------------------------------------------- fuel door
-  act.fuel = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { bed.fuelDoor.rotation.y = -t * 1.3; } });
+  act.fuel = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { bed.fuelDoor.rotation.y = -t * 0.80; } });      // as far as the front turnbuckle beside it allows (at 1.3 it stood in its rod)
   registerInteractable(bed.fuelPanel, {
     id: 'truck.fuelDoor', label: 'Fuel door', group: G,
     action: () => { playSfx('click', bed.fuelPanel, { zone: 'any' }); act.fuel.toggle(); }, state: () => (act.fuel.isOpen ? 'Open' : 'Closed'), verb: () => (act.fuel.isOpen ? 'Close' : 'Open'),
   });
   // --------------------------------------------------- rear sliding window
   const slider = cab.rearPanes[1];
-  act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.012 * Math.min(1, t * 8); } });
+  act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.0045 * Math.min(1, t * 8); } });
   registerInteractable(slider, { id: 'truck.rearSlider', label: 'Power rear slider', group: G, action: () => act.slider.toggle(), state: () => (act.slider.isOpen ? 'Open' : 'Closed'), verb: () => (act.slider.isOpen ? 'Close' : 'Open') });
 
   // --------------------------------------------------- console, visors, glovebox

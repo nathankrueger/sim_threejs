@@ -258,8 +258,9 @@ export function buildDoor(app, group) {
   tie.rotation.y = Math.PI; tie.position.set(cx, cy, -dt - 0.0006); door.add(tie);
   for (const q of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.0030, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).rotateX(-Math.PI / 2), mat('trimAluminum')); k.position.set(cx + q * 0.0078, cy + 0.0035, -dt - 0.0064); door.add(k); }
   const hook = rbox(0.0090, 0.0220, 0.0030, mat('trimAluminum'), { r: 0.0010 }); hook.position.set(cx + 0.001, cy - 0.0130, -dt - 0.0076); door.add(hook);
+  { const tip = rbox(0.0090, 0.0050, 0.0290, mat('trimAluminum'), { r: 0.0010 }); tip.position.set(cx + 0.001, cy - 0.0215, -dt - 0.0207); door.add(tip); }
   // pile strips on the liner beside the screen door's stiles: short grey bristles that close the gap (3123, 3126)
-  { const pile = new THREE.MeshStandardMaterial({ color: 0x3c3c3c, roughness: 1 }); for (const q of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0046, h - 0.150, 0.0040, 1, 220, 1), pile), P = m.geometry.attributes.position; for (let k = 0; k < P.count; k++) if (P.getZ(k) < 0) { const a = Math.sin(P.getY(k) * 5021 + P.getX(k) * 900) * 43758.5; P.setZ(k, P.getZ(k) - 0.0008 * (a - Math.floor(a))); } m.position.set(q * (w / 2 + 0.0040), (h - 0.150) / 2 + 0.030, -0.0622); m.receiveShadow = true; m.name = 'screenPile'; root.add(m); } }
+  { const pile = new THREE.MeshStandardMaterial({ color: 0x3c3c3c, roughness: 1 }); for (const q of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0046, h - 0.150, 0.0115, 1, 220, 1), pile), P = m.geometry.attributes.position; for (let k = 0; k < P.count; k++) if (P.getZ(k) < 0) { const a = Math.sin(P.getY(k) * 5021 + P.getX(k) * 900) * 43758.5; P.setZ(k, P.getZ(k) - 0.0008 * (a - Math.floor(a))); } m.position.set(q * (w / 2 + 0.0040), (h - 0.150) / 2 + 0.030, -0.05845); m.receiveShadow = true; m.name = 'screenPile'; root.add(m); } }
 
   // --- state ---
   const DOOR_OPEN = 1.85, SCREEN_OPEN = DOOR_OPEN; // fully open screen comes to rest against the open door

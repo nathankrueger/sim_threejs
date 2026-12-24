@@ -45,7 +45,7 @@ export function buildFixtures(ctx) {
   const clipP = V(-0.893, 3.039, -1.022), headP = V(-0.986, 3.201, -0.952);
   const hc = V(-0.910, 2.628, -1.036);
   add(join([aim(new THREE.BoxGeometry(0.030, 0.026, 0.044), V(0.06, 1, -0.06), clipP.clone().add(V(0.004, -0.004, -0.004))), aim(new THREE.CylinderGeometry(0.019, 0.021, 0.022, 24), V(1, 0, -1), clipP.clone().add(V(0.015, -0.002, -0.015))),
-    aim(new THREE.BoxGeometry(0.052, 0.0035, 0.011), V(-1, 0, 1), hc.clone().add(V(0.0125, 0, -0.0125))), aim(new THREE.TorusGeometry(0.0095, 0.0022, 8, 20).rotateX(Math.PI / 2), V(0, 1, 0), hc)]), chrome, 'bathShowerClips');
+    aim(new THREE.BoxGeometry(0.061, 0.0035, 0.011), V(-1, 0, 1), hc.clone().add(V(0.0157, 0, -0.0157))), aim(new THREE.TorusGeometry(0.0095, 0.0022, 8, 20).rotateX(Math.PI / 2), V(0, 1, 0), hc)]), chrome, 'bathShowerClips');
   const neck = V(-0.925, 3.189, -0.989), hand = [V(-0.885, 3.015, -1.014), V(-0.887, 3.054, -1.013), V(-0.893, 3.109, -1.009), V(-0.905, 3.155, -1.002), neck, V(-0.961, 3.211, -0.966)];
   const n = V(-0.80, -0.38, 0.46).normalize(), headG = new THREE.Group(); headG.name = 'bathHandShower'; root.add(headG);
   const parts = []; { // tapered handle: thicker in the middle, slim collar at the clip
@@ -62,10 +62,11 @@ export function buildFixtures(ctx) {
   // ---------------------------------------------------------------- medicine cabinet: surface-mounted white box, frameless mirror door hinged left (3074, 3075)
   const mx = [-1.423, -1.013], my = [2.674, 3.234], zf = M.zB + 0.082, mc = makeRun(root, '+z', zf), ox = [mx[0] + 0.030, mx[1] - 0.034], oy = [my[0] + 0.024, my[1] - 0.032], H = oy[1] - oy[0];
   const lv = [oy[0], oy[0] + H * 0.155, oy[0] + H * 0.315, oy[0] + H * 0.625];
-  hollowBox(mc, ox[0], ox[1], oy[0], oy[1], 0.079, { t: 0.005, mat: white, shelves: lv.slice(1).map((y) => y - 0.0025) });
+  hollowBox(mc, ox[0], ox[1], oy[0], oy[1], 0.079, { t: 0.005, mat: white });
+  for (const y of lv.slice(1)) mc.add(meshBox(ox[1] - ox[0] + 0.002, 0.005, 0.0620, white, [(ox[0] + ox[1]) / 2, y - 0.0025, -0.0440]));      // as deep as what stands on them (3075)
   faceFrame(mc, mx[0], mx[1], my[0], my[1], [[ox[0], ox[1], oy[0], oy[1]]], { t: 0.004, material: white }).name = 'medicineFrame';
   for (const [a, b] of [[[mx[0], my[0]], [mx[0] + 0.004, my[1]]], [[mx[1] - 0.004, my[0]], [mx[1], my[1]]], [[mx[0] + 0.004, my[0]], [mx[1] - 0.004, my[0] + 0.004]], [[mx[0] + 0.004, my[1] - 0.004], [mx[1] - 0.004, my[1]]]]) mc.add(meshBox(b[0] - a[0], b[1] - a[1], 0.0765, white, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -0.0425]));
-  const mw = mx[1] - mx[0], mh = my[1] - my[0], door = hingedDoor({ run: mc, x0: mx[0], x1: mx[1], y0: my[0], y1: my[1], z: 0.0062, hinge: 'left', t: 0.005, geo: boxGeo(mw, mh, 0.005, { r: 0.0022 }), material: mat('mirror'), maxAngle: 1.52, id: 'bath.medicineCabinet', label: 'Medicine cabinet', group: 'Bath', pull: false });
+  const mw = mx[1] - mx[0], mh = my[1] - my[0], door = hingedDoor({ run: mc, x0: mx[0], x1: mx[1], y0: my[0], y1: my[1], z: 0.0062, hinge: 'left', over: 0.030, t: 0.005, geo: boxGeo(mw, mh, 0.005, { r: 0.0022 }), material: mat('mirror'), maxAngle: 1.52, id: 'bath.medicineCabinet', label: 'Medicine cabinet', group: 'Bath', pull: false });
   door.pivot.add(meshBox(mw - 0.004, mh - 0.004, 0.0032, lmat('black'), [mw / 2, 0, -0.0017]), meshBox(mw - 0.012, mh - 0.012, 0.0012, white, [mw / 2, 0, -0.0040]), meshBox(0.017, 0.040, 0.0035, white, [mw - 0.026, -0.030, -0.0056], { r: 0.0015 }));
   mc.add(meshBox(0.012, 0.024, 0.012, white, [mx[1] + 0.007, my[0] + mh * 0.47, 0.002], { r: 0.003 }));                            // the little catch on the right edge (3073)
   { const it = [], clear = [], yb = (i) => lv[i] + 0.0002, X = (f) => ox[0] + (ox[1] - ox[0]) * f, z = -0.040, B = (w, h, d, c, x, y, zz = z, rz = 0, r = 0.003) => it.push(tint(at(boxGeo(w, h, d, { r }), x, y + h / 2, zz, 0, 0, rz), c)), C = (pts, c, x, y, zz = z) => it.push(tint(at(lathe(pts, 22), x, y, zz), c));
@@ -74,8 +75,8 @@ export function buildFixtures(ctx) {
     B(0.037, 0.104, 0.020, 0xb3151d, X(0.075), yb(3), z, 0.03, 0.007); B(0.030, 0.030, 0.0006, 0xe8c9a2, X(0.075), yb(3) + 0.045, z + 0.0103);
     B(0.088, 0.033, 0.030, 0x1f3f9c, X(0.285), yb(3)); B(0.050, 0.012, 0.0006, 0xf1f1ee, X(0.30), yb(3) + 0.012, z + 0.0153);
     C([[0.0115, 0], [0.0125, 0.002], [0.0125, 0.078], [0.010, 0.082]], 0x62bfd8, X(0.455), yb(3)); C([[0.0112, 0.080], [0.0112, 0.094], [0.008, 0.103], [0, 0.105]], 0xb58a35, X(0.455), yb(3));
-    lying([[0.004, 0], [0.012, 0.004], [0.0135, 0.02], [0.012, 0.115], [0.011, 0.118]], 0xc41d24, X(0.53), yb(3) + 0.012, z, -0.93); lying([[0.0095, 0.118], [0.0095, 0.138], [0, 0.139]], 0xe7e3e6, X(0.53), yb(3) + 0.012, z, -0.93);
-    clear.push(at(lathe([[0, 0], [0.0165, 0.001], [0.018, 0.004], [0.018, 0.088], [0.014, 0.096]], 22), X(0.905), yb(3), z)); C([[0.0165, 0.092], [0.0165, 0.114], [0.013, 0.118], [0, 0.118]], 0x1d3fb0, X(0.905), yb(3)); for (let i = 0; i < 13; i++) it.push(tint(new THREE.SphereGeometry(0.0062, 8, 6).translate(X(0.905) + 0.0095 * Math.cos(i * 2.4), yb(3) + 0.008 + i * 0.0040, z + 0.0095 * Math.sin(i * 2.4)), i % 3 ? 0xf0dcd6 : 0xe9a9a6));
+    lying([[0.004, 0], [0.012, 0.004], [0.0135, 0.02], [0.012, 0.115], [0.011, 0.118]], 0xc41d24, X(0.53), yb(3) + 0.0073, z, -0.93); lying([[0.0095, 0.118], [0.0095, 0.138], [0, 0.139]], 0xe7e3e6, X(0.53), yb(3) + 0.0073, z, -0.93);
+    clear.push(at(lathe([[0, 0], [0.0165, 0.001], [0.018, 0.004], [0.018, 0.088], [0.014, 0.096]], 22), X(0.905), yb(3), z)); C([[0.0165, 0.092], [0.0165, 0.114], [0.013, 0.118], [0, 0.118]], 0x1d3fb0, X(0.905), yb(3)); for (let i = 0; i < 13; i++) it.push(tint(new THREE.SphereGeometry(0.0062, 8, 6).translate(X(0.905) + 0.0095 * Math.cos(i * 2.4), yb(3) + 0.0070 + i * 0.0040, z + 0.0095 * Math.sin(i * 2.4)), i % 3 ? 0xf0dcd6 : 0xe9a9a6));
     // second: white case, small bottle with a green cap, clear bottle behind, jar on its side, blue-and-white packet, white pill bottle
     B(0.080, 0.026, 0.036, 0xf1f1ed, X(0.135), yb(2), z, 0, 0.012); C([[0.0135, 0], [0.015, 0.002], [0.015, 0.040], [0.008, 0.047]], 0xf4f4f0, X(0.33), yb(2)); C([[0.0088, 0.046], [0.0088, 0.062], [0, 0.063]], 0x57ab3a, X(0.33), yb(2));
     clear.push(at(lathe([[0, 0], [0.013, 0.001], [0.013, 0.062], [0.007, 0.070], [0.007, 0.080], [0, 0.081]], 18), X(0.405), yb(2), z - 0.022));
@@ -83,8 +84,8 @@ export function buildFixtures(ctx) {
     B(0.074, 0.034, 0.012, 0xdfe6e8, X(0.725), yb(2), z, 0, 0.004); B(0.034, 0.026, 0.0008, 0x2f8fd0, X(0.735), yb(2) + 0.005, z + 0.0064);
     C([[0.0155, 0], [0.017, 0.002], [0.017, 0.040], [0.013, 0.045]], 0xf6f6f3, X(0.92), yb(2)); C([[0.0145, 0.044], [0.0145, 0.057], [0, 0.058]], 0xf6f6f3, X(0.92), yb(2)); C([[0.0172, 0.010], [0.0172, 0.034]], 0x31528f, X(0.92), yb(2));
     // third: teal case, toothbrush, clear tube · bottom: white tube, cream tube with a yellow cap
-    B(0.040, 0.020, 0.026, 0x2f9c8a, X(0.10), yb(1), z, 0.12, 0.008); lying([[0, -0.085], [0.0042, -0.084], [0.0052, -0.03], [0.0036, 0.03], [0.0032, 0.062]], 0x1f2f57, X(0.46), yb(1) + 0.008, z + 0.012, 1.60); B(0.024, 0.010, 0.009, 0xdfeaf0, X(0.245), yb(1) + 0.006, z + 0.012); B(0.045, 0.0055, 0.0055, 0xf0f0ee, X(0.46), yb(1) + 0.0085, z + 0.014);
-    clear.push(at(boxGeo(0.12, 0.022, 0.024, { r: 0.008 }), X(0.72), yb(1) + 0.012, z - 0.012));
+    B(0.040, 0.020, 0.026, 0x2f9c8a, X(0.10), yb(1), z, 0.12, 0.008); lying([[0, -0.085], [0.0042, -0.084], [0.0052, -0.03], [0.0036, 0.03], [0.0032, 0.062]], 0x1f2f57, X(0.46), yb(1) + 0.0050, z + 0.012, 1.60); B(0.024, 0.010, 0.009, 0xdfeaf0, X(0.245), yb(1) + 0.0010, z + 0.012); B(0.045, 0.0055, 0.0055, 0xf0f0ee, X(0.46), yb(1) + 0.0055, z + 0.014);
+    clear.push(at(boxGeo(0.12, 0.022, 0.024, { r: 0.008 }), X(0.72), yb(1) + 0.0110, z - 0.012));
     const tubeG = (c, cap, x0, x1, y, rz) => { const L = Math.abs(x1 - x0), s = Math.sign(x1 - x0), sec = (u, w, h) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [u, Math.sin(a) * h, Math.cos(a) * w]; }), g = loft([sec(0, 0.017, 0.0165), sec(L * 0.3, 0.0185, 0.0150), sec(L * 0.7, 0.021, 0.0085), sec(L, 0.0225, 0.0014)], { capStart: true, capEnd: true }); if (s < 0) g.rotateY(Math.PI); it.push(tint(at(g, x0, y + 0.0168, z, 0, 0, rz), c)); it.push(tint(at(new THREE.CylinderGeometry(0.0168, 0.0168, 0.020, 20).rotateZ(Math.PI / 2), x0 - s * 0.010, y + 0.0168 - s * 0.010 * Math.sin(rz), z), cap)); };
     tubeG(0xecebe6, 0xd9d8d2, X(0.09), X(0.47), yb(0), -0.07); tubeG(0xe2cf9a, 0xe3c723, X(0.93), X(0.50), yb(0), 0.07);
     const gm = new THREE.MeshStandardMaterial({ name: 'bathGoods', vertexColors: true, roughness: 0.38 }), cm = new THREE.MeshPhysicalMaterial({ name: 'bathGoodsClear', color: 0xeef4f6, roughness: 0.1, transparent: true, opacity: 0.32, clearcoat: 0.6, depthWrite: false });
@@ -98,7 +99,7 @@ export function buildFixtures(ctx) {
     const rg = []; for (let i = 0; i < 9; i++) rg.push(new THREE.TorusGeometry(0.0085, 0.0011, 6, 16).rotateY(0.25).translate(x + 0.030, y - 0.033, -0.955 + i * 0.0088)); rg.push(new THREE.CylinderGeometry(0.0014, 0.0014, 0.095, 6).rotateX(Math.PI / 2).translate(x + 0.030, y - 0.0245, -0.925)); add(join(rg), mat('satinNickel'), 'bathCurtainGlides'); }
   { // toilet paper holder on the rear corner's chamfer (3073, 3074): a white plastic hood, screwed to the wall along its top edge, arches out over
     // the roll so the shower can't soak it; the sheet hangs out underneath. Click lifts the hood
-    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 + 0.0008, 2.574, M.zB + M.chL / 2 + 0.0008); s.rotation.y = Math.PI / 4; root.add(s);
+    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 - 0.0004, 2.574, M.zB + M.chL / 2 - 0.0004); s.rotation.y = Math.PI / 4; root.add(s);
     const w = 0.142, H = 0.176, D = 0.118, th = 0.0024, TY = 0.158, V2 = (z, y) => new THREE.Vector2(z, y);
     const arc = (o) => Array.from({ length: 27 }, (_, i) => { const t = i / 26 * Math.PI / 2; return V2(0.003 + (D - o) * Math.sin(t) ** 0.94, 0.004 + (TY - 0.004 - o) * Math.cos(t) ** 0.94); });
     const band = new THREE.Shape([V2(0.0002, H), V2(0.0002, TY - 0.012), ...arc(th).map((q) => (q.x < 0.004 ? V2(0.0002 + th, q.y - 0.002) : q)), ...arc(0).reverse(), V2(th + 0.0006, TY + 0.004), V2(th, H)]);
@@ -112,11 +113,12 @@ export function buildFixtures(ctx) {
     const ry = 0.060, rz = 0.057, R = 0.0465, L = 0.104;
     add(mergeAt([[boxGeo(w - 0.012, 0.060, 0.003, { r: 0.001 }), [0, ry + 0.02, 0.0018]], ...[-1, 1].map((k) => [boxGeo(0.003, 0.022, rz + 0.006, { r: 0.001 }), [k * (L / 2 + 0.007), ry, (rz + 0.006) / 2]]), [new THREE.CylinderGeometry(0.0085, 0.0085, L + 0.014, 20).rotateZ(Math.PI / 2), [0, ry, rz]]]), white, 'bathPaperBracket', s).userData.static = true;
     const paper = new THREE.MeshStandardMaterial({ name: 'toiletPaper', color: 0xf4f2ee, roughness: 1, side: THREE.DoubleSide });
-    const roll = add(new THREE.LatheGeometry([V2(0.0205, -L / 2), V2(R - 0.002, -L / 2), V2(R, -L / 2 + 0.0015), V2(R, L / 2 - 0.0015), V2(R - 0.002, L / 2), V2(0.0205, L / 2)], 56).rotateZ(-Math.PI / 2).translate(0, ry, rz), paper, 'bathPaperRoll', s);
-    add(new THREE.CylinderGeometry(0.0205, 0.0205, L, 32, 1, true).rotateZ(Math.PI / 2).translate(0, ry, rz), new THREE.MeshStandardMaterial({ name: 'cardboardTube', color: 0x9c8266, roughness: 1, side: THREE.DoubleSide }), 'bathPaperTube', s).userData.static = true;
+    const ro = ry - 0.0118;      // it hangs with its tube on the spindle
+    const roll = add(new THREE.LatheGeometry([V2(0.0205, -L / 2), V2(R - 0.002, -L / 2), V2(R, -L / 2 + 0.0015), V2(R, L / 2 - 0.0015), V2(R - 0.002, L / 2), V2(0.0205, L / 2)], 56).rotateZ(-Math.PI / 2).translate(0, ro, rz), paper, 'bathPaperRoll', s);
+    add(new THREE.CylinderGeometry(0.0205, 0.0205, L, 32, 1, true).rotateZ(Math.PI / 2).translate(0, ro, rz), new THREE.MeshStandardMaterial({ name: 'cardboardTube', color: 0x9c8266, roughness: 1, side: THREE.DoubleSide }), 'bathPaperTube', s).userData.static = true;
     // the loose sheet: off the front of the roll, straight down past the hood, with a little curl
     const NX = 12, NY = 26, len = 0.128, sg = new THREE.PlaneGeometry(L - 0.002, len, NX, NY), sp = sg.attributes.position;
-    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), d = len / 2 - sp.getY(i), k = d / len; sp.setXYZ(i, x + 0.004 * k * k, ry - d + 0.004 + (k > 0.98 ? 0.0012 * Math.sin(x * 900) : 0), rz + R + 0.0008 - 0.010 * k * k + 0.0030 * k * Math.sin(x * 46 + k * 3)); } sg.computeVertexNormals();
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), d = len / 2 - sp.getY(i), k = d / len; sp.setXYZ(i, x + 0.004 * k * k, ro - d + 0.004 + (k > 0.98 ? 0.0012 * Math.sin(x * 900) : 0), rz + R + 0.0008 - 0.010 * k * k + 0.0030 * k * Math.sin(x * 46 + k * 3)); } sg.computeVertexNormals();
     const sheet = add(sg, paper, 'bathPaperSheet', s);
     const lift = new Actuator({ duration: 0.6, ease: ease.inOut, apply: (t) => { hood.rotation.x = -t * 1.25; } });
     registerInteractable([cover, roll, sheet], { id: 'bath.paper', label: 'Toilet paper (under its splash hood)', group: 'Bath', action: () => lift.toggle(), state: () => (lift.target > 0.5 ? 'Hood lifted' : 'Covered'), verb: () => (lift.target > 0.5 ? 'Lower hood' : 'Lift hood') }); }
@@ -131,11 +133,11 @@ export function buildFixtures(ctx) {
 
 /** Terry towel folded over the rod: longer front layer with soft vertical folds, a shorter layer behind it. */
 function towelGeo(xr, yr) {
-  const z0 = -0.465, z1 = -0.945, NU = 44, path = [], back = 0.44, front = 0.82, r = 0.0165;
+  const z0 = -0.465, z1 = -0.945, NU = 44, path = [], back = 0.44, front = 0.82;
   for (let i = 0; i <= 14; i++) path.push([-1, back * (1 - i / 14)]); for (let i = 1; i < 10; i++) path.push([0, i / 10]); for (let i = 0; i <= 34; i++) path.push([1, front * i / 34]);
   const pos = [], uv = [], idx = [];
   path.forEach(([side, s]) => { for (let u = 0; u <= NU; u++) {
-    const f = u / NU, sag = side ? Math.min(1, s / 0.5) : 0, w = 1 + 0.02 * sag, z = z0 + (z1 - z0) * (0.5 + (f - 0.5) * w) - (side > 0 ? 0.035 * s : 0) - 0.006 * Math.sin(f * 9) * sag, fold = 0.0075 * sag * (Math.sin(f * 15.5 + 0.6) + 0.55 * Math.sin(f * 27 + 2 + s * 2)) ;
+    const f = u / NU, sag = side ? Math.min(1, s / 0.5) : 0, w = 1 + 0.02 * sag, z = z0 + (z1 - z0) * (0.5 + (f - 0.5) * w) - (side > 0 ? 0.035 * s : 0) - 0.006 * Math.sin(f * 9) * sag, fold = 0.0075 * sag * (Math.sin(f * 15.5 + 0.6) + 0.55 * Math.sin(f * 27 + 2 + s * 2)), r = side ? 0.0101 + 0.0064 * (1 - Math.max(0, 1 - s / 0.10) ** 2) : 0.0101;      // it lies on the rod and only falls away from it further down
     let x, y; if (side < 0) { x = xr - r + fold * 0.4; y = yr - s; } else if (!side) { const a = Math.PI * (1 - s); x = xr + Math.cos(a) * r; y = yr + Math.sin(a) * r; } else { x = xr + r + 0.004 * sag + fold + 0.010 * sag * Math.sin(f * Math.PI); y = yr - s - 0.022 * f * sag + 0.004 * Math.sin(f * 11) * sag; }
     pos.push(x, y, z); uv.push(f, side > 0 ? 1 - s / front : 1.0 + (side < 0 ? s : 0) * 0.02); } });
   for (let j = 0; j < path.length - 1; j++) for (let u = 0; u < NU; u++) { const a = j * (NU + 1) + u, b = a + NU + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }

@@ -95,13 +95,13 @@ export const PEX = 0.0079, LEG = 0.0375, HALF = 0.0305;   // LEG: centre of an e
 const NUT = 0.022;
 let nutG = null, swivelG = null;
 /** Ribbed nut: the pipe goes in at the origin, the fitting's body follows at y = 22 mm. */
-function ribbed(R, L, n, dip, y0, y1) {
-  const rows = [[0, 0.62, 0], [0, 0.88, 0], [y0, 1, 0], [y0 + 0.0008, 1, 1], [y1, 1, 1], [y1 + 0.0008, 1, 0], [L, 0.92, 0], [L, 0.6, 0]], S = n * 4, pos = [], idx = [];
+function ribbed(R, L, n, dip, y0, y1, mouth = 0.62) {      // mouth: how wide it is open where the pipe goes in, as a share of R
+  const rows = [[0, mouth, 0], [0, 0.88, 0], [y0, 1, 0], [y0 + 0.0008, 1, 1], [y1, 1, 1], [y1 + 0.0008, 1, 0], [L, 0.92, 0], [L, 0.6, 0]], S = n * 4, pos = [], idx = [];
   for (const [y, k, d] of rows) for (let i = 0; i < S; i++) { const a = i / S * Math.PI * 2, q = R * k - (i % 4 < 2 ? 0 : dip * d); pos.push(Math.cos(a) * q, y, Math.sin(a) * q); }
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < S; i++) { const a = j * S + i, b = j * S + (i + 1) % S; idx.push(a, a + S, b, b, a + S, b + S); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-export const nut = (k, p, d) => k.add(M.white, (nutG ||= ribbed(0.0150, NUT, 12, 0.0009, 0.0038, 0.0168)), stand(p, d));
+export const nut = (k, p, d) => k.add(M.white, (nutG ||= ribbed(0.0150, NUT, 12, 0.0009, 0.0038, 0.0168, (PEX - 0.0001) / 0.0150)), stand(p, d));
 /** Swivel nut on the pump's ports: six deep grips (2701). */
 export const swivel = (k, p, d) => k.add(M.white, (swivelG ||= ribbed(0.0165, 0.023, 9, 0.0024, 0.0016, 0.0186)), stand(p, d));
 /** Straight or bent PEX between two points, the ends pushed 8 mm into their nuts. */

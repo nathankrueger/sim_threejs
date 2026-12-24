@@ -22,7 +22,7 @@ import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
 import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
 import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
-import { ovenHandle, footStrip, doorInside } from './oven-front.js';
+import { ovenHandle, footStrip, doorInside, ovenHinges } from './oven-front.js';
 import { ovenTowels } from './towels.js';
 import { ovenInside, TUBE } from './oven-inside.js';
 import { pizza } from './pizza.js';
@@ -229,6 +229,7 @@ export function buildRange(ctx) {
   const handle = ovenHandle({ w: W - 0.030 }); handle.position.set(0, HY, HZ); doorPivot.add(handle);
   doorPivot.add(footStrip({ w: W - 0.008, z: 0.015 }), doorInside({ w: W - 0.008, h: dh, z: -0.015 }));
   const towels = ovenTowels(); towels.position.set(0, HY + 0.001, HZ + 0.0100); doorPivot.add(towels);
+  const hinges = ovenHinges({ foot: ovenBot, face: -0.02 }); g.add(hinges.g);
   const ovenLightRef = { on: false };
   // The lamp stands inside the oven and shines to the back and down only. As a bare point of light it shone through the oven's walls and lit the
   // cabinets, the floor and the towels around it (user). It burns only when the switch is on (user), not when the door opens.
@@ -239,7 +240,7 @@ export function buildRange(ctx) {
   const setOvenLight = (on) => { ovenLight.set(on); ovenLightRef.on = on; ovenBulb.material.emissiveIntensity = on ? 1.5 : 0; };
   const ovenDoor = new Actuator({
     duration: 0.8, ease: ease.inOutCubic,
-    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; towels.rotation.x = -doorPivot.rotation.x; },      // towels keep hanging straight down (3101)
+    apply: (t) => { doorPivot.rotation.x = t * Math.PI * 0.5; hinges.pose(t * Math.PI * 0.5); towels.rotation.x = -doorPivot.rotation.x; },      // towels keep hanging straight down (3101)
     onStart: (tg) => { playSfx('click', g, { zone: 'camper' }); },
     onArrive: (tg) => { if (tg === 0) playSfx('thunk', g, { zone: 'camper' }); },
   });

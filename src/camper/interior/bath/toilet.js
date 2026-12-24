@@ -63,7 +63,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
   const lidGeo = loft([egg(0.90, 0.0045), egg(0.965, 0.0035), egg(0.985, 0.0002), egg(1.000, 0.0012), egg(1.007, 0.006), egg(1.006, 0.013), egg(0.994, 0.0185), egg(0.965, 0.0212), egg(0.80, 0.0232), egg(0.45, 0.0248), egg(0.12, 0.0252)].map(sh), { capStart: true, capEnd: true });
   const seatPivot = new THREE.Group(); seatPivot.position.set(0, 0.3515, HZ); g.add(seatPivot);
   const seat = new THREE.Mesh(seatGeo, plastic); seat.castShadow = seat.receiveShadow = true; seatPivot.add(seat);
-  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.3735, HZ); g.add(lidPivot);
+  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.3708, HZ); g.add(lidPivot);
   const lid = new THREE.Mesh(lidGeo, plastic); lid.castShadow = lid.receiveShadow = true; lidPivot.add(lid);
   { // hinge bar across the back, and the maker's oval sticker inside the lid (3074)
     const bar = meshBox(0.205, 0.020, 0.036, plastic, [0, 0.3605, HZ - 0.024], { r: 0.007 }); bar.name = 'toiletHingeBar'; g.add(bar);

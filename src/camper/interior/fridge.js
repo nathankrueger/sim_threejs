@@ -57,10 +57,10 @@ export function buildFridge(ctx) {
   for (const [a, b, c, d] of [[x0 + 0.015, x0 + RIM.l + 0.005, yb + 0.015, yt - 0.015], [x1 - RIM.r - 0.005, x1 - 0.015, yb + 0.015, yt - 0.015], [x0 + 0.015, x1 - 0.015, yb + 0.015, yb + RIM.b + 0.005], [x0 + 0.015, x1 - 0.015, yt - RIM.t - 0.005, yt - 0.015]]) run.add(meshBox(b - a, d - c, 0.004, satin, [(a + b) / 2, (c + d) / 2, -0.0030], { cast: false }));
   // evaporator fins at the back top of the fridge (absorption fridge look)
   const fin = new THREE.MeshStandardMaterial({ color: 0x33353a, metalness: 0.5, roughness: 0.5 });
-  for (let i = 0; i < 22; i++) run.add(meshBox(0.002, 0.2, 0.05, fin, [x0 + 0.06 + i * ((w - 0.12) / 21), fZ - 0.13, -D + 0.08], { cast: false }));
+  for (let i = 0; i < 22; i++) run.add(meshBox(0.002, 0.2, 0.05, fin, [x0 + 0.06 + i * ((w - 0.12) / 21), fZ - 0.13, -D + 0.0695], { cast: false }));
   // three white wire shelves, the lowest over the crispers (6518)
   const shelfYs = [fA + 0.185, fA + 0.425, fA + 0.665];
-  { const parts = [], rod = new THREE.CylinderGeometry(0.0013, 0.0013, D - 0.13, 6).rotateX(Math.PI / 2), bar = new THREE.CylinderGeometry(0.0024, 0.0024, w - 0.064, 8).rotateZ(Math.PI / 2), N = 30;
+  { const parts = [], rod = new THREE.CylinderGeometry(0.0013, 0.0013, D - 0.13, 6).rotateX(Math.PI / 2), bar = new THREE.CylinderGeometry(0.0024, 0.0024, w - 0.0595, 8).rotateZ(Math.PI / 2), N = 30;
     for (const sy of shelfYs) { for (let i = 0; i < N; i++) parts.push([rod, [x0 + 0.036 + i * ((w - 0.072) / (N - 1)), sy, -D / 2 - 0.015]]); for (const z of [-0.080, -0.088, -D / 2, -D + 0.082]) parts.push([bar, [cx, sy - (z === -0.080 ? 0.010 : 0.003), z]]); }
     const sh = new THREE.Mesh(mergeAt(parts), lmat('whitePlastic')); sh.receiveShadow = sh.castShadow = true; run.add(sh); }
   // crisper bins: solid white with a deep lip (6518)
@@ -69,10 +69,11 @@ export function buildFridge(ctx) {
     bin.position.set(cx + sx * (w / 4 - 0.008), fA + 0.085, -0.07); bin.receiveShadow = true; run.add(bin);
   }
   const food = stockFridge({ x0: x0 + T + 0.012, x1: x1 - T - 0.012, shelves: shelfYs }); run.add(food);
-  const frozen = new THREE.Mesh(mergeAt([[boxGeo(0.16, 0.06, 0.12, { r: 0.003 }), [cx, zA + 0.04, -0.3]], [boxGeo(0.14, 0.03, 0.22, { r: 0.004 }), [x0 + 0.12, zA + 0.02, -0.25]]]), new THREE.MeshStandardMaterial({ color: 0xc9dbe6, roughness: 0.4 })); run.add(frozen);
+  const frozen = new THREE.Mesh(mergeAt([[boxGeo(0.16, 0.06, 0.12, { r: 0.003 }), [cx, zA + 0.04, -0.3]], [boxGeo(0.14, 0.03, 0.22, { r: 0.004 }), [x0 + 0.12, zA + 0.0252, -0.25]]]), new THREE.MeshStandardMaterial({ color: 0xc9dbe6, roughness: 0.4 })); run.add(frozen);
 
   // ---- doors (hinge on viewer's right = local +x, rear side)
   const DW = w - RIM.l - RIM.r - 0.004, HX = x1 - RIM.r - 0.002;
+  const lightHinge = [-HX, K.KF - 0.004, DW];      // where the open door's inside begins, for the light inside
   const mkDoor = (ya, yz, id, label, withBins) => {
     const w = DW, pivot = new THREE.Group(); pivot.userData.mergeKids = true; pivot.position.set(HX, (ya + yz) / 2, 0.004); run.add(pivot);   // door rides 4 mm off the frame on its gasket
     const dh = yz - ya;
@@ -105,7 +106,8 @@ export function buildFridge(ctx) {
     let fridgeLightRef = null;
     const act = new Actuator({
       duration: 0.75, ease: ease.inOutCubic,
-      apply: (e) => { pivot.rotation.y = e * THREE.MathUtils.degToRad(110); },
+      // it turns on the pin at its outer corner, 4 cm in front of the gasket: on an axis at the gasket its thick edge swung into the pantry's fronts beside it
+      apply: (e) => { const a = e * THREE.MathUtils.degToRad(110), x = HX - 0.040 * Math.sin(a), z = 0.004 + 0.040 * (1 - Math.cos(a)); pivot.rotation.y = a; pivot.position.x = x; pivot.position.z = z; if (withBins) { lightHinge[0] = -x; lightHinge[1] = K.KF - z; } },
       onStart: (tg) => { playSfx(tg > 0 ? 'click' : 'whoosh', pivot, { zone: 'camper', volume: 0.4 }); if (tg > 0 && ctx.onFridgeDoor) ctx.onFridgeDoor(id, true); },
       onArrive: (tg) => { if (tg === 0) { playSfx('thunk', pivot, { zone: 'camper', volume: 0.55 }); ctx.onFridgeDoor?.(id, false); } },
     });
@@ -129,11 +131,11 @@ export function buildFridge(ctx) {
   const lens = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, fZ - 0.1, -0.16], { cast: false });
   run.add(lens);
   const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.24, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
-  if (fl.light) fl.light.userData.cell = { min: [-(x1 - T), fA, K.KF], max: [-(x0 + T), fZ, K.KF + D], out: [0, 0, -1], hinge: [-HX, K.KF - 0.004, DW], angle: () => fridge.pivot.rotation.y };      // rig axes (the run is turned round): its light leaves only through its own doorway
+  if (fl.light) fl.light.userData.cell = { min: [-(x1 - T), fA, K.KF], max: [-(x0 + T), fZ, K.KF + D], out: [0, 0, -1], hinge: lightHinge, angle: () => fridge.pivot.rotation.y };      // rig axes (the run is turned round): its light leaves only through its own doorway
   ctx.onFridgeDoor = (id, open) => { if (id === 'kitchen.fridgeDoor') fl.set(open && has12V()); };
 
   // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
-  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0105); run.add(panelG);
+  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0092); run.add(panelG);
   const strip = plate(0.16, 0.016, 0.004, 0.004, lmat('blackMatte')); strip.position.z = 0.004; panelG.add(strip);
   const leds = ['AUTO', 'LP', 'AC'].map((_, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), new THREE.MeshStandardMaterial({ color: 0x0a1a0a, emissive: 0x30ff60, emissiveIntensity: 0 })); l.position.set(-0.05 + i * 0.025, 0, 0.0045); panelG.add(l); return l; });
   const mode = { m: 'auto' };

@@ -37,7 +37,7 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
   }
   // J hook on the front upright, a hand above the top basket (3072)
   const yHook = y[2] + 0.19;
-  const hk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + 0.004, yHook, 0.004), V(-hw + 0.016, yHook - 0.004, 0.012), V(-hw + 0.025, yHook + 0.008, 0.016), V(-hw + 0.027, yHook + 0.034, 0.017)]), 16, 0.0024, 8); wires.push(hk);
+  const hk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + 0.0035, yHook, 0.0012), V(-hw + 0.016, yHook - 0.004, 0.012), V(-hw + 0.025, yHook + 0.008, 0.016), V(-hw + 0.027, yHook + 0.034, 0.017)]), 16, 0.0024, 8); wires.push(hk);
   add(join(wires), chrome, 'spiceRackWire');
   // slotted steel uprights at the hinge side, front and back, tied by the glide carriage
   const up = []; for (const z of [-0.012, -depth + 0.012]) { up.push([boxGeo(0.0025, yTop - yFloor, 0.022), [-hw - 0.0045, (yTop + yFloor) / 2, z]], [boxGeo(0.011, yTop - yFloor, 0.002), [-hw - 0.0005, (yTop + yFloor) / 2, z + 0.011]], [boxGeo(0.011, yTop - yFloor, 0.002), [-hw - 0.0005, (yTop + yFloor) / 2, z - 0.011]]); }
@@ -56,11 +56,11 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
   const jar = (i, x, yb, z, r, h, fill, lid) => {
     const ry = (rnd() - 0.5) * 0.9, f = 0.62 + rnd() * 0.3, tx = (rnd() - 0.5) * 0.03;
     glassG.push(at(lathe([[0, 0], [r * 0.92, 0], [r, 0.003], [r, h * 0.80], [r * 0.82, h * 0.88], [r * 0.82, h * 0.9]]), x, yb, z, 0, tx));
-    solidG.push(tint(at(lathe([[0, 0.002], [r * 0.9, 0.002], [r * 0.94, 0.005], [r * 0.94, h * 0.8 * f], [0, h * 0.8 * f + 0.002]]), x, yb, z, 0, tx), fill));
-    glazeG.push(tint(at(lathe([[r * 0.9, h * 0.86], [r * 0.93, h * 0.865], [r * 0.93, h * 0.99], [r * 0.88, h], [0, h]]), x, yb, z, 0, tx), lid));
+    solidG.push(tint(at(lathe([[0, 0.0008], [r * 0.9, 0.0008], [r * 0.94, 0.005], [r * 0.94, h * 0.8 * f], [0, h * 0.8 * f + 0.002]]), x, yb, z, 0, tx), fill));
+    glazeG.push(tint(at(lathe([[r * 0.82, h * 0.862], [r * 0.9, h * 0.86], [r * 0.93, h * 0.865], [r * 0.93, h * 0.99], [r * 0.88, h], [0, h]]), x, yb, z, 0, tx), lid));
     label(i, r * 1.015, h * 0.44, x, yb + h * 0.4, z, ry);
   };
-  const [y0, y1, y2] = y, e = 0.0025;
+  const [y0, y1, y2] = y, e = 0.0016;
   // top: eight spice jars two abreast, the two oils standing behind them (3072: tall things at the back)
   const fills = [0x66752f, 0xa3300f, 0x9a6d2c, 0x4d6128, 0xd8c897, 0x86190c, 0x43632a, 0xc7820f, 0x2e2520, 0xb4995f], lids = [0x151516, 0x151516, 0x9b1f1a, 0x151516, 0xb9bcbe, 0x151516, 0xb9bcbe, 0x151516, 0x151516, 0x9b1f1a];
   for (let i = 0; i < 8; i++) jar(i, (i % 2 ? 1 : -1) * hw * 0.47 + (rnd() - 0.5) * 0.005, y2 + e, -0.034 - Math.floor(i / 2) * 0.0625 + (rnd() - 0.5) * 0.006, 0.0245 + rnd() * 0.003, i === 5 || i === 6 ? 0.132 : 0.092 + rnd() * 0.014, fills[i], lids[i]);
@@ -70,18 +70,18 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
     const hd = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(r - 0.002, h * 0.80, 0), V(r + 0.021, h * 0.76, 0), V(r + 0.024, h * 0.45, 0), V(r - 0.001, h * 0.22, 0)]), 18, 0.0046, 8); glazeG.push(tint(at(hd, x, yb, z, ry), c));
   };
   // handles turned to the corners between the mugs: straight ahead they reached into the next mug (user)
-  mug(-0.012, y1 + e, -0.050, 0.785, 0x18181a); mug(0.006, y1 + e, -0.145, -2.356, 0x1b1b1d); mug(-0.008, y1 + e, -0.240, 0.785, 0xf1efe8); mug(0.004, y1 + e, -0.330, -2.356, 0xd9cfb8, 0.038); mug(0.002, y1 + e + 0.066, -0.329, -0.785, 0xe8e2d2, 0.0375, 0.08);
+  mug(-0.012, y1 + e, -0.050, 0.785, 0x18181a); mug(0.006, y1 + e, -0.145, -2.356, 0x1b1b1d); mug(-0.008, y1 + e, -0.240, 0.785, 0xf1efe8); mug(0.004, y1 + e, -0.330, -2.356, 0xd9cfb8, 0.038); mug(0.002, y1 + e + 0.0640, -0.329, -0.785, 0xe8e2d2, 0.0375, 0.08);
   // the oils: clear bottle of cooking oil, smaller dark olive-oil bottle
   const bottle = (x, z, r, h, glass, oil, cap, li, ry) => {
     const prof = [[0, 0], [r * 0.94, 0], [r, 0.004], [r, h * 0.62], [r * 0.9, h * 0.70], [r * 0.42, h * 0.82], [r * 0.36, h * 0.93]], b = y2 + e;
     if (glass) glassG.push(at(lathe(prof), x, b, z)); else glazeG.push(tint(at(lathe(prof), x, b, z), oil));
-    if (glass) glazeG.push(tint(at(lathe([[0, 0.003], [r * 0.93, 0.003], [r * 0.95, 0.007], [r * 0.95, h * 0.60], [r * 0.86, h * 0.68], [r * 0.7, h * 0.725], [0, h * 0.727]]), x, b, z), oil));
+    if (glass) glazeG.push(tint(at(lathe([[0, 0.0008], [r * 0.93, 0.0008], [r * 0.95, 0.007], [r * 0.95, h * 0.60], [r * 0.86, h * 0.68], [r * 0.7, h * 0.725], [0, h * 0.727]]), x, b, z), oil));
     glazeG.push(tint(at(lathe([[r * 0.44, h * 0.915], [r * 0.46, h * 0.92], [r * 0.46, h * 0.995], [r * 0.4, h], [0, h]]), x, b, z), cap)); label(li, r * 1.03, h * 0.30, x, b + h * 0.33, z, ry, 2.6);
   };
   bottle(-0.027, -0.307, 0.035, 0.285, true, 0xd08c10, 0xe0b81e, 9, 0.25); bottle(0.037, -0.312, 0.025, 0.225, false, 0x232c12, 0x1a1a1a, 8, -0.35);
   // bottom: two tumblers in front, salt grinder and two more jars behind
   jar(11, -0.030, y0 + e, -0.215, 0.0255, 0.098, fills[8], lids[8]); jar(4, 0.026, y0 + e, -0.290, 0.026, 0.102, fills[9], lids[9]);
-  { const x = 0.034, z = -0.205, b = y0 + e; glassG.push(at(lathe([[0, 0], [0.021, 0], [0.022, 0.003], [0.019, 0.078]]), x, b, z)); solidG.push(tint(at(lathe([[0, 0.002], [0.0195, 0.003], [0.0175, 0.055], [0, 0.057]]), x, b, z), 0xf2eee6)); glazeG.push(tint(at(lathe([[0.0205, 0.078], [0.0215, 0.08], [0.0215, 0.112], [0.017, 0.122], [0, 0.124]]), x, b, z), 0x202022)); label(10, 0.0218, 0.026, x, b + 0.03, z, 0.2, 2.4); }
+  { const x = 0.034, z = -0.205, b = y0 + e; glassG.push(at(lathe([[0, 0], [0.021, 0], [0.022, 0.003], [0.019, 0.078]]), x, b, z)); solidG.push(tint(at(lathe([[0, 0.0008], [0.0195, 0.0012], [0.0175, 0.055], [0, 0.057]]), x, b, z), 0xf2eee6)); glazeG.push(tint(at(lathe([[0.0205, 0.078], [0.0215, 0.08], [0.0215, 0.112], [0.017, 0.122], [0, 0.124]]), x, b, z), 0x202022)); label(10, 0.0218, 0.026, x, b + 0.03, z, 0.2, 2.4); }
   for (const [x, z] of [[-0.012, -0.052], [0.016, -0.130]]) tumblerG.push(at(lathe([[0, 0.002], [0.026, 0], [0.028, 0.004], [0.034, 0.118], [0.0318, 0.118], [0.026, 0.012], [0, 0.011]], 10), x, y0 + e, z));
   add(join(solidG), solidM, 'rackSpices'); add(join(glazeG), glazed, 'rackMugsLids'); add(join(labelG), labelM, 'rackLabels');
   for (const [g, m, n] of [[glassG, glassM, 'rackGlass'], [tumblerG, tumblerM, 'rackTumblers']]) { const q = add(join(g), m, n); q.castShadow = false; q.renderOrder = 1; }

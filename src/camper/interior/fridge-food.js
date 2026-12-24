@@ -20,7 +20,8 @@ function bag(rx, ry, rz, seed, { crumple = 0.16, seg = 40 } = {}) {
 
 export function stockFridge({ x0, x1, shelves, z = -0.24 }) {
   const root = new THREE.Group(); root.name = 'fridgeFood'; const R = rng(77), w = x1 - x0, [low, mid, top] = shelves;
-  const put = (x, y, dz, parts, rotY = 0) => { const g = new THREE.Group(); g.position.set(x0 + x * w, y + 0.0025, z + dz); g.rotation.y = rotY; for (const [geo, m, p = [0, 0, 0], r] of parts) { const o = new THREE.Mesh(geo, m); o.position.set(...p); if (r) o.rotation.set(...r); o.castShadow = !m.transparent; o.receiveShadow = true; g.add(o); } root.add(g); return g; };
+  const put = (x, y, dz, parts, rotY = 0) => { const g = new THREE.Group(); g.position.set(x0 + x * w, y + 0.0013, z + dz);      // on the shelf's wires
+    g.rotation.y = rotY; for (const [geo, m, p = [0, 0, 0], r] of parts) { const o = new THREE.Mesh(geo, m); o.position.set(...p); if (r) o.rotation.set(...r); o.castShadow = !m.transparent; o.receiveShadow = true; g.add(o); } root.add(g); return g; };
   const white = std(0xf4f3ee, 0.45);
 
   // ---- top shelf: two dip tubs, the yellow camping egg box, a glass box, half & half
