@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { shown as vis } from './seenswitch.js';
 
 const NONE = [];
+/** at opacity 0 nothing of it reaches the picture (steam, drops, lamps' halos that wait for their moment) */
+const clear = (m) => m.transparent === true && m.opacity === 0 && !m.depthWrite && (m.blending === THREE.NormalBlending || m.blending === THREE.AdditiveBlending) && !m.premultipliedAlpha && !m.transmission && !m.userData.ownShader && (m.isSpriteMaterial || m.isMeshBasicMaterial || m.isMeshStandardMaterial);
 
 export function installFlatWalk(app) {
   const r = app.renderer, scene = app.scene, cull = app.detailCull, fast = app.fast; if (!cull || !fast?.nodes) return null;
@@ -43,9 +45,9 @@ export function installFlatWalk(app) {
       if (own[d] === 0 && s < 1e8 && room[d] !== cull.spare) { // everything is known: the same questions as in detailcull.js, in the same order
         if (H[room[d]]) continue; const x = ball[k], y = ball[k + 1], z = ball[k + 2]; for (let q = 0; q < 24; q += 4) if (P[q] * x + P[q + 1] * y + P[q + 2] * z + P[q + 3] < -s) continue next;
         const z2 = (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2, thru = main && !stay[d] && T[room[d]] === 1; if (!stay[d] && s * s * k2 <= z2) continue; if (thru && !cull.linedAt(x, y, z, s)) continue;
-        const o = draw[d], p = part[d]; if (main) o._cull.at = cull.shot; if (p && B.quick(p, z2, F, thru ? cull.cones : null, e)) continue; out.push(o); continue;
+        const o = draw[d], p = part[d]; if (main) o._cull.at = cull.shot; if (p && B.quick(p, z2, F, thru ? cull.cones : null, e)) continue; if (!clear(o.material)) out.push(o); continue;
       }
-      const o = draw[d]; if (own[d] < 3 && o.frustumCulled && !o.intersectsFrustum(F)) continue; out.push(o);
+      const o = draw[d]; if (own[d] < 3 && ((o.frustumCulled && !o.intersectsFrustum(F)) || clear(o.material))) continue; out.push(o);
     }
     away = scene.children; scene.children = out.slice(); for (const k of kids) { k[1] = k[0].children; k[0].children = NONE; } cull.given = true;
   };

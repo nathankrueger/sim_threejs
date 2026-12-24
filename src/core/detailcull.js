@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { CAMPER } from '../layout.js';
 import { cutList } from '../camper/exterior/util.js';
 
-const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5 };
+const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5, louvred: 6 };
 const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, sun: false, fr: null, shot: 0, cones: [] };
 const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
 const _b = new THREE.Box3(), _m = new THREE.Matrix4();
@@ -30,6 +30,7 @@ function assignRooms(app) {
   app.root.traverse((o) => { if (!o.isMesh) return;
     const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower|underStairs/.test(p.name));      // louvred or open to view: always drawn
     if (box) { if (!inBox.has(box)) { inBox.set(box, 8 + boxes.length); boxes.push(box); } o.userData.room = inBox.get(box); return; }
+    if (up(o, (p) => /^hatchBox\./.test(p.name))) { o.userData.room = ROOM.louvred; return; }                    // seen through its louvres from outside; from the cabin only through a window
     o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? ROOM.truck : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
   app.root.traverse((o) => { if (o._cull) note(o); });      // rooms are known now
   return boxes;
@@ -86,7 +87,7 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
       e.copy(o.mid).applyMatrix4(app.root.matrixWorld).sub(cull.cam); const first = cone[0].clone(); for (let i = 0; i < 4; i++) { cone[i].cross(i < 3 ? cone[i + 1] : first).normalize(); if (cone[i].dot(e) < 0) cone[i].negate(); }
       cull.cones.push(cone);
     }
-    if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.outer] = 1; else T[ROOM.camper] = 1;
+    if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.outer] = T[ROOM.louvred] = 1; else T[ROOM.camper] = 1;
   });
   /** the openings through which this can be seen in the main picture, or null: from anywhere (patches.js) */
   cull.holesFor = (o, cam) => (cull.on && !cull.exact && cull.main && cam === app.camera && o._cull && !o._cull.keep && o._cull.room !== cull.spare && cull.through[o._cull.room] ? cull.cones : null);
