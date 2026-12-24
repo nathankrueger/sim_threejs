@@ -34,7 +34,7 @@ export function buildWheel(rimMat) {
 
   // carrier: arch, spokes and loop in one piece, lying lower than the rim's front
   const zc = (x, y) => 0.0085 - 0.085 * Math.max(0, Math.abs(x) - 0.088) + 0.0020 * ss(0.045, 0.075, y) - 0.0015 * ss(-0.07, -0.11, y);
-  const half = [[0.0500, 0.0770], [0.0730, 0.0655], [0.0930, 0.0420], [0.1150, 0.0325], [0.1500, 0.0255], [0.1720, 0.0150], [0.1720, -0.0320], [0.1600, -0.0480], [0.1220, -0.0560], [0.0980, -0.0880], [0.0820, -0.1350], [0.0810, -0.1530], [0.0580, -0.1660], [0.0280, -0.1750]];
+  const half = [[0.0500, 0.0770], [0.0710, 0.0670], [0.0920, 0.0455], [0.1130, 0.0385], [0.1500, 0.0340], [0.1720, 0.0230], [0.1720, -0.0320], [0.1600, -0.0480], [0.1220, -0.0560], [0.0980, -0.0880], [0.0820, -0.1350], [0.0810, -0.1530], [0.0580, -0.1660], [0.0280, -0.1750]];
   const outline = fillet([...half, ...half.map(([x, y]) => [-x, y]).reverse()], Array.from({ length: 28 }, (_, i) => [0.040, 0.030, 0.024, 0.030, 0.02, 0, 0, 0.014, 0.024, 0.030, 0.030, 0.006, 0.01, 0.02][i < 14 ? i : 27 - i]), 6);
   const lip = fillet([[-0.0460, -0.0985], [0.0460, -0.0985], [0.0495, -0.1480], [0.0400, -0.1650], [-0.0400, -0.1650], [-0.0495, -0.1480]], [0.010, 0.010, 0.016, 0.014, 0.014, 0.016], 5), inn = fillet([[-0.0350, -0.1150], [0.0350, -0.1150], [0.0385, -0.1460], [0.0300, -0.1595], [-0.0300, -0.1595], [-0.0385, -0.1460]], [0.008, 0.008, 0.013, 0.011, 0.011, 0.013], 5);
   add(new THREE.Mesh(toFront(relief(outline, [lip], zc, { cell: 0.020, roll: 0.0045, skirt: (x, y) => zc(x, y) - 0.016, holeSkirt: (x, y) => zc(x, y) - 0.010, k: 3 })), DM.frame()), 0, 0, 0, 'wheelCarrier');
@@ -44,8 +44,8 @@ export function buildWheel(rimMat) {
   }
   // airbag cover: pebbled, gently domed, breaking back above a crisp crease that runs across under its top
   const po = fillet([[-0.0520, 0.0725], [0.0520, 0.0725], [0.0840, 0.0530], [0.0850, -0.0480], [0.0560, -0.0880], [-0.0560, -0.0880], [-0.0850, -0.0480], [-0.0840, 0.0530]], [0.030, 0.030, 0.024, 0.026, 0.022, 0.022, 0.026, 0.024], 8);
-  const brow = (x) => 0.0440 - 3.0 * x * x, zp = (x, y) => 0.0138 + 0.0048 * (1 - (x / 0.090) ** 2) * (1 - (y / 0.105) ** 2) - 0.30 * Math.max(0, y - brow(x));
-  const pad = toFront(relief(po, [], zp, { cell: 0.013, roll: 0.0062, skirt: 0.0020, k: 3, fine: (x, y) => Math.abs(y - brow(x)) < 0.008 })); grainUV(pad, 0.62);
+  const brow = (x) => 0.0440 - 3.0 * x * x, zp = (x, y) => 0.0138 + 0.0048 * (1 - (x / 0.090) ** 2) * (1 - (y / 0.105) ** 2) - 0.15 * (y - brow(x) + Math.hypot(y - brow(x), 0.0045));
+  const pad = toFront(relief(po, [], zp, { cell: 0.013, roll: 0.0062, skirt: 0.0020, k: 3, fine: (x, y) => Math.abs(y - brow(x)) < 0.012 })); grainUV(pad, 0.62);
   add(new THREE.Mesh(pad, DM.pad()), 0, 0, 0, 'airbagPad');
   const oy = -0.0130, oz = zp(0, oy) + 0.0003, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0278, 56), null); w.userData.oval = ov; add(ov, 0, oy, oz + 0.0010, 'wheelOval'); ov.scale.set(1, 0.405, 1);
   { const o = new THREE.Mesh(skin(Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * Math.PI * 2, C = Math.cos(a), S2 = Math.sin(a); return [[0.0276, 0.0109, 0.0009], [0.0281, 0.0114, 0.0018], [0.0287, 0.0120, 0.0020], [0.0293, 0.0126, 0.0015], [0.0296, 0.0129, -0.0008]].map(([rx, ry, z]) => [C * rx, S2 * ry, z]); }), [0, 0, 1]), TM.chrome()); add(o, 0, oy, oz, 'wheelOvalRim'); }
@@ -104,14 +104,14 @@ export function buildColumn(gs, { x, y, z, tilt }, controls, dx = 0) {
     const foot = at(3.4270, 1.3300, -0.3720), n = 36, rowsB = [[0.0235, 0.0125, 0], [0.0245, 0.0140, 0.10], [0.0222, 0.0140, 0.28], [0.0182, 0.0130, 0.50], [0.0148, 0.0118, 0.72], [0.0124, 0.0110, 0.90], [0.0116, 0.0108, 1.0]].map(([a, b, t], j) => Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Math.PI * 2, k = j < 5 ? 1 + 0.085 * (1 - t) * Math.cos(q * 5 + 0.6 + t * 1.2) + 0.03 * Math.sin(q * 3) * (1 - t) : 1; return [lerp(foot[0] + 0.004, collar[0], t) + Math.sin(q) * b * k, lerp(foot[1], collar[1] - 0.006, t) + 0.0, lerp(foot[2], collar[2], t) + Math.cos(q) * a * k]; }));
     const mid = (p) => { const t = (p[1] - foot[1]) / (collar[1] - 0.006 - foot[1]); return [p[0] - lerp(foot[0] + 0.004, collar[0], t), 0, p[2] - lerp(foot[2], collar[2], t)]; };
     add(new THREE.Mesh(skin(rowsB, mid), DM.key()), f, 'shiftBoot');
-    const ring = add(new THREE.Mesh(turned([[0.0080, -0.0070], [0.0122, -0.0066], [0.0126, -0.0040], [0.0118, -0.0024], [0.0118, 0.0006], [0.0106, 0.0020], [0.0070, 0.0022]], 32), DM.silver()), f, 'bootCollar', ...collar); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.06, 1, 0.12).normalize());
+    const ring = add(new THREE.Mesh(turned([[0.0080, -0.0052], [0.0119, -0.0050], [0.0124, -0.0034], [0.0122, -0.0008], [0.0112, 0.0006], [0.0080, 0.0008]], 32), DM.silver()), f, 'bootCollar', ...collar); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.06, 1, 0.12).normalize());
   }
   // slim satin rod, bending into a soft-edged grip that thickens toward its end; chrome-ringed M button square to the grip, facing the passenger's side
   const GA = at(3.4275, 1.4720, -0.3400), GB = at(3.3955, 1.5340, -0.2400);
-  { const rod = [collar, at(3.4275, 1.4250, -0.3515), at(3.4275, 1.4520, -0.3480), GA, V(GA).lerp(V(GB), 0.12).toArray()]; add(new THREE.Mesh(limb(rod, () => [0.0067, 0.0067], { seg: 16, sides: 16 }), DM.satin()), sh, 'shiftRod');
-    const g0 = V(GA).lerp(V(GB), -0.02).toArray(); add(new THREE.Mesh(limb([g0, V(GA).lerp(V(GB), 0.33).toArray(), V(GA).lerp(V(GB), 0.66).toArray(), GB], (t) => { const k = ss(0.0, 0.10, t), q = ss(0.05, 0.95, t); return [lerp(0.0070, lerp(0.0112, 0.0172, q), k), lerp(0.0070, lerp(0.0100, 0.0158, q), k)]; }, { seg: 26, sides: 28, e: 0.72 }), DM.satin()), sh, 'shiftGrip');
+  { const rod = [collar, at(3.4275, 1.4250, -0.3515), at(3.4275, 1.4520, -0.3480), GA, V(GA).lerp(V(GB), 0.12).toArray()]; add(new THREE.Mesh(limb(rod, () => [0.0082, 0.0080], { seg: 16, sides: 16 }), DM.satin()), sh, 'shiftRod');
+    const g0 = V(GA).lerp(V(GB), -0.02).toArray(); add(new THREE.Mesh(limb([g0, V(GA).lerp(V(GB), 0.33).toArray(), V(GA).lerp(V(GB), 0.66).toArray(), GB], (t) => { const k = ss(0.0, 0.10, t), q = ss(0.05, 0.95, t); return [lerp(0.0084, lerp(0.0130, 0.0172, q), k), lerp(0.0082, lerp(0.0116, 0.0158, q), k)]; }, { seg: 26, sides: 28, e: 0.72 }), DM.satin()), sh, 'shiftGrip');
     const D = V(GB).sub(V(GA)).normalize(), H = new THREE.Group(); H.position.copy(V(GB)); H.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), D); sh.add(H);
-    const j = add(new THREE.Mesh(new THREE.TorusGeometry(0.0118, 0.00045, 5, 32), DM.seam()), sh, 'shiftJoint'); j.position.copy(V(GA).lerp(V(GB), 0.16)); j.quaternion.copy(H.quaternion); j.scale.set(1.0, 0.94, 1);
+    const j = add(new THREE.Mesh(new THREE.TorusGeometry(0.0134, 0.00045, 5, 32), DM.seam()), sh, 'shiftJoint'); j.position.copy(V(GA).lerp(V(GB), 0.16)); j.quaternion.copy(H.quaternion); j.scale.set(1.0, 0.94, 1);
     add(new THREE.Mesh(turned([[0.0150, -0.0040], [0.0176, -0.0034], [0.0182, 0.0004], [0.0178, 0.0040], [0.0164, 0.0058], [0.0142, 0.0060], [0.0136, 0.0042]], 40), TM.chromeDS()), H, 'shiftCap');
     add(new THREE.Mesh(turned([[0.0139, 0.0036], [0.0134, 0.0050], [0.0124, 0.0056], [0, 0.0058]], 36), DM.satin()), H, 'shiftButton'); add(labelMesh(label('mbtn', 60, 60, (k) => { k.font = '600 38px Arial'; k.fillText('M', 30, 32); }, false), 0.0088, 0.0088), H, 'shiftButtonM', 0, 0, 0.0061);
     // the + / - rocker in its long hexagon, on the side that faces the driver

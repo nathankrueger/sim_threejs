@@ -75,9 +75,9 @@ export function buildDash(root, screens, out) {
     put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
     // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
     const ds = [[0, CF - 0.0004], [0.0010, CF - 0.0016], [0.0030, CF - 0.0080], [0.0085, -0.0450], [0.0150, -0.0800], [0.0215, -0.1130], [0.0230, -0.1300]], mid = [(OPEN[0][0] + OPEN[OPEN.length >> 1][0]) / 2, 0.152];
-    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * (ny > 0.5 ? 0.35 : 0.6)]; return q; }); }); for (const L of inset) L.push(L[0]);
+    const inset = ds.map(([d]) => { const n = OPEN.length; return OPEN.map((p, i) => { const a = OPEN[(i - 1 + n) % n], b = OPEN[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, q = [p[0] + nx * d * (Math.abs(nx) > 0.5 ? 1.05 : 0.6), p[1] + ny * d * lerp(0.6, -0.55, ss(0.2, 0.9, ny))]; return q; }); }); for (const L of inset) L.push(L[0]);
     const hood = put(surf(inset[0].map((_, i) => ds.map(([, c], j) => [...inset[j][i], c])), (p) => [mid[0] - p[0], mid[1] - p[1], 0], clusterHood(), 'clusterTunnel')); { const uv = hood.geometry.attributes.uv, P = hood.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, Math.min(1, Math.max(0, -P.getZ(i) / 0.125))); }
-    out.clusterHood = clusterHood();
+    screens.lit(clusterHood());
     put(surf(inset[0].map((_, i) => [[0.10, CF + 0.0002], [-0.10, CF + 0.0010], [-0.55, CF + 0.0010], [-0.75, CF]].map(([k, c]) => { const p = inset[0][i], q = inset[2][i]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, c]; })), [0, 0, 1], std('clusterLip', { color: 0x6b6e73, roughness: 0.35, metalness: 0.7 }), 'clusterLip'));
   }
   const cc = [3.6035, 1.4445, -0.4515], C = frame(cc[0], cc[1], cc[2], 0.21);
@@ -90,7 +90,7 @@ export function buildDash(root, screens, out) {
     const top = 0.2475 - 0.0072, o = fillet([[-0.2345, 0.0265], [0.2000, 0.0265], [0.2000, top], [-0.2310, top]], [0, 0, 0.0600, 0.002], 12), s = shapeFrom(o); for (const v of [VL, VR]) s.holes.push(hole(v.a0, v.a1, v.b0, v.b1, 0.004));
     const bar = fillet([[-0.1430, 0.2175], [0.1200, 0.2175], [0.1375, 0.2392], [-0.1435, 0.2392]].reverse(), 0.0016, 3); s.holes.push(poly(bar), hole(0.1340, 0.2005, 0.0385, 0.1030, 0.007)); put(plate(s, -0.0015, 0.014, 0.0026, DM.frame(), 'podSurround', F, 3));
     // the bar's floor: falling away from its top edge, then a flat strip that carries the switches
-    surf([[-0.1445, -0.1445, 0], [-0.1375, -0.1375, 1], [0.1160, 0.1265, 1], [0.1215, 0.1390, 0]].map(([lo, hi, k]) => [[hi, 0.2410, -0.0030], [lerp(lo, hi, 0.55), lerp(0.2300, 0.2300, k), -0.0030 - 0.0085 * k], [lerp(lo, hi, 0.50), 0.2292, -0.0030 - 0.0090 * k], [lo, 0.2160, -0.0030 - 0.0078 * k]]), [0, 0, 1], DM.frame(), 'podBar');
+    surf([[-0.1445, -0.1445, 0], [-0.1375, -0.1375, 1], [0.1160, 0.1265, 1], [0.1215, 0.1390, 0]].map(([lo, hi, k]) => [[hi, 0.2410, -0.0030], [lerp(lo, hi, 0.55), lerp(0.2300, 0.2300, k), -0.0030 - 0.0085 * k], [lerp(lo, hi, 0.50), 0.2292, -0.0030 - 0.0090 * k], [lo, 0.2160, -0.0030 - 0.0078 * k]]), [0, 0, 1], clusterHood(), 'podBar').geometry.attributes.uv.array.fill(0.22);      // catches a little of the displays' light (0119)
     // release plate: a flush panel in a fine dark joint, with the dished button of the upper glovebox (7874, 7875)
     plate(box(0.1340, 0.2005, 0.0385, 0.1030, 0.007), -0.0100, 0.002, 0.0002, DM.seam(), 'releaseJoint');
     const dish = [0.1660, 0.0722], rp = box(0.1346, 0.1999, 0.0391, 0.1024, 0.0064); rp.holes.push(hole(dish[0] - 0.0260, dish[0] + 0.0260, dish[1] - 0.0155, dish[1] + 0.0155, 0.0060)); plate(rp, -0.0022, 0.010, 0.0010, DM.frame(), 'releasePlate', F, 2);
@@ -114,7 +114,7 @@ export function buildDash(root, screens, out) {
   bend(valley, VALLEY);
   { const a = std('podApron', { color: 0x46484d, roughness: 0.34, metalness: 0.35 }), P = [[-0.232, 0.052, -0.030, 0.0290, -0.0270], [-0.205, 0.0400, -0.020, 0.0262, -0.0130], [-0.175, 0.0325, -0.010, 0.0235, 0.0000], [-0.146, 0.0315, -0.001, 0.0212, 0.0060], [-0.110, 0.0315, 0.0006, 0.0200, 0.0115], [0, 0.0315, 0.0006, 0.0205, 0.0140], [0.090, 0.0315, 0.0006, 0.0218, 0.0145], [0.126, 0.0315, 0.0002, 0.0240, 0.0110], [0.150, 0.0315, -0.0010, 0.0262, 0.0040], [0.175, 0.0312, -0.0020, 0.0285, -0.0010], [0.192, 0.0308, -0.0024, 0.0300, -0.0030]];
     const Q = Array.from({ length: 57 }, (_, i) => { const x = lerp(-0.232, 0.192, i / 56); return [x, ...[1, 2, 3, 4].map((k) => lin(P.map((p) => [p[0], p[k]]))(x))]; });
-    surf(Q.map(([x, b1, c1, b0, c0]) => Array.from({ length: 6 }, (_, j) => { const t = j / 5, u = t * t; return [x, lerp(b0, b1, u * 0.75 + t * 0.25), lerp(c0, c1, 1 - (1 - t) * (1 - t))]; })), [0, 0.3, 1], a, 'podApron'); }       // the satin sill that swings from the foot of the screen down to the band (5488)
+    surf(Q.map(([x, b1, c1, b0, c0]) => Array.from({ length: 7 }, (_, j) => { if (j > 5) return [x, b0 - 0.0120, c0 - 0.0010]; const t = j / 5, u = t * t; return [x, lerp(b0, b1, u * 0.75 + t * 0.25), lerp(c0, c1, 1 - (1 - t) * (1 - t))]; })), [0, 0.3, 1], a, 'podApron'); }       // the satin sill that swings from the foot of the screen down to the band (5488)
 
   buildBand({ F, surf, add, plate, out });
 
@@ -139,10 +139,10 @@ export function buildDash(root, screens, out) {
   for (const s of [-1, 1]) {
     const G = new THREE.Group(); if (s < 0) { G.scale.x = -1; } F.add(G);
     // the opening follows the ring's curve on its outer side; a dark joint and a bright edge stand toward the glovebox door
-    const O = fillet([[0.6440, 0.0530], [0.7060, 0.0530], [0.7285, 0.0850], [0.7285, 0.1585], [0.6440, 0.1585]], [0.005, 0.022, 0.050, 0.024, 0.005], 7), pl = shapeFrom(fillet([[0.6088, 0.026], [0.7400, 0.026], [0.7400, 0.170], [0.6088, 0.170]], 0.002, 2)); pl.holes.push(poly(O));
+    const O = fillet([[0.6440, 0.0530], [0.7060, 0.0530], [0.7285, 0.0850], [0.7285, 0.1585], [0.6440, 0.1585]], [0.005, 0.022, 0.050, 0.024, 0.005], 7), pl = shapeFrom(fillet([[s < 0 ? 0.6400 : 0.6088, 0.026], [0.7400, 0.026], [0.7400, 0.170], [s < 0 ? 0.6400 : 0.6088, 0.170]], 0.002, 2)); pl.holes.push(poly(O));
     const right = (b) => { let r = 0.70; O.forEach((p, i) => { const q = O[(i + 1) % O.length]; if ((p[1] - b) * (q[1] - b) <= 0 && p[1] !== q[1]) r = Math.max(r, p[0] + (q[0] - p[0]) * (b - p[1]) / (q[1] - p[1])); }); return [0.6430, r + 0.001]; };
-    plate(pl, -0.0205, 0.012, 0.0022, DM.satin(), 'endVentFace', G, 3);
-    vent(G, { a0: 0.6440, a1: 0.7285, b0: 0.0530, b1: 0.1585, n: 7, c: -0.0235, tab: 0.040, tabAt: [0.6900, 0.1195], sill: 0.0145, edge: right });
+    plate(pl, -0.0275, 0.012, 0.0022, DM.satin(), 'endVentFace', G, 3);
+    vent(G, { a0: 0.6440, a1: 0.7285, b0: 0.0530, b1: 0.1585, n: 7, c: -0.0305, tab: 0.033, tabAt: [0.6900, 0.1195], sill: 0.0145, edge: right });
   }
 
   // ========================================================== centre stack (7875, 7874, 5488, 5806)
@@ -214,7 +214,7 @@ export function buildDash(root, screens, out) {
 
 /** The cluster's hood: satin black; `emissiveMap` is the glow the display throws on it, falling off toward the driver (0119). */
 function clusterHood() {
-  const m = std('clusterHood', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05, emissive: 0x2f6bb0, emissiveIntensity: 0 });
+  const m = std('clusterHood', { color: 0x2b2c2f, roughness: 0.42, metalness: 0.05, emissive: 0x3d6ea2, emissiveIntensity: 0 });
   if (!m.emissiveMap) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const q = c.getContext('2d'), f = q.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, '#000'); f.addColorStop(0.12, '#141414'); f.addColorStop(0.75, '#7a7a7a'); f.addColorStop(1, '#fff'); q.fillStyle = f; q.fillRect(0, 0, 4, 64); m.emissiveMap = new THREE.CanvasTexture(c); }
   return m;
 }
@@ -235,7 +235,7 @@ function buildBand({ F, surf, add, plate }) {
   // round the end vent (right-hand side; mirrored for the left), from the end beside the roll of the pad to the start of the shelf
   const ring = (a0) => {
     const A = 0.7305, r1 = 0.026, r2 = 0.044, bT = 0.1655, bB = 0.0290, o = [];
-    for (let i = 0; i <= 6; i++) { const a = lerp(a0, A - r1, i / 6); o.push([a, bT, lerp(-0.0265, -0.0090, ss(0.62, 0.72, a)), 0, 1, TOP]); }
+    for (let i = 0; i <= 6; i++) { const a = lerp(a0, A - r1, i / 6); o.push([a, bT, lerp(-0.0225, -0.0090, ss(0.62, 0.72, a)), 0, 1, TOP]); }
     for (const [x, y, nx, ny] of arc(A - r1, bT - r1, r1, H, 0, 14).slice(1)) o.push([x, y, lerp(-0.0040, -0.0090, ny * ny), nx, ny, mix(SIDE, TOP, ss(0.1, 0.95, ny))]);
     for (const b of [0.125, 0.110, 0.095, 0.082]) o.push([A, b, -0.0040, 1, 0, SIDE]);
     for (const [x, y, nx, ny] of arc(A - r2, bB + r2, r2, 0, -H, 16)) o.push([x, y, lerp(-0.0040, -0.0150, ny * ny), nx, ny, mix(SIDE, SILL, ss(0.15, 1, -ny))]);

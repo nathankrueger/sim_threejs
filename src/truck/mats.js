@@ -254,14 +254,15 @@ export function decalMat(key, w, h, draw, { metal = 0.0, rough = 0.4, emissive =
   });
 }
 
-export function fordOvalMat() {
-  return decalMat('fordOval', 512, 200, (g, w, h) => {
+/** `wheel`: the dark one on the airbag cover, navy with smoky chrome letters (5490, 7664) */
+export function fordOvalMat(wheel = false) {
+  return decalMat(wheel ? 'fordOvalWheel' : 'fordOval', 512, 200, (g, w, h) => {
     const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, '#2a62c9'); grd.addColorStop(0.5, '#123a8c'); grd.addColorStop(1, '#0b2a6a');
-    g.fillStyle = '#d9dde2'; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = grd; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 14, h / 2 - 12, 0, 0, Math.PI * 2); g.fill();
-    drawFordScript(g, w, h);
-  }, { metal: 0.3, rough: 0.2 });
+    wheel ? (grd.addColorStop(0, '#1b2549'), grd.addColorStop(1, '#0f1630')) : (grd.addColorStop(0, '#2a62c9'), grd.addColorStop(0.5, '#123a8c'), grd.addColorStop(1, '#0b2a6a'));
+    g.fillStyle = wheel ? '#8b9098' : '#d9dde2'; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = grd; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - (wheel ? 9 : 14), h / 2 - (wheel ? 8 : 12), 0, 0, Math.PI * 2); g.fill();
+    drawFordScript(g, w, h, wheel ? '#a3a8b0' : '#ffffff');
+  }, { metal: 0.3, rough: wheel ? 0.32 : 0.2 });
 }
 
 /** "Ford" script drawn as strokes (no font dependency — identical on every platform). */

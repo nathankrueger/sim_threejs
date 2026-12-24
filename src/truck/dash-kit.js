@@ -2,6 +2,7 @@
 // Dash parts are authored in a face frame: a = right, b = up the face, c = toward the seats.
 import * as THREE from 'three';
 import { TM } from './mats.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 
@@ -30,7 +31,7 @@ export const DM = {
   thread: () => { const m = std('dashThread', { color: 0x46484d, roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = threads(); return m; },
   silver: () => std('dashSilver', { color: 0xb4b7bb, roughness: 0.32, metalness: 0.9 }),
   /** turned aluminium of the knob grips: bright from any side (5488) */
-  alu: () => std('knobAlu', { color: 0xdcdee1, roughness: 0.26, metalness: 1 }),
+  alu: () => std('knobAlu', { color: 0xc3c7cc, roughness: 0.20, metalness: 1 }),
   /** dark gunmetal, brushed along its length: v runs across the grain (7874, 7875) */
   brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#3a3c41', 0.31) }),
   panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#34363b', 0.27) }),
@@ -129,12 +130,13 @@ export function fine(path, step) { const o = [path[0]]; for (let i = 1; i < path
  * bevel round a black glass face. Returns a group; face plane at z = depth - 0.0006. `base`: radius of the smooth foot it stands on.
  */
 export function knob(r, depth, { grip = DM.alu(), rim = TM.chrome(), face = DM.piano(), slots = 14, bevel = 0.12 } = {}) {
-  const k = new THREE.Group(), per = [0, 0.05, 0.09, 0.5, 0.91, 0.95], rows = [], turn = (P, m, name, seg = 48) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); const o = new THREE.Mesh(g, m); o.name = name; o.receiveShadow = true; k.add(o); return o; };
-  const z0 = depth * 0.10, z1 = depth * 0.80, prof = [[-0.055, z0], [0, z0 + 0.0006], [0, z1 - 0.0006], [-0.055, z1]];
-  for (let s = 0; s < slots; s++) for (const f of per) { const a = ((s + f) / slots) * Math.PI * 2, cut = f < 0.04 ? 0.075 : 0; rows.push(prof.map(([d, z]) => { const q = r * (1 + Math.min(d, -cut)); return [Math.cos(a) * q, Math.sin(a) * q, z]; })); } rows.push(rows[0].map((p) => [...p]));
-  const g = new THREE.Mesh(skin(rows, (p) => [p[0], p[1], 0]), grip); g.name = 'knobGrip'; g.receiveShadow = true; k.add(g);
+  const k = new THREE.Group(), turn = (P, m, name, seg = 48) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); const o = new THREE.Mesh(g, m); o.name = name; o.receiveShadow = true; k.add(o); return o; };
+  // grip: separate blocks over the front half, a dark core shows between them and carries on as the foot
+  const z0 = depth * (slots > 20 ? 0.10 : 0.34), z1 = depth * 0.80, pos = [], idx = [], gap = slots > 20 ? 0.12 : 0.055, e = 0.02, prof = [[-0.075, z0], [-0.012, z0], [0, z0 + 0.0006], [0, z1 - 0.0006], [-0.012, z1], [-0.075, z1]];
+  for (let s = 0; s < slots; s++) { const F = [[gap, -0.075], [gap, -0.008], [gap + e, 0], [0.5, 0], [1 - gap - e, 0], [1 - gap, -0.008], [1 - gap, -0.075]], v0 = pos.length / 3; F.forEach(([f, cut]) => { const a = ((s + f) / slots) * Math.PI * 2; for (const [d, z] of prof) { const q = r * (1 + Math.min(d, cut)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z); } }); for (let i = 0; i < F.length - 1; i++) for (let j = 0; j < 5; j++) { const p = v0 + i * 6 + j; idx.push(p, p + 6, p + 1, p + 1, p + 6, p + 7); } }
+  { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = toCreasedNormals(g, 0.6); const m = new THREE.Mesh(g, grip); m.name = 'knobGrip'; m.receiveShadow = true; k.add(m); }
   // lathe profiles run so that they face outward
-  turn([[r * 0.955, 0], [r * 0.955, z0], [r * 0.955, z0]], grip, 'knobFoot', 36);
+  turn([[r * 0.935, 0], [r * 0.935, z1 + 0.0004]], DM.dull(), 'knobFoot', 36);
   turn([[r * 0.95, z1 - 0.0004], [r * 0.985, z1 + 0.0002], [r * 0.985, z1 + 0.0002], [r * 0.975, z1 + (depth - z1) * 0.45], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel * 0.35), depth - 0.0003], [r * (1 - bevel), depth], [r * (1 - bevel) - 0.0002, depth - 0.0007]], rim, 'knobRim');
   const cap = turn([[r * (1 - bevel) + 0.0002, depth - 0.0006], [0, depth - 0.0006]], face, 'knobFace', 40); { const n = cap.geometry.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, 1); }
   k.traverse((o) => { if (o.isMesh && o.name !== 'knobGrip') outward(o.geometry, o.name === 'knobFace'); });

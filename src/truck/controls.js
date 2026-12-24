@@ -279,9 +279,9 @@ export function buildControls(app, root, parts) {
 
     // visuals: radiator fan, gas pedal, start-button backlight, engine shake
     if (engineBay?.fan) engineBay.fan.rotation.x += (E.rpm / 60) * Math.PI * 2 * dt * 0.7;
-    if (interior.gasPedal) interior.gasPedal.rotation.z = 0.45 - E.throttle * 0.25;
-    if (interior.startCapMat) interior.startCapMat.emissiveIntensity = ignitionOn() ? 1.4 : 0.15;
-    if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? (app.isNight ? 0.16 : 0.1) : 0;
+    if (interior.gasPedal) interior.gasPedal.rotation.z = -0.52 - E.throttle * 0.20;
+    if (interior.startCapMat) interior.startCapMat.emissiveIntensity = (ignitionOn() ? 1 : 0.12) * interior.screens.dim * (app.isNight ? 1 : 0.6);
+    if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;
     if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? 2 : 0;
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
     front.hoodPivot.position.y = front.hoodRestY + shake;

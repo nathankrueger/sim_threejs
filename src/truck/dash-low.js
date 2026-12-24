@@ -15,12 +15,17 @@ import { ICON } from './dash-icons.js';
 const X0 = 3.5, YT = 1.3335, CREASE = 1.1745, LOW = { L: 1.066, R: 1.004 };                                     // panel's top, crease and lower edge
 const smax = (a, b, e) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + e * e));
 /** x of the panel's face at height y; the driver's crease falls 12 mm per 10 cm toward the middle (5490) */
-const xL = (y, yc = CREASE) => { const f = (q) => 3.455 + 0.222 * Math.max(0, 1.285 - q) + 0.0024 * ss(1.262, 1.290, q) * ss(1.300, 1.285, q), up = Math.max(0, y - 1.3150); return smax(f(y), f(yc) + 0.948 * (yc - y), 0.0036) + (up > 0 ? 0.0185 - Math.sqrt(Math.max(0, 0.0185 ** 2 - up * up)) : 0); };
+const xL = (y, yc = CREASE) => { const f = (q) => 3.455 + 0.111 * (1.285 - q + Math.hypot(1.285 - q, 0.028)), up = Math.max(0, y - 1.3150); return smax(f(y), f(yc) + 0.948 * (yc - y), 0.0036) + (up > 0 ? 0.0185 - Math.sqrt(Math.max(0, 0.0185 ** 2 - up * up)) : 0); };
 const yCrease = (z) => CREASE - 0.122 * (z + 0.753);
-/** half width where the panel turns the corner, and the near edge of the end piece at the door (dash-end.js) */
-const zCorner = (y) => lerp(0.7820, 0.7640, ss(1.300, 1.372, y));
-export const nearEdge = (() => { const c = new THREE.CatmullRomCurve3([[3.5420, 1.490], [3.5340, 1.474], [3.5110, 1.410], [3.4975, 1.360], [3.4885, 1.310], [3.5030, 1.262], [3.5450, 1.200], [3.5920, 1.120], [3.6280, 1.030], [3.6330, 1.000]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(240); return (y) => { let i = 1; while (i < 240 && c[i].y > y) i++; const a = c[i - 1], b = c[i], t = Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y || 1))); return lerp(a.x, b.x, t); }; })();
-export const NEAR_Z = 0.7695;
+/** half width where the panel turns the corner, and the line at the door where the end piece begins (dash-end.js); both measured in 7874 and 5490 */
+const zCorner = (y) => lerp(0.7720, 0.7580, ss(1.3400, 1.4000, y));
+export const nearEdge = (() => { const c = new THREE.CatmullRomCurve3([[3.5525, 1.490], [3.5465, 1.4725], [3.5265, 1.420], [3.5030, 1.355], [3.4895, 1.325], [3.4825, 1.295], [3.4890, 1.262], [3.5140, 1.220], [3.5410, 1.176], [3.5900, 1.100], [3.6600, 1.003], [3.6690, 0.990]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(240); return (y) => { let i = 1; while (i < 240 && c[i].y > y) i++; const a = c[i - 1], b = c[i], t = Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y || 1))); return lerp(a.x, b.x, t); }; })();
+export const nearZ = (y) => lerp(0.7700, 0.7665, ss(1.320, 1.400, y)), FOOT = { L: 1.0500, R: 1.0020 };
+/** heights at which flank and end piece both have their points, so that the joint between them stays even */
+export const RUNGS = (low) => [1.4725, 1.4705, 1.462, 1.450, 1.438, 1.424, 1.405, 1.384, 1.370, 1.357, 1.346, 1.338, 1.331, 1.325, 1.319, 1.313, 1.306, 1.297, 1.287, 1.274, 1.262, 1.249, 1.236, 1.222, 1.205, 1.1865, 1.1745, 1.150, 1.120, 1.090, 1.070, 1.060].filter((y) => y > low + 0.009).concat(low > 1.03 ? [] : [1.036, 1.020], [low + 0.006, low + 0.003, low]);
+
+/** x of the panel where it carries on behind the vent's ring: above its top it draws back, up to the pad */
+const behind = (y, yc) => { const t = Math.max(0, y - 1.3120); return Math.min(xL(Math.min(y, 1.3120), yc) + 0.6 * t + 9 * t * t, nearEdge(y) - 0.0135); };
 
 /** e: the helpers of dash.js */
 export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
@@ -29,28 +34,27 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
   const flat = (p, x, y, z) => { const f = new THREE.Group(); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0))); f.position.set(x, y, z); p.add(f); return f; };
   /** the panel's outer corner: from |z| = from(y) forward round it and back along the flank to the end piece; `back` sets it behind the panel it continues */
   const corner = (s, from, yLow, yc, back, name) => {
-    const r = 0.017, ys = [YT, 1.3315, 1.3285, 1.3245, 1.3195, 1.313, 1.300, 1.285, 1.262, 1.235, 1.210, yc + 0.012, yc + 0.004, yc, yc - 0.004, yc - 0.012]; for (let y = yc - 0.035; y > yLow + 0.002; y -= 0.022) ys.push(y); ys.push(yLow + 0.0012, yLow);
-    const P = (a, b) => { const f = b * (ys.length - 1), i = Math.min(ys.length - 2, Math.floor(f)), y = lerp(ys[i], ys[i + 1], f - i), Z = zCorner(y), x = xL(y, yc) + back, z0 = from(y), N = Math.max(nearEdge(y) - 0.0012, x + r + 0.004), t = a * 3; return t < 1 ? [x, y, s * lerp(z0, Z - r, t)] : t < 2 ? [x + r - r * Math.cos((t - 1) * Math.PI / 2), y, s * (Z - r + r * Math.sin((t - 1) * Math.PI / 2))] : [lerp(x + r, N, t - 2), y, s * (lerp(Z, NEAR_Z, ss(0, 1, t - 2)) - (t > 2.999 ? 0.0012 : 0))]; };
-    const q = gridOn(P, 24, 60); if (s < 0) { const I = q.index.array; for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; } const n = q.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
-    { const n = q.attributes.normal, I = q.index.array, k = 12 * 25 + 4; if (n.getX(k) > 0) { for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } }
+    const r = 0.0110, ys = [...new Set([...RUNGS(yLow), yc + 0.012, yc + 0.004, yc, yc - 0.004, yc - 0.012, yLow + 0.0012])].sort((p, q) => q - p);
+    const xc = (y) => behind(y, yc) + back;
+    const P = (a, b) => { const f = b * (ys.length - 1), i = Math.min(ys.length - 2, Math.floor(f)), y = lerp(ys[i], ys[i + 1], f - i), Z = zCorner(y), x = xc(y), z0 = lerp(from(Math.min(y, YT)), 0.7280, ss(1.330, 1.350, y)), N = Math.max(nearEdge(y) - 0.0006, x + r + 0.001), t = a * 3; return t < 1 ? [x, y, s * lerp(z0, Z - r, t)] : t < 2 ? [x + r - r * Math.cos((t - 1) * Math.PI / 2), y, s * (Z - r + r * Math.sin((t - 1) * Math.PI / 2))] : [lerp(x + r, N, t - 2), y, s * (lerp(Z, nearZ(y), ss(0, 1, t - 2)) - (t > 2.999 ? 0.0012 : 0))]; };
+    const q = gridOn(P, 21, 2 * ys.length - 2); if (s < 0) { const I = q.index.array; for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; } const n = q.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+    { const n = q.attributes.normal, I = q.index.array, k = 34 * 22 + 3; if (n.getX(k) > 0) { for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } }
     put(g, q, tan, name, true);
-    // narrow strip of the flank that carries on behind the ring, up to the pad
-    put(g, skin(Array.from({ length: 15 }, (_, i) => { const y = lerp(YT - 0.002, 1.4745, i / 14), b = nearEdge(y) - 0.0012; return [3.4800, lerp(3.48, b, 0.5), b].map((x, j) => [x, y, s * (lerp(zCorner(y), NEAR_Z, j / 2) - (j === 2 ? 0.0012 : 0))]); }), [0, 0, s]), tan, 'dashFlankTop');
     // underneath: folded back, so the edge is never paper thin
     put(g, skin([0, 0.35, 0.7, 1].map((k) => { const z = s * lerp(from(yLow), zCorner(yLow) - 0.004, k), x = xL(yLow, yc) + back + 0.0004; return [[x, yLow, z], [x + 0.004, yLow - 0.0010, z], [3.72, yLow + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
   };
 
   // =============================================================== driver's side
   {
-    const F = flat(g, X0, 0, 0), zO = -0.7560, zI = -0.1680;
+    const YM = 1.3290, F = flat(g, X0, 0, 0), zO = -0.7560, zI = -0.1680;
     const HB = [[-0.7440, -0.6160, 1.2480, 1.3260], [-0.7440, -0.7020, 1.1835, 1.2070], [-0.6870, -0.6565, 1.1690, 1.2105]];                      // lamp panel, parking brake, pedal rocker: each sits in a soft hollow
     const rect = HB.map(([a, b, c, d], i) => sdf([fillet([[-b - 0.0045, c - 0.0045], [-a + 0.0045, c - 0.0045], [-a + 0.0045, d + 0.0045], [-b - 0.0045, d + 0.0045]], i ? 0.006 : 0.011, 5)])), deep = [0.0052, 0.0050, 0.0045];
     // from the parking brake a shallow step runs down and toward the middle (5490)
-    const nf = (u, y) => X0 - xL(y, yCrease(-u)) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
+    const nf = (u, y) => X0 - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3180, 1.2900], [0.2940, 1.3180], [0.2200, 1.3210], [0.1400, 1.3240], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
-    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, YT], [-zO, YT]];
+    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, YM], [0.7120, YM], [0.7300, 1.3440], [-zO, 1.3700]];
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
-    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YT - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) }), tan, 'lowerDashL', true);
+    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
     corner(-1, () => 0.7520, LOW.L, yCrease(-0.756), 0.00025, 'dashCornerL');
     put(g, skin([zO, -0.5, -0.33, zI].map((z) => { const x = xL(LOW.L, yCrease(z)) + 0.0002; return [[x, LOW.L, z], [x + 0.004, LOW.L - 0.001, z], [3.72, LOW.L + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
     // the ledge behind the lip, and the black space over it
@@ -85,10 +89,11 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const outline = [...Y.map((y) => [-zo(y) + G, y]), ...Y.slice().reverse().map((y) => [-zi(y), y])];
     // handle: a shallow recess with one well rounded corner; in its left two thirds the paddle, flush, with the lock in it; right of it an open finger pocket
     const rec = fillet([[-0.3000, 1.2305], [-0.4215, 1.2330], [-0.4110, 1.2665], [-0.3050, 1.2685]], [0.020, 0.004, 0.008, 0.009], 6), rs = sdf([rec]);
-    const nd = (u, y) => X0 - xL(y) - 0.0030 * ss(-0.0012, 0.0016, rs(u, y)) - 0.0125 * ss(0.0008, 0.0050, rs(u, y)) * ss(0.3740, 0.3780, -u);
-    put(f, relief(outline, [], nd, { roll: 0.0022, skirt: (u, y) => X0 - xL(y) - 0.016, cell: 0.017, k: 4, step: 0.014, fine: (u, y) => Math.abs(rs(u, y)) < 0.010 || (y > 1.158 && y < 1.186) || y > 1.300, rows: [[1.1660, 1.1702, 1.1744, 1.1786]] }), tan, 'gloveboxDoor', true);
+    const nd = (u, y) => X0 - xL(y);
+    put(f, relief(outline, [rec], nd, { roll: 0.0022, holeSkirt: (u, y) => nd(u, y) - 0.0150, skirt: (u, y) => X0 - xL(y) - 0.016, cell: 0.017, k: 4, step: 0.014, fine: (u, y) => Math.abs(rs(u, y)) < 0.010 || (y > 1.158 && y < 1.186) || y > 1.300, rows: [[1.1660, 1.1702, 1.1744, 1.1786]] }), tan, 'gloveboxDoor', true);
+    put(f, skin(Array.from({ length: 9 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const u = lerp(-0.297, -0.426, i / 8), y = lerp(1.2275, 1.2715, j / 6); return [u, y, -(nd(u, y) - 0.0140 + 0.0050 * ss(-0.408, -0.420, u) + 0.0040 * (ss(1.236, 1.229, y) + ss(1.260, 1.268, y)))]; })), [0, 0, -1]), tan, 'gloveboxHandleWell');
     { const pad = fillet([[-0.3022, 1.2326], [-0.3765, 1.2336], [-0.3728, 1.2652], [-0.3066, 1.2664]], [0.0185, 0.003, 0.003, 0.0075], 6), nz = (u, y) => X0 - xL(y) + 0.0002; put(f, relief(pad, [], nz, { roll: 0.0014, skirt: (u, y) => nz(u, y) - 0.010, cell: 0.012, step: 0.008 }), tan, 'gloveboxPaddle', true);
-      const c = [-0.3205, 1.2495], n = nz(...c), L = new THREE.Group(); L.position.set(c[0], c[1], -n); L.rotation.x = 0.218; f.add(L); const disc = (r, z, m, name, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, 0.0020, 30), m); o.rotation.x = -Math.PI / 2; o.position.z = -z; o.name = name; L.add(o); };
+      const c = [-0.3205, 1.2495], n = nz(...c), L = new THREE.Group(); L.position.set(c[0], c[1], -n); L.rotation.x = -0.218; f.add(L); const disc = (r, z, m, name, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, 0.0020, 30), m); o.rotation.x = -Math.PI / 2; o.position.z = -z; o.name = name; L.add(o); };
       disc(0.0100, -0.0005, TM.chrome(), 'gloveboxLockRing'); disc(0.0094, -0.0003, DM.piano(), 'gloveboxLock'); const sl = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0070, 0.0006), DM.silver()); sl.position.set(0, -0.0006, -0.0009); sl.rotation.z = 0.5; sl.name = 'gloveboxKeyway'; L.add(sl); }
     // the hole behind it: dark walls that follow the door's outline, closed at the back
     { const O = dense(outline, 0.05, true).map(([u, y]) => [-u, y]), rows = O.map(([z, y]) => { const e = z < 0.5 ? 0.0015 : -0.0015; return [[xL(y) + 0.0165, y, z - e], [3.80, Math.max(1.02, y), z - e]]; }); rows.push(rows[0]); put(g, skin(rows, (p) => [0, 1.17 - p[1], 0.5 - p[2]]), DM.liner(), 'gloveboxHousingBox'); put(g, fan(rows.slice(0, -1).map((r) => [r[1][0], r[1][1], -r[1][2]]), [-1, 0, 0]), DM.liner(), 'gloveboxHousingBack'); }
