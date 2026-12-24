@@ -107,10 +107,10 @@ await new Promise((r) => setTimeout(r, 30)); lap('slim');
 if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
 if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); } lap('one shader');
-try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); } lap('headspace');
+const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
-try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); dismiss();
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); await heads; lap('headspace'); dismiss();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');

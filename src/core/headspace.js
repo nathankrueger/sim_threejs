@@ -22,8 +22,11 @@ export class HeadSpace {
     const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.visible === false || mt.colorWrite === false || mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.05)) return false;
     return !!m.geometry?.attributes?.position;
   }
-  build() {
-    const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
+  build() { for (const _ of this._steps()) { /* all in one go */ } return this; }
+  /** The same beside other work (main.js: while the graphics driver compiles), a few milliseconds at a time. */
+  async buildBeside(pause, slice = 12) { let t = performance.now(); for (const _ of this._steps()) { if (this.ready) break; if (performance.now() - t > slice) { await pause(); t = performance.now(); } } return this; }
+  *_steps() {
+    this.movers = []; const { root } = this, t0 = performance.now(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert();
     // which meshes move at all?
     const before = new Map(); root.traverse((o) => { if (o.isMesh) before.set(o, o.matrixWorld.elements.slice()); });
     const acts = [...allActuators()]; for (const a of acts) { try { a.apply(a.easeFn(1), 1); } catch { /* a part that can't be posed now stays put */ } }
@@ -35,9 +38,9 @@ export class HeadSpace {
       if (moving.has(m)) { const s = g.boundingBox.getSize(_a), d = [s.x, s.y, s.z].sort((p, q) => p - q); if (d[2] > 0.08) this.movers.push({ m, bb: g.boundingBox, box: new THREE.Box3(), inv: new THREE.Matrix4(), r: g.boundingBox.getSize(_a).length() / 2 }); continue; }
       if (!shown(m)) continue; _m.multiplyMatrices(inv, m.matrixWorld); bb.copy(g.boundingBox).applyMatrix4(_m);
       if (bb.max.x < lo.x || bb.min.x > hi.x || bb.max.y < lo.y || bb.min.y > hi.y || bb.max.z < lo.z || bb.min.z > hi.z) continue;
-      this._mark(g, _m, this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null);
+      this._mark(g, _m, this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null); yield;
     }
-    this.ready = true; this.ms = performance.now() - t0; return this;
+    this.ready = true; this.ms = performance.now() - t0;
   }
   _mark(g, m, inCut) {
     const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, { min: lo } = this, [nx, ny, nz] = this.n, G = this.grid, e = m.elements;

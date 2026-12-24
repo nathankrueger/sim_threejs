@@ -2,7 +2,7 @@
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
 import { withoutParts } from './batch.js';
-import { pacer } from './pace.js';
+import { pacer, pause } from './pace.js';
 import { attempt, beginAttempt } from './attempt.js';
 import { preheatFailed } from './preheat.js';
 import { lzOutGain } from './outgain.js';
@@ -484,9 +484,11 @@ export class App {
   }
 
   /** The head-room map of the camper (headspace.js); main.js builds it behind the loading screen. */
+  _headsOf() { const I = CAMPER.interior; return (this._heads ||= new HeadSpace(this.root, { min: new THREE.Vector3(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02) }, this.pointInCut)); }
+  async headSpaceBeside() { const hs = this._headsOf(); if (!hs.ready) { await hs.buildBeside(pause); console.info(`[headspace] ${hs.ms.toFixed(0)} ms beside other work, ${hs.movers.length} moving parts`); } }
+  /** at once, if somebody walks in before it is there */
   prepareHeadSpace() {
-    const I = CAMPER.interior, hs = (this._heads ||= new HeadSpace(this.root, { min: new THREE.Vector3(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02) }, this.pointInCut));
-    if (!hs.ready) { hs.build(); console.info(`[headspace] ${hs.ms.toFixed(0)} ms, ${hs.movers.length} moving parts`); }
+    const hs = this._headsOf(); if (!hs.ready) { hs.build(); console.info(`[headspace] ${hs.ms.toFixed(0)} ms, ${hs.movers.length} moving parts`); }
     return hs;
   }
 
@@ -731,11 +733,13 @@ export class App {
     const r = this.renderer, t = performance.now();
     // one material after another, so the loading screen keeps moving (pace.js). Programs that are ready already (preheat.js) cost nothing here.
     const gl = r.getContext(), pace = pacer(gl, { ahead: 3 }), first = []; { const seen = new Set(); withoutParts(this, () => this.scene.traverse((o) => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = `${[].concat(o.material).map((m) => m.uuid)}|${o.isInstancedMesh ? 1 : 0}${o.isBatchedMesh ? 2 : 0}${o.isSkinnedMesh ? 4 : 0}${o.instanceColor ? 8 : 0}|${Object.keys(o.geometry?.attributes || {})}|${o.receiveShadow}`; if (!seen.has(k)) { seen.add(k); first.push(o); } })); }
+    // three.js looks for the lamps in the whole tree of 4,700 objects again for each of these materials (half of this step's time): meanwhile the tree is nothing but its lamps
+    const lamps = [], tree = this.scene.children; this.scene.traverseVisible((q) => { if (q.isLight) lamps.push(q); }); const under = lamps.map((q) => q.children), bare = (on) => { this.scene.children = on ? lamps : tree; lamps.forEach((q, i) => { q.children = on ? [] : under[i]; }); };
     const waiting = []; let t1 = performance.now();
     for (const o of first) {
-      const n = r.info.programs.length, kids = o.children; o.children = []; r.setRenderTarget(this.composer.readBuffer); try { r.compile(o, this.camera, this.scene); } finally { o.children = kids; r.setRenderTarget(null); }
+      const n = r.info.programs.length, kids = o.children; o.children = []; bare(true); r.setRenderTarget(this.composer.readBuffer); try { r.compile(o, this.camera, this.scene); } finally { bare(false); o.children = kids; r.setRenderTarget(null); }
       if (r.info.programs.length > n) { waiting.push(...r.info.programs.slice(n)); if (!waiting[waiting.length - 1].isReady()) await pace.sent(); }
-      if (performance.now() - t1 > 14) { await new Promise((k) => setTimeout(k)); t1 = performance.now(); }
+      if (performance.now() - t1 > 14) { await pause(); t1 = performance.now(); }
     }
     for (const p of waiting) while (!p.isReady()) await new Promise((k) => setTimeout(k, 8));
     console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
