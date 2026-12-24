@@ -15,7 +15,7 @@ vec3 gelRipple( vec3 p, float px, float peel ) {                        // slope
          + gelWave( vec3( 11.3, -2.9, 6.1 ), 4.2, 0.0042, q ) + gelWave( vec3( 9.0, 14.6, -8.2 ), 1.3, 0.0030, q );
   g += ( gelWave( vec3( 34.0, 12.0, 21.0 ), 0.9, 0.0016, q ) + gelWave( vec3( -17.0, 39.0, 15.0 ), 3.7, 0.0018, q ) ) * clamp( 1.5 - px * 40.0, 0.0, 1.0 );
   if ( peel > 0.0 ) { vec3 b = p + 0.0034 * sin( p.yzx * 143.0 + 0.7 ) + 0.0023 * sin( p.zxy * 271.0 + 1.7 ) + 0.0012 * sin( p.yzx * 517.0 + p.zxy * 233.0 );      // sprayed paint on the hatch doors: orange peel a few millimetres wide (6070), gone before it gets as small as a pixel
-    g += ( gelWave( vec3( 830.0, 370.0, 290.0 ), 0.4, peel, b ) + gelWave( vec3( -410.0, 790.0, 330.0 ), 2.1, peel, b ) + gelWave( vec3( 560.0, 610.0, -480.0 ), 4.4, peel * 0.8, b ) + gelWave( vec3( 1290.0, -940.0, 510.0 ), 1.2, peel * 0.5, b ) ) * clamp( 1.7 - px * 800.0, 0.0, 1.0 ); }
+    g += ( gelWave( vec3( 830.0, 370.0, 290.0 ), 0.4, peel, b ) + gelWave( vec3( -410.0, 790.0, 330.0 ), 2.1, peel, b ) + gelWave( vec3( 560.0, 610.0, -480.0 ), 4.4, peel * 0.8, b ) + gelWave( vec3( 1290.0, -940.0, 510.0 ), 1.2, peel * 0.5, b ) ) * clamp( 1.6 - px * 1100.0, 0.0, 1.0 ); }
   return g;
 }`;
 
@@ -49,6 +49,7 @@ if ( gelPeel > 0.0 ) material.clearcoatRoughness = max( material.clearcoatRoughn
   float gc = gd * gelCab * smoothstep( 1.30, 1.55, vGelP.x ) * ( 1.0 - 0.45 * smoothstep( 2.80, 3.15, vGelP.x ) ) * ( 1.0 - smoothstep( 0.85, 1.10, abs( vGelP.z ) ) ), gk = 1.0 - 0.70 * gc;
   clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk; radiance = mix( radiance, vec3( dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk;
   iblIrradiance = mix( iblIrradiance, vec3( dot( iblIrradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk;
+  if ( gelPeel > 0.0 ) { iblIrradiance = mix( iblIrradiance, vec3( dot( iblIrradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.65 ); radiance = mix( radiance, vec3( dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.65 ); clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.65 * ( 1.0 - gelGlossy ) ); }      // the doors' white is neutral beside the cream wall (3060); under open sky their ledges came out blue
 #ifdef LZ_RIG
   if ( gelPeel <= 0.0 ) {
   // The lower body stands between the sides of the truck's bed. Light reaches it only through the gap between wing and bed rail, 9 cm high, which the baked light (a sample every
