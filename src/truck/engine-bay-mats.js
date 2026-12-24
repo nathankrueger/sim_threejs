@@ -31,7 +31,7 @@ vec3 bayGI( vec3 w, vec3 n, int zone ) {
 #undef giIrradiance
 `;
 const SHADOW = `
-{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, vColor.a, k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, geometryNormal ) ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular *= a; }
+{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, vColor.a, k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, geometryNormal ) ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * a, vec3( mix( 4.0, 0.75, k ) ) ); }      // no white flares off a pipe
 #include <aomap_fragment>
 `;
 export function bayLit(m) {
@@ -127,11 +127,11 @@ export function bayMaterials() {
   // four fields of noise, worked out once and shared: fine grain, blotches, waves, broad stains
   const field = (z, fx, fy, o) => { const T = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) T[y * N + x] = fbm(z, x / N, y / N, { freqX: fx, freqY: fy, octaves: o }); return (x, y) => T[(y & 255) * N + (x & 255)]; }, grain = field(n, 60, 60, 1), blot = field(n2, 22, 22, 2), broad = field(n2, 5, 5, 3), lines = field(n, 3, 90, 1), wh = (k) => 255 * Math.min(1, Math.max(0, k)), R = rng(3);
   // moulded plastic: spark-eroded grain, a little dust, rubbed places
-  const mould = S('mould', N, N, [0.050, 0.050], (u, v, x, y) => { const g = grain(x, y), d = broad(x, y), k = 0.90 + 0.10 * d + 0.06 * g; return [wh(k), wh(k), wh(k * 0.995), 0.5 + 0.5 * g, 0.88 + 0.10 * d + 0.10 * g]; }, 0.24);
+  const mould = S('mould', N, N, [0.050, 0.050], (u, v, x, y) => { const g = grain(x, y), d = broad(x, y), k = 0.90 + 0.10 * d + 0.06 * g; return [wh(k), wh(k), wh(k * 0.995), 0.5 + 0.5 * g, 0.88 + 0.10 * d + 0.10 * g]; }, 0.18);
   // smooth plastic, rubber, lacquer: faint waves, wipe marks and dust
   const gloss = S('gloss', N, N, [0.16, 0.16], (u, v, x, y) => { const d = broad(x, y), s = Math.max(0, broad(y + 90, x) * lines(y, x) * 3), g = grain(x, y), k = 0.93 + 0.07 * d; return [wh(k), wh(k), wh(k), 0.5 + 0.10 * d + 0.03 * g, 0.80 + 0.20 * d + 0.4 * s + 0.05 * g]; }, 0.5);
   // sand-cast aluminium: an even skin of fine grains, a third of a millimetre high at most; the colour hardly changes, so no blotches show however close one looks
-  const cast = S('cast', N, N, [0.040, 0.040], (u, v, x, y) => { const g = grain(x, y), h = grain(x * 3 + 31, y * 3 + 7), l = broad(x, y), k = 0.93 + 0.055 * g + 0.030 * h + 0.025 * l; return [wh(k), wh(k), wh(k * 1.003), 0.5 + 0.34 * g + 0.16 * h, 0.90 - 0.14 * g + 0.05 * l]; }, 1.05);
+  const cast = S('cast', N, N, [0.040, 0.040], (u, v, x, y) => { const g = grain(x, y), h = grain(x * 3 + 31, y * 3 + 7), l = broad(x, y), k = 0.93 + 0.055 * g + 0.030 * h + 0.025 * l; return [wh(k), wh(k), wh(k * 1.003), 0.5 + 0.34 * g + 0.16 * h, 0.90 - 0.14 * g + 0.05 * l]; }, 0.80);
   // polythene of the bottles: no picture at all, only its colour and a soft gloss
   const poly = generateSet('bay_poly', 4, 4, () => [255, 255, 255, 0.5, 1], { normalStrength: 0 });
   // drawn metal: fine lines along the part, stains

@@ -7,8 +7,10 @@
 //   engine-bay-mats.js    surfaces, printing, light under the open hood
 //   engine-bay-bits.js    bolts, clamps, plugs, hoses, labels
 //   engine-bay-pass.js    battery, connectors, air box, bellows, intake elbow, painted inner fenders
-//   engine-bay-engine.js  crossover, turbo, exhaust gas recirculation, exhaust, hoses across
-//   engine-bay-front.js   coolant bottles, fan shroud, front panel, brake booster, charge pipe, cowl wall
+//   engine-bay-engine.js  upper and lower intake, throttle body, exhaust gas recirculation, exhaust, hoses across
+//   engine-bay-front.js   coolant bottles, fan shroud, front panel, brake booster, fuel filter, dipstick, charge pipe, cowl wall
+// Depth: one photo cannot tell it. Where Ford's 6.7 L book shows how the parts stand to each other from above and from the side, that decides; and
+// `node scripts/bayclash.mjs` lists parts that run through each other and hoses that end in the air.
 import * as THREE from 'three';
 import { Bay, V, box, at, clamp } from './engine-bay-kit.js';
 import { bayMaterials, bayOpen } from './engine-bay-mats.js';
