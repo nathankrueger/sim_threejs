@@ -1,5 +1,6 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
 import { OUTSIDE, INSIDE } from '../core/lightzones.js';
+import { trick, SILVER, FLAKE, GLASS } from '../core/tricks.js';
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { decalTexture, farSet } from '../core/textures.js';
@@ -12,51 +13,10 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  * dark ground, and follows the time of day) but as neutral silver, not tinted by the forest.
  * The sun's punctual specular is capped below the bloom threshold: no white flares off a lip.
  */
-function silver(m, contrast = 1.25, gain = 1.35, bowl = 0) {      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
-  m.userData.look = `silver ${contrast} ${gain} ${bowl}`;                            // batch.js: only parts with the same values may share a batch
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.chromeLook = { value: new THREE.Vector3(contrast - 1, gain, bowl) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 chromeLook;');
-    // how much of the surroundings a mirror sees is asked a metre out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
-    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 1.0 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
-      .replace('#include <lights_fragment_end>', `
-#if defined( RE_IndirectSpecular )
-{ if (chromeLook.z > 0.0) radiance = mix(radiance, getIBLRadiance(geometryViewDir, geometryViewDir, 0.75), chromeLook.z);
-  float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
-  float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, chromeLook.x) * chromeLook.y; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
-#endif
-#include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`)
-      .replace('#include <opaque_fragment>', '{ float pk = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); if ( pk > 1.5 ) outgoingLight *= ( 1.5 + ( pk - 1.5 ) / ( 1.0 + ( pk - 1.5 ) / 0.7 ) ) / pk; }   // sky and sun together stay under the bloom threshold (2.4): no white blobs on the wheels\n#include <opaque_fragment>');
-  };
-  m.customProgramCacheKey = () => 'truckSilver';
-  return m;
-}
+const silver = (m, contrast = 1.25, gain = 1.35, bowl = 0) => trick(m, SILVER, [contrast - 1, gain, bowl]);      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
 
-/** Fine metallic flake in the base coat (world-space hash, fades with distance); clearcoat stays mirror-smooth. */
-function addFlake(m) {
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlakeP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlakeP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vFlakeP;
-vec3 flakeHash(vec3 c){ return fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453) - 0.5; }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 fp = vFlakeP * 1400.0; vec3 fh = flakeHash(floor(fp));
-  float fw = length(fwidth(fp)); float fa = 0.35 * clamp(1.6 - fw, 0.0, 1.0);
-  normal = normalize(normal + fh * fa); }`)
-      .replace('#include <lights_fragment_end>', `
-#if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-{ vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / (1.0 + dot(pr, vec3(0.333)) * 0.06); }   // glassy top coat: sky and trunks read on the doors
-#endif
-#include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
-#ifdef USE_CLEARCOAT
-  clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));   // sun glint stays under the bloom threshold
-#endif`);
-  };
-  m.customProgramCacheKey = () => 'truckPaintFlake2';
-  return m;
-}
+/** Fine metallic flake in the base coat; the clear coat stays mirror-smooth. */
+const addFlake = (m) => trick(m, FLAKE);
 
 /**
  * Window glass: what you see through it fades with the tint, but the reflection on top does not. (Plain alpha
@@ -64,22 +24,7 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
  */
 function glaze(m, gain = 1.8) {
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
-#ifdef lzOuterFace
-bool glassOut = ownRoom > 2.5 && ownRoom < 3.5 ? lzOuterFace : gl_FrontFacing;                // (core/lightzones.js)
-#else
-bool glassOut = gl_FrontFacing;
-#endif
-#if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-{ vec3 wr = clearcoatRadiance * (glassOut ? ${gain.toFixed(2)} : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= glassOut ? 1.0 : 0.3; }
-#endif
-#include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));`)
-      .replace('#include <opaque_fragment>', 'gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );');
-  };
-  m.customProgramCacheKey = () => 'glaze|' + gain;
-  return m;
+  return trick(m, GLASS, [gain]);
 }
 
 /**

@@ -3,6 +3,7 @@
 // aluminum, crossbars, kick panel, slide-open access panel). Door and screen
 // operate independently or latched together.
 import * as THREE from 'three';
+import { trick, GAUZE } from '../../core/tricks.js';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { mergeGeometries } from '../../core/geomfast.js';
@@ -196,7 +197,7 @@ export function buildDoor(app, group) {
   const gridT = new THREE.DataTexture(gauze(64).data, 64, 64); gridT.mipmaps = [64, 32, 16, 8, 4, 2, 1].map(gauze); gridT.generateMipmaps = false; gridT.minFilter = THREE.LinearMipmapLinearFilter; gridT.magFilter = THREE.LinearFilter; gridT.anisotropy = 8; gridT.colorSpace = THREE.SRGBColorSpace; gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping; gridT.needsUpdate = true;
   const mesh = new THREE.MeshStandardMaterial({ name: 'gauze', color: 0x484846, map: gridT, roughness: 1, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   // threads are round: one sees the side of them that faces the eye. Looking up at the top of the door that is their shaded underside, however close the lamp above it is (3123, 3108)
-  mesh.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normalize( vViewPosition ) + 0.25 * normal );'); }; mesh.customProgramCacheKey = () => 'gauze';
+  trick(mesh, GAUZE);
   const panel = (x, y, pw, ph) => { const pg = new THREE.PlaneGeometry(pw, ph), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw / GAUZE, uv.getY(i) * ph / GAUZE); const m = new THREE.Mesh(pg, mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
   // middle band (photos 5603 / 3123): latch side (driver, local -X) is the
   // slide panel's opening; the hinge-side half is screened (3123). The panel rides

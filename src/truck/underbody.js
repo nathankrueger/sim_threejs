@@ -5,6 +5,7 @@
 // brakes, where the spare hangs) is INFERRED from a 2023-26 F-350 DRW 4x4.
 // All of it is matte and dusty: a thin bright edge down here would only break up into dots.
 import * as THREE from 'three';
+import { trick, UNDER } from '../core/tricks.js';
 import { D } from './dims.js';
 import { archSE } from './loft.js';
 import { bedZ, bodyBottom, NOTCH, STEP } from './bedside.js';
@@ -16,24 +17,7 @@ import { spareTire } from './wheels.js';
  * where the axle now is, and its 25 cm grid is too coarse for the gaps down here anyway: so take the light in the open beside the truck
  * (baked as well, so it follows the time of day) and let it fade toward the middle.
  */
-const GLOW = `
-vec3 underGI( vec3 w, vec3 n, int zone ) {
-	if ( zone != 0 ) return giIrradiance( w, n, zone );
-	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, nr = m * n, add = vec3( 0.0 );
-	for ( int i = 0; i < 2; i ++ ) {
-		float s = i == 0 ? 1.0 : - 1.0; vec3 q = vec3( p.x, 0.45, s * 1.50 ), f = vec3( 0.0, - 0.25, s * 0.97 );
-		add += giIrradiance( w + ( q - p ) * m, normalize( vec3( 0.0, 0.1, s ) ) * m, 0 ) * exp( - max( 0.0, 1.15 - s * p.z ) / 0.50 ) * ( 0.22 + 0.78 * max( 0.0, dot( nr, f ) ) );
-	}
-	return add * 2.0;
-}
-#define giIrradiance( w, n, z ) underGI( w, n, z )
-#include <envmap_physical_pars_fragment>
-#undef giIrradiance
-`;
-function sideLit(m) {
-  m.onBeforeCompile = (sh) => { if (m.userData.lzPatched) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', GLOW); };
-  m.customProgramCacheKey = () => 'underbody'; m.userData.unique = true; return m;
-}
+const sideLit = (m) => { m.userData.unique = true; return trick(m, UNDER); };      // (the lines for the shader stand in core/tricks.js)
 const made = {}, mat = (k, color, roughness = 0.94, o = {}) => (made[k] ||= sideLit(new THREE.MeshStandardMaterial({ name: k, color, roughness, metalness: 0, ...o })));
 export const UM = {
   frame: () => mat('underFrame', 0x3a3631, 0.93), cast: () => mat('underCasting', 0x48423a, 0.94), spring: () => mat('underSpring', 0x3c3732, 0.92),

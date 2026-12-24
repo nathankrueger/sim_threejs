@@ -28,7 +28,7 @@ import { shareShaders } from './core/oneshader.js';
 import { patchUp } from './core/patches.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
-import { preheat, preheatDone, heat } from './core/preheat.js';
+import { preheat, preheatDone, heat, allHands } from './core/preheat.js';
 import { flash, activate } from './core/interact.js';
 import { getLight } from './core/lights.js';
 import { arrived, dismiss } from './core/far.js';
@@ -108,13 +108,15 @@ if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.erro
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
 if (!params.has('nolz')) try { shareShaders(app); } catch (e) { console.error('[one] failed', e); } lap('one shader');
 const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
-await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
+allHands(); await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); await heads; lap('headspace'); dismiss();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
 try { installStill(app); } catch (e) { console.error('[still] failed', e); } lap('still');
+// one whole picture, with shadows and everything that is done to it afterwards, while the loading screen still stands in front of it
+try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await new Promise((r) => setTimeout(r)); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
@@ -122,5 +124,5 @@ window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.inf
 window.__ready = true; stage('first pictures'); report(app); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
-try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); }
+setTimeout(() => { try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); } }, 20000);
 if (app.refused && !params.has('nohud')) flash(`This device can't draw everything. Please send a picture of this: ${app.refused}`, 60);

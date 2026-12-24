@@ -41,6 +41,8 @@ function one(m) {
   if (!Object.hasOwn(m, 'userData') || !m.userData.lzPatched || m.userData.one || !fits(m)) return false;
   m.userData.one = MAPS.map((k) => (m[k] ? 1 : 0)); if (m.normalMap) m.userData.one[2] = 0;                                    // three takes the finer of the two
   for (const k of MAPS) m[k] ||= blank();
+  if (m.alphaMap && !m.depthWrite && !(m.alphaTest > 0)) m._alphaTest = 1e-9; if (m.alphaTest > 0) m.alphaMap ||= blank();              // cut out by a picture or by a limit: one kind (not through three's setter, which would count as a change)
+  if (m.side === THREE.BackSide) m.farSide = true;                                     // drawn from behind only: the number `ownSide`, as for panes (lightzones.js)
   if (!m.isMeshPhysicalMaterial) m.ior = 1.5;                                                    // three hands this number over for every material, and the plain kind has none
   m.defines = { STANDARD: '', PHYSICAL: '' }; return true;                                      // the plain kind is the physical one with its usual numbers
 }

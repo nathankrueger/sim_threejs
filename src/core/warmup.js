@@ -34,12 +34,13 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
       end = Math.min(meshes.length, i + Math.round(batch)); t1 = performance.now(); for (let k = i; k < end; k++) meshes[k].layers.mask = masks[k];
       few = [...lamps, ...meshes.slice(i, end)]; try { r.setRenderTarget(rt); r.render(scene, app.camera); } finally { few = null; scene.children = tree; for (const k of kids) k[0].children = k[1]; } r.setRenderTarget(null);
       for (let k = i; k < end; k++) meshes[k].layers.mask = 0;
-      await pace.sent(); last = performance.now(); batch = grow(batch, last - t1, 6, 400); parcels++;
+      await pace.sent(); last = performance.now(); batch = grow(batch, last - t1, 12, 400); parcels++;
     }
   } finally {
     scene.onBeforeRender = before; scene.matrixWorldAutoUpdate = auto; meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
     mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);
+  Object.assign((app.loadNotes ||= {}), { pictures: Math.round(t2 - t0), shapes: Math.round(performance.now() - t2), parcels });
   console.info(`[warmup] ${seen.size} pictures and ${meshes.length} meshes in ${((performance.now() - t0) / 1000).toFixed(1)} s, in ${parcels} parcels, pictures ${((t2 - t0) / 1000).toFixed(1)} s, longest pause ${worst.toFixed(0)} ms`);
 }
