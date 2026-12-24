@@ -215,7 +215,10 @@ export function buildRange(ctx) {
   const dh = ovenTop - ovenBot;
   // a real window: the door is open there behind two tinted panes, so the lit oven shows and the dark one looks black
   const WIN = { w: 0.350, h: 0.206, y: dh * 0.52 + 0.012 };
-  const bodyG = (() => { const e = 0.0025, s = roundedRectShape(W - 0.006, dh, 0.004); s.holes.push(roundedRectShape(WIN.w, WIN.h, 0.012, { path: true, cx: 0, cy: WIN.y - dh / 2 })); const q = new THREE.ExtrudeGeometry(s, { depth: 0.03 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 3, curveSegments: 8 }); q.translate(0, 0, -0.015 + e); return q; })();
+  const bodyG = (() => { const e = 0.0025, s = roundedRectShape(W - 0.006, dh, 0.004); s.holes.push(roundedRectShape(WIN.w, WIN.h, 0.012, { path: true, cx: 0, cy: WIN.y - dh / 2 })); const q = new THREE.ExtrudeGeometry(s, { depth: 0.03 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 3, curveSegments: 8 }); q.translate(0, 0, -0.015 + e);
+    // seen along the door's side, its rounded rear edges and corners mirrored the bright room in a line thinner than a pixel, drawn as dashes: they are shaded like the side they belong to
+    const N = q.attributes.normal, P = q.attributes.position; for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = P.getZ(i) < 0 ? 0 : N.getZ(i), side = Math.hypot(x, y); if (side < 0.05) continue; const k = side / Math.hypot(side, z), up = Math.abs(y) > Math.abs(x); N.setXYZ(i, up ? 0 : Math.sign(x) * k, up ? Math.sign(y) * k : 0, z / Math.hypot(side, z)); }
+    return q; })();
   const doorBody = new THREE.Mesh(bodyG, mat('glassBlack'));
   doorBody.position.set(0, dh / 2, 0.0); doorPivot.add(doorBody);
   const winMat = new THREE.MeshPhysicalMaterial({ name: 'ovenWindow', color: 0x040405, roughness: 0.05, transparent: true, opacity: 0.44, clearcoat: 1, depthWrite: false });
