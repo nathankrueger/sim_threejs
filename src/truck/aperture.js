@@ -61,7 +61,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
   const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-  const i0 = line.findIndex((p) => p[1] > 1.45), i1 = line.findIndex((p) => p[0] < 3.12), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
+  const i0 = line.findIndex((p) => p[1] > 1.45), TX = D.windshield.tx, i1 = line.findIndex((p) => p[0] < TX - 0.001), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
   const glass = (v) => { const p = cab.wsPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; }, W0 = glass(0.02);
   const inner = (i) => {                                         // where the trim ends: along the glass, then along the headliner
     const x = line[i][0]; if (i < i0) return [W0[0], W0[1] - (1.45 - line[i][1]), W0[2]];

@@ -1,6 +1,6 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
 import { OUTSIDE, INSIDE } from '../core/lightzones.js';
-import { trick, SILVER, FLAKE, GLASS } from '../core/tricks.js';
+import { trick, SILVER, PAINT, GLASS } from '../core/tricks.js';
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { decalTexture, generateSet } from '../core/textures.js';
@@ -16,16 +16,16 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  */
 const silver = (m, contrast = 1.25, gain = 1.35, bowl = 0) => trick(m, SILVER, [contrast - 1, gain, bowl]);      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
 
-/** Fine metallic flake in the base coat; the clear coat stays mirror-smooth. */
-const addFlake = (m) => trick(m, FLAKE);
+/** Car paint: mirror-smooth clear coat over a satin metallic base. No flake is drawn: from half a metre the photos show none (6271, 5484), and any grain here came out as a woven pattern. */
+const glossyCoat = (m) => trick(m, PAINT);
 
 /**
  * Window glass: what you see through it fades with the tint, but the reflection on top does not. (Plain alpha
  * blending dims both, which is why tinted windows read as black holes.) Seen from inside, the reflection is faint.
  */
-function glaze(m, gain = 1.8) {
+function glaze(m, gain = 1.8, back = 1) {      // back: how much of the tint counts for someone looking out
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
-  return trick(m, GLASS, [gain]);
+  return trick(m, GLASS, [gain, back]);
 }
 
 /**
@@ -48,7 +48,7 @@ export function indoors(m) {
 export const TM = {
   // Hue from the photos: near-black neutral navy face on (9458 doors, sRGB ~34,39,51), clear blue only where the
   // metallic layer catches light (2772 fender). DoubleSide: body shells are single surfaces.
-  paint: () => once('paint', () => addFlake(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
+  paint: () => once('paint', () => glossyCoat(new THREE.MeshPhysicalMaterial({ color: 0x142036, metalness: 0.6, roughness: 0.40, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
   blackOut: () => once('blackOut', () => outdoors(new THREE.MeshStandardMaterial({ name: 'blackOut', color: 0x0c0c0d, roughness: 0.45, metalness: 0.15 }))),
   // cab and front clip: panels inside or next to the cab's light-zone box
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),
@@ -56,20 +56,20 @@ export const TM = {
   paintUnder: () => once('paintUnder', () => new THREE.MeshStandardMaterial({ name: 'paintUnder', color: 0x1a2946, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })),      // inside of the hood: base coat, no clear
   jamb: () => once('jamb', () => new THREE.MeshStandardMaterial({ name: 'jamb', color: 0x0b0f18, roughness: 0.38, metalness: 0.25, side: THREE.DoubleSide })),      // painted posts and sills in the shade of the door openings: near black in every photo (5491, 7874)
   hoodBlanket: () => once('hoodBlanket', () => new THREE.MeshStandardMaterial({ name: 'hoodBlanket', color: 0x17181a, roughness: 0.96, side: THREE.DoubleSide })),
-  paintBack: () => once('paintBack', () => { const m = addFlake(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
+  paintBack: () => once('paintBack', () => { const m = glossyCoat(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
   chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
-  texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82, side: THREE.DoubleSide })),
+  texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.82, side: THREE.DoubleSide })),
   trim: () => mat('truckBlackTrim'),
   gloss: () => mat('truckBlackGloss'),
   chrome: () => once('chrome', () => silver(new THREE.MeshStandardMaterial({ name: 'chrome', color: 0xf4f6f9, metalness: 1, roughness: 0.08 }))),   // mirror brightwork
   rubber: () => mat('rubberBlack'),
-  // textured black plastic (bumper lower, cladding)
-  texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.82 })),
+  // textured black plastic (bumper lower, cladding): really a dark, faintly warm grey (6070 37,37,36; 0232 37,37,35); any darker and only the blue sky on it is left
+  texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.82 })),
   charcoal: () => once('charcoal', () => outdoors(new THREE.MeshStandardMaterial({ name: 'charcoal', color: 0x2c2d30, roughness: 0.56 }))),   // moulded grey of the fender vent and its figures (0230)
   badgeSilver: () => once('badgeSilver', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeSilver', color: 0xd4d5d6, metalness: 0.5, roughness: 0.34 }))),   // satin silver: stays light whatever it reflects (5484, 1957)
   badgeChrome: () => once('badgeChrome', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeChrome', color: 0xeceef0, metalness: 0.88, roughness: 0.12, side: THREE.DoubleSide }))),   // plated plastic: keeps some light of its own, so the figures read against it (2772, 9458)
   figureBlack: () => once('figureBlack', () => outdoors(new THREE.MeshStandardMaterial({ name: 'figureBlack', color: 0x1b1c1e, roughness: 0.55 }))),
-  badgeRed: () => once('badgeRed', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'badgeRed', color: 0xc01a22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
+  badgeRed: () => once('badgeRed', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'badgeRed', color: 0xd23a36, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
   decalSilver: () => once('decalSilver', () => new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 0.35 })),
   decalGrey: () => once('decalGrey', () => new THREE.MeshStandardMaterial({ color: 0x5f5c5d, roughness: 0.42, metalness: 0.2 })),
   decalRedDark: () => once('decalRedDark', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'decalRedDark', color: 0x6d0406, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
@@ -83,7 +83,7 @@ export const TM = {
   // Privacy-tinted side/rear glass and lightly tinted windshield
   glassTint: () => once('glassTint', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x0b0d0f, roughness: 0.04, transparent: true, opacity: 0.8, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false }))),
   glassFront: () => once('glassFront', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x1b2427, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
-  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.44, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
+  glassPrivacy: () => once('glassPrivacy', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: 0.03, transparent: true, opacity: 0.82, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }), 1.8, 0.72)),
   glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.20, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   lampLens: () => once('lampLens', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0xc8ccd0, roughness: 0.03, transparent: true, opacity: 0.045, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),      // cover of the headlamps: clear, but it mirrors the surroundings (9575, 2772)
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
@@ -100,7 +100,7 @@ export const TM = {
     const t = michelinSidewall();
     // black-on-black: no colour difference at all; ~0.5 mm relief (bump only) and a
     // slightly glossier letter surface, so it reads only up close at a grazing angle
-    return new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 1, roughnessMap: t.rough, bumpMap: t.bump, bumpScale: 0.06, side: THREE.DoubleSide });
+    return new THREE.MeshStandardMaterial({ color: 0x33312e, roughness: 1, roughnessMap: t.rough, bumpMap: t.bump, bumpScale: 0.06, side: THREE.DoubleSide });
   }),
   grilleMesh: () => once('grilleMesh', () => {
     const t = grilleTexture();

@@ -40,6 +40,18 @@ function spill() {
   return { on: false, mat: m, at(g, w = 0.46, h = 0.30) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.z = 0.0015; q.name = 'markerSpill'; q.raycast = () => {}; q.userData.noPick = true; q.castShadow = q.receiveShadow = false; g.add(q); } };
 }
 
+/** The tail lens as pictures: colour, surface slopes and what shines when it is on. */
+function tailMaps() {
+  const W = 480, H = 332, SX = 0.150, SY = 0.104, col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4), glow = new Uint8Array(W * H * 4), ss = THREE.MathUtils.smoothstep, near = (x) => Math.max(-1.5, Math.min(1.5, Math.round(x / 0.0188 - 0.5) + 0.5)) * 0.0188;
+  const inner = (x, y) => Math.hypot(x / 0.0545, y / 0.0330), opt = (x, y) => Math.hypot(x - near(x), y) / 0.0098, high = (x, y) => { const o = opt(x, y); if (o < 1) return 0.00042 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2) + 0.0006 * (1 - o * o); return inner(x, y) < 1 ? 0.00006 * (Math.cos(x / 0.0012 * Math.PI * 2) + Math.cos(y / 0.0012 * Math.PI * 2)) : 0; };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W - 0.5) * SX, y = ((j + 0.5) / H - 0.5) * SY, o = opt(x, y), n = inner(x, y), q = (j * W + i) * 4, e = 0.0002, a = 1 - ss(o, 0.93, 1.0), b = 1 - ss(n, 0.985, 1.0);
+    const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [124 - 34 * b, 14 - 10 * b, 18 - 10 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
+    const sx = (high(x + e, y) - high(x - e, y)) / (2 * e), sy = (high(x, y + e) - high(x, y - e)) / (2 * e), l = 1 / Math.hypot(sx, sy, 1); nor.set([127.5 - 127.5 * sx * l, 127.5 - 127.5 * sy * l, 127.5 + 127.5 * l, 255], q);
+    const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 5 + 9 * halo + 74 * a * (1 - 0.5 * o), 5 + 6 * halo + 58 * a * (1 - 0.6 * o), 255], q); }
+  const tex = (d, srgb) => { const t = new THREE.DataTexture(d, W, H); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  return { map: tex(col, true), normal: tex(nor), glow: tex(glow, true) };
+}
+
 export function buildLights(app, group) {
   const amber = [], red = [], halo = spill();
   // --- cabover nose: 3 center + 2 corners near the top of the sloped face ---
@@ -57,41 +69,35 @@ export function buildLights(app, group) {
   }
   // --- rear: 3 red ID lamps on the upright rear face of the roof's gable, above the rolled-up awning; tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
-  const redLamp = (w, h, d = 0.022) => { // moulded rectangular lamp: lens block on a thin base
-    const g = new THREE.Group();
-    const base = rbox(w + 0.01, h + 0.01, 0.006, mat('redLens'), { r: 0.003 }); base.position.z = 0.003; g.add(base);
-    const lens = rbox(w, h, d, mat('redLens'), { r: Math.min(w, h) * 0.3 }); lens.position.z = d / 2 + 0.004; g.add(lens);
-    red.push(lens); return g;                                   // only the lens lights up, not the plate it sits on
+  const redLamp = (w, h, d = 0.022) => { // rounded lens, a white base showing as a thin rim round it (5813, 5597)
+    const g = new THREE.Group(), r = Math.min(w, h) * 0.34, quad = (e, z) => roundQuad(-w / 2 - e, w / 2 + e, h / 2 + e, h / 2 + e, r + e, r + e, { arc: 5, side: 1, end: 1 }).map(([x, y]) => [x, z, y]);
+    const part = (rings, crown, m) => { const o = new THREE.Mesh(ringLoft(rings, { crown, capSteps: 1 }).rotateX(Math.PI / 2), m); g.add(o); return o; };
+    part([quad(0.0040, 0), quad(0.0040, 0.0030), quad(0.0025, 0.0050)], 0, mat('plasticWhite'));
+    red.push(part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0025, d * 0.92), quad(-0.0070, d)], 0, mat('redLens'))); return g;                                   // only the lens lights up, not the plate it sits on
   };
   for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.383, 0); w.add(redLamp(0.1, 0.044)); group.add(w); }
-  for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.146, 0); w.add(redLamp(0.056, 0.100)); group.add(w); }
+  for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.146, 0); w.add(redLamp(0.0515, 0.106)); group.add(w); }
   for (const wall of ['right', 'left']) { const w = onWall(wall, -1.905, 1.545, 0); // small rounded lens in a slim bezel, 11 x 5 cm, just above the door's frame (2824, 9458, 5683)
     const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.060, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.62), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
     const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0245, 0.060, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.20), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
-  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff0a05, signal: true, lensGlow: 0.26, lensBase: 0x5c0707, register: false });
+  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff0a05, signal: true, lensGlow: 0.26, lensBase: 0x8a0a0d, register: false });
   markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
   markDynamic(markers.lensMat, markersRed.lensMat, halo.mat);
   const baseSet = markers.set.bind(markers);
   markers.set = (v) => { baseSet(v); markersRed.set(v); halo.on = !!v; return markers; };
   markers.set(false);
 
-  // --- oval LED stop/tail/turn lamps ---
-  const tails = [];
-  for (const z of [-0.750, 0.745]) {
-    const w = onWall('rear', z, 1.390, 0);
-    const bezel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('rubberBlack'));
-    bezel.rotation.x = Math.PI / 2; bezel.scale.set(0.104, 0.03, 0.062); bezel.position.z = 0.001; w.add(bezel); // black grommet
-    const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x7a0606, roughness: 0.12, clearcoat: 1, emissive: 0xff1208, emissiveIntensity: 0 });
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), lensMat);
-    lens.rotation.x = Math.PI / 2; lens.scale.set(0.074, 0.017, 0.043); lens.position.z = 0.0215; w.add(lens);
-    for (let i = 0; i < 4; i++) {
-      const led = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 14), new THREE.MeshBasicMaterial({ color: 0x2a0303 }));
-      led.position.set(-0.027 + i * 0.018, 0, 0.0386 - Math.abs(i - 1.5) * 0.0008); w.add(led);
-      tails.push({ side: Math.sign(z), led, lensMat }); markDynamic(led.material);
-    }
-    group.add(w);
-    tails.push({ side: Math.sign(z), lensMat, lens }); markDynamic(lensMat);
+  // --- oval LED stop/tail/turn lamps (3057, 3059, 5813): stepped rubber grommet 20.8 x 12.4 cm, 2.2 cm proud; in it a nearly flat lens 15 x 10.4 cm, smooth
+  // round its edge, finely ribbed inside, with four clear optics in a row. Rings, ribs and optics are pictures on one skin, so a lamp is one piece to draw ---
+  const tails = [], maps = tailMaps(), oval = (t, n = 44) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * THREE.MathUtils.lerp(0.1040, 0.0750, t), Math.sin(a) * THREE.MathUtils.lerp(0.0620, 0.0520, t)]; });
+  const LOW = 0.72, skin = (rings, crown) => ringLoft(rings.map(([t, z]) => oval(t).map(([x, y]) => [x, z * LOW, y])), { crown, capSteps: 3 }).rotateX(Math.PI / 2);
+  const gromGeo = skin([[0, 0], [0, 0.0040], [0.10, 0.0104], [0.15, 0.0112], [0.18, 0.0104], [0.22, 0.0112], [0.44, 0.0240], [0.54, 0.0285], [0.66, 0.0300], [0.96, 0.0300], [1.0, 0.0280]], 0), lensGeo = skin([[1.0, 0.0260], [1.0, 0.0315], [1.018, 0.0332], [1.055, 0.0343], [1.14, 0.0350]], 0.0012);
+  { const P = lensGeo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.150 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.104 + 0.5; } lensGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  for (const z of [-0.7480, 0.7450]) {
+    const w = onWall('rear', z, 1.3920, 0), grom = new THREE.Mesh(gromGeo, mat('rubberBlack')); grom.name = 'tailGrommet'; w.add(grom);
+    const lensMat = markDynamic(new THREE.MeshStandardMaterial({ name: 'tailLens', map: maps.map, normalMap: maps.normal, emissiveMap: maps.glow, roughness: 0.24, emissive: 0xffffff, emissiveIntensity: 0 })), lens = new THREE.Mesh(lensGeo, lensMat); lens.name = 'tailLens'; w.add(lens);
+    group.add(w); tails.push({ side: Math.sign(z), lensMat });
   }
   let lastRunning = null;
   app.onUpdate((dt, t) => {
@@ -104,8 +110,7 @@ export function buildLights(app, group) {
       let k = V.running ? 0.55 : 0;
       if (V.brake) k = 3.2;
       if (turn) k = blink ? 3.2 : (V.running ? 0.55 : 0);
-      if (tl.lens) tl.lensMat.emissiveIntensity = k * 0.9 * sg;
-      if (tl.led) tl.led.material.color.setRGB(k ? k * 0.5 * sg : 0.02, k * 0.035 * sg, 0.002);
+      tl.lensMat.emissiveIntensity = k * 0.9 * sg;
     }
   });
 

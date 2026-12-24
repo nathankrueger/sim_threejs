@@ -2,10 +2,12 @@
 //  SIDE (passenger, 10'5"; 2824, 1370, 9458): white round roller cover with cream
 //    end caps, a white lead rail under it, and two lateral arms folded flat
 //    along the wall that open horizontally as the rail travels out.
-//  REAR (7'; 5813 stowed, 8330 out): white-wrapped roller between two cream arm
-//    heads. Each side is a flat-channel scissor: the lower arm slides in a wall
-//    channel, crosses the brace that hangs from the top bracket, and a second
-//    parallel pair carries the roller; a gas strut runs to the elbow.
+//  REAR (7'; 5813, 5683, 2824 stowed, 8330 out): white-wrapped roller between two
+//    cream arm heads. Each side is a scissor in a wall channel: a pair of slide bars
+//    runs in the channel, the brace that hangs from the channel's top passes between
+//    them, a second brace carries on from their upper ends, and the wide outer arm, a
+//    U-shaped profile that swallows all of them when folded, holds the roller. A gas
+//    strut runs from the wall to the elbow.
 // Motion is staged: motor spin-up + unlatch → eased travel → lock → fabric settle.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
@@ -17,31 +19,27 @@ import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
 import { createLight } from '../../core/lights.js';
 import { markDynamic } from './merge.js';
 import { bodyHalfWidth, rearOut } from './contour.js';
+import { roundQuad, ringLoft } from './util.js';
+import { pipe, boltGeo } from './rear-fittings.js';
+import { softEdges } from './rear-steps.js';
 
 const C = CAMPER;
 
 // ---------------------------------------------------------------------------
-// Fabric texture: graded grey/white bands with wavy edges (photo 5603), bands
-// parallel to the roller (U = along roller, V = projection).
+// Fabric, both sides of the picture in metres (5603, 8330): from the wall a wide plain taupe field, then narrow cream and dark stripes. All edges are the
+// same ripple, 12 cm long and 8 mm high, as they come off one loom. The last bands before the roller (from 0.608 m) are read off 8330 at a flat angle: inferred.
+const CLOTH = { wide: 1.2, long: 2.35 };
 let fabricTex = null;
 function fabricTexture() {
   if (fabricTex) return fabricTex;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-  const g = c.getContext('2d');
-  const bands = [['#f2f2ef', 0.11], ['#8e9196', 0.06], ['#f2f2ef', 0.07], ['#b6b9bd', 0.05], ['#f2f2ef', 0.1], ['#6d7075', 0.07], ['#f2f2ef', 0.06], ['#a3a6aa', 0.06],
-    ['#f2f2ef', 0.1], ['#8e9196', 0.06], ['#f2f2ef', 0.07], ['#585b60', 0.1], ['#f2f2ef', 0.09]];
-  let v = 0;
-  for (const [col, hgt] of bands) {
-    g.fillStyle = col;
-    g.beginPath();
-    for (let x = 0; x <= 1024; x += 8) { const y = (v + 0.012 * Math.sin(x / 1024 * Math.PI * 6 + v * 40)) * 512; x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
-    for (let x = 1024; x >= 0; x -= 8) { const vv = v + hgt; const y = (vv + 0.012 * Math.sin(x / 1024 * Math.PI * 6 + vv * 40)) * 512; g.lineTo(x, y); }
-    g.closePath(); g.fill();
-    v += hgt;
-  }
-  // weave texture
-  const id = g.getImageData(0, 0, 1024, 512);
-  for (let i = 0; i < id.data.length; i += 4) { const n = (Math.random() - 0.5) * 10 + (((i / 4) % 1024) % 3 === 0 ? -6 : 0); id.data[i] += n; id.data[i + 1] += n; id.data[i + 2] += n; }
+  const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), id = g.createImageData(W, H), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103];
+  const bands = [[0.266, T], [0.325, C], [0.395, D], [0.459, C], [0.562, D], [0.608, C], [0.80, T], [0.90, D], [0.93, C], [1.03, D], [1.06, C], [1.36, D], [1.69, T], [9, D]];
+  const wave = Float32Array.from({ length: W }, (_, x) => { const a = x / W * Math.PI * 2; return 0.0036 * Math.sin(a * 10) + 0.0009 * Math.sin(a * 7 + 1) + 0.0006 * Math.sin(a * 20 + 2); }), px = CLOTH.long / H;
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, slub = Float32Array.from({ length: W }, () => (rnd() - 0.5) * 0.05);
+  for (let y = 0; y < H; y++) { const pick = 1 + (y % 2 ? 0.035 : -0.035) + (rnd() - 0.5) * 0.05; for (let x = 0; x < W; x++) {
+    const d = (H - y - 0.5) * px + wave[x]; let k = 0; while (d > bands[k][0]) k++; const e = k ? Math.min(1, (d - bands[k - 1][0]) / px) : 1, a = bands[k][1], b = k ? bands[k - 1][1] : a, w = pick * (1 + slub[x] + (x % 2 ? 0.025 : -0.025)), q = (y * W + x) * 4;
+    for (let m = 0; m < 3; m++) id.data[q + m] = (a[m] * e + b[m] * (1 - e)) * w; id.data[q + 3] = 255; } }
   g.putImageData(id, 0, 0);
   fabricTex = new THREE.CanvasTexture(c);
   fabricTex.colorSpace = THREE.SRGBColorSpace; fabricTex.anisotropy = 8;
@@ -49,19 +47,21 @@ function fabricTexture() {
   return fabricTex;
 }
 const glowMats = [];
-function fabricMaterial(repeatU = 1, { side = THREE.DoubleSide, tint = 0xffffff, glow = false } = {}) {
-  const t = fabricTexture().clone(); t.repeat.set(repeatU, 1); t.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side, color: tint });
-  if (glow) { m.emissiveMap = t; m.emissive = new THREE.Color(0xfff6e8); m.emissiveIntensity = 0; glowMats.push(m); markDynamic(m); }
+/** The outside of the cloth is one dark grey, as on the unrolled roller and the valance (8330). */
+const charcoal = () => (charcoal.m ||= new THREE.MeshStandardMaterial({ name: 'awningOutside', color: 0x4e5157, roughness: 0.88, side: THREE.BackSide }));
+function fabricMaterial(wide, glowMap = true) {
+  const t = fabricTexture().clone(); t.repeat.set(wide / CLOTH.wide, 1); t.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.FrontSide });
+  if (glowMap) { m.emissiveMap = t; m.emissive = new THREE.Color(0xfff6e8); m.emissiveIntensity = 0; glowMats.push(m); markDynamic(m); }
   return m;
 }
-/** Two-sided fabric: underside (FrontSide, faces down) striped & sun-translucent; top charcoal. */
-function twoSided(sheet, repeatU) {
-  sheet.mesh.material = fabricMaterial(repeatU, { side: THREE.FrontSide, glow: true });
-  const top = new THREE.Mesh(sheet.geo, fabricMaterial(repeatU, { side: THREE.BackSide, tint: 0x6b6e73 }));
+/** Two-sided fabric: underside (FrontSide, faces down) striped & sun-translucent; top charcoal. `sheet.shown(m)`: metres of cloth off the roller, so that the stripes stay where they are woven. */
+function twoSided(sheet, wide) {
+  const under = fabricMaterial(wide); sheet.mesh.material = under;
+  const top = new THREE.Mesh(sheet.geo, charcoal());
   top.castShadow = true; top.frustumCulled = false;
   sheet.mesh.add(top);
-  sheet.top = top;
+  sheet.top = top; sheet.shown = (m) => { under.map.repeat.y = Math.min(1, m / CLOTH.long); };
   return sheet;
 }
 export function updateFabricGlow(sunElevation) {
@@ -73,7 +73,7 @@ export function updateFabricGlow(sunElevation) {
 class Sheet {
   constructor(nu, nv, material) {
     this.nu = nu; this.nv = nv;
-    this.geo = new THREE.PlaneGeometry(1, 1, nu, nv);
+    this.geo = new THREE.PlaneGeometry(1, 1, nu, nv); for (const k of ['position', 'normal']) this.geo.attributes[k].usage = THREE.DynamicDrawUsage;
     this.mesh = new THREE.Mesh(this.geo, material);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -108,7 +108,7 @@ function motorSound(object) {
   };
 }
 
-const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xe6e1d2, roughness: 0.5 })); // aged ABS end caps
+const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xebe7da, roughness: 0.45 })); // aged ABS end caps
 const whiteVinyl = () => (whiteVinyl.m ||= new THREE.MeshStandardMaterial({ color: 0xf0efea, roughness: 0.62 }));
 
 /** N flat bars of one cross-section drawn as a single instanced mesh. */
@@ -178,7 +178,7 @@ function sideAwning(app, group) {
   const ledLens = new THREE.Mesh(new THREE.BoxGeometry(L - 0.3, 0.004, 0.012), new THREE.MeshStandardMaterial({ color: 0xfafafa }));
   ledLens.position.set(0, -0.027, 0.012); rail.add(ledLens);
   // fabric
-  const sheet = twoSided(new Sheet(24, 14, fabricMaterial(3)), 3);
+  const sheet = twoSided(new Sheet(24, 14), L - 0.12);
   root.add(markDynamic(sheet.mesh));
   // lateral arms: shoulder near each end, elbows meet near the middle when folded
   const inner = new Bars(2, 0.030, 0.064, white), outer = new Bars(2, 0.030, 0.066, white);
@@ -197,6 +197,7 @@ function sideAwning(app, group) {
     rail.position.set((x0 + x1) / 2, ry, rz);
     rail.rotation.x = -PITCH * k;
     const sag = 0.035 * Math.min(1, d) + wob * 0.03;
+    if (d > 0.03) sheet.shown(d);
     if (d > 0.03) sheet.update((u, v) => [
       x0 + 0.06 + u * (L - 0.12),
       THREE.MathUtils.lerp(yTube - 0.02, ry + 0.02, v) - sag * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)),
@@ -237,100 +238,117 @@ function sideAwning(app, group) {
 // ---------------------------------------------------------------------------
 // REAR AWNING
 // ---------------------------------------------------------------------------
+/** Shallow slanting folds in the last 30 cm of the wound cloth (5813): a map of surface slopes, round the roller and along it. */
+function wrinkles() {
+  const w = 128, h = 512, L = 1.664, d = new Uint8Array(w * h * 4), H = (i, j) => { const u = i / w * Math.PI * 2, y = j / h * L, e = Math.min(y, L - y), a = Math.max(0, 1 - e / 0.32) ** 1.4 * Math.min(1, e / 0.02), t = (y < L / 2 ? y : L - y) * 24; return a * 0.0026 * (Math.sin(2 * u - t) + 0.55 * Math.sin(5 * u - t * 1.7 + 1) + 0.3 * Math.sin(9 * u - t * 2.3 + 2)); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const sx = (H(i + 1, j) - H(i - 1, j)) / (2 * 0.333 / w), sy = (H(i, Math.min(h - 1, j + 1)) - H(i, Math.max(0, j - 1))) / (2 * L / h), n = 1 / Math.hypot(sx, sy, 1); d.set([127.5 - 127.5 * sx * n, 127.5 - 127.5 * sy * n, 127.5 + 127.5 * n, 255], (j * w + i) * 4); }
+  const t = new THREE.DataTexture(d, w, h); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+/** Inside of the valance: the same cloth with the light behind it. */
+function valance() { const m = new THREE.MeshStandardMaterial({ color: 0x9a958b, roughness: 0.88, side: THREE.FrontSide }); m.emissive = new THREE.Color(0xa8a59d); m.emissiveIntensity = 0; glowMats.push(m); markDynamic(m); return m; }
 function rearAwning(app, group) {
-  const zA = [-1.000, 0.950];                      // arm planes (photo 5813)
-  const zc = (zA[0] + zA[1]) / 2, W = zA[1] - zA[0] - 0.24;
+  const zA = [-0.956, 0.961];                      // arm planes (5813 and 5597 agree)
+  const zc = 0.018, W = 1.664;                     // the cloth on its roller
   const xw = C.rearWallX - rearOut(1);             // outer rear-wall zones carry the arms
   const at = (u, y, z) => new THREE.Vector3(xw - u, y, z);
   const root = new THREE.Group(); root.name = 'awning.rear';
   group.add(root);
   const white = mat('powderWhite'), vinyl = whiteVinyl();
-  const Rst = 0.054, Rout = 0.036;                 // roller radius wound / unwound
+  const Rst = 0.053, Rout = 0.045;                 // roller radius wound / unwound
 
-  // linkage (side plane: u outward, y up). T fixed, S slides, X = scissor pivot.
-  const U0 = 0.05, yT = 2.878, a1 = 0.54, b1 = 0.529, LA = 1.15, LB = 0.826, LC = 1.22;
+  // linkage (side plane: u outward, y up). T fixed, S slides, X = scissor pivot. Lengths from the joints in 8330; folded, the same lengths end where 5813, 5683 and 2824 show them
+  const U0 = 0.070, yT = 3.022, a1 = 0.715, b1 = 0.700, LA = 1.460, LB = 1.158, LC = 1.406, OFF = 0.033;
   const link = (e) => {
-    const th = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(1.2, 49.2, e));
+    const th = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(0.3, 58.0, e));
     const sa = (b1 * Math.sin(th)) / a1, ca = Math.sqrt(1 - sa * sa);
     const S = [0, yT - b1 * Math.cos(th) - a1 * ca], E = [LB * Math.sin(th), yT - LB * Math.cos(th)];
     const X = [b1 * Math.sin(th), yT - b1 * Math.cos(th)], Pk = [S[0] + LA * sa, S[1] + LA * ca];
-    const Q = [Pk[0] + E[0] - X[0], Pk[1] + E[1] - X[1]], H = [E[0] + LC * sa, E[1] + LC * ca];
-    return { S, E, Pk, Q, H, tilt: Math.atan2(sa, ca) };
+    const Q = [Pk[0] + E[0] - X[0], Pk[1] + E[1] - X[1]], H = [E[0] + LC * sa + OFF * ca, E[1] + LC * ca - OFF * sa];
+    return { S, E, Pk, Q, H, d: [sa, ca], b: [Math.sin(th), -Math.cos(th)], tilt: Math.atan2(sa, ca) };
   };
-  const rest = link(0);
 
-  // fixed: cream fabric rail under the roof edge + LED strip, wall channels, brackets
-  const yRail = 3.323;
-  const railFixed = rbox(0.024, 0.036, W + 0.2, vinyl, { r: 0.008 });
-  railFixed.position.set(xw - 0.012, yRail, zc); root.add(railFixed);
+  // fixed: cream fabric rail under the roof edge + LED strip, wall channels on their brackets
+  const yRail = 3.262, steel = mat('steelGalv'), dark = new THREE.MeshStandardMaterial({ color: 0x6c6d67, metalness: 0.4, roughness: 0.5 });
+  const railFixed = rbox(0.018, 0.026, W + 0.16, vinyl, { r: 0.006 });
+  railFixed.position.set(xw - 0.010, yRail, zc); root.add(railFixed);
   const ledLens = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, W - 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-  ledLens.position.set(xw - 0.014, yRail - 0.022, zc); root.add(ledLens);
-  for (const z of zA) {
-    const y0 = 1.50, y1 = 3.12, H = y1 - y0;
-    const ch = [rbox(0.008, H, 0.07, white, { r: 0.003 }), rbox(0.03, H, 0.006, white, { r: 0.002 }), rbox(0.03, H, 0.006, white, { r: 0.002 })];
-    ch[0].position.set(xw - 0.006, (y0 + y1) / 2, z); ch[1].position.set(xw - 0.02, (y0 + y1) / 2, z - 0.032); ch[2].position.set(xw - 0.02, (y0 + y1) / 2, z + 0.032);
-    const br = rbox(0.04, 0.05, 0.1, white, { r: 0.01 }); br.position.set(xw - 0.021, y0 - 0.01, z);            // bottom bracket
-    const lug = rbox(0.05, 0.05, 0.05, white, { r: 0.01 }); lug.position.set(xw - 0.03, yT, z); root.add(...ch, br, lug);
-    for (const dz of [-0.03, 0.03]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 6), mat('steelGalv')); b.rotation.z = Math.PI / 2; b.position.set(xw - 0.044, y0 - 0.01, z + dz); root.add(b); }
-  }
+  ledLens.position.set(xw - 0.012, yRail - 0.016, zc); root.add(ledLens);
+  const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
+  zA.forEach((z, k) => {
+    const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
+    // wall channel: a flat extrusion 6.2 cm wide, 3 to 5.5 cm off the wall, its middle a little proud (5683, 2824, 5911); a sleeve round its top (8330)
+    put(box(0.0180, y1 - y0, 0.0620), xw - 0.0390, (y0 + y1) / 2, z); put(rbox(0.0100, y1 - y0, 0.0450, white, { r: 0.0035 }), xw - 0.0500, (y0 + y1) / 2, z); put(box(0.0290, 0.150, 0.0640), xw - 0.0425, 3.1700, z);
+    for (const [ya, yb] of [[3.262, 3.232], [3.142, 3.166]]) { const a = [xw - 0.001, ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    put(box(0.003, 0.070, 0.040), xw - 0.0290, 3.199, z); put(box(0.030, 0.050, 0.050), xw - 0.0155, 2.10, z);      // zigzag strap at the top, spacer block half way
+    // the strap's foot beside the roller, one bolt
+    put(box(0.004, 0.046, 0.036), xw - 0.002, 3.196, z - s * 0.062); put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, 3.194, z - s * 0.064);
+    // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
+    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
+      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6), creamMat()), xw, 1.549, z - 0.047); }
+    for (const q of [-1, 1]) put(box(0.026, 0.014, 0.0060, dark), xw - 0.0480, 1.5290, z + q * 0.0265);
+    put(box(0.030, 0.022, 0.0420), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0420), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
+    for (const q of [-1, 1]) put(M(boltGeo(0.0088, 0.0080).rotateY(Math.PI), dark), xw - 0.0042, 1.4890, z + q * 0.0150);
+  });
+  { // the motor's cable: out of the passenger-side foot, down to a round grommet in the wall (5813, 5911)
+    const c = new THREE.CatmullRomCurve3([[0.030, 1.530, 0.985], [0.016, 1.500, 0.983], [0.010, 1.460, 0.981], [0.007, 1.428, 0.992], [0.004, 1.412, 1.008]].map(([u, y, z]) => at(u, y, z))); put(M(pipe(c.getPoints(14), 0.0026, new THREE.Vector3(1, 0, 0), { seg: 8 })), 0, 0, 0);
+    put(M(new THREE.TorusGeometry(0.0085, 0.0040, 7, 16).rotateY(Math.PI / 2)), xw - 0.002, 1.410, 1.011); }
   // roller: white weather wrap when stowed, charcoal fabric once it unrolls
   const roller = markDynamic(new THREE.Group()); root.add(roller);
-  const rollMat = markDynamic(new THREE.MeshStandardMaterial({ color: 0xf0efea, roughness: 0.75 }));
-  const rollMesh = markDynamic(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, W + 0.03, 30), rollMat));
-  rollMesh.rotation.x = Math.PI / 2; rollMesh.castShadow = rollMesh.receiveShadow = true; roller.add(rollMesh);
-  for (const s of [-1, 1]) { // end cap collar + spring housing
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.03, 26), mat('trimAluminum')); col.rotation.x = Math.PI / 2; col.position.z = s * (W / 2 + 0.03); roller.add(col);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 26), vinyl); cap.rotation.x = Math.PI / 2; cap.position.z = s * (W / 2 + 0.056); roller.add(cap);
-  }
-  const wrapCol = new THREE.Color(0xf0efea), outCol = new THREE.Color(0x55585d);
-  const flap = markDynamic(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.05, 0.2), new THREE.MeshStandardMaterial({ color: 0x5a5d62, roughness: 0.9, side: THREE.DoubleSide })));
-  flap.rotation.y = -Math.PI / 2; root.add(flap); flap.castShadow = true;
-  // arm heads: rounded housing that swallows the roller end and tapers onto the arm
-  const hs = new THREE.Shape();
-  hs.absarc(0, 0, 0.056, -0.25, Math.PI + 0.25, false);
-  hs.quadraticCurveTo(-0.05, -0.1, -0.03, -0.17); hs.lineTo(0.03, -0.17); hs.quadraticCurveTo(0.05, -0.1, 0.0543, -0.0139); hs.closePath();
-  const headGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.074, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.014, bevelSegments: 5, curveSegments: 18 });
-  headGeo.translate(0, 0, -0.037);
-  const heads = new THREE.InstancedMesh(headGeo, creamMat(), 2); heads.castShadow = heads.receiveShadow = true; heads.frustumCulled = false; root.add(markDynamic(heads));
-
-  const fabric = twoSided(new Sheet(18, 16, fabricMaterial(1)), 1);
+  const rollMat = markDynamic(new THREE.MeshStandardMaterial({ color: 0xf0efea, roughness: 0.75, normalMap: wrinkles(), normalScale: new THREE.Vector2(0.5, 0.5) }));
+  const rollMesh = markDynamic(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, W, 32, 1), rollMat));
+  rollMesh.rotation.x = Math.PI / 2; rollMesh.position.z = zc; rollMesh.castShadow = rollMesh.receiveShadow = true; roller.add(rollMesh);
+  zA.forEach((z, k) => { const s = k ? 1 : -1, e = zc + s * W / 2, cyl = (r, l, m, d) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 26).rotateX(Math.PI / 2), m); o.position.z = e + s * d; roller.add(o); return o; };      // beside the cloth 2.7 cm of bare steel tube, then a white collar with a screw
+    cyl(0.0485, 0.030, mat('trimAluminum'), 0.0130); const w = Math.abs(z - s * 0.060 - e) - 0.026; cyl(0.0510, w, vinyl, 0.026 + w / 2); const sc = new THREE.Mesh(boltGeo(0.0052, 0.005).rotateY(Math.PI), steel); sc.position.set(-0.0505, 0.004, e + s * 0.040); roller.add(sc); });
+  const wrapCol = new THREE.Color(0xf0efea), outCol = new THREE.Color(0x4e5157);
+  // valance: hangs on the camper's side of the roller, its lower edge a little curled and wavy; dark outside, daylight comes through on the inside (8330, 5603)
+  const flap = new Sheet(28, 5, valance()); { const o = new THREE.Mesh(flap.geo, charcoal()); o.castShadow = true; o.frustumCulled = false; flap.mesh.add(o); } root.add(markDynamic(flap.mesh));
+  // arm heads: smooth cast housings, straight on the wall's side, round over the roller and tapering into the arm (5683, 2824, 5813)
+  const ring = (y, x0, x1, w, r = 0.022) => roundQuad(x0, x1, w, w, Math.min(r, (x1 - x0) * 0.48), Math.min(r, (x1 - x0) * 0.48), { arc: 4, side: 1, end: 1 }).map(([x, z]) => [x, y, z]);
+  const headGeo = ringLoft([ring(-0.158, 0.0140, 0.0550, 0.0510, 0.010), ring(-0.128, 0.0040, 0.0555, 0.0535, 0.015), ring(-0.094, -0.0120, 0.0555, 0.0580), ring(-0.060, -0.0290, 0.0555, 0.0625), ring(-0.030, -0.0450, 0.0555, 0.0660), ring(0, -0.0545, 0.0550, 0.0670, 0.026), ring(0.026, -0.0510, 0.0505, 0.0665, 0.028), ring(0.044, -0.0400, 0.0400, 0.0630, 0.030), ring(0.056, -0.0250, 0.0250, 0.0560, 0.024)], { crown: 0.006, capSteps: 2 });
+  const fabric = twoSided(new Sheet(18, 16), W);
   root.add(markDynamic(fabric.mesh));
-  const lowArm = new Bars(2, 0.05, 0.022, white), brace = new Bars(4, 0.042, 0.02, white), outArm = new Bars(2, 0.074, 0.034, white);
-  const strut = new Bars(2, 0.009, 0.009, mat('plasticBlack'));
-  root.add(lowArm.mesh, brace.mesh, outArm.mesh, strut.mesh);
+  // The scissor on each side: rigid pieces, each a group with its joint at the origin, y along the bar, x toward the wall when folded. A pair of slide bars flanks everything;
+  // the braces run between them; the U-shaped outer arm covers the braces and lies between the slide bars, its face just proud of theirs (5911, 8330)
+  const TOP = LA + 0.052, arms = zA.map((z, k) => { const s = k ? 1 : -1, piece = (name, list) => { const g = markDynamic(new THREE.Group()); g.name = 'rearAwning' + name; for (const [o, x, y, zz] of list) { o.position.set(x, y, zz); o.castShadow = o.receiveShadow = true; g.add(o); } root.add(g); return g; };
+    const prof = new THREE.ExtrudeGeometry(new THREE.Shape([[0.031, -0.0305], [0.031, -0.0275], [-0.0195, -0.0275], [-0.0195, 0.0275], [0.031, 0.0275], [0.031, 0.0305], [-0.0205, 0.0305], [-0.0225, 0.0298], [-0.0240, 0.0275], [-0.0240, -0.0275], [-0.0225, -0.0298], [-0.0205, -0.0305]].reverse().map(([a, b]) => new THREE.Vector2(a, -b))), { depth: LC - 0.131, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    const slot = [box(0.0030, 0.0140, 0.0028, mat('plasticBlack')), -OFF - 0.0540, LC + 0.012, -s * 0.0490 + (k ? 0 : 0.008)];
+    const slides = [-1, 1].flatMap((q) => [[rbox(0.041, TOP + 0.0395, 0.0155, white, { r: 0.0045, seg: 2 }), 0.0065, (TOP - 0.0395) / 2, q * 0.0403], [box(0.031, 0.0010, 0.0095, dark), 0.0065, TOP + 0.0001, q * 0.0403]]);      // rectangular tube, dark where it is open at the top
+    for (let i = 0; i < 6; i++) slides.push([M(new THREE.CylinderGeometry(0.0022, 0.0022, 0.001, 7).rotateX(Math.PI / 2), dark), 0.008, 0.503 - i * 0.0385, -s * 0.0482]);      // row of holes in the inner one
+    for (const y of [0.0, 0.700, LA]) slides.push([M(boltGeo(0.0062, 0.0040, 9).rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2), steel), 0.0065, y, -s * 0.0480]);
+    slides.push([box(0.034, 0.0045, 0.066), 0.0065, -0.0365, 0], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, 0.0403], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, -0.0403]);
+    const bar = (L) => rbox(0.028, L, 0.044, white, { r: 0.0035, seg: 1 }), red = new THREE.MeshStandardMaterial({ color: 0xb0201c, roughness: 0.5 }), pale = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.5 });
+    return { z,
+      outer: piece('Arm', [[M(prof), 0, -0.015, 0], [M(headGeo, creamMat()), -OFF, LC, k ? 0 : 0.008], slot, [M(boltGeo(0.0088, 0.0050, 10).rotateY(Math.PI), steel), -0.0238, LC - 0.200, 0], [box(0.0040, 0.0100, 0.0040, dark), 0.0300, 0.330, 0.0290]]),
+      slides: piece('Slides', slides),
+      brace: piece('Brace', [[bar(LB + 0.026), 0, LB / 2 - 0.001, 0], [box(0.0170, 0.0900, 0.0008, red), 0.001, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), 0.004, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), -0.003, LB - 0.090, -0.0222]]),      // a red warning label by the elbow, on the side the photo shows
+      link: piece('Link', [[rbox(0.025, 0.480, 0.038, white, { r: 0.0035, seg: 1 }), 0, 0.221, 0]]),
+      strut: piece('Strut', [[M(new THREE.CylinderGeometry(0.0088, 0.0088, 0.640, 12), mat('plasticBlack')), 0, 0.320, 0], [M(new THREE.CylinderGeometry(0.0104, 0.0104, 0.030, 12), mat('plasticBlack')), 0, 0.628, 0]]),
+      rod: piece('StrutRod', [[M(new THREE.CylinderGeometry(0.0040, 0.0040, 0.420, 10), dark), 0, 0.210, 0]]) }; });
 
-  const settle = new Settle(), Zp = new THREE.Vector3(0, 0, 1), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const settle = new Settle();
   let ext = 0, rollAngle = 0, lastLen = 0;
   const pose = (e, wob = 0) => {
     const k = link(Math.max(0, e + wob * 0.012));
-    const lift = 3.280 - rest.H[1];                  // roller axis height when stowed
-    const hx = xw - U0 - k.H[0], hy = k.H[1] + lift * (1 - e * 0.35);
-    // the two parallel arm layers sit side by side across the channel
-    zA.forEach((z, i) => {
-      const s = i ? 1 : -1, p = (q, dz) => at(U0 + q[0], q[1], z + dz);
-      lowArm.set(i, p(k.S, -s * 0.014), p(k.Pk, -s * 0.014), Zp);
-      brace.set(i * 2, p([0, yT], s * 0.009), p(k.E, s * 0.009), Zp);
-      brace.set(i * 2 + 1, p(k.Pk, s * 0.009), p(k.Q, s * 0.009), Zp);
-      const eb = p(k.E, s * 0.036), hd = new THREE.Vector3(hx, hy, z + s * 0.036);
-      outArm.set(i, eb, hd.clone().lerp(eb, 0.1), Zp);
-      strut.set(i, at(0.022, yT - 0.42, z), p([k.E[0] - 0.028, k.E[1] + 0.02], 0), Zp); // hides behind the folded arms
-      _q.setFromAxisAngle(Zp, k.tilt); heads.setMatrixAt(i, _m.compose(new THREE.Vector3(hx, hy, z + s * 0.012), _q, one));
-    });
-    heads.instanceMatrix.needsUpdate = true;
-    roller.position.set(hx, hy, zc);
+    const hx = xw - U0 - k.H[0], hy = k.H[1];
+    const place = (g, q, dir, z) => { g.position.copy(at(U0 + q[0], q[1], z)); g.rotation.z = Math.atan2(dir[0], dir[1]); };
+    for (const A of arms) {
+      place(A.outer, k.E, k.d, A.z); place(A.slides, k.S, k.d, A.z); place(A.brace, [0, yT], k.b, A.z); place(A.link, k.Pk, k.b, A.z);
+      const g0 = [-0.012, 2.608], g1 = [k.E[0] - k.b[0] * 0.050, k.E[1] - k.b[1] * 0.050], v = [g1[0] - g0[0], g1[1] - g0[1]]; place(A.strut, g0, v, A.z); place(A.rod, g1, [-v[0], -v[1]], A.z);      // gas strut from the channel to the elbow
+    }
+    roller.position.set(hx, hy, 0);
     const r = THREE.MathUtils.lerp(Rst, Rout, Math.min(1, e * 1.1));
     rollMesh.scale.set(r, 1, r);
     rollMat.color.lerpColors(wrapCol, outCol, seg(e, 0.06, 0.2));
     const len = Math.hypot(hx - xw, hy - yRail);
     rollAngle += (len - lastLen) / r; lastLen = len; rollMesh.rotation.y = rollAngle;
     const sag = 0.05 * e + wob * 0.04;
-    fabric.mesh.visible = e > 0.02; flap.visible = e > 0.12;
-    if (fabric.mesh.visible) fabric.update((u, v) => [
+    fabric.mesh.visible = e > 0.02; flap.mesh.visible = e > 0.12;
+    if (fabric.mesh.visible) { fabric.shown(len); fabric.update((u, v) => [
       THREE.MathUtils.lerp(xw - 0.02, hx, v),
       THREE.MathUtils.lerp(yRail, hy + r, v) - sag * Math.sin(Math.PI * v) * (0.5 + 0.5 * Math.sin(Math.PI * u)),
-      zc + (u - 0.5) * W]);
-    const drop = 0.2 * seg(e, 0.12, 0.4);
-    flap.scale.y = Math.max(0.01, drop / 0.2); flap.position.set(hx - r - 0.003, hy - drop / 2, zc);
+      zc + (u - 0.5) * W]); }
+    const drop = 0.265 * seg(e, 0.12, 0.4);
+    if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [hx + r + 0.003 + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, hy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
   };
   const motor = motorSound(railFixed);
   const light = createLight({
@@ -347,7 +365,7 @@ function rearAwning(app, group) {
   app.onUpdate((dt) => { const w = settle.tick(dt); if (ext !== lastE || Math.abs(w - lastW) > 1e-4) { pose(ext, w); lastE = ext; lastW = w; } });
   pose(0);
   const api = awningApi(app, 'awning.rear', act, motor);
-  registerInteractable([rollMesh, railFixed, fabric.mesh, heads, outArm.mesh], {
+  registerInteractable([rollMesh, railFixed, fabric.mesh, flap.mesh, ...arms.flatMap((A) => [...A.outer.children, ...A.slides.children, ...A.brace.children, ...A.link.children])], {
     id: 'awning.rear', label: "Rear power awning (7')", group: 'Awnings',
     action: () => api.toggle(), state: api.state, verb: () => (act.target > 0.5 ? 'Retract' : 'Extend'), extra: extras(api),
   });

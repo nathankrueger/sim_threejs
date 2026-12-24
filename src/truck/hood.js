@@ -2,15 +2,16 @@
 // folded chin that drops between the lamps to the grille's top bar (9575, 2772). Its rear edge bows forward round the cowl panel; hinged near the rear corners; lined underside.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { D, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
 import { TM } from './mats.js';
 import { patch } from './loft.js';
+import { subdivide } from './sculpt.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const GAP = 0.0045;                                        // shut line
-/** Lower edge of the nose: 14 mm over the grille's bar, climbing beside the lamps' slanted ends, then along their tops. */
-export const noseEdge = (z) => { const t = (Math.abs(z) - 0.570) / 0.072, e = 0.06, c = 0.5 * (Math.sqrt(t * t + e * e) - Math.sqrt((t - 1) ** 2 + e * e) + 1); return NOSE.lip + (NOSE.lampTop - NOSE.lip) * c; };
+/** Lower edge of the nose: level with the lamps' tops all the way across; between the lamps the gloss black strip follows below it (front-face.js; 9575). */
+export const noseEdge = () => NOSE.lampTop;
+export const EDGE_R = 0.0045;                                    // both sheets round over into the shut line with this radius: the gap lies in a soft dark band, not in a line thinner than a pixel that breaks up into dashes
 
 /** Grid of points rows[i][j] → indexed geometry facing (row direction × column direction), or the other way with flip. */
 export function sheet(rows, flip = false) {
@@ -21,14 +22,17 @@ export function sheet(rows, flip = false) {
 }
 /** Normals of a grid of R × C points from second-order differences along both directions: uneven spacing leaves no trace in the reflections. */
 export function gridNormals(g, R, C) {
-  const p = g.attributes.position.array, n = new Float32Array(p.length), I = g.index.array, F = [0, 0, 0];
+  const p = g.attributes.position.array, n = new Float32Array(p.length), I = g.index.array, none = new Uint8Array(R * C);
   const diff = (a, b, c) => { const o = [0, 0, 0]; let h1 = 0, h2 = 0; for (let k = 0; k < 3; k++) { h1 += (p[b + k] - p[a + k]) ** 2; h2 += (p[c + k] - p[b + k]) ** 2; } h1 = Math.sqrt(h1); h2 = Math.sqrt(h2); for (let k = 0; k < 3; k++) { const u = h1 > 1e-7 ? (p[b + k] - p[a + k]) / h1 : 0, v = h2 > 1e-7 ? (p[c + k] - p[b + k]) / h2 : 0; o[k] = h1 < 1e-7 ? v : h2 < 1e-7 ? u : (u * h2 + v * h1) / (h1 + h2); } return o; };
   for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
     const q = 3 * (i * C + j), a = diff(i ? q - 3 * C : q, q, i < R - 1 ? q + 3 * C : q), b = diff(j ? q - 3 : q, q, j < C - 1 ? q + 3 : q);
-    const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = Math.hypot(x, y, z); if (l < 1e-9) { n[q + 1] = 1; continue; } n[q] = x / l; n[q + 1] = y / l; n[q + 2] = z / l;
+    const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = Math.hypot(x, y, z); if (l < 1e-9) { none[i * C + j] = 1; continue; } n[q] = x / l; n[q + 1] = y / l; n[q + 2] = z / l;
   }
+  // where several points of a row lie on one spot, they take the normal of the next one along the row
+  const take = (a, b) => { if (none[a] && !none[b]) { for (let k = 0; k < 3; k++) n[a * 3 + k] = n[b * 3 + k]; none[a] = 0; } };
+  for (let i = 0; i < R; i++) { const o = i * C; for (let j = 1; j < C; j++) take(o + j, o + j - 1); for (let j = C - 2; j >= 0; j--) take(o + j, o + j + 1); }
   // agree with the winding
-  let s = 0; for (let t = 0; t < I.length; t += 3) { const [A, B, D] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((k) => p[B + k] - p[A + k]), v = [0, 1, 2].map((k) => p[D + k] - p[A + k]); s += (u[1] * v[2] - u[2] * v[1]) * n[A] + (u[2] * v[0] - u[0] * v[2]) * n[A + 1] + (u[0] * v[1] - u[1] * v[0]) * n[A + 2]; } void F;
+  let s = 0; for (let t = 0; t < I.length; t += 3) { const [A, B, D] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((k) => p[B + k] - p[A + k]), v = [0, 1, 2].map((k) => p[D + k] - p[A + k]); s += (u[1] * v[2] - u[2] * v[1]) * n[A] + (u[2] * v[0] - u[0] * v[2]) * n[A + 1] + (u[0] * v[1] - u[1] * v[0]) * n[A + 2]; }
   if (s < 0) for (let i = 0; i < n.length; i++) n[i] = -n[i];
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return g;
 }
@@ -43,12 +47,12 @@ export function buildHood(root, out, paint) {
   const seg = (a, b, n, k = 0) => Array.from({ length: n }, (_, i) => { const t = i / n; return [a, b, t - k * Math.sin(2 * Math.PI * t) / (2 * Math.PI)]; });
   const COL = [...seg(0, 1, 18), ...seg(1, 2, 14, 0.4), ...seg(2, 3, 14, 0.5), ...seg(3, 4, 12), ...seg(4, 5, 18), ...seg(5, 6, 12), ...seg(6, 7, 10), ...seg(7, 8, 8), [8, 8, 0]];
   const less = (a, b) => 0.5 * (a + b - Math.sqrt((a - b) ** 2 + 0.0004));         // toward the cowl the shut line cuts across the slope: the columns close up ahead of it
-  const knots = (X) => { const e = HOOD.dome.zu(X), f = HOOD.foot.zu(X), s = HOOD.shut.zu(X) - GAP / 2, [i, o] = grooveZ(X), w = 0.022; return [0, i, o - 0.030, o + 0.004, less(e - w, s - 0.085), less(e + w, s - 0.050), less(f, s - 0.022), s - 0.006, s]; };
-  const zCol = (c, X) => { const K = knots(X), [a, b, t] = COL[c]; return K[a] + (K[b] - K[a]) * t; };
-  // front lip: the crowned middle rolls over in one broad curve that starts 14 cm behind the nose, the shelf beside it over a crisp edge (9575, 1957, 9458)
+  const knots = (X) => { const e = HOOD.dome.zu(X), f = HOOD.foot.zu(X), s = HOOD.shut.zu(X) - GAP / 2, [i, o] = grooveZ(X), w = 0.022; return [0, i, o - 0.030, o + 0.004, less(e - w, s - 0.085), less(e + w, s - 0.050), less(f, s - 0.022), s - EDGE_R, s]; };
+  const zCol = (c, X) => { const K = knots(X), [a, b, t] = COL[c]; return K[a] + (K[b] - K[a]) * (a === 7 ? Math.sin(t * Math.PI / 2) : t); };
+  // front lip: the crowned middle rolls over in a clear crest 8 cm deep, the shelf beside it over a tighter edge (9575, 1957, 9458)
   const lip = (z, zAt) => {
     let X = 5.26; for (let k = 0; k < 40; k++) X = noseX(hoodSkin(X, zAt(X)));             // where the top would meet the nose
-    const w = ss(0.71, 0.50, Math.abs(z)), rx = 0.022 + 0.118 * w, ry = 0.020 + 0.072 * w, yc = hoodSkin(X, zAt(X)), za = zAt(X - rx), a = [X - rx, hoodSkin(X - rx, za)], yb = yc - ry, b = [noseX(yb), yb], e = 1e-3, m = (hoodSkin(X - rx, za) - hoodSkin(X - rx - e, zAt(X - rx - e))) / e, q = [a[0] + rx * 0.5, a[1] + m * rx * 0.5], r = [noseX(yb + ry * 0.5), yb + ry * 0.5];
+    const w = ss(0.71, 0.50, Math.abs(z)), rx = 0.022 + 0.058 * w, ry = 0.020 + 0.028 * w, yc = hoodSkin(X, zAt(X)), za = zAt(X - rx), a = [X - rx, hoodSkin(X - rx, za)], yb = yc - ry, b = [noseX(yb), yb], e = 1e-3, m = (hoodSkin(X - rx, za) - hoodSkin(X - rx - e, zAt(X - rx - e))) / e, q = [a[0] + rx * 0.5, a[1] + m * rx * 0.5], r = [noseX(yb + ry * 0.5), yb + ry * 0.5];
     const at = (t) => { const u = 1 - t, B = [u ** 4, 4 * u ** 3 * t, 6 * u * u * t * t, 4 * u * t ** 3, t ** 4], c = [X, yc]; return [0, 1].map((k) => B[0] * a[k] + B[1] * q[k] + B[2] * c[k] + B[3] * r[k] + B[4] * b[k]); };      // no curvature at either end
     return { X, yc, rx, za, yb, at };
   };
@@ -68,14 +72,15 @@ export function buildHood(root, out, paint) {
     return P;
   };
   const half = Array.from({ length: NC }, (_, c) => column(c)), NR = half[0].length;
-  // side edge rolls down into the shut line
-  const edge = half[NC - 1], down = (d, dz) => edge.map((p, i) => { const q = edge[Math.max(0, i - 1)], r = edge[Math.min(NR - 1, i + 1)], tx = r[0] - q[0], ty = r[1] - q[1], l = Math.hypot(tx, ty) || 1, k = i > NR - 6 || i < NP - 1 ? 0 : 1; return [p[0] + (ty / l) * d * k, p[1] - (tx / l) * d * k, p[2] + dz]; });
-  half.push(down(0.0010, 0.0008), down(0.0030, 0.0012), down(0.016, 0.0012));
+  // side edge: the last columns round over into the shut line, square to the sheet's own profile
+  const sunk = (P, d, dz = 0) => P.map((p, i) => { const q = P[Math.max(0, i - 1)], r = P[Math.min(NR - 1, i + 1)], tx = r[0] - q[0], ty = r[1] - q[1], l = Math.hypot(tx, ty) || 1, k = i > NR - 6 || i < NP - 1 ? 0 : 1; return [p[0] + (ty / l) * d * k, p[1] - (tx / l) * d * k, p[2] + dz]; });
+  const last = half[NC - 1]; for (let c = 0; c < NC; c++) { const [k, , t] = COL[c]; if (k >= 7) half[c] = sunk(half[c], EDGE_R * (1 - Math.cos((k === 8 ? 1 : t) * Math.PI / 2))); }
+  half.push(sunk(last, EDGE_R + 0.0030), sunk(last, 0.016));
   const all = [...half.slice(1).reverse().map((P) => P.map((p) => [p[0], p[1], -p[2]])), ...half];
   const skin = add(sheet(Array.from({ length: NR }, (_, i) => all.map((P) => at(...P[i]))), true), paint, 'hood'); skin.castShadow = true;
   { // normals of the top from the surface itself, not from the grid
     const N = skin.geometry.attributes.normal, e = 5e-4, C = all.length, P = (X, z) => [bowX(X, z), hoodSkin(X, z), z];
-    for (let i = 0; i < NT; i++) for (let j = 3; j < C - 3; j++) { const [X, , z] = all[j][i + NP], a = P(X + e, z), b = P(X - e, z), c = P(X, z + e), d = P(X, z - e), u = a.map((v, k) => v - b[k]), v = c.map((q, k) => q - d[k]), n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n); N.setXYZ((i + NP) * C + j, n[0] / l, n[1] / l, n[2] / l); }
+    const R0 = COL.length - COL.findIndex(([k]) => k === 7) + 2; for (let i = 0; i < NT; i++) for (let j = R0; j < C - R0; j++) { const [X, , z] = all[j][i + NP], a = P(X + e, z), b = P(X - e, z), c = P(X, z + e), d = P(X, z - e), u = a.map((v, k) => v - b[k]), v = c.map((q, k) => q - d[k]), n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n); N.setXYZ((i + NP) * C + j, n[0] / l, n[1] / l, n[2] / l); }
   }
 
   // ------------------------------------------------------------- underside
@@ -91,20 +96,20 @@ export function buildHood(root, out, paint) {
   // --------------------------------------------- SUPER DUTY, pressed out of the nose in body colour (9575)
   {
     const H = 0.0385, LW = 0.083, ADV = 0.0985, SP = 0.056, yMid = 1.2875, letters = superDutyShapes(), geos = []; let pen = 0;
-    for (const ch of 'SUPER DUTY') {
+    const W = [...'SUPER DUTY'].reduce((w, ch) => w + (ch === ' ' ? SP : ADV), 0) - (ADV - LW), slant = (P) => P.map((q) => new THREE.Vector2(pen + q.x * LW - W / 2 + 0.32 * (q.y - 0.5) * H, (q.y - 0.5) * H * 0.91));
+    for (const ch of 'SUPER DUTY') {                               // 3 mm of wall and a 2 mm bevel, as wide on every edge
       if (ch === ' ') { pen += SP; continue; }
-      const q = new THREE.ExtrudeGeometry(letters[ch], { depth: 0.0018, bevelEnabled: true, bevelThickness: 0.0030, bevelSize: 0.036, bevelOffset: -0.036, bevelSegments: 1, curveSegments: 2 });
-      q.scale(LW, H, 1); q.translate(pen, 0, 0); geos.push(q); pen += ADV;
+      const L = letters[ch], sh = new THREE.Shape(slant(L.getPoints(2))); sh.holes = L.holes.map((h) => new THREE.Path(slant(h.getPoints(2))));
+      const q = new THREE.ExtrudeGeometry(sh, { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0020, bevelSize: 0.0022, bevelOffset: -0.0022, bevelSegments: 1, curveSegments: 2 }); q.deleteAttribute('uv'); geos.push(q); pen += ADV;
     }
-    const W = pen - (ADV - LW), g = new TessellateModifier(0.009, 6).modify(mergeGeometries(geos.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })));   // short edges: strokes follow the curved nose
+    const g = subdivide(mergeGeometries(geos), 0.011);           // short edges: strokes follow the curved nose
     const roll = new Map(), faceX = (z, y) => { const k = Math.round(Math.abs(z) * 500); if (!roll.has(k)) roll.set(k, lip(k / 500, () => k / 500)); const L = roll.get(k); if (y <= L.yb) return noseX(y); let lo = 0, hi = 1; for (let i = 0; i < 18; i++) { const t = (lo + hi) / 2; if (L.at(t)[1] > y) lo = t; else hi = t; } return L.at(lo)[0]; };
-    const face = (z, y) => new THREE.Vector3(...at(faceX(z, y), y, z)), pos = g.attributes.position, e = 1e-3, a = new THREE.Vector3(), b = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      const yl = pos.getY(i) - H / 2, z = -(pos.getX(i) - W / 2 + 0.32 * yl), y = yMid + yl * 0.91, h = pos.getZ(i) - 0.0004;        // base just inside the skin
-      const P = face(z, y); a.subVectors(face(z, y + e), P); b.subVectors(face(z + e, y), P); const N = a.cross(b).normalize(); if (N.x < 0) N.negate();
-      pos.setXYZ(i, P.x + N.x * h, P.y + N.y * h, P.z + N.z * h);
+    const face = (z, y) => new THREE.Vector3(...at(faceX(z, y), y, z)), pos = g.attributes.position, nor = g.attributes.normal, e = 1e-3, a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {                          // set on the nose with its own frame, so faces and bevels take the nose's curve into their reflections
+      const y = yMid + pos.getY(i), z = -pos.getX(i), h = pos.getZ(i) - 0.0024, P = face(z, y); a.subVectors(face(z, y + e), P).normalize(); b.subVectors(P, face(z + e, y)).normalize(); const N = b.clone().cross(a).normalize();
+      pos.setXYZ(i, P.x + N.x * h, P.y + N.y * h, P.z + N.z * h); const n = b.multiplyScalar(nor.getX(i)).addScaledVector(a, nor.getY(i)).addScaledVector(N, nor.getZ(i)).normalize(); nor.setXYZ(i, n.x, n.y, n.z);
     }
-    g.computeVertexNormals(); add(g, paint, 'hoodSuperDutyLetters');
+    add(g, paint, 'hoodSuperDutyLetters');
   }
   out.hoodPivot = pivot; out.hood = skin; out.hoodRestY = Y0;
 }
@@ -122,6 +127,6 @@ function superDutyShapes() {
     R: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, 0.52], [0.93, 0.45], [1, 0.38], [1, 0], [1 - tx, 0], [1 - tx, 0.32], [1 - tx - 0.08, 0.4], [tx, 0.4], [tx, 0]], [bowlHole]),
     D: sh([[0, 0], [0, 1], [1 - c, 1], [1, 1 - c], [1, c], [1 - c, 0]], [[[tx, ty], [1 - tx, ty], [1 - tx, 1 - ty], [tx, 1 - ty]]]),
     T: sh([[0, 1], [1, 1], [1, 1 - ty], [m + tx / 2, 1 - ty], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 1 - ty], [0, 1 - ty]]),
-    Y: sh([[0, 1], [tx, 1], [tx, 0.62], [1 - tx, 0.62], [1 - tx, 1], [1, 1], [1, 0.52], [1 - c, 0.42], [m + tx / 2, 0.42], [m + tx / 2, 0], [m - tx / 2, 0], [m - tx / 2, 0.42], [c, 0.42], [0, 0.52]]),
+    Y: sh([[0, 1], [0.21, 1], [m, 0.66], [0.79, 1], [1, 1], [m + tx * 0.58, 0.46], [m + tx * 0.58, 0], [m - tx * 0.58, 0], [m - tx * 0.58, 0.46]]),     // slanted arms meeting over the stem (9575)
   };
 }

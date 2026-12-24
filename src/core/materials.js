@@ -137,7 +137,7 @@ const defs = {
     color: 0x0a1222, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.025,
     envMapIntensity: 1.25, sheen: 0.0,
   }),
-  truckBlackTrim: () => new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.55 }),
+  truckBlackTrim: () => new THREE.MeshStandardMaterial({ color: 0x222221, roughness: 0.55 }),
   truckBlackGloss: () => new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.15, clearcoat: 1 }),
   leatherTan: () => {
     const s = T.leatherette('tan', '#aa9074');

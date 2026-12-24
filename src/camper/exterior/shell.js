@@ -7,6 +7,7 @@ import { CAMPER, OPENINGS, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 
@@ -309,14 +310,21 @@ function buildSeam(group) {
     }
     if (cur) runs.push(cur);
   }
-  // cream vinyl-capped flange: flat 42 mm band with a raised centre bead between two grooves (photos 5813, 1370)
-  const cross = [[-0.006, -0.021], [0.007, -0.021], [0.01, -0.0185], [0.01, -0.0105], [0.0072, -0.009], [0.0145, -0.0065], [0.0168, -0.003],
-    [0.0168, 0.003], [0.0145, 0.0065], [0.0072, 0.009], [0.01, 0.0105], [0.01, 0.0185], [0.007, 0.021], [-0.006, 0.021]].reverse(); // sweep()'s up axis points down for this loop direction
+  // 35 mm high cream flange with rounded shoulders, a half-round insert bead pressed between two fine grooves (5813, 5911, 3057)
+  const half = [[0.0062, -0.0175], [0.0098, -0.0158], [0.0118, -0.0125], [0.0122, -0.0092], [0.0088, -0.0084], [0.0088, -0.0078], [0.0128, -0.0070], [0.0152, -0.0042], [0.0160, 0]];
+  const cross = [[-0.006, -0.0175], ...half, ...half.slice(0, -1).reverse().map(([u, v]) => [u, -v]), [-0.006, 0.0175]].reverse(); // sweep()'s up axis points down for this loop direction
   const cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
-  const geos = runs.filter((r) => r.length >= 3).map((r) => toCreasedNormals(sweepCapped(r, cross), 0.5));
-  const m = new THREE.Mesh(mergeGeometries(geos), cream);
-  m.castShadow = m.receiveShadow = true; m.name = 'seamMolding'; m.userData.exPart = 'seam';
-  group.add(m);
+  const thin = (r) => { const o = [r[0]]; for (let i = 1; i < r.length - 1; i++) { const a = o[o.length - 1]; if (a.t.dot(r[i + 1].t) < 0.999998 || a.n.dot(r[i + 1].n) < 0.999998 || r[i + 1].p.clone().sub(a.p).normalize().dot(a.t) < 0.9999995) o.push(r[i]); } o.push(r[r.length - 1]); return o; };      // where it runs straight, its ends are enough
+  const geos = runs.filter((r) => r.length >= 3).map((r) => toCreasedNormals(sweepCapped(thin(r), cross), 0.5));
+  // beside the door it ends in a moulded cap, a little fuller than the flange, close against the door's frame; the rail is held by two dark screws next to it (5813, 5911)
+  const F = OPENINGS.entryDoor.frameZ, screws = [];
+  for (const [z, s] of [[F[0], -1], [F[1], 1]]) {
+    const q = new RoundedBoxGeometry(0.0205, 0.0385, 0.0155, 3, 0.0068).toNonIndexed(); q.deleteAttribute('uv'); q.translate(C.rearWallX - 0.0085, yR, z + s * 0.0072); geos.push(q);
+    for (const d of [0.0355, 0.0455]) { const k = new THREE.SphereGeometry(0.0030, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(Math.PI / 2); k.translate(C.rearWallX - 0.0108, yR - 0.0086, z + s * d); screws.push(k); }
+  }
+  const m = new THREE.Mesh(mergeGeometries(geos.map((g) => { g.deleteAttribute('uv'); return g; })), cream), k = new THREE.Mesh(mergeGeometries(screws), new THREE.MeshStandardMaterial({ color: 0x2a2b28, roughness: 0.6 }));
+  m.castShadow = m.receiveShadow = true; m.name = 'seamMolding'; m.userData.exPart = k.userData.exPart = 'seam';
+  group.add(m, k);
 }
 
 /** Open sweep with flat end caps (molding ends cleanly at frames/hatches). */

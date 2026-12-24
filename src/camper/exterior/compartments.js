@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS, IN } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, lathe, tube, cylinderBetween } from '../../core/geom.js';
+import { rbox, lathe, tube, cylinderBetween, roundedRectShape } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { buildHatch } from './hatch.js';
-import { labelPlane } from './util.js';
+import { labelPlane, roundQuad, ringLoft } from './util.js';
+import { softEdges } from './rear-steps.js';
 import { markDynamic } from './merge.js';
 import { hondaEU2200i } from './generator.js';
 import { cylinder20lb } from './lp-tank.js';
@@ -310,28 +311,33 @@ function waterHeater(app, group) {
 function underStairs(app, group) {
   const s = OC.underStairs;
   let trayRef = null;
-  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 0.8, r: 0.035, latches: 2, openAngle: 1.3, back: 'smooth',
+  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 1.44, r: 0.056, latchPos: [[-0.2205, -0.0905], [0.2195, -0.0905]], openAngle: 1.45, back: 'smooth', thin: true,      // two cam locks well in from the lid's ends (5813, 8330, 3058)
     beforeToggle: (act) => {
       if (act.target < 0.5 && app.devices['step.removable']?.onBumper?.()) { flash('Remove the 3rd step first'); return false; }
       if (act.target < 0.5 && app.devices['rear.steps']?.folded?.()) { flash('Fold the rear steps down first'); return false; }          // folded up they lie on the deck, in the hatch's way
-      if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1500); return false; }
+      const st = app.devices['step.removable']; if (act.target < 0.5 && st?.moving?.()) { const t = setInterval(() => { if (st.moving()) return; clearInterval(t); if (!st.onBumper()) act.open(); }, 60); return false; }      // the lid waits until the step is out of its way
+      if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 2000); return false; }
       return true;
     } });
   app.devices.underStairs = { blocking: () => H.act.target > 0.5 || (trayRef && trayRef.target > 0.5) };
   const w = H.w, h = H.h;
-  // long black plastic tray that slides out rearward over the bumper (photos 3058/3059)
-  const T = markDynamic(new THREE.Group()); H.tub.add(T);
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0x232425, roughness: 0.7 });
-  const tw = w - 0.06, td = 0.74, th = h - 0.07;
-  const trayBottom = rbox(tw, 0.012, td, trayMat, { r: 0.004 }); trayBottom.position.set(0, -h / 2 + 0.012, -td / 2 - 0.02); T.add(trayBottom);
-  for (const sx of [-1, 1]) { const wall = rbox(0.012, th, td, trayMat, { r: 0.003 }); wall.position.set(sx * (tw / 2), -h / 2 + th / 2 + 0.006, -td / 2 - 0.02); T.add(wall); }
-  const front = rbox(tw, th, 0.012, trayMat, { r: 0.003 }); front.position.set(0, -h / 2 + th / 2 + 0.006, -0.02); T.add(front);
-  const back = front.clone(); back.position.z = -td - 0.02; T.add(back);
-  const strap = tube([[-0.06, -h / 2 + th + 0.01, -0.02], [0, -h / 2 + th + 0.04, -0.01], [0.06, -h / 2 + th + 0.01, -0.02]], 0.006, new THREE.MeshStandardMaterial({ color: 0x0a0a0a }));
-  T.add(strap);
-  const trayAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { T.position.z = t * 0.62; } });
+  // the lid: a thin plate with a raised middle; under the passenger-side lock a white moulded tab to lift it by (5813, 3058)
+  { const a = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRectShape(w - 0.052, h - 0.052, 0.036), { depth: 0.0006, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, 0.0110), mat('hatchPlastic')); a.receiveShadow = true; H.door.add(a);
+    const t = new THREE.Shape(); t.moveTo(-0.0110, 0); t.lineTo(0.0110, 0); t.quadraticCurveTo(0.0095, -0.0120, 0.0070, -0.0235); t.lineTo(-0.0070, -0.0235); t.quadraticCurveTo(-0.0095, -0.0120, -0.0110, 0); const g = new THREE.ExtrudeGeometry(t, { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1, curveSegments: 6 }), P = g.attributes.position;
+    for (let k = 0; k < P.count; k++) P.setZ(k, P.getZ(k) + 0.0010 + 0.0090 * Math.sin(Math.min(1, -P.getY(k) / 0.020) * 1.35)); g.computeVertexNormals(); const tab = new THREE.Mesh(g, mat('plasticWhite')); tab.position.set(0.2195, -h / 2 + 0.0280, 0.0125); tab.castShadow = true; H.door.add(tab); }
+  // moulded tub, 1.40 m long, in the passenger half of the hold (3058, 3059): walls leaning in toward the bottom, a rolled rim all round, a loop of black webbing to pull it by. Slid out it tips
+  // until it lies on the front edge of the deck and its end hangs 14 cm lower
+  const LEN = 1.40, TH = 0.175, X0 = 0.1465, sill = -h / 2 + 0.012, OUT = 1.31, TILT = 0.125, EDGE = 0.548, deckY = CAMPER.bumper.topY + 0.004 - (s.y[0] + 0.012);
+  const P = markDynamic(new THREE.Group()), T = markDynamic(new THREE.Group()); P.position.y = sill; H.tub.add(P); P.add(T);
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x36373a, roughness: 0.6 }), web = new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.95, side: THREE.DoubleSide });
+  const at = (y, d) => roundQuad(-LEN / 2 + d, LEN / 2 - d, 0.247 - d, 0.247 - d, Math.max(0.012, 0.040 - d * 0.6), Math.max(0.012, 0.040 - d * 0.6), { arc: 5, side: 1, end: 1 }).map(([a, b]) => [X0 - b, y, a - LEN / 2 - 0.022]), lean = (y) => 0.0235 + 0.0165 * (1 - y / TH);
+  const skin = [at(0, 0.20).map(([, y, z]) => [X0, y, z]), at(0, lean(0) + 0.010), at(0.0030, lean(0) + 0.003), at(0.012, lean(0)), at(TH - 0.028, lean(TH - 0.028)), at(TH - 0.028, 0.0030), at(TH - 0.024, 0), at(TH - 0.006, 0), at(TH, 0.0060), at(TH, 0.0200), at(TH - 0.005, 0.0260), at(0.012, lean(0) + 0.0040), at(0.0055, lean(0) + 0.012)];
+  const front = new THREE.Mesh(softEdges(ringLoft(skin, { crown: 0, capSteps: 1 }), 0.8), trayMat); front.name = 'underStairsTray'; front.castShadow = front.receiveShadow = true; T.add(front);
+  const strap = (() => { const c = new THREE.CatmullRomCurve3([[-0.090, 0.004], [-0.083, -0.030], [-0.060, -0.066], [-0.030, -0.086], [0, -0.092], [0.030, -0.086], [0.060, -0.066], [0.083, -0.030], [0.090, 0.004]].map(([x, y]) => new THREE.Vector3(x, y, 0))), N = 28, pos = [], idx = []; for (let k = 0; k <= N; k++) { const q = c.getPoint(k / N), t = c.getTangent(k / N), e = Math.min(1, (0.004 - q.y) / 0.03); for (const m of [-1, 1]) pos.push(q.x - t.y * m * 0.0190, q.y + t.x * m * 0.0190, -0.010 - 0.012 * (1 - e) + 0.006 * Math.sin(Math.PI * k / N) + m * 0.002); if (k) { const a = k * 2; idx.push(a - 2, a, a - 1, a - 1, a, a + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, web); m.position.set(0.1450, TH - 0.002, 0); m.castShadow = true; T.add(m); return m; })();
+  const trayAct = new Actuator({ duration: 1.9, ease: ease.inOut, apply: (t) => { const q = THREE.MathUtils.smoothstep(t, 0.45, 1) * TILT; T.position.z = t * OUT; P.rotation.x = q; P.position.y = sill + Math.max(0, deckY + EDGE * Math.tan(q)); } });
   trayRef = trayAct;
-  registerInteractable([front, strap, trayBottom], {
+  registerInteractable([front, strap], {
     id: 'underStairs.tray', label: 'Under-stairs slide-out tray', group: 'Compartments',
     action: () => { playSfx('drawer', H.root, { zone: 'outside' }); trayAct.toggle(); },
     state: () => (trayAct.target > 0.5 ? 'Out' : 'In'), verb: () => (trayAct.target > 0.5 ? 'Slide in' : 'Slide out'),
@@ -342,20 +348,9 @@ function underStairs(app, group) {
       return true;
     },
   });
-  // sewer hose (corrugated, stored long)
-  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x7d858c, roughness: 0.55 });
-  const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.7, 20, 40, false), hoseMat);
-  { const p = hose.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 + 0.06 * Math.sin(y * 260); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } hose.geometry.computeVertexNormals(); }
-  hose.rotation.x = Math.PI / 2; hose.position.set(-w / 2 + 0.08, -h / 2 + 0.045, -0.42); T.add(hose);
-  const fit = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x1b1b1b })); fit.rotation.x = Math.PI / 2; fit.position.set(-w / 2 + 0.08, -h / 2 + 0.045, -0.06); T.add(fit);
-  // wheel chocks (yellow) + leveling blocks (orange)
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xe8b81a, roughness: 0.6 });
-  for (let i = 0; i < 2; i++) {
-    const chock = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 3), yellow);
-    chock.rotation.x = Math.PI / 2; chock.position.set(0.05 + i * 0.16, -h / 2 + 0.05, -0.15); T.add(chock);
-  }
-  const orange = new THREE.MeshStandardMaterial({ color: 0xe0601c, roughness: 0.6 });
-  for (let i = 0; i < 4; i++) { const blk = rbox(0.2, 0.04, 0.2, orange, { r: 0.01 }); blk.position.set(w / 2 - 0.15, -h / 2 + 0.025 + i * 0.042, -0.45); T.add(blk); }
+  // in it a coiled black power cable (3059). The driver half is empty hold with an upright post a little way in (3058)
+  { const p = []; for (let k = 0; k <= 84; k++) { const a = k / 84 * Math.PI * 7, e = 1 + 0.06 * Math.sin(a * 0.83); p.push(new THREE.Vector3(X0 + Math.cos(a) * 0.145 * e, 0.022 + k / 84 * 0.040 + 0.010 * Math.sin(a * 2.3), -0.62 + Math.sin(a) * 0.225 * e)); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 150, 0.0068, 7), new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.6 })); m.castShadow = m.receiveShadow = true; T.add(m); }
+  { const post = rbox(0.045, h - 0.004, 0.090, new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.9 }), { r: 0.002, seg: 1 }); post.position.set(-0.2430, 0, -0.145); H.tub.add(post); }
   return H;
 }
 

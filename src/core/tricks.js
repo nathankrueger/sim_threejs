@@ -1,17 +1,17 @@
-// The small specialities of single materials: lap sealant, gauze, insect screen, brightwork, the underbody's light, metallic flake, window glass. Each used to be a shader of its own, half
-// a second of compiling for three lines that differ. They stand together in one text now, and a number says which of them a material has. Those with a coat of gloss (flake, glass) and
+// The small specialities of single materials: lap sealant, gauze, insect screen, brightwork, the underbody's light, car paint, window glass. Each used to be a shader of its own, half
+// a second of compiling for three lines that differ. They stand together in one text now, and a number says which of them a material has. Those with a coat of gloss (paint, glass) and
 // those without are two kinds anyway, so each kind only carries its own.
 import * as THREE from 'three';
 
-export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, FLAKE = 6, GLASS = 7;
+export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7;
 
-/** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; GLASS: gain) */
+/** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; GLASS: gain, how much of the tint counts for someone looking out) */
 export function trick(m, n, a = [0, 0, 0]) {
   const A = new THREE.Vector3(...a, ...[0, 0, 0].slice(a.length)); m.userData.look = `trick ${n} ${a}`;                    // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = function (sh) {
     sh.uniforms.trick = { value: n }; sh.uniforms.trickA = { value: A };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float trick;\nvarying vec3 vTrick;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrick = position; if ( trick > 5.5 ) vTrick = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrick = position;');
     const lit = this?.userData?.lzPatched; let f = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS);
     for (const [k, t] of Object.entries(lit ? { ...PARTS, envmap_physical_pars_fragment: GI } : PARTS)) f = f.replace(`#include <${k}>`, () => t);
     sh.fragmentShader = f;
@@ -22,9 +22,7 @@ export function trick(m, n, a = [0, 0, 0]) {
 const PARS = `uniform float trick;
 uniform vec3 trickA;
 varying vec3 vTrick;
-#ifdef USE_CLEARCOAT
-vec3 flakeHash( vec3 c ) { return fract( sin( vec3( dot( c, vec3( 127.1, 311.7, 74.7 ) ), dot( c, vec3( 269.5, 183.3, 246.1 ) ), dot( c, vec3( 113.5, 271.9, 124.6 ) ) ) ) * 43758.5453 ) - 0.5; }
-#else
+#ifndef USE_CLEARCOAT
 float threads( float x, float w ) {
 	float f = max( length( vec2( dFdx( x ), dFdy( x ) ) ) * 1.25, 1e-4 ), a = x - 0.5 * f, b = x + 0.5 * f;
 	float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
@@ -44,19 +42,14 @@ if ( trick < 1.5 ) { // dust stains on the sealant
 }
 #endif`,
   normal_fragment_maps: `#include <normal_fragment_maps>
-#ifdef USE_CLEARCOAT
-if ( trick < 6.5 ) { // fine metallic flake in the base coat (hash of the place in the world, fades with distance); the clear coat stays mirror-smooth
-	vec3 fp = vTrick * 1400.0; vec3 fh = flakeHash( floor( fp ) );
-	float fw = length( fwidth( fp ) ), fa = 0.35 * clamp( 1.6 - fw, 0.0, 1.0 );
-	normal = normalize( normal + fh * fa );
-}
-#else
+#ifndef USE_CLEARCOAT
 if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition ) + 0.25 * normal );      // gauze: threads are round, one sees the side of them that faces the eye
 #endif`,
   lights_fragment_end: `
 #if defined( RE_IndirectSpecular )
 #ifdef USE_CLEARCOAT
-if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * 0.06 ); }   // glassy top coat: sky and trunks read on the doors
+float gz = 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ); gz *= gz;
+if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * ( 0.06 + 0.9 * gz * gz ) ); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
 #else
 if ( trick > 3.5 && trick < 4.5 ) { // brightwork
 	if ( trickA.z > 0.0 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryViewDir, 0.75 ), trickA.z );
@@ -72,7 +65,8 @@ bool glassOut = ownRoom > 2.5 && ownRoom < 3.5 ? lzOuterFace : gl_FrontFacing;  
 bool glassOut = gl_FrontFacing;
 #endif
 #if defined( RE_IndirectSpecular )
-if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? trickA.x : 0.35 ); clearcoatRadiance = wr / ( 1.0 + dot( wr, vec3( 0.333 ) ) * 0.06 ); radiance *= glassOut ? 1.0 : 0.3; }
+if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? mix( trickA.x, 0.8, gz ) : 0.35 );      // at a glancing angle glass mirrors nearly everything: no more than there is
+	 clearcoatRadiance = wr / ( 1.0 + dot( wr, vec3( 0.333 ) ) * 0.06 ); radiance *= glassOut ? 1.0 : 0.3; }
 #endif
 #endif
 #include <lights_fragment_end>
@@ -85,6 +79,7 @@ if ( trick > 3.5 && trick < 4.5 ) reflectedLight.directSpecular = min( reflected
   opaque_fragment: `
 #ifdef USE_CLEARCOAT
 if ( trick > 6.5 ) { // what you see through glass fades with its tint, the reflection on top does not
+	if ( ! glassOut ) diffuseColor.a *= trickA.y;
 	gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );
 } else {
 #else

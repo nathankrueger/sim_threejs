@@ -34,6 +34,13 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Side edge of the roof | y 3.287 at the rear, 3.312 at x 1.45, crisp corner x 2.765, y 3.175 | 5546, 9458, 1370, 2824 | A |
 | Middle of the roof | low gable, 3.44 at the rear, 3.46 at most; step at \|z\| 0.64 to 0.68; shoulders fall 19 cm per metre | 5597, 5813, 8489, 5614 | B |
 | Cabover underside | y 2.143 | drawing: 46 in | A |
+| Steps in the rear wall (outer zones 1.8 cm proud) | \|z\| 0.615 to 0.665 on the driver side, 0.605 to 0.655 on the passenger side | 5813, 5911 | A |
+| The same step, passenger side, height by height (NOT built: the model's is upright) | its middle: z 0.60 at y 3.14, 0.615 at 2.67, 0.635 at 2.28, 0.65 at the seam (2.01), 0.64 at 1.81, 0.625 at 1.61, 0.61 at the lettering (1.29) and 0.60 at 1.01; it runs through the dash of "10-2EXCD", and the W and K stand clear of it on the flat | 5813; 5911 agrees from the roof to the seam, but stays at 0.645 below it; 3057 for the dash | B |
+| Rear deck | top y 0.975, front edge x -2.650, its straight middle z -0.311 to 0.445, corners x -2.355, \|z\| 1.203; lip 4.6 cm | 5813, 5911, 8330, 5683 | A |
+| Folding steps | bolts x -2.621, y 0.8725; upper tread's edge x -2.855, y 0.761; lower one x -3.073, y 0.555, 57.7 cm wide between the plates | 5813, 5911, 8330 | A |
+| 3rd step | 59 x 21.5 cm, tread y 1.187, rail y 1.341, middle z 0.066 | 5813, 8330 | A |
+| Ladder | rails z -0.835 and -0.531, 13 cm off the wall; treads y 1.294 + 0.3075 each | 5813, 5911, 3059 | A |
+| Rear jacks | tube 5.3 cm, middle z -1.142 and 1.117, head's underside y 1.891 and 1.874, foot 0.64 | 5813, 5597, 5683 | A |
 
 ## Heights inside
 
@@ -83,6 +90,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
 | Side awning, stowed | cover y 3.15 to 3.23, folded arms 3.08 to 3.15, front at z 1.36, gap between the arms x -0.44 to -0.36 | 9458, 5546, 2824 | A |
+| Rear awning, stowed | arms at z -0.956 and 0.961, their ends y 1.846, foot 1.566; roller y 3.27, 11 cm off the wall; housings y 3.112 to 3.335 | 5813, 5597, 5683, 2824 | A |
+| Rear awning, out | roller 2.23 m from the wall at y 3.17, elbow 1.04 m at 2.41, joint on the wall y 3.022 | 8330 | C |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
@@ -95,6 +104,12 @@ A window's `inner` rectangle is the hole in its cream frame inside; the outer on
 ## The truck's end behind the box
 
 The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.00 (2824 and 5683, both sides, 1 cm). The box is 3.5 to 6 cm behind it: the small gap the owner asked for. The old notes that put the lamp at -1.29 used a camera that hung on the box's wrong edge.
+
+Read again on 24 December, edge against edge at full size: on the passenger side (2824) 3.4 cm at y 1.31, 4.7 cm at y 1.08, 5.2 cm at y 1.00; on the driver side (5683) 5 cm at y 1.45, 7 cm at 1.33, 8.7 cm at 1.15. It widens downward because the box's front leans back; through it one sees the tub's white side wall. Built: 3.5 cm at the bed rail, 4.3 cm at the upper lens, 8 cm at the box's lower edge, the same on both sides (`tests/clearance.test.mjs` keeps it so). The box's front face is flat: the sweep of the lower front wall belongs to that wall alone.
+
+The bed side round the lamp stands upright up to 4 cm below the rail while the rest of it leans in from 10 cm below: the edge of that field comes down 5 cm ahead of the lamp (x -0.95) and turns over the lamp's front corner in a quarter circle of 9 cm (5683, 2824, 6810; B).
+
+Behind the bumper one looks into a dark recess: the sill under the end of the bed floor, with an oval hole left of the middle (z -0.21, 9 x 6 cm) and a slot at z 0.39, 10 cm long (5911, 6070). The owner wants it "sunken down in and black": built 9 cm further in than the bed sides end, x -1.112, the line of the bed floor's end. The two photos alone would put it nearer to the bumper, x -1.16 (slot) to -1.24 (oval hole), but they miss each other by 3 to 5 cm there (C).
 
 ## Where the photos do not agree
 
@@ -110,5 +125,4 @@ For whoever builds the single parts:
 
 - Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
 - The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
-- Rear awning: its end caps cover part of the red corner lamps, which stand free beside them in 8489 (lamp: middle at z 1.055, y 3.145, 7 x 11 cm with its base).
 - Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.
