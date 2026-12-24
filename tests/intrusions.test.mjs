@@ -63,6 +63,24 @@ test('no inside part pokes out through the camper shell', { timeout: 200000 }, a
   assert.equal(list.length, 0, `inside parts sticking out of the camper (shell: ${r.shell.join(', ')}):\n  ${list.slice(0, 40).join('\n  ')}`);
 });
 
+// The cabin's own ceiling and walls are not drawn from outside, but they throw shadows: where the ceiling's cloth and the rear wall came out through the rounded rear corners, a thin dark
+// slit stood in the smooth side wall below the roof (user, 2026-12-24). Rays from outside must meet the outer skin first, and a good millimetre before anything else.
+test('the cabin\'s ceiling and walls stay inside the outer skin', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'), list = [], ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), out = {}; let shell, n = 0, least = 9; app.root.updateMatrixWorld(true);
+    app.parts.camperExterior.group.traverse((m) => { if (m.name === 'camperShell') shell = m; else if (m.isMesh && /^(ceiling|innerWall|noseUpper|noseLower|bedPlatformBase|wingFloor)/.test(m.name)) { m.material = m.material.clone(); m.material.side = THREE.DoubleSide; list.push(m); } });
+    const scan = (x, y, z, dx, dy, dz) => { o.set(x, y, z).applyMatrix4(app.root.matrixWorld); d.set(dx, dy, dz).transformDirection(app.root.matrixWorld); ray.set(o, d); const s = ray.intersectObject(shell, false)[0]; if (!s) return; ray.far = s.distance + 0.0015; const h = ray.intersectObjects(list, false)[0]; ray.far = Infinity; n++; if (!h) return;
+      const p = app.root.worldToLocal(h.point).toArray().map((q) => q.toFixed(3)).join(', '), e = (out[h.object.name] ||= { n: 0, worst: -9, at: '' }), g = (s.distance - h.distance) * 1000; e.n++; if (g > e.worst) { e.worst = g; e.at = p; } };
+    for (const s of [1, -1]) {
+      for (let y = 2.60; y < 3.30; y += 0.015) { for (let x = -2.118; x < -1.95; x += 0.004) scan(x, y, s * 2, 0, 0, -s); for (let z = 1.10; z < 1.235; z += 0.004) scan(-3, y, s * z, 1, 0, 0); }      // the rear corners, from the side and from behind
+      for (let y = 1.70; y < 3.30; y += 0.04) for (let x = -1.95; x < 3.38; x += 0.04) scan(x, y, s * 2, 0, 0, -s);
+      for (let x = -2.11; x < 3.38; x += 0.02) for (let z = 1.06; z < 1.23; z += 0.01) scan(x, 4.5, s * z, 0, -1, 0); }      // the edges of the roof and the nose, from above
+    return { n, meshes: list.length, out: Object.entries(out).map(([k, e]) => `${k}: ${e.n} rays, up to ${e.worst.toFixed(1)} mm outside, at ${e.at}`) };
+  });
+  console.log(`   ${r.n} rays, ${r.meshes} pieces of the inner skin`); assert.ok(r.n > 10000 && r.meshes >= 8); assert.deepEqual(r.out, []);
+});
+
 test('in the bath there is nothing but the bath: no ceiling cloth, no wallpaper, no shell', { timeout: 90000 }, async (t) => {
   const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge');
   t.after(() => rig.close());

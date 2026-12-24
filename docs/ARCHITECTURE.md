@@ -9,7 +9,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
   - `xr(inches)` = x measured forward from the camper's rear inner wall, in inches.
   - Where each number comes from and how sure it is: `docs/MEASURES.md`. Check it there, and in several photos, before moving anything.
   - The ceiling is not flat: ask `ceilingYAt(x, z)` (`K.ceil` inside), and build walls that reach it with `ceilWall()` (`kit.js`). `K.CEIL` is only its highest line.
-  - The outside is not flat either: `camper/exterior/contour.js` knows the surface (`bodyHalfWidth`, `frontXAt`, `roofRise`; `roofYAt`, `roofTiltAt` in `shell.js`). `onWall()` puts parts on it.
+  - The outside is not flat either: `camper/exterior/contour.js` knows the surface (`bodyHalfWidth`, `frontXAt`, `roofRise`, `skinZ` = how far out the skin reaches, rounded edges included; `roofYAt`, `roofTiltAt` in `shell.js`). The body is one closed mesh: rounded edges and side panels share their corners. `onWall()` puts parts on it.
   - The light border between room and outdoors (`lzShell` in `core/lightzones.js`) follows both. After changing either shape, check that no outer surface counts as indoors, or it turns black (test `roof`).
 - Everything that belongs to the rig is parented under `app.root`. Phase 2 physics will move that group, so attach rig objects there, never to `app.scene`.
 
@@ -190,9 +190,9 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `exposure` | a dark step when walking in through the door |
 | `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front or lid set into its cabinet instead of lying on it |
 | `engine` | the engine Explode shows: stroke, rod length, firing order, valves clear of the pistons, gears in mesh; nothing built or drawn while Explode is shut, no new shader when it opens, no trace after it closes |
-| `intrusions` | outside parts poking into the cabin and the reverse |
+| `intrusions` | outside parts poking into the cabin and the reverse; the cabin's own ceiling and walls coming out through the skin: from outside they are not drawn, but their shadow stands on it as a dark slit |
 | `roof` | parts on the roof that hover over it or sink into it: a part set on a slope or near the edge must be bent to it (`lieOnRoof` in `camper/exterior/roof-bed.js`); outer skin that counts as indoors |
-| `shell` | folds, creases and notches in the camper's outer skin (no browser) |
+| `shell` | folds, creases and notches in the camper's outer skin, open seams in it, directions that jump between neighbouring corners (no browser). Real edges (the roof's step, the rear wall's) stand in a list with the photos that show them |
 | `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole); the TV off its arm, or air in one of the arm's joints |
 | `stays` | gas struts and stays (list in `src/core/stays.js`): each end within 2 mm of the part it is fastened to over the whole movement, no stretching, nothing passed through |
 | `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield (plain sums, no browser) |
