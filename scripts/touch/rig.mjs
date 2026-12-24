@@ -37,7 +37,7 @@ export class Rig {
   }
   tree(a) { return (a._t ||= new Tree(a.P, a.from, a.n)); }
   /** all islands with pose p (null: at rest); those of meshes that a pose does not touch are the same objects every time */
-  islands(p = null) { if (!p) return this.base.flat(); const ch = new Map(p.ch.map((c) => [c.i, c])); return this.base.flatMap((L, i) => { const c = ch.get(i); if (!c) return L; const m = this.D.meshes[i]; return this._mesh(i, m, c.geo ?? m.geo, c.m ?? m.m, c.shown ?? m.shown); }); }
+  islands(p = null) { if (!p) return this.base.flat(); const ch = new Map(p.ch.map((c) => [c.i, c])); return this.base.flatMap((L, i) => { const c = ch.get(i); if (!c) return L; const m = this.D.meshes[i]; return this._mesh(i, c.inst ? { ...m, inst: c.inst } : m, c.geo ?? m.geo, c.m ?? m.m, c.shown ?? m.shown); }); }
   dist(a, b, lim, enough = 0, at = null) { return treeDist(this.tree(a), this.tree(b), lim, enough, at); }
 
   /** Groups of islands that hang together. known: pairs of islands (objects) that touch, from an earlier go */
