@@ -120,7 +120,11 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - The bath reflects its own baked light, not the cabin probe. In there, a roughness under 0.1 means chrome.
 
 ## Walking (`core/walker.js`)
-- `src/core/headspace.js` maps everything drawn in the camper (static parts in a 4 cm grid, moving parts as live boxes); the walker keeps the camera 10 cm clear of it, so new furniture needs no special head-room rules.
+- `src/core/headspace.js` maps everything drawn in the camper and round the rig: static parts in 4 cm grids (one for the room, one for the ground outside, without what lies behind the walls of the big colliders), moving parts where they are right now, as boxes or, where a box would be mostly air, as cells of their own. The walker keeps the camera 10.5 cm clear of it, so new furniture, doors and trays need no special rules and no colliders of their own.
+- Outside, moving parts also stop the walker's body (from 47 cm up; steps are marked `userData.tread` on their group and don't), nobody ducks more than 24 cm by himself, and an open door or a pulled-out tray is walked round. Inside only the head is checked: the aisle is too narrow for more.
+- The places of the cabinets' fronts (`addFront`) stay closed to the head when they are open: you look in from in front.
+- `walk.fresh` (set by `setMode`): wherever the walker is put, he is moved out of what stands there in the first step.
+- The camera's near plane follows the width of the picture (`_applyFov`), so that its corners are never further away than the head is kept clear.
 - Pure physics, no three.js: `stepWalker(state, mx, mz, world, dt, jump)`, sub-stepped to 5 cm. Floors are solid from below, pushes that do not end free are refused, and feet never go below `world.floorAt` in the cabin.
 
 ## Device bus — cross-module wiring (`app.devices[id]`)
@@ -167,6 +171,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | Test | Guards against |
 |---|---|
 | `walker`, `walk-rig` | falling through floors, getting stuck, walking through walls (unit tests + fuzzed walks on the real rig) |
+| `openings-out`, `openings-push`, `openings-in` | the head getting into anything: everything that opens (listed from the running rig) is opened and walked into from all sides, standing, crouching, running, at 60 and 5 pictures a second; doors that open on somebody; minutes of wandering with everything open. Judged by the drawn triangles, not by `headspace.js` |
 | `picking` | visible controls that cannot be clicked, open or closed |
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
