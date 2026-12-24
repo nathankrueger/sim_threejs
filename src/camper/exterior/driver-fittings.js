@@ -33,7 +33,7 @@ export function warningLabel(w, h, lines) {
 // ---------------------------------------------------------------- fresh water, gravity fill (3061)
 function freshFill(group) {
   const g0 = onWall('left', U.freshFill.x, U.freshFill.y, 0), white = boxMat(abs()), g = new THREE.Group(); group.add(g0); g0.scale.setScalar(1.09); g0.add(g); g.position.z = -0.0220; addCut('freshFill', g0.position.toArray(), [0.0560, 0.0560, 0.0100], 0.0559, 2);      // the dish is let into the wall, only its rim lies on it
-  const dish = turned([[0.0530, 0], [0.0530, 0.0035], [0.0505, 0.0068], [0.0440, 0.0082], [0.0385, 0.0062], [0.0330, -0.0040], [0.0290, -0.0150], [0.0270, -0.0215], [0, -0.0215]].reverse(), white, 64); dish.position.z = 0.0225; g.add(dish);
+  const dish = turned([[0.0530, -0.0060], [0.0530, 0.0035], [0.0505, 0.0068], [0.0440, 0.0082], [0.0385, 0.0062], [0.0330, -0.0040], [0.0290, -0.0150], [0.0270, -0.0215], [0, -0.0215]].reverse(), white, 64); dish.position.z = 0.0225; g.add(dish);
   for (const a of [0.52, 2.62, 4.71]) screwAt(g, Math.cos(a) * 0.0462, Math.sin(a) * 0.0462, 0.0300);
   const spout = turned([[0.0145, 0.003], [0.0185, 0.003], [0.0185, 0.017], [0.0150, 0.0185], [0.0140, 0.010]].reverse(), white, 36); g.add(spout); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0145, 32), new THREE.MeshBasicMaterial({ name: 'spoutDark', color: 0x050608 })); hole.position.z = 0.0125; g.add(hole);
   // ribbed cap on its strap: off, it hangs below the dish
@@ -94,7 +94,7 @@ export function furnaceVent(group) {
 
 // ---------------------------------------------------------------- 30 A inlet: steel flange on a black gasket, a low stepped lid between two hinge ears (3060 open, 8489 and 5683 shut); returns what the cord code needs
 export function shoreInlet(group) {
-  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = Object.assign(new THREE.MeshStandardMaterial({ color: 0xc4c6c8, roughness: 0.22, metalness: 0.60 }), { name: 'inletSteel' }), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
+  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = Object.assign(new THREE.MeshStandardMaterial({ color: 0xc4c6c8, roughness: 0.33, metalness: 0.45 }), { name: 'inletSteel' }), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
   g.add(turned([[0.0565, -0.0005], [0.0565, 0.0018], [0.0540, 0.0021], [0.0400, 0.0021]].reverse(), mat('rubberBlack'), 48));
   const ring = turned([[0.0535, 0.0018], [0.0535, 0.0040], [0.0525, 0.0050], [0.0430, 0.0050], [0.0420, 0.0035]].reverse(), steel, 48); g.add(ring); for (const a of [0.785, 2.356, 3.927, 5.498]) screwAt(g, Math.cos(a) * 0.0478, Math.sin(a) * 0.0478, 0.0050, 0.0034);
   const well = turned([[0.0430, 0.0045], [0.0425, 0.0030], [0, 0.0030]].reverse(), black, 40), body = turned([[0.0345, 0.0030], [0.0345, 0.0130], [0.0330, 0.0145], [0, 0.0145]].reverse(), black, 36); g.add(well, body);
