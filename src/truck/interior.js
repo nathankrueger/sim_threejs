@@ -79,7 +79,7 @@ export function buildInterior(app, root, { cab }) {
   // SUPER DUTY rubber liners: trays with a rolled lip that folds over the sill and climbs the toe board. The driver's has its own shape: foot rest, block under the brake pedal (5490, 5491, 7874)
   {
     const bump = ribTex(), lm = std('matLiner', { color: 0x2a2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 2.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
-    const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.768 - 0.030 * ss(3.52, 3.70, x), up = [];
+    const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x), up = [];
     for (let i = 0; i <= 46; i++) up.push(i / 46);
     const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], ends = (n) => { const o = [...lip.map((d) => d / 0.48)]; for (let i = 1; i < n; i++) o.push(lerp(0.040, 0.440, i / n) / 0.48); return [...o, ...lip.map((d) => 1 - d / 0.48).reverse()]; }, us = ends(38), vs = ends(34);
     const rim = (d) => 0.016 * (1 - ss(0.012, 0.036, d)) - 0.012 * (1 - Math.min(1, d / 0.010)) ** 2;      // rolled edge

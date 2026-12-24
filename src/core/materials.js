@@ -141,11 +141,11 @@ const defs = {
   truckBlackGloss: () => new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.15, clearcoat: 1 }),
   leatherTan: () => {
     const s = T.leatherette('tan', '#aa9074');
-    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x857868) });
   },
   leatherTanPerforated: () => {
     const s = T.leatherette('tanperf', '#aa9074', { perforated: true });
-    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x8a6a48) });
+    return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.1, 0.1), sheen: 0.4, sheenColor: new THREE.Color(0x857868) });
   },
   leatherTruckBlack: () => {
     const s = T.leatherette('truckblack', '#2d2d2f');      // real black trim reflects 2.5 to 3.5 percent; darker, it sank to nothing beside the tan (7874, 5490)

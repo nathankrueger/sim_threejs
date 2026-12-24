@@ -8,7 +8,7 @@
 //    the map pocket below, its front bar growing out from behind the field's lower corner (5491);
 //  - black sail inside the mirror mount, its lower edge kinked over the tan panel's top edge (5491, 7874).
 // Every part runs out to the panel's edge or dips under its neighbour; pockets are closed tubs; the painted inner shell lies behind it all.
-// Estimated, not in any photo: pocket depths, everything under the map pocket's wall, the front half of the rear doors (they repeat the front's design).
+// Estimated, not in any photo: pocket depths, everything under the map pocket's wall (it draws back at once below its rim, or it would cut through the scuff plate on the sill), the front half of the rear doors (they repeat the front's design).
 // Panel coordinates: x forward from the hinge, y world height, n inboard of the door's inner shell.
 import * as THREE from 'three';
 import { D, GHO, beltAt, ghZ, offPath, skinY } from './dims.js';
@@ -214,14 +214,14 @@ function buildKit(kind, S, x1) {
   // --------------------------------------------------- lower tan panel (main)
   const [pr, pb, tip, pt] = S.pocket, [, cr] = S.step, [f0, f1] = S.field, [m0, m1] = S.mapR, F0 = S.front[0], YW = m0[1], YBOT = 0.660;
   const stepX = (y) => lerp(tip[0], cr[0], (tip[1] - y) / (tip[1] - cr[1]));
-  const nA = (x, y) => 0.0880 + 0.021 * ss(0.94, 1.20, y) - 0.022 * ss(0.90, 0.64, y) - 0.012 * ss(-0.45, -0.12, x) - 0.036 * ss(0.845, 0.930, y) * ss(-0.24, -0.14, x)
+  const nA = (x, y) => lerp(0.0250, nW(x, y), ss(0.802, 0.834, y)), nW = (x, y) => 0.0880 + 0.021 * ss(0.94, 1.20, y) - 0.022 * ss(0.90, 0.64, y) - 0.012 * ss(-0.45, -0.12, x) - 0.036 * ss(0.845, 0.930, y) * ss(-0.24, -0.14, x)
     + 0.007 * Math.exp(-(((y - tip[1]) / 0.022) ** 2)) * ss(pb[0] - 0.02, pb[0] + 0.05, x) * ss(cr[0] + 0.10, cr[0] + 0.05, x);
   const rA = 0.0080, A = fillet([[ar - 0.002, 1.196], [ar - 0.002, YBOT], [front ? -0.400 : -0.36, YBOT], [front ? -0.230 : -0.22, 0.702], [f1[0] + 0.030, 0.770], [f1[0] + 0.046, 0.842], [f1[0] + 0.036, 0.936], [f1[0] + 0.0035, 0.936], [f1[0] + 0.008, YW], m0, m1, cr, tip, pb, pr, [pr[0], 1.196]],
     [0.004, 0.014, 0.10, 0.06, 0.035, 0.030, 0.004, 0.004, 0.018, 0.024, 0.018, 0.004, 0.0085, S.pocketR[1], 0.012, 0.004], 7);
   const toPocket = (x, y) => (y > YW - 0.02 && y < cr[1] + 0.004 && x > m1[0] - 0.02 && x < f1[0] + 0.012) || (y > tip[1] - 0.012 && x > pr[0] - 0.004);   // edges that open into a pocket: a 1 cm ledge, then the black liner
-  add(relief(A, [], nA, { roll: rA, skirt: (x, y) => (y < tip[1] + 0.001 && y > cr[1] - 0.001 && Math.abs(x - stepX(y)) < 0.0015 ? 0.058 : toPocket(x, y) ? nA(x, y) - rA - 0.012 : 0), cell: 0.022 }), PM.tan(), 'doorPanelMain');
+  add(relief(A, [], nA, { roll: rA, skirt: (x, y) => (y < tip[1] + 0.001 && y > cr[1] - 0.001 && Math.abs(x - stepX(y)) < 0.0015 ? 0.058 : toPocket(x, y) ? nA(x, y) - rA - 0.012 : 0), cell: 0.022, fine: (x, y) => y > 0.798 && y < 0.838 }), PM.tan(), 'doorPanelMain');
   // recessed flange behind the panel's rear edge (5488)
-  add(relief(fillet([[xr + 0.0016, YBOT + 0.0012], [ar + 0.03, YBOT + 0.0012], [ar + 0.03, YL + 0.006], [xr + 0.0016, YL + 0.006]], [0.022, 0.013, 0.013, 0.004], 6), [], (x, y) => nA(ar, y) - 0.022 - 0.017 * ss(1.06, 1.19, y), { roll: 0.012, skirt: 0, cell: 0.03, k: 2, step: 0.04 }), PM.tan(), 'doorPanelFlange');
+  add(relief(fillet([[xr + 0.0016, YBOT + 0.0012], [ar + 0.03, YBOT + 0.0012], [ar + 0.03, YL + 0.006], [xr + 0.0016, YL + 0.006]], [0.022, 0.013, 0.013, 0.004], 6), [], (x, y) => Math.max(0.0140, nA(ar, y) - 0.022 - 0.017 * ss(1.06, 1.19, y)), { roll: 0.012, skirt: 0, cell: 0.03, k: 2, step: 0.04 }), PM.tan(), 'doorPanelFlange');
 
   // ------------------------------------------- forward tan field with the grille
   const GR = front ? [0.011, 0.008, 0.011, 0.013, 0.013] : [0.010, 0.008, 0.010, 0.011, 0.011], gr0 = fillet(S.grille, GR, 5), gsd = sdf([gr0]);
@@ -255,7 +255,7 @@ function buildKit(kind, S, x1) {
   tub(fillet([[pr[0] - 0.004, 1.1785], [pr[0] - G, pr[1]], [pb[0] - G, pb[1] - G], [pb[0] + 0.018, 1.030], [tip[0] - 0.040, 1.030], [tip[0] + G, tip[1] - 0.002], [pt[0] + G + 0.001, pt[1]], [pt[0] + 0.006, 1.1785]], [0.004, 0.01, 0.03, 0.02, 0.02, 0.004, 0.01, 0.004], 5),
     (x, y) => (y > 1.172 ? lerp(0.098, 0.066, ss(-0.030, -0.012, x - pt[0])) : y < tip[1] - 0.004 ? Math.min(nA(x, 1.075) - 0.016, x > tip[0] - 0.055 ? 0.070 : 1) : x > (tip[0] + pb[0]) / 2 ? nB(x, y) - 0.012 : nA(x, y) - 0.013), (x, y) => 0.020 + 0.006 * ss(1.09, 1.03, y), 0.012, 'pocketTub');
   tub(fillet([[m1[0] - G, m1[1] + G], [cr[0] - 0.002, cr[1] + G], [f0[0], f0[1] + G], [f1[0] + G, f1[1] + G], [f1[0] + 0.0105, YW], [f1[0] + 0.004, 0.796], [f1[0] - 0.085, 0.742], [f1[0] - 0.22, 0.704], [m0[0] + 0.01, 0.704], [m0[0] - G, YW]], [0.018, 0.012, 0.03, 0.006, 0.01, 0.03, 0.05, 0.03, 0.02, 0.012], 5),
-    (x, y) => (y < YW - 0.004 && x < f1[0] ? nA(x, YW) - 0.020 : y > 0.918 && x > cr[0] + 0.002 ? nB(x, y) - 0.0125 : nA(x, y) - 0.0135), (x, y) => 0.010 + 0.010 * ss(0.95, 0.70, y), 0.012, 'mapPocketTub');
+    (x, y) => (y < YW - 0.004 && x < f1[0] ? Math.min(nA(x, YW) - 0.020, nA(x, y) - 0.009) : y > 0.918 && x > cr[0] + 0.002 ? nB(x, y) - 0.0125 : nA(x, y) - 0.0135), (x, y) => 0.010 + 0.010 * ss(0.95, 0.84, y) - 0.017 * ss(0.84, 0.80, y), 0.012, 'mapPocketTub');
 
   // ------------------------------------------------- sail inside the mirror mount
   if (front) {
