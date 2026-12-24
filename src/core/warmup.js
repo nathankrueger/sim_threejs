@@ -49,12 +49,10 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const meshes = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.test(app.camera.layers) && !(o._part && !o._part.off)) meshes.push(o); });
   const masks = meshes.map((o) => o.layers.mask), culls = meshes.map((o) => o.frustumCulled), rt = app.composer.readBuffer, sc = rt.scissor.clone(), st = rt.scissorTest, sh = r.shadowMap.needsUpdate, cull = app.detailCull, on = cull?.on;
   for (const o of meshes) { o.layers.mask = 0; o.frustumCulled = false; }
-  // one triangle of each will do: its buffers go to the chip whole, and the chip need not work through seven million triangles for a picture nobody sees (batches keep their own list of pieces)
-  const ranges = new Map(); for (const o of meshes) { const g = o.geometry; if (!o.isBatchedMesh && !Array.isArray(o.material) && g?.drawRange && !ranges.has(g)) { ranges.set(g, [g.drawRange.start, g.drawRange.count]); g.setDrawRange(g.drawRange.start, Math.min(3, g.drawRange.count)); } }
   // three.js would walk through the whole tree of 4,700 objects for each of these little pictures: hand it the lamps and the few meshes, and keep the tree out of it
   const lamps = [], NONE = [], tree = scene.children, before = scene.onBeforeRender, auto = scene.matrixWorldAutoUpdate; scene.traverseVisible((o) => { if (o.isLight) lamps.push(o); }); const kids = [...lamps, ...meshes].filter((o) => o.children.length).map((o) => [o, o.children]); let few = null;
   scene.onBeforeRender = function (...a) { before.apply(this, a); if (few) { scene.children = few; for (const k of kids) k[0].children = NONE; } }; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
-  // a parcel is full after so many shapes or so many megabytes: the big batches stand together at the end of the list, and twelve of them at once held the page for 0.6 s
+  // a parcel is full after so many shapes or so many megabytes: without the second limit two hundred shapes in one parcel held the page for 0.3 s, with it half as long
   const counted = new Set(), weigh = (o) => { const g = o.geometry; let n = 0; if (g?.attributes) for (const a of [g.index, ...Object.values(g.attributes)]) { const q = a?.data || a; if (q?.array && !counted.has(q)) { counted.add(q); n += q.array.byteLength; } } return n; }, weights = meshes.map(weigh), FULL = 6e6;
   const used = new Set(), fresh = (list) => { let n = 0; for (const o of list) for (const m of [].concat(o.material)) { const p = r.properties.get(m).currentProgram; if (p && !used.has(p)) { used.add(p); n++; } } return n; };      // programs drawn with for the first time
   mirrorState.frozen = true; if (cull) cull.on = false; r.shadowMap.needsUpdate = false; rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
@@ -66,7 +64,7 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
       await pace.sent(); last = performance.now(); note(last - t1, `${end - i} shapes from ${i}, ${(bytes / 1e6).toFixed(1)} MB, ${first} new programs, ${Math.round(t5 - t1)} drawing`); if (end - i >= Math.round(batch)) batch = grow(batch, last - t1, 12, 400); parcels++;
     }
   } finally {
-    for (const [g, [start, count]] of ranges) g.setDrawRange(start, count); scene.onBeforeRender = before; scene.matrixWorldAutoUpdate = auto; meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
+    scene.onBeforeRender = before; scene.matrixWorldAutoUpdate = auto; meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
     mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);
