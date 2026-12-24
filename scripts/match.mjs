@@ -89,7 +89,7 @@ async function shot(S, list, o, say) {
   for (const n of list) {
     const P = photo(n), cam = all[P.key]; if (!cam?.pos) { say(`${P.key} has no camera yet (solve … --save)`); continue; }
     const ids = String(o.ids ?? cam.ids ?? '').split('+').filter(Boolean);
-    await S.look(cam, P, size); await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app, { activate } = await import('/src/core/interact.js'); app.setTimeOfDay(time); for (const id of ids) activate(id); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? cam.time ?? 0.5), ids, js: o.js || cam.js || '' });
+    await S.look(cam, P, size); await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app; app.setTimeOfDay(time); for (const id of ids) app.press(id, true); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? cam.time ?? 0.5), ids, js: o.js || cam.js || '' });
     await S.page.waitForTimeout(+(o.settle || 3200)); const out = path.resolve(`${OUT}/${P.key}${o.tag ? '_' + o.tag : ''}`), sim = out + '_sim.png'; await S.page.screenshot({ path: sim });
     execFileSync('python3', ['-c', `
 import sys
@@ -98,7 +98,7 @@ ph, sim, out, crop, size = sys.argv[1:6]; a = ImageOps.exif_transpose(Image.open
 if crop: c = [float(x) for x in crop.split(',')]; k = b.width / W; b = b.crop([round(x * k) for x in c]); a = a.crop([round(x) for x in c])
 s = float(size) / max(a.size); s = min(s, 1.0); a = a.resize((round(a.width * s), round(a.height * s)), Image.LANCZOS); b = b.resize(a.size, Image.LANCZOS)
 p = Image.new('RGB', (a.width * 2 + 12, a.height), (255, 0, 255)) if a.width <= a.height * 1.25 else Image.new('RGB', (a.width, a.height * 2 + 12), (255, 0, 255)); p.paste(a, (0, 0)); p.paste(b, (a.width + 12, 0) if a.width <= a.height * 1.25 else (0, a.height + 12)); p.save(out + '_pair.jpg', quality=92); b.save(out + '_sim.jpg', quality=92)`, path.join('_assets', P.file), sim, out, o.crop || '', String(size)]); fs.unlinkSync(sim);
-    if (ids.length && S.stays) { await S.page.evaluate(async (ids) => { const { activate } = await import('/src/core/interact.js'); for (const id of ids.reverse()) activate(id); }, ids); await S.page.waitForTimeout(900); }       // put it back for the next one
+    if (ids.length && S.stays) { await S.page.evaluate(async (ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }       // put it back for the next one
     say(`${out}_pair.jpg   (photo ${P.w === undefined ? '' : P.w <= P.h * 1.25 ? 'left, simulator right' : 'above, simulator below'})`);
   }
 }

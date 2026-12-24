@@ -79,9 +79,10 @@ export function buildFront(root) {
     }, 40, 2, { flip: s > 0 });
     root.add(new THREE.Mesh(geo, linerMat));
     // inner wall, stopping behind the lamps; open behind the wheel's middle, where the coil spring and the shock stand (0230)
+    // only up to the liner: above it the bay reaches out over the wheel, its battery, air box and bottles stand there (engine-bay*.js closes that space)
     for (const [x0, x1, y0] of [[3.825, 4.140, 0.830], [4.140, 4.580, 1.010], [4.580, 5.065, 0.830]]) {
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.27 - y0, 0.02), TM.underbody());
-      apron.name = 'fenderApron'; apron.position.set((x0 + x1) / 2, (1.27 + y0) / 2, s * 0.70); root.add(apron);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.040 - y0, 0.02), TM.underbody());
+      apron.name = 'fenderApron'; apron.position.set((x0 + x1) / 2, (1.040 + y0) / 2, s * 0.70); root.add(apron);
     }
   }
 
