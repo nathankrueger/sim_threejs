@@ -6,7 +6,8 @@
 // lies upside down on the deck: the upper tread flat on it, the lower tread on the rubber bumpers of the removable step. That is
 // why the UNDERSIDES carry grip pads too: folded, they are the steps you climb to the door.
 //
-// Coordinates here: [e, h] = metres outward from / above the hinge bolt with the treads level and the steps down.
+// Coordinates here: [e, h] = metres outward from / above the hinge bolt with the treads level and the steps down, times K: the outline was first
+// measured against a door frame drawn 3.5 % too large; the joint solve of all photos (docs/MEASURES.md) puts the whole unit at K of that.
 import * as THREE from 'three';
 import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
@@ -15,10 +16,10 @@ import { playSfx } from '../../core/audio.js';
 import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 
-export const HINGE = { in: 0.037, below: 0.107 };       // hinge bolt: behind the deck's front edge, below the deck surface
+const K = 0.965, HINGE = { in: 0.029, below: 0.1025 };  // size of the unit; hinge bolt: behind the deck's front edge, below the deck surface
 const HW = 0.3095, PT = 0.007;                          // half width over the side plates, plate thickness
 const TOP1 = -0.111, TOP2 = -0.3268, UND1 = -0.181, UND2 = -0.380;   // tread tops and undersides
-const DROOP = 0.035;                                    // down, the unit hangs 2° below level (1370, 5813)
+const DROOP = 0.015, FOLD = Math.PI - 0.0205;           // down, the unit hangs a touch below level (5911, 8330); folded, its lower tread rests on the 3rd step's rubber bumpers
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 /** Corners [e, h, r] of an open or closed outline, each rounded by r. */
@@ -66,6 +67,14 @@ function sheet(path, t, z0, z1, material) {
   return across([...p, ...back.reverse()], z0, z1, material, { bevel: 0.0008, crease: 0.7 });
 }
 
+/** Weld bead from a to b: a flat rope with the scales the torch leaves (5911). Lies against whatever is on both sides of it. */
+export function bead(a, b, r, material, { flat = 0.8, seed = 1 } = {}) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), T = B.clone().sub(A).normalize(), U = new THREE.Vector3(0, 1, 0).cross(T).lengthSq() < 0.1 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), N = new THREE.Vector3().crossVectors(T, U).normalize(), M = new THREE.Vector3().crossVectors(T, N), n = Math.max(3, Math.round(L / 0.0032)), S = 7, pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const e = i === 0 || i === n, w = r * (e ? 0.35 : i % 2 ? 1.12 : 0.86) * (1 + 0.14 * Math.sin(i * 1.7 + seed * 2.1) + 0.08 * Math.sin(i * 0.6 + seed)), c = A.clone().addScaledVector(T, (i / n) * L); for (let j = 0; j < S; j++) { const q = j / S * Math.PI * 2; const p = c.clone().addScaledVector(N, Math.cos(q) * w).addScaledVector(M, Math.sin(q) * w * flat); pos.push(p.x, p.y, p.z); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < S; j++) { const p = i * S + j, q = i * S + (j + 1) % S; idx.push(p, q, p + S, q, q + S, p + S); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.name = 'weld'; return m;
+}
+
 let gritMat = null;
 /** Self-adhesive grip pad: grey-brown grit (3057, 3059). Extruded shapes carry UVs in metres. */
 export function gripMaterial() {
@@ -84,9 +93,9 @@ export function gripMaterial() {
  * Build the steps. `root` is the bumper group (rig axes), `edge` = [x of the deck's front edge, y of the deck surface, z of the
  * unit's middle], `beamX` = where the bracket arms end. Returns the actuator (1 = down, 0 = folded) and the clickable parts.
  */
-export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
+export function buildRearSteps(root, { edge: [xE, yD, zM], beamX, thick }) {
   const white = mat('powderWhite'), steel = new THREE.MeshStandardMaterial({ color: 0xc2c4c5, metalness: 0.55, roughness: 0.38 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e9091, metalness: 0.6, roughness: 0.5 }), shade = new THREE.MeshStandardMaterial({ color: 0x100f0e, roughness: 1, envMapIntensity: 0.15 }), grip = gripMaterial(), parts = [];
-  const hinge = new THREE.Group(); hinge.name = 'rearStepBrackets'; hinge.position.set(xE + HINGE.in, yD - HINGE.below, zM); root.add(hinge);
+  const hinge = new THREE.Group(); hinge.name = 'rearStepBrackets'; hinge.position.set(xE + HINGE.in, yD - HINGE.below, zM); hinge.scale.setScalar(K); root.add(hinge);
   const unit = markDynamic(new THREE.Group()); unit.name = 'rearSteps'; hinge.add(unit);
   const put = (m, name) => { m.name = name; m.castShadow = m.receiveShadow = true; unit.add(m); parts.push(m); return m; };
   const zi = HW - PT;                                   // inner faces of the side plates
@@ -101,7 +110,7 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   const w = zi - 0.0002;
   put(sheet([[0.212, -0.1545, 0], [0.2275, -0.153, 0.004], [0.237, TOP1, 0.007], [0.016, TOP1, 0.007], [0.016, -0.141, 0]], 0.004, -w, w, white), 'rearStepTread');            // upper tread: top with its folded-down lips
   put(across(fillet([[0.012, -0.1525], [0.2125, -0.1525], [0.2125, -0.1555], [0.012, -0.1555]]), -w, w, white, { bevel: 0.0005 }), 'rearStepTread');                        // its bottom, tacked to the lip in three places (5911)
-  for (const [z, l] of [[-0.268, 0.056], [0.010, 0.060], [0.272, 0.050]]) { const m = rbox(0.0085, 0.0040, l, white, { r: 0.0019, seg: 3 }); m.position.set(-0.2122, -0.1546, z); put(m, 'rearStepWeld'); }
+  for (const [z, l] of [[-0.268, 0.062], [0.010, 0.060], [0.272, 0.058]]) put(bead([-0.2140, -0.1550, z - l / 2], [-0.2140, -0.1550, z + l / 2], 0.0044, white, { flat: 0.6, seed: z * 40 }), 'rearStepWeld');
   put(sheet([[0.003, -0.139, 0], [0.003, UND1, 0.009], [0.219, UND1, 0.004], [0.219, UND2, 0.011], [0.470, UND2, 0.008], [0.470, TOP2, 0.008], [0.416, TOP2, 0]], 0.0038, -w, w, white), 'rearStepBack');   // one bent sheet: upper underside, back of the riser, lower underside and the lower tread's front lip
   put(across(fillet([[0.2235, -0.1765], [0.230, -0.1765, 0.0055], [0.230, TOP2 - 0.003], [0.2235, TOP2 - 0.003]]), -w - 0.0020, w + 0.0020, white, { bevel: 0.0006 }), 'rearStepRiser');
   put(across(fillet([[0.222, TOP2 - 0.0035], [0.424, TOP2 - 0.0032], [0.424, TOP2 - 0.0012], [0.222, TOP2 - 0.0012]]), -w, w, white, { bevel: 0.0004 }), 'rearStepTread');
@@ -118,7 +127,8 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   pad(0.024, 0.214, TOP1, 0.264, true); pad(0.262, 0.409, TOP2 - 0.0012, 0.270, true);
   pad(0.026, 0.204, -0.1555, 0.262, false); pad(0.026, 0.204, UND1, 0.262, false); pad(0.243, 0.436, UND2, 0.262, false);
   for (const s of [-1, 1]) {                             // weld between the lip's ends and the plates (5911)
-    const bead = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(-0.2350, TOP1 - 0.006, s * (zi - 0.0004)), new THREE.Vector3(-0.2272, -0.149, s * (zi - 0.0004))), 12, 0.0022, 8, false), white); put(bead, 'rearStepWeld');
+    put(bead([-0.2362, TOP1 - 0.004, s * (zi - 0.0010)], [-0.2270, -0.1530, s * (zi - 0.0010)], 0.0040, white, { seed: s }), 'rearStepWeld');
+    put(bead([-0.4550, TOP2 - 0.008, s * (zi + 0.0025)], [-0.4460, TOP2 - 0.052, s * (zi + 0.0025)], 0.0042, white, { seed: 3 + s }), 'rearStepWeld');      // and between the lower tread's front and the plate's edge
   }
 
   // ---------- spring pins on lanyards in the middle of each plate, as in every photo ----------
@@ -152,7 +162,7 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   };
 
   // ---------- clevis brackets under the deck edge: two plates per side, a bolt through both and the hook between them (1370, 5813) ----------
-  const eIn = -(beamX - (xE + HINGE.in)), hD = HINGE.below - 0.0525;               // where the arms meet the beam; underside of the deck
+  const eIn = -(beamX - (xE + HINGE.in)) / K, hD = (HINGE.below - thick) / K;               // where the arms meet the beam; underside of the deck
   const lug = fillet([[0.030, hD, 0], [0.030, 0.028, 0.012], [0.036, 0.012, 0.018], [0.030, -0.024, 0.030], [-0.026, -0.024, 0.030], [-0.050, 0.006, 0.016], [eIn, 0.002, 0], [eIn, hD, 0]]);
   const hex = (r, l) => new THREE.CylinderGeometry(r, r, l, 6).rotateX(Math.PI / 2), disc = (r, l) => new THREE.CylinderGeometry(r, r, l, 28).rotateX(Math.PI / 2);
   const fix = (g, e, h, z, m, name) => { const o = new THREE.Mesh(g, m); o.position.set(-e, h, z); o.name = name; o.castShadow = o.receiveShadow = true; hinge.add(o); return o; };
@@ -177,13 +187,13 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX }) {
   const act = new Actuator({
     duration: 3, ease: ease.linear, value: 1,
     apply: (t) => {                                      // pull the lock, turn the whole staircase over, push the lock back in
-      const k = 1 - ease.inOut(seg(t, 0.08, 0.92)), a = DROOP * (1 - k) - Math.PI * k;
+      const k = 1 - ease.inOut(seg(t, 0.08, 0.92)), a = DROOP * (1 - k) - FOLD * k;
       unit.rotation.z = a; hangLanyards(a);
       lock.position.set(-lockHole[0], lockHole[1], lockZ - 0.045 * Math.min(seg(t, 0, 0.08), 1 - seg(t, 0.92, 1)));
     },
     onArrive: () => playSfx('thunk', hinge, { zone: 'outside', volume: 0.5 }),
   });
   // walking surfaces when folded, above the deck: [outer edge, inner edge] behind the deck's front edge, height
-  const D = (e) => HINGE.in + e, folded = [{ from: D(0.003), to: D(0.219), y: -UND1 - HINGE.below }, { from: D(0.219), to: D(0.4525), y: -UND2 - HINGE.below }];
-  return { act, parts, folded, halfWidth: HW };
+  const D = (e) => HINGE.in + e * K, folded = [{ from: D(0.003), to: D(0.219), y: -UND1 * K - HINGE.below }, { from: D(0.219), to: D(0.4525), y: -UND2 * K - HINGE.below }];
+  return { act, parts, folded, halfWidth: HW * K };
 }

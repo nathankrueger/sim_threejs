@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import { relief, wrapOn, fillet, dense } from './sculpt.js';
 import { DM, ss, lerp, grainUV, skin } from './dash-kit.js';
 import { indoors } from './mats.js';
+import { glassPoint } from './body-cab.js';
+import { gridOn } from './sculpt.js';
+import { mergeGeometries } from '../core/geomfast.js';
 
 /** Smooth monotone curve through [x, v] points. */
 function mono(P) {
@@ -101,6 +104,22 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   }
   { // defroster slot: one thin even dark line in the shadow at the foot of the glass
     for (const sd of [1, -1]) add(skin(Array.from({ length: 23 }, (_, i) => { const z = sd * lerp(0.05, sd > 0 ? 0.62 : 0.66, i / 22), x = xEnd(z) - 0.034, y = (q) => Math.max(sd > 0 && z > 0.06 ? padY(q) : 0, Math.abs(z) > 0.56 && !(sd > 0 && z < 0.64) ? outerY(q, sd) : 0, Math.abs(z) < 0.57 && z < 0.2 ? H(q, Math.max(-0.6, z)) : 0) + 0.0006; return [[x - 0.0045, y(x - 0.0045), z], [x + 0.0045, y(x + 0.0045), z]]; }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
+  }
+
+  // ------------------------------------------------- the far deck, a little lower behind the pads, up to the bulging glass (2772, seen from outside)
+  // on it the long defroster with its slanted bars, a short one beside it, the light sensor between the two, and a speaker in the passenger's corner
+  {
+    const gx = (z) => glassPoint(0.5 + 0.5 * z / 0.800, 0.040, 0.006)[0], yD = (z) => 1.5338 - 0.0130 * ss(0.636, 0.648, z), X = (z, t) => lerp(xEnd(z) - 0.016, gx(z), t), on = (x, z, h) => [x, yD(z) + h, z];
+    add(gridOn((a, b) => { const z = lerp(-0.785, 0.785, a); return on(X(z, b), z, 0); }, 96, 2), pad, 'dashFarDeck');
+    const mid = (z) => gx(z) - 0.058, wells = [], bars = [];
+    for (const [z0, z1, n] of [[0.036, 0.580, 18], [-0.184, -0.015, 8]]) {
+      wells.push(gridOn((a, b) => { const z = lerp(z0, z1, a); return on(mid(z) - 0.016 + 0.032 * b, z, 0.0006); }, n, 1));
+      for (let i = 1; i < n; i++) { const z = lerp(z0, z1, i / n); bars.push(gridOn((a, b) => { const q = z + (b - 0.5) * 0.017 + (a - 0.5) * 0.0032; return on(mid(q) - 0.016 + 0.032 * b, q, 0.0012); }, 1, 1)); }
+    }
+    const sp = (r, h) => { const O = fillet([[-0.0460, -0.0330], [0.0420, -0.0400], [0.0460, 0.0330], [-0.0400, 0.0390]], [0.022, 0.022, 0.022, 0.022], 6).map(([x, z]) => [3.8410 + x * r, 0.6920 + z * r]), pos = [3.8410, outerY(3.8410, 1) + h + 0.0010, 0.6920], idx = []; O.forEach(([x, z], i) => { pos.push(x, outerY(x, 1) + h, z); idx.push(0, 1 + (i + 1) % O.length, 1 + i); }); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); q.setIndex(idx); q.computeVertexNormals(); return q; };
+    const faces = (L) => mergeGeometries(L.map((o) => { if (o.attributes.normal.getY(0) < 0) { const I = o.index.array, N = o.attributes.normal.array; for (let i = 0; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; for (let i = 0; i < N.length; i++) N[i] = -N[i]; } return o; }));
+    const eye = new THREE.SphereGeometry(0.0055, 14, 6, 0, 7, 0, Math.PI / 2).translate(gx(-0.008) - 0.136, yD(0) + 0.0065, -0.008), nub = new THREE.BoxGeometry(0.024, 0.0065, 0.022).translate(gx(-0.008) - 0.136, yD(0) + 0.0030, -0.008);
+    add(faces([...wells, sp(1, 0.0007), eye]), dark, 'defroster').castShadow = false; add(faces([...bars, sp(0.955, 0.0011), nub]), pad, 'defrosterBars').castShadow = false;
   }
 
   // ------------------------------------------------------------------- the middle speaker: a ribbed grille with a sloping front, in it the round badge

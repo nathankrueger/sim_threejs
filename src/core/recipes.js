@@ -121,7 +121,7 @@ export const RECIPES = {
   },
   /** Lariat seats: pebble, and holes as in 7874 (truck/mats.js) */
   seatLeather(kind, W, H, P, k) {
-    const base = kind === 'black' ? [27, 27, 29] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', mask = perf ? new Float32Array(W * H) : null;
+    const base = kind === 'black' ? [43, 44, 46] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', mask = perf ? new Float32Array(W * H) : null;
     if (perf) {
       const GAP = [[8, 11], [4, 7, 10], [0, 3, 6]], R = 0.00052 * k;
       for (let r = -40; r < 40; r++) for (let c = -40; c < 40; c++) {

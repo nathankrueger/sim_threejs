@@ -3,6 +3,7 @@
 // bed side (5683, 9458, 6810). Every part returns [geometry, material, name] laid onto a body surface P(x, y) → [x, y, z]
 // in right-side convention; `flip` = left side, where lettering has to run the other way along x.
 import * as THREE from 'three';
+import { mergeGeometries } from '../core/geomfast.js';
 import { TM } from './mats.js';
 import { D } from './dims.js';
 import { relief, fillet, dense, lerp, ss, wrapOn, gridOn, frameAt } from './sculpt.js';
@@ -70,18 +71,26 @@ function film(P, polys, h) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
 }
 
+/** Flat piece with upright walls and sharp edges: no rolled rim that could fold up in its corners. */
+function cutout(P, outer, holes, h, base) {
+  const f = film(P, [{ outer, holes }], h), pos = [], nor = [], idx = []; let A = 0; outer.forEach((p, i) => { const q = outer[(i + 1) % outer.length]; A += p[0] * q[1] - q[0] * p[1]; });
+  for (const [L, sg] of [[outer, 1], ...holes.map((q) => [q, -1])]) { let B = 0; L.forEach((p, i) => { const q = L[(i + 1) % L.length]; B += p[0] * q[1] - q[0] * p[1]; }); const D = dense(L, 0.010, true), k = (B > 0 ? 1 : -1) * sg;
+    D.forEach((p, i) => { const q = D[(i + 1) % D.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = k * (q[1] - p[1]) / l, ny = -k * (q[0] - p[0]) / l, b0 = pos.length / 3; for (const [x, y] of [p, q]) { const c = P(x, y), [S, T, N] = frameAt(P, x, y, 0.002); for (const d of [base, h]) { pos.push(c[0] + N.x * d, c[1] + N.y * d, c[2] + N.z * d); nor.push(S.x * nx + T.x * ny, S.y * nx + T.y * ny, S.z * nx + T.z * ny); } } idx.push(...(k > 0 ? [b0, b0 + 2, b0 + 1, b0 + 1, b0 + 2, b0 + 3] : [b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2])); }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return mergeGeometries([f, g]);
+}
+
 // ------------------------------------------------------------ fender vent
 // Coordinates: x forward from the front door's shut line, y world height. Traced on 9458 (square-on), detail from 0230 and 6271.
 const VX = D.fenderRearX - 0.0015;
-const VENT = fillet([[0.0015, 0.8260], [0.0500, 0.8260], [0.1345, 0.9850], [0.1345, 1.1500], [0.1310, 1.3620], [0.0015, 1.3635]], [0.001, 0.010, 0.07, 0, 0.044, 0.001], 9);
-const PLATE = [[0.0035, 0.8340], [0.0395, 0.8340], [0.0475, 0.9450], [0.0535, 1.0360], [0.0922, 1.1070], [0.0918, 1.3020], [0.0035, 1.3030]];   // chrome: narrow foot, step, wide head for the figures
+const VENT = fillet([[0.0015, 0.8160], [0.0480, 0.8160], [0.1345, 0.9850], [0.1345, 1.1500], [0.1310, 1.3620], [0.0015, 1.3635]], [0.001, 0.010, 0.07, 0, 0.044, 0.001], 9);
+const PLATE = [[0.0035, 0.8240], [0.0388, 0.8240], [0.0475, 0.9450], [0.0535, 1.0360], [0.0922, 1.1070], [0.0918, 1.3020], [0.0035, 1.3030]];   // chrome: narrow foot, step, wide head for the figures
 const PLATE_R = [0, 0.0015, 0, 0.026, 0.018, 0.019, 0];
 const plateEdge = fillet(PLATE, PLATE_R, 8, false);
 const xOn = (L, y, pick) => { let b = null; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; if ((p[1] <= y) !== (q[1] <= y)) { const x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]); b = b === null ? x : pick(b, x); } } return b ?? 0; };
 const plateX = (y) => xOn(plateEdge, y, Math.max), ventX = (y) => xOn(VENT, y, Math.max);
 const SLOTS = [[1.285, 1.257], [1.248, 1.219], [1.186, 1.158], [1.151, 1.104], [1.097, 1.053], [1.046, 1.011], [0.977, 0.953], [0.946, 0.907], [0.898, 0.872]];   // two, four and three openings between solid bridges
 /** Where the fender's skin has to be cut away behind the vent (x forward of the shut line). */
-export const ventOpening = (x, y) => { const u = x - VX; return y < 1.292 && y > 0.856 && u > plateX(y) - 0.013 && u < ventX(y) - 0.0035; };
+export const ventOpening = (x, y) => { const u = x - VX; return y < 1.292 && y > 0.850 && u > plateX(y) - 0.013 && u < ventX(y) - 0.0035; };
 
 export function fenderVent(P0, flip) {
   const P = (u, y) => P0(VX + u, y), out = [], add = (g, m, n) => out.push([g, m, n]);
@@ -89,20 +98,24 @@ export function fenderVent(P0, flip) {
   const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; const p = [x, y]; for (let i = 1; i < outer.length; i++) { const a = outer[i - 1], b = outer[i], m = d * 1.000001; if ((x < a[0] - m && x < b[0] - m) || (x > a[0] + m && x > b[0] + m) || (y < a[1] - m && y < b[1] - m) || (y > a[1] + m && y > b[1] + m)) continue; d = Math.min(d, seg(p, a, b)); } return d; };
   const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
-  add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
+  add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [grow(VENT, -0.0040)], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
   // moulded frame: bevelled rim along the front, flat field (let in 4 mm under the plate), a bridge between the openings
-  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8340, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0014, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
-  // behind each opening: black mesh in front, a smooth ramp climbing rearward (0230)
+  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * (1 - (1 - Math.min(1, rim(x, y) / 0.0110)) ** 2) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8240, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0024, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
+  // behind each opening: an upright divider in the middle, 3 mm louvres every 8 mm ahead of it, behind it a smooth floor climbing rearward (0230)
   for (const s of SLOTS) {
-    const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), n = Math.max(6, Math.round((y1 - y0) / 0.0009));
-    const Q = (h) => (a, b) => { const y = lerp(y0, y1, b), x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2], d = h(a, y); return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; };
-    add(gridOn((a, b) => Q((t) => lerp(-0.0010, -0.0160, t / 0.46))(a * 0.46, b), 4, 6), TM.charcoal(), 'fenderVentRamp');
-    add(gridOn((a, b) => Q((t, y) => -0.0155 + 0.0026 * Math.abs(((y / 0.0050) % 1) * 2 - 1))(0.44 + a * 0.56, b), 4, n), TM.blackOut(), 'fenderVentMesh');
+    const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), Q = (h) => (a, b) => { const y = lerp(y0, y1, b), x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2], d = h(a, y); return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; };
+    add(gridOn((a, b) => Q((t) => lerp(-0.0010, -0.0160, t / 0.44))(a * 0.44, b), 4, 6), TM.charcoal(), 'fenderVentRamp');
+    add(gridOn((a, b) => Q(() => -0.0165)(0.44 + a * 0.56, b), 2, 2), TM.blackOut(), 'fenderVentBack');
+    const bar = (a0, a1, ya, yb, top, slope) => { const c = [[a0, ya], [a1, ya], [a1, yb], [a0, yb]], at = (a, y, d) => { const x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2]; return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; }, f = c.map(([a, y], i) => at(a, y, top - (i < 2 ? slope : 0))), k = c.map(([a, y]) => at(a, y, -0.0165)), pos = [], quad = (A, B, C, D) => pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      quad(f[1], f[0], f[3], f[2]); quad(k[0], k[1], f[1], f[0]); quad(f[3], f[2], k[2], k[3]); quad(f[1], k[1], k[2], f[2]); quad(k[0], f[0], f[3], k[3]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); add(g, TM.charcoal(), 'fenderVentLouvre'); };
+    bar(0.42, 0.42 + 0.0026 / Math.max(0.02, ventX(y0) - plateX(y0) - 0.02), y0, y1, -0.0045, 0);
+    const n = Math.max(2, Math.round((y1 - y0) / 0.0080)), dy = (y1 - y0) / n; for (let i = 0; i < n; i++) { const m = y0 + dy * (i + 0.5); bar(0.46, 1, m - 0.0015, m + 0.0015, -0.0060, 0.0030); }
   }
   // chrome plate: flat face, broad bevel round its free edges
-  const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8340]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
+  const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8240]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
+  { const far = (p) => Math.min(...L.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))); let last = null; inn.forEach((p, i) => { if (p[0] > 0.0036 && far(p) < 0.0081) inn[i] = last || p; else last = p; }); }      // no folds where the edge turns in less than the bevel's width
   const H0 = 0.0086, H1 = 0.0122;
-  add(film(P, [{ outer: inn }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
+  add(film(P, [{ outer: inn.filter((p, i) => !i || p !== inn[i - 1]) }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
   { const pos = [], idx = [], lay = [[L, 0.0040], [L, H0], [L, H0], [inn, H1]]; for (const [Q, h] of lay) for (const p of Q) { const q = P(p[0], p[1]), N = frameAt(P, p[0], p[1], 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); } const n = L.length;
     for (const r of [0, 2]) for (let i = 0; i < n - 1; i++) { const a = r * n + i, b = a + n; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, TM.badgeChrome(), 'fenderPlateBevel'); }
@@ -121,12 +134,12 @@ export function fenderVent(P0, flip) {
 export function powerStroke(P0, flip) {
   const X0 = flip ? 3.670 : 3.332, Y0 = 0.737, P = P0, mm = (L) => L.map(([x, y]) => [X0 + (flip ? -1 : 1) * x / 1000, Y0 - y / 1000]), out = [], add = (g, m, n) => out.push([g, m, n]);
   const plate = [[9, 5.2], [20, 0.6], [100.5, 0.6], [100.5, 9.6], [338, 9.6], [338, 34], [229.5, 34], [229.5, 40.6], [60.2, 40.6], [60.2, 36.4], [49.5, 40.6], [19.5, 40.6], [8, 35.6]];
-  const eye = [[24.5, 12.7], [48, 12.7], [55.5, 10.4], [62, 12.3], [86.3, 12.3], [79, 28], [61.4, 28], [61, 18.2], [48.6, 14.6], [24.5, 14.6]], bar = [[23, 26], [45.4, 26], [45.4, 28.2], [23, 28.2]];
+  const eye = [[23.4, 12.0], [48, 12.0], [55.5, 10.4], [62, 12.3], [86.3, 12.3], [79, 28], [61.4, 28], [61, 18.4], [48.6, 15.4], [23.4, 15.4]], bar = [[23, 25.3], [46.2, 25.3], [46.2, 28.7], [23, 28.7]];      // both openings of the 6 have a dark slot (5484)
   add(raised(P, mm(grow(plate, 1.1)), [eye, bar].map((h) => mm(grow(h, -0.5))), 0.0012, { roll: 0.0004, cell: 0.02 }), TM.blackOut(), 'badgePowerStrokeBase');
   add(raised(P, mm(plate), [mm(eye), mm(bar)], 0.0034, { roll: 0.0006, base: 0.0006, cell: 0.012 }), TM.badgeSilver(), 'badgePowerStroke');
   const seven = [[12, 7], [21, 3.1], [97.6, 3.1], [98.4, 10], [88.5, 38], [77.4, 38], [88.6, 10], [62, 10], [54.3, 7.2], [52.8, 10.2], [20.5, 10.8], [22.2, 16.6], [48.2, 16.6], [58.6, 19.9], [58.2, 33.2], [48, 38], [20, 38], [10.6, 34]];
   const red = [[seven, [[[21.6, 23.8], [47.6, 23.8], [47.6, 30.2], [21.6, 30.2]]]], [[[62, 30.4], [73.6, 30.4], [73, 38], [62, 38]], []], [[[102, 13.4], [113.6, 13.4], [106.6, 29.8], [126, 29.8], [126, 38], [93, 38]], []]];
-  for (const [o, h] of red) add(raised(P, mm(o), h.map(mm), 0.0040, { roll: 0.0003, base: 0.003, cell: 0.010 }), TM.badgeRed(), 'badge67L');
+  for (const [o, h] of red) add(cutout(P, mm(o), h.map(mm), 0.0041, 0.0030), TM.badgeRed(), 'badge67L');
   const text = (s, x, yb, w, h, st, tt, c, gap, W, H, m, n) => { for (const q of line(s, w, h, st, tt, c, gap, W)) { const at = (L) => mm(L.map(([a, b]) => [x + a, yb - b])); if (H) add(raised(P, at(q.outer), q.holes.map(at), H, { roll: 0.0003, base: 0.003, cell: 0.007 }), m, n); else out.small.push({ outer: at(q.outer), holes: q.holes.map(at) }); } };
   text('POWER STROKE', 128.5, 31, 15.6, 18, 5.0, 4.5, 2.6, 2.0, { W: 21, ' ': 5.2, K: 17 }, 0.0044, TM.charcoal(), 'badgeLetters');
   out.small = []; text('TURBO DIESEL', 131, 38.2, 7.1, 4.6, 1.25, 1.0, 0.9, 1.35, { ' ': 3.4 }); add(film(P, out.small, 0.00355), TM.blackOut(), 'badgeSmallLetters'); delete out.small;

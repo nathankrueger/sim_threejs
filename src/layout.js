@@ -46,11 +46,11 @@ export const TRUCK = {
   headlamp: { bottomY: 1.034, topY: 1.239 },
   frontBumper: { bottomY: 0.482, topY: 0.789 },
   // Upper-body side profile [x, y] from bumper → hood → windshield → roof → cab back (world m)
-  profileSide: [[5.44, 0.482], [5.45, 0.789], [5.354, 0.85], [5.349, 1.341], [5.304, 1.382], [4.824, 1.455], [4.266, 1.492], [3.918, 1.516], [3.693, 1.668], [3.366, 1.893], [3.121, 2.003], [2.508, 2.044], [1.895, 2.06], [1.527, 2.036], [1.445, 1.933], [1.421, 1.463]],
+  profileSide: [[5.44, 0.482], [5.45, 0.789], [5.354, 0.85], [5.349, 1.341], [5.304, 1.382], [4.824, 1.455], [4.266, 1.492], [3.918, 1.516], [3.693, 1.668], [3.366, 1.893], [3.210, 2.000], [2.508, 2.044], [1.895, 2.06], [1.527, 2.036], [1.445, 1.933], [1.421, 1.463]],
   mudFlaps: 4,                      // exactly one behind each wheel (2 front, 2 rear)
   bPillarX: 2.582,
   windshieldBase: { x: 3.918, y: 1.516 },   // cowl: hood climbs to ~60" here
-  windshieldTop:  { x: 3.121, y: 2.003 },
+  windshieldTop:  { x: 3.210, y: 2.000 },    // where glass plane and roof would meet at the pillars; the painted roof runs on over the edge to the glass (body-cab.js). 9575 with 2772; the drawing had it 9 cm further back
   hoodFrontY: 1.382,                // 54.4" at the hood's leading edge (hoodLeadX)
   grilleFaceX: 5.350,
   frontBumperX: 5.450,
@@ -62,7 +62,7 @@ export const TRUCK = {
     rearX: -1.120,                  // tailgate line (tailgate removed with camper on)
     innerHalfWidth: 0.880,          // 69.3" inside width
     wheelWellHalfGap: 0.643,        // 50.6" between wheel wells
-    wheelWellX: [-0.560, 0.560],    // wheel-well housings span (around rear axle)
+    wheelWellX: [-0.530, 0.560],    // wheel-well housings span (around rear axle); their rear end stays 1.5 cm clear of the camper's tub, which widens behind x -0.545 (inferred: both are hidden)
     wheelWellTopY: 1.235,
   },
   seats: { // H-points (seat reference) and driver eye
