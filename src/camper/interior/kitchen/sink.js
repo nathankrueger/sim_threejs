@@ -221,7 +221,7 @@ function buildWaterHeaterPanel(ctx) {
   const [sx0, sx1] = KITCHEN.stileX;
   const g = new THREE.Group();
   g.rotation.y = Math.PI;
-  g.position.set((sx0 + sx1) / 2, 2.2540, K.KF - 0.002);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
+  g.position.set((sx0 + sx1) / 2, 2.2540, K.KB - 0.002);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
   root.add(g);
   g.add(plate(0.085, 0.0705, 0.006, 0.006, lmat('black')));
   const label = (txt, x, y, size = 9, color = '#ddd') => {

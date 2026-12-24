@@ -1,17 +1,21 @@
-// Door openings: what you see of the body with a door open (photos 5491, 7874): painted rocker rising
-// to a black scuff plate at floor height, painted posts ahead of, between and behind the doors, black
-// lower trims inside them, and the rubber seal running round each opening. Above the belt: the padded A-pillar
-// trims with grab handle and tweeter (5488, 5490, 7874, 1527) and the soft rails over the doors. Built right-hand
-// side, mirrored for the left.
+// Door openings: what you see of the body with a door open (photos 5490, 5491, 7874): a black ribbed scuff plate over the sill that
+// climbs in one piece into the kick panel ahead of the front door, painted posts, one moulded trim on each of the B- and C-pillars from
+// the headliner to the sill, and a rubber seal running unbroken round each opening: it hides where the paint begins. Along the
+// windshield: the padded A-pillar trims with the grab handle moulded into them and the tweeter let in below it (5488, 7874), and the
+// soft rails over the doors. Built right-hand side, mirrored for the left. Not in any photo, so inferred: the sill of the rear doors.
 import * as THREE from 'three';
-import { D, beltAt, GHO, offPath, skinY } from './dims.js';
+import { D, beltAt, GHO, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
-import { rbox } from '../core/geom.js';
 import { PM } from './doorpanel.js';
-import { bead, dense, fillet, lerp, ss } from './sculpt.js';
-import { roofY } from './body-cab.js';
+import { bead, dense, fillet, lerp, sdf, ss } from './sculpt.js';
+import { headY } from './overhead.js';
+import { slab, shapeFrom } from './body-cab.js';
 import { label, labelMesh } from './dash-kit.js';
+import { FOOT } from './dash-low.js';
 
+const ribGeo = new THREE.CylinderGeometry(0.0034, 0.0034, 0.0640, 5, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);      // half round, lying across the sill
+const tile = (w, h, r) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, 3));
+let handleGeo = null;                                            // the same on both sides
 /** Section [[z, y], ...] run along X from x0 to x1, normals facing out/up. */
 function runX(sec, x0, x1, m, name) {
   const pos = [], idx = [], n = sec.length;
@@ -31,6 +35,22 @@ function web(rows, m, name, out) {
   const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = q.receiveShadow = true; return q;
 }
 
+/** Skin of the solid f(x, y, z) < 0 inside a box, about `h` between its points (surface nets); `keep(p)`: which of it is wanted. For shapes that flow into each other. */
+function blob(f, lo, hi, h, keep) {
+  const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1), id = (i, j, k) => i + n[0] * (j + n[1] * k), F = new Float32Array(n[0] * n[1] * n[2]); for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[id(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const V = new Map(), pos = [], idx = [], C = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [q & 1, (q >> 1) & 1, q >> 2]), E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) { const v = C.map(([a, b, c]) => F[id(i + a, j + b, k + c)]); let m = 0, x = 0, y = 0, z = 0; for (const [a, b] of E) if ((v[a] < 0) !== (v[b] < 0)) { const t = v[a] / (v[a] - v[b]); x += lerp(C[a][0], C[b][0], t); y += lerp(C[a][1], C[b][1], t); z += lerp(C[a][2], C[b][2], t); m++; } if (m) { V.set(id(i, j, k), pos.length / 3); pos.push(lo[0] + (i + x / m) * h, lo[1] + (j + y / m) * h, lo[2] + (k + z / m) * h); } }
+  const ok = []; for (let i = 0; i < pos.length; i += 3) ok.push(keep(pos[i], pos[i + 1], pos[i + 2]));
+  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) { const a = F[id(i, j, k)]; for (const [q, u, w] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) { const b = F[id(i + q[0], j + q[1], k + q[2])]; if ((a < 0) === (b < 0)) continue; const c = [[1, 1], [0, 1], [0, 0], [1, 0]].map(([s, t]) => V.get(id(i - s * u[0] - t * w[0], j - s * u[1] - t * w[1], k - s * u[2] - t * w[2]))); if (c.some((x) => x === undefined) || !c.some((x) => ok[x])) continue; if (a < 0) idx.push(c[0], c[1], c[2], c[0], c[2], c[3]); else idx.push(c[0], c[2], c[1], c[0], c[3], c[2]); } }
+  const e = 0.0006, nor = []; for (let i = 0; i < pos.length; i += 3) { const p = pos.slice(i, i + 3), g = [0, 1, 2].map((q) => { const a = [...p], b = [...p]; a[q] += e; b[q] -= e; return f(...a) - f(...b); }), l = Math.hypot(...g) || 1; nor.push(...g.map((v) => v / l)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
+}
+/** cabin face of the B- and C-pillar trims at height y: parallel to the glass above the belt, upright below it */
+const trimZ = (y) => Math.min(0.8015, ghZ(y) - 0.077);
+const HX = 3.657;                                               // seal ahead of the front door
+/** outer edge of the scuff plate, distance from the middle: 88 cm along the sill, drawing in to the hinge side's seal as it climbs (5491) */
+const plateZ = (x) => { const T = [[3.30, 0.8800], [3.40, 0.8765], [3.46, 0.8640], [3.525, 0.8480], [3.60, 0.8310], [3.64, 0.8180], [3.6525, 0.8135]]; let i = 1; while (i < T.length - 1 && T[i][0] < x) i++; const [a, b] = [T[i - 1], T[i]]; return lerp(a[1], b[1], Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))); };
+
 /**
  * One padded trim from the dash end up the A-pillar and back over both doors. It starts at the opening's rubber seal, rounds
  * over into the cabin and ends behind the windshield's black border (pillar) or under the headliner (rail).
@@ -39,78 +59,121 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const SN = Math.sin(Math.atan(Math.tan(D.tumble))), CS = Math.cos(D.tumble), at = (x, y, d) => [x, y - d * SN, skinY(y) - d * CS];   // d behind the painted skin
   const FX = D.frontDoor[1], line = dense([[FX, 1.24], ...GHO.front.cut.slice().reverse(), ...GHO.rear.cut.filter((p) => p[0] > 1.74), [1.545, 1.967]], 0.014), inw = offPath(line, 1);
   // ahead of the front door the seal draws back 10 cm to the hinge post and sits deeper (5491)
-  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.004, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; return { x: x + ux * e, y: y + uy * e, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
+  const S = line.map(([x, y], i) => { const h = x > 3.4 ? ss(1.64, 1.45, y) : 0, e = lerp(0.012, 0.098, h), ux = inw[i][0] - x, uy = inw[i][1] - y; const Y = y + uy * e; return { x: Math.min(x + ux * e, HX - 1.6 * Math.max(0, Y - 1.47) ** 1.7), y: Y, d: lerp(0.047, (skinY(y) - 0.8200) / CS, h), h, cx: x, cy: y, ux, uy }; });
   const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-  const i0 = line.findIndex((p) => p[1] > 1.45), i1 = line.findIndex((p) => p[0] < 3.12), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
+  const i0 = line.findIndex((p) => p[1] > 1.45), TX = D.windshield.tx, i1 = line.findIndex((p) => p[0] < TX - 0.001), mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
   const glass = (v) => { const p = cab.wsPoint(1, v, 0.007); return [p[0], p[1] - 0.003, p[2] - 0.022]; }, W0 = glass(0.02);
   const inner = (i) => {                                         // where the trim ends: along the glass, then along the headliner
     const x = line[i][0]; if (i < i0) return [W0[0], W0[1] - (1.45 - line[i][1]), W0[2]];
-    const g = glass(lerp(0.02, 0.985, Math.min(1, (len[i] - len[i0]) / (len[i1] - len[i0])))); if (i <= i1) return g;
-    const X = Math.max(1.53, x), hl = [X, roofY(X, 0.570) - 0.0315, 0.570]; return mix3([x, g[1] - 0.012, g[2]], hl, ss(3.12, 2.95, x));
+    const g = glass(lerp(0.02, 0.985, Math.min(1, (len[i] - len[i0]) / (len[i1] - len[i0])))); if (x > 3.40) return g;
+    const X = Math.max(1.53, x); return mix3([x, g[1] - 0.012, g[2]], [X, headY(X, 0.585) - 0.0015, 0.585], ss(3.40, 3.27, x));
   };
   const rows = S.map((q, i) => {
-    const w = inner(i), r = ss(3.16, 2.98, line[i][0]), a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036), a2 = mix3([w[0] - 0.034, w[1] - 0.026, w[2] - 0.006], [w[0], w[1] - 0.012, w[2] + 0.030], r);
+    const w = inner(i), r = ss(3.42, 3.27, line[i][0]), a0 = at(q.x, q.y, q.d), a1 = at(q.x + q.ux * lerp(0.001, 0.010, r), q.y + q.uy * lerp(0.001, 0.010, r), q.d + 0.036), a2 = mix3([w[0] - 0.034, w[1] - 0.026, w[2] - 0.006], [w[0], w[1] - 0.012, w[2] + 0.030], r);
     const pts = Array.from({ length: 19 }, (_, j) => { const t = j / 18, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1, 2].map((k) => c[0] * a0[k] + c[1] * a1[k] + c[2] * a2[k] + c[3] * w[k]); });
-    const q2 = ss(3.10, 2.96, line[i][0]), tail = (a, b) => w.map((v, k) => v + lerp(a[k], b[k], q2));   // the last two: closing up to 1 mm short of the glass, or up behind the headliner
+    const q2 = ss(3.40, 3.29, line[i][0]), tail = (a, b) => w.map((v, k) => v + lerp(a[k], b[k], q2));   // the last two: closing up to 1 mm short of the glass, or up behind the headliner
     return [...pts, tail([0.0014, 0.0025, 0], [0.004, 0.012, -0.002]), tail([0.0025, 0.0044, 0], [0.008, 0.024, -0.003])];
   });
-  const seam = line.findIndex((p) => p[0] < 3.20), inside = () => [-0.6, -0.2, -0.7];
+  // the trim swells to meet the tweeter's mesh, so that it lies flush in it, and stands on the end of the dash as wide as that (7874, 5490); this point is where the views of 5488 and 5490 meet, within 0.2 mm
+  const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; for (const r of rows) r.forEach((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); });
+  const seam = line.findIndex((p) => p[0] < 3.26), inside = () => [-0.6, -0.2, -0.7];
   root.add(web(rows.slice(0, seam + 1), pillarTrim, 'aPillarTrim', inside));
-  root.add(web(rows.slice(seam).map((r) => r.map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015; return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside));   // the headliner laps over the pillar trim
+  root.add(web(rows.slice(seam).filter((_, i, a) => i < 2 || i % 2 === 0 || i === a.length - 1).map((r) => r.map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015; return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside));   // the headliner laps over the pillar trim
   root.add(web([seam, seam + 1].map((i) => rows[i].map(([x, y, z]) => [x + (i === seam ? 0.0004 : 0), y - 0.0002, z - 0.0002])), PM.pocket(), 'aPillarTrimSeam', inside));
   // painted hinge face between the shut line and the seal, ahead of the front door
-  const hf = S.filter((q) => q.h > 0); root.add(web(hf.map((q) => [at(q.cx - q.ux * 0.002, q.cy - q.uy * 0.002, 0.028), at(q.cx - q.ux * 0.0015, q.cy - q.uy * 0.0015, 0.060), at(q.cx + q.ux * 0.001, q.cy + q.uy * 0.001, Math.min(q.d, 0.084)), at(lerp(q.cx, q.x, 0.55), lerp(q.cy, q.y, 0.55), lerp(0.047, 0.092, q.h)), at(q.x, q.y, q.d)]), TM.paint(), 'hingeFace', () => [0, 0, 1]));
-  root.add(Object.assign(new THREE.Mesh(bead(hf.map((q) => { const p = at(q.x, q.y, q.d - 0.004); return [p[0], p[1], -p[2]]; }), 0.0095, { seg: 8, per: 1 }), PM.pocket()), { name: 'openingSeal' }));
+  const hf = S.filter((q) => q.h > 0); root.add(web(hf.map((q) => [at(q.cx - q.ux * 0.002, q.cy - q.uy * 0.002, 0.028), at(q.cx - q.ux * 0.0015, q.cy - q.uy * 0.0015, 0.060), at(q.cx + q.ux * 0.001, q.cy + q.uy * 0.001, Math.min(q.d, 0.084)), at(lerp(q.cx, q.x, 0.55), lerp(q.cy, q.y, 0.55), lerp(0.050, 0.098, q.h)), at(q.x, q.y, q.d + 0.006)]), TM.jamb(), 'hingeFace', () => [0, 0, 1]));
 
   // ---- a frame on the trim: point, along the pillar (up), out into the cabin, across
   const V = (p) => new THREE.Vector3(...p), spot = (f, w) => {
     const L = len[i0] + (len[i1] - len[i0]) * f; let i = i0; while (len[i + 1] < L) i++; const k = (L - len[i]) / (len[i + 1] - len[i]), P = (o, u) => { const a = rows[i + o], t = u * 18, j = Math.min(17, Math.floor(t)); return V(mix3(mix3(a[j], a[j + 1], t - j), mix3(rows[i + o + 1][j], rows[i + o + 1][j + 1], t - j), k)); };
     const p = P(0, w), A = P(4, w).sub(P(-4, w)).normalize(), c = P(0, Math.min(1, w + 0.08)).sub(P(0, Math.max(0, w - 0.08))), O = c.cross(A).normalize(); if (O.x > 0) O.negate(); return { p, A, O, B: A.clone().cross(O).normalize() };
   };
-  // grab handle: a flat-sided moulded loop growing out of the trim, longer foot at the top, inlaid ring round the opening
+  // grab handle: a 36 mm thick wing of the trim that reaches into the cabin, with an opening in it and a fine parting line round the opening on either
+  // face (outer face in 7874, 5490 and 5491, inner face in 5488, together: the long side 20 cm, the grip 15 cm; its plane leans 29° against the trim)
   {
-    const { p, A, O, B } = spot(0.47, 0.42), PT = dense(fillet([[-0.094, -0.004], [0.094, -0.004], [0.076, 0.062], [-0.078, 0.062]], [0.012, 0.012, 0.024, 0.024], 9), 0.006, true), n = PT.length, SEG = 28, ring = [], lines = [[], []];
-    for (let i = 0; i <= n; i++) {
-      const c = PT[i % n], a = PT[(i - 1 + n) % n], b = PT[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l;   // away from the opening
-      const low = ss(0.050, 0.0, c[1]), up = c[0] > 0 ? 1 : 0.35, ho = 0.0145 + 0.020 * low * up, hi = 0.0135, th = 0.0185 + 0.007 * low, r = [], e = 2 / 3.4, P = (d, t) => p.clone().addScaledVector(A, c[0] + nx * d).addScaledVector(O, c[1] + ny * d).addScaledVector(B, t);
-      for (let k = 0; k <= SEG; k++) { const q = (k / SEG) * Math.PI * 2, C = Math.cos(q), Z = Math.sin(q); r.push(P(Math.sign(C) * Math.abs(C) ** e * (C > 0 ? ho : hi), Math.sign(Z) * Math.abs(Z) ** e * th).toArray()); }
-      ring.push(r); [1, -1].forEach((g, m) => { const q = P(-hi * 0.38, g * (th * 0.985)); lines[m].push([q.x, q.y, -q.z]); });
+    let f = 0.4; for (let t = 0.25, m = 9; t < 0.70; t += 0.01) { const { p } = spot(t, 0.42), d = Math.hypot(p.x - 3.4425, p.y - 1.685); if (d < m) { m = d; f = t; } }
+    const F = spot(f, 0.42), A = F.A, O = F.O.clone().multiplyScalar(0.876).addScaledVector(F.B, 0.482), B = A.clone().cross(O).normalize(), p = F.p.clone().addScaledVector(F.B, -0.004), HB = 0.0175, R = 0.0105, K = 0.020;
+    const ring = fillet([[0.1010, 0.0225], [0.0930, 0.0790], [-0.0560, 0.0800], [-0.1090, 0.0190]], [0.030, 0.026, 0.026, 0.012], 7), sr = sdf([ring]), so = sdf([fillet([[0.1800, -0.035], [0.1600, 0.0400], [0.1220, 0.0935], [-0.0560, 0.0935], [-0.1180, 0.0340], [-0.1380, -0.035]], [0.01, 0.03, 0.028, 0.030, 0.03, 0.01], 7)]);
+    if (!handleGeo) {
+      const T = []; rows.forEach((r, i) => { if (Math.hypot(r[9][0] - p.x, r[9][1] - p.y) > 0.27 || i < 2 || i > rows.length - 3) return; for (let j = 0; j < 19; j++) { const a = V(rows[i + 2][j]).sub(V(rows[i - 2][j])), b = V(r[Math.min(18, j + 1)]).sub(V(r[Math.max(0, j - 1)])), n = b.cross(a).normalize(), q = V(r[j]).sub(p); if (n.dot(O) < 0) n.negate(); T.push(q.dot(A), q.dot(O), q.dot(B), n.dot(A), n.dot(O), n.dot(B)); } });
+      // height over the trim: planes through its points, the nearest ones weighing most, so that it has no steps
+      const trim = (a, o, b) => { let w = 0, d = 0; for (let i = 0; i < T.length; i += 6) { const x = a - T[i], y = o - T[i + 1], z = b - T[i + 2], e = x * x + y * y + z * z; if (e > 0.004) continue; const k = 1 / (e * e * e + 1e-15); w += k; d += k * (x * T[i + 3] + y * T[i + 4] + z * T[i + 5]); } return w ? d / w : 0.06; };
+      const wing = (a, o, b) => { const x = Math.max(-so(a, o), sr(a, o) - 0.0095) + R, y = Math.abs(b) - HB + R; return Math.min(Math.max(x, y), 0) + Math.hypot(Math.max(x, 0), Math.max(y, 0)) - R; };
+      handleGeo = blob((a, o, b) => { const y = wing(a, o, b); if (y > 0.05) return 0.02; const x = trim(a, o, b) + 0.0022 * ss(K * 0.45, K, y), h = Math.max(0, K - Math.abs(x - y)); return Math.min(x, y) - h * h / (4 * K); }, [-0.175, -0.040, -0.042], [0.200, 0.106, 0.042], 0.0066, (a, o, b) => wing(a, o, b) < K && trim(a, o, b) > -0.004);
     }
-    const w = web(ring, pillarTrim, 'grabHandle', () => { const c = PT[n >> 1], k = SEG >> 1, q = V(ring[n >> 1][k]), o = p.clone().addScaledVector(A, c[0]).addScaledVector(O, c[1]); return q.sub(o).toArray(); });
-    { const N = w.geometry.attributes.normal, M = SEG + 1; for (let i = 0; i <= n; i++) { const a = i * M, b = a + SEG, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } for (let k = 0; k < M; k++) N.setXYZ(n * M + k, N.getX(k), N.getY(k), N.getZ(k)); }
-    root.add(w); for (const L of lines) root.add(Object.assign(new THREE.Mesh(bead(L.filter((_, i) => i % 2 === 0), 0.0008, { seg: 5, per: 1.5 }), PM.pocket()), { name: 'grabHandleInlay' }));
+    const w = new THREE.Mesh(handleGeo, pillarTrim), I = new THREE.Matrix4().makeBasis(A, O, B); if (I.determinant() < 0) { w.geometry = handleGeo.clone(); const ix = w.geometry.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]]; }
+    w.geometry = w.geometry.clone().applyMatrix4(I.setPosition(p)); w.name = 'grabHandle'; w.castShadow = w.receiveShadow = true; root.add(w);
+    const line = dense(ring, 0.016, true); for (const g of [1, -1]) root.add(Object.assign(new THREE.Mesh(bead(line.map(([a, o]) => { const q = p.clone().addScaledVector(A, a).addScaledVector(O, o).addScaledVector(B, g * (HB - 0.0001)); return [q.x, q.y, -q.z]; }), 0.0007, { seg: 5, per: 1, closed: true }), PM.pocket()), { name: 'grabHandleInlay' }));
   }
-  // tweeter in a round boss low on the trim (1527, 0111)
+  // tweeter: a round mesh, 57 mm across, let into the trim just below the handle (5488, 5490, 7664)
   {
-    const { p, O } = spot(0.125, 0.52), tw = new THREE.Group(); tw.name = 'tweeter'; tw.position.copy(p).addScaledVector(O, 0.013); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), O.clone().add(new THREE.Vector3(-0.25, 0.05, -0.25)).normalize()); root.add(tw);
-    const lathe = (P, m, name) => { const o = new THREE.Mesh(new THREE.LatheGeometry(P.map(([r, z]) => new THREE.Vector2(r, z)), 40), m); o.geometry.rotateX(Math.PI / 2); o.name = name; o.castShadow = o.receiveShadow = true; tw.add(o); };
-    lathe([[0.0500, -0.050], [0.0430, -0.018], [0.0392, 0.001], [0.0372, 0.0045], [0.0345, 0.0050], [0.0335, 0.0034], [0.0333, 0.0010]], pillarTrim, 'tweeterBoss');
-    const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#0a0a0b'; k.fillRect(0, 0, W, H); k.fillStyle = '#3a3b3e'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 4.5, 4.5); }), 0.0672, 0.0672); gr.position.z = 0.0028; gr.name = 'tweeterGrille'; tw.add(gr);
+    const tw = new THREE.Group(); tw.name = 'tweeter'; tw.position.set(...TW); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(TN).normalize()); root.add(tw);
+    const o = new THREE.Mesh(new THREE.LatheGeometry([[0.0340, -0.0060], [0.0318, -0.0006], [0.0306, 0.0004], [0.0296, 0.0001], [0.0291, -0.0014]].map(([r, z]) => new THREE.Vector2(r, z)), 36), pillarTrim); o.geometry.rotateX(Math.PI / 2); o.name = 'tweeterRim'; o.castShadow = o.receiveShadow = true; tw.add(o);
+    const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#17181a'; k.fillRect(0, 0, W, H); k.fillStyle = '#75777b'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 5.4, 5.4); }), 0.0585, 0.0585); gr.position.z = -0.0006; gr.name = 'tweeterGrille'; tw.add(gr);
   }
+  return S;
 }
 
 export function buildApertures(root, cab, mats) {
-  const paint = TM.paint(), black = PM.upper(), paintDS = paint, blackDS = Object.assign(PM.upper().clone(), { side: THREE.DoubleSide, name: 'postTrim' }), floorY = D.rideHeight.cabFloor, y0 = D.doorBotY;
-  const X0 = D.cabBackX + 0.045, X1 = D.fenderRearX + 0.02;
-  const FX = D.frontDoor[1], BP = D.bPillarX, CX = D.rearDoor[0];
+  const jamb = TM.jamb(), black = PM.upper(), rubber = PM.pocket(), floorY = D.rideHeight.cabFloor, y0 = D.doorBotY, trim = mats.pillarTrim, out = {};
+  const X0 = D.cabBackX + 0.045, X1 = D.fenderRearX + 0.02, FX = D.frontDoor[1], BP = D.bPillarX, CX = D.rearDoor[0], K = D.cabHalfW - 1.0;
   for (const s of [1, -1]) {
     const g = new THREE.Group(); g.name = 'doorOpening_' + (s > 0 ? 'R' : 'L'); if (s < 0) g.scale.z = -1; root.add(g);
-    const box = (xa, xb, ya, yb, za, zb, m, name, r = 0.01) => { const b = rbox(xb - xa, yb - ya, zb - za, m, { r }); b.position.set((xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2); b.name = name; b.castShadow = b.receiveShadow = true; g.add(b); return b; };
-    // sill: black scuff plate at floor height, painted step down to the rocker
-    const K = D.cabHalfW - 1.0, zK = (L) => L.map(([z, y]) => [z + K, y]);
-    g.add(runX(zK([[0.770, floorY + 0.0105], [0.790, floorY + 0.0165], [0.826, floorY + 0.0165], [0.836, floorY + 0.011], [0.8385, floorY - 0.004]]), X0, X1, black, 'scuffPlate'));
-    for (let i = 0; i < 4; i++) for (const [a, b] of [[CX + 0.09, BP - 0.12], [BP + 0.12, FX - 0.14]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.0050, 0.0032), PM.satin()); r.name = 'scuffRib'; r.position.set((a + b) / 2, floorY + 0.0152, 0.7955 + K + i * 0.0085); g.add(r); }
-    g.add(runX(zK([[0.8375, floorY], [0.8375, 0.700], [0.8400, 0.672], [0.8520, 0.652], [0.8820, 0.636], [0.9250, 0.618], [0.9360, 0.606], [0.9365, 0.575]]), X0, X1, paint, 'sillPainted'));
-    // posts: hinge post ahead of the front door, B-post between the doors, latch post behind the rear door; all lean in with the body
-    const lean = (z, y) => Math.min(z + K, skinY(y) - (1 - z)), post = (xa, xb, ya, yb, zi, zo, m, name) => {
-      const n = 12, r = 0.010, rows = Array.from({ length: n + 1 }, (_, i) => { const y = lerp(ya, yb, i / n), a = lean(zi, y), b = lean(zo, y); return [[xa, y, a], [xa, y, b - r], [xa + r * 0.3, y, b - r * 0.3], [xa + r, y, b], [xb - r, y, b], [xb - r * 0.3, y, b - r * 0.3], [xb, y, b - r], [xb, y, a], [xb - r, y, a - r * 0.4], [xa + r, y, a - r * 0.4], [xa, y, a]]; });
-      const o = web(rows, m, name, () => [0, 0, 0]); o.material = m; g.add(o); return o;
+    const put = (geo, m, name, cast = true) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
+    const S = pillarTrims(g, cab, mats);
+
+    // ---- sill: scuff plate with ribs across it, in one piece with the kick panel, a narrow strip below the dash's tan end piece (5491: 9 cm of plate, no paint to be seen from inside)
+    {
+      const LOW = s < 0 ? FOOT.L : FOOT.R, rows = [], row = (O, I, t) => {      // from the seal to the footwell; `t`: 0 upright kick panel, 1 level sill
+        const o = (dx, dy, dz) => [O[0] + dx * (1 - t), O[1] - dy * t, O[2] + lerp(dz, dz * 0.65, t)], q = [o(0.0060, 0.0200, 0.0100), o(0.0035, 0.0080, 0.0095), o(0.0010, 0.0030, 0.0060)]; for (const f of [0, 0.06, 0.16, 0.34, 0.5, 0.66, 0.84, 0.94, 1]) q.push([lerp(O[0], I[0], f), lerp(O[1], I[1], f), lerp(O[2], I[2], f)]);
+        q.push([I[0] + 0.004 * (1 - t), I[1] - 0.004 * t, I[2] - 0.0015], [I[0] + 0.012 * (1 - t), I[1] - 0.010 * t, I[2] - 0.0025], [I[0] + 0.090 * (1 - t), I[1] - 0.016 * t, I[2] - 0.0045]); rows.push(q); };
+      for (const f of [0, 0.2, 0.5, 0.8, 1]) { const y = lerp(LOW + 0.010, 0.925, f); row([lerp(3.6605, 3.6525, f), y, lerp(0.8030, 0.8135, f)], [3.6650, y, 0.7680], 0); }
+      for (let i = 1; i <= 9; i++) { const u = (i / 9) * Math.PI / 2, k = Math.sin(u), c = Math.cos(u), x = 3.5525 + 0.100 * c; row([x, floorY + 0.0150 + 0.110 * (1 - k), plateZ(x)], [3.440 + 0.225 * c, floorY + 0.0135 + 0.1115 * (1 - k), lerp(0.7680, 0.7860, k)], k ** 2); }
+      for (const [x, i, z] of [[3.500, 3.410, 0.782], [3.460, 3.385, 0.776], [3.430, 3.365, 0.770], [3.400, 3.350, 0.764], [3.350, 3.330, 0.762], [3.300, 3.300, 0.762], ...[3.10, BP + 0.02, 2.30, X0].map((v) => [v, v, 0.762])]) row([x, floorY + 0.0150, plateZ(x)], [i, floorY + 0.0135, z], 1);
+      put(webOut(rows, [-0.3, 1, -0.6]), black, 'scuffPlate');
+      for (const [a, b] of [[CX + 0.16, BP - 0.10], [2.72, 3.3586]]) for (let x = b; x > a; x -= 0.045) { put(ribGeo, black, 'scuffRib', false).position.set(x, floorY + 0.0142, 0.8230); }
+      // the painted step down to the rocker outside the seal; it stays clear of the door's trim
+      const step = (z) => [[z - 0.012, 0.8060], [z + 0.0020, 0.7930], [Math.max(z + 0.0050, 0.8870), 0.7900], [0.8890, 0.7850], [0.8890, 0.660], [0.8960, 0.636], [0.9000, 0.618], [0.9080, 0.606], [0.9085, 0.575]].flatMap(([a, y], i, P) => { const e = (q) => { const l = Math.hypot(q[0] - a, q[1] - y), f = Math.min(0.002, l * 0.3) / l; return [a + (q[0] - a) * f, y + (q[1] - y) * f]; }; return [...(i ? [e(P[i - 1])] : []), [a, y], ...(i < P.length - 1 ? [e(P[i + 1])] : [])]; });
+      put(webOut([X0, 3.30, 3.40, 3.46, 3.525, 3.60, 3.64, 3.6525, X1].map((x) => step(plateZ(x)).map(([z, y]) => [x, y, z])), [0, 0, 1]), jamb, 'sillPainted');
+    }
+
+    // ---- painted posts ahead of, between and behind the doors, up to the roof; they lean in with the body and stay behind the trims
+    const lean = (z, y) => Math.min(z + K, skinY(y) - (1 - z)), post = (xa, xb, ya, yb, zi, zo, name, behind = 0) => {
+      const n = 14, r = 0.010, rows = Array.from({ length: n + 1 }, (_, i) => { const y = lerp(ya, yb, i / n), b = lean(zo, y), a = Math.min(b - 0.02, behind ? Math.max(lean(zi, y), trimZ(y) + behind) : lean(zi, y)); return [[xa, y, a], [xa, y, b - r], [xa + r * 0.3, y, b - r * 0.3], [xa + r, y, b], [xb - r, y, b], [xb - r * 0.3, y, b - r * 0.3], [xb, y, b - r], [xb, y, a], [xb - r, y, a - r * 0.4], [xa + r, y, a - r * 0.4], [xa, y, a]]; });
+      const o = web(rows, jamb, name, () => [0, 0, 0]); g.add(o); return o;
     };
-    post(FX - 0.092, FX + 0.055, y0 + 0.02, 1.300, 0.872, 0.936, paintDS, 'hingePost'); post(BP - 0.066, BP + 0.014, y0 + 0.02, beltAt(BP) + 0.06, 0.872, 0.936, paintDS, 'bPost'); post(X0 - 0.01, CX + 0.016, y0 + 0.02, beltAt(CX) + 0.01, 0.872, 0.936, paintDS, 'latchPost');
-    post(BP - 0.060, BP + 0.010, floorY - 0.01, beltAt(BP) + 0.06, 0.846, 0.884, blackDS, 'bPostTrim'); post(X0 - 0.02, CX + 0.022, floorY - 0.01, beltAt(CX) + 0.045, 0.846, 0.884, blackDS, 'cPostTrim');
-    box(FX - 0.094, FX + 0.180, floorY - 0.02, 1.045, 0.836 + K, 0.856 + K, black, 'kickPanel', 0.008); box(FX - 0.172, FX - 0.088, floorY - 0.02, 1.031, 0.822 + K, 0.840 + K, black, 'kickPanel', 0.008);      // it reaches back under the dash end's tan piece (5490)
-    // seal around each opening (up to the window line; the frame seal carries on behind the pillar trims)
-    const seal = (xa, xb, ya, yb, zt) => { const p = fillet([[xa, ya], [xa, floorY + 0.016], [xb, floorY + 0.016], [xb, yb]], [0, 0.06, 0.06, 0], 8, false); const o = new THREE.Mesh(bead(dense(p, 0.15).map(([x, y]) => [x, y, -lean(zt, y)]), 0.0078, { seg: 7, per: 1.2 }), PM.pocket()); o.name = 'openingSeal'; g.add(o); };
-    seal(BP + 0.020, FX - 0.098, beltAt(BP) + 0.01, 1.26, 0.8445); pillarTrims(g, cab, mats); seal(CX + 0.024, BP - 0.074, beltAt(CX) - 0.005, beltAt(BP) + 0.01, 0.8445);
+    post(FX - 0.092, FX + 0.055, y0 + 0.02, 1.300, 0.872, 0.936, 'hingePost'); post(BP - 0.066, BP + 0.014, y0 + 0.02, 1.940, 0.872, 0.936, 'bPost', 0.030); post(X0 - 0.01, CX + 0.016, y0 + 0.02, beltAt(CX) + 0.01, 0.872, 0.936, 'latchPost', 0.030);
+
+    // ---- pillar trims: one moulding from the sill up under the headliner, edges rolled over to the seals, flaring where it meets the rail
+    const mould = (xa, xb, name, flare) => {                       // xa(y), xb(y): rear and front edge
+      const ys = [floorY + 0.004, 0.86, 0.95, 1.05, 1.15, 1.25, 1.34, 1.39, 1.42, 1.4315, 1.4325, 1.4345, 1.4355, 1.46, 1.52, 1.60, 1.70, 1.80, 1.86, 1.89, 1.915, 1.935, 1.950, 1.962, 1.975];
+      for (const part of [ys.slice(0, 11), ys.slice(10)]) put(webOut(part.map((y) => { const t = Math.max(0, (y - 1.875) / 0.100), k = 0.065 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, t) ** 2))), a = xa(y) - flare[0] * k, b = xb(y) + flare[1] * k, z = trimZ(y) + (y > 1.4320 && y < 1.4350 ? 0.0022 : 0), w = b - a, u = [[0, 0.036], [0.0005, 0.012], [0.004, 0.0045], [0.012, 0.0008], [0.026, -0.0012]], q = [0.30, 0.5, 0.70].map((f) => [w * f, -0.0020]); return [...u.map(([d, n]) => [a + d, y, z + n]), ...q.map(([d, n]) => [a + d, y, z + n]), ...u.slice().reverse().map(([d, n]) => [b - d, y, z + n])]; }), [0, 0, -1]), trim, name);      // two pieces, parted in the joint line at the belt
+    };
+    mould(() => BP - 0.130, () => BP + 0.0535, 'bPillarTrim', [1, 1]); mould((y) => Math.min(1.545, 1.462 + 0.142 * Math.max(0, y - 1.465)), () => CX + 0.008, 'cPillarTrim', [0, 1]);
+
+    // ---- the rubber seal: a round bulb in one closed loop round each opening, with a flat lip on the pillars that reaches back to the paint
+    const loop = (side1, top, side2, r) => { const P = [...side1, ...top, ...side2]; put(bead(P.map(([x, y, z]) => [x, y, -z]), r, { seg: 8, per: 1, closed: true, tension: 0.5 }), rubber, 'openingSeal'); };
+    const up = (x, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const y = lerp(a, b, i / n); return [x, y, trimZ(y) + 0.0165]; }), arc = (cx, cy, r, a0, a1, zf, n = 5) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n), y = cy + r * Math.sin(a); return [cx + r * Math.cos(a), y, zf(i / n, y)]; }), H = Math.PI / 2, ys = floorY + 0.0020, zs = 0.8875;
+    const run = S.filter((q) => q.cx > 2.735).map((q) => { const z = skinY(q.y) - (q.d - 0.004) * Math.cos(D.tumble); return [q.x, q.y - (q.d - 0.004) * Math.sin(D.tumble), z]; }).filter((p) => p[1] > 1.26), xB = BP + 0.0630, zt = (y) => trimZ(y) + 0.0165, z1 = run[run.length - 1];   // from the hinge side up and back to the B-pillar
+    loop([...arc(xB + 0.05, ys + 0.05, 0.05, Math.PI * 1.5, Math.PI, (t) => lerp(zs, zt(0.87), t ** 0.6)), ...up(xB, 0.92, 1.86, 12)],
+      [...arc(xB + 0.062, z1[1] - 0.062, 0.062, Math.PI, H, (t, y) => lerp(zt(y), z1[2], t)).slice(1), ...run.slice().reverse().filter((_, i) => i % 2 === 0)],
+      [[HX, 1.20, 0.8205], [HX, 1.10, 0.8205], [HX, 1.00, 0.8205], ...arc(HX - 0.105, ys + 0.117, 0.105, 0, -H, () => 0, 8).map(([x, y]) => [x, y - 0.012 * ss(3.657, 3.552, x), plateZ(x - 0.0045) + 0.0070]), [3.50, ys, plateZ(3.50) + 0.007], [3.46, ys, plateZ(3.46) + 0.007], [3.40, ys, zs - 0.003], [3.10, ys, zs], [2.85, ys, zs]], 0.0088);
+    const rc = offPath(GHO.rear.cut.filter((p) => p[0] < 2.36), 1).map((q, i) => { const c = GHO.rear.cut.filter((p) => p[0] < 2.36)[i]; return [c[0] + (q[0] - c[0]) * 0.016, c[1] + (q[1] - c[1]) * 0.016]; }).filter((p) => p[1] > 1.50), xR = BP - 0.1395, y9 = rc[0][1], zr = (y) => skinY(y) - 0.043 * Math.cos(D.tumble), xC = rc[rc.length - 1][0];
+    loop([...arc(xR - 0.05, ys + 0.05, 0.05, -H, 0, (t) => lerp(zs, zt(0.87), t ** 0.6)), ...up(xR, 0.92, 1.86, 12)], [...arc(xR - 0.062, y9 - 0.062, 0.062, 0, H, (t, y) => lerp(zt(y), zr(y9), t)).slice(1), ...rc.filter((_, i) => i % 2 === 0).map(([x, y]) => [x, y, lerp(zt(y), zr(y), ss(1.60, 1.90, y))])],
+      [...up(xC, 1.44, 0.92, 7), ...arc(xC + 0.05, ys + 0.05, 0.05, Math.PI, Math.PI * 1.5, (t) => lerp(zs, zt(0.87), (1 - t) ** 0.6)), [1.90, ys, zs], [2.20, ys, zs]], 0.0088);
+    for (const [x, d] of [[xB - 0.003, -1], [xR + 0.003, 1], [CX + 0.012, -1]]) put(webOut([0.80, 0.95, 1.10, 1.25, 1.35, 1.43, 1.46, 1.60, 1.75, 1.90, 1.955].map((y) => { const z = zt(y), b = Math.max(z + 0.012, lean(0.900, y)); return [[x, y, z - 0.006], [x + d * 0.004, y, z + 0.006], [x + d * 0.030, y, lerp(z + 0.008, b, 0.5)], [x + d * 0.062, y, b]]; }), [0, 0, 1]), rubber, 'sealLip');
+
+    // ahead of the front door the rubber is twice as wide: a second, flatter bead outside the first, up to the painted post (5491, 7874)
+    { const P = [0.850, 0.90, 1.00, 1.10, 1.20].map((y) => [HX + 0.004 - 0.35 * Math.max(0, 0.925 - y), y, plateZ(HX - 0.0045 - 0.10 * Math.max(0, 0.925 - y)) + 0.007, 1]); for (const q of run) if (q[1] < 1.66 && q[0] > 3.4) P.push([q[0] + 0.004, q[1], q[2] - 0.0005, lerp(1, 0.55, ss(1.45, 1.66, q[1]))]); P.sort((a, b) => a[1] - b[1]);
+      put(webOut(P.map(([x, y, z, k]) => [[0, 0.004], [-0.0015, 0.0085], [-0.0030, 0.0130], [-0.0036, 0.0170], [-0.0024, 0.0215], [0.0010, 0.0250], [0.0060, 0.0270], [0.0160, 0.0300]].map(([a, b]) => [x + a, y + (k < 1 ? 0.004 * (1 - k) : 0), z + b * k])), [-1, 0, 0]), rubber, 'sealLip'); }
+
+    if (s < 0) {                                                  // hood release: a pull in a pocket of the driver's kick panel (5490, 5491)
+      const h = new THREE.Group(); h.name = 'hoodRelease'; h.position.set(3.6582, 0.8850, 0.7905); h.rotation.y = -Math.PI / 2 - 0.247; g.add(h);
+      const pk = slab(tile(0.0350, 0.0640, 0.005), 0.004, 0.0010, rubber, 1); pk.position.z = 0.0012; pk.name = 'hoodReleasePocket'; h.add(pk);
+      const lv = slab(tile(0.0290, 0.0540, 0.005), 0.010, 0.0028, PM.lever(), 2); lv.position.set(0, -0.002, 0.0075); lv.rotation.x = -0.12; lv.name = 'hoodReleaseLever'; h.add(lv); out.hoodRelease = h;
+    }
   }
+  return out;
 }
+/** grid of points as a skin facing roughly along `dir` */
+function webOut(rows, dir) { const m = web(rows, null, '', () => dir); return m.geometry; }

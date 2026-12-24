@@ -38,7 +38,7 @@ export function bodyHalfWidth(x, y) {
 }
 
 /** How far the rear wall stands proud (toward -X) at z. */
-export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.555, 0.605) : ss(-z, 0.615, 0.665)); }
+export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.605, 0.655) : ss(-z, 0.615, 0.665)); }      // the passenger side's step crosses the stripe and the seam at z 0.61 to 0.655 (5813, 5911)
 
 /** How far the roof stands above its side edge line at (x, z). On the nose it runs out toward the tip. */
 export function roofRise(x, z) {

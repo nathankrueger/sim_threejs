@@ -12,7 +12,7 @@
 // Lamp and grille are authored flat (h = forward depth from the ribbon's face, y, z) and bent by frontBow(z).
 // World frame: +X forward, +Y up, +Z passenger side.
 import * as THREE from 'three';
-import { frontBow, bowSlope } from './dims.js';
+import { frontBow, bowSlope, noseX, NOSE } from './dims.js';
 import { TM, fordOvalMat, plateMat } from './mats.js';
 import { patch } from './loft.js';
 import { frameGeometry } from '../core/geom.js';
@@ -256,7 +256,14 @@ export function buildFrontFace(root, out) {
   add(sweep(line(1.1620, -ZL, ZL), [[-0.0150, -0.050], [-0.0122, -0.0020], [-0.0104, 0], [0.0094, 0], [0.0110, -0.0010], [0.0322, -0.0245], [0.0336, -0.0275], [0.0336, -0.060]], X0, { cut: -CUT }), chrome, 'grilleBarTop', g, true);
   add(sweep(line(0.8368, -ZL - 0.004, ZL + 0.004), [[-0.0160, -0.050], [-0.0142, -0.0022], [-0.0124, 0], [0.0114, 0], [0.0132, -0.0022], [0.0160, -0.050]], X0, { cut: CUT }), chrome, 'grilleBarBottom', g, true);
   for (const s of [1, -1]) add(sweep(s > 0 ? line(0.8226, 0.412, 0.606) : line(0.8226, -0.606, -0.412), [[-0.0190, -0.060], [-0.0176, -0.0260], [-0.0160, -0.0235], [-0.0010, -0.0052]], X0, { cut: 0.42 }), chrome, 'grilleBarLip', g, true);   // lower facet beside the lamps only
-  add(patch((u, v) => { const z = -0.606 + 1.212 * u; return at(-0.0335 - 0.040 * v, 1.1935 + 0.0085 * ss(0, 0.6, v), z); }, 60, 6), M.plastic(), 'grilleTopSeal');
+  add(patch((u, v) => { const z = -0.606 + 1.212 * u; return at(-0.0335 - 0.040 * v, 1.1935 + 0.0085 * ss(0, 0.6, v), z); }, 60, 6), M.recess(), 'grilleTopSeal');
+
+  // gloss black strip between the hood's nose and the chrome bar: flat, nearly upright, 4 cm high, its ends cut on the lamps' slant (9575). It stays with the
+  // grille when the hood opens: INFERRED, no photo shows that joint open
+  {
+    const ends = (y) => 0.564 + 0.072 * (y - NOSE.lip) / (NOSE.lampTop - NOSE.lip), prof = [[1.2466, 0.034], [1.2466, 0.0040], [1.2461, 0.0024], [1.2450, 0.0020], [1.2270, 0.0020], [1.2098, 0.0020], [1.2086, 0.0024], [1.2080, 0.0040], [1.2080, 0.034]], n = 72;
+    add(patch((u, v) => { const [y, d] = prof[Math.round(v * (prof.length - 1))], z = (2 * u - 1) * ends(y); return [noseX(y) - d - frontBow(z), y, z]; }, n, prof.length - 1), gloss, 'hoodNoseStrip');
+  }
 
   // ------------------------------------------------------------ hex lattice; its cut ends lie inside the bars and behind the lamps' ducts
   const D = 0.1764, CH = 0.051, YC = 0.9965, A = 0.056, IW = 0.513;   // dash pitch, cell height, centre row, flat web

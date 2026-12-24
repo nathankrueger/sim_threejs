@@ -33,7 +33,7 @@ export function louvers(w, h, n, material, { depth = 0.012, slat = 0.6 } = {}) {
  * opts: { id, label, hinge: 'left'|'right'|'top'|'bottom', depth, r, openAngle, latches, louvered, doorColor, onOpen,
  *         back: 'stamped' (louvred sheet in a frame, bare aluminium behind: propane, battery, fridge) | 'pebble' | 'smooth' (flat door),
  *         bounce: how much of the daylight the box's inside throws back, ownGloss: gloss in the box mirrors the outdoors only through the opening,
- *         ledge: how far the frame's inner lip reaches into the opening }; with flangeWidth set the frame stays a flat ring (water heater, shower)
+ *         thin: a lid of 12 mm instead of 24, ledge: how far the frame's inner lip reaches into the opening }; with flangeWidth set the frame stays a flat ring (water heater, shower)
  * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, act, w, h }.
  */
 export function buildHatch(app, group, spec, opts) {
@@ -108,8 +108,8 @@ export function buildHatch(app, group, spec, opts) {
     const d = stampedDoor(W2, H2, r2, louvres.map((q) => ({ w: q.w ?? w * 0.6, h: q.h ?? h * 0.5, n: q.n ?? 8, x: q.x, y: q.y })));
     d.front[0].name = 'hatchDoor.' + opts.id; doorGroup.add(...d.front, ...d.back); clickables.push(...d.front); insides.push(...d.back);
   } else {
-    const dGeo = new THREE.ExtrudeGeometry(roundedRectShape(W2, H2, r2), { depth: 0.016, bevelEnabled: true, bevelThickness: 0.004, bevelSize: flat ? 0.004 : 0.003, bevelOffset: flat ? 0 : -0.003, bevelSegments: 2, curveSegments: 8 });
-    dGeo.translate(0, 0, -0.008);
+    const zB = opts.thin ? -0.003 : -0.012, dGeo = new THREE.ExtrudeGeometry(roundedRectShape(W2, H2, r2), { depth: 0.004 - zB, bevelEnabled: true, bevelThickness: 0.004, bevelSize: flat ? 0.004 : 0.003, bevelOffset: flat ? 0 : -0.003, bevelSegments: 2, curveSegments: 8 });
+    dGeo.translate(0, 0, zB + 0.004);
     const door = new THREE.Mesh(dGeo, doorMat);
     door.castShadow = door.receiveShadow = true;
     door.name = 'hatchDoor.' + opts.id;
@@ -117,7 +117,7 @@ export function buildHatch(app, group, spec, opts) {
     if (flat) {
       const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial({ color: opts.insideColor ?? 0xe4e2dc, roughness: 0.5 }));
       inside.rotation.y = Math.PI; inside.position.z = opts.insideZ ?? -0.0155; doorGroup.add(inside); insides.push(inside);
-    } else { const bk = flatBack(W2, H2, r2, -0.012, opts.back === 'smooth' ? mat('hatchPlastic') : pebbleMat()); doorGroup.add(...bk); insides.push(...bk); }
+    } else { const bk = flatBack(W2, H2, r2, zB, opts.back === 'smooth' ? mat('hatchPlastic') : pebbleMat()); doorGroup.add(...bk); insides.push(...bk); }
     for (const lv of louvres) {
       const L = louvers(lv.w ?? w * 0.6, lv.h ?? h * 0.5, lv.n ?? 8, doorMat);
       L.position.set(lv.x ?? 0, lv.y ?? 0, 0.012);
@@ -137,7 +137,7 @@ export function buildHatch(app, group, spec, opts) {
   const latchPos = opts.latchPos || (hinge === 'left' ? [[w / 2 - 0.05, 0]] : hinge === 'right' ? [[-w / 2 + 0.05, 0]] : hinge === 'top' ? (nl === 2 ? [[-w / 2 + 0.06, -h / 2 + 0.05], [w / 2 - 0.06, -h / 2 + 0.05]] : [[0, -h / 2 + 0.05]]) : [[0, h / 2 - 0.05]]);
   for (const [lx, ly] of latchPos) {
     if (flat) { const k = keyLatch(mat('chrome'), mat('plasticBlack')); k.position.set(lx, ly, 0.008); doorGroup.add(k); clickables.push(...k.children); continue; }
-    const k = camLatch(stamped ? 0.0082 : 0.012, stamped ? 0.0072 : -0.0126);
+    const k = camLatch(stamped ? 0.0082 : 0.012, stamped ? 0.0072 : opts.thin ? -0.0036 : -0.0126);
     for (const q of [k.front, k.back]) { q.position.set(lx, ly, 0); doorGroup.add(q); clickables.push(...q.children); }
   }
   const ang = opts.openAngle ?? (hinge === 'top' ? 1.35 : 1.7);

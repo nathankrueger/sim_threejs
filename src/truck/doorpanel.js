@@ -8,9 +8,10 @@
 //    the map pocket below, its front bar growing out from behind the field's lower corner (5491);
 //  - black sail inside the mirror mount, its lower edge kinked over the tan panel's top edge (5491, 7874).
 // Every part runs out to the panel's edge or dips under its neighbour; pockets are closed tubs; the painted inner shell lies behind it all.
-// Estimated, not in any photo: pocket depths, everything under the map pocket's wall, the front half of the rear doors (they repeat the front's design).
+// Estimated, not in any photo: pocket depths, everything under the map pocket's wall (it draws back at once below its rim, or it would cut through the scuff plate on the sill), the front half of the rear doors (they repeat the front's design).
 // Panel coordinates: x forward from the hinge, y world height, n inboard of the door's inner shell.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, GHO, beltAt, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
@@ -26,16 +27,16 @@ const std = (k, o) => once(k, () => { const m = new THREE.MeshStandardMaterial(o
 export const PM = {
   tan: () => mat('dashTan'),
   arm: () => mat('leatherTan'),
-  upper: () => std('doorUpper', { color: 0x222326, roughness: 0.74 }),
-  satin: () => std('bridgeSatin', { color: 0x34363a, roughness: 0.42, metalness: 0.12 }),
+  upper: () => std('doorUpper', { color: 0x343436, roughness: 0.66 }),
+  satin: () => std('bridgeSatin', { color: 0x38383a, roughness: 0.40, metalness: 0.10 }),
   piano: () => std('dashPiano2', { color: 0x070708, roughness: 0.14, metalness: 0.2 }),
-  pocket: () => std('pocketBlack', { color: 0x121213, roughness: 0.88, side: THREE.DoubleSide }),
-  strip: () => std('grilleStrip', { color: 0x9a9da1, roughness: 0.34, metalness: 0.85 }),
+  pocket: () => std('pocketBlack', { color: 0x1c1c1d, roughness: 0.84, side: THREE.DoubleSide }),
+  strip: () => std('grilleStrip', { color: 0x8b8e92, roughness: 0.34, metalness: 0.40 }),
   thread: () => once('doorThread', () => threadMat('doorThread', 0x7d7a74)),       // pale on the black upper (5488, 7874)
   threadTan: () => once('doorThreadTan', () => threadMat('doorThreadTan', 0x6d5438)),
-  lever: () => std('releaseLever', { color: 0x1b1c1e, roughness: 0.5 }),
+  lever: () => std('releaseLever', { color: 0x2b2b2d, roughness: 0.5 }),
   wood: () => once('wood', () => new THREE.MeshPhysicalMaterial({ name: 'doorWood', map: woodTex(), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.09 })),
-  grille: () => once('grille', () => { const t = perfTex(); return new THREE.MeshStandardMaterial({ name: 'speakerPerf', map: t, roughness: 0.42, metalness: 0.45 }); }),
+  grille: () => once('grille', () => { const t = perfTex(); return new THREE.MeshStandardMaterial({ name: 'speakerPerf', map: t, roughness: 0.50, metalness: 0.10 }); }),
 };
 /** stitching as a see-through ribbon: thin threads average out to a soft line at a distance instead of breaking up into dots */
 const PITCH = 0.0052;
@@ -52,11 +53,11 @@ function woodTex() {
   for (let i = 0; i < 420; i++) { const y = R() * 256, a = 0.05 + R() * 0.12; g.strokeStyle = R() < 0.6 ? `rgba(58,40,31,${a * 0.8})` : `rgba(4,3,3,${a * 2})`; g.lineWidth = 0.6 + R() * 1.6; g.beginPath(); g.moveTo(-10, y); g.bezierCurveTo(150, y + (R() - 0.5) * 16, 350, y + (R() - 0.5) * 16, 522, y + (R() - 0.5) * 10); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1.6, 1.6); return t;
 }
-/** perforated metal, hexagonal 3 mm pitch: one tile = 4 × 2√3 pitches */
+/** grey perforated metal (7875, 5491: half as bright as the tan beside it), hexagonal 3 mm pitch: one tile = 4 × 2√3 pitches. From a distance the holes average out to an even grey. */
 function perfTex() {
   const N = 4, P = 32, W = N * P, H = Math.round(N * P * Math.sqrt(3) / 2), c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.scale(128 / W, 128 / H);
-  g.fillStyle = '#5b5d61'; g.fillRect(0, 0, W, H);
-  for (let r = -1; r <= N; r++) for (let q = -1; q <= N; q++) { const x = (q + (r & 1 ? 0.5 : 0)) * P, y = (r + 0.5) * (H / N); g.fillStyle = '#87898d'; g.beginPath(); g.arc(x, y + 1.2, P * 0.375, 0, 7); g.fill(); g.fillStyle = '#060607'; g.beginPath(); g.arc(x, y, P * 0.345, 0, 7); g.fill(); }
+  g.fillStyle = '#7e8084'; g.fillRect(0, 0, W, H);
+  for (let r = -1; r <= N; r++) for (let q = -1; q <= N; q++) { const x = (q + (r & 1 ? 0.5 : 0)) * P, y = (r + 0.5) * (H / N); g.fillStyle = '#a0a2a6'; g.beginPath(); g.arc(x, y + 1.3, P * 0.385, 0, 7); g.fill(); g.fillStyle = '#1a1b1d'; g.beginPath(); g.arc(x, y, P * 0.352, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   t.repeat.set(1 / (2.5 * N * 0.003), 1 / (2.5 * N * 0.003 * Math.sqrt(3) / 2)); return t;   // uv = metres × 2.5
 }
@@ -65,7 +66,7 @@ const YT = 1.266, YB = 1.250, YL = 1.192;                       // armrest top, 
 const LEAN = 0.17, LEAN2 = 0.32;                                  // the switch deck rises toward the wood; its climbing part turns further to the cabin
 const SPEC = {
   front: {
-    xr: -1.150, xf: -0.070, arm: [-1.042, -0.640], recess: [-0.594, -0.509], seamR: -1.020, seam: [0.034, 0.043],
+    xr: -1.083, xf: -0.070, arm: [-1.042, -0.640], recess: [-0.594, -0.509], seamR: -1.020, seam: [0.034, 0.043],
     // bridge: rim line and outer line in stages (straight, bend, climb, top), each stage sampled with its own number of steps
     rim: [[-0.648, YB], [-0.290, YB], [-0.2535, 1.3478]], rimR: [0, 0.040, 0], out: [[-0.648, 1.169], [-0.334, 1.169], [-0.2090, 1.296], [-0.2075, 1.3540], [-0.2535, 1.3540]], outR: [0, 0.030, 0.05, 0.024, 0],
     deck: [-0.500, -0.3185], cup: -0.632,
@@ -214,14 +215,14 @@ function buildKit(kind, S, x1) {
   // --------------------------------------------------- lower tan panel (main)
   const [pr, pb, tip, pt] = S.pocket, [, cr] = S.step, [f0, f1] = S.field, [m0, m1] = S.mapR, F0 = S.front[0], YW = m0[1], YBOT = 0.660;
   const stepX = (y) => lerp(tip[0], cr[0], (tip[1] - y) / (tip[1] - cr[1]));
-  const nA = (x, y) => 0.0880 + 0.021 * ss(0.94, 1.20, y) - 0.022 * ss(0.90, 0.64, y) - 0.012 * ss(-0.45, -0.12, x) - 0.036 * ss(0.845, 0.930, y) * ss(-0.24, -0.14, x)
+  const nA = (x, y) => lerp(0.0250, nW(x, y), ss(0.790, 0.834, y)), nW = (x, y) => 0.0880 + 0.021 * ss(0.94, 1.20, y) - 0.022 * ss(0.90, 0.64, y) - 0.012 * ss(-0.45, -0.12, x) - 0.036 * ss(0.845, 0.930, y) * ss(-0.24, -0.14, x)
     + 0.007 * Math.exp(-(((y - tip[1]) / 0.022) ** 2)) * ss(pb[0] - 0.02, pb[0] + 0.05, x) * ss(cr[0] + 0.10, cr[0] + 0.05, x);
   const rA = 0.0080, A = fillet([[ar - 0.002, 1.196], [ar - 0.002, YBOT], [front ? -0.400 : -0.36, YBOT], [front ? -0.230 : -0.22, 0.702], [f1[0] + 0.030, 0.770], [f1[0] + 0.046, 0.842], [f1[0] + 0.036, 0.936], [f1[0] + 0.0035, 0.936], [f1[0] + 0.008, YW], m0, m1, cr, tip, pb, pr, [pr[0], 1.196]],
     [0.004, 0.014, 0.10, 0.06, 0.035, 0.030, 0.004, 0.004, 0.018, 0.024, 0.018, 0.004, 0.0085, S.pocketR[1], 0.012, 0.004], 7);
   const toPocket = (x, y) => (y > YW - 0.02 && y < cr[1] + 0.004 && x > m1[0] - 0.02 && x < f1[0] + 0.012) || (y > tip[1] - 0.012 && x > pr[0] - 0.004);   // edges that open into a pocket: a 1 cm ledge, then the black liner
   add(relief(A, [], nA, { roll: rA, skirt: (x, y) => (y < tip[1] + 0.001 && y > cr[1] - 0.001 && Math.abs(x - stepX(y)) < 0.0015 ? 0.058 : toPocket(x, y) ? nA(x, y) - rA - 0.012 : 0), cell: 0.022 }), PM.tan(), 'doorPanelMain');
   // recessed flange behind the panel's rear edge (5488)
-  add(relief(fillet([[xr + 0.0016, YBOT + 0.0012], [ar + 0.03, YBOT + 0.0012], [ar + 0.03, YL + 0.006], [xr + 0.0016, YL + 0.006]], [0.022, 0.013, 0.013, 0.004], 6), [], (x, y) => nA(ar, y) - 0.022 - 0.017 * ss(1.06, 1.19, y), { roll: 0.012, skirt: 0, cell: 0.03, k: 2, step: 0.04 }), PM.tan(), 'doorPanelFlange');
+  add(relief(fillet([[xr + 0.0016, YBOT + 0.0012], [ar + 0.03, YBOT + 0.0012], [ar + 0.03, YL + 0.006], [xr + 0.0016, YL + 0.006]], [0.022, 0.013, 0.013, 0.004], 6), [], (x, y) => Math.max(0.0140, nA(ar, y) - 0.022 - 0.017 * ss(1.06, 1.19, y)), { roll: 0.012, skirt: 0, cell: 0.03, k: 2, step: 0.04 }), PM.tan(), 'doorPanelFlange');
 
   // ------------------------------------------- forward tan field with the grille
   const GR = front ? [0.011, 0.008, 0.011, 0.013, 0.013] : [0.010, 0.008, 0.010, 0.011, 0.011], gr0 = fillet(S.grille, GR, 5), gsd = sdf([gr0]);
@@ -255,7 +256,7 @@ function buildKit(kind, S, x1) {
   tub(fillet([[pr[0] - 0.004, 1.1785], [pr[0] - G, pr[1]], [pb[0] - G, pb[1] - G], [pb[0] + 0.018, 1.030], [tip[0] - 0.040, 1.030], [tip[0] + G, tip[1] - 0.002], [pt[0] + G + 0.001, pt[1]], [pt[0] + 0.006, 1.1785]], [0.004, 0.01, 0.03, 0.02, 0.02, 0.004, 0.01, 0.004], 5),
     (x, y) => (y > 1.172 ? lerp(0.098, 0.066, ss(-0.030, -0.012, x - pt[0])) : y < tip[1] - 0.004 ? Math.min(nA(x, 1.075) - 0.016, x > tip[0] - 0.055 ? 0.070 : 1) : x > (tip[0] + pb[0]) / 2 ? nB(x, y) - 0.012 : nA(x, y) - 0.013), (x, y) => 0.020 + 0.006 * ss(1.09, 1.03, y), 0.012, 'pocketTub');
   tub(fillet([[m1[0] - G, m1[1] + G], [cr[0] - 0.002, cr[1] + G], [f0[0], f0[1] + G], [f1[0] + G, f1[1] + G], [f1[0] + 0.0105, YW], [f1[0] + 0.004, 0.796], [f1[0] - 0.085, 0.742], [f1[0] - 0.22, 0.704], [m0[0] + 0.01, 0.704], [m0[0] - G, YW]], [0.018, 0.012, 0.03, 0.006, 0.01, 0.03, 0.05, 0.03, 0.02, 0.012], 5),
-    (x, y) => (y < YW - 0.004 && x < f1[0] ? nA(x, YW) - 0.020 : y > 0.918 && x > cr[0] + 0.002 ? nB(x, y) - 0.0125 : nA(x, y) - 0.0135), (x, y) => 0.010 + 0.010 * ss(0.95, 0.70, y), 0.012, 'mapPocketTub');
+    (x, y) => (y < YW - 0.004 && x < f1[0] ? Math.min(nA(x, YW) - 0.020, nA(x, y) - 0.009) : y > 0.918 && x > cr[0] + 0.002 ? nB(x, y) - 0.0125 : nA(x, y) - 0.0135), (x, y) => 0.010 + 0.010 * ss(0.95, 0.84, y) - 0.017 * ss(0.84, 0.80, y), 0.012, 'mapPocketTub');
 
   // ------------------------------------------------- sail inside the mirror mount
   if (front) {
@@ -287,11 +288,18 @@ const label1 = (k, w, h, f) => once('lab_' + k, () => label(k, w, h, f));
 const icon = {
   seat: (n) => label1('seat' + n, 64, 48, (c) => { c.font = 'bold 26px Arial'; c.fillText(String(n), 44, 26); c.lineWidth = 4; c.beginPath(); c.moveTo(10, 12); c.lineTo(16, 34); c.lineTo(30, 34); c.stroke(); }),
   lock: (open) => label1('lock' + open, 64, 64, (c) => { c.lineWidth = 5; c.fillRect(18, 30, 28, 20); c.beginPath(); c.arc(open ? 42 : 32, 28, 9, Math.PI, 0); c.stroke(); }),
-  fold: () => label1('mirrorFold', 96, 48, (c) => { c.lineWidth = 4; c.strokeRect(34, 14, 28, 20); c.beginPath(); c.moveTo(24, 16); c.lineTo(14, 24); c.lineTo(24, 32); c.moveTo(72, 16); c.lineTo(82, 24); c.lineTo(72, 32); c.stroke(); }),
-  pad: () => label1('mirrorPad', 96, 96, (c) => { c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.save(); c.translate(48, 48); c.rotate((k * Math.PI) / 2); c.beginPath(); c.moveTo(-6, -26); c.lineTo(0, -33); c.lineTo(6, -26); c.stroke(); c.restore(); } }),
+  mirror: (k) => label1('mirror' + k, 64, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(k === 'R' ? 12 : 20, 10, 32, 24, 6); const x = k === 'R' ? 44 : 20, d = k === 'R' ? 1 : -1; c.moveTo(x, 30); c.lineTo(x + d * 9, 38); c.stroke(); if (k === 'fold') { c.beginPath(); c.moveTo(12, 14); c.lineTo(4, 22); c.lineTo(12, 30); c.stroke(); } if (k === 'heat') { c.beginPath(); c.moveTo(32, 16); c.lineTo(32, 28); c.moveTo(40, 16); c.lineTo(40, 28); c.stroke(); } }),
+  key: () => label1('mirrorKey', 96, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(32, 12, 32, 24, 6); c.moveTo(22, 18); c.lineTo(14, 24); c.lineTo(22, 30); c.moveTo(74, 18); c.lineTo(82, 24); c.lineTo(74, 30); c.stroke(); }),
+  pad: () => label1('mirrorPad', 96, 96, (c) => { c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.save(); c.translate(48, 48); c.rotate((k * Math.PI) / 2); c.beginPath(); c.moveTo(-6, -22); c.lineTo(0, -29); c.lineTo(6, -22); c.stroke(); c.restore(); } }),
   bo: () => label1('bo', 128, 64, (c) => { c.fillStyle = c.strokeStyle = '#1b1c1e'; c.font = '600 46px Arial'; c.fillText('B', 34, 34); c.fillText('O', 92, 36); c.font = '600 26px Arial'; c.fillText('&', 63, 38); }),
 };
 
+/** bright lip at a window switch's front edge and the small window on its top (1524), in one mesh: one drawing call per switch */
+let _lip = null; const roundLip = () => (_lip ||= (() => {
+  const lip = new THREE.CapsuleGeometry(0.0011, 0.0140, 3, 8).rotateX(Math.PI / 2).translate(0.0112, 0.0088, 0).toNonIndexed(), k = 0.0062 / 56, w = 0.00022, pos = [], P = [[12, 34], [12, 20], [24, 8], [44, 8], [44, 34], [12, 34], null, [12, 24], [44, 24]].map((p) => p && [(p[0] - 28) * k, (22 - p[1]) * k]);
+  for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (!a || !b) continue; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l * w, y = (b[1] - a[1]) / l * w, q = [[a[0] - x + y, a[1] - y - x], [b[0] + x + y, b[1] + y - x], [b[0] + x - y, b[1] + y + x], [a[0] - x - y, a[1] - y + x]]; for (const m of [0, 1, 2, 0, 2, 3]) pos.push(...q[m], 0.0001); }
+  const sign = new THREE.BufferGeometry(); sign.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sign.computeVertexNormals(); sign.rotateX(-Math.PI / 2 + 0.10).translate(-0.0020, 0.0061, 0); lip.deleteAttribute('uv'); return mergeGeometries([lip, sign]);
+})()).clone();
 /** Attach a finished panel to door `d` (from buildCab). Sets d.trim, d.windowSwitch and, on the driver's door, d.windowSwitches. */
 export function buildDoorPanel(key, d) {
   const kind = d.front ? 'front' : 'rear', K = kit(kind, d.x1), S = K.S, driver = key === 'fl', g = new THREE.Group(); g.name = 'doorPanel_' + key; g.position.z = -SHELL; d.inner.add(g);
@@ -316,17 +324,25 @@ export function buildDoorPanel(key, d) {
     const bed = slab(roundedRectShape(0.0275, 0.0215, 0.004), 0.004, 0.0008, PM.piano(), 2); bed.geometry.rotateX(-Math.PI / 2); bed.position.y = 0.0012; bed.name = 'windowSwitchBed'; w.add(bed);
     const rows = [], N = 14; for (let i = 0; i <= N; i++) { const t = i / N, X = (t - 0.5) * 0.0225, e = edge(Math.min(t, 1 - t) * 0.0225, 0.0022), top = 0.0052 + 0.0042 * ss(0.45, 1, t) - 0.0016 * Math.sin(Math.PI * ss(0.1, 0.7, t)) - e; rows.push([[X, 0.0, -0.0082], [X, top - 0.0018, -0.0082], [X, top - 0.0005, -0.0076], [X, top, -0.0060], [X, top, 0.0060], [X, top - 0.0005, 0.0076], [X, top - 0.0018, 0.0082], [X, 0.0, 0.0082]]); }
     mesh(loft(rows, { flip: true }), PM.piano(), 'windowSwitch', w);
+    mesh(roundLip(), PM.strip(), 'windowSwitchLip', w);
     mesh(cap(rows[N], [1, 0, 0]), PM.piano(), 'windowSwitchTip', w); mesh(cap(rows[0], [-1, 0, 0]), PM.piano(), 'windowSwitchTip', w);
     return w;
   };
   if (driver) {
-    // front pair ahead, rear pair behind; each opens its own window. Then the mirror pad and the fold button (5491)
-    const x2 = -0.478, x1 = -0.443, a = rocker(x1, 0.1000, 'windowSwitch_fl'), b = rocker(x1, 0.0765, 'windowSwitch_fr'), c = rocker(x2, 0.1000, 'windowSwitch_rl'), e = rocker(x2, 0.0765, 'windowSwitch_rr');
+    // two rows of window switches with a gap between them, the front windows' ahead; each opens its own window (1524: rows at 3.27 and 3.31, mirror control at 3.37, key at 3.42)
+    const x2 = -0.4815, x1 = -0.4415, nA2 = 0.1035, nB2 = 0.0805, a = rocker(x1, nA2, 'windowSwitch_fl'), b = rocker(x1, nB2, 'windowSwitch_fr'), c = rocker(x2, nA2, 'windowSwitch_rl'), e = rocker(x2, nB2, 'windowSwitch_rr');
     d.windowSwitch = a; d.windowSwitches = { fr: b, rl: c, rr: e };
-    const m = new THREE.Group(); m.position.set(-0.392, V(0.0875), 0); deck.add(m); const ring = new THREE.TorusGeometry(0.0212, 0.0009, 6, 40);
-    const plate = slab(roundedRectShape(0.044, 0.044, 0.016), 0.004, 0.0009, PM.piano(), 2); plate.position.z = 0.0010; plate.name = 'mirrorPlate'; m.add(plate); mesh(ring, TM.chrome(), 'mirrorRing', m).position.z = 0.0012;
-    const kn = new THREE.LatheGeometry([[0.0135, 0], [0.0135, 0.0045], [0.0125, 0.0060], [0.0085, 0.0052], [0, 0.0042]].map(([p, q]) => new THREE.Vector2(p, q)), 32); kn.rotateX(Math.PI / 2); mesh(kn, PM.satin(), 'mirrorKnob', m).position.z = 0.001; mark(icon.pad(), 0.020, 0.020, m, 0, 0, 0.0076);
-    const f = new THREE.Group(); f.position.set(-0.346, V(0.0865), 0); deck.add(f); const bt = slab(roundedRectShape(0.016, 0.040, 0.003), 0.005, 0.0010, PM.piano(), 2); bt.position.z = 0.0022; bt.name = 'mirrorFoldButton'; f.add(bt); { const q = mark(icon.fold(), 0.024, 0.012, f, 0, 0, 0.0026); q.rotation.z = Math.PI / 2; }
+    // mirror control: a shallow dial with four arrows in one plate, a key in each of its corners, a bright crescent round the dial
+    const m = new THREE.Group(); m.position.set(-0.3850, V(0.0910), 0); deck.add(m); const W = 0.0262, H = 0.0200, R = 0.0172, G = 0.0006;
+    const bed = slab(roundedRectShape(0.0545, 0.0420, 0.0090), 0.004, 0.0008, PM.pocket(), 1); bed.position.z = 0.0006; bed.name = 'mirrorPlate'; m.add(bed);
+    for (const [sx, sy, k] of [[1, 1, 'R'], [1, -1, 'L'], [-1, 1, 'heat'], [-1, -1, 'fold']]) {
+      const q = Math.sqrt(R * R - G * G), a0 = Math.atan2(G, q), P = [[G, q], ...fillet([[G, H], [W, H], [W, G]], [0, 0.0080, 0], 6, false), [q, G]]; for (let i = 1; i < 8; i++) { const t = lerp(a0, Math.PI / 2 - a0, i / 8); P.push([R * Math.cos(t), R * Math.sin(t)]); }
+      const o = slab(shapeFrom((sx * sy > 0 ? P : P.slice().reverse()).map(([u, v]) => [u * sx, v * sy])), 0.004, 0.0007, PM.lever(), 2); o.position.z = 0.0018; o.name = 'mirrorCornerKey'; m.add(o); const t = mark(icon.mirror(k), 0.0074, 0.0056, m, sx * 0.0204, sy * 0.0148, 0.0022); t.rotation.z = Math.PI / 2;
+    }
+    const kn = new THREE.LatheGeometry([[0.0156, 0], [0.0156, 0.0016], [0.0148, 0.0026], [0.0120, 0.0024], [0.0070, 0.0014], [0, 0.0011]].map(([p, q]) => new THREE.Vector2(p, q)), 36); kn.rotateX(Math.PI / 2); mesh(kn, PM.satin(), 'mirrorKnob', m).position.z = 0.0010; mark(icon.pad(), 0.0190, 0.0190, m, 0, 0, 0.0036);
+    const cr = new THREE.TorusGeometry(0.0163, 0.0008, 6, 30, 2.5); cr.rotateZ(-1.25); mesh(cr, TM.chrome(), 'mirrorCrescent', m).position.z = 0.0020; const c2 = new THREE.TorusGeometry(0.0163, 0.0006, 6, 24, 1.7); c2.rotateZ(Math.PI - 0.85); mesh(c2, TM.chrome(), 'mirrorCrescent', m).position.z = 0.0018;
+    // flat key ahead of it that folds the mirrors
+    const f = new THREE.Group(); f.position.set(-0.3325, V(0.0880), 0); deck.add(f); const bt = slab(roundedRectShape(0.0150, 0.0370, 0.0030), 0.004, 0.0007, PM.lever(), 2); bt.position.z = 0.0010; bt.name = 'mirrorFoldButton'; f.add(bt); { const q = mark(icon.key(), 0.0220, 0.0110, f, 0, 0, 0.0014); q.rotation.z = Math.PI / 2; }
     d.mirrorFoldButton = f;
   } else {
     d.windowSwitch = rocker(kind === 'front' ? -0.4665 : xb - 0.040, kind === 'front' ? 0.0885 : 0.0925, 'windowSwitch_' + key);
