@@ -11,6 +11,9 @@ const files = [], clock = () => performance.timeOrigin + performance.now(); let 
 /** bytes so far and expected, for the files the page is waiting for */
 export function progress() { let got = 0, total = 0, known = true; for (const f of files) if (f.opening) { got += f.got; total += f.total || f.got; if (!f.total && !f.done) known = false; } return { got, total, known, idle: clock() - lastByte }; }
 
+/** for the page's time log (report.js): every file's name, megabytes, begin and end in ms. The fetching happens in another thread, where the page's own list of downloads does not see it */
+export const arrivals = () => files.map((f) => [f.url.split('/').pop(), +(f.got / 1e6).toFixed(2), Math.round(f.t0 - performance.timeOrigin), Math.round(f.t1 - performance.timeOrigin)]);
+
 // the helper that does the fetching (fetcher.js); if it cannot be had or gives up, the page does it itself
 let helper = null; const asked = new Map(); let count = 0;
 const news = (rec, got, total, at) => { rec.got = got; rec.total = total; lastByte = rec.t1 = Math.max(at, rec.t1); };
