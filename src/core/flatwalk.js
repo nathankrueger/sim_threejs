@@ -28,14 +28,15 @@ export function installFlatWalk(app) {
     const b = c.ball; ball[k] = b.center.x; ball[k + 1] = b.center.y; ball[k + 2] = b.center.z; ball[k + 3] = b.radius; };
   const refresh = () => {
     const all = full || fast.all; full = false; app.batch?.tend?.(all, frame); for (const i of open) learn(i); open.length = 0;
-    if (all) for (let d = 0; d < draw.length; d++) learn(d); else { for (let d = frame & 3; d < draw.length; d += 4) learn(d); for (const i of fast.dirtied) if (where[i] >= 0) { learn(where[i]); open.push(where[i]); } }
+    if (all) for (let d = 0; d < draw.length; d++) learn(d); else { for (let d = frame & 3; d < draw.length; d += 4) learn(d); for (const i of fast.dirtied) if (where[i] >= 0) { learn(where[i]); open.push(where[i]); } } fast.taken();
   }; const open = [];
   const back = () => { if (!away) return; scene.children = away; away = null; for (const k of kids) k[0].children = k[1]; cull.given = false; };
+  const sync = () => { if (version !== fast.version) gather(); if (!fine) return false; if (frame !== fast.frame) { frame = fast.frame; refresh(); } if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } } return true; };
   const walk = (cam) => {
-    if (version !== fast.version) gather(); if (!fine) return; if (frame !== fast.frame) { frame = fast.frame; refresh(); }
+    if (!sync()) return;
     const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, B = app.batch, k2 = (cull.k / cull.minPx) ** 2; F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
     for (let q = 0; q < 6; q++) { const p = F.planes[q]; P[q * 4] = p.normal.x; P[q * 4 + 1] = p.normal.y; P[q * 4 + 2] = p.normal.z; P[q * 4 + 3] = p.constant; }
-    if (main) cull.fr ||= F; if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } }
+    if (main) cull.fr ||= F;
     out.length = 0;
     next: for (let d = 0, k = 0; d < draw.length; d++, k += 4) {
       if (!(mask[d] & want) || !shown[at[d]]) continue; const s = ball[k + 3];
@@ -48,7 +49,19 @@ export function installFlatWalk(app) {
     }
     away = scene.children; scene.children = out.slice(); for (const k of kids) { k[1] = k[0].children; k[0].children = NONE; } cull.given = true;
   };
-  const render = r.render, before = scene.onBeforeRender, shadows = r.shadowMap, sun = shadows.render; let cam = null; const st = { on: true };
+  const render = r.render, before = scene.onBeforeRender, shadows = r.shadowMap, sun = shadows.render; let cam = null; const st = { on: true,
+    /** interact.js: the first thing this ray meets that `counts`, or null. What the ray cannot reach before the best hit so far is not looked at. undefined: ask the plain way */
+    first(ray, counts) {
+      if (!st.on || fast.off || cull.exact || app.explode?.active || !sync()) return undefined; const { origin: o, direction: v } = ray.ray, L = near, want = ray.layers.mask; let n = 0;
+      for (let d = 0, k = 0; d < draw.length; d++, k += 4) {
+        if (own[d] === 3 || !(mask[d] & want) || !shown[at[d]]) continue; let t = 0; const s = ball[k + 3];
+        if (own[d] === 0 && s < 1e8) { const x = ball[k] - o.x, y = ball[k + 1] - o.y, z = ball[k + 2] - o.z, a = x * v.x + y * v.y + z * v.z, q = s * s * 1.0001 - (x * x + y * y + z * z - a * a); if (q < 0) continue; const h = Math.sqrt(q); if (a + h < 0) continue; t = Math.max(0, a - h); if (t > ray.far) continue; }
+        const e = L[n] ||= { d: 0, t: 0, s: 0 }; e.d = d; e.t = t; e.s = s; n++;
+      }
+      const C = L.slice(0, n).sort((a, b) => a.t - b.t || a.s - b.s); let best = null, bd = 0; const far = ray.far;      // round you: small things first, then the shells, of which only what is nearer counts
+      for (const e of C) { if (best && e.t > best.distance) break; hits.length = 0; draw[e.d].raycast(ray, hits); for (const h of hits) if ((!best || h.distance < best.distance || (h.distance === best.distance && e.d < bd)) && counts(h)) { best = h; bd = e.d; } if (best) ray.far = best.distance; }
+      ray.far = far; return best;
+    } }, near = [], hits = [];
   r.render = function (s, c) { depth++; const was = cam; cam = s === scene && st.on && !fast.off && !cull.exact && cull.on && !app.explode?.active && !c.isArrayCamera && depth < 4 ? c : null; if (s === scene && !cam) full = true; try { return render.call(this, s, c); } finally { back(); cam = was; depth--; } };
   scene.onBeforeRender = function (rr, s, c, ...a) { before.call(this, rr, s, c, ...a); if (cam === c) walk(c); };
   shadows.render = function (...a) { back(); return sun.apply(this, a); };                       // the walk is over: three always asks for the shadows next
