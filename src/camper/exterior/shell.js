@@ -94,20 +94,29 @@ export function buildShell(app, group) {
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
-  // the sink cabinet's bottom reaches out of the basement under the passenger wing (sinkWell below) and its hole goes through the basement's wall. Seen from outside
-  // wall and wing are whole there, one even pale strip between wing and bed rail (9458, 2824): a skin in the wall's own plane, another under the wing, that show only their outer side, so that
-  // from the cabin the cabinet stays open behind it. core/lightzones.js knows it by its place and counts it as outdoors
-  const w = SINK_WELL, e = 0.012, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, Z = C.basementHalfWidth + 0.001, Z1 = w.z + e, Zi = Z - 0.033;      // Zi: the second one reaches in over the wall's rounded upper edge
-  const sg = mergeGeometries([new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z), new THREE.PlaneGeometry(X1 - X0, Z1 - Zi).rotateX(Math.PI / 2).translate((X0 + X1) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)]); boxProjectUV(sg, 0.5);
-  const skin = new THREE.Mesh(sg, gel); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
+  // The strip of basement between wing and bed rail (9458, 2824, 5546) wears a skin 1 mm in front of the wall that shows only its outer side. Two reasons. The sink
+  // cabinet's bottom reaches out under the passenger wing (sinkWell below) and its hole goes through wall and wing: from outside both are whole there, while from the
+  // cabin the cabinet stays open behind the skin (core/lightzones.js knows it by its place and counts it as outdoors). And the baked light, whose points stand 24 cm
+  // apart, misses much of what falls into a slot 8 cm high: `slot` gives it back. Taken apart, the strip stands in the open and needs none
+  const hs = C.basementHalfWidth + 0.001, w = SINK_WELL, e = 0.012, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, xS = -0.545, slot = gel.clone(), parts = [];
+  slot.name = 'gelcoatSlot'; slot.onBeforeCompile = gel.onBeforeCompile; slot.customProgramCacheKey = gel.customProgramCacheKey; slot.userData = { noSun: true };
+  for (const s of [1, -1]) {
+    const wall = (x0, x1, z) => { const g = new THREE.PlaneGeometry(x1 - x0, Y1 - Y0); if (s < 0) g.rotateY(Math.PI); parts.push(g.translate((x0 + x1) / 2, (Y0 + Y1) / 2, s * z)); };
+    wall(xS, 1.270, hs); wall(C.rearLower.frontX - 0.010, xS + 0.001, hs + 0.09); parts.push(new THREE.PlaneGeometry(0.09, Y1 - Y0).rotateY(Math.PI / 2).translate(xS + 0.001, (Y0 + Y1) / 2, s * (hs + 0.045)));
+  }
+  { const Zi = hs - 0.033, Z1 = w.z + e; parts.push(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge
+  const sg = mergeGeometries(parts); boxProjectUV(sg, 0.5);
+  const skin = new THREE.Mesh(sg, slot); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
+  app.onUpdate(() => slot.color.copy(gel.color).multiplyScalar(app.explode?.active ? 1 : 1.75));
   // low on the front face two white strips, each with a second, shorter plate on it and a rubber bumper that rests against the front of the truck's bed (8450; measured there: 7 cm wide, 30 cm high, bumper 6 cm across)
-  const lean = (y) => C.basementFrontX - 0.002 + (frontXAt(bTop) - C.basementFrontX) * THREE.MathUtils.clamp((y - C.yB) / (bTop - C.yB), 0, 1);      // the wall leans: everything on it stands at its place for that height
-  const plate = (s, w, y0, y1, x0, x1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, (y0 + y1) / 2, s * 0.528), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + lean(q.getY(i))); g.computeVertexNormals(); return g; };
-  const strips = [-1, 1].flatMap((s) => [plate(s, 0.070, 1.007, 1.305, -0.004, 0.0055), plate(s, 0.064, 1.036, 1.186, 0, 0.0085)]);
-  { const black = mat('rubberBlack'), at = (y) => lean(y) + 0.0085, turn = (P, n, x, y, z) => new THREE.LatheGeometry(P.map(([r, h]) => new THREE.Vector2(r, h)), n).rotateZ(-Math.PI / 2).translate(x, y, z), geo = [];
-    for (const s of [-1, 1]) { geo.push(turn([[0.0312, 0], [0.0300, 0.040], [0.0285, 0.043], [0.0165, 0.043], [0.0150, 0.041], [0.0130, 0.022], [0, 0.022]], 28, at(1.100), 1.100, s * 0.533)); for (const [y, x] of [[1.289, at(1.289) - 0.003], [1.172, at(1.172)], [1.050, at(1.050)], [1.021, at(1.021) - 0.003]]) geo.push(turn([[0.0042, 0], [0.0038, 0.0016], [0, 0.0024]], 10, x, y, s * 0.528)); }
-    const b = new THREE.Mesh(mergeGeometries(geo.map(prepMerge)), black); b.name = 'bedBumpers'; b.userData.exPart = 'shellLower'; b.castShadow = b.receiveShadow = true; group.add(b); }
-  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL]), ...strips].map(prepMerge));
+  // The face leans: they are built upright and then sheared to it
+  const xA = C.basementFrontX - 0.002, lean = (frontXAt(bTop) - 0.002 - xA) / (bTop - C.yB), onFace = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (p.getY(i) - C.yB) * lean); return g; };
+  const plate = (s, w, y0, y1, x0, x1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, (y0 + y1) / 2, s * 0.528), FX = xA;
+  const strips = [-1, 1].flatMap((s) => [plate(s, 0.070, 1.007, 1.305, FX - 0.004, FX + 0.0055), plate(s, 0.064, 1.036, 1.186, FX, FX + 0.0085)]);
+  { const black = mat('rubberBlack'), at = FX + 0.0085, turn = (P, n, x, y, z) => new THREE.LatheGeometry(P.map(([r, h]) => new THREE.Vector2(r, h)), n).rotateZ(-Math.PI / 2).translate(x, y, z), geo = [];
+    for (const s of [-1, 1]) { geo.push(turn([[0.0312, 0], [0.0300, 0.040], [0.0285, 0.043], [0.0165, 0.043], [0.0150, 0.041], [0.0130, 0.022], [0, 0.022]], 28, at, 1.100, s * 0.533)); for (const [y, x] of [[1.289, at - 0.003], [1.172, at], [1.050, at], [1.021, at - 0.003]]) geo.push(turn([[0.0042, 0], [0.0038, 0.0016], [0, 0.0024]], 10, x, y, s * 0.528)); }
+    const b = new THREE.Mesh(onFace(mergeGeometries(geo.map(prepMerge))), black); b.name = 'bedBumpers'; b.userData.exPart = 'shellLower'; b.castShadow = b.receiveShadow = true; group.add(b); }
+  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL]), ...strips.map(onFace)].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
