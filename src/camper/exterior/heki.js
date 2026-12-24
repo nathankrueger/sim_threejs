@@ -4,7 +4,7 @@
 // blackout blind and pleated flyscreen that slide LEFT↔RIGHT (along Z) from
 // opposite sides and clip together anywhere (e.g. half & half).
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { frameGeometry, roundedRectShape, rbox } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
@@ -14,7 +14,6 @@ import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { markDynamic } from './merge.js';
 
-const C = CAMPER;
 
 /** Accordion pleat panel spanning width (along local Z) w, height (along X) h. */
 class ZPleat {
@@ -50,7 +49,8 @@ export function buildHeki(app, group) {
   const x = H.x, z = H.z;
   const sx = H.sizeX, sz = H.sizeZ; // 0.5 (x) × 0.7 (z) cut-out
   const yR = roofYAt(x), slope = roofSlopeAt(x);
-  addCut('heki', [x, (yR + C.ceilingY) / 2 - 0.02, z], [sx / 2, (yR - C.ceilingY) / 2 + 0.14, sz / 2], 0.04, 1);
+  const ceilAt = ceilingYAt(x, 0);
+  addCut('heki', [x, (yR + ceilAt) / 2 - 0.02, z], [sx / 2, (yR - ceilAt) / 2 + 0.14, sz / 2], 0.04, 1);
   const root = new THREE.Group(); root.name = 'heki';
   root.position.set(x, yR, z);
   root.rotation.z = slope;
@@ -82,8 +82,6 @@ export function buildHeki(app, group) {
 
   // interior frame on the (sloped) ceiling
   const inner = new THREE.Group();
-  const N = C.noseProfile, cx0 = N.roofMeet.x, cx1 = N.upperFront.x - 0.05, cy1 = N.upperFront.y - 0.076;
-  const ceilAt = x <= cx0 ? C.ceilingY : C.ceilingY + (cy1 - C.ceilingY) * ((x - cx0) / (cx1 - cx0));
   inner.position.y = ceilAt - yR - 0.004;
   root.add(inner);
   const HR = 0.036;                                                        // corner radius of the opening before its rounded lip (3078)

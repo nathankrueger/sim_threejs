@@ -8,7 +8,7 @@ import { mat } from '../../core/materials.js';
 import { createLight, getLight } from '../../core/lights.js';
 import { onWall, roundQuad, ringLoft } from './util.js';
 import { rbox } from '../../core/geom.js';
-import { plateauAt } from './contour.js';
+import { roofRise } from './contour.js';
 import { markDynamic } from './merge.js';
 import { porchLight } from './porch-light.js';
 import { signalGain } from '../../core/outgain.js';
@@ -45,17 +45,17 @@ export function buildLights(app, group) {
   // --- cabover nose: 3 center + 2 corners near the top of the sloped face ---
   const N = C.noseProfile;
   const p7 = new THREE.Vector3(N.tip.x, N.tip.y, 0), p8 = new THREE.Vector3(N.upperFront.x, N.upperFront.y, 0);
-  const Y = p8.clone().sub(p7).normalize(), Z = new THREE.Vector3(Y.y, -Y.x, 0), X = new THREE.Vector3(0, 0, -1);
+  const X = new THREE.Vector3(0, 0, -1);
   const noseAt = (t, z) => {
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
-    const p = p7.clone().lerp(p8, t).addScaledVector(Z, 0.002); p.z = z;
-    g.matrix.makeBasis(X, Y, Z).setPosition(p);
+    const at = (k) => { const q = p7.clone().lerp(p8, k); q.y += roofRise(q.x, z); q.z = z; return q; }, y = at(t).sub(at(t - 0.05)).normalize(), n = new THREE.Vector3(y.y, -y.x, 0);      // the face bulges up toward the middle
+    g.matrix.makeBasis(X, y, n).setPosition(at(t).addScaledVector(n, 0.002));
     group.add(g); return g;
   };
-  for (const [t, z] of [[0.8, -0.23], [0.8, 0], [0.8, 0.23], [0.74, -1.08], [0.74, 1.08]]) {
+  for (const [t, z] of [[0.940, -0.23], [0.940, 0], [0.940, 0.23], [0.906, -1.045], [0.906, 1.045]]) {
     const m = markerLens(), at = noseAt(t, z); at.add(m.g); halo.at(at, Math.abs(z) > 0.9 ? 0.24 : 0.46); amber.push(m.lens);
   }
-  // --- rear: 3 red ID lamps on the sloped rear face of the roof plateau, tall red corner lamps
+  // --- rear: 3 red ID lamps on the upright rear face of the roof's gable, above the rolled-up awning; tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
   const redLamp = (w, h, d = 0.022) => { // moulded rectangular lamp: lens block on a thin base
     const g = new THREE.Group();
@@ -63,15 +63,9 @@ export function buildLights(app, group) {
     const lens = rbox(w, h, d, mat('redLens'), { r: Math.min(w, h) * 0.3 }); lens.position.z = d / 2 + 0.004; g.add(lens);
     red.push(lens); return g;                                   // only the lens lights up, not the plate it sits on
   };
-  { const xa = C.rearWallX + 0.036, y0 = C.roofY - 0.046;      // middle of the plateau's rear ramp
-    const slope = Math.atan2(plateauAt(C.rearWallX + 0.046, 0) - plateauAt(C.rearWallX + 0.026, 0), 0.02);
-    for (const z of [-0.286, -0.05, 0.186]) {
-      const p = new THREE.Group(); p.position.set(xa, y0 + plateauAt(xa, z), z);
-      p.rotation.set(0, -Math.PI / 2, 0); p.rotateX(-(Math.PI / 2 - slope));
-      p.add(redLamp(0.1, 0.044)); group.add(p);
-    } }
-  for (const z of [-1.115, 1.045]) { const w = onWall('rear', z, 3.215, 0); w.add(redLamp(0.05, 0.105)); group.add(w); }
-  for (const wall of ['right', 'left']) { const w = onWall(wall, -1.975, 1.575, 0); // small rounded lens in a slim bezel (2824, 9458)
+  for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.383, 0); w.add(redLamp(0.1, 0.044)); group.add(w); }
+  for (const z of [-1.050, 1.050]) { const w = onWall('rear', z, 3.152, 0); w.add(redLamp(0.05, 0.105)); group.add(w); }
+  for (const wall of ['right', 'left']) { const w = onWall(wall, -1.912, 1.536, 0); // small rounded lens in a slim bezel (2824, 9458)
     const lens = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.064, 8, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.75), mat('redLens')); lens.position.z = 0.004; w.add(lens); red.push(lens);
     const bz = new THREE.Mesh(new THREE.CapsuleGeometry(0.0205, 0.064, 6, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.24), mat('redLens')); bz.position.z = 0.0005; w.add(bz); red.push(bz); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
@@ -84,8 +78,8 @@ export function buildLights(app, group) {
 
   // --- oval LED stop/tail/turn lamps ---
   const tails = [];
-  for (const z of [-0.835, 0.733]) {
-    const w = onWall('rear', z, 1.297, 0);
+  for (const z of [-0.750, 0.745]) {
+    const w = onWall('rear', z, 1.390, 0);
     const bezel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('rubberBlack'));
     bezel.rotation.x = Math.PI / 2; bezel.scale.set(0.104, 0.03, 0.062); bezel.position.z = 0.001; w.add(bezel); // black grommet
     const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x7a0606, roughness: 0.12, clearcoat: 1, emissive: 0xff1208, emissiveIntensity: 0 });
@@ -119,6 +113,6 @@ export function buildLights(app, group) {
   // rear: 176 mm left of the door frame, 270 mm below its top (5813, 5597); side: 139 mm under the speaker's middle, 12 mm above the seam moulding (9458)
   const D = OPENINGS.entryDoor, porch = (id, label, wall, a, y, target) => { const w = onWall(wall, a, y, 0); group.add(w); return porchLight(w, { id, label, target }); };
   porch('ext.porch.rear', 'Rear porch light', 'rear', D.frameZ[0] - 0.176, D.frameTopY - 0.270, [0, -2.2, 1.6]);
-  porch('ext.porch.side', 'Passenger porch light', 'right', -1.41, 2.1175, [0, -2.2, 1.4]); // under the rear speaker
+  porch('ext.porch.side', 'Passenger porch light', 'right', -1.252, 2.107, [0, -2.2, 1.4]); // under the rear speaker
   return { markers };
 }

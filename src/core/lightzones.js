@@ -38,7 +38,7 @@ const shared = {
   lzBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   lzWing: { value: new THREE.Vector2(-1e3, 1e3) }, lzWallOut: { value: new THREE.Vector2(1e3, 0) },
-  lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
+  lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   lzEnvA: { value: null },
   lzEnvB: { value: null },
   lzEnvOn: { value: new THREE.Vector2(0, 0) },
@@ -63,13 +63,14 @@ const shared = {
 /** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
 export const LOBE = { up: '0.035', down: '1.0', from: -0.08, to: 0.80, near: '0.04' };
 
+const SHELL = { y: (CAMPER.ceilingY + 0.0095).toFixed(4), x: (CAMPER.interior.xFront + 0.012).toFixed(4) };
 const GLSL = /* glsl */`
 uniform mat4 lzWorldToRig;
 uniform float lzReflCap;                   // brightest thing a surface indoors can mirror
 uniform float lzExplode;                   // the rig is taken apart (explode.js): every part is outdoors
 uniform vec3 lzBoxMin[ 3 ];
 uniform vec3 lzBoxMax[ 3 ];
-uniform vec4 lzPlanes[ 3 ];
+uniform vec4 lzPlanes[ 2 ];
 uniform vec3 lzBathMin;
 uniform vec3 lzBathMax;
 uniform vec3 lzNicheMin;                   // the outdoor shower's box is let into the wall, but it is lit from outside
@@ -86,15 +87,22 @@ int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
 vec3 lzViewToWorld( vec3 p ) { return transpose( mat3( viewMatrix ) ) * ( p - viewMatrix[ 3 ].xyz ); }
+// between the cabin's ceiling and front wall and the skin outside, which is only 1 to 3 cm away: a low gable, a step down, falling sides, all of it dropping toward the nose
+// (ceilingYAt() in layout.js, roofRise() and frontXAt() in camper/exterior/contour.js)
+bool lzShell( vec3 p ) {
+  float a = abs( p.z );
+  return p.y < ${SHELL.y} - 0.115 * max( 0.0, p.x - 1.43 ) - ( a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * ( a - 0.70 ) ) - 0.2 * max( 0.0, a - 1.10 )
+    && ( p.y > 2.14 || p.x < ${SHELL.x} - 0.236 * max( 0.0, a - 1.04 ) * clamp( ( 1.85 - p.y ) / 0.27, 0.0, 1.0 ) );
+}
+vec3 lzNose( vec3 p ) { float a = abs( p.z ); return vec3( p.x, p.y - ( a < 0.65 ? 0.119 - 0.055 * a : 0.19 * max( 0.0, 1.10 - a ) ) * clamp( ( ${CAMPER.noseTipX.toFixed(3)} - p.x ) / 0.642, 0.0, 1.0 ), p.z ); }      // the roof's middle stands higher, down to the tip
 bool lzIn( vec3 p, int i ) { return all( greaterThan( p, lzBoxMin[ i ] ) ) && all( lessThan( p, lzBoxMax[ i ] ) ); }
 int lzZoneW( vec3 w ) {
   if ( lzExplode > 0.5 ) return 0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
-  if ( lzIn( p, 0 ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
-  if ( lzIn( p, 1 ) && dot( lzPlanes[ 0 ].xyz, p ) < lzPlanes[ 0 ].w   // cabover, clipped by the
-       && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w                // sloped roof and nose
-       && dot( lzPlanes[ 2 ].xyz, p ) < lzPlanes[ 2 ].w ) return 1;
+  if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
+  if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
+       && dot( lzPlanes[ 1 ].xyz, p ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
   if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
   return 0;
 }
@@ -342,13 +350,12 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzBoxMin.value[1].set(I.xFront - 0.02, C.caboverUndersideY + 0.022, I.zLeft - 0.012);
   shared.lzBoxMax.value[1].set(N.tip.x, C.ceilingY + 0.03, I.zRight + 0.012);
   const q = [2.0, 2.6];
-  shared.lzPlanes.value[0].copy(halfPlane([N.roofMeet.x, C.ceilingY + 0.03], [N.upperFront.x, N.upperFront.y - 0.046], q)); // sloped roof
-  shared.lzPlanes.value[1].copy(halfPlane([N.upperFront.x - 0.03, N.upperFront.y], [N.tip.x - 0.03, N.tip.y], q));          // nose face
-  shared.lzPlanes.value[2].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
+  shared.lzPlanes.value[0].copy(halfPlane([N.upperFront.x - 0.02, N.upperFront.y], [N.tip.x - 0.02, N.tip.y], q));          // nose face
+  shared.lzPlanes.value[1].copy(halfPlane([N.tip.x - 0.03, N.tip.y], [N.lowerFront.x - 0.03, N.lowerFront.y], q));          // lower chamfer
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; shared.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
   shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
-  shared.lzWellMin.value.set(0.030, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.660, C.wingBottomY + 0.05, 0.885);
+  shared.lzWellMin.value.set(0.195, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.775, C.wingBottomY + 0.05, 0.885);
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
@@ -358,8 +365,10 @@ export function installLightZones(app, { probes = true } = {}) {
   // same test in JS, world space -> 0 outside, 1 camper, 2 cab
   const zp = new THREE.Vector3(), B = shared.lzBoxMin.value, T2 = shared.lzBoxMax.value, P = shared.lzPlanes.value;
   const wa = shared.lzWellMin.value, wb = shared.lzWellMax.value, inWell = (q) => q.x > wa.x && q.y > wa.y && q.z > wa.z && q.x < wb.x && q.y < wb.y && q.z < wb.z;
+  const noseY = () => { const a = Math.abs(zp.z); return zp.y - (a < 0.65 ? 0.119 - 0.055 * a : 0.19 * Math.max(0, 1.10 - a)) * THREE.MathUtils.clamp((CAMPER.noseTipX - zp.x) / 0.642, 0, 1); };
+  const inShell = () => { const a = Math.abs(zp.z); return zp.y < +SHELL.y - 0.115 * Math.max(0, zp.x - 1.43) - (a < 0.65 ? 0.062 * a : 0.0855 + 0.19 * (a - 0.70)) - 0.2 * Math.max(0, a - 1.10) && (zp.y > 2.14 || zp.x < +SHELL.x - 0.236 * Math.max(0, a - 1.04) * THREE.MathUtils.clamp((1.85 - zp.y) / 0.27, 0, 1)); };
   const within = (i) => zp.x > B[i].x && zp.y > B[i].y && zp.z > B[i].z && zp.x < T2[i].x && zp.y < T2[i].y && zp.z < T2[i].z;
-  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0)) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && P.every((q2) => q2.x * zp.x + q2.y * zp.y + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
+  app.zoneOf = (w) => { zp.copy(w); app.root.worldToLocal(zp); const W = shared.lzWing.value; if (within(0) && inShell()) return zp.y < W.x && Math.abs(zp.z) > W.y && !inWell(zp) ? 0 : 1; return (within(1) && inShell() && P.every((q2, k) => q2.x * zp.x + q2.y * (k ? zp.y : noseY()) + q2.z * zp.z < q2.w)) ? 1 : within(2) ? 2 : 0; };
 
   const sweep = () => app.scene.traverse((o) => {
     const mm = o.material; if (!mm) return;

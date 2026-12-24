@@ -1,8 +1,9 @@
 // Contour of the molded fiberglass body, measured from photos 5813, 5597, 5683,
-// 1370, 5614. The clamshell seam is the widest line: the upper mold leans in
-// above it (tumblehome), the lower mold has a slight draft below it. The rear
-// wall's outer zones stand ~2 cm proud of the door zone, and the roof carries a
-// raised centre plateau with lower shelves either side (bath fan / fridge vent).
+// 1370, 5614 (docs/MEASURES.md). The clamshell seam is the widest line: the upper
+// mold leans in above it (tumblehome), the lower mold draws in below it. The rear
+// wall's outer zones stand ~2 cm proud of the door zone. The roof is a low gable in
+// the middle, a step, then shoulders falling to the side edges. The lower front wall
+// leans; its outermost strips sweep back from a soft crease (8450, 9458).
 // Everything mounted on the shell asks these functions where the surface is.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
@@ -12,11 +13,12 @@ const ss = THREE.MathUtils.smoothstep;
 
 export const BODY = {
   seamHalf: 1.236,          // half width at the seam (molding brings it to 98")
-  tumble: 0.0294,           // upper mold lean-in per metre of height
-  draft: 0.012,             // lower mold draft
+  tumble: 0.038,            // upper mold lean-in per metre of height
+  draft: 0.042,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
-  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.06,   // edge radii
-  shelfDrop: 0.034, plateau: 0.05,
+  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.028,   // edge radii
+  roof: { edge: 1.10, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable
+  front: { crease: 1.05, mid: [1.326, 1.367], side: [1.290, 1.360] },                             // x of the lower front wall at the wing's underside and at the cabover's: middle, outer corner
   rearProud: 0.018,
 };
 
@@ -38,12 +40,17 @@ export function bodyHalfWidth(x, y) {
 /** How far the rear wall stands proud (toward -X) at z. */
 export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.555, 0.605) : ss(-z, 0.615, 0.665)); }
 
-/** Height of the raised roof plateau above the side shelves at (x, z). */
-export function plateauAt(x, z) {
-  const lat = z < 0 ? 1 - ss(-z, 0.44, 0.50) : 1 - ss(z, 0.55, 0.62);
-  if (lat <= 0) return 0;
-  const lon = ss(x, C.rearWallX + 0.022, C.rearWallX + 0.05) * (1 - ss(x, 2.40, 2.68));   // the step runs on to the top of the nose (2772, 6251)
-  return lon * lat * (BODY.plateau + 0.006 * (1 - Math.min(1, (z / 0.5) ** 2)));
+/** How far the roof stands above its side edge line at (x, z). On the nose it runs out toward the tip. */
+export function roofRise(x, z) {
+  const R = BODY.roof, N = C.noseProfile, a = Math.abs(z), t = THREE.MathUtils.clamp((x - N.roofMeet.x) / (N.upperFront.x - N.roofMeet.x), 0, 1);
+  const y = R.side * THREE.MathUtils.clamp(R.edge - a, 0, R.edge - R.step[1]) + (R.stepH[0] + (R.stepH[1] - R.stepH[0]) * t) * (1 - ss(a, ...R.step)) + R.gable * Math.max(0, R.step[0] - a);
+  return y * THREE.MathUtils.clamp((N.tip.x - x) / (N.tip.x - N.upperFront.x), 0, 1);
+}
+
+/** Lower front wall (and, in the same plane, the basement's): x at height y. */
+export function frontXAt(y, z = 0) {
+  const F = BODY.front, f = Math.min(1, (y - C.wingBottomY) / (C.caboverUndersideY - C.wingBottomY)), k = THREE.MathUtils.clamp((Math.abs(z) - F.crease) / (1.215 - F.crease), 0, 1);
+  const at = ([a, b]) => a + (b - a) * f; return at(F.mid) * (1 - k) + at(F.side) * k;
 }
 
 /** Point + outward normal of a wall. a = x on the sides, z on rear/front. */
@@ -58,7 +65,7 @@ export function wallPoint(wall, a, y) {
     return { p: new THREE.Vector3(a, y, s * w), n: new THREE.Vector3(0, -dy, s).normalize() };
   }
   if (wall === 'rear') return { p: new THREE.Vector3(C.rearWallX - rearOut(a), y, a), n: new THREE.Vector3(-1, 0, 0) };
-  return { p: new THREE.Vector3(C.frontWallX, y, a), n: new THREE.Vector3(1, 0, 0) };
+  return { p: new THREE.Vector3(frontXAt(y, a), y, a), n: new THREE.Vector3(1, 0, 0) };
 }
 
 /** Rig-space surface point of a wall at (a, y), lifted `off` along the normal. */
@@ -151,21 +158,22 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, 
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
   const base = rings[0], N = base.pts.length;
-  const zFix = [-1.05, -1, -0.9, -0.8, -0.72, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, -0.5, -0.488, -0.47, -0.452, -0.44, -0.35, -0.25, -0.125,
-    0, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.62, 0.68, 0.76, 0.85, 0.95, 1.05];
+  const zFix = [-1.10, -1.075, -1.05, -1, -0.9, -0.8, -0.72, -0.695, -0.68, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, -0.45, -0.35, -0.25, -0.125, -0.03,
+    0, 0.03, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 0.695, 0.72, 0.8, 0.9, 1, 1.05, 1.075, 1.10];
   const pos = [], idx = [];
   const M = 2 * (nPhi + 1) + zFix.length;
-  const relief = (p, n, z) => ({ r: ss(-n.x, 0.75, 0.98) * rearOut(z), y: ss(n.y, 0.35, 0.8) * plateauAt(p.x, z) });
+  const front = (p, n, z) => n.x > 0.75 && p.y < C.caboverUndersideY && p.x < C.frontWallX + 0.1 ? ss(n.x, 0.75, 0.98) * (frontXAt(p.y, z) - frontXAt(p.y, 1.215)) : 0;
+  const relief = (p, n, z, e) => ({ r: ss(-n.x, 0.75, 0.98) * rearOut(z) + front(p, n, z), y: e >= 6 && e <= 8 ? roofRise(p.x, z) : 0 });      // edges 6 to 8 of the outline: nose slope and roof
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i];
     const side = (s, k) => {
       const phi = (k / nPhi) * Math.PI / 2, p = rings[k].pts[i];
-      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), f = relief(p, n, z).r * Math.cos(phi);
-      pos.push(p.x + n.x * f, p.y + n.y * f, z);
+      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), q = relief(p, n, z, e0), f = q.r * Math.cos(phi);
+      pos.push(p.x + n.x * f, p.y + n.y * f + q.y, z);
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);
     const p = base.pts[i];
-    for (const z of zFix) { const f = relief(p, n, z); pos.push(p.x + n.x * f.r, p.y + n.y * f.r + f.y, z); }
+    for (const z of zFix) { const f = relief(p, n, z, e0); pos.push(p.x + n.x * f.r, p.y + n.y * f.r + f.y, z); }
     for (let k = 0; k <= nPhi; k++) side(1, k);
   }
   for (let i = 0; i < N; i++) {

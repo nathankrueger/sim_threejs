@@ -162,7 +162,7 @@ export function buildBumper(app, group) {
   // ---------- ladder: hooped rails, rungs clamped in black sleeves, bolted standoffs ----------
   const xw = xW - rearOut(-1);
   const lad = new THREE.Group(); lad.name = 'ladder'; root.add(lad);
-  const rails = [-0.965, -0.65], xr0 = xw - 0.125, yHoop = 3.165;
+  const rails = [-0.843, -0.540], xr0 = xw - 0.125, yHoop = 3.125;
   const railG = mat('powderWhite'), rubber = mat('rubberBlack');
   for (const z of rails) {
     const pts = [[xr0, yT + 0.004, z], [xr0, 1.8, z], [xr0, yHoop - 0.1, z]];
@@ -170,14 +170,14 @@ export function buildBumper(app, group) {
     pts.push([xw - 0.004, yHoop, z]);
     lad.add(tube(pts, 0.0175, railG, { segments: 90, radial: 14, tension: 0.2 }));
     const base = rbox(0.05, 0.008, 0.05, white, { r: 0.002 }); base.position.set(xr0, yT + 0.006, z); lad.add(base);
-    for (const yy of [1.665, 2.352, yHoop]) {
+    for (const yy of [1.755, 2.440, yHoop]) {
       if (yy !== yHoop) lad.add(cylinderBetween([xr0, yy, z], [xw - 0.004, yy, z], 0.0155, white));
       const ft = rbox(0.006, 0.062, 0.062, white, { r: 0.002 }); ft.position.set(xw - 0.005, yy, z); lad.add(ft);
       for (const [dy, dz] of [[0.022, 0.022], [-0.022, 0.022], [0.022, -0.022], [-0.022, -0.022]]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 8), steel); s.rotation.z = Math.PI / 2; s.position.set(xw - 0.0095, yy + dy, z + dz); lad.add(s); }
     }
   }
   for (let i = 0; i < 6; i++) {
-    const yy = 1.18 + i * 0.34;
+    const yy = 1.294 + i * 0.3075;
     const rung = cylinderBetween([xr0 - 0.002, yy, rails[0]], [xr0 - 0.002, yy, rails[1]], 0.0125, white, { radialSegments: 14 }); lad.add(rung);
     for (const [z, d] of [[rails[0], 1], [rails[1], -1]]) {
       const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.024, 18), rubber); cl.position.set(xr0, yy, z); lad.add(cl);
@@ -187,7 +187,7 @@ export function buildBumper(app, group) {
 
   // ---------- grab handle (black): chamfered bow with a foam grip, pivots on two brackets beside the
   // door frame; out = 0.33 m proud of the wall, folded = flat across the first third of the door ----------
-  const gz = D.frameZ[0] - 0.036, gx = 0.07, yb = 1.385, yt = 2.075, reach = 0.33 - gx, cham = 0.13;
+  const gz = D.frameZ[0] - 0.036, gx = 0.07, yb = 1.458, yt = 2.112, reach = 0.33 - gx, cham = 0.13;
   const grab = markDynamic(new THREE.Group()); grab.position.set(xW - gx, 0, gz); root.add(grab);
   const blk = mat('plasticBlack'), corner = [[0, yb], [-reach + cham, yb], [-reach, yb + cham], [-reach, yt - cham], [-reach + cham, yt], [0, yt]];
   const path = new THREE.CurvePath(), P3 = ([x, y]) => new THREE.Vector3(x, y, 0), rr = 0.03;
@@ -216,8 +216,8 @@ export function buildBumper(app, group) {
   { const w = onWall('rear', D.frameZ[0] - 0.066, D.frameTopY - 0.050, 0); w.add(backupCamera()); root.add(w); }
 
   // ---------- trailer-plug holder under the driver tail light ----------
-  const ph = rbox(0.012, 0.03, 0.17, mat('plasticGrey'), { r: 0.004 }); ph.position.set(xw - 0.006, 1.085, -0.83); root.add(ph);
-  const plug = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.045, 6, 14), blk); plug.rotation.x = Math.PI / 2; plug.position.set(xw - 0.032, 1.115, -0.835); root.add(plug);
+  const ph = rbox(0.012, 0.03, 0.17, mat('plasticGrey'), { r: 0.004 }); ph.position.set(xw - 0.006, 1.170, -0.750); root.add(ph);
+  const plug = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.045, 6, 14), blk); plug.rotation.x = Math.PI / 2; plug.position.set(xw - 0.032, 1.200, -0.755); root.add(plug);
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return { stepAct, hangAct };
 }

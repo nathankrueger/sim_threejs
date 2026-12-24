@@ -33,7 +33,7 @@ export function buildAC(app, group) {
   const sideY = (k, px) => { const t = T(px); return lvl[k][3] + (lvl[k][4] - lvl[k][3]) * t * (0.72 + 0.28 * t); };
   const rings = lvl.map(([ir, is, jf], k) => { const x0 = xB + ir, x1 = -xB - jf; return roundQuad(x0, x1, W(x0) - is, W(x1) - is, 0.055 + ir * 0.12, 0.085 + jf * 0.18, { arc: 7, side: 16, end: 10 }).map(([px, pz]) => [px, sideY(k, px), pz]); });
   const shroud = new THREE.Mesh(ringLoft(rings, { crown: 0.010, capSteps: 6, capY: (px) => sideY(lvl.length - 1, px) }), mat('plasticWhite'));
-  shroud.position.set(x, yR + 0.024, z);
+  shroud.position.set(x, yR + 0.014, z);
   shroud.castShadow = shroud.receiveShadow = true; shroud.name = 'acShroud';
   root.add(shroud);
   // the holes: dark discs laid on the skin
@@ -51,10 +51,11 @@ export function buildAC(app, group) {
   const logo = labelPlane(0.17, 0.026, (g, Wd, Hh) => { g.fillStyle = '#26282b'; g.beginPath(); g.moveTo(Hh * 0.1, Hh * 0.82); g.lineTo(Hh * 0.55, Hh * 0.18); g.lineTo(Hh * 0.9, Hh * 0.18); g.lineTo(Hh * 0.5, Hh * 0.82); g.closePath(); g.fill(); g.font = `900 ${Hh * 0.84}px "Arial Black", Arial`; g.textBaseline = 'middle'; g.fillText('DOMETIC', Hh * 1.15, Hh * 0.53, Wd - Hh * 1.2); }, { pxPerM: 2600 });
   { const lx = 0.27; logo.position.set(lx, 0.056, W(lx) - 0.0165); logo.rotation.set(-0.12, 0.04, 0); shroud.add(logo); }
   const base = rbox(Lx - 0.10, 0.03, 0.62, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), { r: 0.01 });
-  base.position.set(x, yR + 0.013, z); root.add(base);
+  base.position.set(x, yR + 0.005, z); root.add(base);
 
   // ---- ceiling unit (ac-ceiling.js): stands 7 cm ahead of the roof unit's middle, measured in 3076 ----
-  const cx = 0.6, cz = 0.536, ceil = new THREE.Group(); ceil.position.set(PLACE.x, C.ceilingY - 0.0005, PLACE.z); root.add(ceil);
+  const cx = 0.6, cz = 0.536, ceil = new THREE.Group(); ceil.position.set(PLACE.x, C.ceilingY - 0.012, PLACE.z); root.add(ceil);
+  { const q = rbox(cx - 0.012, 0.024, cz - 0.012, mat('plasticWhite'), { r: 0.003 }); q.position.y = 0.011; q.name = 'acCeilingSkirt'; q.castShadow = false; ceil.add(q); }      // the ceiling falls away on both sides of the ridge: this closes the gap round the level unit
   const unit = buildCeilingUnit(ceil);
   // cold-air mist particles
   const N = 60;

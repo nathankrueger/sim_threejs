@@ -11,7 +11,7 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { getLight } from '../../core/lights.js';
 import { playSfx } from '../../core/audio.js';
 import { sys, has12V } from '../../core/systems.js';
-import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt } from './kit.js';
+import { K, lmat, meshBox, plate, lcd, rocker, boxGeo, mergeAt, ceilStops } from './kit.js';
 import { mat } from '../../core/materials.js';
 import { roundedRectShape } from '../../core/geom.js';
 import { worldUV } from './soft.js';
@@ -44,7 +44,7 @@ function doorWall(ctx) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.4 });
 
   // Go Power! 30 A solar controller
-  const sc = mount(-1.815, K.F + 0.752);
+  const sc = mount(-1.685, K.F + 0.783);
   sc.add(plate(0.165, 0.11, 0.012, 0.008, dark));
   label(sc, 'GO POWER!', -0.06, 0.044, { w: 0.03, size: 13, color: '#9ab' }); label(sc, '30 AMP SOLAR CONTROLLER', 0.02, 0.044, { w: 0.07, size: 11, color: '#bbb' });
   const scl = lcd(0.062, 0.034, 248, 136, { glow: 0 }); Object.assign(scl.mat, { map: scl.tex, emissiveMap: null, roughness: 0.42 }); scl.mat.color.setHex(0xffffff); scl.mat.emissive.setHex(0);      // a grey LCD lit by the room only, like the clock (3122; user)
@@ -60,7 +60,7 @@ function doorWall(ctx) {
     enabled: () => (has12V() ? true : 'Controller is dark — battery disconnected'),
   });
   // Carefree "Awning Control" (ON/OFF + EXTEND/RETRACT) → side awning
-  const ac = mount(-2.035, K.F + 0.782);
+  const ac = mount(-1.885, K.F + 0.783);
   ac.add(plate(0.065, 0.07, 0.006, 0.006, dark));
   label(ac, 'Carefree', 0, 0.027, { w: 0.03, size: 15, color: '#ccc' }); label(ac, 'Awning Control', 0, -0.028, { w: 0.04, size: 12, color: '#ccc' });
   const acPow = rocker({ w: 0.014, h: 0.026, ledColor: 0x30ff50 }); acPow.group.position.set(-0.014, 0, 0.001); ac.add(acPow.group);
@@ -75,7 +75,7 @@ function doorWall(ctx) {
   });
   acPow.set(false);
   // AWNING IN/OUT (rear awning)
-  const ra = mount(-2.095, K.F + 0.782);
+  const ra = mount(-1.960, K.F + 0.788);
   ra.add(plate(0.03, 0.06, 0.006, 0.005, dark));
   const raR = rocker({ w: 0.012, h: 0.024 }); raR.group.position.set(0, 0.004, 0.001); ra.add(raR.group);
   label(ra, 'IN', 0, 0.024, { w: 0.012, size: 14 }); label(ra, 'OUT', 0, -0.022, { w: 0.014, size: 14 });
@@ -86,7 +86,7 @@ function doorWall(ctx) {
     extra: [{ label: 'Out', action: () => rear('extend') }, { label: 'In', action: () => rear('retract') }, { label: 'Stop', action: () => rear('stop') }],
   });
   // AWNING LIGHTS SIDE / REAR
-  const al = mount(-2.035, K.F + 0.668);
+  const al = mount(-1.885, K.F + 0.690);
   al.add(plate(0.065, 0.065, 0.006, 0.006, dark));
   label(al, 'AWNING LIGHTS', 0, 0.025, { w: 0.045, size: 13 });
   [['ext.awningLed.side', 'SIDE', -0.014], ['ext.awningLed.rear', 'REAR', 0.014]].forEach(([id, nm, x]) => {
@@ -112,7 +112,7 @@ function doorWall(ctx) {
     });
   }
   // red battery disconnect key (low) + extinguisher standing on the floor
-  const bd = mount(-1.905, K.F + 0.262);
+  const bd = mount(-1.727, K.F + 0.212);
   bd.add(plate(0.06, 0.045, 0.006, 0.004, lmat('black')));
   label(bd, 'BATTERY', 0, 0.016, { w: 0.03, size: 15 }); label(bd, 'DISCONNECT', 0, 0.009, { w: 0.03, size: 12 });
   const key = new THREE.Group(); key.position.set(0, -0.008, 0.006); bd.add(key);
@@ -124,7 +124,7 @@ function doorWall(ctx) {
     state: () => (sys.batteryDisconnect ? 'OFF (disconnected)' : 'ON'), verb: () => (sys.batteryDisconnect ? 'Reconnect battery' : 'Disconnect battery'),
   });
   app.onUpdate(() => { key.rotation.z = sys.batteryDisconnect ? 0.0 : -Math.PI / 2; });
-  const fe = new THREE.Group(); fe.position.set(-2.075, K.F + 0.005, K.KF - 0.07); root.add(fe);
+  const fe = new THREE.Group(); fe.position.set(K.xR + 0.053, K.F + 0.005, K.KF - 0.07); root.add(fe);
   const can = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.33, 24), new THREE.MeshPhysicalMaterial({ color: 0xf3f3f1, roughness: 0.25, clearcoat: 0.6 }));
   can.position.y = 0.165; fe.add(can);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0435, 0.0435, 0.13, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.4 })); band.position.y = 0.11; fe.add(band);
@@ -147,13 +147,13 @@ function doorWall(ctx) {
 
   // CAMERA / LIGHT switch plate above the entry door (3071, 3093)
   { // felt-covered panel from the ceiling down to where the door frame starts to curve, cut out round it, four felt-grey buttons (3092, 3093, 5603)
-    const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2, W2 = (D.z[1] - D.z[0]) / 2 + 0.013, H = D.y[1] + 0.013, r = 0.112, z0 = K.bathZ + 0.001, z1 = K.KF - 0.024, yb = H - r - 0.012, top = K.CEIL + 0.004, a0 = zc - W2, a1 = zc + W2, V = (u, v) => [u, v];
-    const sh = new THREE.Shape(); sh.moveTo(...V(z1, top)); sh.lineTo(z0, top); sh.lineTo(z0, yb); if (a0 > z0 + 0.004) sh.lineTo(a0, yb); else sh.lineTo(z0, yb); sh.lineTo(Math.max(a0, z0 + 0.0005), H - r); sh.quadraticCurveTo(a0, H, a0 + r, H); sh.lineTo(a1 - r, H); sh.quadraticCurveTo(a1, H, a1, H - r); sh.lineTo(a1, yb); sh.lineTo(z1, yb); sh.closePath();
+    const D = OPENINGS.entryDoor, zc = (D.z[0] + D.z[1]) / 2, W2 = (D.z[1] - D.z[0]) / 2 + 0.013, H = D.y[1] + 0.013, r = 0.112, z0 = K.bathZ + 0.001, z1 = K.KF - 0.024, yb = H - r - 0.012, top = K.ceil(K.xR, 0.3) + 0.004, a0 = zc - W2, a1 = zc + W2;
+    const sh = new THREE.Shape(); ceilStops(z0, z1).reverse().forEach((z, i) => sh[i ? 'lineTo' : 'moveTo'](z, K.ceil(K.xR, z) + 0.004)); sh.lineTo(z0, yb); if (a0 > z0 + 0.004) sh.lineTo(a0, yb); else sh.lineTo(z0, yb); sh.lineTo(Math.max(a0, z0 + 0.0005), H - r); sh.quadraticCurveTo(a0, H, a0 + r, H); sh.lineTo(a1 - r, H); sh.quadraticCurveTo(a1, H, a1, H - r); sh.lineTo(a1, yb); sh.lineTo(z1, yb); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelOffset: -0.004, bevelSegments: 4, curveSegments: 22 }); g.rotateY(-Math.PI / 2); g.translate(K.xR + 0.0110, 0, 0); worldUV(g, 0.5);
     const felt = new THREE.Mesh(g, mat('ceilingFelt')); felt.name = 'doorFelt'; felt.castShadow = felt.receiveShadow = true; root.add(felt);
     const btn = new THREE.SphereGeometry(0.0085, 20, 12).scale(0.45, 1, 1), bm = new THREE.MeshStandardMaterial({ name: 'feltButton', color: 0x5d574c, roughness: 0.85 }), yh = (top + H) / 2;
     root.add(new THREE.Mesh(mergeAt([[zc + 0.225, yh + 0.045], [zc + 0.335, yh - 0.045], [zc - 0.185, yh + 0.045], [zc - 0.285, yh - 0.045]].map(([z, y]) => [btn, [K.xR + 0.0146, y, z]])), bm)); }
-  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, (K.CEIL + OPENINGS.entryDoor.y[1] + 0.04) / 2 + 0.004, (OPENINGS.entryDoor.z[0] + OPENINGS.entryDoor.z[1]) / 2 + 0.01); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
+  const sp = new THREE.Group(); sp.position.set(K.xR + 0.0196, 3.240, 0.045); sp.rotation.y = Math.PI / 2; sp.userData.static = sp.userData.mergeKids = true; root.add(sp);
   // 9 × 8.5 cm black plate on top of the felt, raised rim, two wide rockers, printed names under them (3071, 3092)
   sp.add(plate(0.092, 0.086, 0.009, 0.009, lmat('black')));
   { const rimM = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const q = roundedRectShape(0.090, 0.084, 0.008); q.holes.push(roundedRectShape(0.080, 0.074, 0.005, { path: true })); return q; })(), { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 3, curveSegments: 10 }), lmat('black')); rimM.position.z = 0.0006; sp.add(rimM); }

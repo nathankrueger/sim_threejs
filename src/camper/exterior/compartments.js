@@ -24,12 +24,12 @@ const OC = OPENINGS.compartments;
 // Propane closet (photo 5965 open; 2824, 9458, 5546, 1370, 1957 shut). Cylinders: lp-tank.js, tray and regulator: lp-rack.js.
 function propane(app, group) {
   // The door as it measures in 5965, 2824 and 9458 against the vinyl swoosh above it: opening 36 × 52 cm, its lower edge 4 cm above the wall's.
-  const s = { ...OC.propane, y: [CAMPER.wingBottomY + 0.043, CAMPER.wingBottomY + 0.561] };
+  const s = OC.propane;
   let trayRef = null;
   // The sealed locker sits inside the kitchen base: its box stops 4 mm short
-  // of the forward base drawer (x 0.92) and under the forward drawer's box (top 2.101).
+  // of the forward base drawer and under the forward drawer's box (top 2.146).
   const ac = (s.x[0] + s.x[1]) / 2, yc = (s.y[0] + s.y[1]) / 2, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0];
-  const box = { x0: 0.924 - ac, x1: 1.244 - ac, y0: 1.5922 - yc, y1: 2.101 - yc };
+  const box = { x0: 0.903 - ac, x1: 1.232 - ac, y0: 1.5922 - yc, y1: 2.146 - yc };
   const H = buildHatch(app, group, s, { id: 'propane', label: 'Propane closet', hinge: 'right', depth: 0.635, r: 0.062, latches: 1, latchPos: [[-w / 2 + 0.043, 0.005]], box, back: 'stamped', flangeGrow: 0.048, ledge: 0.0058,
     beforeToggle: (act) => { if (act.target > 0.5 && trayRef && trayRef.target > 0.5) { trayRef.close(); setTimeout(() => act.close(), 1400); return false; } return true; },
     louvered: [-1, 1].flatMap((k) => [{ w: 0.094, h: 0.087, n: 3, x: k * 0.061, y: h / 2 - 0.082 }, { w: 0.094, h: 0.060, n: 2, x: k * 0.061, y: -h / 2 + 0.050 }]) });

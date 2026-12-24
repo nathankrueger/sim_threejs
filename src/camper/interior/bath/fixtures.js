@@ -25,7 +25,7 @@ export function buildFixtures(ctx) {
   add(join([at(lathe([[0, -0.004], [0.010, -0.004], [0.0125, 0.0005], [0.019, 0.0016], [0.0205, 0.0002]].reverse(), 28), M.sink.x, CT - 0.1112, M.sink.z)]), mat('satinNickel'), 'bathSinkDrain').castShadow = false;
 
   // ---------------------------------------------------------------- faucet: chrome bar with two clear acrylic knobs, flat spout over the bowl (3073, 3075)
-  const F = V(-1.042, CT, -0.905), fau = new THREE.Group(); fau.name = 'bathFaucet'; fau.position.copy(F); root.add(fau);
+  const F = V(-0.982, CT, -0.905), fau = new THREE.Group(); fau.name = 'bathFaucet'; fau.position.copy(F); root.add(fau);
   const body = [];
   { const ring = (y, a, b) => Array.from({ length: 40 }, (_, i) => { const t = i / 40 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [Math.sign(c) * Math.abs(c) ** 0.8 * a, y, Math.sign(s) * Math.abs(s) ** 0.62 * b]; }); body.push(loft([ring(0, 0.027, 0.083), ring(0.004, 0.0275, 0.0835), ring(0.016, 0.0265, 0.082), ring(0.021, 0.0235, 0.079), ring(0.022, 0.016, 0.07)], { capEnd: true })); }
   for (const s of [-1, 1]) body.push(at(lathe([[0.0225, 0.018], [0.0225, 0.032], [0.0205, 0.036], [0.012, 0.037], [0, 0.037]], 28), 0, 0, s * 0.056));
@@ -42,11 +42,11 @@ export function buildFixtures(ctx) {
   const spoutTip = V(F.x - 0.110, CT + 0.045, F.z);
 
   // ---------------------------------------------------------------- hand shower on the front corner's chamfer, corrugated hose hanging in front of the vanity
-  const clipP = V(-0.953, 2.950, -1.022), headP = V(-1.046, 3.112, -0.952);
-  const hc = V(-0.970, 2.539, -1.036);
+  const clipP = V(-0.893, 3.039, -1.022), headP = V(-0.986, 3.201, -0.952);
+  const hc = V(-0.910, 2.628, -1.036);
   add(join([aim(new THREE.BoxGeometry(0.030, 0.026, 0.044), V(0.06, 1, -0.06), clipP.clone().add(V(0.004, -0.004, -0.004))), aim(new THREE.CylinderGeometry(0.019, 0.021, 0.022, 24), V(1, 0, -1), clipP.clone().add(V(0.015, -0.002, -0.015))),
     aim(new THREE.BoxGeometry(0.052, 0.0035, 0.011), V(-1, 0, 1), hc.clone().add(V(0.0125, 0, -0.0125))), aim(new THREE.TorusGeometry(0.0095, 0.0022, 8, 20).rotateX(Math.PI / 2), V(0, 1, 0), hc)]), chrome, 'bathShowerClips');
-  const neck = V(-0.985, 3.100, -0.989), hand = [V(-0.945, 2.926, -1.014), V(-0.947, 2.965, -1.013), V(-0.953, 3.020, -1.009), V(-0.965, 3.066, -1.002), neck, V(-1.021, 3.122, -0.966)];
+  const neck = V(-0.925, 3.189, -0.989), hand = [V(-0.885, 3.015, -1.014), V(-0.887, 3.054, -1.013), V(-0.893, 3.109, -1.009), V(-0.905, 3.155, -1.002), neck, V(-0.961, 3.211, -0.966)];
   const n = V(-0.80, -0.38, 0.46).normalize(), headG = new THREE.Group(); headG.name = 'bathHandShower'; root.add(headG);
   const parts = []; { // tapered handle: thicker in the middle, slim collar at the clip
     const cv = new THREE.CatmullRomCurve3(hand, false, 'centripetal'), fr = cv.computeFrenetFrames(26, false), rr = (t) => (t < 0.07 ? 0.0105 : 0.0128 + 0.0030 * Math.sin(Math.min(1, (t - 0.07) / 0.93) * Math.PI) - 0.001 * t);
@@ -55,12 +55,12 @@ export function buildFixtures(ctx) {
   const showerBody = add(join(parts), chrome, 'bathShowerBody', headG);
   const dark = add(join([aim(lathe([[0.0348, 0.0], [0.0348, 0.0065], [0.0328, 0.0098], [0.0290, 0.0112], [0.0262, 0.0100], [0, 0.0100]], 40), n, headP), aim(new THREE.SphereGeometry(0.009, 14, 10).scale(1, 1.9, 0.8), V(-0.1, 1, 0.1), neck.clone().add(V(0.011, -0.022, 0.006)))]), new THREE.MeshStandardMaterial({ name: 'showerDark', color: 0x33383b, roughness: 0.42 }), 'bathShowerFace', headG);
   { const nz = [], u = V(0, 1, 0).cross(n).normalize(), w = n.clone().cross(u); for (const [r, k] of [[0.0085, 6], [0.0135, 11], [0.0185, 15], [0.0235, 19]]) for (let i = 0; i < k; i++) { const a = i / k * Math.PI * 2 + r * 90, p = headP.clone().addScaledVector(n, 0.0100).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); nz.push(aim(new THREE.CylinderGeometry(0.0010, 0.0019, 0.0040, 7), n, p)); } add(join(nz), new THREE.MeshStandardMaterial({ name: 'showerNozzles', color: 0x3fae86, roughness: 0.45 }), 'bathShowerNozzles', headG).castShadow = false; }
-  { const hp = [V(-1.024, CT + 0.082, -0.893), V(-1.027, CT + 0.118, -0.880), V(-1.052, CT + 0.140, -0.836), V(-1.082, CT + 0.105, -0.765), V(-1.100, CT + 0.045, -0.698), V(-1.103, CT - 0.030, -0.648), V(-1.075, CT - 0.092, -0.640), V(-1.020, CT - 0.118, -0.638), V(-0.972, CT - 0.090, -0.644), V(-0.948, CT - 0.010, -0.664), V(-0.945, CT + 0.090, -0.790), V(-0.950, 2.390, -0.950), hc, V(-0.962, 2.720, -1.030), V(-0.948, 2.870, -1.018), V(-0.945, 2.930, -1.014)];
+  { const hp = [V(-0.964, CT + 0.082, -0.893), V(-0.967, CT + 0.118, -0.880), V(-0.992, CT + 0.140, -0.836), V(-1.022, CT + 0.105, -0.765), V(-1.040, CT + 0.045, -0.698), V(-1.043, CT - 0.030, -0.648), V(-1.015, CT - 0.092, -0.640), V(-0.960, CT - 0.118, -0.638), V(-0.912, CT - 0.090, -0.644), V(-0.888, CT - 0.010, -0.664), V(-0.885, CT + 0.090, -0.790), V(-0.890, 2.479, -0.950), hc, V(-0.902, 2.809, -1.030), V(-0.888, 2.959, -1.018), V(-0.885, 3.019, -1.014)];
     const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#1c1c1c'); gr.addColorStop(0.18, '#8a8a8a'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.82, '#8a8a8a'); gr.addColorStop(1, '#1c1c1c'); g.fillStyle = gr; g.fillRect(0, 0, 64, 8);
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const hm = chrome.clone(); hm.name = 'chromeHose'; hm.map = t; hm.bumpMap = t; hm.bumpScale = 1.2; const geo = tubeAt(hp, 0.0068, 170, 10); t.repeat.set(Math.round(new THREE.CatmullRomCurve3(hp, false, 'centripetal').getLength() / 0.0052), 1); add(geo, hm, 'bathShowerHose'); }
 
   // ---------------------------------------------------------------- medicine cabinet: surface-mounted white box, frameless mirror door hinged left (3074, 3075)
-  const mx = [-1.483, -1.073], my = [2.585, 3.145], zf = M.zB + 0.082, mc = makeRun(root, '+z', zf), ox = [mx[0] + 0.030, mx[1] - 0.034], oy = [my[0] + 0.024, my[1] - 0.032], H = oy[1] - oy[0];
+  const mx = [-1.423, -1.013], my = [2.674, 3.234], zf = M.zB + 0.082, mc = makeRun(root, '+z', zf), ox = [mx[0] + 0.030, mx[1] - 0.034], oy = [my[0] + 0.024, my[1] - 0.032], H = oy[1] - oy[0];
   const lv = [oy[0], oy[0] + H * 0.155, oy[0] + H * 0.315, oy[0] + H * 0.625];
   hollowBox(mc, ox[0], ox[1], oy[0], oy[1], 0.079, { t: 0.005, mat: white, shelves: lv.slice(1).map((y) => y - 0.0025) });
   faceFrame(mc, mx[0], mx[1], my[0], my[1], [[ox[0], ox[1], oy[0], oy[1]]], { t: 0.004, material: white }).name = 'medicineFrame';
@@ -91,14 +91,14 @@ export function buildFixtures(ctx) {
     add(join(it), gm, 'bathToiletries', mc); const q = add(join(clear), cm, 'bathToiletriesClear', mc); q.castShadow = false; }
 
   // ---------------------------------------------------------------- rear wall: white rod with a black towel, curtain track, corner shelf (3073, 3074)
-  const xr = M.xL + 0.062, yr = 2.985;
+  const xr = M.xL + 0.062, yr = 3.074;
   add(join([new THREE.CylinderGeometry(0.0095, 0.0095, 0.60, 18).rotateX(Math.PI / 2).translate(xr, yr, -0.700), ...[-0.988, -0.412].flatMap((z) => [new THREE.CylinderGeometry(0.017, 0.021, 0.010, 22).rotateZ(-Math.PI / 2).translate(M.xL + 0.005, yr, z), new THREE.CylinderGeometry(0.0085, 0.0085, 0.056, 14).rotateZ(Math.PI / 2).translate(M.xL + 0.036, yr, z), new THREE.SphereGeometry(0.0125, 14, 10).translate(xr, yr, z)])]), white, 'bathTowelRod');
   add(towelGeo(xr, yr), towelMat(), 'bathTowel');
-  { const y = 3.218, x = M.xL; add(mergeAt([[boxGeo(0.010, 0.020, 0.62), [x + 0.005, y, -0.660]], [boxGeo(0.006, 0.006, 0.62), [x + 0.013, y - 0.007, -0.660]], [boxGeo(0.034, 0.022, 0.014, { r: 0.003 }), [x + 0.018, y - 0.012, -0.978]]]), white, 'bathCurtainTrack');
+  { const y = 3.232, x = M.xL; add(mergeAt([[boxGeo(0.010, 0.020, 0.62), [x + 0.005, y, -0.660]], [boxGeo(0.006, 0.006, 0.62), [x + 0.013, y - 0.007, -0.660]], [boxGeo(0.034, 0.022, 0.014, { r: 0.003 }), [x + 0.018, y - 0.012, -0.978]]]), white, 'bathCurtainTrack');
     const rg = []; for (let i = 0; i < 9; i++) rg.push(new THREE.TorusGeometry(0.0085, 0.0011, 6, 16).rotateY(0.25).translate(x + 0.030, y - 0.033, -0.955 + i * 0.0088)); rg.push(new THREE.CylinderGeometry(0.0014, 0.0014, 0.095, 6).rotateX(Math.PI / 2).translate(x + 0.030, y - 0.0245, -0.925)); add(join(rg), mat('satinNickel'), 'bathCurtainGlides'); }
   { // toilet paper holder on the rear corner's chamfer (3073, 3074): a white plastic hood, screwed to the wall along its top edge, arches out over
     // the roll so the shower can't soak it; the sheet hangs out underneath. Click lifts the hood
-    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 + 0.0008, 2.485, M.zB + M.chL / 2 + 0.0008); s.rotation.y = Math.PI / 4; root.add(s);
+    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 + 0.0008, 2.574, M.zB + M.chL / 2 + 0.0008); s.rotation.y = Math.PI / 4; root.add(s);
     const w = 0.142, H = 0.176, D = 0.118, th = 0.0024, TY = 0.158, V2 = (z, y) => new THREE.Vector2(z, y);
     const arc = (o) => Array.from({ length: 27 }, (_, i) => { const t = i / 26 * Math.PI / 2; return V2(0.003 + (D - o) * Math.sin(t) ** 0.94, 0.004 + (TY - 0.004 - o) * Math.cos(t) ** 0.94); });
     const band = new THREE.Shape([V2(0.0002, H), V2(0.0002, TY - 0.012), ...arc(th).map((q) => (q.x < 0.004 ? V2(0.0002 + th, q.y - 0.002) : q)), ...arc(0).reverse(), V2(th + 0.0006, TY + 0.004), V2(th, H)]);

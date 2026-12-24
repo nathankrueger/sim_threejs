@@ -144,11 +144,11 @@ const extras = (api) => [{ label: 'Out', action: api.extend }, { label: 'Stop', 
 // SIDE AWNING
 // ---------------------------------------------------------------------------
 function sideAwning(app, group) {
-  const x0 = -1.86, x1 = 1.315, L = x1 - x0;     // 10'5" between the caps
-  const yTube = 3.315, R = 0.068;
+  const x0 = -1.725, x1 = 1.150, L = x1 - x0;     // between the caps (5546, 2824, 9458, 1370)
+  const yTube = 3.171, R = 0.072;
   const zW = bodyHalfWidth(0, yTube);             // wall at the awning line
-  const zT = zW + R + 0.012;                      // roller cover axis
-  const yArm = 3.19, P = 2.35;                    // lateral arm plane, projection
+  const zT = zW + R + 0.024;                      // roller cover axis
+  const yArm = 3.046, P = 2.35;                    // lateral arm plane, projection
   const PITCH = THREE.MathUtils.degToRad(8);
   const root = new THREE.Group(); root.name = 'awning.side';
   group.add(root);
@@ -167,7 +167,7 @@ function sideAwning(app, group) {
   // cream end caps: taller than the tube, rounded outward, reaching down over the lead rail
   for (const [xe, dir] of [[x0, -1], [x1, 1]]) {
     const cap = rbox(0.1, 0.2, 0.152, creamMat(), { r: 0.045 });
-    cap.position.set(xe + dir * 0.035, yTube - 0.026, zW + 0.08); cap.castShadow = true; root.add(cap);
+    cap.position.set(xe + dir * 0.035, yTube - 0.026, zW + 0.096); cap.castShadow = true; root.add(cap);
     const foot = rbox(0.22, 0.012, 0.05, white, { r: 0.004 }); foot.position.set(xe - dir * 0.09, yArm - 0.038, zW + 0.03); root.add(foot); // wall bracket under each end
   }
   // lead rail (travels): white bar tucked under the tube, LED strip in its underside
@@ -237,7 +237,7 @@ function sideAwning(app, group) {
 // REAR AWNING
 // ---------------------------------------------------------------------------
 function rearAwning(app, group) {
-  const zA = [-1.055, 0.955];                      // arm planes (photo 5813)
+  const zA = [-1.000, 0.950];                      // arm planes (photo 5813)
   const zc = (zA[0] + zA[1]) / 2, W = zA[1] - zA[0] - 0.24;
   const xw = C.rearWallX - rearOut(1);             // outer rear-wall zones carry the arms
   const at = (u, y, z) => new THREE.Vector3(xw - u, y, z);
@@ -247,7 +247,7 @@ function rearAwning(app, group) {
   const Rst = 0.054, Rout = 0.036;                 // roller radius wound / unwound
 
   // linkage (side plane: u outward, y up). T fixed, S slides, X = scissor pivot.
-  const U0 = 0.05, yT = 2.9, a1 = 0.54, b1 = 0.529, LA = 1.15, LB = 0.826, LC = 1.22;
+  const U0 = 0.05, yT = 2.878, a1 = 0.54, b1 = 0.529, LA = 1.15, LB = 0.826, LC = 1.22;
   const link = (e) => {
     const th = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(1.2, 49.2, e));
     const sa = (b1 * Math.sin(th)) / a1, ca = Math.sqrt(1 - sa * sa);
@@ -259,13 +259,13 @@ function rearAwning(app, group) {
   const rest = link(0);
 
   // fixed: cream fabric rail under the roof edge + LED strip, wall channels, brackets
-  const yRail = 3.345;
+  const yRail = 3.323;
   const railFixed = rbox(0.024, 0.036, W + 0.2, vinyl, { r: 0.008 });
   railFixed.position.set(xw - 0.012, yRail, zc); root.add(railFixed);
   const ledLens = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, W - 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   ledLens.position.set(xw - 0.014, yRail - 0.022, zc); root.add(ledLens);
   for (const z of zA) {
-    const y0 = 1.44, y1 = 3.1, H = y1 - y0;
+    const y0 = 1.50, y1 = 3.12, H = y1 - y0;
     const ch = [rbox(0.008, H, 0.07, white, { r: 0.003 }), rbox(0.03, H, 0.006, white, { r: 0.002 }), rbox(0.03, H, 0.006, white, { r: 0.002 })];
     ch[0].position.set(xw - 0.006, (y0 + y1) / 2, z); ch[1].position.set(xw - 0.02, (y0 + y1) / 2, z - 0.032); ch[2].position.set(xw - 0.02, (y0 + y1) / 2, z + 0.032);
     const br = rbox(0.04, 0.05, 0.1, white, { r: 0.01 }); br.position.set(xw - 0.021, y0 - 0.01, z);            // bottom bracket
@@ -302,7 +302,7 @@ function rearAwning(app, group) {
   let ext = 0, rollAngle = 0, lastLen = 0;
   const pose = (e, wob = 0) => {
     const k = link(Math.max(0, e + wob * 0.012));
-    const lift = 3.302 - rest.H[1];                  // roller axis height when stowed
+    const lift = 3.280 - rest.H[1];                  // roller axis height when stowed
     const hx = xw - U0 - k.H[0], hy = k.H[1] + lift * (1 - e * 0.35);
     // the two parallel arm layers sit side by side across the channel
     zA.forEach((z, i) => {

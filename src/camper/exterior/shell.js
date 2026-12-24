@@ -3,11 +3,11 @@
 // (wallpaper walls, felt ceiling, floors, bed platform) and the aluminum seam
 // molding with white vinyl insert that wraps the whole camper.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { CAMPER, OPENINGS, CEIL, ceilingYAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BODY, buildBodyGeometry, rearOut, plateauAt, seamYAt } from './contour.js';
+import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 
 const C = CAMPER, I = CAMPER.interior;
@@ -31,24 +31,24 @@ export function outerProfile() {
   return {
     corners: [
       [C.rearWallX, C.rearLowerBottomY],
-      [C.rearLower.frontX, C.rearLowerBottomY],
+      [C.rearLower.frontLowX, C.rearLowerBottomY],
       [C.rearLower.frontX, C.wingBottomY],
-      [C.frontWallX, C.wingBottomY],
-      [C.frontWallX, C.caboverUndersideY],
+      [BODY.front.side[0], C.wingBottomY],
+      [BODY.front.side[1], C.caboverUndersideY],
       [N.lowerFront.x, N.lowerFront.y],
       [N.tip.x, N.tip.y],
       [N.upperFront.x, N.upperFront.y],
-      [N.roofMeet.x, N.roofMeet.y - BODY.shelfDrop],   // side shelves; the plateau rises above them
-      [C.rearWallX, C.roofY - BODY.shelfDrop],
+      [N.roofMeet.x, N.roofMeet.y],   // the roof's side edge; the middle rises above it (roofRise)
+      [N.rearTop.x, N.rearTop.y],
     ],
-    radii: [0.032, 0.030, 0.035, 0.07, 0.06, 0.08, 0.10, 0.32, 0.9, 0.07],
+    radii: [0.032, 0.022, 0.030, 0.018, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
     // rounding of the edge between each profile face and the side panels
     // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
     edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 
-/** Outer roof height at (x, z): side shelf height plus the centre plateau. */
+/** Outer roof height at (x, z): the side edge plus the rise toward the middle. */
 let roofSamples = null;
 export function roofYAt(x, z = 0) {
   if (!roofSamples) return C.roofY;
@@ -60,18 +60,20 @@ export function roofYAt(x, z = 0) {
       if (best == null || y > best) best = y;
     }
   }
-  return (best ?? C.roofY - BODY.shelfDrop) + plateauAt(x, z);
+  return (best ?? C.noseProfile.roofMeet.y) + roofRise(x, z);
 }
 /** Roof slope angle (radians, about Z) at (x, z). */
 export function roofSlopeAt(x, z = 0) { const d = 0.05; return Math.atan2(roofYAt(x + d, z) - roofYAt(x - d, z), 2 * d); }
+
+/** Sideways slope of the roof (radians, about X): what lies on a shoulder leans outward. */
+export function roofTiltAt(x, z) { const d = 0.05; return -Math.atan2(roofRise(x, z + d) - roofRise(x, z - d), 2 * d); }
 
 export function buildShell(app, group) {
   const gel = mat('gelcoat');
   const prof = outerProfile();
 
   // ---------------- outer body ----------------
-  const roofRun = []; for (let i = 1; i < 9; i++) roofRun.push(1 - i * 0.0035); // finer samples where the plateau starts at the rear
-  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges, { dense: { 8: roofRun } });
+  const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges);
   roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
   let bodyGeo = mergeVertices(body.geometry, 2e-4);
   bodyGeo = dropDegenerate(bodyGeo);
@@ -84,13 +86,13 @@ export function buildShell(app, group) {
   group.add(shell);
 
   // ---------------- basement (49" lower body in the bed) ----------------
-  const bx0 = C.rearLower.frontX - 0.06;
-  // front face recessed 2 mm behind the wing's front face (no z-fighting); top
-  // rises above the body's bottom-front fillet so no groove shows at the junction
-  const base = roundedSlab([
-    [bx0, C.yB], [C.frontWallX - 0.002, C.yB], [C.frontWallX - 0.002, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)], [bx0, Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003)],   // never above the cabin's wing floor (it showed as a curb under the dinette)
-  ], [0.02, 0.05, 0.0, 0.0], C.basementHalfWidth, 0.03, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 });
-  const baseGeo = mergeGeometries([base.band, base.capR, base.capL].map(prepMerge));
+  // front face recessed 2 mm behind the plane of the wing's front face (no z-fighting); top rises above the body's bottom-front fillet so no groove
+  // shows at the junction, but never above the cabin's wing floor (it showed as a curb under the dinette). Behind the wheel well it is 9 cm wider
+  // on both sides, with an upright end face toward the front (5546, 9458, 5421)
+  const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
+  const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
+    roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
+  const baseGeo = mergeGeometries(slabs.flatMap((b) => [b.band, b.capR, b.capL]).map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
@@ -115,7 +117,7 @@ export function buildShell(app, group) {
     addCut('aisleClear', [(I.xRear + I.xFront) / 2, (y0 + y1) / 2, 0], [(I.xFront - I.xRear) / 2 - 0.006, (y1 - y0) / 2, I.basementInnerHalf - 0.002], 0.001, 1);
   }
   // the sink cabinet goes down to the camper's own floor (kitchen/cabinets.js): its box replaces the wing floor and the basement wall there
-  addCut('sinkWell', [0.344, (C.floorY + 0.007 + C.wingFloorY + 0.030) / 2, 0.6885], [0.2955, (C.wingFloorY + 0.023 - C.floorY) / 2, 0.1835], 0.001, 1);
+  addCut('sinkWell', [0.4785, (C.floorY + 0.007 + C.wingFloorY + 0.030) / 2, 0.6885], [0.2740, (C.wingFloorY + 0.023 - C.floorY) / 2, 0.1835], 0.001, 1);
   app.pointInCut = pointInCut;                 // for the head-room map (core/headspace.js)
   buildInnerSkin(app, group);
   buildSeam(group);
@@ -127,15 +129,11 @@ export function buildShell(app, group) {
 // Interior substrate. Faces point INTO the cabin.
 // ---------------------------------------------------------------------------
 function buildInnerSkin(app, group) {
-  const yF = C.floorY, yW = C.wingFloorY, yP = C.bedPlatformY, yC = C.ceilingY;
+  const yF = C.floorY, yW = C.wingFloorY, yP = C.bedPlatformY;
   const xR = I.xRear, xF = I.xFront, zI = I.zRight, bI = I.basementInnerHalf;
-  const N = C.noseProfile;
-  const T = 0.076; // shell thickness at roof/nose
-  // inner nose points (outer profile inset)
-  const ceilFlatEnd = N.roofMeet.x;
-  const upF = { x: N.upperFront.x - 0.05, y: N.upperFront.y - T };
-  const tipI = { x: N.tip.x - 0.075, y: N.tip.y };
-  const lowI = { x: N.lowerFront.x - 0.06, y: yP };
+  const N = C.noseProfile, zC = zI + 0.012;    // the side walls stand 3 mm outside zI: ceiling and floors run on past them, or daylight shows through the joint
+  const xF0 = frontXAt(yW, zI) - 0.012, xB = 1.280;      // the lower front wall leans and sweeps back at the sides: its foot in the corners, and the end of the space in the basement
+  const tipI = { x: N.tip.x - 0.075, y: N.tip.y }, lowI = { x: N.lowerFront.x - 0.06, y: yP };      // inner nose points (outer profile inset)
 
   const wallMat = matTiled('wallpaper', 1, 1);
   const feltMat = matTiled('ceilingFelt', 1, 1);
@@ -151,11 +149,9 @@ function buildInnerSkin(app, group) {
     return m;
   };
 
-  // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z
-  const sideShape = new THREE.Shape([
-    new THREE.Vector2(xR, yW), new THREE.Vector2(xF, yW), new THREE.Vector2(xF, yP), new THREE.Vector2(lowI.x, yP),
-    new THREE.Vector2(tipI.x, tipI.y), new THREE.Vector2(upF.x, upF.y), new THREE.Vector2(ceilFlatEnd, yC), new THREE.Vector2(xR, yC),
-  ]);
+  // Side walls (profile shape in XY), right faces -Z (into cabin), left faces +Z; their upper edge follows the side ceiling
+  const V2 = (x, y) => new THREE.Vector2(x, y), top = [CEIL.end, 2.52, 2.1, CEIL.x0, xR].map((x) => V2(x, ceilingYAt(x, zI) + 0.010));
+  const sideShape = new THREE.Shape([V2(xR, yW), V2(xF0, yW), V2(xF, yP), V2(lowI.x, yP), V2(tipI.x, tipI.y), ...top]);
   const right = flipWinding(new THREE.ShapeGeometry(sideShape)); // faces -Z
   { const n = right.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); }
   right.translate(0, 0, zI + 0.003); // 3 mm behind furniture planes
@@ -164,29 +160,16 @@ function buildInnerSkin(app, group) {
   left.translate(0, 0, -zI - 0.003);
   add(left, wallMat, 'innerWallLeft', 0.9);
 
-  // Ceiling: flat + sloped part into the cabover nose
-  const zC = zI + 0.012;                       // the side walls stand 3 mm outside zI: the ceiling runs on past them, or daylight shows through the joint
-  const ceilFlat = new THREE.PlaneGeometry(ceilFlatEnd - xR + 0.012, 2 * zC);
-  ceilFlat.rotateX(Math.PI / 2); // faces -Y
-  ceilFlat.translate((xR - 0.012 + ceilFlatEnd) / 2, yC + 0.003, 0);
-  add(ceilFlat, feltMat, 'ceiling', 0.8);
-  const slopeQuad = (a, b, material, name, faceSign = 1) => {
-    // quad from point a to b (in XY) across z ±zI; normal pointing into cabin
-    const g = new THREE.BufferGeometry();
-    const v = [a.x, a.y, -zC, b.x, b.y, -zC, b.x, b.y, zC, a.x, a.y, zC];
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-    g.setIndex(faceSign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
-    g.computeVertexNormals();
-    return add(g, material, name, 0.8);
+  // Ceiling (faces down): a net over ceilingYAt(), then the inside of the sloping nose
+  const net = (rows, zs, at) => {             // rows of points across the cabin, rear to front, seen from below
+    const v = [], ix = [], n = zs.length; rows.forEach((x) => zs.forEach((z) => v.push(...at(x, z)))); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
-  const s1 = slopeQuad({ x: ceilFlatEnd, y: yC }, upF, feltMat, 'ceilingSlope', 1);
-  const s2 = slopeQuad(upF, tipI, wallMat, 'noseUpper', 1);
-  const s3 = slopeQuad(tipI, lowI, wallMat, 'noseLower', 1);
-  // verify facing: normals should point back toward cabin (−x-ish / −y)
-  for (const m of [s1, s2, s3]) {
-    const n = m.geometry.attributes.normal; const nx = n.getX(0), ny = n.getY(0);
-    if (nx > 0.05 || ny > 0.05) { flipWinding(m.geometry); m.geometry.computeVertexNormals(); }
-  }
+  const half = [0.035, 0.3, 0.56, 0.60, 0.615, 0.63, 0.645, 0.66, 0.675, 0.69, 0.70, 0.75, 0.9, zC], zs = [...half.map((z) => -z).reverse(), 0, ...half], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003, z];
+  add(net([xR - 0.012, CEIL.x0], zs, cy), feltMat, 'ceiling', 0.8);
+  add(net([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.52, CEIL.end], zs, cy), feltMat, 'ceilingSlope', 0.8);
+  add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), wallMat, 'noseUpper', 0.8);
+  add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0.8);
 
   // Bed platform base (top at yP) inside the cabover
   const plat = new THREE.PlaneGeometry(lowI.x - xF, 2 * zC);
@@ -194,36 +177,33 @@ function buildInnerSkin(app, group) {
   plat.translate((xF + lowI.x) / 2, yP - 0.015, 0); // substrate under the interior's bed platform
   add(plat, plainMat, 'bedPlatformBase', 0.6);
 
-  // Rear inner wall (x = xR) T-shape, faces +X
-  const tShape = (topY, wideBottom) => new THREE.Shape([
-    new THREE.Vector2(-bI, yF), new THREE.Vector2(bI, yF), new THREE.Vector2(bI, wideBottom), new THREE.Vector2(zI, wideBottom),
-    new THREE.Vector2(zI, topY), new THREE.Vector2(-zI, topY), new THREE.Vector2(-zI, wideBottom), new THREE.Vector2(-bI, wideBottom),
-  ]);
-  const rear = new THREE.ShapeGeometry(new THREE.Shape([[-bI - 0.008, yF], [bI + 0.008, yF], [bI + 0.008, yW - 0.008], [zI + 0.010, yW - 0.008], [zI + 0.010, yC + 0.010], [-zI - 0.010, yC + 0.010], [-zI - 0.010, yW - 0.008], [-bI - 0.008, yW - 0.008]].map(([u, v]) => new THREE.Vector2(u, v))));   // a centimetre past every neighbour: no daylight in the corners
+  // Rear inner wall (x = xR) T-shape, faces +X; a centimetre past every neighbour: no daylight in the corners
+  const up = zs.map((z) => V2(z, ceilingYAt(xR, z) + 0.010)).reverse(), rear = new THREE.ShapeGeometry(new THREE.Shape([V2(-bI - 0.008, yF), V2(bI + 0.008, yF), V2(bI + 0.008, yW - 0.008), V2(zI + 0.010, yW - 0.008), ...up, V2(-zI - 0.010, yW - 0.008), V2(-bI - 0.008, yW - 0.008)]));
   // XY plane, facing +Z → map (u=z, v=y) to face +X
   fixPlane(rear, xR - 0.003, 'x', +1);
   add(rear, wallMat, 'innerWallRear', 0.9);
-  // Front inner wall below the bed (x = xF), faces -X
-  const front = new THREE.ShapeGeometry(tShape(yP, yW));
-  fixPlane(front, xF + 0.003, 'x', -1);
-  add(front, wallMat, 'innerWallFront', 0.9);
+  // Front inner wall below the bed (x = xF), faces -X: the middle is flat, the outer strips draw back toward the foot as the shell does; under the step it stands a little further back
+  { const v = [], ix = [], quad = (a, b, c, d) => { const o = v.length / 3; v.push(...a, ...b, ...c, ...d); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }, m = 1.03, x = xF + 0.003;
+    quad([x, yW, -m], [x, yW, m], [x, yP, m], [x, yP, -m]); quad([x, yW, m], [xF0, yW, zC], [x, yP, zC], [x, yP, m]); quad([xF0, yW, -zC], [x, yW, -m], [x, yP, -m], [x, yP, -zC]);
+    quad([xB, yF - 0.02, -bI - 0.008], [xB, yF - 0.02, bI + 0.008], [xB, yW, bI + 0.008], [xB, yW, -bI - 0.008]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); add(g, wallMat, 'innerWallFront', 0.9); }
 
   // Wing floors (y = yW) both sides, faces +Y
   for (const s of [1, -1]) {
-    const g = new THREE.PlaneGeometry(xF - xR, zI - bI);
+    const g = new THREE.PlaneGeometry(xF0 - xR, zI - bI);
     g.rotateX(-Math.PI / 2);
-    g.translate((xR + xF) / 2, yW - 0.015, s * (bI + zI) / 2);
+    g.translate((xR + xF0) / 2, yW - 0.015, s * (bI + zI) / 2);
     add(g, floorMat, 'wingFloor' + (s > 0 ? 'R' : 'L'), 1.2);
     // basement walls (aisle sides), z = ±bI, facing aisle
-    const w = new THREE.PlaneGeometry(xF - xR, yW - yF + 0.03);
+    const w = new THREE.PlaneGeometry(xB - xR, yW - yF + 0.03);
     if (s > 0) w.rotateY(Math.PI); // face -Z
-    w.translate((xR + xF) / 2, (yF + yW) / 2 - 0.015, s * (bI + 0.003));
+    w.translate((xR + xB) / 2, (yF + yW) / 2 - 0.015, s * (bI + 0.003));
     add(w, wallMat, 'basementWall' + (s > 0 ? 'R' : 'L'), 0.9);
   }
   // Aisle floor
-  const fl = new THREE.PlaneGeometry(xF - xR, 2 * bI);
+  const fl = new THREE.PlaneGeometry(xB - xR, 2 * bI);
   fl.rotateX(-Math.PI / 2);
-  fl.translate((xR + xF) / 2, yF - 0.015, 0);
+  fl.translate((xR + xB) / 2, yF - 0.015, 0);
   add(fl, floorMat, 'aisleFloor', 1.2);
 }
 
@@ -364,10 +344,10 @@ function buildColliders(app) {
   // front lower wall (interior)
   B([I.xFront, C.yB, -hw], [C.frontWallX, C.caboverUndersideY, hw], { walkable: false, name: 'frontWall' });
   // rear wall pieces around the door opening
-  const D = { z0: -0.254, z1: 0.391 };
+  const E = OPENINGS.entryDoor, D = { z0: E.frameZ[0] + 0.023, z1: E.frameZ[1] - 0.026 };
   B([C.rearWallX, C.rearLowerBottomY, -hw], [I.xRear, C.roofY, D.z0], { walkable: false, name: 'rearWallL' });
   B([C.rearWallX, C.rearLowerBottomY, D.z1], [I.xRear, C.roofY, hw], { walkable: false, name: 'rearWallR' });
-  B([C.rearWallX, C.floorY + 72 * 0.0254, D.z0], [I.xRear, C.roofY, D.z1], { walkable: false, name: 'rearWallTop' });
+  B([C.rearWallX, E.frameTopY - 0.013, D.z0], [I.xRear, C.roofY, D.z1], { walkable: false, name: 'rearWallTop' });
   B([C.rearWallX, C.rearLowerBottomY, D.z0], [I.xRear, C.floorY, D.z1], { walkable: true, solid: false, name: 'threshold' });
   // exterior lower body blocks (stop walking under/through from outside; not walkable)
   B([C.rearWallX, C.rearLowerBottomY, -hw], [C.rearLower.frontX, C.bumper.topY + 0.1, hw], { walkable: false, name: 'rearLowerExt' });

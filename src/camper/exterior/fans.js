@@ -2,7 +2,7 @@
 // lifts, 3 speeds) and the vent over the wet bath (lid cranked open by hand). Shapes and places are read off the photos
 // 3067, 3076, 3108 (MaxxFan from below), 3073–3075 (bath) and 5614 (roof); the parts themselves are made in fan-parts.js.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, frameGeometry, tube } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
@@ -10,11 +10,12 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
 import { addCut, labelPlane, sealant, roundQuad, ringLoft } from './util.js';
-import { roofYAt } from './shell.js';
+import { roofYAt, roofTiltAt } from './shell.js';
+import { ceilAt } from '../interior/bath/mold.js';
 import { markDynamic } from './merge.js';
 import { rrect, circleLike, skin, turn, join, splitUp, slab, insideMat, screenMat, lidMats, buildRotor, deckShape, wingKnob, openRing } from './fan-parts.js';
 
-const C = CAMPER, DOWN = [0, -1, 0], TAU = Math.PI * 2;
+const DOWN = [0, -1, 0], TAU = Math.PI * 2;
 /** as core/lightzones.js does for the windows: when the eye opens up for the dim room, the view outside keeps its brightness */
 const HOLD = 1.35;
 
@@ -31,12 +32,12 @@ const screw = (put, name, [x, y, z], r = 0.0042, m = cabinMats().steel) => {
 };
 
 function buildFan(app, group, spec, { id, label, manualLid = false }) {
-  const s = spec.size, x = spec.x, z = spec.z, yRoof = roofYAt(x, z), H = yRoof - C.ceilingY;   // H: roof skin above the ceiling
-  addCut('fan.' + id, [x, (yRoof + C.ceilingY) / 2, z], [s / 2, (yRoof - C.ceilingY) / 2 + 0.08, s / 2], 0.005, 1);
-  const root = new THREE.Group(); root.name = 'fan.' + id; root.position.set(x, C.ceilingY, z); group.add(root);
+  const s = spec.size, x = spec.x, z = spec.z, yRoof = roofYAt(x, z), yC = ceilingYAt(x, z), H = yRoof - yC;   // H: roof skin above the ceiling
+  addCut('fan.' + id, [x, (yRoof + yC) / 2, z], [s / 2, H / 2 + 0.10, s / 2], 0.005, 1);
+  const root = new THREE.Group(); root.name = 'fan.' + id; root.position.set(x, yC, z); root.rotation.x = roofTiltAt(x, z); group.add(root);
   const put = putter(root), white = mat('plasticWhite'), black = mat('plasticBlack');
   const uni = { k: { value: 0.6 }, glow: { value: 0 } }, lit = [];             // light through the lid; lit = [material, share of it]
-  const parts = (manualLid ? buildBathVent : buildMaxxFan)({ root, put, s, H, white, black, uni, lit });
+  const parts = (manualLid ? buildBathVent : buildMaxxFan)({ root, put, s, H, yMould: ceilAt(z) - yC, white, black, uni, lit });
   const { rotor, hinge, garn, pose, knob, dial, kBase, glowK } = parts;
 
   // ---- state
@@ -240,9 +241,9 @@ const roofSeal = (s, H, seed) => { const q = openRing(sealant(s + 0.13, s + 0.13
 // =====================================================================================
 // Bath vent (3073–3075): white trim, the white plate 15 mm up inside it with a big round mouth and a shallow raised band,
 // black wing knob for the lid toward the door, black speed knob in the far rear corner.
-function buildBathVent({ root, put, s, H, white, black, uni, lit }) {
+function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   const { white: W, black: B, foam } = cabinMats();
-  const yc = 3.329 - C.ceilingY, yp = yc + 0.0095, cx = 0.0075;                // underside of the moulded bath ceiling (bath/mold.js), face of the plate, mouth a little forward of the middle
+  const yc = yMould, yp = yc + 0.0095, cx = 0.0075;                // underside of the moulded bath ceiling (bath/mold.js), face of the plate, mouth a little forward of the middle
   const garn = put(skin([[0.2125, 0.0135, 0.001], [0.2125, 0.0135, -0.0030], [0.2117, 0.0127, -0.0046], [0.2098, 0.0108, -0.0055], [0.2075, 0.0085, -0.0057], [0.1800, 0.0060, -0.0057], [0.1782, 0.0054, -0.0050], [0.1774, 0.0050, -0.0036], [0.1774, 0.0050, 0.0300]].map(([h, r, y]) => rrect(h, h, r, yc + y)), DOWN, { at: 4, crease: 0.75 }), W, 'fanGarnish.bath');
   for (const [a, c] of [[-0.198, 0.190], [-0.190, -0.200], [0.198, -0.201], [0.199, 0.190]]) screw(put, 'fanScrew.bath', [a, yc - 0.0056, c], 0.0054);
   const pl = [[0.1745, 0.006, 0.014], [0.1745, 0.006, 0.0016], [0.1738, 0.0055, 0.0004], [0.1724, 0.005, 0]].map(([h, r, y]) => rrect(h, h, r, yp + y, { arc: 6, side: 24 }));
