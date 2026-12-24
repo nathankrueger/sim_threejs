@@ -272,7 +272,8 @@ export function buildDinette(ctx) {
 
   // ---------------------------------------------------------------- Greystokes wall panel around the EXIT window, platform to uppers (3104, 3110)
   const px0 = K.bathX1 - 0.004, px1 = K.bulkX + 0.004, py0 = deckY, py1 = K.ceil(0, zW) + 0.005;
-  const shp = new THREE.Shape([new THREE.Vector2(px0, py0), new THREE.Vector2(px1, py0), new THREE.Vector2(px1, py1), new THREE.Vector2(px0, py1)]);
+  const shp = new THREE.Shape([new THREE.Vector2(px0, py0), new THREE.Vector2(px1 - 0.030, py0), new THREE.Vector2(px1, py0 + 0.160), new THREE.Vector2(px1, py1),      // behind the bench the front wall draws back toward the foot
+    new THREE.Vector2(px0, py1)]);
   const wo = 0.012;                          // the window's trim laps over the panel's edge
   shp.holes.push(new THREE.Path([new THREE.Vector2(win.x[0] - wo, win.y[0] - wo), new THREE.Vector2(win.x[0] - wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[1] + wo), new THREE.Vector2(win.x[1] + wo, win.y[0] - wo)]));
   const pg = new THREE.ExtrudeGeometry(shp, { depth: 0.003, bevelEnabled: false });

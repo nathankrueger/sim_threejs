@@ -131,8 +131,8 @@ export const CAMPER = {
 
   // ---- interior reference -------------------------------------------------
   interior: {
-    xRear: rearWallX + WALL,               // inner face of rear wall  (-2.128)
-    xFront: frontWallX - WALL,             // inner face of lower front wall (1.310)
+    xRear: rearWallX + WALL,               // inner face of rear wall  (-2.065)
+    xFront: frontWallX - WALL,             // inner face of lower front wall (1.305 at the room side of its panel: K.bulkX)
     zLeft: -1.220 + WALL,                  // inner face of driver wall (-1.180)
     zRight: 1.220 - WALL,                  // inner face of passenger wall (+1.180)
     basementInnerHalf: 24.5 * IN - WALL,   // aisle floor spans |z| < 0.582

@@ -7,6 +7,10 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - Meters. **+X = forward, +Y = up, +Z = passenger (right) side.** Origin = ground under the rear-axle center.
 - **`src/layout.js` is the contract.** Every dimension, zone, opening and compartment position lives there. Build against it, and never hard-code a position that layout.js already defines.
   - `xr(inches)` = x measured forward from the camper's rear inner wall, in inches.
+  - Where each number comes from and how sure it is: `docs/MEASURES.md`. Check it there, and in several photos, before moving anything.
+  - The ceiling is not flat: ask `ceilingYAt(x, z)` (`K.ceil` inside), and build walls that reach it with `ceilWall()` (`kit.js`). `K.CEIL` is only its highest line.
+  - The outside is not flat either: `camper/exterior/contour.js` knows the surface (`bodyHalfWidth`, `frontXAt`, `roofRise`; `roofYAt`, `roofTiltAt` in `shell.js`). `onWall()` puts parts on it.
+  - The light border between room and outdoors (`lzShell` in `core/lightzones.js`) follows both. After changing either shape, check that no outer surface counts as indoors, or it turns black.
 - Everything that belongs to the rig is parented under `app.root`. Phase 2 physics will move that group, so attach rig objects there, never to `app.scene`.
 
 ## Module ownership

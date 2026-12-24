@@ -172,8 +172,8 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, 
       pos.push(p.x + n.x * f, p.y + n.y * f + q.y, z);
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);
-    const p = base.pts[i];
-    for (const z of zFix) { const f = relief(p, n, z, e0); pos.push(p.x + n.x * f.r, p.y + n.y * f.r + f.y, z); }
+    const p = base.pts[i], lim = bodyHalfWidth(p.x, p.y) - (p.zi ?? R);      // never past the start of the rounding: a fold there cancels the normals and shows as a black line down the corner
+    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, n, z, e0); pos.push(p.x + n.x * f.r, p.y + n.y * f.r + f.y, z); }
     for (let k = 0; k <= nPhi; k++) side(1, k);
   }
   for (let i = 0; i < N; i++) {

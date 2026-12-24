@@ -96,7 +96,7 @@ function ventCap(seed) {
  * lip, 0.165 tall; local +Y up, feet on the diagonals.
  */
 function rayzar() {
-  const g = new THREE.Group(); g.name = 'tvAntenna';
+  const g = new THREE.Group(); g.name = 'tvAntenna'; g.scale.setScalar(1.17);      // 41 cm across, as in 9458 and 5614
   const white = new THREE.MeshStandardMaterial({ color: 0xefefea, roughness: 0.42 });
   const grey = new THREE.MeshStandardMaterial({ color: 0x8c9093, roughness: 0.5 });
   const footMat = new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: 0.45, metalness: 0.25 });

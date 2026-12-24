@@ -9,7 +9,7 @@ test('outside parts stay out of the camper, inside parts stay in', { timeout: 90
   const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge');
   t.after(() => rig.close());
   const r = await rig.page.evaluate(async () => {
-    const app = window.__app, { CAMPER: C, OPENINGS: O } = await import('/src/layout.js'), I = C.interior, V = app.camera.position.constructor, M4 = app.root.matrixWorld.constructor;
+    const app = window.__app, { CAMPER: C, OPENINGS: O, ceilingYAt } = await import('/src/layout.js'), I = C.interior, V = app.camera.position.constructor, M4 = app.root.matrixWorld.constructor;
     app.scene.updateMatrixWorld(true); const inv = new M4().copy(app.root.matrixWorld).invert(), m = new M4(), v = [new V(), new V(), new V()], c = new V();
     const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     const nameOf = (o) => { const n = []; for (let p = o; p && n.length < 4; p = p.parent) if (p.name) n.push(p.name); return n.join(' < ') || o.type; };
@@ -18,8 +18,9 @@ test('outside parts stay out of the camper, inside parts stay in', { timeout: 90
     // compartments that really do sit inside closed furniture (the outdoor shower's box: between the wall and the bath's liner at z -1.145), and the shell's own inner skin
     const hidden = (p) => (p.z > 0.5 && p.y < C.floorY + 0.9) || (p.x > -0.7 && p.z < -0.17 && p.y < C.floorY + 0.62)
       || near(p, pad(O.compartments.fridgeAccess.x, 0.06), pad(O.compartments.fridgeAccess.y, 0.06), [1.08, 9])      // behind the fridge
-      || near(p, O.compartments.shower.x, O.compartments.shower.y, [-9, -1.150]), structure = /camperShell|camperBasement|noseUpper|^camperExterior/;
-    const allowed = (p) => p.y > C.ceilingY - 0.22 || Object.values(O.windows).some((w) => (w.wall === 'front' ? near(p, [I.xFront - 0.2, 9], pad(w.y, 0.14), pad(w.z, 0.14)) : near(p, pad(w.x, 0.14), pad(w.y, 0.14), w.wall === 'left' ? [-9, I.zLeft + 0.12] : [I.zRight - 0.12, 9]))) || near(p, [-9, I.xRear + 0.3], null, pad(O.entryDoor.frameZ, 0.08));
+      || near(p, O.compartments.shower.x, O.compartments.shower.y, [-9, -1.150]), structure = /camperShell|camperBasement|shellLining|noseUpper|noseLower|^ceiling|^innerWall|^camperExterior/;
+    const allowed = (p) => p.y > ceilingYAt(p.x, p.z) - 0.04 || (p.x > 2 && app.zoneOf(new V().copy(p).applyMatrix4(app.root.matrixWorld)) !== 1) ||      // above the bent ceiling; on the outside of the sloping nose
+      Object.values(O.windows).some((w) => (w.wall === 'front' ? near(p, [I.xFront - 0.2, 9], pad(w.y, 0.14), pad(w.z, 0.14)) : near(p, pad(w.x, 0.14), pad(w.y, 0.14), w.wall === 'left' ? [-9, I.zLeft + 0.12] : [I.zRight - 0.12, 9]))) || near(p, [-9, I.xRear + 0.3], null, pad(O.entryDoor.frameZ, 0.08));
     const out = {}, add = (k, p) => { const e = (out[k] ||= { n: 0, min: [9, 9, 9], max: [-9, -9, -9] }); e.n++; [p.x, p.y, p.z].forEach((q, i) => { e.min[i] = Math.min(e.min[i], +q.toFixed(2)); e.max[i] = Math.max(e.max[i], +q.toFixed(2)); }); };
     const g = app.parts.camperExterior.group || app.root.getObjectByName('camperExterior'), d = 0.004;   // millimetres count: 2 mm of a box edge is a visible line on a wall
     g.traverse((o) => {
