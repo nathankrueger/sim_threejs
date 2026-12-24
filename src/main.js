@@ -13,6 +13,8 @@ import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './c
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
+import { weldAll } from './core/weld.js';
+import { installBatches } from './core/batch.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone } from './core/preheat.js';
@@ -55,6 +57,7 @@ for (const [name, load, fn] of PARTS) {
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
 try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
+if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }
 try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); }   // hover ray tests: ~10x faster on merged meshes
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
@@ -83,6 +86,7 @@ const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30));
+if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
 try { await within(app.precompile(), 60000); } catch (e) { console.warn('[precompile]', e.message); }
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app); } catch (e) { console.error('[warmup] failed', e); }

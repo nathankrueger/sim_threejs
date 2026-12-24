@@ -23,6 +23,7 @@
 import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
 import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
+import { AsyncNumber } from './asyncnumber.js';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { mirrorState } from './mirrors.js';
 import { lzExplode } from './explode.js';
@@ -299,6 +300,9 @@ vec3 lzLensSpecular( vec3 to, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, floa
   return { lf, ep, LENS, glsl: GLSL.replace('//LAMPS', lampShadows ? LAMP_GLSL : '') };
 }
 
+/** what a material's own shader changes were before the light was added: batch.js needs them again for its copy */
+export const ownCompile = new WeakMap();
+
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
@@ -316,7 +320,7 @@ function patchMaterial(m) {
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
-  const prevKey = m.customProgramCacheKey?.bind(m);
+  const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
   m.customProgramCacheKey = () => 'lz33|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
@@ -363,7 +367,7 @@ export function installLightZones(app, { probes = true } = {}) {
     if (o.isMesh && !o.receiveShadow && (Array.isArray(mm) ? mm[0] : mm)?.isMeshStandardMaterial) o.receiveShadow = true;
     if (Array.isArray(mm)) mm.forEach(patchMaterial); else patchMaterial(mm);
   });
-  sweep();
+  sweep(); app.lightSweep = sweep;
   let late = false; app.scene.addEventListener('childadded', () => { late = true; });      // the photo ground arrives later: unpatched, it glared white through the door for its first 90 frames
   // size and look of every lamp's lens, in the order in which the renderer collects the lights; a light without a lens (the glow of the burners) has no mirror image
   const lensBox = new THREE.Box3(), partBox = new THREE.Box3(), toRig = new THREE.Matrix4();
@@ -453,6 +457,13 @@ function installProbes(app) {
     return Number.isFinite(px[0]) ? px[0] : 0;
   };
 
+  // later measurements of the same thing do not wait for the graphics chip: the number follows a frame or two behind
+  const waiting = []; const measureSoon = (tex, then) => {
+    let m = waiting.find((q) => !q.asked); if (!m) { if (waiting.length > 5) return then(measure(tex)); waiting.push(m = new AsyncNumber(r, `uniform samplerCube env; uniform float lod;
+      float value(){ vec3 s = vec3(0.0); for (int i = 0; i < 26; i++) { int j = i < 13 ? i : i + 1; s += textureLod(env, normalize(vec3(float(j / 9), float((j / 3) % 3), float(j % 3)) - 1.0), lod).rgb; } return log2(max(dot(s / 26.0, vec3(0.2126, 0.7152, 0.0722)), 1e-6)); }`, { env: { value: null }, lod: { value: LZ_MAX_LOD } }, { lo: -20, hi: 12, bits: 16 })); }
+    m.uniforms.env.value = tex; m.ask((x) => then(2 ** x)); m.uniforms.env.value = null;
+  };
+
   // ---- capture: one cube face per frame; the 7th step filters it into a PMREM
   const step = (p) => {
     const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
@@ -473,7 +484,7 @@ function installProbes(app) {
         p.pmremRT = pmrem.fromCubemap(p.rt.texture, p.pmremRT);
         shared[p.uni].value = p.pmremRT.texture;
         shared.lzEnvOn.value[p.on] = 1;
-        p.lum = measure(p.pmremRT.texture);
+        if (!p.lum) p.lum = measure(p.pmremRT.texture); else measureSoon(p.pmremRT.texture, (x) => { p.lum = x; });
         p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
       }
     } finally {
@@ -503,6 +514,7 @@ function installProbes(app) {
   const bathP = new THREE.Vector3(), DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07);
   let adapt = 1, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null; let viewK = 1;
   app.onUpdate((dt) => {
+    for (const m of waiting) m.poll();
     clock += dt; relistClock += dt;
     if (!giSeen && app.gi) { giSeen = true; sig = ''; markAll(1); }
     if (relistClock > 3) { relistClock = 0; relist(); }
@@ -521,7 +533,7 @@ function installProbes(app) {
     if (p) { if (p.face < 0) p.face = 0; step(p); }
 
     // ---- eye adaptation
-    if (app.scene.environment && app.scene.environment !== outEnv) { outEnv = app.scene.environment; outLum = measure(outEnv) * app.scene.environmentIntensity; }
+    if (app.scene.environment && app.scene.environment !== outEnv) { outEnv = app.scene.environment; const k = app.scene.environmentIntensity; if (!outLum) outLum = measure(outEnv) * k; else measureSoon(outEnv, (x) => { outLum = x * k; }); }
     let target = 1;
     if (app.gi) { // auto-exposure from the baked light where the camera stands (lamps: ~as much direct as bounced)
       // The room's typical level sets the base; the picture itself corrects it (a white ceiling by the skylight closes

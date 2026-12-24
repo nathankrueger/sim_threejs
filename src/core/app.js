@@ -1,6 +1,7 @@
 // App core: renderer, scene, sky/sun/time-of-day, environment lighting,
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
+import { withoutParts } from './batch.js';
 import { lzOutGain } from './outgain.js';
 import { setLampDaylight, tickSignals } from './lights.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { AmbientPass, CLEAN } from './ao.js';
 import { ViewMeterPass } from './viewmeter.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -62,6 +63,8 @@ export class App {
     // the rig is static most of the time: re-render the sun shadow map only when something moves
     // (actuators, time of day) or every 0.5 s, instead of every frame (it draws ~1,400 casters)
     r.shadowMap.autoUpdate = false;
+    // nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last
+    r.setOpaqueSort(this.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0) || a.z - b.z || a.id - b.id);
     r.shadowMap.needsUpdate = true;
     this._shadowClock = 0;
     container.appendChild(r.domElement);
@@ -198,20 +201,17 @@ export class App {
     // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
     // `whiteBalance`: per-channel gain, set by lightzones.js indoors (what a phone camera does under warm bounced light).
     this.whiteBalance = new THREE.Vector3(1, 1, 1);
-    comp.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, wb: { value: this.whiteBalance } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 wb; varying vec2 vUv;
-        float fixv(float x) { uint b = floatBitsToUint(x);
-          if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) != 0u || (b & 0x80000000u) != 0u) ? 0.0 : 3.0e4;
-          return clamp(x, 0.0, 3.0e4); }
+    const P = new URLSearchParams(location.search), ao = !this.lite && !P.has('noao');
+    if (!ao) {
+      comp.addPass(new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, wb: { value: this.whiteBalance } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 wb; varying vec2 vUv; ${CLEAN}
         void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(vec3(fixv(c.r), fixv(c.g), fixv(c.b)) * wb, 1.0); }`,
-    }));
-    comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
-    const P = new URLSearchParams(location.search);
-    if (!this.lite && !P.has('noao')) {
-      this.gtao = new GTAOPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture });
-      this.gtao.output = GTAOPass.OUTPUT.Default;
+      }));
+      comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
+    } else {                                                                       // ao.js does the same in its last step
+      this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance });
       this.gtao.blendIntensity = 0.85;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
@@ -712,7 +712,7 @@ export class App {
     this._refreshEnv();
     const r = this.renderer, t = performance.now();
     r.setRenderTarget(this.composer.readBuffer);
-    const done = r.compileAsync(this.scene, this.camera);
+    const done = withoutParts(this, () => r.compileAsync(this.scene, this.camera));
     r.setRenderTarget(null);
     await done;
     console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
@@ -743,7 +743,7 @@ export class App {
       this._refreshEnv();
       if (this.gtao) { // GTAO reads the depth of whichever buffer the RenderPass draws into this frame
         const d = this.composer.readBuffer.depthTexture;
-        if (this.gtao.gtaoMaterial.uniforms.tDepth.value !== d) { this.gtao.depthTexture = d; this.gtao.gtaoMaterial.uniforms.tDepth.value = d; this.gtao.pdMaterial.uniforms.tDepth.value = d; }
+        if (this.gtao.depthTexture !== d) this.gtao.depth = d;
       }
       this.beforeFrame?.();                                  // fastpath.js
       this.composer.render(dt);

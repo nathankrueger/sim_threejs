@@ -1,0 +1,133 @@
+// Many small parts, one draw. The rig has some 1,500 parts painted in one plain colour (knobs, brackets, hinges, trim), nearly each with a material of its
+// own, and three.js hands every one of them to the graphics chip separately: materials, values, buffers, a thousand times a frame. That was most of the
+// processor's work. Parts that need the same shader are drawn together here.
+//
+//   what stays   every part keeps its mesh, place, material, room and clickability. three still asks for each part whether it can be seen (detailcull.js);
+//                a part that can is put on the list of its batch instead of being drawn.
+//   the batch    one buffer with the shapes of all its parts, and a small table (a texture) with six texels per part: its place in the world (4), colour and
+//                roughness, glow and metalness. The numbers are the same 32-bit floats three would have sent, so the picture is the same.
+//   live         a part that moves, or whose colour or glow changes, updates its row in the table. One whose material or shape is replaced later leaves
+//                the batch and is drawn on its own again.
+//
+// `app.batch.on = false` draws everything one by one (scripts/lossless.mjs compares the two).
+import * as THREE from 'three';
+import { ownCompile } from './lightzones.js';
+
+const ROW = 128, TEXELS = 6;                                               // parts per row of the table
+// three's own batching finds the part by the number of the draw; ours by a number stored with every corner, so neighbouring parts can go out as one piece
+THREE.ShaderChunk.batching_pars_vertex = `#ifdef USE_BATCHING
+attribute float partId;
+uniform highp sampler2D batchingTexture;
+#define PART( k ) texelFetch( batchingTexture, ivec2( ( int( partId ) % ${ROW} ) * ${TEXELS} + k, int( partId ) / ${ROW} ), 0 )
+#endif
+`;
+THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
+	mat4 batchingMatrix = mat4( PART( 0 ), PART( 1 ), PART( 2 ), PART( 3 ) );
+#endif
+`;
+
+// materials with a shader of their own whose changes depend on nothing but the name of the change (no values of their own), and that leave the corners where they are
+const SAFE = /^(exteriorUber|truckSilver\|[\d.|]+|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver\|[\d.|]+)\|(out|in)doors)$/;
+const LIVE = new Set(['uuid', 'name', 'version', 'userData', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'onBeforeCompile', 'customProgramCacheKey', '_listeners']);
+const text = (v) => (v == null || typeof v !== 'object' ? String(v) : v.isTexture ? v.uuid : v.toArray ? v.toArray().join() : JSON.stringify(v));
+const look = (m) => Object.keys(m).filter((k) => !LIVE.has(k)).sort().map((k) => k + '=' + text(m[k])).join('|');      // everything but the values in the table
+
+/** may this mesh go into a batch, and into which one? */
+function kind(o) {
+  const m = o.material, g = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || o.isReflector || Array.isArray(m) || !m?.isMeshStandardMaterial) return null;
+  const own = m.userData.ownShader ? ownCompile.get(m) : null; if (m.userData.ownShader && !(own && SAFE.test(own.key()))) return null;
+  if (m.transparent || !m.visible || m.transmission || m.wireframe || m.alphaTest || m.alphaHash || o.renderOrder || o.customDepthMaterial || o.customDistanceMaterial || o.userData.noBatch) return null;
+  if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender || o.onAfterRender !== THREE.Object3D.prototype.onAfterRender || !o.frustumCulled) return null;
+  const A = g.attributes, n = A.position?.count; if (!n || !A.normal || Object.keys(g.morphAttributes).length || g.drawRange.start || Number.isFinite(g.drawRange.count)) return null;
+  for (const a of Object.values(A)) if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage) return null;
+  const maps = Object.keys(m).some((k) => /map$/i.test(k) && m[k]?.isTexture && k !== 'envMap'), use = ['position', 'normal']; if (maps && !A.uv) return null; if (maps) { use.push('uv'); if (A.uv1) use.push('uv1'); }
+  if (own && A.rm) use.push('rm'); if (m.vertexColors) { if (!A.color) return null; use.push('color' + A.color.itemSize); } if (A.tangent && (m.normalMap || m.anisotropy)) use.push('tangent');
+  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() : '', o.layers.mask, o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
+}
+
+class Batch extends THREE.Mesh {
+  constructor(parts, use, table, own) {
+    const first = parts[0].material, indexed = !!parts[0].geometry.index, geo = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const o of parts) { nv += o.geometry.attributes.position.count; ni += o.geometry.index?.count || 0; }
+    const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun };
+    mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch1|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
+    super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
+    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.mask = parts[0].layers.mask; this.raycast = () => {};
+    const id = new Uint16Array(nv), ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
+    let v = 0, i = 0; this.parts = parts.map((o, k) => {
+      const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, bytes: 0 };
+      for (const { name, size, a } of arrays) { const s = g.attributes[name].array; a.set(s.length === n * size ? s : s.subarray(0, n * size), v * size); if (flip && !indexed) for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (v + t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } }
+      id.fill(part.row, v, v + n);
+      if (indexed) { const s = g.index, c = s.count; for (let t = 0; t < c; t++) ix[i + t] = s.getX(t) + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
+      v += n; return part;
+    });
+    for (const { name, size, a } of arrays) geo.setAttribute(name, new THREE.BufferAttribute(a, size)); geo.setAttribute('partId', new THREE.BufferAttribute(id, 1)); if (ix) geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-20, -20, -20), new THREE.Vector3(20, 20, 20));
+    this.unit = ix ? ix.BYTES_PER_ELEMENT : 1; this._multiDrawStarts = new Int32Array(parts.length); this._multiDrawCounts = new Int32Array(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = [];
+  }
+  /** the list → pieces of the buffer, nearest first, neighbours joined */
+  pieces(list) {
+    const S = this._multiDrawStarts, C = this._multiDrawCounts, u = this.unit; let n = 0; if (list.length > 1) list.sort((a, b) => a.z - b.z);
+    for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } } this._multiDrawCount = n;
+  }
+  onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)]); }
+  onBeforeShadow() { this.pieces(this.sun); this.sun.length = 0; }
+}
+let depth = -1;
+
+function inject(sh, own) {
+  const put = (s, a, b) => { if (!s.includes(a)) throw new Error('batch.js: shader layout changed: ' + a); return s.replace(a, b); }, C = THREE.ShaderChunk;
+  sh.vertexShader = put(put(sh.vertexShader, '#include <common>', '#include <common>\nflat varying highp vec4 vPartA;\nflat varying highp vec4 vPartB;'), '#include <batching_vertex>', '#include <batching_vertex>\nvPartA = PART( 4 ); vPartB = PART( 5 );').replace('modelMatrix * vec4(transformed', 'modelMatrix * batchingMatrix * vec4(transformed');
+  let f = put(sh.fragmentShader, '#include <common>', '#include <common>\nflat varying highp vec4 vPartA;\nflat varying highp vec4 vPartB;');
+  f = put(f, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vPartA.rgb, opacity );'); f = put(f, 'vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vPartB.rgb;');
+  if (!own || f.includes('#include <roughnessmap_fragment>')) f = put(f, '#include <roughnessmap_fragment>', put(C.roughnessmap_fragment, '= roughness;', '= vPartA.w;'));      // (some bring values of their own with every corner)
+  if (!own || f.includes('#include <metalnessmap_fragment>')) f = put(f, '#include <metalnessmap_fragment>', put(C.metalnessmap_fragment, '= metalness;', '= vPartB.w;')); sh.fragmentShader = f;
+}
+
+/** six texels per part */
+class Table {
+  constructor(n) { const h = Math.ceil(n / ROW); this.data = new Float32Array(ROW * TEXELS * h * 4); this.tex = new THREE.DataTexture(this.data, ROW * TEXELS, h, THREE.RGBAFormat, THREE.FloatType); this.n = 0; this.changed = true; }
+  add(o) { const r = this.n++; this.place(r, o.matrixWorld); this.paint(r, o.material); return r; }
+  place(r, m) { this.data.set(m.elements, r * TEXELS * 4); this.changed = true; }
+  paint(r, m) {
+    const d = this.data, k = r * TEXELS * 4 + 16, c = m.color, e = m.emissive, i = m.emissiveIntensity, f = Math.fround;
+    if (d[k] === f(c.r) && d[k + 1] === f(c.g) && d[k + 2] === f(c.b) && d[k + 3] === f(m.roughness) && d[k + 4] === f(e.r * i) && d[k + 5] === f(e.g * i) && d[k + 6] === f(e.b * i) && d[k + 7] === f(m.metalness)) return;
+    d[k] = c.r; d[k + 1] = c.g; d[k + 2] = c.b; d[k + 3] = m.roughness; d[k + 4] = e.r * i; d[k + 5] = e.g * i; d[k + 6] = e.b * i; d[k + 7] = m.metalness; this.changed = true;
+  }
+}
+
+/** Gathers the parts. After lights and culling are in place, before the shaders are compiled. */
+export function installBatches(app, { least = 2 } = {}) {
+  const groups = new Map(), scene = app.scene; app.root.updateMatrixWorld(true);
+  app.root.traverse((o) => { const k = kind(o); if (!k) return; const g = groups.get(k.key); if (g) g.parts.push(o); else groups.set(k.key, { use: k.use, own: k.own, parts: [o] }); });
+  const list = [...groups.values()].filter((g) => g.parts.length >= least), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;
+  const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
+  const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
+  const r = app.renderer, render = r.render, shadows = r.shadowMap, sun = shadows.render; let inSun = false;
+  r.render = function (s, c) { depth++; for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
+  shadows.render = function (...a) { inSun = true; for (const b of batches) b.sun.length = 0; try { return sun.apply(this, a); } finally { inSun = false; send(); } };
+  const send = () => { if (table.changed) { table.changed = false; table.tex.needsUpdate = true; } };
+  const st = {
+    on: true, batches, table, parts: total, left: 0,
+    /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself */
+    take(p, z) {
+      const o = p.o; if (!st.on || p.off || !p.batch.visible) return false;
+      if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { p.off = true; st.left++; return false; }
+      table.paint(p.row, p.m); p.z = z; (inSun ? p.batch.sun : p.batch.lists[depth < 0 ? 0 : depth]).push(p); return true;
+    },
+    moved(p) { table.place(p.row, p.o.matrixWorld); }, kind,
+    /** explode.js: which way every corner of this part goes, in the part's own axes (4 numbers per corner) */
+    scatter(p, a) {
+      const b = p.batch, out = (b.away ||= new THREE.BufferAttribute(new Float32Array(b.geometry.attributes.position.count * 4), 4)).array; out.set(a, p.v0 * 4);
+      if (p.flip && !b.geometry.index) for (let t = 0; t + 2 < p.n; t += 3) for (let c = 0; c < 4; c++) { const i = (p.v0 + t + 1) * 4 + c, x = out[i]; out[i] = out[i + 4]; out[i + 4] = x; }
+    },
+    apart(on) { for (const b of batches) if (b.away) { if (on) b.geometry.setAttribute('exDir', b.away); else b.geometry.deleteAttribute('exDir'); } },
+  };
+  scene.onBeforeRender = ((was) => function (...a) { was.apply(this, a); send(); })(scene.onBeforeRender);
+  // the table is filled while three collects what is visible, after onBeforeRender: hand it over right before the first batch is drawn, too
+  for (const b of batches) { const f = b.onBeforeRender; b.onBeforeRender = function (...a) { send(); f.apply(this, a); }; const g = b.onBeforeShadow; b.onBeforeShadow = function (...a) { send(); g.apply(this, a); }; }
+  console.info(`[batch] ${total} parts in ${batches.length} batches, ${(verts / 1000).toFixed(0)} thousand corners`);
+  return (app.batch = st);
+}
+
+/** compiling: the single parts do not need a shader of their own */
+export function withoutParts(app, f) { const L = []; if (app.batch) app.root.traverse((o) => { if (o._part && !o._part.off) { L.push(o); o.isMesh = false; } }); try { return f(); } finally { for (const o of L) o.isMesh = true; } }

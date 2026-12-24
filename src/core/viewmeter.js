@@ -1,17 +1,17 @@
 // Exposure meter that looks at the picture, like a phone camera: every few frames the HDR image (before
-// exposure) is squeezed to 24×16, its brightness written as 8-bit log2 (works on every phone), and read
-// back without stalling the GPU. `value` = centre-weighted log-average luminance.
+// exposure) is squeezed to 24×16, its brightness written as 8-bit log2 (works on every phone), and its
+// centre-weighted mean fetched without holding up the page (asyncnumber.js). `value` = centre-weighted log-average luminance.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { AsyncNumber } from './asyncnumber.js';
 
 const W = 24, H = 16, LO = -10, SPAN = 20;          // log2 range covered by a byte
 
 export class ViewMeterPass extends Pass {
   constructor(every = 6) {
     super();
-    this.needsSwap = false; this.every = every; this.n = 0; this.pending = false; this.value = null;
+    this.needsSwap = false; this.every = every; this.n = 0; this.value = null;
     this.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
-    this.buf = new Uint8Array(W * H * 4);
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
@@ -24,17 +24,15 @@ export class ViewMeterPass extends Pass {
           gl_FragColor = vec4( vec3( clamp( ( s / 16.0 - ( ${LO}.0 ) ) / ${SPAN}.0, 0.0, 1.0 ) ), 1.0 ); }`,
     });
     this.quad = new FullScreenQuad(this.mat);
-    this.weights = Array.from({ length: W * H }, (_, i) => { const x = ((i % W) + 0.5) / W * 2 - 1, y = (Math.floor(i / W) + 0.5) / H * 2 - 1; return Math.exp(-1.1 * (x * x + y * y)); });
   }
   render(renderer, writeBuffer, readBuffer) {
-    if (this.pending || this.n++ % this.every) return;
+    const meter = this.meter ||= new AsyncNumber(renderer, `uniform sampler2D small;
+      float value() { float s = 0.0, k = 0.0; for ( int y = 0; y < ${H}; y ++ ) for ( int x = 0; x < ${W}; x ++ ) {
+        vec2 p = ( vec2( float( x ), float( y ) ) + 0.5 ) / vec2( ${W}.0, ${H}.0 ) * 2.0 - 1.0; float w = exp( -1.1 * dot( p, p ) ); s += w * texelFetch( small, ivec2( x, y ), 0 ).r; k += w; } return s / k; }`, { small: { value: this.rt.texture } });
+    meter.poll(); if (meter.asked || this.n++ % this.every) return;
     this.mat.uniforms.tDiffuse.value = readBuffer.texture;
     renderer.setRenderTarget(this.rt); this.quad.render(renderer);
-    this.pending = true;
-    renderer.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H, this.buf).then(() => {
-      let s = 0, k = 0; for (let i = 0; i < W * H; i++) { const w = this.weights[i]; s += w * (this.buf[i * 4] / 255 * SPAN + LO); k += w; }
-      this.value = 2 ** (s / k); this.pending = false;
-    }, () => { this.enabled = false; });           // no readback on this device: keep the room's base exposure
+    meter.ask((x) => { this.value = 2 ** (x * SPAN + LO); });
   }
   dispose() { this.rt.dispose(); this.mat.dispose(); this.quad.dispose(); }
 }

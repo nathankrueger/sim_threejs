@@ -15,7 +15,7 @@ export async function warmUp(app, { slice = 14, batch = 24 } = {}) {
   for (const t of seen) { try { r.initTexture(t); } catch { /* drawn when it is ready */ } await rest(); }
 
   // shapes and shaders: draw a few meshes at a time into a single pixel of the main picture's buffer
-  const meshes = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.test(app.camera.layers)) meshes.push(o); });
+  const meshes = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.test(app.camera.layers) && !(o._part && !o._part.off)) meshes.push(o); });
   const masks = meshes.map((o) => o.layers.mask), culls = meshes.map((o) => o.frustumCulled), rt = app.composer.readBuffer, sc = rt.scissor.clone(), st = rt.scissorTest, sh = r.shadowMap.needsUpdate, cull = app.detailCull, on = cull?.on;
   for (const o of meshes) { o.layers.mask = 0; o.frustumCulled = false; }
   mirrorState.frozen = true; if (cull) cull.on = false; r.shadowMap.needsUpdate = false; rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
