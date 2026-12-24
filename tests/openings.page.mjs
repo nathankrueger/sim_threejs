@@ -93,10 +93,12 @@ export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
   a.copy(p); go({ x: 0, y: 1 }, 0.7); let far = Math.hypot(a.x - p.x, a.z - p.z); if (far < 0.12) for (const [x, y] of [[1, 0], [-1, 0], [0, -1]]) { const c = p.clone(); go({ x, y }, 0.7); far = Math.max(far, Math.hypot(c.x - p.x, c.z - p.z)); } if (far < 0.12) bad.push(`${id}: stuck at ${f2(p)} (${(far * 100).toFixed(0)} cm in any direction); ${how}`);
   w.crouch = false; w.pitch = 0; return { id, way, how, bad, nearest };
 }
+/** a claw, a screw head: the map leaves out what is under 3 cm; it may stick out of its door by up to 2 cm */
+const tiny = (m) => Math.max(...boxOf(m).getSize(q2).toArray()) < 0.03;
 /** Did the eye on its way go through anything, come too close to a surface, or get behind the face of the opening? The first such thing, or null; false if the walk began in something. */
 export function judge(near, { id, way, how }, cav = null, min = HEAD) {
   for (let i = 0; i < way.length; i++) { const p = way[i], say = (what) => `${id}: ${what} at ${f2(p)}; ${how}`; if (i && p.distanceToSquared(way[i - 1]) < 1e-10) continue;
-    const h = i ? near.cross(way[i - 1], p) : null; if (h) return say(`goes through ${name(h)}`); const d = near.dist(p, min); if (d) return i ? say(`${(d.d * 100).toFixed(1)} cm from ${name(d.mesh)}`) : false; if ([cav].flat().some((c) => c?.containsPoint(p))) return i ? say('behind the face of its opening') : false; }
+    const h = i ? near.cross(way[i - 1], p) : null; if (h) return say(`goes through ${name(h)}`); const d = near.dist(p, min); if (d && !(d.d > min - 0.02 && tiny(d.mesh))) return i ? say(`${(d.d * 100).toFixed(1)} cm from ${name(d.mesh)}`) : false; if ([cav].flat().some((c) => c?.containsPoint(p))) return i ? say('behind the face of its opening') : false; }
   return null;
 }
 

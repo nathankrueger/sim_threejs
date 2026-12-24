@@ -77,7 +77,7 @@ export class HeadSpace {
     const bb = new THREE.Box3(), C = this.columns, column = (x, z) => { for (let i = 0; i < C.length; i++) { const { min, max } = C[i]; if (x > min.x && x < max.x && z > min.z && z < max.z) return i + 1; } return 0; };
     for (const [m] of before) {
       if (!HeadSpace.solid(m)) continue; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
-      if (moving.has(m) || !shown(m)) { const e = m.matrixWorld.elements, s = g.boundingBox.getSize(_a), d = Math.max(s.x * Math.hypot(e[0], e[1], e[2]), s.y * Math.hypot(e[4], e[5], e[6]), s.z * Math.hypot(e[8], e[9], e[10])); if (!(d <= 0.08) || soft.has(m) || g.boundingBox.isEmpty()) this.movers.push({ ...this._mover(m), soft: soft.has(m) }); continue; }
+      if (moving.has(m) || !shown(m)) { const e = m.matrixWorld.elements, s = g.boundingBox.getSize(_a), d = Math.max(s.x * Math.hypot(e[0], e[1], e[2]), s.y * Math.hypot(e[4], e[5], e[6]), s.z * Math.hypot(e[8], e[9], e[10])); if (!(d <= 0.03) || soft.has(m) || g.boundingBox.isEmpty()) this.movers.push({ ...this._mover(m), soft: soft.has(m) }); continue; }
       _m.multiplyMatrices(inv, m.matrixWorld); bb.copy(g.boundingBox).applyMatrix4(_m); const at = _m.clone(), cut = this.inCut && [m.material].flat()[0]?.userData?.cutMat ? this.inCut : null;
       if (room.meets(bb) && !(below && bb.min.x > below.x && bb.max.y < below.y)) { yield* room.mark(g, at, cut); yield; }
       if (around?.meets(bb) && !behind(C, bb.min.x, bb.min.z, bb.max.x, bb.max.z)) { yield* around.mark(g, at, cut, column); yield; }
