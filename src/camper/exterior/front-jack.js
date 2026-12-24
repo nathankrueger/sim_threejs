@@ -10,7 +10,7 @@ import { pipe } from './plumbing-parts.js';
 import { BODY, frontXAt } from './contour.js';
 
 const C = CAMPER, V = (x, y) => new THREE.Vector2(x, y);
-const Y0 = 1.5195, Y1 = 1.9145;                                                  // foot and top of the hinge
+const Y0 = 1.5075, Y1 = 1.9165;                                                  // foot and top of the hinge
 
 export function frontJack(g, d) {
   const white = mat('powderWhite'), steel = mat('steelGalv'), zinc = new THREE.MeshStandardMaterial({ color: 0x94875c, roughness: 0.42, metalness: 0.35 }), s = Math.sign(d.z), hw = BODY.seamHalf - 0.008;
@@ -33,13 +33,13 @@ export function frontJack(g, d) {
   disc(0.0055, Y1 - Y0 + 0.0630, zinc, hx, (Y0 + Y1) / 2 - 0.0195, hz, 14); disc(0.0255, 0.0055, zinc, hx + 0.0040, Y1 + 0.0032, hz); disc(0.0130, 0.0085, zinc, hx, Y1 + 0.0100, hz, 6); disc(0.0265, 0.0055, zinc, hx + 0.0020, Y0 - 0.0032, hz);
   { const h = new THREE.CatmullRomCurve3(Array.from({ length: 49 }, (_, i) => { const a = i / 8 * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * 0.0098, Y0 - 0.0070 - i / 48 * 0.0290, Math.sin(a) * 0.0098); })); put(new THREE.TubeGeometry(h, 96, 0.0017, 6), steel, hx, 0, hz); } disc(0.0125, 0.0030, zinc, hx, Y0 - 0.0380, hz); disc(0.0115, 0.0110, steel, hx, Y0 - 0.0450, hz, 6);
   block(hx - 0.0235, hx - 0.0115, Y0 + 0.0010, Y1 - 0.0010, hz, hz - s * 0.0120, zinc, 0.001);      // the leaf on the wall's side
-  { // side plate that closes the space between hinge and wall; it reaches down below the camper, its rear corner cut off (3061)
-    const z = s * 1.1400, X = (y) => frontXAt(Math.max(y, C.wingBottomY), hz) + 0.002, sh = new THREE.Shape([V(hx - 0.0130, Y1 - 0.0010), V(hx - 0.0130, Y0 - 0.0060), V(X(0) - 0.1060, Y0 - 0.0060), V(X(0) - 0.1300, Y0 + 0.0160), V(X(0) - 0.1300, C.wingBottomY - 0.0075), V(X(0), C.wingBottomY - 0.0075), V(X(1.75), 1.75), V(X(Y1), Y1 - 0.0010)]);
+  { // side plate that closes the space between hinge and wall; it reaches down below the camper, its rear corner cut off (3061, 5683, 2824 and 9458 agree within 1 cm)
+    const z = s * 1.1400, X = (y) => frontXAt(Math.max(y, C.wingBottomY), hz) + 0.002, sh = new THREE.Shape([V(hx - 0.0130, Y1 - 0.0010), V(hx - 0.0130, 1.4830), V(1.2650, 1.4830), V(1.2400, 1.5080), V(1.2400, C.wingBottomY - 0.0075), V(X(0), C.wingBottomY - 0.0075), V(X(1.75), 1.75), V(X(Y1), Y1 - 0.0010)]);
     put(new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: false }), white, 0, 0, z - 0.0025); }
   // plate on the wall and ribs: the wall leans back toward its foot, the pin stands upright
   const zp = s * (hw - 0.052), xF = frontXAt(Y1 + 0.030, zp), wallX = (y, z = zp) => frontXAt(Math.max(y, C.wingBottomY), z) - xF, ym = (Y0 + 0.04 + Y1) / 2;
   for (const y of [1.5690, 1.6755, 1.8030]) block(xF + wallX(y) + 0.001, xF + wallX(y) + 0.0160, y - 0.0060, y + 0.0060, s * 1.1420, s * 1.1960, white, 0.0045);      // welded stubs: only their rounded ends look out beside the wall's edge (3061)
-  { const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = Y1 + 0.030, xO = xF + 0.0015, back = 0.150, arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
+  { const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = Y1 + 0.030, xO = xF + 0.0015, back = 0.105, arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
     const lean = (q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + wallX(p.getY(i))); q.computeVertexNormals(); return q; };
     const sh = new THREE.Shape([V(xO, yT), V(xO, ym), ...arc(R), V(xO - back, yB), V(xO - back, yB - T), ...arc(R + T).reverse(), V(xO + T, yT)]);
     put(lean(new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 })), white, 0, 0, s * (1.1380 - 0.0550) - 0.054).name = 'jackPlate'; }

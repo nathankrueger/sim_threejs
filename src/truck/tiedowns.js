@@ -12,7 +12,7 @@ import { CAMPER } from '../layout.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // top: where the hook hangs in the camper's tab · at: middle of the Torklift plate · end: which of its two slots the rod uses (-1 rear, +1 front)
 const CORNERS = [
-  { name: 'front', top: [1.133, 1.105], at: [1.318, 0.576, 1.115], end: 1 },
+  { name: 'front', top: [1.188, 1.131], at: [1.364, 0.598, 1.121], end: 1 },      // solved: hook from 3061, 5683, 2824, 9458 (7 mm), plate from 5683, 8489, 1370, 2824, 9458 (15 mm)
   { name: 'rear', top: [-1.095, 1.105], at: [-1.148, 0.570, 1.150], end: -1 },
 ];
 const SLOT = 0.064;

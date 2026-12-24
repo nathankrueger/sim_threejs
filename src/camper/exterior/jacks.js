@@ -15,10 +15,10 @@ const C = CAMPER;
 
 export function buildJacks(app, group) {
   const white = mat('powderWhite');
-  const JZ = 1.152, JX = 0.175;      // front tubes: solved from their edges in seven photos (3062, 5683, 8489, 9458, 2824, 5546, 1370; 2 to 4 mm off)
+  const JZ = 1.152, JX = 0.175;      // front tubes: solved from their edges in seven photos (3062, 5683, 8489, 9458, 2824, 5546, 1370; 2 to 4 mm off). The passenger's is stowed 4 cm lower
   const defs = [
-    { id: 'FL', label: 1.790, name: 'Front left (driver) jack', x: C.frontWallX + JX, z: -JZ, head: 1.9180, bottom: 0.593 },
-    { id: 'FR', label: 1.790, name: 'Front right (passenger) jack', x: C.frontWallX + JX, z: JZ, head: 1.9180, bottom: 0.593 },
+    { id: 'FL', label: 1.790, name: 'Front left (driver) jack', x: C.frontWallX + JX, z: -JZ, head: 1.9180, bottom: 0.628, foot: 0.613 },
+    { id: 'FR', label: 1.790, name: 'Front right (passenger) jack', x: C.frontWallX + JX, z: JZ, head: 1.9180, bottom: 0.605, foot: 0.569 },
     // the driver's rear jack hangs 1.7 cm higher and 2.5 cm further out than the other one (5813 and 5597 agree)
     { id: 'RL', name: 'Rear left (driver) jack', x: C.rearWallX - 0.0685, z: -1.142, head: 1.891, label: 1.752, bottom: 0.659, post: [-1.0635, 1.608], rear: true },
     { id: 'RR', name: 'Rear right (passenger) jack', x: C.rearWallX - 0.0685, z: 1.1165, head: 1.874, label: 1.761, bottom: 0.659, post: [1.0390, 1.5965], rear: true },
@@ -38,7 +38,7 @@ export function buildJacks(app, group) {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
     pad.position.set(d.x, -0.53, d.z); pad.visible = false; leg.add(pad);
     const groundY = 0.03;
-    const retractedFoot = d.bottom - 0.0125, deployedFoot = groundY + 0.02;
+    const retractedFoot = d.foot ?? d.bottom - 0.0125, deployedFoot = groundY + 0.02;
     const act = new Actuator({
       duration: 7.5, ease: ease.linear,
       apply: (t) => {
