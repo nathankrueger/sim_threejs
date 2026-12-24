@@ -126,7 +126,8 @@ export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0
       const [ix, iy] = N[i], r = rl; let q = 0;
       const push = (d, dn, c, s) => { const x = p[0] + ix * d, y = p[1] + iy * d, [a, b] = grad(x, y); let u = a * s - ix * c, v = b * s - iy * c; const l = Math.hypot(u, v, s) || 1; pos.push(x, y, -(nf(x, y) - dn)); nor.push(u / l, v / l, -s / l); q++; };
       if (wall) { const nb = typeof to === 'function' ? to(p[0], p[1]) : to, top = nf(p[0], p[1]) - r; const il = Math.hypot(ix, iy); pos.push(p[0], p[1], -Math.min(top, nb)); nor.push(-ix / il, -iy / il, 0); q++; }
-      if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, tuck, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), tuck * 1.25, 0, 1); }   // runs on just under the field, so narrow tips stay closed else push(0, 0, 0, 1);
+      if (r > 0) { for (const an of A) push(r * (1 - Math.cos(an)), r * (1 - Math.sin(an)), Math.cos(an), Math.sin(an)); push(r + 0.0015, tuck, 0, 1); push(r + Math.max(0.0015, Math.min(0.0065, sd(p[0] + ix * 0.02, p[1] + iy * 0.02) * 0.8)), tuck * 1.25, 0, 1); }      // runs on just under the field, so narrow tips stay closed
+      else push(0, 0, 0, 1);
       R = q;
     });
     for (let i = 0; i < n; i++) { if (skip && skip(...P[i]) && skip(...P[(i + 1) % n])) continue; for (let j = 0; j < R - 1; j++) { const a = base + i * R + j, b = base + ((i + 1) % n) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); } }
