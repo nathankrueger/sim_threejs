@@ -14,10 +14,10 @@ export const bayOpen = { value: 0 };
  */
 const LIGHT = `
 uniform float bayOpen;
-float bayLid( vec3 w, vec3 d ) { // 1 where a line of sight from w runs into the raised hood, which is dark underneath
+float bayLid( vec3 w, vec3 d, float rough ) { // how much of what w mirrors in direction d is the raised hood, which is dark underneath; a rough skin mirrors it blurred, the more so the further away
 	vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, r = mat3( lzWorldToRig ) * d; float a = bayOpen * 0.98; vec2 t = vec2( cos( a ), sin( a ) ), n = vec2( - t.y, t.x ), q = vec2( 3.95, 1.51 ) - p.xy;
-	float f = dot( r.xy, n ), l = dot( q, n ) / ( abs( f ) < 1e-3 ? 1e-3 : f ); if ( l < 0.0 ) return 0.0; float s = dot( p.xy + r.xy * l - vec2( 3.95, 1.51 ), t );
-	return smoothstep( - 0.1, 0.1, s ) * smoothstep( 1.55, 1.25, s ) * smoothstep( 1.0, 0.75, abs( p.z + r.z * l ) );
+	float f = dot( r.xy, n ); if ( f <= 0.0 ) return 0.0; float l = max( dot( q, n ), 0.0 ) / max( f, 0.02 ), s = dot( r.xy * l - q, t ), b = 0.1 + 0.9 * rough * l;
+	return smoothstep( 0.0, 0.25, f ) * smoothstep( - b, b, s ) * ( 1.0 - smoothstep( 1.4 - b, 1.4 + b, s ) ) * ( 1.0 - smoothstep( 0.88 - b, 0.88 + b, abs( p.z + r.z * l ) ) );
 }
 vec3 bayGI( vec3 w, vec3 n, int zone ) {
 	vec3 shut = giIrradiance( w, n, zone ); float k = max( bayOpen, lzExplode ); if ( zone != 0 || k <= 0.0 ) return shut;
@@ -31,7 +31,7 @@ vec3 bayGI( vec3 w, vec3 n, int zone ) {
 #undef giIrradiance
 `;
 const SHADOW = `
-{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, vColor.a, k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, geometryNormal ) ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * a, vec3( mix( 4.0, 0.75, k ) ) ); }      // no white flares off a pipe
+{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, vColor.a, k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, normalize( mix( geometryNormal, nonPerturbedNormal, smoothstep( 0.1, 0.35, material.roughness ) ) ) ), material.roughness ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * a, vec3( mix( 4.0, 0.75, k ) ) ); }      // no white flares off a pipe
 #include <aomap_fragment>
 `;
 export function bayLit(m) {
