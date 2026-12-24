@@ -13,12 +13,12 @@ import { CAMPER } from '../layout.js';
 import { cutList } from '../camper/exterior/util.js';
 
 const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5 };
-const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, sun: false, fr: null, cones: [] };
+const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, sun: false, fr: null, shot: 0, cones: [] };
 const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
 const _b = new THREE.Box3(), _m = new THREE.Matrix4();
 
 /** What the test needs to know about an object, in one place. `dirty`: it has moved, its sphere in the world has to be worked out again (fastpath.js says when). */
-export const note = (o) => (o._cull = { room: o.userData.room | 0, own: o.boundingSphere !== undefined || !o.geometry, keep: !!(o.isInstancedMesh || o.isSkinnedMesh || o.userData.noDetailCull), dirty: true, x: 0, y: 0, z: 0, r: 0, ball: new THREE.Sphere() });
+export const note = (o) => (o._cull = { room: o.userData.room | 0, own: o.boundingSphere !== undefined || !o.geometry, keep: !!(o.isInstancedMesh || o.isSkinnedMesh || o.userData.noDetailCull), dirty: true, x: 0, y: 0, z: 0, r: 0, at: -1, ball: new THREE.Sphere() });
 
 /** One pass over the rig: which room each mesh is in. Compartments get numbers of their own from 8 up. */
 function assignRooms(app) {
@@ -47,11 +47,11 @@ const lined = (sp) => { for (const c of cull.cones) { let in4 = true; for (let i
 export function installDetailCulling(app, { minPx = 0.75 } = {}) {
   const orig = THREE.Frustum.prototype.intersectsObject, r = app.renderer, render = r.render;
   r.render = function (scene, camera) { // three asks its own frustum about every object first; the shadow map asks another one later
-    const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
+    const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; if (cull.main) cull.shot++; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
-    const p = object._part; if (!p) return seen.call(this, object);                                         // batch.js: a part that can be seen is drawn with its batch
+    const p = object._part; if (!p) { const s = seen.call(this, object); if (s && cull.main) object._cull.at = cull.shot; return s; }                                         // batch.js: a part that can be seen is drawn with its batch
     if (app.explode?.active) { const c = object._cull || note(object); if (c.dirty) app.batch.moved(p); return !app.batch.take(p, 0); }              // taken apart, everything shows; a hood shut meanwhile still moves (user)
-    if (!seen.call(this, object)) return false; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
+    if (!seen.call(this, object)) return false; if (cull.main) object._cull.at = cull.shot; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
   };
   const seen = function (object) {
     const c = object._cull || note(object), room = c.room, on = cull.on && !cull.exact && room !== cull.spare; if (cull.main) cull.fr ||= this; if (on && cull.hidden[room]) return false;
@@ -84,5 +84,8 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     }
     if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.outer] = 1; else T[ROOM.camper] = 1;
   });
+  /** was this on the last main picture, or would it be on the next one? (still.js) */
+  const eye = new THREE.Frustum(), M = new THREE.Matrix4(); cull.watch = () => eye.setFromProjectionMatrix(M.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse));
+  cull.inView = (o) => { const c = o._cull; if (!c || !o.geometry || c.at === cull.shot) return true; for (let q = o; q; q = q.parent) if (!q.visible) return false; const m = cull.main, f = cull.fr; cull.main = true; cull.fr = eye; try { return !o.frustumCulled || seen.call(eye, o); } finally { cull.main = m; cull.fr = f; } };
   return cull;
 }
