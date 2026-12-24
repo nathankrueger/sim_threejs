@@ -33,17 +33,18 @@ export const DM = {
   /** turned aluminium of the knob grips: bright from any side (5488) */
   alu: () => std('knobAlu', { color: 0xc3c7cc, roughness: 0.20, metalness: 1 }),
   /** dark gunmetal, brushed along its length: v runs across the grain (7874, 7875) */
-  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#3a3c41', 0.31) }),
-  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#34363b', 0.27) }),
+  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#565960', 0.31) }),
+  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#4c4f55', 0.29) }),
   /** bright diamond-knurled strip on the console rails and the tray bar (5488) */
   knurl: () => { const m = std('railKnurl', { color: 0xb2b5b9, roughness: 0.42, metalness: 0.85 }); if (!m.bumpMap) { m.bumpMap = tiled(64, 64, [30, 30], (g) => { g.fillStyle = '#888'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = g.createRadialGradient(x * 16 + 8, y * 16 + 8, 0, x * 16 + 8, y * 16 + 8, 8); q.addColorStop(0, '#fff'); q.addColorStop(1, '#222'); g.fillStyle = q; g.fillRect(x * 16, y * 16, 16, 16); } }, false); m.bumpScale = 0.5; } return m; },
 };
-/** brushed metal: hairlines along u, a percent or two apart in tone and hardly more in gloss, too fine to tell apart at arm's length (skin: v = 8 per metre) */
+/** brushed metal: hairlines along u, in tone and gloss, from a tenth of a millimetre to one and a half wide, so that some of them can still be told apart at half a metre; each fades in and out along its way (skin: v = 8 per metre, one tile = 48 mm) */
 function grain(hex, rough) {
-  const n = parseInt(hex.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], L = Array.from({ length: 512 }, () => rnd());
-  const lines = (f) => tiled(512, 512, [1, 2.6], (g) => { for (let y = 0; y < 512; y++) { g.fillStyle = f(L[y]); g.fillRect(0, y, 512, 1); } }, false);
-  const map = lines((v) => `rgb(${base.map((c) => Math.round(c * (0.985 + v * 0.03))).join()})`); map.colorSpace = THREE.SRGBColorSpace;
-  return { map, roughnessMap: lines((v) => { const r = Math.round(255 * (rough - 0.02 + v * 0.04)); return `rgb(${r},${r},${r})`; }) };
+  const N = 512, n = parseInt(hex.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], L = new Float32Array(N);
+  for (const [w, k] of [[1, 0.42], [3, 0.34], [7, 0.24], [16, 0.16]]) for (let y = 0; y < N; y += w) { const v = (rnd() - 0.5) * 2 * k; for (let i = y; i < Math.min(N, y + w); i++) L[i] += v; }
+  const E = Array.from({ length: N }, () => [rnd() * 6.283, 0.25 + rnd() * 0.45]), lines = (f) => tiled(N, N, [1, 2.6], (g) => { const im = g.createImageData(N, N); for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) { const c = f(L[y] * (1 + E[y][1] * Math.sin(x / N * 6.283 + E[y][0]))); im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+  const map = lines((v) => base.map((c) => c * (1 + v * 0.075))); map.colorSpace = THREE.SRGBColorSpace;
+  return { map, roughnessMap: lines((v) => { const r = 255 * (rough + v * 0.05); return [r, r, r]; }) };
 }
 /** moulded pebble: 64 mm of 0.9 mm grains, seamless */
 function pebble() {

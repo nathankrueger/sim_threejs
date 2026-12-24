@@ -13,9 +13,10 @@ import { DM, knob, label, labelMesh, skin } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 
 const X0 = 3.5, YT = 1.3335, CREASE = 1.1745, LOW = { L: 1.066, R: 1.004 };                                     // panel's top, crease and lower edge
-const smax = (a, b, e) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + e * e));
+/** the greater of two, blended only where they are less than e apart: next to the crease both faces are exactly flat */
+const smax = (a, b, e) => { const h = Math.max(0, e - Math.abs(a - b)) / e; return Math.max(a, b) + h * h * e * 0.25; };
 /** x of the panel's face at height y; the driver's crease falls 12 mm per 10 cm toward the middle (5490) */
-const xL = (y, yc = CREASE) => { const f = (q) => 3.455 + 0.111 * (1.285 - q + Math.hypot(1.285 - q, 0.028)), up = Math.max(0, y - 1.3150); return smax(f(y), f(yc) + 0.948 * (yc - y), 0.0036) + (up > 0 ? 0.0185 - Math.sqrt(Math.max(0, 0.0185 ** 2 - up * up)) : 0); };
+const xL = (y, yc = CREASE) => { const f = (q) => 3.455 + 0.111 * (1.285 - q + Math.hypot(1.285 - q, 0.028)), up = Math.max(0, y - 1.3150); return smax(f(y), f(yc) + 0.948 * (yc - y), 0.0042) + (up > 0 ? 0.0185 - Math.sqrt(Math.max(0, 0.0185 ** 2 - up * up)) : 0); };
 const yCrease = (z) => CREASE - 0.122 * (z + 0.753);
 /** half width where the panel turns the corner, and the line at the door where the end piece begins (dash-end.js); both measured in 7874 and 5490 */
 const zCorner = (y) => lerp(0.7720, 0.7580, ss(1.3400, 1.4000, y));
@@ -90,7 +91,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     // handle: a shallow recess with one well rounded corner; in its left two thirds the paddle, flush, with the lock in it; right of it an open finger pocket
     const rec = fillet([[-0.3000, 1.2305], [-0.4215, 1.2330], [-0.4110, 1.2665], [-0.3050, 1.2685]], [0.020, 0.004, 0.008, 0.009], 6), rs = sdf([rec]);
     const nd = (u, y) => X0 - xL(y);
-    put(f, relief(outline, [rec], nd, { roll: 0.0022, holeSkirt: (u, y) => nd(u, y) - 0.0150, skirt: (u, y) => X0 - xL(y) - 0.016, cell: 0.019, k: 3, step: 0.016, fine: (u, y) => Math.abs(rs(u, y)) < 0.008 || (y > 1.158 && y < 1.186) || y > 1.300, rows: [[1.1660, 1.1702, 1.1744, 1.1786]] }), tan, 'gloveboxDoor', true);
+    put(f, relief(outline, [rec], nd, { roll: 0.0022, holeSkirt: (u, y) => nd(u, y) - 0.0150, skirt: (u, y) => X0 - xL(y) - 0.016, cell: 0.019, k: 3, step: 0.016, fine: (u, y) => Math.abs(rs(u, y)) < 0.008 || (y > 1.158 && y < 1.186) || y > 1.300, rows: [[1.1683, 1.1724, 1.1766, 1.1807]] }), tan, 'gloveboxDoor', true);
     put(f, skin(Array.from({ length: 9 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const u = lerp(-0.297, -0.426, i / 8), y = lerp(1.2275, 1.2715, j / 6); return [u, y, -(nd(u, y) - 0.0140 + 0.0050 * ss(-0.408, -0.420, u) + 0.0040 * (ss(1.236, 1.229, y) + ss(1.260, 1.268, y)))]; })), [0, 0, -1]), tan, 'gloveboxHandleWell');
     { const pad = fillet([[-0.3022, 1.2326], [-0.3765, 1.2336], [-0.3728, 1.2652], [-0.3066, 1.2664]], [0.0185, 0.003, 0.003, 0.0075], 6), nz = (u, y) => X0 - xL(y) + 0.0002; put(f, relief(pad, [], nz, { roll: 0.0014, skirt: (u, y) => nz(u, y) - 0.010, cell: 0.012, step: 0.008 }), tan, 'gloveboxPaddle', true);
       const c = [-0.3205, 1.2495], n = nz(...c), L = new THREE.Group(); L.position.set(c[0], c[1], -n); L.rotation.x = -0.218; f.add(L); const disc = (r, z, m, name, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, 0.0020, 30), m); o.rotation.x = -Math.PI / 2; o.position.z = -z; o.name = name; L.add(o); };
@@ -118,7 +119,8 @@ function contents(hinge, put, dx, ZC) {
   q.fillStyle = '#c9c3b4'; q.fillRect(512, 0, 512, 512); q.strokeStyle = '#a9a292'; q.lineWidth = 3; q.beginPath(); q.moveTo(512, 0); q.lineTo(768, 190); q.lineTo(1024, 0); q.stroke(); q.fillStyle = '#3a3d42'; q.font = '600 30px Arial'; q.fillText('REGISTRATION', 768, 330); q.fillText('& INSURANCE', 768, 368);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const paper = new THREE.MeshStandardMaterial({ name: 'gloveboxPaper', roughness: 0.82, map: tx });
   const card = (w, h, d, u0, u1, name, x, y, z, tilt) => { const b = new THREE.BoxGeometry(w, h, d), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) { const big = i >= 16; uv.setXY(i, big ? lerp(u1, u0, uv.getX(i)) : lerp(u0 + 0.01, u0 + 0.02, uv.getX(i)), big ? 1 - uv.getY(i) : 0.02); } b.rotateY(Math.PI / 2); const m = put(hinge, b, paper, name, true); m.position.set(x, y, ZC + z); m.rotation.z = tilt; };
-  // both stand on the floor, leaning on the door side
-  card(0.205, 0.150, 0.024, 0, 0.5, 'ownersManual', 0.0080, 0.090, -0.082, 0.62); card(0.170, 0.110, 0.0035, 0.5, 1, 'registrationEnvelope', 0.0240, 0.066, 0.098, 0.55);
+  // both lie flat against the inner skin of the slanting door, their lower edge where that skin turns into the floor: so they rest on it with the door open too
+  const lean = (h, d) => { const y0 = 0.0345, t = Math.atan(0.948), s = Math.sin(t), k = Math.cos(t), x0 = dx(y0) + 0.0185; return [x0 - s * h / 2 + k * (d / 2 + 0.0012), y0 + k * h / 2 + s * (d / 2 + 0.0012), t]; };
+  { const [x, y, t] = lean(0.150, 0.024); card(0.205, 0.150, 0.024, 0, 0.5, 'ownersManual', x, y, -0.082, t); } { const [x, y, t] = lean(0.110, 0.0035); card(0.170, 0.110, 0.0035, 0.5, 1, 'registrationEnvelope', x, y, 0.098, t); }
   const pen = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.128, 4, 12), DM.piano()); pen.rotation.x = Math.PI / 2; pen.position.set(0.0850, 0.0165, ZC + 0.05); pen.name = 'pen'; hinge.add(pen);
 }

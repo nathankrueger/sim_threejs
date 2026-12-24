@@ -1,6 +1,7 @@
 // Top of the instrument panel (0111, 7664, 1527, 7875, 7874, 5490), in clean separate mouldings that meet in real joints:
 // the hood that runs on from the pod's stitched seam to the windshield, flattening as it goes, with the head-up display's opening
-// in a low hump and the ribbed tray with the sun sensor; the passenger's airbag pad, rolled over at the front, with one seam that
+// in a low hump and, rising out of a trough behind the seam, the ribbed grille of the middle speaker with its round B&O badge
+// (0111); the passenger's airbag pad, rolled over at the front, with one seam that
 // runs straight along the roll, turns the corner and goes forward; and lower down at each side the outer pad between the vent's
 // brushed ring, the pillar and the glass, with the side demister on the driver's side (7874 and 5490 show none on the other).
 // The defroster slot along the glass shows only at its left end (1527); its length is inferred.
@@ -38,14 +39,17 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   const HUD = { z0: -0.540, z1: -0.325, x0: 3.660, x1: 3.722 };
   /** the low hump round the head-up display: highest at the opening's rear edge, gone 5 cm away from it */
   const hump = (x, z) => { const dz = Math.max(0, HUD.z0 - 0.012 - z, z - HUD.z1 - 0.012), dx = x < HUD.x0 - 0.012 ? (HUD.x0 - 0.012 - x) * 1.6 : Math.max(0, x - HUD.x1) * 1.1, e = Math.hypot(dz, dx); return 0.0078 * (1 - ss(0, 0.062, e)) + 0.0016 * (1 - ss(0, 0.010, e)); };
+  /** the trough behind the seam that the speaker stands in: from the driver's side one looks over the seam down to its foot (0111) */
+  const ZS = -0.0530, trough = (x, z) => 0.0205 * ss(3.6015, 3.6200, x) * (1 - ss(3.735, 3.800, x)) * ss(ZS - 0.170, ZS - 0.136, z) * (1 - ss(ZS + 0.150, ZS + 0.205, z));
   const hood = (s, q) => {
     const [a, b] = at(Math.min(T, Math.max(0, s))), xs = FX + b * sT - C0 * cT, ys = FY + b * cT + C0 * sT, z0 = a, x = xs + (xEnd(z0) - xs) * q / Q, k = ss(0, 0.9, q / Q), yT = FY + top * cT + C0 * sT;
     const z = a - 0.150 * ss(0, 1, q / Q) * ss(-0.10, 0.228, a), low = ys + (padY(x) - 0.004 - ys) * ss(0, 0.6, q / Q), f = (b - 0.178) / (top - 0.178), yq = low + (ridge(x) - low) * f ** lerp(1, 0.8, k);
-    return [x, lerp(ys, yq, ss(0, 0.10, q / Q)) + (b > top - 0.03 ? hump(x, z) : 0) - (q < 0.0045 ? 0.0010 : 0), z]; };
+    return [x, lerp(ys, yq, ss(0, 0.10, q / Q)) + (b > top - 0.03 ? hump(x, z) - trough(x, z) : 0) - (q < 0.0045 ? 0.0010 : 0), z]; };
   const sAt = (z) => { let lo = 0, hi = T; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (at(m)[0] < z) lo = m; else hi = m; } return lo; }, qAt = (s, x) => { let lo = 0, hi = Q; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (hood(s, m)[0] < x) lo = m; else hi = m; } return lo; };
   const onHood = ([z, x]) => { const s = sAt(z); return [s, qAt(s, x)]; };
+  const under = fillet([[ZS - 0.116, 3.6330], [ZS + 0.106, 3.6330], [ZS + 0.128, 3.7320], [ZS - 0.128, 3.7320]], [0.018, 0.018, 0.030, 0.030], 5);      // nothing of the hood below the speaker
   const hud = fillet([[HUD.z0, HUD.x0], [HUD.z1, HUD.x0], [HUD.z1 - 0.006, HUD.x1], [HUD.z0 + 0.006, HUD.x1]], 0.007, 5);
-  add(wrapOn(relief(ccw([[0, 0.0012], [T, 0.0012], [T, Q], [0, Q]]), [ccw(dense(hud, 0.012, true).map(onHood))], () => 0, { cell: 0.021, k: 3, roll: 0.0018, step: 0.010, skirt: (s, q) => (q < 0.01 ? -0.006 : -0.002), holeSkirt: -0.012, fine: (s, q) => { const a = at(s)[0]; return a < -0.555 || a > 0.10 || (q < 0.16 && a < -0.28); } }), hood), pad, 'dashTop');
+  add(wrapOn(relief(ccw([[0, 0.0012], [T, 0.0012], [T, Q], [0, Q]]), [ccw(dense(hud, 0.012, true).map(onHood)), ccw(dense(under, 0.016, true).map(onHood))], () => 0, { cell: 0.021, k: 3, roll: 0.0018, step: 0.010, skirt: (s, q) => (q < 0.01 ? -0.006 : -0.002), holeSkirt: -0.012, fine: (s, q) => { const a = at(s)[0]; return a < -0.555 || a > 0.10 || (q < 0.16 && a < -0.28) || (q < 0.030 && a > -0.23); } }), hood), pad, 'dashTop');
   const H = (x, z) => { const s = sAt(z), p = hood(s, qAt(s, x)); return p[1]; };
   { // the projector's well, going down to a dark glass that leans toward the windshield
     const ring = (k, dy) => dense(hud, 0.03, true).map(([z, x]) => { const zc = (HUD.z0 + HUD.z1) / 2, xc = (HUD.x0 + HUD.x1) / 2, Z = zc + (z - zc) * k, X = xc + (x - xc) * k; return [X, H(X, Z) - dy, Z]; }), A = ring(1.0, 0.0095), B = ring(0.97, 0.034), n = A.length, pos = [...A, ...B].flat(), idx = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, j, n + i, j, n + j, n + i); }
@@ -57,22 +61,24 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   // section: under the roll, up its front, over the top (v = 0 at the seam, negative down the front, positive toward the glass)
   const ROLL = new THREE.CatmullRomCurve3([[3.5005, 1.52625], [3.4925, 1.5252], [3.4852, 1.5215], [3.4802, 1.5152], [3.4778, 1.5070], [3.4775, 1.4980], [3.4797, 1.4900], [3.4835, 1.4838], [3.4893, 1.4797], [3.4970, 1.4780], [3.5150, 1.4775]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'), LR = ROLL.getLength(), rp = ROLL.getSpacedPoints(160);
   const ZR = (x) => 0.6110 + 0.033 * Math.min(1, Math.max(0, (x - 3.500) / 0.1145)), G = 0.0011;                            // its outer side
-  const P = (z, v) => { let x, y; if (v >= 0) { x = 3.5005 + v; y = padY(x); } else { const f = Math.min(1, -v / LR) * 160, i = Math.min(159, Math.floor(f)), a = rp[i], b = rp[i + 1]; x = lerp(a.x, b.x, f - i); y = lerp(a.y, b.y, f - i); }
-    const e = ZR(x) - z, r = 0.0075, drop = e >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, e)) ** 2)); const q = Math.min(1, Math.max(0, -v / 0.012)) * Math.PI / 2; return [x + drop * 0.8 * Math.sin(q), y - drop * Math.cos(q), z]; };
+  const RE = 0.0095, P = (z, v) => { if (v >= 0) return [3.5005 + v, padY(3.5005 + v), z]; const f = Math.min(1, -v / LR) * 160, i = Math.min(159, Math.floor(f)), a = rp[i], b = rp[i + 1]; return [lerp(a.x, b.x, f - i), lerp(a.y, b.y, f - i), z]; };
   const vEnd = (z) => xEnd(z) - 3.5005, zL = 0.2300, zU = 0.165;
   const seamZ = (v) => ZR(3.5005 + v) - 0.0130, side = Array.from({ length: 6 }, (_, i) => { const v = 0.112 * i / 5; return [seamZ(v), v]; });
-  const far = Array.from({ length: 9 }, (_, i) => { const v = lerp(0.120, 0.352, i / 8); return [ZR(3.5005 + v), v]; });
-  const lid = (o) => [...fillet([[zU, o], [side[0][0] - o, o], ...side.slice(1).map(([z, v]) => [z - o, v])], [0, 0.016, 0.03, 0.03, 0.03, 0], 6, false), [ZR(3.6165), 0.1160], ...far, ...Array.from({ length: 7 }, (_, i) => { const z = lerp(far[8][0] - 0.02, -0.02, i / 6); return [z, vEnd(z)]; }), [0.03, 0.18], [0.10, 0.09]];
+  const far = Array.from({ length: 9 }, (_, i) => { const v = lerp(0.120, 0.352, i / 8); return [ZR(3.5005 + v) - RE, v]; }), rim = (z, v) => z > ZR(3.5005 + v) - RE - 0.0004;      // where the round edge takes over
+  const lid = (o) => [...fillet([[zU, o], [side[0][0] - o, o], ...side.slice(1).map(([z, v]) => [z - o, v])], [0, 0.016, 0.03, 0.03, 0.03, 0], 6, false), [ZR(3.6165) - RE, 0.1160], ...far, ...Array.from({ length: 7 }, (_, i) => { const z = lerp(far[8][0] - 0.02, -0.02, i / 6); return [z, vEnd(z)]; }), [0.03, 0.18], [0.10, 0.09]];
   const front = lid(0).slice(0, lid(0).findIndex((p) => p[1] > 0.1155));                                                  // the seam itself
   const L0 = lid(G), Lf = fillet([[zU, -G], [side[0][0] + G, -G], ...side.slice(1).map(([z, v]) => [z + G, v])], [0, 0.0166, 0.03, 0.03, 0.03, 0], 6, false);
   const opt = { cell: 0.018, k: 3, roll: 0.0016, step: 0.012 };
-  add(wrapOn(relief(ccw(L0), [], () => 0, { ...opt, skirt: -0.012, fine: (z, v) => z > ZR(3.5005 + v) - 0.030 }), P), pad, 'airbagLid');
+  add(wrapOn(relief(ccw(L0), [], () => 0, { ...opt, skip: (z, v) => v > 0.1165 && rim(z, v), skirt: -0.012, fine: (z, v) => z > ZR(3.5005 + v) - 0.030 }), P), pad, 'airbagLid');
   { // the roll below the seam and the narrow strip beside it, one piece; its left end goes in behind the pod's frame
-    const o = [[zL, -LR + 0.002], [0.6045, -LR + 0.002], [ZR(3.48), -LR + 0.018], [ZR(3.48), -0.02], ...Array.from({ length: 7 }, (_, i) => { const v = lerp(0, 0.1155, i / 6); return [ZR(3.5005 + v), v]; }), ...Lf.slice().reverse().filter((p) => p[1] < 0.115 && p[0] > zL), [zL, -G]];
-    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.0135, k: 3, roll: 0.0014, step: 0.010, skirt: (z, v) => (v < -0.05 ? -0.020 : v > 0 && z > seamZ(v) + 0.003 ? -0.002 : -0.010), fine: (z, v) => v < -0.004 || z > 0.58 }), P), pad, 'airbagRoll'); }
-  // the pad's side: it stands over the ring and the outer pad, less and less toward the glass
-  add(skin([-0.023, -0.012, -0.005, 0, 0.012, 0.027, 0.042, 0.057, 0.072, 0.087, 0.102, 0.1155, 0.128, 0.142, 0.158, 0.18, 0.22, 0.27, 0.32, 0.36, 0.388].map((v) => { const z = ZR(v < 0 ? 3.48 : 3.5005 + v), t = P(z - 0.0014, v), x = t[0], b = Math.min(outerY(Math.max(3.5, x), 1) - 0.006, t[1] - 0.004), n = [0, 0.12, 0.5, 1]; return n.map((q) => [x + (v < 0 ? 0.0012 * q : 0), lerp(t[1] + 0.0002, b, q), z - 0.0014 + 0.0016 * Math.min(1, q * 8)]); }), () => [0, 0, 1]), pad, 'airbagSide');
-  { const x = 3.6163, z = ZR(x) + 0.0004; add(skin([x - 0.0006, x + 0.0006].map((X) => [[X, padY(X) - 0.0066, z - 0.0009], [X, padY(X) - 0.0085, z], [X, outerY(X, 1) - 0.002, z]]), [0, 0, 1]), dark, 'airbagSeam').castShadow = false; }      // the seam comes down over the side
+    const o = [[zL, -LR + 0.002], [ZR(3.48) - RE, -LR + 0.002], [ZR(3.48) - RE, -0.02], ...Array.from({ length: 7 }, (_, i) => { const v = lerp(0, 0.1155, i / 6); return [ZR(3.5005 + v) - RE, v]; }), ...Lf.slice().reverse().filter((p) => p[1] < 0.115 && p[0] > zL), [zL, -G]];
+    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.0135, k: 3, roll: 0.0014, step: 0.010, skip: rim, skirt: (z, v) => (v < -0.05 ? -0.020 : -0.010), fine: (z, v) => v < -0.004 || z > 0.58 }), P), pad, 'airbagRoll'); }
+  { // its outer edge, one quarter round from under the roll to the glass, and the side below it: flat, closing the end of the roll, standing over the ring and the outer pad, less and less toward the glass
+    const vs = [...Array.from({ length: 13 }, (_, i) => lerp(-LR + 0.002, -0.004, i / 12)), 0, 0.012, 0.027, 0.042, 0.057, 0.072, 0.087, 0.102, 0.1155, 0.128, 0.142, 0.158, 0.18, 0.22, 0.27, 0.32, 0.36, 0.388], q4 = [0, 0.25, 0.5, 0.75, 1].map((k) => k * Math.PI / 2);
+    add(skin(vs.map((v) => { const x0 = v < 0 ? 3.48 : 3.5005 + v, z = ZR(x0), p = P(z, v), a = P(z, v - 0.001), b = P(z, v + 0.001), l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, at = (d, Z) => [p[0] - nx * d, p[1] - ny * d, Z];
+      const e = at(RE, z), foot = v < 0 ? [3.5080, 1.4990] : [p[0], Math.min(outerY(p[0], 1) - 0.006, e[1] - 0.002)];
+      return [at(0.00015, z - RE - 0.0030), ...q4.map((t) => at(RE * (1 - Math.cos(t)) + 0.00015 * Math.cos(t), z - RE + RE * Math.sin(t))), [lerp(e[0], foot[0], 0.5), lerp(e[1], foot[1], 0.5), z + 0.0002], [foot[0], foot[1], z + 0.0002]]; }), () => [0, 0.3, 1]), pad, 'airbagSide'); }
+  { const x = 3.6163, z = ZR(x) + 0.0004; add(skin([x - 0.0006, x + 0.0006].map((X) => [[X, padY(X) - 0.0028, z - RE * 0.30], [X, padY(X) - RE * 0.5, z - RE * 0.13], [X, padY(X) - RE, z], [X, outerY(X, 1) - 0.002, z]]), [0, 0, 1]), dark, 'airbagSeam').castShadow = false; }      // the seam comes down over the side
   { // dark ground of the seam
     const pos = [], idx = []; front.forEach(([z, v], i) => { const a = front[Math.max(0, i - 1)], b = front[Math.min(front.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = [-(b[1] - a[1]) / l * 0.004, (b[0] - a[0]) / l * 0.004]; for (const s of [-1, 1]) { const q = P(z + m[0] * s, v + m[1] * s), y = P(z, v)[1]; pos.push(q[0], Math.min(q[1], y) - 0.0030, q[2]); } if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); });
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx); q.computeVertexNormals(); add(q, dark, 'airbagSeam').castShadow = false; }
@@ -81,8 +87,8 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   // ---------------------------------------------------------------- outer pads
   // from the ring's rear edge to the glass; at the door they roll over and come down to the tan end piece (dash-end.js draws that part)
   for (const sd of [-1, 1]) {
-    const O = sd < 0 ? [[-0.560, 3.575], [-0.640, 3.560], [-0.690, 3.578], [-0.6990, 3.560]] : [[ZR(3.565) - 0.002, 3.565], [0.690, 3.578], [0.6990, 3.560]];
-    const o = [...O, ...[3.570, 3.585, 3.595, 3.605, 3.615, 3.625, 3.640, 3.66, 3.70, 3.74, 3.78, 3.82, 3.86].map((x) => [sd * padEdge(x), x]), ...(sd < 0 ? [0.735, 0.690, 0.645, 0.600, 0.550] : [0.735, 0.690, ZR(3.90) + 0.001]).map((z) => [sd * z, xEnd(z)]), ...(sd < 0 ? [] : [3.86, 3.82, 3.78, 3.74, 3.70, 3.66, 3.63, 3.60].map((x) => [ZR(x) + 0.0006, x]))];
+    const O = sd < 0 ? [[-0.6500, 3.562], [-0.690, 3.578], [-0.6990, 3.560]] : [[ZR(3.565) - 0.002, 3.565], [0.690, 3.578], [0.6990, 3.560]];
+    const o = [...O, ...[3.570, 3.585, 3.595, 3.605, 3.615, 3.625, 3.640, 3.66, 3.70, 3.74, 3.78, 3.82, 3.86].map((x) => [sd * padEdge(x), x]), ...(sd < 0 ? [0.735, 0.690, 0.6500] : [0.735, 0.690, ZR(3.90) + 0.001]).map((z) => [sd * z, xEnd(z)]), ...(sd < 0 ? [] : [3.86, 3.82, 3.78, 3.74, 3.70, 3.66, 3.63, 3.60].map((x) => [ZR(x) + 0.0006, x]))];
     add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.024, k: 2, roll: 0.0016, rollOuter: 0, step: 0.014, fine: (z, x) => x < 3.675 }), (z, x) => [x, outerY(x, sd), z]), pad, 'outerPad');
   }
   { // side demister: a flush leaf in the pad's own colour with rows of small slanted slits, a thin rim round it (1527, 5490)
@@ -97,17 +103,18 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
     for (const sd of [1, -1]) add(skin(Array.from({ length: 23 }, (_, i) => { const z = sd * lerp(0.05, sd > 0 ? 0.62 : 0.66, i / 22), x = xEnd(z) - 0.034, y = (q) => Math.max(sd > 0 && z > 0.06 ? padY(q) : 0, Math.abs(z) > 0.56 && !(sd > 0 && z < 0.64) ? outerY(q, sd) : 0, Math.abs(z) < 0.57 && z < 0.2 ? H(q, Math.max(-0.6, z)) : 0) + 0.0006; return [[x - 0.0045, y(x - 0.0045), z], [x + 0.0045, y(x + 0.0045), z]]; }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
   }
 
-  // ------------------------------------------------------------------- the ribbed tray in the middle, the sun sensor in its front edge
+  // ------------------------------------------------------------------- the middle speaker: a ribbed grille with a sloping front, in it the round badge
   {
-    const zc = -0.0530, xa = 3.6280, xb = 3.7400, o = fillet([[zc - 0.128, xa], [zc + 0.118, xa], [zc + 0.140, xb], [zc - 0.140, xb]], [0.022, 0.022, 0.034, 0.034], 8), T2 = (x, z) => 1.5795 - 0.030 * (x - 3.63) - 0.10 * Math.max(0, Math.abs(z - zc) - 0.08) ** 2, Qt = (z, x) => [x, T2(x, z), z];
-    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.022, k: 3, roll: 0.0070, step: 0.010, skirt: -0.040 }), Qt), pad, 'dashTray');
+    const zc = ZS, xa = 3.6190, xb = 3.7400, XF = 3.6460, o = fillet([[zc - 0.128, xa], [zc + 0.118, xa], [zc + 0.140, xb], [zc - 0.140, xb]], [0.022, 0.022, 0.034, 0.034], 8), T2 = (x, z) => { const f = 0.9 * (XF - x); return 1.5715 - 0.030 * (x - XF) - 0.5 * (f + Math.hypot(f, 0.004)) - 0.10 * Math.max(0, Math.abs(z - zc) - 0.08) ** 2; }, Qt = (z, x) => [x, T2(x, z), z];
+    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.022, k: 3, roll: 0.0060, step: 0.010, skirt: -0.030, fine: (z, x) => x < 3.664 }), Qt), pad, 'speakerGrille');
     // fine ribs across its top, one skin
     const xf = (z) => 3.6560 + 0.010 * ((z - zc) / 0.12) ** 2, rows = []; for (let z = zc - 0.118; z <= zc + 0.1181; z += 0.0040) { const u = Math.abs(z - zc), a = Math.max(xf(z), 3.632 + (u - 0.108) / 0.026 * 0.09); if (a < 3.722) for (const [dz, dy] of [[-0.0012, -0.0004], [-0.0006, 0.0009], [0.0006, 0.0009], [0.0012, -0.0004]]) rows.push([[a, T2(a, z) + dy, z + dz], [3.7280, T2(3.7280, z) + dy, z + dz]]); }
-    add(skin(rows, [0, 1, 0]), pad, 'trayRibs');
-    // sun sensor, 2 cm across, set flush into the front edge
-    const n = new THREE.Vector3(-0.80, 0.60, 0).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), c = new THREE.Vector3(xa + 0.0018, T2(xa, zc) - 0.0056, zc + 0.006);
-    const ring = add(new THREE.TorusGeometry(0.0092, 0.0011, 8, 36), DM.frame(), 'sunSensorRing'), eye = add(new THREE.SphereGeometry(0.0086, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.34), DM.piano(), 'sunSensor');
-    for (const [o2, k] of [[ring, 0.0006], [eye, 0.0002]]) { o2.quaternion.copy(q); o2.position.copy(c).addScaledVector(n, k); }
+    add(skin(rows, [0, 1, 0]), pad, 'speakerRibs');
+    // the badge: 23 mm across, a raised rim sloping in to a flat face with the letters (0111)
+    const bx = 3.6365, bz = -0.0470, n = new THREE.Vector3(-(T2(bx + 0.002, bz) - T2(bx - 0.002, bz)) / 0.004, 1, 0).normalize(), B = new THREE.Group(); B.name = 'speakerBadge'; B.position.set(bx, T2(bx, bz), bz); B.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n.y, -n.x, 0), n)); g.add(B);
+    const turn = (Pr, m, name) => { const q = new THREE.LatheGeometry(Pr.map(([r, z]) => new THREE.Vector2(r, z)), 36); q.rotateX(Math.PI / 2); q.deleteAttribute('uv'); q.computeVertexNormals(); const t = new THREE.Mesh(q, m); t.name = name; t.receiveShadow = true; B.add(t); };
+    turn([[0.0122, -0.0040], [0.0118, 0.0018], [0.0112, 0.0024], [0.0106, 0.0024], [0.0092, 0.0009]], DM.frame(), 'speakerBadgeRim'); turn([[0.0092, 0.0009], [0, 0.0009]], DM.piano(), 'speakerBadgeFace');
+    const t = labelMesh(label('bando', 96, 96, (c) => { c.fillStyle = '#c4c9cd'; c.font = '600 42px Arial'; c.fillText('B', 30, 60); c.fillText('O', 65, 60); c.font = '600 24px Arial'; c.fillText('&', 49, 26); }, false), 0.0155, 0.0155); t.position.z = 0.0011; t.name = 'speakerBadgeText'; B.add(t);
   }
   return { H };
 }

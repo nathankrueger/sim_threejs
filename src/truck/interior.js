@@ -102,7 +102,7 @@ export function buildInterior(app, root, { cab }) {
     }
   }
   // firewall / toe board
-  const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 1.60), carpet); toe.position.set(3.18, floorY + 0.22, 0); toe.rotation.z = 0.6; gs.add(toe);
+  for (const [a, b, w] of [[-0.25, -0.04, 1.60], [-0.04, 0.25, 1.48]]) { const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, b - a, w), carpet), m = (a + b) / 2; toe.position.set(3.18 - m * Math.sin(0.6), floorY + 0.22 + m * Math.cos(0.6), 0); toe.rotation.z = 0.6; toe.name = 'toeBoard'; gs.add(toe); }      // narrower where the dash's tan end pieces stand (dash-low.js)
 
   // -------------------------------------------------------------- dash (dash.js)
   const screens = buildScreens(app);

@@ -224,16 +224,16 @@ export function buildScreens(app) {
       const running = t?.isRunning?.() ?? false;
       hudMat.opacity += ((running ? 0.95 : 0) - hudMat.opacity) * Math.min(1, dt * 4); hudMat.visible = hudMat.opacity > 0.01;
       state.acc += dt;
-      if (powered !== state.lastPowered) { state.lastPowered = powered; state.acc = state.acc2 = 9; last.sync = null; if (!powered) { drawOff(cl, CW, CH); drawOff(sy, SW, SH); } }
+      if (powered !== state.lastPowered) { state.lastPowered = powered; state.acc = state.acc2 = 9; last.sync = null; if (!powered) { drawOff(cl, CW, CH); drawOff(sy, SW, SH); app.cabLook = 'off'; } }
       // auto-dim like the real displays: constant apparent brightness as the camera's exposure adapts at night
-      const dim = Math.min(1, 0.95 / Math.max(0.3, app.renderer.toneMappingExposure)); clusterMat.color.setScalar(dim); if (hood) hood.emissiveIntensity = Math.min(1, state.boot) * dim * (app.isNight ? 1 : 0.18); syncMat.color.setScalar(dim * (app.isNight ? 0.92 : 0.62)); state.dim = dim; hudMat.color.setScalar(app.isNight ? dim : 1.6 / Math.max(0.3, app.renderer.toneMappingExposure));
+      const dim = Math.min(1, 0.95 / Math.max(0.3, app.renderer.toneMappingExposure)); clusterMat.color.setScalar(dim); if (hood) hood.emissiveIntensity = Math.min(1, state.boot) * dim * (app.isNight ? 1 : 0.07); syncMat.color.setScalar(dim * (app.isNight ? 0.92 : 0.62)); state.dim = dim; hudMat.color.setScalar(app.isNight ? dim : 1.6 / Math.max(0.3, app.renderer.toneMappingExposure));
       if (!powered) return;
       state.clock += dt;
       // canvas uploads cost real time: full rate only when the camera is in or near the cab
       const c = app.camera.position, near = Math.hypot(c.x - 3, c.y - 1.6, c.z) < 4.5, moving = running || state.boot < 1.6;
       state.acc2 = (state.acc2 || 0) + dt;
       if (state.acc > (near ? (moving ? 0.1 : 0.5) : 3)) { state.acc = 0; drawCluster(); if (running) once('hud', `${Math.round(t?.speed?.() ?? 0)} ${minute()} ${sys.outsideF}`, drawHud); }
-      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); }
+      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); if (state.boot >= 1.6) app.cabLook = `${state.page}${app.isNight}`; }          // cabLook: what glass and gloss mirror (lightzones.js)
     },
   };
 }
