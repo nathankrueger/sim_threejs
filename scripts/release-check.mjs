@@ -5,7 +5,8 @@
 //   2. the graphics driver accepted every shader program and reports no error
 //   3. what is on the picture is right: every view is drawn a second time by the plain way (no early programs, no batches, no culling, nothing rested),
 //      on a second page, and the two may differ by no more than two loads of the same page do. A shortcut that fails on this build shows here.
-//   4. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
+//   4. pointing at things is quick (it happens with every move of the mouse)
+//   5. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
 // "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +40,8 @@ k = [x / max(1, y) for x, y in zip(ImageStat.Stat(a).mean, ImageStat.Stat(b).mea
 d = ImageChops.difference(a, b.point(lambda v: min(255, v * k))).convert('L'); h = d.histogram(); n = sum(h)
 print(round(100 * sum(h[13:]) / n, 2), round(100 * (k - 1), 1), max(ImageStat.Stat(a).mean))`, a, b]).toString().trim().split(' ').map(Number);      // share of the picture that clearly differs, difference in brightness, brightness
 
+// two pages with the whole rig need up to 6 GB: on a full computer the system stops one of them (it happened), so wait until there is room
+const room = async () => { for (let i = 0; i < 120; i++) { let free = 99; try { free = +fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)/)[1] / 1048576; } catch { return; } if (free > 6.5) return; await new Promise((r) => setTimeout(r, 5000)); } };
 async function check(run) {
   const [ctxOpts, without, engine] = RUNS[run], start = Date.now(); let browser;
   try { browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: GPU }); } catch (e) { if (engine) { console.log(`  – ${run}: not checked, WebKit is not installed (npx playwright-core install webkit)`); return; } throw e; }
@@ -49,6 +52,10 @@ async function check(run) {
     // you stand on the ground where you start, also after a while, and can walk
     const feet = await page.evaluate(async () => { const a = window.__app, w = (ms) => new Promise((r) => setTimeout(r, ms)), y = () => +a.camera.position.y.toFixed(2), out = [a.mode, y()]; await w(2500); out.push(y()); a.walk.keys.KeyW = true; await w(1500); a.walk.keys.KeyW = false; out.push(y(), +a.camera.position.x.toFixed(1)); return out; });
     if (feet[0] !== 'walk' || [feet[1], feet[2], feet[3]].some((y) => y < 0.9 || y > 4)) bad(run, `at the start: ${feet[0]}, eyes at ${feet.slice(1, 4).join(', ')} m`);
+    // pointing at things: asked with every move of the mouse. A batch must not answer (its parts do); once one did, and every move cost seconds
+    const point = await page.evaluate(() => { const a = window.__app, ms = [], P = []; a.setMode('orbit', { pos: [6.5, 1.7, 6], target: [1.5, 1.6, 0] }); a.orbit?.update(); a.camera.updateMatrixWorld(true); a.scene.updateMatrixWorld(); for (let i = 0; i < 9; i++) P.push([(i % 3 - 1) * 0.35, ((i / 3 | 0) - 1) * 0.35]);
+      for (const [x, y] of P) { let best = 1e9; for (let k = 0; k < 3; k++) { const t = performance.now(); a.picker.pick(x, y); best = Math.min(best, performance.now() - t); } ms.push(best); } const answers = (a.batch?.batches || []).filter((b) => { const L = []; let asked = 0; const g = b.geometry, bs = g.boundingSphere; g.boundingSphere = { center: bs.center, get radius() { asked++; return bs.radius; }, clone: () => (asked++, bs.clone()), copy: bs.copy }; try { b.raycast(a.picker.ray, L); } catch { asked++; } g.boundingSphere = bs; return asked || L.length; }).length; return { ms: ms.sort((p, q) => p - q)[4], answers }; });
+    if (point.answers) bad(run, `${point.answers} batches answer the mouse`); if (point.ms > 150) bad(run, `pointing at the rig takes ${point.ms.toFixed(0)} ms each time`);
     if (engine === 'webkit') { // it opens, the shaders are accepted, the views are not black
       const seen = []; for (const n of ['outside', 'kitchen', 'cab']) { const f = `${out}/${run}_${n}.png`; fs.writeFileSync(f, Buffer.from((await look(page, VIEWS[n])).split(',')[1], 'base64')); const [, , mean] = compare(f, f); seen.push(`${n} ${mean.toFixed(0)}`); if (mean < 12) bad(run, `${n}: the picture is black (${f})`); }
       console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, brightness ${seen.join(', ')} (${((Date.now() - start) / 1000).toFixed(0)} s)`); return;
@@ -66,9 +73,9 @@ async function check(run) {
     const stray = await page.evaluate(() => [window.__stray, window.__where()]); if (stray[0] || stray[1]) bad(run, `parts drawn where they are not: ${stray[0] || stray[1]}`);
     if (await page.evaluate(() => window.__app.explode.active)) bad(run, 'Explode does not close'); fs.writeFileSync(after, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64')); const [again] = compare(before, after); if (again > 1.2) bad(run, `after doors and Explode the picture is not the same: ${again} %`);
     const late = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(); return [gl.getError(), a.renderer.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).length]; }); if (late[0] || late[1]) bad(run, `after use: graphics error ${late[0]}, ${late[1]} programs refused`);
-    console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, differences ${seen.join(', ')}, after use ${again}% (${((Date.now() - start) / 1000).toFixed(0)} s)`);
+    console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, pointing ${point.ms.toFixed(0)} ms, differences ${seen.join(', ')}, after use ${again}% (${((Date.now() - start) / 1000).toFixed(0)} s)`);
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(0), two(1)]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);
