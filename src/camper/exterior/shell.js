@@ -7,9 +7,10 @@ import { CAMPER, OPENINGS, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
+import { bodyHalfWidth } from './contour.js';
+import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
 
 const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
@@ -46,7 +47,7 @@ export function outerProfile() {
       [N.roofMeet.x, N.roofMeet.y],   // the roof's side edge; the middle rises above it (roofRise)
       [N.rearTop.x, N.rearTop.y],
     ],
-    radii: [0.032, 0.022, 0.030, 0.018, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
+    radii: [0.032, 0.022, 0.030, 0.028, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
     // rounding of the edge between each profile face and the side panels
     // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
     edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
@@ -83,6 +84,10 @@ export function buildShell(app, group) {
   let bodyGeo = mergeVertices(body.geometry, 2e-4);
   bodyGeo = dropDegenerate(bodyGeo);
   bodyGeo.computeVertexNormals();
+  { // the two lower rear corners: a tight rolled edge running round a wide rounding. Averaged from its long thin triangles the shine flickers there, so it is worked out
+    const P = bodyGeo.attributes.position, N = bodyGeo.attributes.normal, R = BODY.rRear, r = BODY.rLow, y0 = C.rearLowerBottomY, x0 = C.rearWallX + R;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), dz = Math.abs(z) - (bodyHalfWidth(x, y) - R); if (y > y0 + r + 1e-4 || y < y0 + 1e-4 || x > x0 + 1e-4 || dz < -1e-4) continue;
+      const S = 1 - (y - y0) / r, c = Math.sqrt(1 - S * S), q = R - r * (1 - c), t = Math.atan2(dz / q, (x0 - x) / (q + BODY.rearProud)), a = -q * Math.cos(t), b = (q + BODY.rearProud) * Math.sin(t), l = Math.hypot(a, b); N.setXYZ(i, a / l * c, -S, Math.sign(z) * b / l * c); } }
   boxProjectUV(bodyGeo, 0.5);
   const shell = new THREE.Mesh(bodyGeo, gel);
   shell.name = 'camperShell'; shell.userData.exHalves = (x, y) => y - seamYAt(x);     // explode.js: moulded in two halves, bonded at the seam (user)
