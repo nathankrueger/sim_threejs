@@ -7,16 +7,17 @@
 // ?stillcheck draws while resting and compares; differences are listed in app.still.wrong.
 export function installStill(app) {
   const r = app.renderer, scene = app.scene, props = r.properties, params = new URLSearchParams(location.search); if (params.has('nostill')) return null;
-  let mats = [], unis = [], texs = [], geos = [], lights = [], was = new Float64Array(0), n = 0, calm = 0, last = 0, programs = -1, objects = -1, reason = '';
-  const put = (v, why) => { if (was[n] !== v) { if (!(v !== v && was[n] !== was[n])) { was[n] = v; if (!reason) reason = why; } } n++; };
+  let mats = [], unis = [], texs = [], geos = [], lights = [], worn = new Map(), who = null, was = new Float64Array(0), n = 0, calm = 0, last = 0, programs = -1, objects = -1, reason = '';
+  const seen = () => !who || !app.detailCull || who.some((m) => (worn.get(m) || []).some((o) => app.detailCull.inView(o)));             // does anything in view wear it?
+  const put = (v, why) => { if (was[n] !== v) { if (!(v !== v && was[n] !== was[n])) { was[n] = v; if (!reason && seen()) reason = why; } } n++; };
   const value = (v, why) => { if (v == null) put(0, why); else if (typeof v === 'number') put(v, why); else if (typeof v === 'boolean') put(v ? 1 : 0, why); else if (v.isTexture) put(v.id + (v.source?.version || 0) * 1e6 + v.version * 1e9, why); else if (v.elements) for (let i = 0; i < v.elements.length; i++) put(v.elements[i], why);
     else if (v.isColor) { put(v.r, why); put(v.g, why); put(v.b, why); } else if (v.x !== undefined) { put(v.x, why); put(v.y, why); if (v.z !== undefined) put(v.z, why); if (v.w !== undefined) put(v.w, why); } else if (Array.isArray(v) || ArrayBuffer.isView(v)) { for (let i = 0; i < Math.min(v.length, 64); i++) value(v[i], why); } };
   const gather = () => {
-    const M = new Set(), U = new Map(), T = new Set(), G = new Set(); lights = [];
-    scene.traverse((o) => { if (o.isLight) lights.push(o); if (o.geometry) { const p = o.geometry.attributes.position; if (p) G.add(o); } for (const m of [].concat(o.material || [])) M.add(m); });
+    const M = new Set(), U = new Map(), T = new Map(), G = new Set(); lights = []; worn = new Map(); const add = (map, key, name, m) => { const e = map.get(key); if (e) { if (e.mats.length < 60) e.mats.push(m); } else map.set(key, { name, mats: [m] }); };
+    scene.traverse((o) => { if (o.isLight) lights.push(o); if (o.geometry) { const p = o.geometry.attributes.position; if (p) G.add(o); } for (const m of [].concat(o.material || [])) { M.add(m); (worn.get(m) || worn.set(m, []).get(m)).push(o); } });
     mats = [...M]; geos = [...G]; const skip = /^(modelViewMatrix|normalMatrix|viewMatrix|projectionMatrix)$/;
-    for (const m of mats) { for (const k in m) { const t = m[k]; if (t?.isTexture) T.add(t); } const u = { ...(props.get(m).uniforms || {}), ...(m.uniforms || {}) }; for (const k in u) { const q = u[k]; if (!q || typeof q !== 'object' || !('value' in q) || skip.test(k)) continue; const v = q.value; if (v?.isTexture) T.add(v); U.set(q, k); } }
-    for (const p of app.composer.passes) for (const m of Object.values(p)) if (m?.isMaterial && m.uniforms) for (const k in m.uniforms) if (typeof m.uniforms[k].value === 'number') U.set(m.uniforms[k], 'pass ' + k);
+    for (const m of mats) { for (const k in m) { const t = m[k]; if (t?.isTexture) add(T, t, k, m); } const u = { ...(props.get(m).uniforms || {}), ...(m.uniforms || {}) }; for (const k in u) { const q = u[k]; if (!q || typeof q !== 'object' || !('value' in q) || skip.test(k)) continue; const v = q.value; if (v?.isTexture) add(T, v, k, m); add(U, q, k, m); } }
+    for (const p of app.composer.passes) for (const m of Object.values(p)) if (m?.isMaterial && m.uniforms) for (const k in m.uniforms) if (typeof m.uniforms[k].value === 'number') U.set(m.uniforms[k], { name: 'pass ' + k, mats: null });
     texs = [...T]; unis = [...U]; programs = r.info.programs.length; objects = app.fast?.count ?? -1; was = new Float64Array(400000).fill(NaN); reason = 'something new';
   };
   const look = () => {
@@ -25,9 +26,9 @@ export function installStill(app) {
     put(scene.environment?.id ?? 0, 'sky'); put(scene.environmentIntensity, 'sky'); put(scene.fog?.density ?? 0, 'fog'); put(app.outline.selectedObjects.length ? app.outline.selectedObjects[0].id + app.outline.selectedObjects.length * 1e6 : 0, 'outline'); for (const p of app.composer.passes) put(p.enabled ? 1 : 0, 'passes');
     if (app.fast?.moved) reason ||= 'moved: ' + app.fast.moved; if (app.probes?.busy?.()) reason ||= 'light probes'; if (app.moving) reason ||= 'actuator'; if (app.explode?.active) reason ||= 'explode';
     for (const l of lights) { put(l.intensity, 'lamp'); value(l.color, 'lamp'); put(l.visible ? 1 : 0, 'lamp'); }
-    for (const m of mats) { const w = m.name || m.type; put(m.version, w); put(m.opacity, w); put(m.visible ? 1 : 0, w); if (m.color) value(m.color, w); if (m.emissive) { value(m.emissive, w); put(m.emissiveIntensity, w); put(m.roughness, w); put(m.metalness, w); } if (m.map) { value(m.map.offset, w); value(m.map.repeat, w); } }
-    for (const t of texs) put((t.source?.version || 0) * 1e6 + t.version, 'picture ' + t.name); for (const o of geos) { const p = o.geometry.attributes.position; put(p.version + p.id * 1e-9 || p.version, 'shape ' + o.name); if (o.isInstancedMesh) { put(o.instanceMatrix.version, 'copies ' + o.name); put(o.count, 'copies ' + o.name); } }
-    for (const [u, k] of unis) value(u.value, 'value ' + k);
+    app.detailCull?.watch(); for (const m of mats) { who = [m]; const w = m.name || `${m.type} of ${worn.get(m)?.[0]?.name || worn.get(m)?.[0]?.parent?.name}`; put(m.version, w + ' version'); put(m.opacity, w + ' opacity'); put(m.visible ? 1 : 0, w + ' visible'); if (m.color) value(m.color, w); if (m.emissive) { value(m.emissive, w); put(m.emissiveIntensity, w + ' emissiveIntensity'); put(m.roughness, w + ' roughness'); put(m.metalness, w + ' metalness'); } if (m.map) { value(m.map.offset, w); value(m.map.repeat, w); } }
+    for (const [t, e] of texs) { who = e.mats.length < 60 ? e.mats : null; put((t.source?.version || 0) * 1e6 + t.version, 'picture ' + (t.name || e.name)); } who = null; for (const o of geos) { const p = o.geometry.attributes.position; put(p.version + p.id * 1e-9 || p.version, 'shape ' + o.name); if (o.isInstancedMesh) { put(o.instanceMatrix.version, 'copies ' + o.name); put(o.count, 'copies ' + o.name); } }
+    for (const [u, e] of unis) { who = e.mats && e.mats.length < 60 ? e.mats : null; value(u.value, 'value ' + e.name); } who = null;
     return reason;
   };
   const px = new Uint8Array(4 * 64 * 64); let before = null; const check = params.has('stillcheck');
