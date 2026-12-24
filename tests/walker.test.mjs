@@ -92,3 +92,22 @@ test('a door that swings through you makes you step aside, smoothly, and never s
     assert.ok(!door(s.x, s.y + s.eyeNow - s.lag, s.z, 0.08), `head ends inside the door from (${x0}, ${z0})`); assert.ok(Math.hypot(s.x - x0, s.z - z0) < 0.6, 'pushed much too far');
   }
 });
+
+// ---- outside (user, iPhone, 2026-12-24: "shouldn't happen": his head was inside the propane bottle on its pulled-out tray)
+const free = (inside) => (x, y, z, r, lo, hi) => { for (let d = 0; d < 3; d += 0.01) { if (y - d >= lo && y - d <= hi && !inside(x, y - d, z, r)) return y - d; if (y + d <= hi && !inside(x, y + d, z, r)) return y + d; } return null; };
+/** something that moves: a box, with the head room and the body room it leaves */
+const part = (x0, y0, z0, x1, y1, z1) => { const near = (x, y, z, r) => Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(y0 - y, y - y1, 0), Math.max(z0 - z, z - z1, 0)) < r; return { near, nearFixed: () => false, clear: free(near), body: (x, a, b, z, r) => { for (let y = a; y <= b + 1e-9; y += 0.05) if (near(x, y, z, r)) return true; return false; } }; };
+test('a tray that is out, a mirror: nobody gets into it or jumps through it, at any speed and rate of pictures', () => {
+  for (const [y0, y1] of [[1.6, 2.1], [1.38, 1.69], [0.6, 1.2]]) for (const dt of [1 / 60, 0.05, 0.25]) for (const v of [3, 6]) for (const z of [-0.2, 0, 0.13]) {
+    const head = part(1, y0, -0.25, 1.35, y1, 0.25), world = { boxes: [ground], head }; let least = 9;
+    walk(start(0, 0, z), v, 0, world, 3 / v, dt, (s) => { const h = s.y + s.eyeNow - s.lag; assert.ok(!head.near(s.x, h, s.z, 0.1), `head in it at ${s.x.toFixed(2)}, ${h.toFixed(2)}, ${s.z.toFixed(2)}`); assert.ok(!head.body(s.x, s.y + WALK.stepUp, h, s.z, 0.1), 'body in it'); assert.ok(h > WALK.eye - 0.25, `ducked to ${h.toFixed(2)}`); least = Math.min(least, Math.abs(s.x - 1)); });
+  }
+});
+test('put into something, you stand beside it at once; pushed by something, never faster than 7 m/s', () => {
+  const head = part(1, 1.6, -0.25, 1.35, 2.1, 0.25), s = start(1.2, 0, 0); stepWalker(s, 0, 0, { boxes: [ground], head, fresh: true }, 1 / 60); assert.ok(!head.near(s.x, s.y + s.eyeNow, s.z, WALK.head)); assert.ok(Math.hypot(s.x - 1.2, s.z) < 0.6);
+  const q = start(1.2, 0, 0); for (let i = 0; i < 40; i++) { const x = q.x, z = q.z; stepWalker(q, 0, 0, { boxes: [ground], head }, 1 / 60); assert.ok(Math.hypot(q.x - x, q.z - z) * 60 < 7); } assert.ok(!head.near(q.x, q.y + q.eyeNow, q.z, WALK.head));
+});
+test('nobody crouches in under the cabin', () => {
+  const world = { boxes: [ground, box(0, 1.25, -1, 5, FLOOR, 1, { walkable: true })], floorAt: (x) => (x > 0 ? FLOOR : -Infinity), eyeAt: () => 0.6 };
+  const s = { ...start(-1, 0), eyeNow: 0.6 }; walk(s, 3, 0, world, 2, 1 / 60); assert.ok(s.x <= 0 && s.y === 0, `x ${s.x.toFixed(2)}, feet ${s.y.toFixed(2)}`);
+});

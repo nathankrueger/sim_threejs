@@ -4,6 +4,8 @@
 // main loop via `tickActuators(dt)`.
 
 const actuators = new Set();
+/** Counts every time a part is put into another place (headspace.js looks again then). */
+export const posed = { n: 0 };
 
 export const ease = {
   linear: (t) => t,
@@ -35,11 +37,11 @@ export class Actuator {
   get value() { return this.raw; }
   get isOpen() { return this.target >= 0.5 || this.stopped; }
   /** Stop right here (clash.js: another door is in the way). Part-way open counts as open, so the next click closes it. */
-  rest(raw) { jumped = 1; this.raw = this.target = raw; this.moving = false; this.stopped = raw > 0 && raw < 1; this.apply(this.easeFn(raw), raw); }
+  rest(raw) { jumped = 1; posed.n++; this.raw = this.target = raw; this.moving = false; this.stopped = raw > 0 && raw < 1; this.apply(this.easeFn(raw), raw); }
   set(target, { instant = false } = {}) {
     target = Math.min(1, Math.max(0, target)); this.stopped = false;
     if (instant) {
-      this.raw = this.target = target; jumped = 1;
+      this.raw = this.target = target; jumped = 1; posed.n++;
       this.moving = false;
       this.apply(this.easeFn(this.raw), this.raw);
       return this;
@@ -59,7 +61,7 @@ export class Actuator {
     const step = dt / Math.max(1e-4, this.duration);
     if (this.raw < this.target) this.raw = Math.min(this.target, this.raw + step);
     else this.raw = Math.max(this.target, this.raw - step);
-    this.apply(this.easeFn(this.raw), this.raw);
+    this.apply(this.easeFn(this.raw), this.raw); posed.n++;
     if (this.raw === this.target) {
       this.moving = false;
       if (this.onArrive) this.onArrive(this.target);

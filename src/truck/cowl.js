@@ -27,14 +27,16 @@ export function buildCowl(root, wsPoint) {
    * The hood's grooves run on into the panel as a scoop: its floor sinks 1.7 cm deep toward the groove's outer side, then a steep wall climbs out of it to the
    * slots, a dark three-cornered face from the front (2772).
    */
-  const scoop = (d, z) => { const a = Math.abs(z); if (a < 0.355 || a > 0.462) return 0; const g = Math.min(1, -groove(z) / 0.0082) * ss(0.362, 0.384, a), e = 0.0016, f = g * (0.0082 + 0.30 * Math.min(d, 0.030)), w = (0.046 + 0.185 * (a - 0.366) - d) * 0.62; return Math.max(0, 0.5 * (f + w - Math.sqrt((f - w) * (f - w) + e * e))); };
-  const top = (d, z) => { const w = xf(z) - xr(z), t = Math.min(1, Math.max(0, d / w)), a = yF(z); return a + (yR(z) - a) * t - scoop(d, z) - dip(xf(z) - d, z); };
+  const scoop = (d, z) => { const a = Math.abs(z); if (a < 0.355 || a > 0.462) return 0; const g = Math.min(1, -at(z).g / 0.0082) * ss(0.362, 0.384, a), e = 0.0016, f = g * (0.0082 + 0.30 * Math.min(d, 0.030)), w = (0.046 + 0.185 * (a - 0.366) - d) * 0.62; return Math.max(0, 0.5 * (f + w - Math.sqrt((f - w) * (f - w) + e * e))); };
+  // what depends on z alone (hood's edge, width, heights, groove) is asked for the same z dozens of times, once per row of the grid
+  const lines = new Map(), at = (z) => { let q = lines.get(z); if (!q) { const x = xf(z); lines.set(z, q = { x, w: x - xr(z), a: yF(z), r: yR(z), g: groove(z) }); } return q; };
+  const top = (d, z) => { const q = at(z), t = Math.min(1, Math.max(0, d / q.w)); return q.a + (q.r - q.a) * t - scoop(d, z) - dip(q.x - d, z); };
 
   // --------------------------------------------------------------- panel: s across (−z), t from the front edge (0) to the glass (T)
-  const T = 0.145, wide = (z) => xf(z) - xr(z), P = (s, t) => { const d = t / T * wide(-s); return [xf(-s) - d, top(d, -s), -s]; }, tOf = (z, x) => (xf(z) - x) / wide(z) * T, HW = 0.0165;
+  const T = 0.145, wide = (z) => at(z).w, P = (s, t) => { const d = t / T * wide(-s); return [at(-s).x - d, top(d, -s), -s]; }, tOf = (z, x) => (at(z).x - x) / wide(z) * T, HW = 0.0165;
   const plastic = outdoors(new THREE.MeshStandardMaterial({ name: 'cowlPlastic', color: 0x2f2f2e, roughness: 0.86, side: THREE.DoubleSide }));
   const slots = SLOTS.map(([z, a, b]) => fillet([[-z - HW, tOf(z + HW, b)], [-z + HW, tOf(z - HW, b)], [-z + HW, tOf(z - HW, a)], [-z - HW, tOf(z + HW, a)]], 0.0045, 4)), inSlot = sdf(slots), side = Array.from({ length: 60 }, (_, i) => -ZO + 2 * ZO * i / 59);
-  const near = (s, t) => { const z = -s, x = xf(z) - t / T * wide(z), a = Math.abs(z); return (groove(z) < -0.0004 && t < 0.125) || (a > 0.34 && a < 0.475 && t < 0.125) || WELL.some(([wz, wx, lz, lx]) => Math.abs(z - wz) < lz * 1.15 && Math.abs(x - wx) < lx * 1.15); };
+  const near = (s, t) => { const z = -s, x = at(z).x - t / T * wide(z), a = Math.abs(z); return (at(z).g < -0.0004 && t < 0.125) || (a > 0.34 && a < 0.475 && t < 0.125) || WELL.some(([wz, wx, lz, lx]) => Math.abs(z - wz) < lz * 1.15 && Math.abs(x - wx) < lx * 1.15); };
   add(wrapOn(relief([...side.map((z) => [z, 0]), ...side.slice().reverse().map((z) => [z, T])], slots, (x, y) => 0.0026 * ss(0.011, 0.005, -inSlot(x, y)), { cell: 0.0145, k: 3, roll: 0.0030, skirt: (x, y) => (y < 0.004 ? -0.055 : -0.016), holeSkirt: -0.012, step: 0.012, fine: near }), P), plastic, 'cowlPanel');
   { // floors of the slots with their fine fins, drawn: from further away they melt into one even grey, never into dots
     const c = document.createElement('canvas'); c.width = 96; c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#060606'; g.fillRect(0, 0, 96, 4); for (let i = 0; i < 6; i++) { g.fillStyle = '#343433'; g.fillRect(i * 16 + 5, 0, 6, 4); g.fillStyle = '#4c4c4a'; g.fillRect(i * 16 + 5, 0, 2, 4); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;

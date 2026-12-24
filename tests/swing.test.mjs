@@ -48,24 +48,28 @@ test('doors, lids and drawers push or stop each other', { timeout: 100000 }, asy
   console.log(`   ${r.n} fronts, ${r.pairs} pairs in ${r.ms} ms; limited each other:\n   ${r.met.join('\n   ')}`); assert.ok(r.n > 20); assert.deepEqual(r.out, []);
 });
 
-// A closed front lies ON its cabinet, its back 0 to 3 mm in front of the frame and all its thickness proud (3104, 3096, 3103). The drawer under the dinette
-// sat inside the panel (user, 2026-12-24). Rays from just inside the front's edges go straight back: on three sides at least they must meet the frame there
-// (where two doors meet there is no post behind the fourth). Set in on purpose: the lids of the cabover ledges (3079, 3083) and the mirror in its own frame.
-test('doors and drawer fronts lie on their cabinets, not in them', { timeout: 100000 }, async (t) => {
-  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&only=camperExterior,camperInterior'); t.after(() => rig.close());
+// A closed front lies ON its cabinet, its back 0 to 3 mm in front of the frame and all its thickness proud (3104, 3096, 3103), and so do the lids: "the lids are not
+// recessed anywhere ever on this whole camper, they rest on top" (user, 2026-12-24; the four beside the bed and the one under the front seat were). Rays from just inside
+// the edges go straight back: on three sides at least they must meet the frame there (where two doors meet there is no post behind the fourth). Rays from just outside
+// the edges must not meet anything that stands higher than the front's back on three sides or more: that would be a frame round it. The mirror of the medicine cabinet has a
+// felt-lined back and stands 6 mm off its box (3075).
+test('doors, drawer fronts and lids lie on their cabinets, not in them', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior,camperInterior'); t.after(() => rig.close());
   const r = await rig.page.evaluate(async () => {
-    const app = window.__app, THREE = await import('/tests/three.mjs'), ins = app.parts.camperInterior.group, fronts = [], movers = new Set(), fixed = [], out = [], max = []; app.root.updateMatrixWorld(true);
-    ins.traverse((o) => { if (o.isMesh && o.userData.front) { movers.add(o.userData.front.move); if (o.userData.front.id && !/^bed\.ledge|^bath\.medicine/.test(o.userData.front.id)) fronts.push(o); } });
-    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    const app = window.__app, THREE = await import('/tests/three.mjs'), { allFronts } = await import('/src/core/clash.js'), ins = app.parts.camperInterior.group, fronts = [], movers = new Set(), fixed = [], out = [], max = []; app.root.updateMatrixWorld(true);
+    ins.traverse((o) => { if (!o.isMesh) return; const f = o.userData.front, l = o.userData.lid; if (f) { movers.add(f.move); if (f.id) fronts.push([o, f.id, 'xyz']); } else if (l) { movers.add(o.parent); fronts.push([o, l, 'xzy']); } });      // which of its own axes point along, up and out
+    const known = allFronts().length, shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     ins.traverse((o) => { if (!o.isMesh || !shown(o)) return; for (let p = o; p; p = p.parent) if (movers.has(p)) return; for (const m of [o.material].flat()) m.side = THREE.DoubleSide; fixed.push(o); });
-    const ray = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), e = 0.005;
-    for (const f of fronts) {
-      f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi.z - min.z, L = THREE.MathUtils.lerp, side = {}; d.set(0, 0, -1).transformDirection(f.matrixWorld);
-      for (const [n, at] of Object.entries({ left: (k) => [min.x + e, L(min.y, hi.y, k)], right: (k) => [hi.x - e, L(min.y, hi.y, k)], bottom: (k) => [L(min.x, hi.x, k), min.y + e], top: (k) => [L(min.x, hi.x, k), hi.y - e] })) {
-        const g = [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => { ray.set(a.set(...at(k), hi.z).applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(fixed, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }).sort((x, y) => x - y); side[n] = g[2]; }      // the middle one of five
-      const ok = Object.values(side).filter((g) => g > -0.05 && g < 3); if (ok.length < 3) out.push(`${f.userData.front.id}: frame behind the front's back at ${Object.entries(side).map(([k, v]) => `${k} ${v === Infinity ? 'none' : v.toFixed(1) + ' mm'}`).join(', ')}`); else max.push(...ok);
+    const ray = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), L = THREE.MathUtils.lerp, e = 0.005;
+    for (const [f, id, [X, Y, Z]] of fronts) {
+      f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi[Z] - min[Z], far = /medicine/.test(id) ? 7 : 3, back = {}, rim = {}; d.set(0, 0, 0); d[Z] = -1; d.transformDirection(f.matrixWorld);
+      const sides = (e2) => ({ left: (k) => [min[X] + e2, L(min[Y], hi[Y], k)], right: (k) => [hi[X] - e2, L(min[Y], hi[Y], k)], bottom: (k) => [L(min[X], hi[X], k), min[Y] + e2], top: (k) => [L(min[X], hi[X], k), hi[Y] - e2] });
+      const cast = (at, k) => { const [u, v] = at(k); a[X] = u; a[Y] = v; a[Z] = hi[Z]; ray.set(a.applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(fixed, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }, mid = (at) => [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => cast(at, k)).sort((x, y) => x - y)[2];      // the middle one of five
+      for (const [n, at] of Object.entries(sides(e))) back[n] = mid(at); for (const [n, at] of Object.entries(sides(-0.004))) rim[n] = mid(at);
+      const say = (q) => Object.entries(q).map(([k, v]) => `${k} ${v === Infinity ? 'none' : v.toFixed(1) + ' mm'}`).join(', '), ok = Object.values(back).filter((g) => g > -0.05 && g < far);
+      if (ok.length < 3) out.push(`${id}: frame behind the front's back at ${say(back)}`); else max.push([Math.max(...ok), id]); if (Object.values(rim).filter((g) => g < -1).length > 2) out.push(`${id}: sunk into its frame, which stands beside it at ${say(rim)} behind its back`);
     }
-    return { out, n: fronts.length, max: Math.max(...max) };
+    max.sort((p, q) => q[0] - p[0]); return { out, n: fronts.length, known, lids: fronts.map((f) => f[1]).filter((i) => /ledge|Lid/.test(i)), max: max.slice(0, 2) };
   });
-  console.log(`   ${r.n} fronts, at most ${r.max.toFixed(1)} mm in front of their frames`); assert.ok(r.n > 20, `only ${r.n} fronts found`); assert.deepEqual(r.out, []);
+  console.log(`   ${r.n} fronts and lids (${r.lids.join(', ')}), furthest off their frames: ${r.max.map(([v, i]) => `${i} ${v.toFixed(1)} mm`).join(', ')}`); assert.deepEqual(r.out, []); assert.ok(r.n > 26 && r.lids.length === 5, `only ${r.n} fronts found, lids: ${r.lids.join(', ')}`);
 });

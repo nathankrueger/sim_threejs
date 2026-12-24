@@ -327,7 +327,7 @@ export class App {
       this.walk.yaw = Math.atan2(-d.x, -d.z);
       this.walk.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
       this.walk.vy = 0;
-      if (mode === 'walk') { this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; this.walk.crouch = false; }
+      if (mode === 'walk') { this.walk.fresh = true; this.walk.feet = this.camera.position.y - this.walk.eye; this.walk.eyeNow = this.walk.eye; this.walk.lag = 0; this.walk.crouch = false; }
     }
     if (mode === 'orbit') this._homeDist = this.camera.position.distanceTo(this.orbit.target);      // what a click of the wheel goes back to
     if (mode === 'orbit') this.zoom = 1;   // orbit zooms by dollying; walk/seat zoom is the field of view
@@ -388,7 +388,7 @@ export class App {
     if (this.mode === 'seat' && this._seat) {
       const side = this._seat === 'passenger' ? 1 : -1;
       this._cycleDoor(side > 0 ? 'truck.door.fr' : 'truck.door.fl');
-      const x = (TRUCK.frontDoorX + TRUCK.bPillarX) / 2;
+      const x = TRUCK.bPillarX - 0.1;                                            // clear of the door, which shuts behind you: it reaches back almost to the post
       const pos = [x, this.walk.eye, side * (TRUCK.bodyHalfWidthFront + 0.75)];
       this._seat = null;
       this.setMode('walk', { pos, target: [x - 3, 1.4, pos[2] + side * 0.5] });
@@ -468,7 +468,8 @@ export class App {
     add([bx, C.caboverUndersideY, I.zLeft], [noseIn, C.bedPlatformY, I.zRight], { walkable: true, solid: true, climb: true, name: 'caboverPlatform' });
     add([bx, C.bedPlatformY, M.z[0]], [Math.min(M.x[1], noseIn), mTop, M.z[1]], { walkable: true, solid: true, climb: true, name: 'caboverMattress' });
     // camper side walls (full length) and the cabover nose, so nobody walks/crawls out through them
-    for (const z of [I.zLeft - 0.05, I.zRight]) add([I.xRear, C.floorY, z], [noseIn + 0.1, C.roofY, z + 0.05], { walkable: false, solid: true, name: 'camperSideWall' });
+    // (over the cab only from the cabover's floor up: below it somebody who stood up beside the truck was pushed into it)
+    for (const z of [I.zLeft - 0.05, I.zRight]) for (const [x0, x1, y] of [[I.xRear, C.frontWallX, C.floorY], [C.frontWallX, noseIn + 0.1, C.caboverUndersideY]]) add([x0, y, z], [x1, C.roofY, z + 0.05], { walkable: false, solid: true, name: 'camperSideWall' });
     add([noseIn, C.caboverUndersideY, I.zLeft], [noseIn + 0.1, C.roofY, I.zRight], { walkable: false, solid: true, name: 'camperNose' });
     // rails along the folding stairs, derived from the stair tread colliders
     const dz = OPENINGS.entryDoor.z, inDoor = (b) => { const zc = (b.min.z + b.max.z) / 2; return zc > dz[0] && zc < dz[1]; };
@@ -488,8 +489,13 @@ export class App {
     return Math.min(y, 2.5 + (3.315 - x) / 0.92 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
   }
 
-  /** The head-room map of the camper (headspace.js); main.js builds it behind the loading screen. */
-  _headsOf() { const I = CAMPER.interior; return (this._heads ||= new HeadSpace(this.root, { min: new THREE.Vector3(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02) }, this.pointInCut)); }
+  /** The head-room map of the camper and of the ground round the rig (headspace.js); main.js builds it behind the loading screen. */
+  _headsOf() {
+    if (this._heads) return this._heads; const I = CAMPER.interior, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // walls that always stand and reach the ground keep the walker's middle 18 cm away: up to 5 cm in front of them no head can be, and nothing there needs to be marked
+    const columns = this.colliders.filter((c) => c.solid && !c.walkable && !c.enabled && c.object === this.root && c.box.min.y < 1 && c.box.max.y > 1 && Math.min(c.box.max.x - c.box.min.x, c.box.max.z - c.box.min.z) > 0.5).map(({ box: { min, max } }) => ({ min: V(min.x - 0.05, 0, min.z - 0.05), max: V(max.x + 0.05, 0, max.z + 0.05) }));
+    return (this._heads = new HeadSpace(this.root, { min: V(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: V(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02), below: { x: CAMPER.frontWallX, y: CAMPER.caboverUndersideY } }, this.pointInCut, { min: V(-4.2, 0.25, -2.1), max: V(6, 3.3, 2.1) }, columns));
+  }
   async headSpaceBeside() { const hs = this._headsOf(); if (!hs.ready) { await hs.buildBeside(pause); console.info(`[headspace] ${hs.ms.toFixed(0)} ms beside other work, ${hs.movers.length} moving parts`); } }
   /** at once, if somebody walks in before it is there */
   prepareHeadSpace() {
@@ -497,11 +503,12 @@ export class App {
     return hs;
   }
 
-  /** Walker rule 6 in the walker's own (world) coordinates. */
-  _headSpace(p, inv, inside) {
-    if (!inside) return null;
-    const hs = this.prepareHeadSpace(), q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); hs.aim(c.x, c.y, c.z);
-    return { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, nearFixed: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r, true); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
+  /** Walker rules 6 to 8 in the walker's own (world) coordinates. `body` only outside: in the camper's narrow aisle an open drawer would lock you in. */
+  _headSpace(p, inv, inside, fresh) {
+    const q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); if (!inside && (c.x < -7 || c.x > 8 || Math.abs(c.z) > 5)) return null;      // out in the forest
+    const hs = this.prepareHeadSpace(); hs.aim(c.x, c.y, c.z, fresh ? 3.6 : 1.9);
+    const H = { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, nearFixed: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r, true); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
+    if (!inside) H.body = (x, y0, y1, z, r) => { const v = L(x, y0, z); return hs.body(v.x, v.y, v.y + y1 - y0, v.z, r); }; return H;
   }
 
   _colliderBox(c) {
@@ -540,14 +547,14 @@ export class App {
       if ((!c.solid && !c.walkable) || (c.enabled && !c.enabled())) continue;
       const b = this._colliderBox(c); boxes.push({ min: b.min, max: b.max, walkable: c.walkable, solid: c.solid, climb: c.climb });
     }
-    const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside }, move.x, move.z, {
-      boxes, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY),
+    const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside, turn: w.turn, trail: w.trail }, move.x, move.z, {
+      boxes, fresh: w.fresh, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY, w.fresh),
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
       topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x, p.z) : Infinity; },
       // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
       eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x, p.z) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
     }, dt, k.Space);
-    w.aside = s.aside; w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
+    w.fresh = false; w.aside = s.aside; w.turn = s.turn; w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);
   }
 
@@ -682,6 +689,8 @@ export class App {
     const a = this.camera.aspect, R = THREE.MathUtils.degToRad, D = THREE.MathUtils.radToDeg;
     const base = a >= 1 ? R(55) : Math.min(R(105), 2 * Math.atan(Math.tan(R(35)) / a));
     const v = Math.min(R(150), 2 * Math.atan(Math.tan(base / 2) / this.zoom));
+    // the nearest thing drawn lies 7 cm ahead of the eye, but in the corners of a wide picture that is 12 cm away, more than the walker keeps clear of things (10.5 cm): bring it nearer there, so that no surface is ever cut open
+    this.camera.near = Math.min(0.07, 0.1025 / Math.hypot(1, Math.tan(v / 2), Math.tan(v / 2) * a));
     this.camera.fov = D(v); this.camera.updateProjectionMatrix();
     const widest = Math.max(v, 2 * Math.atan(Math.tan(v / 2) * a));
     const s = this.mode === 'orbit' ? 0 : THREE.MathUtils.smoothstep(D(widest), 100, 145);

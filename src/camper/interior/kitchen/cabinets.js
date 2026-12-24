@@ -160,7 +160,7 @@ export function buildKitchenCabinets(ctx) {
   const uDepth = K.zR - K.UF - 0.01, cap = (z) => K.ceil(0, K.UF - z) - 0.006;      // the ceiling falls behind the doors
   const hoodTop = K.upperBot + 0.095;
   ctx.hoodTop = hoodTop;
-  const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.10), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, U.U3[1] - 0.005);
+  const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.055), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, U.U3[1] - 0.005);
   const xh = u2[1] + 0.0125;                                       // where the frame steps up: over the hood it ends above the hood's steel
   const ut = K.ceil(0, K.UF) + 0.004;                              // the frame shows as a dark strip over the doors, up to the bead under the ceiling (3085, 5576)
   faceFrame(up, ux0, xh, K.upperBot, ut, [

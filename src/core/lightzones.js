@@ -24,6 +24,7 @@ import { addSwitches, shareLate } from './oneshader.js';
 import { lampUniforms, LAMP_GLSL, installLampShadows } from './lampshadows.js';
 import { dataUniforms, DATA_GLSL, writeLamps } from './shaderdata.js';
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AsyncNumber } from './asyncnumber.js';
 import { CAMPER, ZONES, TRUCK, OPENINGS } from '../layout.js';
 import { BODY } from '../camper/exterior/contour.js';
@@ -451,12 +452,17 @@ function installProbes(app) {
   const toW = (x, y, z) => app.root.localToWorld(new THREE.Vector3(x, y, z));
   const aabbW = (mn, mx) => { const b = new THREE.Box3().setFromPoints([toW(...mn), toW(...mx)]); return [b.min, b.max]; };
   const pmrem = new THREE.PMREMGenerator(r);
+  // Apple's chips finish a shader once more for every kind of picture it is drawn into (number formats, samples per pixel), 80 ms each at its first use. The reflections went straight into
+  // a plain cube, the main picture has four samples: right after opening all 66 shaders were finished a second time, and the desktop stood still for 5.5 s (time log of the owner's MacBook,
+  // counted with a hook on the drawing calls). So each face is drawn into a small picture that is just like the main one, and copied into the cube from there.
+  const like = app.composer?.renderTarget1, flat = like ? new THREE.WebGLRenderTarget(PROBE_SIZE, PROBE_SIZE, { type: THREE.HalfFloatType, samples: like.samples, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
+  const copy = flat && new FullScreenQuad(new THREE.ShaderMaterial({ name: 'probeCopy', uniforms: { t: { value: flat.texture } }, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D t; void main() { gl_FragColor = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ); }', depthTest: false, depthWrite: false, toneMapped: false }));
   const probes = [
     { zone: 1, local: [(I.xRear + I.xFront) / 2, C.floorY + 1.25, 0.17], uni: 'lzEnvA', on: 'x' },
     { zone: 2, local: [(T.cabBackX + T.seats.driverEye.x) / 2 + 0.15, T.seats.driverEye.y - 0.12, 0], uni: 'lzEnvB', on: 'y' },
   ];
   for (const p of probes) {
-    p.rt = new THREE.WebGLCubeRenderTarget(PROBE_SIZE, { type: THREE.HalfFloatType, generateMipmaps: false });
+    p.rt = new THREE.WebGLCubeRenderTarget(PROBE_SIZE, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: !flat });
     p.cam = new THREE.CubeCamera(0.03, 400, p.rt);
     p.pmremRT = null; p.face = -1; p.todo = 0; p.lum = 0;
   }
@@ -520,8 +526,9 @@ function installProbes(app) {
           if (p.cam.coordinateSystem !== r.coordinateSystem) { p.cam.coordinateSystem = r.coordinateSystem; p.cam.updateCoordinateSystem(); }
         }
         r.autoClear = true; r.shadowMap.autoUpdate = false;
-        r.setRenderTarget(p.rt, p.face);
+        r.setRenderTarget(flat || p.rt, flat ? 0 : p.face);
         r.render(app.scene, p.cam.children[p.face]);
+        if (flat) { r.setRenderTarget(p.rt, p.face); r.autoClear = false; copy.render(r); }
         p.face++;
       } else {
         p.pmremRT = pmrem.fromCubemap(p.rt.texture, p.pmremRT);

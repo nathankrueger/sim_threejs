@@ -101,6 +101,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |
+| Ledges beside the bed | top y 2.495, front edge at z 0.812; lids 44.5 x 27 cm and 2 cm thick, lying on it: x 2.067 to 2.512 and 2.564 to 3.009, z 0.834 to 1.104 | 3079, 3083, 3088, 3089 within 1 cm | A |
 
 A window's `inner` rectangle is the hole in its cream frame inside; the outer one is the dark pane. They belong to one window and move together.
 

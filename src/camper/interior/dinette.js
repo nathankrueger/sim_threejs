@@ -54,15 +54,16 @@ export function buildDinette(ctx) {
   const aisle = makeRun(root, '+z', zA);
   const rDrawer = [R.x0 + 0.069, R.x1 - 0.096, 1.707, 1.918];      // the opening: the front laps 12 mm over it all round
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
-  faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base, []).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
+  const LT = 0.018, hingeX = Fr.x1 - 0.13;                                                   // the front bench's lid lies on its box, its edge shows as a strip under the cushion (3104-3106, 3116; user)
+  faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base - LT, []).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
   slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
-    slab(root, [tx, deckY, zW], [tx + 0.019, base, zA - 0.019], ply(), { grain: 'z' });
+    slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT, zA - 0.019], ply(), { grain: 'z' });
     slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'z' });
     // seat deck between the table panel and the back (finished wood: it shows in the gaps between cushions)
-    const dx0 = isR ? b.x0 + 0.001 : Fr.x1 - 0.13, dx1 = isR ? b.x1 - 0.019 : x1 - 0.001;
-    slab(root, [dx0, base - 0.018, zW + 0.002], [dx1, base, zA - 0.019], wood(), { cast: false, grain: 'z' });
+    const dx0 = isR ? b.x0 + 0.001 : hingeX, dx1 = isR ? b.x1 - 0.019 : x1 - 0.001;
+    slab(root, [dx0, base - 0.018, zW + 0.002], [dx1, base, isR ? zA - 0.019 : zA], wood(), { cast: false, grain: 'z' });      // behind the front bench's lid the same strip runs on to the wall (3104)
     solid(app, [b.x0, K.F, zW], [x1, K.seatTop, zA]);
   }
 
@@ -156,10 +157,13 @@ export function buildDinette(ctx) {
   const SH = K.seatTop - base, BH = 0.385, BT = 0.105;
   const seatW = R.x1 + 0.004 - (R.x0 + 0.003);
   const rs = cushion(root, seatW, SH, zLen - 0.006, { channels: 8, flip: true, seed: 2 }); rs.position.set(R.x1 + 0.004 - seatW / 2, base + SH / 2 + 0.001, zMid); rs.userData.static = true;
-  const frontSeat = new THREE.Group(); const hingeX = Fr.x1 - 0.13; frontSeat.position.set(hingeX, base, 0); root.add(frontSeat);   // hinge at the backrest
+  const frontSeat = new THREE.Group(); frontSeat.position.set(hingeX, base, 0); root.add(frontSeat);   // hinge at the backrest
   const fsW = X1 - 0.003 - (Fr.x0 - 0.004);
   const fs = cushion(frontSeat, fsW, SH, zLen - 0.006, { channels: 8, seed: 5 }); fs.position.set(Fr.x0 - 0.004 + fsW / 2 - hingeX, SH / 2 + 0.001, zMid);
-  const lid = slab(frontSeat, [Fr.x0 + 0.021 - hingeX, -0.018, zW + 0.02], [0, 0.0, zA - 0.021], wood(), { grain: 'z' });
+  const lid = slab(frontSeat, [Fr.x0 - hingeX, -LT, zW + 0.004], [-0.0006, 0, zA], wood(), { grain: 'z' }); lid.name = 'frontSeatLid'; lid.userData.lid = 'dinette.frontSeatLid';
+  { // the raw wood frame round the opening that carries it (3115-3117)
+    const y1 = base - LT, y0 = y1 - 0.030, w = 0.038, [x0, x1, z0, z1] = [Fr.x0 + 0.0192, hingeX, zW + 0.004, zA - 0.0192];
+    for (const [a, b] of [[[x0, z0], [x1, z0 + w]], [[x0, z1 - w], [x1, z1]], [[x0, z0 + w], [x0 + w, z1 - w]], [[x1 - w, z0 + w], [x1, z1 - w]]]) slab(root, [a[0], y0, a[1]], [b[0], y1, b[1]], lmat('birch'), { cast: false }).name = 'frontSeatFrame'; }
   const backs = [cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: -Math.PI / 2, seed: 8 }), cushion(root, BH, BT, zLen - 0.012, { channels: 6, turn: Math.PI / 2, seed: 11 })];
   const upY = K.seatTop + BH / 2 - 0.012;
   const up = [{ x: R.x0 + 0.078, y: upY, rz: 0.11 }, { x: X1 - 0.078, y: upY, rz: -0.11 }];
@@ -262,9 +266,11 @@ export function buildDinette(ctx) {
   const up6 = makeRun(root, '+z', UFz);
   faceFrame(up6, fx0, fx1, UB - 0.010, K.ceil(0, UFz) + 0.004, ux.map(([a, b]) => [a + 0.012, b - 0.012, UB + 0.014, UT - 0.014]));
   const uDepth = UFz - K.zL - 0.032;                                      // stops short of the window's trim frame
-  // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Struts at the outer ends
+  // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Each door's strut is on the viewer's left like the
+  // kitchen's (3109 shows the front one); there is no cabinet side behind it, so its foot sits on a cleat behind the frame's edge (inferred: hidden in the photo)
   hollowBox(up6, fx0 + 0.014, fx1 - 0.014, UB + 0.014, UT - 0.014, uDepth, { cap: (z) => K.ceil(0, UFz + z) - 0.006 });
-  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: i ? b - 0.018 : b, y0: UB, y1: UT, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, strut: [i ? 1 : -1], pull: { fromBottom: 0.032 } }));
+  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: i ? b - 0.018 : b, y0: UB, y1: UT, catches: true, id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
+  for (const [a] of ux) slab(up6, [a - 0.026, UB + 0.0145, -0.060], [a + 0.012, UB + 0.062, -0.0190], ply(), { grain: 'y' }).name = 'strutCleat';
   slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   dishes(up6, ux[0][0] + 0.03, UB + 0.026, uDepth);   // 3109: bowls + plates in the dinette upper
