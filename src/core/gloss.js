@@ -7,19 +7,24 @@ export const gelCab = { value: 1 };
 const PARS = /* glsl */`
 varying vec3 vGelP;
 uniform float gelCab;
+uniform float gelPeel;
 vec3 gelWave( vec3 k, float ph, float slope, vec3 q ) { return k * ( slope / length( k ) * cos( dot( k, q ) + ph ) ); }
 vec3 gelRipple( vec3 p, float px ) {                        // slope of the surface, m per m
   vec3 q = p + 0.16 * sin( p.yzx * 3.1 + vec3( 0.3, 1.9, 4.1 ) ) + 0.05 * sin( p.zxy * 8.3 + vec3( 2.2, 0.7, 5.0 ) );
   vec3 g = gelWave( vec3( 5.3, 4.1, -3.0 ), 0.4, 0.0055, q ) + gelWave( vec3( -3.7, 8.2, 4.4 ), 2.6, 0.0050, q )
          + gelWave( vec3( 11.3, -2.9, 6.1 ), 4.2, 0.0042, q ) + gelWave( vec3( 9.0, 14.6, -8.2 ), 1.3, 0.0030, q );
   g += ( gelWave( vec3( 34.0, 12.0, 21.0 ), 0.9, 0.0016, q ) + gelWave( vec3( -17.0, 39.0, 15.0 ), 3.7, 0.0018, q ) ) * clamp( 1.5 - px * 40.0, 0.0, 1.0 );
+  if ( gelPeel > 0.0 ) { vec3 b = p + 0.0011 * sin( p.yzx * 410.0 ) + 0.0007 * sin( p.zxy * 730.0 + 1.7 );      // sprayed paint on the hatch doors: orange peel a few millimetres wide (6070), gone before it gets as small as a pixel
+    g += ( gelWave( vec3( 830.0, 370.0, 290.0 ), 0.4, gelPeel, b ) + gelWave( vec3( -410.0, 790.0, 330.0 ), 2.1, gelPeel, b ) + gelWave( vec3( 560.0, 610.0, -480.0 ), 4.4, gelPeel * 0.8, b ) + gelWave( vec3( 1290.0, -940.0, 510.0 ), 1.2, gelPeel * 0.5, b ) ) * clamp( 1.7 - px * 800.0, 0.0, 1.0 ); }
   return g;
 }`;
 
-/** Adds the ripple to a clearcoated material. The position is the object's own, so it travels with the rig. */
-export function gelGloss(m, { gain = 2.3, ripple = 1.15 } = {}) {
+/** Adds the ripple to a clearcoated material. The position is the object's own, so it travels with the rig. `peel`: slope of the orange peel; `own`: the
+ *  corners are not given in the rig's frame (hatch doors), so what depends on the place on the body is left out. */
+export function gelGloss(m, { gain = 2.3, ripple = 1.15, peel = 0, own = false } = {}) {
+  const peeled = { value: peel };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.gelCab = gelCab;
+    sh.uniforms.gelCab = gelCab; sh.uniforms.gelPeel = peeled;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGelP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGelP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS)
@@ -37,7 +42,7 @@ export function gelGloss(m, { gain = 2.3, ripple = 1.15 } = {}) {
   float gc = gd * gelCab * smoothstep( 1.30, 1.55, vGelP.x ) * ( 1.0 - 0.45 * smoothstep( 2.80, 3.15, vGelP.x ) ) * ( 1.0 - smoothstep( 0.85, 1.10, abs( vGelP.z ) ) ), gk = 1.0 - 0.70 * gc;
   clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk; radiance = mix( radiance, vec3( dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk;
   iblIrradiance = mix( iblIrradiance, vec3( dot( iblIrradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 * gd ) * gk;
-#ifdef LZ_RIG
+${own ? '#if 0' : '#ifdef LZ_RIG'}
   // The lower body stands between the sides of the truck's bed. Light reaches it only through the gap between wing and bed rail, 9 cm high, which the baked light (a sample every
   // 24 cm) does not know: strip and sink box take the light of the open side at their height, dimmed, darkest right under the wing (9458, 2824). With the truck gone: all of it (8450).
   mat3 gm = transpose( mat3( lzWorldToRig ) ); vec3 gn = geometryNormal * mat3( viewMatrix );
@@ -53,6 +58,6 @@ export function gelGloss(m, { gain = 2.3, ripple = 1.15 } = {}) {
 #include <lights_fragment_end>
 clearcoatSpecularDirect = min( clearcoatSpecularDirect, vec3( 2.2 ) );`);
   };
-  m.customProgramCacheKey = () => `gelGloss3|${gain}|${ripple}`;
+  m.customProgramCacheKey = () => `gelGloss4|${gain}|${ripple}|${peel}${own ? '|own' : ''}`;
   return m;
 }

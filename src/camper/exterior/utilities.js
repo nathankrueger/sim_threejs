@@ -10,6 +10,8 @@ import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
+import { sealantRing } from './hatch-parts.js';
+import { skinMat, toned } from './hatch-skin.js';
 import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 
 const U = OPENINGS.utilities;
@@ -69,10 +71,10 @@ export function buildUtilities(app, group) {
   { const body = lathe([[0, 0], [0.031, 0], [0.032, 0.008], [0.032, 0.062], [0.026, 0.072], [0.017, 0.084], [0.014, 0.11], [0, 0.11]], plugMat, { segments: 28 });
     body.rotation.x = -Math.PI / 2; plugEnd.add(body);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.004, 8, 28), cordMat); ring.position.z = -0.012; plugEnd.add(ring); }
-  plugEnd.position.set(a0, y0, zW - 0.0385);
+  plugEnd.position.set(a0, y0, zW - 0.0250);
   const pedPlug = plugEnd.clone(); // same cord-end at the pedestal receptacle (faces +Z)
   pedPlug.rotation.y = Math.PI; pedPlug.position.set(pedX, 0.68, pedZ + 0.135);
-  const xi = a0, zi = zW - 0.0385 - 0.11;      // cord exit at the inlet
+  const xi = a0, zi = zW - 0.0250 - 0.11;      // cord exit at the inlet
   const xp = pedX, zp = pedZ + 0.135 + 0.11;   // cord exit at the pedestal
   const ctrl = [
     // inlet: leaves level, sags, hangs nearly plumb down the wing to the pad
@@ -118,6 +120,13 @@ export function buildUtilities(app, group) {
     for (let i = -7; i <= 7; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(Math.sqrt(0.059 ** 2 - (i * 0.0078) ** 2) * 2, 0.0042, 0.005), grey); s.position.set(0, i * 0.0078, 0.0125); w.add(s); }
     for (const a of [0.785, 2.356, 3.927, 5.498]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 5), mat('plasticGrey')); s.position.set(Math.cos(a) * 0.069, Math.sin(a) * 0.069, 0.0155); w.add(s); }
     group.add(w);
+  }
+  // ---- low on the passenger wall a small white box with a flip lid (3128, 9458, 2824, 5546); what it covers cannot be seen in any photo, so it is only a shape
+  {
+    const u = U.flipCover, w = onWall('right', u.x, u.y, 0), W = 0.120, D = 0.045; w.name = 'flipCover'; group.add(w);
+    const side = new THREE.Shape([[0, 0.0405], [D - 0.003, 0.0405], [D, 0.0380], [D, 0.0335], [D - 0.0025, 0.0320], [D - 0.0010, 0.0290], [D + 0.0008, 0.0255], [D + 0.0008, 0.0215], [D - 0.0020, 0.0190], [D - 0.0030, 0.0060], [D - 0.0080, -0.0290], [D - 0.0060, -0.0335], [D - 0.0060, -0.0370], [D - 0.0110, -0.0385], [0, -0.0405]].map((p) => new THREE.Vector2(...p)));      // ledge, hinge roll, sloping lid with its lip
+    const b = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: W - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 2 }).rotateY(-Math.PI / 2).translate(W / 2 - 0.0015, 0, 0), skinMat()); toned(b.geometry); b.castShadow = b.receiveShadow = true; w.add(b);
+    w.add(sealantRing(W, 0.081, 0.002, { seed: 3, band: 0.004 }));
   }
   // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
   {

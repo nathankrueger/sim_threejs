@@ -27,7 +27,7 @@ vec3 hbIrradiance( vec3 w, vec3 n ) {
     vec3 F = ( hbEdge( a, b ) + hbEdge( b, c ) + hbEdge( c, d ) + hbEdge( d, a ) ) * 0.1591549;
     float l = min( length( F ), 1.0 ), f = max( ( l * l + dot( F, hbDir( i, nr ) ) ) / ( l + 1.0 ), 0.0 );
     vec3 g = F / max( l, 1e-4 ), dir = hbRow( i, 0 ).xyz * g.x + hbRow( i, 1 ).xyz * g.y + hbRow( i, 2 ).xyz * g.z;
-    vec3 E = giIrradiance( transpose( R ) * ( hbRow( i, 6 ).xyz - lzWorldToRig[ 3 ].xyz ), transpose( R ) * dir, 0 );
+    vec3 E = giIrradiance( transpose( R ) * ( hbRow( i, 6 ).xyz - lzWorldToRig[ 3 ].xyz ), transpose( R ) * dir, 0 ); E = mix( E, vec3( dot( E, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.65 );      // a small dark box shows its own colours, not the forest floor's (2701, 3129)
     return mix( E * ( f + rect.z * ( lamp.w > 0.5 ? 1.0 - 0.65 * l : 0.25 + 0.75 * l ) ) + lamp.rgb * ( 0.8 + 0.2 * nr.y ), open, smoothstep( 0.0, 0.08, q.z ) );
   }
   return open;
@@ -53,7 +53,7 @@ const GLOSS = /* glsl */`
 #ifdef USE_ENVMAP
 vec3 hbRadiance( const in vec3 v, const in vec3 n, const in float rough ) {
   vec3 d = transformDirectionByInverseViewMatrix( normalize( mix( reflect( - v, n ), n, pow4( rough ) ) ), viewMatrix );
-  return getIBLRadiance( v, n, rough ) * hbGloss( lzFragWorld, d );
+  vec3 c = getIBLRadiance( v, n, rough ) * hbGloss( lzFragWorld, d ); return mix( c, vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.85 );      // black pipes and bare metal mirror neutral streaks, not brown ones
 }
 #define getIBLRadiance hbRadiance
 #endif
@@ -150,15 +150,15 @@ export function linerMat() {
 }
 
 let alu = null;
-/** Bare rolled aluminium on the back of the louvred doors: dull, faint rolling streaks, a few smudges (5662, 3129). One tile = 40 cm. */
+/** Bare rolled aluminium on the back of the louvred doors: bright, very faint rolling streaks, a few smudges (5662, 3129). One tile = 40 cm. */
 export function bareAluMat() {
   if (alu) return alu;
   const map = canvasTex(512, 512, (g) => {
-    const r = rng(11); g.fillStyle = '#cfd0cf'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 420; i++) { const v = r() > 0.5 ? 255 : 120; g.fillStyle = `rgba(${v},${v},${v},${0.008 + r() * 0.014})`; g.fillRect(r() * 512, 0, 0.5 + r() * 0.8, 512); }
+    const r = rng(11); g.fillStyle = '#e4e3df'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 140; i++) { const v = r() > 0.5 ? 255 : 150; g.fillStyle = `rgba(${v},${v},${v},${0.006 + r() * 0.010})`; g.fillRect(r() * 512, 0, 0.5 + r() * 0.8, 512); }
     for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, R = 24 + r() * 60, d = r() > 0.5; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, R); q.addColorStop(0, d ? 'rgba(104,104,102,0.09)' : 'rgba(255,255,255,0.08)'); q.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = q; g.fillRect(x + dx - R, y + dy - R, 2 * R, 2 * R); } }
   }, true);
-  alu = Object.assign(new THREE.MeshStandardMaterial({ map, metalness: 0.6, roughness: 0.43 }), { name: 'bareAluminium' });
+  alu = Object.assign(new THREE.MeshStandardMaterial({ map, metalness: 0.72, roughness: 0.32 }), { name: 'bareAluminium' });
   return alu;
 }
 

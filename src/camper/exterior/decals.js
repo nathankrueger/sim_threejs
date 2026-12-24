@@ -35,25 +35,34 @@ let vinyl = null, gloss = null;
 export const vinylMat = () => (vinyl ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylBlack' }));
 const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.16 }), { name: 'letterGloss' }));
 
-/** Drape polygons (wall coordinates a, y) over a contoured wall. */
-function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f } = {}) {
-  const pos = [], nor = [], flip = wall === 'left';
+let carbon = null;
+/** The rear stripe's film has a woven look: diagonal lines every 5 mm, only a little lighter than the black between them (5813). Texture coordinates are metres; from afar the lines average out in the smaller copies. */
+export function carbonMat() {
+  if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, k = ((x - y + N) / N * 6) % 1, v = 150 + 66 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.2, 0.9) * (0.75 + 0.25 * Math.sin(k * Math.PI * 2)); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x212326, map: t, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+}
+
+/** Drape polygons (wall coordinates a, y) over a contoured wall. `uv`: gives every corner a place in a picture. */
+function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f, uv } = {}) {
+  const pos = [], tex = [], flip = wall === 'left', [cx, cy] = Array.isArray(cell) ? cell : [cell, cell];
   const A = new THREE.Vector3();
   for (const s of shapesFrom(polys, f)) {
     const all = s.pts.concat(...s.holes);
     for (const tri of THREE.ShapeUtils.triangulateShape(s.pts, s.holes)) {
       const t = tri.map((i) => [all[i].x, all[i].y]);
       const x0 = Math.min(...t.map((p) => p[0])), x1 = Math.max(...t.map((p) => p[0])), y0 = Math.min(...t.map((p) => p[1])), y1 = Math.max(...t.map((p) => p[1]));
-      for (let i = Math.floor(x0 / cell); i * cell < x1; i++) for (let j = Math.floor(y0 / cell); j * cell < y1; j++) {
-        const q = clipCell(t, i * cell, (i + 1) * cell, j * cell, (j + 1) * cell);
+      for (let i = Math.floor(x0 / cx); i * cx < x1; i++) for (let j = Math.floor(y0 / cy); j * cy < y1; j++) {
+        const q = clipCell(t, i * cx, (i + 1) * cx, j * cy, (j + 1) * cy);
         for (let k = 1; k < q.length - 1; k++) if (Math.abs((q[k][0] - q[0][0]) * (q[k + 1][1] - q[0][1]) - (q[k + 1][0] - q[0][0]) * (q[k][1] - q[0][1])) > 1e-9) for (const v of flip ? [q[0], q[k + 1], q[k]] : [q[0], q[k], q[k + 1]]) {
-          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z);
+          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z); if (uv) tex.push(...uv(v[0], v[1]));
         }
       }
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.userData.noCast = true;
   return m;
 }
@@ -115,7 +124,9 @@ export function buildDecals(app, group) {
     const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
     group.add(b);
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
-    group.add(drape(wall, PATHS.swoosh, vinylMat(), { f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, vinylMat(), { f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.015, y - 0.013] }));
+    // carbon-look film: ribs 3.6 mm apart that rise to the right at 36 degrees (3129, 3128); the picture has them 5 mm apart at 45
+    const weave = (a, y) => { const u = R ? a : -a, k = 4.985 / 3.6, c = Math.cos(9 * Math.PI / 180) * k, q = Math.sin(9 * Math.PI / 180) * k; return [u * c - y * q, u * q + y * c]; }, film = carbonMat();
+    group.add(drape(wall, PATHS.swoosh, film, { uv: weave, f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, film, { uv: weave, f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, film, { cell: 0.5, uv: weave, f: (x, y) => [x + 0.015, y - 0.013] }));
   }
 
   // ----- rear wall: swoosh either side of the door, vertical letters, model text -----
@@ -139,21 +150,16 @@ export function buildDecals(app, group) {
   dark(-0.517, 1.942, 0.095, 0.066, ['RVIA', 'NFPA 1192', 'ANSI A119.2', 'CSA Z240']);
 
   // ----- warning / info stickers -----
-  const sticker = (wall, a, y, w, h, head, body, headColor = '#c8161d') =>
-    wallDecal(group, wall, a, y, w, h, (g, W, H) => {
-      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      g.fillStyle = headColor; g.fillRect(0, 0, W, H * 0.3);
-      g.fillStyle = '#fff'; g.font = `bold ${H * 0.2}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(head, W / 2, H * 0.16, W * 0.9);
-      g.fillStyle = '#222'; g.font = `${H * 0.085}px Arial`;
-      body.forEach((t, i) => g.fillText(t, W / 2, H * (0.42 + i * 0.12), W * 0.92));
-    }, { pxPerM: 2400 });
-  const P = OPENINGS.compartments.propane;
-  sticker('right', P.x[0] - 0.05, P.y[0] + 0.18, 0.045, 0.06, 'DANGER', ['LP GAS', 'CYLINDERS', 'SHUT OFF', 'WHEN', 'REFUELING']);
-  sticker('right', P.x[0] - 0.05, P.y[0] + 0.1, 0.045, 0.06, 'DANGER', ['DO NOT', 'STORE', 'GASOLINE', 'IN THIS', 'COMPT.']);
-  const WH = OPENINGS.compartments.waterHeater;
-  // two red DANGER labels low beside the water heater (3061)
-  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.110, 0.050, 0.052, 'DANGER', ['ALL PILOT LIGHTS,', 'APPLIANCES AND IGNITERS', 'MUST BE TURNED OFF', 'BEFORE REFUELING.']);
-  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.052, 0.050, 0.052, 'DANGER', ['TOUTES LES VEILLEUSES', 'DOIVENT ÊTRE ÉTEINTES', 'AVANT DE FAIRE', 'LE PLEIN.']);
-  sticker('rear', -0.750, 1.938, 0.1, 0.045, 'CAUTION', ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'], '#e3a500');
+  // one tall bilingual DANGER label on each side (3061, 5965): two red bars with a white triangle, small black text ranged left
+  const danger = (g, W, H) => {
+    g.fillStyle = '#8d8f90'; g.beginPath(); g.roundRect(0, 0, W, H, W * 0.07); g.fill(); g.fillStyle = '#ecebe8'; g.beginPath(); g.roundRect(1.5, 1.5, W - 3, H - 3, W * 0.066); g.fill();
+    [[0.030, 'DANGER', ['All pilot lights, appliances, and their', 'igniters (see operating instructions)', 'shall be turned off before refueling of', 'motor fuel tanks and/or propane', 'containers.', 'Can cause ignition of flammable', 'vapors, which can lead to a fire or', 'explosion and result in death or', 'serious injury.']],
+      [0.468, 'DANGER', ['Éteindre les veilleuses, les appareils', 'et leur dispositif d’allumage (voir les', 'instructions d’utilisation) avant le', 'remplissage des réservoirs de', 'carburant et (ou) des bouteilles de', 'propane.', 'L’avitaillement de carburant peut', 'causer l’inflammation spontanée de', 'vapeurs inflammables, ce qui peut', 'causer un incendie ou une explosion', 'et entraîner des blessures graves ou', 'la mort.']]].forEach(([y, head, body]) => {
+      g.fillStyle = '#b02a22'; g.fillRect(W * 0.060, H * y, W * 0.880, H * 0.083); g.strokeStyle = '#4a1512'; g.lineWidth = 1.5; g.strokeRect(W * 0.060, H * y, W * 0.880, H * 0.083);
+      g.fillStyle = '#f0efec'; g.textAlign = 'center'; g.font = `bold ${H * 0.069}px Arial, sans-serif`; g.fillText(head, W * 0.540, H * (y + 0.066), W * 0.500); g.beginPath(); g.moveTo(W * 0.170, H * (y + 0.068)); g.lineTo(W * 0.270, H * (y + 0.068)); g.lineTo(W * 0.220, H * (y + 0.012)); g.closePath(); g.fill(); g.fillStyle = '#b02a22'; g.font = `bold ${H * 0.044}px Arial, sans-serif`; g.fillText('!', W * 0.220, H * (y + 0.062));
+      g.fillStyle = '#1b1b1c'; g.textAlign = 'left'; g.font = `600 ${H * 0.0325}px Arial, sans-serif`; body.forEach((t, i) => g.fillText(t, W * 0.062, H * (y + 0.119 + i * 0.0345), W * 0.88)); }); };
+  wallDecal(group, 'left', 0.7125, 1.6466, 0.0810, 0.1240, danger, { pxPerM: 6500 }); wallDecal(group, 'right', 0.8050, 1.6510, 0.0800, 0.1220, danger, { pxPerM: 6500 });
+  wallDecal(group, 'left', 1.2510, 1.5790, 0.0720, 0.0190, (g, W, H) => { g.fillStyle = '#9b9c9a'; g.fillRect(0, 0, W, H); g.fillStyle = '#efeeeb'; g.fillRect(2, 2, W - 4, H - 4); g.fillStyle = '#a3262a'; g.textAlign = 'center'; g.font = `bold ${H * 0.40}px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif`; g.fillText('TIEDOWN USED FOR', W / 2, H * 0.44, W * 0.92); g.fillText('CHASSIS GROUND', W / 2, H * 0.86, W * 0.84); }, { pxPerM: 7000 });      // under the orange reflector (3061)
+  wallDecal(group, 'rear', -0.750, 1.938, 0.1, 0.045, (g, W, H) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#e3a500'; g.fillRect(0, 0, W, H * 0.3); g.fillStyle = '#fff'; g.font = `bold ${H * 0.2}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CAUTION', W / 2, H * 0.16, W * 0.9); g.fillStyle = '#222'; g.font = `${H * 0.085}px Arial`; ['CHECK HITCH', 'AND TIE-DOWNS', 'BEFORE TRAVEL'].forEach((t, i) => g.fillText(t, W / 2, H * (0.42 + i * 0.12), W * 0.92)); }, { pxPerM: 2400 });
   return {};
 }
