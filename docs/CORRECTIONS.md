@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 348 |
+| fixed: the code, the notes or a commit shows it | 349 |
 | fixed?: probably, but nothing on record proves it | 63 |
-| in progress: being worked on, or not yet committed | 5 |
+| in progress: being worked on, or not yet committed | 4 |
 | open: not started | 2 |
 | **Total** | **418** |
 
@@ -45,7 +45,7 @@ How things are counted:
 | Buttons and controls (UI) | 21 | – |
 | Bed and cabover | 20 | – |
 | Windows and skylight | 19 | – |
-| Truck cab | 17 | 1 |
+| Truck cab | 17 | – |
 | Bath | 15 | – |
 | Dinette | 14 | 1 |
 | Dots, dashes and shimmer | 14 | 1 |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **418** | **7** |
+| **Total** | **418** | **6** |
 
 ## Repeat offenders
 
@@ -529,7 +529,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 415 | 12-24 13:21 | 641 | this should be tan | Truck cab | fixed |
 | 416 | 12-24 15:11 | 642 | it fucks up when i light the stove | Lights and lighting | fixed |
 | 417 | 12-24 15:19 | 644 | ghost above the dinette | Cabinets and drawers | fixed |
-| 418 | 12-24 15:21 | 645 | this is glued to the inside of the windshield, not on the outside of it | Truck cab | in progress |
+| 418 | 12-24 15:21 | 645 | this is glued to the inside of the windshield, not on the outside of it | Truck cab | fixed |
 
 ## For later sessions
 
