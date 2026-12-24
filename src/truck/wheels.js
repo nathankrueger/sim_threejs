@@ -34,7 +34,7 @@ function sharedGeo() {
   const N = ROW.map((q, i) => { const a = ROW[Math.max(0, i - 1)], b = ROW[Math.min(ROW.length - 1, i + 1)], dr = b[0] - a[0], dy = (b[1] - a[1]) * TW, l = Math.hypot(dr, dy); return [dy / l, -dr / l]; });
   /** `sides`: where the shoulder has real blocks, so that the outline is toothed (9458, 6271). Elsewhere (between the twin tyres, toward the truck, the spare) it is round and the picture alone shows its grooves. */
   const treadGeo = (sides) => {
-    const plain = [1, -1].filter((q) => !sides.includes(q)), far = ROW.slice(1).map(([r, y]) => [r, y]), prof = [...(plain.includes(-1) ? far.map(([r, y]) => [r, -y]).reverse() : []), ...MID, ...(plain.includes(1) ? far : [])];
+    const plain = [1, -1].filter((q) => !sides.includes(q)), far = ROW.slice(1).map(([r, y]) => [r, y]), tuck = [TR - 0.0045, LUG_Y + 0.012], prof = [...(plain.includes(-1) ? far.map(([r, y]) => [r, -y]).reverse() : [[tuck[0], -tuck[1]]]), ...MID, ...(plain.includes(1) ? far : [tuck])];      // tuck: runs on a little under the blocks, whose edge has other corners
     const band = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y * TW)), sides.length ? 90 : 72), bp = band.attributes.position, bu = band.attributes.uv; for (let i = 0; i < bp.count; i++) bu.setY(i, 0.5 + bp.getY(i) / TW);      // the picture lies on band and shoulder in one piece
     if (!sides.length) return band;
     const pos = [], nor = [], uv = [], idx = [];
@@ -62,7 +62,7 @@ function sharedGeo() {
 
 /**
  * Forged DRW wheel face with FIVE oval windows (1957, 9458, 2824): a smooth dish z = depthFn(r) between
- * r0 and r1. Each 72° sector is a mesh that wraps its window, so the windows have true rounded, rolled edges.
+ * r0 and r1. Each 72° sector is a mesh that wraps its window, so the windows have true rounded, rolled edges. K: a multiple of 8, or the sector's corners stay open.
  */
 function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0.0215, wa = 0.265, hollow = 0, K = 72, rows = [-0.012, -0.006, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] } = {}) {
   const pos = [], nor = [], idx = [], half = Math.PI / 5, v = new THREE.Vector3(), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -93,19 +93,19 @@ const innerSteel = () => once('innerSteel', () => new THREE.MeshStandardMaterial
 
 /** Chrome lug covers. Front: low domes, each in a round pressed cup (6271, 2772). Rear: plain domes 27 mm across on the flat of the cap (2824, 9458). */
 const CUP = [[0.0212, -0.0012], [0.0204, 0.0008], [0.0190, 0.0011], [0.0158, -0.0008], [0.0146, -0.0006], [0.0143, 0.0070], [0.0135, 0.0098], [0.0110, 0.0115], [0.0055, 0.0122], [0, 0.0124]], DOME = [[0.0135, -0.0010], [0.0134, 0.0062], [0.0125, 0.0092], [0.0100, 0.0113], [0.0055, 0.0122], [0, 0.0124]];
-function lugNuts(group, z, radius, prof, n = 8) {
+function lugNuts(group, z, radius, prof, chrome = TM.chrome(), n = 8) {
   const nut = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 18);
   nut.rotateX(Math.PI / 2);
-  const m = new THREE.InstancedMesh(nut, TM.chrome(), n); m.name = 'lugCovers';
+  const m = new THREE.InstancedMesh(nut, chrome, n); m.name = 'lugCovers';
   const mat = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; mat.makeTranslation(Math.cos(a) * radius, Math.sin(a) * radius, z); m.setMatrixAt(i, mat); }
   group.add(m);
 }
 /** Closed cap over the rear hub: one flat chrome disc whose edge falls away in a soft wave, a little further out at every lug cover, and a dished middle with the Ford oval, 1 cm deeper than the flat (measured on 9458 and 2824). z: height of the flat. */
 function rearCap(z) {
-  const NA = 96, R = [0.1240, 0.1256, 0.1254, 0.1244, 0.1228, 0.1208, 0.1184, 0.1156, 0.1124, 0.1080, 0.0960, 0.0770, 0.0745, 0.0715, 0.0685, 0.0660, 0.0635, 0.0420, 0.0200], sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const H = (r, a, j) => (j === 0 ? z - 0.0135 : z - 0.0105 * sm(0.1125 - 0.0055 * Math.cos(8 * a), 0.1275, r) - 0.0110 * sm(0.0765, 0.0640, r) + 0.0022 * (1 - (r / 0.064) ** 2) * (r < 0.064 ? 1 : 0));
-  const pos = [], idx = [], M = R.length; R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, H(r, a, j)); } });
+  const NA = 96, R = [0.1257, 0.1244, 0.1228, 0.1208, 0.1184, 0.1156, 0.1124, 0.1080, 0.0960, 0.0770, 0.0745, 0.0715, 0.0685, 0.0660, 0.0635, 0.0420, 0.0200], sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const H = (r, a) => z - 0.0095 * sm(0.1130 - 0.0040 * Math.cos(8 * a), 0.1290, r) - 0.0110 * sm(0.0765, 0.0640, r) + 0.0022 * (1 - (r / 0.064) ** 2) * (r < 0.064 ? 1 : 0);
+  const pos = [], idx = [], M = R.length; R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, H(r, a)); } });
   const c = pos.length / 3; pos.push(0, 0, H(0, 0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx.push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx.push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
@@ -147,13 +147,13 @@ export function buildWheel(kind) {
     lugNuts(spin, 0.2010, 0.0945, CUP);
   } else if (kind === 'rearOuter') {
     // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a dark drum in the middle (2824, 9458)
-    const face = new THREE.Mesh(wheelFace((r) => -0.052 + 0.010 * Math.max(0, (0.150 - r) / 0.045), { r1: 0.1760, wr: 0.1530, wh: 0.0200, wa: 0.270, K: 60 }), TM.wheelBowl());
+    const face = new THREE.Mesh(wheelFace((r) => -0.052 + 0.010 * Math.max(0, (0.150 - r) / 0.045), { r1: 0.1770, wr: 0.1530, wh: 0.0200, wa: 0.270, K: 64 }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.chrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.012]], hubDrum(), 48));
+    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.012]], hubDrum(), 48));
     const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.0233), fordOvalMat()); oval.position.z = CZ - 0.0084; spin.add(oval);
-    lugNuts(spin, CZ, 0.1010, DOME);
+    lugNuts(spin, CZ, 0.1010, DOME, TM.capChrome());
   } else {
-    const face = new THREE.Mesh(wheelFace(() => 0.0, { K: 28, rows: [-0.012, 0, 0.13, 1] }), innerSteel());
+    const face = new THREE.Mesh(wheelFace(() => 0.0, { K: 32, rows: [-0.012, 0, 0.13, 1] }), innerSteel());
     spin.add(face);
   }
   // brake rotor + caliper (front / rear inner side) visible through holes

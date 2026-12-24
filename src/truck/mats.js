@@ -146,7 +146,8 @@ export const TM = {
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
   aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels
-  wheelBowl: () => once('wheelBowl', () => silver(new THREE.MeshStandardMaterial({ name: 'wheelBowl', color: 0xe9ebee, metalness: 1, roughness: 0.27, side: THREE.DoubleSide }), 1.05, 1.45, 0.55)),   // deep rear wheels: satin, and lit from all round inside (9458, 2824, 5683). A plain mirror shows only the dark there
+  wheelBowl: () => once('wheelBowl', () => silver(new THREE.MeshStandardMaterial({ name: 'wheelBowl', color: 0xe9ebee, metalness: 1, roughness: 0.20, side: THREE.DoubleSide }), 1.25, 1.08, 0.24)),   // deep rear wheels: satin, and lit from all round inside (9458, 2824, 5683). A plain mirror shows only the dark there
+  capChrome: () => once('capChrome', () => silver(new THREE.MeshStandardMaterial({ name: 'capChrome', color: 0xf4f6f9, metalness: 1, roughness: 0.10 }), 1.4, 1.5, 0.08)),   // hub cap and lug covers inside that bowl
   mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
   aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
   sidewall: () => once('sidewall', () => {
@@ -269,6 +270,14 @@ export function fordOvalMat() {      // nearly black navy, a thin double silver 
     const el = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, Math.PI * 2); };
     g.fillStyle = '#0c1834'; el(1); g.fill(); g.strokeStyle = '#dfe2e6'; g.lineWidth = 4.4; el(8); g.stroke(); g.lineWidth = 4.8; el(21); g.stroke();
     g.save(); g.translate(w / 2, h / 2); g.scale(1.16, 1.16); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#f1f3f5'); g.restore();
+  }, { metal: 0.12, rough: 0.2 });
+}
+
+/** The oval on the steering wheel (5490): its ring is a chrome part of its own, the field dark navy to the edge, the script small and well inside it. */
+export function fordWheelOvalMat() {
+  return decalMat('fordWheelOval', 512, 200, (g, w, h) => {
+    g.fillStyle = '#1a2050'; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(w / 2, h / 2); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#c9ccd2'); g.restore();
   }, { metal: 0.12, rough: 0.2 });
 }
 
