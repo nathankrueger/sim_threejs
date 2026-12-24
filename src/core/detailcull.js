@@ -13,7 +13,7 @@ import { CAMPER } from '../layout.js';
 import { cutList } from '../camper/exterior/util.js';
 
 const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5 };
-const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, fr: null, cones: [] };
+const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(40), through: new Uint8Array(40), main: false, sun: false, fr: null, cones: [] };
 const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
 const _b = new THREE.Box3(), _m = new THREE.Matrix4();
 
@@ -50,7 +50,7 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
     const p = object._part; if (!p) return seen.call(this, object);                                         // batch.js: a part that can be seen is drawn with its batch
-    if (app.explode?.active) return !app.batch.take(p, 0);
+    if (app.explode?.active) { const c = object._cull || note(object); if (c.dirty) app.batch.moved(p); return !app.batch.take(p, 0); }              // taken apart, everything shows; a hood shut meanwhile still moves (user)
     if (!seen.call(this, object)) return false; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
   };
   const seen = function (object) {
@@ -60,15 +60,17 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); if (object._part) app.batch.moved(object._part); }
     if (!this.intersectsSphere(w)) return false;
     if (!cull.on || c.keep) return true;
+    if (cull.sun) return w.radius > 0.003;                                                                 // the sun does not care where you stand: its shadows are drawn once and stay while you walk up to things
     if (w.radius * cull.k <= w.center.distanceTo(cull.cam) * minPx) return false;                         // projected radius below the limit in pixels
     return !(on && cull.main && this === cull.fr && cull.through[room] && !lined(w));
   };
+  { const sm = r.shadowMap, sun = sm.render; sm.render = function (...a) { cull.sun = true; try { return sun.apply(this, a); } finally { cull.sun = false; } }; }
   const p = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Vector3(), ajar = (a) => !!a && (a.raw > 0 || a.moving); let boxes = null, holes = null;
   const pool = Array.from({ length: 12 }, () => Array.from({ length: 4 }, () => new THREE.Vector3()));
   app.onUpdate(() => {
     const c = app.camera, h = app.renderer.domElement.height, H = cull.hidden, T = cull.through;      // drawing-buffer pixels
     cull.k = (h / 2) / Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
-    cull.cam.setFromMatrixPosition(c.matrixWorld);
+    c.updateMatrixWorld(); cull.cam.setFromMatrixPosition(c.matrixWorld);                                 // where the camera is now, not where it was in the last picture
     if (!boxes) { app.root.updateMatrixWorld(true); boxes = assignRooms(app); holes = openings(); } H.fill(0); T.fill(0); if (app.explode?.active) return;                         // taken apart, everything shows
     if (!ajar(app.parts.truck?.controls?.hoodAct)) H[ROOM.engine] = 1;
     boxes.forEach((b, i) => { const a = b.userData.hatch; if (a && !ajar(a)) H[8 + i] = 1; });

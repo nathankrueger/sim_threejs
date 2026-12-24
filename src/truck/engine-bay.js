@@ -1,139 +1,30 @@
-// Under the hood: 6.7L High Output Power Stroke, laid out from the user's picture (2026-12-23), taken from the grille looking back.
-// Every part is placed by where it sits in that 800 × 533 picture: P(u, v, y) = picture column, picture row, height above the ground.
-// What the picture hides (below the hoses) is a dark tangle of generic pipes and looms. No engine cover: the real one shows its castings.
+// Under the hood: 6.7L High Output Power Stroke of a 2025 Super Duty.
+// Laid out from the owner's reference photo (_assets/ref_engine_bay_2025.png), taken from the front passenger corner toward the driver's side of the cowl. Its
+// camera was worked out, so parts are placed by where they sit in that picture: Q(u, v, y) = pixel column and row, height above the ground (engine-bay-kit.js).
+// What the photo cuts off (the driver's front corner, the panel up to the grille) follows an older picture taken from the grille; what neither shows is dark
+// masses only. No engine cover: the real one shows its castings.
+//   engine-bay-kit.js     placing, shapes, castings, darkness between the parts
+//   engine-bay-mats.js    surfaces, printing, light under the open hood
+//   engine-bay-bits.js    bolts, clamps, plugs, hoses, labels
+//   engine-bay-pass.js    battery, connectors, air box, bellows, intake elbow, painted inner fenders
+//   engine-bay-engine.js  crossover, turbo, exhaust gas recirculation, exhaust, hoses across
+//   engine-bay-front.js   coolant bottles, fan shroud, front panel, brake booster, charge pipe, cowl wall
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { TM, decalMat } from './mats.js';
-import { hoodSkin, bowX, unbowX } from './dims.js';
-import { makeNoise, rng } from '../core/noise.js';
+import { Bay, V, box, at, clamp } from './engine-bay-kit.js';
+import { bayMaterials, bayOpen } from './engine-bay-mats.js';
+import { bits } from './engine-bay-bits.js';
+import { passengerSide } from './engine-bay-pass.js';
+import { engineMiddle } from './engine-bay-engine.js';
+import { coolantBottle, frontEnd, driverSide, cowlFront } from './engine-bay-front.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
-/** picture → truck. Rows run from the cowl (180 → x 4.02) to the radiator (430 → x 5.08); a taller part appears further back than it stands. */
-export const P = (u, v, y) => V(4.02 + (v - 180) / 250 * 1.06 + (y - 1.30) * 1.35, y, -(u - 400) / (406 + (v - 180) / 250 * 154));
-
-let _grain; function castGrain() { // sand-cast skin
-  if (_grain) return _grain; const S = 128, n = makeNoise(7), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), im = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = 128 + 70 * n(x * 0.45 + 9, y * 0.45 + 9) + 40 * n(x * 0.16 + 40, y * 0.16), i = 4 * (y * S + x); im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
-  _grain = new THREE.CanvasTexture(c); _grain.wrapS = _grain.wrapT = THREE.RepeatWrapping; return _grain;
-}
-let _braid; function braid() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#26272a'; g.fillRect(0, 0, 64, 64); g.lineWidth = 5; for (const [s, col] of [[1, '#4b4d51'], [-1, '#3a3c40']]) { g.strokeStyle = col; for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(s > 0 ? i : i + 64, 0); g.lineTo(s > 0 ? i + 64 : i, 64); g.stroke(); } } _braid ||= new THREE.CanvasTexture(c); _braid.colorSpace = THREE.SRGBColorSpace; _braid.wrapS = _braid.wrapT = THREE.RepeatWrapping; return _braid; }
-
-export function buildEngineBay(root) {
-  const g = new THREE.Group(); g.name = 'engineBay'; root.add(g);
-  const std = (name, color, roughness, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ name, color, roughness, metalness, ...extra });
-  const M = {
-    plastic: std('bayPlastic', 0x141517, 0.52), satin: std('baySatin', 0x1b1c1f, 0.36), rubber: std('bayRubber', 0x101114, 0.44), dark: std('bayDark', 0x08090a, 0.85), braid: std('bayBraid', 0xffffff, 0.7, 0, { map: braid() }),
-    cast: std('bayCast', 0xb4b7ba, 0.46, 0.82, { bumpMap: castGrain(), bumpScale: 0.5 }), castDark: std('bayCastDark', 0x6c6f72, 0.55, 0.75, { bumpMap: castGrain(), bumpScale: 0.5 }), tube: std('bayTube', 0x8f8c86, 0.30, 0.92), steel: std('baySteel', 0xc9ccd0, 0.28, 0.95), hot: std('bayHot', 0x7d5a3f, 0.50, 0.75),
-    red: std('bayRed', 0xb4141a, 0.42), white: std('bayWhite', 0xd8d9d3, 0.5), yellow: std('bayYellow', 0xe6c21d, 0.45), grey: std('bayGrey', 0x55585c, 0.55), foil: std('bayFoil', 0xb9bcc0, 0.34, 0.9), seal: std('baySeal', 0x0b0c0d, 0.75),
-    bottle: new THREE.MeshPhysicalMaterial({ name: 'bayBottle', color: 0xe2e6b4, roughness: 0.34, transparent: true, opacity: 0.62, clearcoat: 0.25 }), coolant: std('bayCoolant', 0xc3cf55, 0.4, 0, { emissive: 0x2b2f08, emissiveIntensity: 0.4 }),
-  };
-  const bin = new Map(), put = (m, geo) => { const q = geo.index ? geo.toNonIndexed() : geo; if (!q.attributes.uv) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); (bin.get(m) || bin.set(m, []).get(m)).push(q); return q; };
-  const box = (w, h, d, r = 0.006) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)), at = (geo, p, [rx, ry, rz] = [0, 0, 0]) => geo.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)));
-  const lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n), aim = (geo, p, dir) => geo.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()), V(1, 1, 1)));
-  /** hose or duct along points; r = number, or function of t (0…1) and of the length s in metres (corrugation) */
-  const pipe = (m, pts, r, { n = 18, step = 0.010, tile = 0.02 } = {}) => {
-    const cv = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L = cv.getLength(), k = Math.max(8, Math.ceil(L / step)), fr = cv.computeFrenetFrames(k, false), pos = [], uv = [], idx = [], rad = typeof r === 'function' ? r : () => r;
-    for (let i = 0; i <= k; i++) { const p = cv.getPointAt(i / k), R = rad(i / k, L * i / k); for (let j = 0; j <= n; j++) { const a = j / n * Math.PI * 2, c = Math.cos(a) * R, s = Math.sin(a) * R, N = fr.normals[i], B = fr.binormals[i]; pos.push(p.x + N.x * c + B.x * s, p.y + N.y * c + B.y * s, p.z + N.z * c + B.z * s); uv.push(L * i / k / tile, a * R / tile); if (i && j) { const A = (i - 1) * (n + 1) + j - 1, C = i * (n + 1) + j - 1; idx.push(A, A + 1, C, A + 1, C + 1, C); } } }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeVertexNormals(); put(m, q); return { cv, L };
-  };
-  /** worm-drive clamp round a hose at t */
-  const band = ({ cv }, t, r, w = 0.012, m = M.steel) => { const p = cv.getPointAt(t), d = cv.getTangentAt(t); put(m, aim(lathe([[r, -w / 2], [r + 0.0016, -w / 2], [r + 0.0016, w / 2], [r, w / 2]], 36), p, d)); const s = aim(box(0.012, 0.010, 0.020, 0.002), p.clone().add(V(0, r + 0.004, 0)), V(0, 1, 0)); put(m, s); };
-  const bolt = (p, d = V(0, 1, 0), r = 0.007, m = M.steel) => { put(m, aim(new THREE.CylinderGeometry(r, r, 0.006, 6), p, d)); put(m, aim(new THREE.CylinderGeometry(r * 1.45, r * 1.45, 0.0015, 18), p.clone().addScaledVector(d.clone().normalize(), -0.003), d)); };
-  const corr = (r, amp, pitch) => (t, s) => r + amp * (0.5 + 0.5 * Math.cos(s / pitch * Math.PI * 2)), label = (name, w, h, draw, p, rot, opts) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), decalMat(name, Math.round(w * 4000), Math.round(h * 4000), draw, opts)); m.name = 'bayLabel_' + name; m.position.copy(p); m.rotation.set(...rot, 'YXZ'); g.add(m); return m; };
-
-  // ================================================================ firewall, floor, what lies in the dark below
-  put(M.dark, at(box(0.02, 0.62, 1.60, 0.004), V(3.985, 1.145, 0))); { const m = new THREE.Mesh(box(0.008, 0.112, 1.62, 0.002), M.dark); m.name = 'bayCowlWall'; m.position.set(3.934, 1.452, 0); g.add(m); }      // closes the view into the cab behind the hood's rear edge
-  put(M.dark, at(box(1.20, 0.02, 1.36, 0.004), V(4.55, 0.86, 0)));
-  { const R = rng(41), pick = (a) => a[Math.floor(R() * a.length)];
-    for (let i = 0; i < 110; i++) { const p = V(4.08 + R() * 0.86, 0.98 + R() * 0.17, (R() - 0.5) * 1.22), k = R(); if (k < 0.45) put(pick([M.plastic, M.castDark, M.satin, M.castDark]), at(box(0.05 + R() * 0.11, 0.03 + R() * 0.07, 0.04 + R() * 0.10, 0.006), p, [R() * 0.5, R() * 3, R() * 0.4])); else if (k < 0.75) put(pick([M.castDark, M.cast, M.plastic]), aim(new THREE.CylinderGeometry(0.018 + R() * 0.03, 0.018 + R() * 0.03, 0.05 + R() * 0.12, 20), p, V(R() - 0.5, R() * 0.8, R() - 0.5))); else bolt(p, V(R() - 0.5, 1, R() - 0.5), 0.008); }
-    for (let i = 0; i < 34; i++) { const a = V(4.10 + R() * 0.80, 1.13 + R() * 0.08, (R() - 0.5) * 1.3), b = a.clone().add(V((R() - 0.5) * 0.5, (R() - 0.5) * 0.08, (R() - 0.5) * 0.7)); pipe(pick([M.rubber, M.plastic, M.braid, M.rubber]), [a, a.clone().lerp(b, 0.35).add(V(0.03, 0.03, (R() - 0.5) * 0.1)), a.clone().lerp(b, 0.7).add(V(-0.03, 0.01, (R() - 0.5) * 0.1)), b], 0.005 + R() * 0.007, { n: 8, step: 0.022 }); } }
-
-  // ================================================================ cowl end: rubber seal, harness along the firewall, clips, foil heat shield
-  pipe(M.seal, [P(70, 186, 1.425), P(120, 196, 1.435), P(250, 200, 1.440), P(400, 200, 1.442), P(550, 200, 1.440), P(680, 196, 1.435), P(735, 186, 1.425)], 0.013, { n: 12 });
-  put(M.plastic, at(box(0.060, 0.030, 1.50, 0.008), V(4.030, 1.405, 0)));
-  pipe(M.rubber, [P(80, 205, 1.36), P(180, 212, 1.375), P(330, 206, 1.375), P(480, 210, 1.375), P(600, 206, 1.370), P(720, 212, 1.35)], 0.0125, { n: 12 });
-  for (const u of [110, 205, 300, 345, 430, 525, 610, 700]) put(M.plastic, at(box(0.030, 0.026, 0.020, 0.004), P(u, 207, 1.385)));
-  { const q = new THREE.PlaneGeometry(0.34, 0.15, 26, 12), n = makeNoise(23), A = q.attributes.position; for (let i = 0; i < A.count; i++) A.setZ(i, 0.010 * n(A.getX(i) * 26 + 9, A.getY(i) * 26 + 9) + 0.005 * n(A.getX(i) * 70, A.getY(i) * 70 + 5)); q.computeVertexNormals(); put(M.foil, at(q, P(545, 222, 1.32), [-0.5, Math.PI / 2, 0])); }
-
-  // ================================================================ brake booster and master cylinder (driver side, behind the bottle)
-  put(M.satin, aim(lathe([[0, -0.052], [0.075, -0.050], [0.112, -0.030], [0.118, -0.006], [0.118, 0.006], [0.108, 0.032], [0.060, 0.050], [0, 0.052]], 48), P(645, 238, 1.300), V(1, 0.05, 0)));
-  put(M.castDark, at(box(0.150, 0.040, 0.048, 0.010), P(640, 268, 1.290))); put(M.plastic, at(box(0.120, 0.044, 0.056, 0.012), P(640, 262, 1.330)));
-  put(M.plastic, at(lathe([[0, 0], [0.027, 0], [0.027, 0.016], [0.022, 0.021], [0, 0.021]], 24), P(655, 250, 1.352))); label('bayBrake', 0.036, 0.036, (c, w, h) => { c.fillStyle = '#d9b31c'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.46, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = `800 ${h * 0.20}px Arial`; c.textAlign = 'center'; c.fillText('DOT 4', w / 2, h * 0.57); }, P(655, 250, 1.352).add(V(0, 0.0216, 0)), [-Math.PI / 2, Math.PI / 2, 0]);
-
-  // ================================================================ coolant bottle: big translucent tank with a waist and a moulded seam, black cap at its inboard corner
-  { const c = P(706, 288, 1.300), tank = (m, w, h, d, y, r) => put(m, at(box(d, h, w, r), V(c.x, y, c.z)));
-    tank(M.bottle, 0.365, 0.185, 0.215, 1.300, 0.030); tank(M.coolant, 0.340, 0.082, 0.192, 1.258, 0.022); put(M.bottle, at(box(0.224, 0.006, 0.374, 0.0028), V(c.x, 1.318, c.z)));
-    for (const dz of [-0.105, 0.0, 0.105]) put(M.bottle, at(box(0.219, 0.150, 0.010, 0.004), V(c.x, 1.300, c.z + dz)));
-    put(M.bottle, at(new THREE.CylinderGeometry(0.030, 0.034, 0.024, 28), V(c.x - 0.040, 1.396, c.z + 0.125))); put(M.plastic, at(lathe([[0, 0], [0.036, 0], [0.0375, 0.004], [0.0375, 0.020], [0.033, 0.026], [0.014, 0.027], [0.014, 0.031], [0, 0.031]], 14), V(c.x - 0.040, 1.396, c.z + 0.125)));
-    for (const [dz, dy] of [[0.150, 0.045], [0.030, 0.060]]) put(M.bottle, at(new THREE.CylinderGeometry(0.011, 0.011, 0.040, 16).rotateZ(Math.PI / 2), V(c.x + 0.118, 1.290 + dy, c.z + dz)));
-    put(M.red, at(box(0.075, 0.060, 0.070, 0.008), P(782, 332, 1.270))); put(M.plastic, at(box(0.150, 0.110, 0.140, 0.010), P(778, 345, 1.190))); }
-
-  // ================================================================ centre: the cast aluminium crossover, compressor housing, turbo inlet
-  const stem = [P(393, 362, 1.215), P(397, 330, 1.275), P(394, 300, 1.330), P(384, 272, 1.368), P(376, 248, 1.385), P(388, 232, 1.385), P(418, 230, 1.378), P(452, 238, 1.360)];
-  pipe(M.cast, stem, (t) => 0.049 - 0.006 * Math.sin(t * Math.PI) + 0.004 * Math.exp(-(((t - 1) / 0.05) ** 2)) + 0.007 * Math.exp(-((t / 0.06) ** 2)), { n: 30, step: 0.008, tile: 0.05 });
-  pipe(M.cast, [P(386, 268, 1.366), P(362, 262, 1.352), P(338, 268, 1.336), P(318, 286, 1.312), P(306, 306, 1.275)], (t) => 0.036 - 0.012 * t, { n: 24, step: 0.008, tile: 0.05 });
-  for (const [p, r] of [[P(380, 258, 1.374), 0.055], [P(396, 345, 1.245), 0.058]]) put(M.cast, at(new THREE.SphereGeometry(r, 32, 20).scale(1, 0.86, 1), p));
-  put(M.cast, at(box(0.090, 0.012, 0.112, 0.006), P(384, 226, 1.350), [0, 0.3, 0.12])); for (const [du, dv] of [[-24, -8], [24, -8], [-24, 12], [24, 12]]) bolt(P(384 + du, 226 + dv, 1.361)); for (const y of [0.0, 0.5, 1.0]) put(M.cast, at(box(0.010, 0.060, 0.012, 0.003), P(372 + 26 * y, 285 + 24 * y, 1.338 - 0.03 * y)));
-  // scroll of the compressor under it, bead-blasted, with its bolted back plate
-  put(M.cast, aim(new THREE.TorusGeometry(0.066, 0.034, 20, 48).rotateX(Math.PI / 2), P(372, 312, 1.240), V(1, 0.15, 0.25))); put(M.castDark, aim(new THREE.CylinderGeometry(0.060, 0.074, 0.050, 40), P(368, 300, 1.235), V(1, 0.15, 0.25))); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; bolt(P(376, 318, 1.240).add(V(0.034, Math.sin(a) * 0.082, Math.cos(a) * 0.082)), V(1, 0.15, 0.25), 0.0055); }
-  // yellow dipstick loop and the black covers behind and beside the casting
-  put(M.yellow, aim(new THREE.TorusGeometry(0.014, 0.0042, 10, 26), P(474, 240, 1.392), V(0.2, 0.3, 1))); put(M.yellow, at(lathe([[0, 0], [0.013, 0], [0.013, 0.016], [0.010, 0.020], [0, 0.020]], 20), P(474, 243, 1.362))); pipe(M.steel, [P(474, 243, 1.362), P(478, 250, 1.28), P(486, 262, 1.16)], 0.0045, { n: 8 });
-  put(M.plastic, at(box(0.120, 0.060, 0.170, 0.014), P(520, 246, 1.300), [0, 0.2, 0.05])); put(M.satin, at(box(0.070, 0.050, 0.080, 0.010), P(560, 285, 1.270), [0, -0.3, 0])); put(M.plastic, at(new THREE.CylinderGeometry(0.034, 0.036, 0.040, 26), P(560, 288, 1.300))); for (let i = 0; i < 5; i++) put(M.satin, at(new THREE.TorusGeometry(0.0345, 0.0016, 8, 30).rotateX(Math.PI / 2), P(560, 288, 1.286 + i * 0.007)));
-
-  // ================================================================ charge-air pipe: the big satin metal bend from the casting to the driver's side
-  { const cac = pipe(M.tube, [P(430, 284, 1.330), P(452, 272, 1.352), P(486, 270, 1.358), P(522, 283, 1.345), P(558, 304, 1.315), P(592, 326, 1.270), P(622, 344, 1.215), P(650, 356, 1.160)], 0.0405, { n: 34, step: 0.008 }); band(cac, 0.035, 0.0420, 0.016); band(cac, 0.70, 0.0412, 0.010, M.steel); put(M.rubber, aim(lathe([[0.0425, -0.030], [0.0455, -0.026], [0.0455, 0.026], [0.0425, 0.030]], 34), cac.cv.getPointAt(0.01), cac.cv.getTangentAt(0.01))); band(cac, 0.0, 0.0455, 0.010);
-    label('bayCac', 0.050, 0.018, (c, w, h) => { c.fillStyle = '#eef0ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; for (let i = 0; i < 30; i++) c.fillRect(w * 0.05 + i * w * 0.021, h * 0.12, (i * 7 % 3 + 1) * 1.6, h * 0.46); c.font = `700 ${h * 0.24}px Arial`; c.fillText('PC34 6C646 BB', w * 0.05, h * 0.86); }, cac.cv.getPointAt(0.52).add(V(0.020, 0.0372, 0)), [-1.05, Math.PI / 2, 0.55]); }
-  // its return: black boots and a corrugated, sleeved hose down the driver's side
-  { const h = pipe(M.rubber, [P(498, 358, 1.225), P(530, 352, 1.240), P(575, 354, 1.245), P(610, 357, 1.240)], (t) => 0.037 + 0.004 * Math.exp(-((t / 0.10) ** 2)) + 0.004 * Math.exp(-(((t - 1) / 0.10) ** 2)), { n: 28 }); band(h, 0.06, 0.0415); band(h, 0.95, 0.0415);
-    pipe(M.braid, [P(610, 357, 1.240), P(660, 354, 1.255), P(705, 350, 1.255), P(735, 354, 1.245)], corr(0.035, 0.003, 0.010), { n: 26, step: 0.0028, tile: 0.016 }); const e = pipe(M.rubber, [P(735, 354, 1.245), P(762, 376, 1.225), P(784, 408, 1.185), P(796, 440, 1.120)], corr(0.036, 0.006, 0.018), { n: 28, step: 0.0035 }); band(e, 0.03, 0.0420); }
-
-  // ================================================================ passenger side: batteries, air box, bellows and intake tube
-  { const b = P(48, 318, 1.290); put(M.plastic, at(box(0.185, 0.200, 0.260, 0.008), V(b.x, 1.240, b.z))); put(M.satin, at(box(0.178, 0.014, 0.252, 0.005), V(b.x, 1.346, b.z))); for (let i = 0; i < 6; i++) put(M.plastic, at(new THREE.CylinderGeometry(0.0115, 0.0115, 0.006, 18), V(b.x - 0.046, 1.355, b.z - 0.098 + i * 0.039)));
-    put(M.grey, at(box(0.022, 0.012, 0.270, 0.004), V(b.x + 0.030, 1.357, b.z))); put(M.red, at(box(0.070, 0.046, 0.082, 0.010), P(125, 302, 1.352))); put(M.red, at(box(0.030, 0.026, 0.050, 0.007), P(108, 318, 1.345), [0, 0.5, 0])); pipe(M.rubber, [P(135, 306, 1.340), P(158, 322, 1.315), P(170, 300, 1.290), P(172, 268, 1.230)], 0.0095, { n: 12 }); pipe(M.rubber, [P(20, 296, 1.358), P(14, 278, 1.350), P(26, 256, 1.310), P(40, 235, 1.220)], 0.0095, { n: 12 }); bolt(P(20, 296, 1.360));
-    label('bayBattery', 0.150, 0.088, (c, w, h) => { c.fillStyle = '#e9e9e4'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d3f86'; c.fillRect(0, 0, w, h * 0.24); c.fillStyle = '#fff'; c.font = `800 ${h * 0.17}px Arial`; c.fillText('BATTERY', w * 0.05, h * 0.18); c.fillStyle = '#c92a20'; c.fillRect(w * 0.05, h * 0.32, w * 0.9, h * 0.13); c.fillStyle = '#222'; c.font = `600 ${h * 0.085}px Arial`; for (let i = 0; i < 4; i++) c.fillText('DANGER  EXPLOSIVE GASES  SHIELD EYES', w * 0.05, h * (0.58 + i * 0.11), w * 0.9); }, V(b.x + 0.002, 1.3536, b.z + 0.030), [-Math.PI / 2, Math.PI / 2, 0]); }
-  { const c = P(52, 384, 1.260); put(M.plastic, at(box(0.215, 0.170, 0.250, 0.016), V(c.x, 1.215, c.z))); put(M.satin, at(box(0.200, 0.040, 0.236, 0.014), V(c.x, 1.312, c.z))); for (let i = 0; i < 5; i++) put(M.satin, at(box(0.150, 0.006, 0.006, 0.002), V(c.x, 1.334, c.z - 0.080 + i * 0.040))); for (const s of [-1, 1]) put(M.steel, at(box(0.008, 0.040, 0.016, 0.002), V(c.x + 0.108, 1.292, c.z + s * 0.080)));
-    label('bayAir', 0.125, 0.052, (k, w, h) => { k.fillStyle = '#f3f1ea'; k.fillRect(0, 0, w, h); k.fillStyle = '#e07b1c'; k.fillRect(0, 0, w, h * 0.36); k.fillStyle = '#111'; k.font = `800 ${h * 0.26}px Arial`; k.fillText('⚠ WARNING', w * 0.06, h * 0.28); k.font = `600 ${h * 0.12}px Arial`; for (let i = 0; i < 4; i++) k.fillText('FAN CAN START AT ANY TIME. KEEP HANDS CLEAR', w * 0.05, h * (0.50 + i * 0.14), w * 0.9); }, V(c.x - 0.040, 1.3375, c.z + 0.010), [-Math.PI / 2, Math.PI / 2, 0]);
-    const bel = pipe(M.rubber, [P(96, 366, 1.275), P(130, 358, 1.290), P(168, 354, 1.300), P(208, 352, 1.305)], corr(0.058, 0.009, 0.021), { n: 36, step: 0.0032 }); band(bel, 0.02, 0.0665); band(bel, 0.975, 0.0665);
-    pipe(M.satin, [P(206, 352, 1.305), P(250, 348, 1.312), P(296, 342, 1.314), P(338, 337, 1.308), P(376, 336, 1.292)], (t) => 0.0615 - 0.006 * t + 0.005 * Math.exp(-(((t - 0.96) / 0.035) ** 2)) + 0.0045 * Math.exp(-((t / 0.03) ** 2)), { n: 40, step: 0.007 }); put(M.cast, aim(lathe([[0.050, -0.022], [0.0625, -0.020], [0.0625, 0.008], [0.052, 0.022], [0.040, 0.030]], 44), P(384, 336, 1.288), V(0, -0.1, -1))); }
-  // behind them: alternator, two black canisters, the brown heat-stained flex pipe, fuel lines, connectors
-  { const a = P(205, 292, 1.270); put(M.cast, aim(lathe([[0, -0.058], [0.050, -0.056], [0.066, -0.040], [0.066, 0.036], [0.052, 0.056], [0, 0.058]], 44), a, V(1, 0.1, 0.1))); for (let i = 0; i < 16; i++) { const t = i / 16 * 6.283; put(M.castDark, at(box(0.050, 0.0045, 0.011, 0.001), a.clone().add(V(-0.002, Math.sin(t) * 0.0655, Math.cos(t) * 0.0655)), [-t, 0, 0])); } put(M.steel, aim(new THREE.CylinderGeometry(0.024, 0.024, 0.024, 30), a.clone().add(V(0.068, 0.006, 0.006)), V(1, 0.1, 0.1)));
-    for (const [u, v] of [[158, 246], [196, 250]]) { const p = P(u, v, 1.300); put(M.plastic, at(new THREE.CylinderGeometry(0.041, 0.041, 0.120, 32), p)); put(M.satin, at(lathe([[0, 0], [0.043, 0], [0.043, 0.014], [0.030, 0.022], [0, 0.022]], 32), p.clone().add(V(0, 0.058, 0)))); }
-    const fx = pipe(M.hot, [P(222, 312, 1.255), P(246, 292, 1.300), P(268, 278, 1.318), P(296, 272, 1.310)], corr(0.0205, 0.0045, 0.0095), { n: 26, step: 0.0020 }); for (const t of [0.0, 1.0]) put(M.steel, aim(new THREE.CylinderGeometry(0.031, 0.031, 0.010, 30), fx.cv.getPointAt(t), fx.cv.getTangentAt(t))); pipe(M.cast, [P(176, 316, 1.250), P(205, 322, 1.282), P(236, 312, 1.290), P(268, 300, 1.292), P(300, 298, 1.300)], 0.0125, { n: 16 });
-    pipe(M.rubber, [P(240, 214, 1.36), P(262, 226, 1.385), P(296, 232, 1.385), P(338, 234, 1.375)], 0.0150, { n: 14 }); for (const [a1, b1, y, r] of [[[90, 246], [150, 226], 1.33, 0.0055], [[120, 262], [215, 232], 1.345, 0.0050], [[210, 256], [330, 252], 1.340, 0.0055], [[236, 268], [320, 246], 1.350, 0.0045], [[96, 286], [176, 276], 1.325, 0.0060], [[70, 232], [130, 280], 1.300, 0.0070]]) { const p = P(...a1, y), q = P(...b1, y + 0.01); pipe(M.rubber, [p, p.clone().lerp(q, 0.3).add(V(0.02, 0.022, 0)), p.clone().lerp(q, 0.7).add(V(-0.02, 0.018, 0)), q], r, { n: 9 }); }
-    for (const [u, v, w] of [[200, 212, 0.040], [214, 220, 0.024], [95, 262, 0.026], [186, 270, 0.028], [150, 218, 0.022]]) put(M.white, at(box(0.022, 0.020, w, 0.004), P(u, v, 1.372), [0, u, 0.2])); for (const [u, v] of [[140, 236], [172, 232], [230, 244], [120, 250], [255, 252]]) put(M.plastic, at(box(0.034, 0.030, 0.042, 0.005), P(u, v, 1.352), [0.1, v, 0])); }
-
-  // ================================================================ fan, shroud, radiator end tanks
-  const fan = new THREE.Group(); fan.name = 'engineFan'; fan.position.set(4.905, 1.000, 0.045); g.add(fan);
-  { const parts = [], hub = lathe([[0, -0.020], [0.070, -0.020], [0.082, -0.008], [0.082, 0.016], [0.052, 0.026], [0, 0.026]], 32).rotateZ(-Math.PI / 2).toNonIndexed(); parts.push(hub); for (let i = 0; i < 11; i++) { const b = new THREE.BoxGeometry(0.006, 0.205, 0.084, 1, 6, 4), A = b.attributes.position; for (let k = 0; k < A.count; k++) { const y = A.getY(k) + 0.105, z = A.getZ(k); A.setXYZ(k, A.getX(k) + z * 0.55 + 0.02 * (z / 0.042) ** 2, y + 0.070, z * (0.75 + y * 1.6) + 0.10 * y * y); } b.computeVertexNormals(); parts.push(b.toNonIndexed().rotateX(i / 11 * Math.PI * 2)); } const m = new THREE.Mesh(mergeGeometries(parts), M.satin); m.castShadow = true; fan.add(m); }
-  { const cy = 0.995, cz = 0.045, prof = [[4.885, 0.300], [4.872, 0.318], [4.872, 0.332], [4.900, 0.348], [4.960, 0.358], [5.015, 0.352], [5.030, 0.330]], N = 64, pos = [], uv = [], idx = [], n = prof.length; for (let i = 0; i <= N; i++) { const a = -0.25 + (Math.PI + 0.5) * i / N; prof.forEach(([x, r], j) => { const R = r + (j > 1 && j < 6 ? 0.0022 * Math.max(0, Math.cos(a * 26)) ** 8 : 0); pos.push(x, cy + Math.sin(a) * R, cz + Math.cos(a) * R); uv.push(i / 8, j / 6); if (i && j) { const A = (i - 1) * n + j - 1, C = i * n + j - 1; idx.push(A, C, A + 1, A + 1, C, C + 1); } }); }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeVertexNormals(); const ds = M.plastic.clone(); ds.name = 'bayShroud'; ds.side = THREE.DoubleSide; put(ds, q);
-    const s = new THREE.Shape([[-0.66, 0.90], [0.66, 0.90], [0.66, 1.285], [0.42, 1.315], [-0.42, 1.315], [-0.66, 1.285]].map(([a, b]) => new THREE.Vector2(a, b))); s.holes.push(new THREE.Path().absarc(-cz, cy, 0.335, 0, Math.PI * 2, true)); put(ds, new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: 48 }).rotateY(Math.PI / 2).translate(5.022, 0, 0)); put(M.dark, at(box(0.030, 0.42, 1.36, 0.004), V(5.055, 1.08, 0))); put(M.plastic, at(box(0.060, 0.052, 1.40, 0.012), V(5.058, 1.305, 0))); }
-
-  // ================================================================ fillers at the front: coolant cap, filter canister, pale rail
-  { const p = P(100, 392, 1.330); put(M.plastic, at(new THREE.CylinderGeometry(0.030, 0.040, 0.050, 30), p.clone().add(V(0, -0.024, 0)))); put(M.plastic, at(lathe([[0, 0], [0.0385, 0], [0.0385, 0.013], [0.034, 0.019], [0, 0.020]], 12), p)); label('bayCap', 0.056, 0.056, (c, w, h) => { c.fillStyle = '#121314'; c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.fill(); c.strokeStyle = c.fillStyle = '#e7c41c'; c.lineWidth = w * 0.045; c.beginPath(); c.arc(w / 2, h / 2, w * 0.40, 0, 7); c.stroke(); c.font = `800 ${h * 0.13}px Arial`; c.textAlign = 'center'; c.fillText('COOLANT', w / 2, h * 0.42); c.beginPath(); c.moveTo(w * 0.28, h * 0.62); c.lineTo(w * 0.72, h * 0.62); c.moveTo(w * 0.5, h * 0.5); c.lineTo(w * 0.5, h * 0.72); c.stroke(); }, p.clone().add(V(0, 0.0206, 0)), [-Math.PI / 2, Math.PI / 2, 0]);
-    put(M.white, at(box(0.030, 0.026, 0.215, 0.008), P(172, 388, 1.318), [0.10, 0.04, 0])); put(M.white, at(box(0.060, 0.030, 0.026, 0.008), P(232, 376, 1.316), [0, 0.25, 0])); }
-  { const p = P(620, 398, 1.270); put(M.satin, at(lathe([[0, -0.060], [0.066, -0.060], [0.072, -0.050], [0.075, 0.020], [0.080, 0.024], [0.080, 0.036], [0.074, 0.042], [0.040, 0.050], [0, 0.050]], 48), p)); put(M.plastic, at(lathe([[0, 0], [0.034, 0], [0.036, 0.004], [0.036, 0.018], [0.031, 0.024], [0, 0.024]], 12), p.clone().add(V(0, 0.048, 0)))); put(M.plastic, at(box(0.056, 0.010, 0.014, 0.003), p.clone().add(V(0, 0.075, 0)))); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; put(M.satin, at(box(0.030, 0.0030, 0.0028, 0.001), p.clone().add(V(Math.cos(a) * 0.058, 0.0465, Math.sin(a) * 0.058)), [0, -a, -0.2])); } }
-
-  // ================================================================ hoses across the front, as in the picture
-  const T = pipe(M.rubber, [P(16, 408, 1.300), P(28, 424, 1.318), P(80, 428, 1.330), P(180, 430, 1.334), P(262, 434, 1.334), P(312, 432, 1.336), P(342, 414, 1.342), P(354, 378, 1.352), P(357, 340, 1.366), P(356, 304, 1.374)], 0.0135, { n: 18 }); band(T, 0.055, 0.0140); band(T, 0.50, 0.0140, 0.009, M.plastic);
-  const F = pipe(M.rubber, [P(240, 414, 1.326), P(300, 418, 1.334), P(370, 428, 1.336), P(440, 432, 1.336), P(512, 432, 1.336)], 0.0145, { n: 18 }); band(F, 0.02, 0.0150); const B2 = pipe(M.braid, [P(512, 432, 1.336), P(580, 430, 1.336), P(650, 428, 1.334), P(702, 426, 1.332)], 0.0165, { n: 20, tile: 0.014 }); band(B2, 0.0, 0.0165, 0.016, M.plastic); band(B2, 1.0, 0.0165, 0.016, M.plastic); pipe(M.rubber, [P(702, 426, 1.332), P(738, 422, 1.330), P(746, 406, 1.326), P(730, 388, 1.316), P(706, 372, 1.290), P(690, 362, 1.240)], 0.0150, { n: 18 });
-  pipe(M.rubber, [P(200, 300, 1.352), P(250, 303, 1.368), P(300, 303, 1.374), P(356, 304, 1.374), P(398, 308, 1.374), P(414, 326, 1.366), P(428, 340, 1.348)], 0.0118, { n: 16 }); const H3 = pipe(M.rubber, [P(416, 330, 1.366), P(430, 318, 1.374), P(470, 324, 1.374), P(530, 332, 1.366), P(600, 340, 1.350), P(668, 344, 1.340), P(716, 336, 1.340), P(730, 318, 1.346), P(724, 292, 1.356), P(712, 280, 1.350)], 0.0128, { n: 16 }); band(H3, 0.985, 0.0132);
-  const H4 = pipe(M.rubber, [P(404, 354, 1.330), P(420, 338, 1.352), P(470, 340, 1.354), P(540, 346, 1.344), P(610, 352, 1.330), P(690, 354, 1.318), P(736, 342, 1.320), P(744, 326, 1.330)], 0.0105, { n: 14 }); void H4; pipe(M.rubber, [P(662, 278, 1.344), P(668, 296, 1.356), P(670, 320, 1.352), P(664, 340, 1.336)], 0.0092, { n: 14 }); pipe(M.rubber, [P(744, 304, 1.352), P(772, 302, 1.352), P(800, 304, 1.345)], 0.0070, { n: 12 });
-  pipe(M.rubber, [P(520, 344, 1.340), P(494, 350, 1.342), P(480, 372, 1.334), P(486, 402, 1.322), P(504, 424, 1.318)], 0.0048, { n: 10 }); pipe(M.rubber, [P(560, 350, 1.336), P(548, 338, 1.350), P(520, 316, 1.352), P(500, 300, 1.330)], 0.0062, { n: 10 });
-  put(M.plastic, at(box(0.034, 0.034, 0.040, 0.008), P(303, 303, 1.374))); put(M.plastic, at(box(0.030, 0.032, 0.036, 0.008), P(412, 320, 1.372))); for (const [u, v, y] of [[242, 432, 1.346], [192, 431, 1.346], [348, 304, 1.386], [552, 336, 1.374]]) put(M.white, at(box(0.018, 0.022, 0.012, 0.003), P(u, v, y)));
-  label('bayHoseText', 0.30, 0.011, (c, w, h) => { c.fillStyle = 'rgba(214,214,208,0.8)'; c.font = `600 ${h * 0.72}px Arial`; c.fillText('PC34-18K580-AC   6.7L   EPDM   10/24   PC34-18K580-AC', 4, h * 0.76, w - 8); }, P(150, 430, 1.334).add(V(0.0098, 0.0098, 0)), [-0.80, Math.PI / 2, 0]);
-
-  // ================================================================ black closing panel from the radiator to the grille: stepped, ribbed, push clips, the hood latch's guide block
-  { const NX = 26, NZ = 150, pos = [], uv = [], idx = [], ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-    for (let i = 0; i <= NX; i++) for (let k = 0; k <= NZ; k++) { const u = i / NX, z = -0.785 + 1.57 * k / NZ, az = Math.abs(z), x = 5.075 + 0.195 * u; let y = 1.342 - 0.030 * u - 0.028 * ss(0.10, 0.22, u) + 0.004 * Math.max(0, Math.cos(z * 42)) ** 12 * ss(0.25, 0.35, u) * (1 - ss(0.80, 0.92, u)); y += 0.011 * ss(0.44, 0.50, u) * (1 - ss(0.74, 0.80, u)) * (1 - ss(0.50, 0.56, az)); y -= 0.020 * ss(0.92, 1, u); pos.push(bowX(x, z), y, z); uv.push(x * 8, z * 8); if (i && k) { const A = (i - 1) * (NZ + 1) + k - 1, C = i * (NZ + 1) + k - 1; idx.push(A, C, A + 1, A + 1, C, C + 1); } }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx.reverse()); q.computeVertexNormals(); const m = std('bayPanel', 0x17181a, 0.62, 0, { side: THREE.DoubleSide, bumpMap: castGrain(), bumpScale: 0.35 }); put(m, q);
-    for (const [x, z] of [[5.240, 0.42], [5.244, -0.36], [5.232, -0.66], [5.228, 0.68], [5.246, 0.03], [5.092, 0.55], [5.092, -0.55], [5.092, 0.0]]) { const p = V(bowX(x, z), 1.3045 + (x < 5.15 ? 0.036 : 0), z); put(M.satin, at(lathe([[0, 0.004], [0.006, 0.0038], [0.0115, 0.002], [0.0120, 0]].reverse(), 22), p)); put(M.dark, at(new THREE.CylinderGeometry(0.0045, 0.0045, 0.0012, 16), p.clone().add(V(0, 0.0040, 0)))); }
-    put(M.grey, at(box(0.052, 0.026, 0.066, 0.012), V(bowX(5.200, -0.585), 1.322, -0.585))); }
-
-  // ---------------------------------------------------------------- everything stays clear of the closed hood (its lining hangs 4 cm under the skin)
-  for (const [m, list] of bin) {
-    const geo = mergeGeometries(list, false), A = geo.attributes.position; for (let i = 0; i < A.count; i++) { const X = clamp(unbowX(A.getX(i), A.getZ(i)), 3.95, 5.245), lim = hoodSkin(X, A.getZ(i)) - 0.052 - (X > 5.12 ? 0.01 : 0); if (A.getY(i) > lim) A.setY(i, lim); }
-    const q = new THREE.Mesh(geo, m); q.name = 'bay_' + m.name; q.castShadow = !m.transparent; q.receiveShadow = true; if (m.transparent) q.renderOrder = 1; g.add(q);
-  }
+export function buildEngineBay(root, front) {
+  const g = new THREE.Group(); g.name = 'engineBay'; root.add(g); const fan = new THREE.Group(); fan.name = 'engineFan'; g.add(fan);
+  const M = bayMaterials(), B = new Bay(), X = bits(B, M);
+  // firewall and floor: dark, so nothing is seen through to the ground; the strip closes the view into the cab behind the hood's rear edge
+  B.put(M.low, at(box(0.02, 0.62, 1.74, 0.004, { sub: 0.1 }), V(3.985, 1.145, 0)), 0x101011); B.put(M.low, at(box(1.20, 0.02, 1.36, 0.004, { sub: 0.1 }), V(4.55, 0.86, 0)), 0x101011); B.put(M.low, at(box(0.008, 0.112, 1.62, 0.002, { sub: 0.2 }), V(3.934, 1.452, 0)), 0x101011);
+  passengerSide(B, M, X); engineMiddle(B, M, X); coolantBottle(B, M, X); frontEnd(B, M, X, fan); driverSide(B, M, X); cowlFront(B, M, X);
+  B.build(g);
+  // the light comes in as the hood goes up
+  const lid = front?.hoodPivot, look = () => { const t = clamp((lid ? lid.rotation.z / 0.98 : 1) * 1.25, 0, 1); bayOpen.value = t * t * (3 - 2 * t); }; g.traverse((o) => { if (o.isMesh) o.onBeforeRender = look; });
   return { group: g, fan };
 }

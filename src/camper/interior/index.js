@@ -1,6 +1,7 @@
 // Camper interior — Northern Lite 10-2EXCD LE wet bath. Orchestrates every
 // interior module; each is isolated so one failure doesn't take down the rest.
 // Owns device-bus ids 'tv' and 'radio'. See docs/FEATURE_MAP.md.
+import { pause } from '../../core/pace.js';
 import * as THREE from 'three';
 import { buildKitchenCabinets } from './kitchen/cabinets.js';
 import { buildRange } from './kitchen/range.js';
@@ -23,7 +24,7 @@ import { whenStopped } from '../../core/clash.js';
 import { flash } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 
-export function buildCamperInterior(app) {
+export async function buildCamperInterior(app) {
   const root = new THREE.Group();
   root.name = 'camperInterior';
   app.root.add(root);
@@ -47,7 +48,7 @@ export function buildCamperInterior(app) {
     });
   };
   for (const [name, fn] of steps) {
-    try { ctx.mods[name] = fn(ctx); }
+    await pause(); try { ctx.mods[name] = fn(ctx); }
     catch (err) { failed.push(name); console.error(`[interior] ${name} failed:`, err); }
     tag(name.replace(/\s+/g, ''));
   }
