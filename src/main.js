@@ -29,6 +29,7 @@ import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat } from './core/preheat.js';
 import { flash, activate } from './core/interact.js';
 import { getLight } from './core/lights.js';
+import { arrived, dismiss } from './core/far.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
@@ -63,7 +64,7 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
-    lap(name); if (app.quality === 'mobile') shrinkTextures(app.root);      // at once: all prints at full size together are too much for a phone
+    lap(name); if (app.quality === 'mobile') { await arrived(); shrinkTextures(app.root); }      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
@@ -96,7 +97,7 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
-lap('forest and light'); const phone = app.quality === 'mobile';
+await arrived(); lap('forest and light'); const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30)); lap('slim');
@@ -105,7 +106,7 @@ if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.err
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); } lap('headspace');
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
-try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs');
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); dismiss();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');

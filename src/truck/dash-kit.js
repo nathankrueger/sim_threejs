@@ -2,7 +2,8 @@
 // Dash parts are authored in a face frame: a = right, b = up the face, c = toward the seats.
 import * as THREE from 'three';
 import { TM } from './mats.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../core/geomfast.js';
+import { far } from '../core/far.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 
@@ -42,14 +43,13 @@ export const DM = {
 function grain(hex, rough) {
   const N = 512, n = parseInt(hex.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], L = new Float32Array(N);
   for (const [w, k] of [[1, 0.42], [3, 0.34], [7, 0.24], [16, 0.16]]) for (let y = 0; y < N; y += w) { const v = (rnd() - 0.5) * 2 * k; for (let i = y; i < Math.min(N, y + w); i++) L[i] += v; }
-  const E = Array.from({ length: N }, () => [rnd() * 6.283, 0.25 + rnd() * 0.45]), lines = (f) => tiled(N, N, [1, 2.6], (g) => { const im = g.createImageData(N, N); for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) { const c = f(L[y] * (1 + E[y][1] * Math.sin(x / N * 6.283 + E[y][0]))); im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); }, false);
-  const map = lines((v) => base.map((c) => c * (1 + v * 0.075))); map.colorSpace = THREE.SRGBColorSpace;
-  return { map, roughnessMap: lines((v) => { const r = 255 * (rough + v * 0.05); return [r, r, r]; }) };
+  const E = Array.from({ length: N }, () => [rnd() * 6.283, 0.25 + rnd() * 0.45]), sheet = () => { let k; const t = tiled(N, N, [1, 2.6], (g) => { k = g; }, false); return [t, k]; }, [map, a] = sheet(), [roughnessMap, b] = sheet(); map.colorSpace = THREE.SRGBColorSpace;
+  far('hairlines', [L, E, base, rough], (px) => { a.putImageData(new ImageData(px.col, N, N), 0, 0); b.putImageData(new ImageData(px.rgh, N, N), 0, 0); }); return { map, roughnessMap };
 }
 /** moulded pebble: 64 mm of 0.9 mm grains, seamless */
 function pebble() {
-  const S = 512, C = 72, px = S / C, P = Array.from({ length: C * C }, () => [0.2 + rnd() * 0.6, 0.2 + rnd() * 0.6, 0.75 + rnd() * 0.25]);
-  return tiled(S, S, [1 / 0.064, 1 / 0.064], (g) => { const im = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let a = 9, b = 9, h = 1; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = P[((iy + j + C) % C) * C + ((ix + i + C) % C)], d = Math.hypot(ix + i + q[0] - fx, iy + j + q[1] - fy); if (d < a) { b = a; a = d; h = q[2]; } else if (d < b) b = d; } const v = 255 * h * Math.min(1, (b - a) * 2.2), o = (y * S + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+  const S = 512, C = 72, P = Array.from({ length: C * C }, () => [0.2 + rnd() * 0.6, 0.2 + rnd() * 0.6, 0.75 + rnd() * 0.25]);
+  return tiled(S, S, [1 / 0.064, 1 / 0.064], (g) => far('pebble', [S, C, P], (px) => g.putImageData(new ImageData(px, S, S), 0, 0)), false);
 }
 /** alpha of the threads: eight stitches of a plain row (lower half), four crossings of a lacing (upper half) per tile */
 function threads() {

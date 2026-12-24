@@ -2,7 +2,7 @@
 // arched padded valances, the rumpled duvet, pillows, carpet and the
 // twin-lens dome light. Geometry (plus UVs / grain direction) and the fabrics only used here.
 import * as THREE from 'three';
-import { generateSet, leatherette } from '../../core/textures.js';
+import { farSet, leatherette } from '../../core/textures.js';
 import { makeNoise, fbm, hexToRgb, rng } from '../../core/noise.js';
 import { mergeAt, boxGeo } from './kit.js';
 import { NU, NV, DATA as DUVET } from './duvet.data.js';
@@ -98,18 +98,7 @@ export function cushionVinyl(tone, seam) {
   let set, color = 0xffffff;
   if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x181818 : 0x8c878a; }
   else {
-    const n = makeNoise(151), n2 = makeNoise(152), H = 512, W = 512, mm = 80 / W, ST = 19;        // mm per pixel; stitches per tile
-    set = generateSet(`cushionSheet_${tone}`, W, H, (u, v) => {
-      const d = (u < 0.5 ? u : 1 - u) * 80, near = Math.exp(-d / 6.5);                             // mm from the seam
-      const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4);
-      const puck = fbm(n2, u, v, { freqX: 2, freqY: 13, octaves: 2 }) * near * 0.42 * (1 - Math.exp(-d / 1.2));
-      const f = (v * ST) % 1, on = f > 0.12 && f < 0.88 && d < 0.34;
-      const hole = Math.exp(-((d / 0.5) ** 2)) * (on ? 0 : 1);
-      let h = peb * 0.045 + puck - 0.30 * Math.exp(-((d / 1.3) ** 2)) - hole * 0.10 + (on ? 0.16 * (1 - (d / 0.34) ** 2) : 0);
-      const t = (0.965 + peb * 0.05) * (1 - 0.20 * Math.exp(-((d / 1.6) ** 2)));
-      const c = on ? thread : base;
-      return [c[0] * t, c[1] * t, c[2] * t, h, 0.5];
-    }, { normalStrength: 1 / (2 * mm), roughness: false });
+    set = farSet(`cushionSheet_${tone}`, 512, 512, 'cushionSheet', [base, thread], { roughness: false });
   }
   const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${key}`, color, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.44 : 0.52, clearcoat: tone === 'black' ? 0.35 : 0.12, clearcoatRoughness: 0.34 });
   m.normalScale.set(0.75, 0.75); _vinyl.set(key, m); return m;
@@ -181,19 +170,10 @@ const _cloth = new Map();
 /** 'stripe': grey-on-white ticking at 7.5 mm (3085); 'sheet': light mauve-grey fitted sheet; 'black': quilted sham cotton */
 export function clothMat(kind) {
   if (_cloth.has(kind)) return _cloth.get(kind);
-  const n = makeNoise(161), n2 = makeNoise(162), n3 = makeNoise(163);
-  const crumple = generateSet('clothCrumple', 256, 256, (u, v) => {                                // soft creases, 0.45 m per tile
-    const wu = u + 0.02 * fbm(n3, u, v, { freqX: 5, freqY: 5, octaves: 2 }), r = 1 - Math.min(1, Math.abs(fbm(n, wu, v, { freqX: 6, freqY: 5, octaves: 2 })) * 2.2);
-    const h = 0.9 * r * r * (3 - 2 * r) + 1.7 * fbm(n2, wu, v, { freqX: 9, freqY: 11, octaves: 3, gain: 0.42 });
-    return [255, 255, 255, h, 0.9];
-  }, { normalStrength: 1 / (2 * 450 / 256), roughness: false }).normalMap;
+  const crumple = farSet('clothCrumple', 256, 256, 'clothCrumple', [], { roughness: false }).normalMap;      // soft creases, 0.45 m per tile
   let map = null, color = 0xffffff, rough = 0.93, k = 0.35;
   if (kind === 'stripe') {
-    const w = hexToRgb('#cac4ba'), g = hexToRgb('#4d4c50'), R = rng(77), weft = Array.from({ length: 512 }, () => R());
-    map = generateSet('duvetStripe', 512, 512, (u, v, x, y) => {                                  // 60 mm tile: 8 stripes, yarn-dyed with white flecks
-      const p = (u * 8) % 1, e = 0.035, a = clamp((p - 0.02) / e, 0, 1) * clamp((0.50 - p) / e, 0, 1), fl = ((x >> 1) + (y >> 1)) % 2 ? 0.08 : 0, t = 0.96 + 0.05 * weft[(y * 7 + (x >> 2) * 13) % 512];
-      return [0, 1, 2].map((c) => lerp(w[c], lerp(g[c], w[c], fl + 0.10 * weft[(x * 5 + (y >> 2) * 31) % 512]), a) * t).concat([0, 0.9]);
-    }, { roughness: false }).map;
+    map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // 60 mm tile: 8 stripes, yarn-dyed with white flecks
     map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
   } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x262627; rough = 1; k = 0.45; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;

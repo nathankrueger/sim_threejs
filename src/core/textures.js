@@ -3,7 +3,8 @@
 // roughness (0..1); we derive normal maps from height. All sets tile.
 import * as THREE from 'three';
 import { getImage, isTurned } from './download.js';
-import { makeNoise, fbm, heightToNormal, hexToRgb, mix, clamp01, rng } from './noise.js';
+import { makeNoise, fbm, hexToRgb, mix, clamp01, rng, pixels } from './noise.js';
+import { far } from './far.js';
 
 const cache = new Map();
 
@@ -19,7 +20,7 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
   t.anisotropy = 8;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (isTurned(canvas)) t.flipY = false;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;
 }
@@ -48,116 +49,39 @@ export function surface(name) {
  */
 export function generateSet(name, w, h, fn, { normalStrength = 2, roughness = true } = {}) {
   if (cache.has(name)) return cache.get(name);
-  const col = new Uint8ClampedArray(w * h * 4);
-  const hgt = new Float32Array(w * h);
-  const rgh = roughness ? new Uint8ClampedArray(w * h * 4) : null;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const o = fn(x / w, y / h, x, y);
-      const i = y * w + x, j = i * 4;
-      col[j] = o[0]; col[j + 1] = o[1]; col[j + 2] = o[2]; col[j + 3] = 255;
-      hgt[i] = o[3] ?? 0.5;
-      if (rgh) { const r = clamp01(o[4] ?? 0.5) * 255; rgh[j] = r; rgh[j + 1] = r; rgh[j + 2] = r; rgh[j + 3] = 255; }
-    }
-  }
-  const set = {
-    map: tex(toCanvas(w, h, col)),
-    normalMap: tex(toCanvas(w, h, heightToNormal(hgt, w, h, normalStrength)), { srgb: false }),
-    roughnessMap: rgh ? tex(toCanvas(w, h, rgh), { srgb: false }) : null,
-  };
+  const { col, nor, rgh } = pixels(w, h, fn, { normalStrength, roughness });
+  const set = { map: tex(toCanvas(w, h, col)), normalMap: tex(toCanvas(w, h, nor), { srgb: false }), roughnessMap: rgh ? tex(toCanvas(w, h, rgh), { srgb: false }) : null };
   cache.set(name, set);
   return set;
 }
 
-/** Leatherette with pebble grain. color = hex. `fine`: upholstery vinyl with ~1.3 mm pebble, 80 mm per tile, no roughness map (3102, 3104). */
-export function leatherette(name, hex, { perforated = false, fine = false } = {}) {
-  const n = makeNoise(51 + name.length), n2 = makeNoise(57);
-  const base = hexToRgb(hex);
-  if (fine) return generateSet('leather_' + name, 512, 512, (u, v) => {
-    const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4), t = 0.965 + peb * 0.05;
-    return [base[0] * t, base[1] * t, base[2] * t, peb * 0.045, 0.5];                              // height in mm
-  }, { normalStrength: 512 / 160, roughness: false });
-  return generateSet('leather_' + name, 512, 512, (u, v, x, y) => {
-    const cell = Math.abs(fbm(n, u, v, { freqX: 96, freqY: 96, octaves: 2 }));
-    const broad = fbm(n2, u, v, { freqX: 4, freqY: 4, octaves: 3 });
-    let hgt = 1 - Math.min(1, cell * 3.2);
-    let t = 0.97 + broad * 0.04 + hgt * 0.025;
-    let rough = 0.62 - hgt * 0.1;
-    if (perforated) {
-      const cx = (x % 16) - 8, cy = (y % 16) - 8;
-      if (cx * cx + cy * cy < 5) { t *= 0.35; hgt = 0; rough = 0.9; }
-    }
-    return [base[0] * t, base[1] * t, base[2] * t, hgt, rough];
-  }, { normalStrength: 0.9 });
+/** The same, painted by another core (far.js) from a recipe in recipes.js: the pictures are there at once, but empty until `arrived()`. */
+export function farSet(name, w, h, recipe, args = [], { roughness = true } = {}) {
+  if (cache.has(name)) return cache.get(name);
+  const blank = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, C = [blank(), blank(), roughness ? blank() : null];
+  far(recipe, args, ({ col, nor, rgh }) => { [col, nor, rgh].forEach((px, i) => { if (C[i]) C[i].getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); }); });
+  const set = { map: tex(C[0]), normalMap: tex(C[1], { srgb: false }), roughnessMap: roughness ? tex(C[2], { srgb: false }) : null };
+  cache.set(name, set); return set;
 }
+
+/** Leatherette with pebble grain. color = hex. `fine`: upholstery vinyl with ~1.3 mm pebble, 80 mm per tile, no roughness map (3102, 3104). */
+export const leatherette = (name, hex, { perforated = false, fine = false } = {}) => farSet('leather_' + name, 512, 512, 'leatherette', [name.length, hex, perforated, fine], { roughness: !fine });
 
 /**
  * Cut-pile carpet: every twisted tuft is its own little dome, shaded between the tufts: the beige aisle carpet,
  * 3 mm flecks from light to brown (3098, 3104). 0.42 m per tile.
  */
-export function carpet() {
-  const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
-  const tones = ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899'].map(hexToRgb);
-  const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
-  return generateSet('carpet', S, S, (u, v, x, y) => {
-    const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let best = 9, at = null;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b;
-      if (d < best) { best = d; at = q; }
-    }
-    const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.50 + 0.56 * Math.sqrt(dome) + yarn);
-    return [at.t[0] * k, at.t[1] * k, at.t[2] * k, dome + yarn, 1];
-  }, { normalStrength: 1.5, roughness: false });
-}
+export const carpet = () => farSet('carpet', 1024, 1024, 'carpet', [], { roughness: false });
 
 /** The door mat's chenille: soft grey fingers 8.5 mm thick in even rows, each leaning over the next, with a dark gap only here and there, always darker than the carpet beside it (3122, 3069, 3108). BOBBLE.tile metres per tile. */
 export const BOBBLE = { pitch: 0.0085, n: 30, tile: 0.0085 * 30 };
-export function chenille() {
-  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb);
-  const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() }));
-  return generateSet('chenille', S, S, (u, v, x, y) => {
-    const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx + dy * q.a) / q.l, b = (dy - dx * q.a) / q.w, d = a * a + b * b;
-      const h = d < 1 ? Math.sqrt(1 - d) * q.h - a * 0.16 : 0; if (h > top) { top = h; at = q; }                       // a finger lies on the next one
-    }
-    const nap = 0.06 * fbm(n, u, v, { freqX: 150, freqY: 150, octaves: 2 }), k = 0.50 + 0.52 * Math.min(1, Math.max(0, top)) ** 0.75 + nap;
-    return [at.t[0] * k, at.t[1] * k, at.t[2] * k, top + nap * 0.5, 1];
-  }, { normalStrength: 3.0, roughness: false });
-}
+export const chenille = () => farSet('chenille', 512, 512, 'chenille', [BOBBLE.n], { roughness: false });
 
 /** Brushed stainless: streaks along U. Used as roughness/normal; color near-white. */
-export function brushedSteel() {
-  const R = rng(81);
-  const rows = Array.from({ length: 512 }, () => R());
-  return generateSet('brushed', 512, 512, (u, v, x, y) => {
-    const s = rows[y] * 0.6 + R() * 0.4;
-    const c = 205 + s * 30;
-    return [c, c, c + 4, s, 0.28 + s * 0.16];
-  }, { normalStrength: 0.4 });
-}
+export const brushedSteel = () => farSet('brushed', 512, 512, 'brushedSteel');
 
 /** Kitchen backsplash: black / brushed-silver / grey 1"x2" offset mosaic (2817). */
-export function mosaic() {
-  const R = rng(91);
-  const cols = 16, rows = 16; // tiles per texture
-  const kinds = Array.from({ length: cols * rows }, () => { const r = R(); return r < 0.38 ? 0 : r < 0.72 ? 1 : 2; });
-  const n = makeNoise(92);
-  return generateSet('mosaic', 512, 512, (u, v, x, y) => {
-    const tw = 512 / cols, th = 512 / rows;
-    const row = Math.floor(y / th);
-    const xo = (x + (row % 2) * tw * 0.5) % 512;
-    const col = Math.floor(xo / tw);
-    const gx = xo % tw, gy = y % th;
-    const grout = gx < 2 || gy < 2;
-    const k = kinds[row * cols + col];
-    if (grout) return [70, 70, 70, 0.1, 0.9];
-    const b = fbm(n, u, v, { freqX: 64, freqY: 4, octaves: 2 });
-    if (k === 0) return [22, 22, 24, 0.8, 0.25];
-    if (k === 1) { const c = 170 + b * 40; return [c, c, c + 3, 0.8, 0.3 + b * 0.1]; }
-    const c = 95 + b * 20; return [c, c, c, 0.8, 0.35];
-  }, { normalStrength: 2 });
-}
+export const mosaic = () => farSet('mosaic', 512, 512, 'mosaic');
 
 /** Gravel / forest-road ground with pine needles. */
 export function ground() {

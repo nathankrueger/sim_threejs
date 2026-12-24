@@ -1,8 +1,7 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
-import { decalTexture, generateSet } from '../core/textures.js';
-import { makeNoise, fbm } from '../core/noise.js';
+import { decalTexture, farSet } from '../core/textures.js';
 
 const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m.name ||= k; cache.set(k, m); } return cache.get(k); };   // named: lightzones.js finds the glass by name
@@ -179,19 +178,7 @@ export const TM = {
  * short diagonals (8 / 5+2 / 5+2 runs), which repeats every 17.4 mm across and 34.8 mm along the seat.
  */
 function seatLeather(kind, extra = {}) {
-  const P = 0.0041, TU = 3 * 3 * Math.SQRT2 * P, TV = 2 * 6 * Math.SQRT2 * P, W = kind === 'perf' ? 512 : 256, H = Math.round((W * TV) / TU), base = kind === 'black' ? [27, 27, 29] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', k = W / TU, mask = perf ? new Float32Array(W * H) : null;
-  if (perf) {
-    const GAP = [[8, 11], [4, 7, 10], [0, 3, 6]], R = 0.00052 * k;
-    for (let r = -40; r < 40; r++) for (let c = -40; c < 40; c++) {
-      const r3 = ((r % 3) + 3) % 3, q = (((c - (r - r3)) % 12) + 12) % 12; if (GAP[r3].includes(q)) continue;
-      const x = ((c + r) / Math.SQRT2) * P * k, y = ((c - r) / Math.SQRT2) * P * k; if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
-      for (let j = Math.floor(y - R - 2); j <= y + R + 2; j++) for (let i = Math.floor(x - R - 2); i <= x + R + 2; i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - y), m = Math.min(1, Math.max(0, (R + 0.9 - d) / 1.8)), a = ((j % H) + H) % H * W + (((i % W) + W) % W); if (m > mask[a]) mask[a] = m; }
-    }
-  }
-  const s = generateSet('seat_' + kind, W, H, (u, v, x, y) => {
-    const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 40, freqY: 53, octaves: 2 })) * 3.2), h = mask ? mask[y * W + x] : 0, t = (0.975 + peb * 0.03) * (1 - 0.86 * h);
-    return [base[0] * t, base[1] * t, base[2] * t, peb * 0.35 * (1 - h) - h * 0.55, kind === 'black' ? 0.50 + 0.06 * (1 - peb) : 0.60 + 0.05 * (1 - peb) + 0.3 * h];
-  }, { normalStrength: W / 512 });
+  const P = 0.0041, TU = 3 * 3 * Math.SQRT2 * P, TV = 2 * 6 * Math.SQRT2 * P, W = kind === 'perf' ? 512 : 256, H = Math.round((W * TV) / TU), s = farSet('seat_' + kind, W, H, 'seatLeather', [kind, W, H, P, W / TU]);
   for (const t of [s.map, s.normalMap, s.roughnessMap]) { t.repeat.set(1 / TU, 1 / TV); t.anisotropy = 16; }
   return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, normalScale: new THREE.Vector2(0.22, 0.22), ...extra });
 }

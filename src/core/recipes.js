@@ -1,0 +1,163 @@
+// Pictures that are nothing but sums, by name, so that another core can paint them (far.js) while the page builds the rig. Pure numbers in, pixels out: nothing here may touch
+// the page or three.js. textures.js, the truck and the camper say what each one is for and how large it lies on the part.
+import { makeNoise, fbm, hexToRgb, rng, pixels } from './noise.js';
+import { bakePizza } from '../camper/interior/kitchen/pizza-bake.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 - t) * x + t * y;      // three's
+
+export const RECIPES = {
+  /** pebble grain; `long`: letters in its name, the seed; `fine`: upholstery vinyl */
+  leatherette(long, hex, perforated, fine) {
+    const n = makeNoise(51 + long), n2 = makeNoise(57);
+    const base = hexToRgb(hex);
+    if (fine) return pixels(512, 512, (u, v) => {
+      const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4), t = 0.965 + peb * 0.05;
+      return [base[0] * t, base[1] * t, base[2] * t, peb * 0.045, 0.5];                              // height in mm
+    }, { normalStrength: 512 / 160, roughness: false });
+    return pixels(512, 512, (u, v, x, y) => {
+      const cell = Math.abs(fbm(n, u, v, { freqX: 96, freqY: 96, octaves: 2 }));
+      const broad = fbm(n2, u, v, { freqX: 4, freqY: 4, octaves: 3 });
+      let hgt = 1 - Math.min(1, cell * 3.2);
+      let t = 0.97 + broad * 0.04 + hgt * 0.025;
+      let rough = 0.62 - hgt * 0.1;
+      if (perforated) {
+        const cx = (x % 16) - 8, cy = (y % 16) - 8;
+        if (cx * cx + cy * cy < 5) { t *= 0.35; hgt = 0; rough = 0.9; }
+      }
+      return [base[0] * t, base[1] * t, base[2] * t, hgt, rough];
+    }, { normalStrength: 0.9 });
+  },
+  /** cut pile: every twisted tuft its own little dome */
+  carpet() {
+    const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
+    const tones = ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899'].map(hexToRgb);
+    const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
+    return pixels(S, S, (u, v, x, y) => {
+      const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let best = 9, at = null;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b;
+        if (d < best) { best = d; at = q; }
+      }
+      const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.50 + 0.56 * Math.sqrt(dome) + yarn);
+      return [at.t[0] * k, at.t[1] * k, at.t[2] * k, dome + yarn, 1];
+    }, { normalStrength: 1.5, roughness: false });
+  },
+  /** the door mat's fingers, C to a side */
+  chenille(C) {
+    const S = 512, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb);
+    const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() }));
+    return pixels(S, S, (u, v, x, y) => {
+      const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx + dy * q.a) / q.l, b = (dy - dx * q.a) / q.w, d = a * a + b * b;
+        const h = d < 1 ? Math.sqrt(1 - d) * q.h - a * 0.16 : 0; if (h > top) { top = h; at = q; }                       // a finger lies on the next one
+      }
+      const nap = 0.06 * fbm(n, u, v, { freqX: 150, freqY: 150, octaves: 2 }), k = 0.50 + 0.52 * Math.min(1, Math.max(0, top)) ** 0.75 + nap;
+      return [at.t[0] * k, at.t[1] * k, at.t[2] * k, top + nap * 0.5, 1];
+    }, { normalStrength: 3.0, roughness: false });
+  },
+  /** brushed stainless: streaks along U */
+  brushedSteel() {
+    const R = rng(81);
+    const rows = Array.from({ length: 512 }, () => R());
+    return pixels(512, 512, (u, v, x, y) => {
+      const s = rows[y] * 0.6 + R() * 0.4;
+      const c = 205 + s * 30;
+      return [c, c, c + 4, s, 0.28 + s * 0.16];
+    }, { normalStrength: 0.4 });
+  },
+  /** the backsplash: black, brushed silver and grey tiles, 1 by 2 inches */
+  mosaic() {
+    const R = rng(91);
+    const cols = 16, rows = 16; // tiles per texture
+    const kinds = Array.from({ length: cols * rows }, () => { const r = R(); return r < 0.38 ? 0 : r < 0.72 ? 1 : 2; });
+    const n = makeNoise(92);
+    return pixels(512, 512, (u, v, x, y) => {
+      const tw = 512 / cols, th = 512 / rows;
+      const row = Math.floor(y / th);
+      const xo = (x + (row % 2) * tw * 0.5) % 512;
+      const col = Math.floor(xo / tw);
+      const gx = xo % tw, gy = y % th;
+      const grout = gx < 2 || gy < 2;
+      const k = kinds[row * cols + col];
+      if (grout) return [70, 70, 70, 0.1, 0.9];
+      const b = fbm(n, u, v, { freqX: 64, freqY: 4, octaves: 2 });
+      if (k === 0) return [22, 22, 24, 0.8, 0.25];
+      if (k === 1) { const c = 170 + b * 40; return [c, c, c + 3, 0.8, 0.3 + b * 0.1]; }
+      const c = 95 + b * 20; return [c, c, c, 0.8, 0.35];
+    }, { normalStrength: 2 });
+  },
+  /** cushion vinyl with its seam and stitches in the middle of the tile (interior/soft.js) */
+  cushionSheet(base, thread) {
+    const n = makeNoise(151), n2 = makeNoise(152), H = 512, W = 512, mm = 80 / W, ST = 19;        // mm per pixel; stitches per tile
+    return pixels(W, H, (u, v) => {
+      const d = (u < 0.5 ? u : 1 - u) * 80, near = Math.exp(-d / 6.5);                             // mm from the seam
+      const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4);
+      const puck = fbm(n2, u, v, { freqX: 2, freqY: 13, octaves: 2 }) * near * 0.42 * (1 - Math.exp(-d / 1.2));
+      const f = (v * ST) % 1, on = f > 0.12 && f < 0.88 && d < 0.34;
+      const hole = Math.exp(-((d / 0.5) ** 2)) * (on ? 0 : 1);
+      let h = peb * 0.045 + puck - 0.30 * Math.exp(-((d / 1.3) ** 2)) - hole * 0.10 + (on ? 0.16 * (1 - (d / 0.34) ** 2) : 0);
+      const t = (0.965 + peb * 0.05) * (1 - 0.20 * Math.exp(-((d / 1.6) ** 2)));
+      const c = on ? thread : base;
+      return [c[0] * t, c[1] * t, c[2] * t, h, 0.5];
+    }, { normalStrength: 1 / (2 * mm), roughness: false });
+  },
+  /** soft creases of bedding */
+  clothCrumple() {
+    const n = makeNoise(161), n2 = makeNoise(162), n3 = makeNoise(163);
+    return pixels(256, 256, (u, v) => {                                // soft creases, 0.45 m per tile
+      const wu = u + 0.02 * fbm(n3, u, v, { freqX: 5, freqY: 5, octaves: 2 }), r = 1 - Math.min(1, Math.abs(fbm(n, wu, v, { freqX: 6, freqY: 5, octaves: 2 })) * 2.2);
+      const h = 0.9 * r * r * (3 - 2 * r) + 1.7 * fbm(n2, wu, v, { freqX: 9, freqY: 11, octaves: 3, gain: 0.42 });
+      return [255, 255, 255, h, 0.9];
+    }, { normalStrength: 1 / (2 * 450 / 256), roughness: false });
+  },
+  /** ticking of the duvet */
+  duvetStripe() {
+    const w = hexToRgb('#cac4ba'), g = hexToRgb('#4d4c50'), R = rng(77), weft = Array.from({ length: 512 }, () => R());
+    return pixels(512, 512, (u, v, x, y) => {                                  // 60 mm tile: 8 stripes, yarn-dyed with white flecks
+      const p = (u * 8) % 1, e = 0.035, a = clamp((p - 0.02) / e, 0, 1) * clamp((0.50 - p) / e, 0, 1), fl = ((x >> 1) + (y >> 1)) % 2 ? 0.08 : 0, t = 0.96 + 0.05 * weft[(y * 7 + (x >> 2) * 13) % 512];
+      return [0, 1, 2].map((c) => lerp(w[c], lerp(g[c], w[c], fl + 0.10 * weft[(x * 5 + (y >> 2) * 31) % 512]), a) * t).concat([0, 0.9]);
+    }, { roughness: false });
+  },
+  /** Lariat seats: pebble, and holes as in 7874 (truck/mats.js) */
+  seatLeather(kind, W, H, P, k) {
+    const base = kind === 'black' ? [27, 27, 29] : [172, 146, 117], n = makeNoise(151), perf = kind === 'perf', mask = perf ? new Float32Array(W * H) : null;
+    if (perf) {
+      const GAP = [[8, 11], [4, 7, 10], [0, 3, 6]], R = 0.00052 * k;
+      for (let r = -40; r < 40; r++) for (let c = -40; c < 40; c++) {
+        const r3 = ((r % 3) + 3) % 3, q = (((c - (r - r3)) % 12) + 12) % 12; if (GAP[r3].includes(q)) continue;
+        const x = ((c + r) / Math.SQRT2) * P * k, y = ((c - r) / Math.SQRT2) * P * k; if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+        for (let j = Math.floor(y - R - 2); j <= y + R + 2; j++) for (let i = Math.floor(x - R - 2); i <= x + R + 2; i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - y), m = Math.min(1, Math.max(0, (R + 0.9 - d) / 1.8)), a = ((j % H) + H) % H * W + (((i % W) + W) % W); if (m > mask[a]) mask[a] = m; }
+      }
+    }
+    return pixels(W, H, (u, v, x, y) => {
+      const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 40, freqY: 53, octaves: 2 })) * 3.2), h = mask ? mask[y * W + x] : 0, t = (0.975 + peb * 0.03) * (1 - 0.86 * h);
+      return [base[0] * t, base[1] * t, base[2] * t, peb * 0.35 * (1 - h) - h * 0.55, kind === 'black' ? 0.50 + 0.06 * (1 - peb) : 0.60 + 0.05 * (1 - peb) + 0.3 * h];
+    }, { normalStrength: W / 512 });
+  },
+  /** Michelin LTX A/T2 (truck/wheels.js) */
+  tread() {
+    const GR = [-0.215, -0.072, 0.072, 0.215], zig = (u, k) => 0.015 * (Math.abs(((u * 10 + k * 0.5) % 1) * 2 - 1) * 2 - 1), cl = (x) => Math.min(1, Math.max(0, x));
+    return pixels(1024, 512, (u, v) => {
+      const y = 0.5 - v; let row = 0, dg = 1; GR.forEach((g, k) => { const z = g + zig(u, k); if (y > z) row = k + 1; dg = Math.min(dg, Math.abs(y - z)); });                        // y, dg: in tyre widths
+      const mid = [-0.32, -0.143, 0, 0.143, 0.32][row], p = u * 10 + (row % 2) * 0.5 + (y - mid) * [2.2, 1.6, -1.6, 1.6, 2.2][row] + 0.05 * Math.sin((y - mid) * 40), f = ((p % 1) + 1) % 1, dc = Math.min(f, 1 - f) * 0.171;      // distance to the cross groove, in tyre widths
+      const g1 = cl((dg - 0.0165) / 0.006), g2 = cl((dc - 0.0105) / 0.006); let h = Math.min(g1, g2);
+      for (const c of [0.34, 0.66]) { const d = Math.abs(f - c - 0.0075 * Math.sin((y - mid) * 150 + c * 9)) * 0.171; if (d < 0.0024) h = Math.min(h, 0.80); }
+      const t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
+    }, { normalStrength: 7, roughness: false });
+  },
+  /** brushed metal of the instrument panel (truck/dash-kit.js grain): row y has tone L[y], fading in and out along its way as E[y] says */
+  hairlines(L, E, base, rough) {
+    const N = L.length, col = new Uint8ClampedArray(N * N * 4), rgh = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) { const v = L[y] * (1 + E[y][1] * Math.sin(x / N * 6.283 + E[y][0])); for (let c = 0; c < 3; c++) col[o + c] = base[c] * (1 + v * 0.075); rgh[o] = rgh[o + 1] = rgh[o + 2] = 255 * (rough + v * 0.05); col[o + 3] = rgh[o + 3] = 255; }
+    return { col, rgh };
+  },
+  /** moulded pebble of its pads (truck/dash-kit.js pebble): C × C grains P = [x, y, height] */
+  pebble(S, C, P) {
+    const px = S / C, d4 = new Uint8ClampedArray(S * S * 4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let a = 9, b = 9, h = 1; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = P[((iy + j + C) % C) * C + ((ix + i + C) % C)], d = Math.hypot(ix + i + q[0] - fx, iy + j + q[1] - fy); if (d < a) { b = a; a = d; h = q[2]; } else if (d < b) b = d; } const v = 255 * h * Math.min(1, (b - a) * 2.2), o = (y * S + x) * 4; d4[o] = d4[o + 1] = d4[o + 2] = v; d4[o + 3] = 255; }
+    return d4;
+  },
+  /** everything about the pizza that is not three.js */
+  pizza: bakePizza,
+};
