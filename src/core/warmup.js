@@ -38,5 +38,6 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
     mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);
+  Object.assign((app.loadNotes ||= {}), { pictures: Math.round(t2 - t0), shapes: Math.round(performance.now() - t2), parcels });
   console.info(`[warmup] ${seen.size} pictures and ${meshes.length} meshes in ${((performance.now() - t0) / 1000).toFixed(1)} s, in ${parcels} parcels, pictures ${((t2 - t0) / 1000).toFixed(1)} s, longest pause ${worst.toFixed(0)} ms`);
 }
