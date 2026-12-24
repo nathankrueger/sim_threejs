@@ -5,7 +5,8 @@ import * as THREE from 'three';
 
 export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7;
 
-/** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; GLASS: gain, how much of the tint counts for someone looking out) */
+/** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; PAINT: gain of the coat, how much blue
+ * is taken out of the sky in it; GLASS: gain, how much of the tint counts for someone looking out) */
 export function trick(m, n, a = [0, 0, 0]) {
   const A = new THREE.Vector3(...a, ...[0, 0, 0].slice(a.length)); m.userData.look = `trick ${n} ${a}`;                    // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = function (sh) {
@@ -55,7 +56,7 @@ if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition )
 #if defined( RE_IndirectSpecular )
 #ifdef USE_CLEARCOAT
 float gz = 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ); gz *= gz;
-if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * ( 0.06 + 0.9 * gz * gz ) ); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
+if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * trickA.x; pr = mix( pr, vec3( dot( pr, vec3( 0.2126, 0.7152, 0.0722 ) ) ), trickA.y * smoothstep( 1.0, 1.6, pr.b / max( pr.g, 1e-4 ) ) ); clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * ( 0.06 + 0.9 * gz * gz ) ); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
 #else
 if ( trick > 3.5 && trick < 4.5 ) { // brightwork
 	if ( trickA.z > 0.0 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryViewDir, 0.75 ), trickA.z );
