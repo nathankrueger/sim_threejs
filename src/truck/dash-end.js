@@ -43,7 +43,7 @@ export function buildDashEnds(g) {
     vent.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, n)); vent.position.copy(c); vent.name = 'endVent'; vent.receiveShadow = true; g.add(vent);
     // the pad's end: level at the top, rolling over and down to the tan piece; ahead of that it dips under the pillar trim
     const X = [3.5000, 3.5180, 3.5280, 3.5330, 3.5370, 3.5415, TA, 3.5530, 3.5600, 3.5670, 3.5740, 3.5810, 3.5880, 3.5950, 3.6020, 3.6090, 3.6200, TB, 3.6420, 3.6550, 3.6660, 3.6760, 3.6950, 3.7200, 3.7600, 3.8050, 3.8500], rows = X.map((x) => {
-      const y0 = outerY(x) - 0.0004, k = ss(3.660, 3.700, x), yE = x < TA ? lerp(1.4550, 1.4722, ss(3.500, TA, x)) : topY(x) - 0.0008, zE = x < TA ? 0.7668 : x < TB ? lerp(0.7668, 0.7866, (x - TA) / (TB - TA)) : lerp(0.7866, 0.8210, Math.min(1, (x - TB) / 0.046)), zI = padEdge(x) - 0.004;
+      const y0 = outerY(x, s) - 0.0004, k = ss(3.660, 3.700, x), yE = x < TA ? lerp(1.4550, 1.4722, ss(3.500, TA, x)) : topY(x) - 0.0008, zE = x < TA ? 0.7668 : x < TB ? lerp(0.7668, 0.7866, (x - TA) / (TB - TA)) : lerp(0.7866, 0.8210, Math.min(1, (x - TB) / 0.046)), zI = padEdge(x) - 0.004;
       
       // it stays inside the vent's ring as far back as the ring reaches there, 6 cm at the side and 12 cm at the top, and swells out right behind it
       return Array.from({ length: 13 }, (_, j) => { const t = j / 12 * Math.PI / 2, rear = 3.4735 + lerp(0.060, 0.118, ss(0.10, 0.95, Math.cos(t))), z1 = lerp(0.7510, zE, ss(rear - 0.001, rear + 0.013, x)); return [x, lerp(y0, lerp(yE, y0 - 0.012, k), 1 - Math.cos(t)), s * lerp(zI, z1, lerp(Math.sin(t), j / 12, k * 0.6))]; }); });
