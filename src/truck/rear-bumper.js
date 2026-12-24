@@ -44,20 +44,21 @@ const LOW = [[0.800, 0.576], [0.752, 0.606], [0.540, 0.606], [0.428, 0.552], [0.
 function sideParts() {
   const blk = TM.texBlack(), out = [], add = (g, m, n) => out.push([g, m, n]);
   // chrome wing: a narrow facet along the top catches the sky, the lower edge is turned under
-  { const w = dense(ccw(fillet([...TOP, ...EDGE, ...LOW], [0.016, 0, 0.030, 0, 0.030, 0.006, 0.006, 0.003, 0.040, 0.030, 0.050, 0, 0.012, 0.030, 0.030, 0.030, 0.030, 0.012], 7)), 0.012, true), dT = near(TOP), dL = near([EDGE[6], ...LOW]);
-    const k = w.map(([s, y]) => [ss(0.012, 0.0005, dT(s, y)), ss(0.012, 0.0005, dL(s, y))]), W = k.map(([t, l]) => 0.0045 + 0.0085 * t + 0.0165 * l), H = k.map(([t, l]) => 0.0014 + 0.0036 * t + 0.0060 * l), n0 = 0.0030;
-    add(ribbon(w, (i) => [[0, -0.020], [0, n0 - H[i] - 0.0016], [0.0008, n0 - H[i] - 0.0004], [0.0024, n0 - H[i]], [W[i], n0], [W[i] + 0.004, n0 - 0.0001]], P, true), TM.chromeDS(), 'rearBumperChrome');
-    add(on(inward(w, (i) => W[i] - 0.0003, true), () => n0, { cell: 0.030, k: 2, roll: 0, skirt: null, step: 0.02, fine: (s) => s > 0.89 && s < 1.10 }), TM.chromeDS(), 'rearBumperChrome'); }
+  { const w = dense(ccw(fillet([...TOP, ...EDGE, ...LOW], [0.016, 0, 0.030, 0, 0.030, 0.0125, 0.0075, 0.0070, 0.040, 0.030, 0.050, 0, 0.0170, 0.030, 0.030, 0.030, 0.030, 0.0175], 7)), 0.012, true), dT = near(TOP), dL = near([EDGE[6], ...LOW]);
+    const k = w.map(([s, y]) => [ss(0.012, 0.0005, dT(s, y)), ss(0.012, 0.0005, dL(s, y))]), W = k.map(([t, l]) => 0.0045 + 0.0070 * t + 0.0115 * l), H = k.map(([t, l]) => 0.0014 + 0.0036 * t + 0.0060 * l), n0 = 0.0030;
+    add(ribbon(w, (i) => [[0, -0.020], [0, n0 - H[i] - 0.0016], [0.0008, n0 - H[i] - 0.0004], [0.0024, n0 - H[i]], [W[i], n0], [W[i] + 0.004, n0 - 0.0012]], P, true), TM.chromeDS(), 'rearBumperChrome');
+    add(on(inward(w, (i) => W[i] - 0.0012, true), () => n0, { cell: 0.030, k: 4, roll: 0, skirt: null, step: 0.02, fine: (s) => s > 0.89 && s < 1.10 }), TM.chromeDS(), 'rearBumperChrome'); }
   // pocket let into the corner, a grained frame round its front and top
   { const F = dense(fillet([[1.161, 0.590], [1.161, 0.823], [0.952, 0.824]], [0, 0.040, 0], 8, false), 0.012), r = near([[0.843, 0.565], [0.878, 0.670], [0.903, 0.737], [0.968, 0.823]]);
-    add(ribbon(F, () => [[0, -0.010], [0, 0.0002], [0.0014, 0.0014], [0.0220, 0.0014], [0.0240, 0.0004], [0.0265, -0.046]], P), blk, 'bumperPocketFrame');
+    add(ribbon(F, () => [[0.0015, -0.012], [0.0015, -0.0032], [0.0056, -0.0032], [0.0070, 0.0004], [0.0080, 0.0012], [0.0220, 0.0012], [0.0240, 0.0002], [0.0265, -0.046]], P), blk, 'bumperPocketFrame');      // a fine dark line between it and the chrome
     const pk = fillet([[1.150, 0.600], [1.146, 0.812], [0.955, 0.8235], [0.898, 0.735], [0.873, 0.670], [0.846, 0.600]], [0, 0.030, 0.030, 0.05, 0, 0], 7);
-    add(on(pk, (s, y) => -0.002 - 0.036 * ss(0.004, 0.056, r(s, y)), { cell: 0.018, k: 2, roll: 0, skirt: null }), blk, 'bumperPocket'); }
+    add(on(pk, (s, y) => -0.002 - 0.036 * ss(0.004, 0.056, r(s, y)), { cell: 0.012, k: 2, roll: 0, skirt: null }), blk, 'bumperPocket'); }
   // strip under the chrome's front leg, bevelled along its top
-  add(on(fillet([[SC, 0.6765], [SC, 0.612], [1.060, 0.612], [1.060, 0.640], [1.118, 0.640], [1.130, 0.6765]], [0.004, 0.008, 0, 0, 0.004, 0.003], 4), (s, y) => 0.0125 - 0.0115 * ss(0.652, 0.677, y) - 0.05 * ss(1.120, 1.085, s), { cell: 0.012, k: 2, roll: 0.0025, skirt: -0.050, step: 0.014, rows: [[0.652, 0.6765]] }), blk, 'bumperStrip');
+  { const L = [[SC, 0.6765], ...dense([[SC - 0.0025, 0.6765], [SC - 0.110, 0.6765]], 0.012)], prof = [[0, -0.030], [0, 0.0010], [0.0235, 0.0120], [0.0250, 0.0125], [0.0620, 0.0125], [0.0645, 0.0110], [0.0645, -0.050]], g = ribbon(L, (i) => prof.map(([d, h]) => [d, h - (i ? 0 : 0.0025)]), P); add(g, blk, 'bumperStrip');
+    const v = prof.map(([d, h]) => { const [x, z] = plan(SC, crown(0.6765 - d) - h + 0.0025); return new THREE.Vector2(z, 0.6765 - d); }), e = new THREE.ShapeGeometry(new THREE.Shape(v)); e.rotateY(Math.PI / 2); e.translate(plan(SC)[0], 0, 0); { const p = e.attributes.position; for (let q = 0; q < p.count; q++) p.setZ(q, -p.getZ(q)); const I = e.index.array; for (let q = 0; q < I.length; q += 3) [I[q + 1], I[q + 2]] = [I[q + 2], I[q + 1]]; } add(e, TM.texBlackDS(), 'bumperStripEnd'); }
   // step pad: rounded in plan, three grooves following its outer edge
-  { const O = [[-1.258, 0.864], [-1.296, 0.880], [-1.306, 0.935], [-1.302, 0.990], [-1.278, 1.032], [-1.238, 1.052], [-1.192, 1.052], [-1.146, 1.036], [-1.110, 1.013]], q = fillet([...O, [-1.110, 0.955], [-1.215, 0.930], [-1.240, 0.862]].map(([x, z]) => [z, x]), [0.010, 0.030, 0.05, 0.05, 0.05, 0.05, 0.06, 0.05, 0.010, 0, 0, 0], 6);
-    const T = 0.6700, up = (z, x) => [x, T, z], edge = dense(q.slice(4, -7), 0.010);
+  { const O = new THREE.CatmullRomCurve3([[-1.258, 0.864], [-1.290, 0.884], [-1.304, 0.935], [-1.301, 0.990], [-1.279, 1.031], [-1.238, 1.051], [-1.192, 1.052], [-1.146, 1.036], [-1.110, 1.013]].map(([x, z]) => new THREE.Vector3(z, x, 0)), false, 'centripetal').getSpacedPoints(44).map((p) => [p.x, p.y]), q = [...O, [0.955, -1.110], [0.930, -1.215], [0.862, -1.240]];
+    const T = 0.6700, up = (z, x) => [x, T, z], edge = O.slice(1, -1);
     add(wrapOn(relief(q, [], () => 0, { cell: 0.02, k: 2, roll: 0.007, skirt: (z, x) => -0.058 + 0.020 * ss(-1.170, -1.110, x), step: 0.010 }), up), blk, 'bumperStep');
     for (const c of [0.017, 0.028, 0.039]) add(ribbon(edge, () => [[c, 0], [c + 0.0018, 0.0016], [c + 0.0052, 0.0016], [c + 0.0070, 0]], up), blk, 'bumperStepRib');
     const sh = new THREE.ShapeGeometry(new THREE.Shape(q.map(([z, x]) => new THREE.Vector2(x, z)))); sh.rotateX(Math.PI / 2); sh.translate(0, T - 0.0575, 0); add(sh, TM.texBlackDS(), 'bumperStepUnder'); }
@@ -81,9 +82,9 @@ export function buildRearBumper(root, out) {
   { const lift = [[0, 0.778], [0.560, 0.7785], [0.836, 0.784], [0.868, 0.824], [0.899, 0.874], [SC, 0.874]], hi = fillet(lift, [0, 0, 0.030, 0, 0.026, 0], 6, false), lo = fillet([[0, 0.748], [0.560, 0.750], [0.846, 0.754], [0.880, 0.796], [0.912, 0.843], [SC, 0.843]], [0, 0, 0.030, 0, 0.026, 0], 6, false), mir = (L) => L.slice(1).reverse().map(([s, y]) => [-s, y]);
     put(on([...mir(lo), ...lo, ...hi.slice().reverse(), ...mir(hi).reverse()], () => 0.0055, { cell: 0.020, k: 2, roll: 0.0060, skirt: -0.018, step: 0.018 }), blk, 'bumperCover');
     const yOf = lkeys(hi.filter((p, i) => !i || p[0] - hi[i - 1][0] > 1e-4)), zs = [], rib = (z) => (z < 0.80 ? 0.0024 * Math.abs(((z / 0.0125) % 1) * 2 - 1) : 0); for (let z = 0; z < 0.80; z += 0.00625) zs.push(z); for (let z = 0.80; z < 0.925; z += 0.007) zs.push(z); zs.push(0.94, 0.96, 0.975, 0.99, 1.0);
-    const all = [...zs.slice(1).reverse().map((z) => -z), ...zs], xE = (z) => { const a = Math.abs(z); return a <= L1 ? BX + BOW * (a / L1) ** 2 : CX - Math.sqrt(Math.max(0, RC * RC - (a - CZ) ** 2)); }, rows = [0.006, 0.040, 0.043, 1], pos = [], idx = [];
-    for (const z of all) for (const k of rows) { const a = Math.abs(z), x0 = xE(z), x1 = a > 0.90 ? -1.016 : -1.148; pos.push(k === 1 ? x1 : x0 + k, yOf(a) - 0.0012 - (k > 0.0405 ? 0.0024 - rib(a) : 0), z); }
-    for (let i = 0; i + 1 < all.length; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j, b = a + 4; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const all = [...zs.slice(1).reverse().map((z) => -z), ...zs], xE = (z) => { const a = Math.abs(z); return a <= L1 ? BX + BOW * (a / L1) ** 2 : CX - Math.sqrt(Math.max(0, RC * RC - (a - CZ) ** 2)); }, rows = [0.012, 0.0215, 0.040, 0.043, 1], nr = rows.length, pos = [], idx = [];
+    for (const z of all) for (const k of rows) { const a = Math.abs(z), x0 = xE(z), x1 = a > 0.90 ? -1.016 : -1.148; pos.push(k === 1 ? x1 : x0 + k, yOf(a) - 0.0012 - (k > 0.0405 ? 0.0024 - rib(a) : k < 0.02 ? 0.0040 : 0), z); }
+    for (let i = 0; i + 1 < all.length; i++) for (let j = 0; j + 1 < nr; j++) { const a = i * nr + j, b = a + nr; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); put(f, blk, 'bumperDeck'); }
   // licence plate, and the three red clearance lamps over it
   { const x = BX + 0.004, y = 0.672, pl = put(new THREE.PlaneGeometry(0.305, 0.1525), plateMat('SIM 350'), 'rearPlate'); pl.rotation.y = -Math.PI / 2; pl.position.set(x, y, 0);

@@ -25,11 +25,12 @@ export function buildTiedowns(root) {
   const vein = (() => { const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 520; i++) { const v = 52 + R() * 70 | 0, x = R() * n, y = R() * n, r = 1 + R() * 2.6; g.fillStyle = `rgba(${v},${v},${v + 3},0.55)`; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.6, i, 0, 7); g.fill(); } }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return outdoors(new THREE.MeshStandardMaterial({ name: 'silverVein', map: t, metalness: 0.25, roughness: 0.42 })); })();
-  const thread = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 32; const g = c.getContext('2d'); for (let y = 0; y < 32; y++) { const v = 120 + 95 * Math.sin(y / 32 * Math.PI) | 0; g.fillStyle = `rgb(${v},${v},${v - 5})`; g.fillRect(0, y, 4, 1); }
+  const thread = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 32; const g = c.getContext('2d'); for (let y = 0; y < 32; y++) { const v = 84 + 82 * Math.sin(y / 32 * Math.PI) | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 11})`; g.fillRect(0, y, 4, 1); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return outdoors(new THREE.MeshStandardMaterial({ name: 'threadedRod', map: t, metalness: 0.75, roughness: 0.38 })); })();
-  const label = decalMat('torkliftLabel', 256, 220, (c, w, h) => { c.fillStyle = '#101011'; c.fillRect(0, 0, w, h); c.fillStyle = '#e9e9e6'; c.textAlign = 'center';
-    c.font = 'bold 15px Arial'; c.fillText('TRUE FRAME MOUNTED CAMPER', w / 2, 34); c.font = 'italic 900 46px Arial'; c.fillText('TIEDOWNS', w / 2, 78); c.font = 'bold 15px Arial'; c.fillText('torklift.com', w * 0.27, 108); c.fillText('800.246.8132', w * 0.74, 108);
-    c.font = 'italic 900 40px Arial'; c.fillText('TORKLIFT', w / 2, 168); c.font = 'bold 15px Arial'; c.fillText('INTERNATIONAL', w / 2, 190); });
+  // the label as on 0232: TIEDOWNS in a leaning outlined box, the place of the plate over the maker's name
+  const label = (place) => decalMat('torkliftLabel' + place, 256, 220, (c, w, h) => { c.fillStyle = '#101011'; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = '#e4e4e0'; c.textAlign = 'center'; const T = (f, t, x, y, m) => { c.font = f + ' Arial'; c.fillText(t, x, y, m); };
+    const box = (d) => { c.beginPath(); c.moveTo(60 - d, 82 + d); c.lineTo(68 - d, 50 - d); c.lineTo(196 + d, 50 - d); c.lineTo(188 + d, 82 + d); c.closePath(); }; T('italic bold 12px', 'TRUE FRAME MOUNTED CAMPER', 130, 42, 116); c.lineWidth = 2.4; box(0); c.stroke(); box(5); c.lineWidth = 1.2; c.stroke(); T('italic 900 29px', 'TIEDOWNS', 127, 77, 112);
+    T('bold 13px', 'torklift.com', 62, 106); T('bold 13px', '800.246.8132', 194, 106); T('bold 13px', place, 128, 129); T('italic 900 27px', 'TORKLIFT', 136, 154, 104); c.beginPath(); c.arc(74, 137, 4, 0, 7); c.fill(); c.fillRect(71, 141, 6, 14); c.fillRect(64, 153, 22, 3); T('bold 12px', 'I N T E R N A T I O N A L', 130, 171, 112); c.fillRect(74, 178, 112, 1.6); });
   const gun = decalMat('fastgunLabel', 48, 384, (c, w, h) => { c.fillStyle = '#0e0e0f'; c.fillRect(0, 0, w, h); c.save(); c.translate(w * 0.30, 14); c.rotate(Math.PI / 2); c.fillStyle = '#cfcfcb'; c.font = 'italic 900 34px Arial'; c.textAlign = 'left'; c.fillText('FASTGUN', 0, 0, 250); c.restore();
     c.fillStyle = '#8f8a80'; c.fillRect(6, 40, 5, 200); c.fillStyle = '#cfcfcb'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(18 + j * 12, 300 + i * 13, 4, 0, 7); c.fill(); } c.fillRect(8, 352, 32, 4); });
 
@@ -52,7 +53,7 @@ export function buildTiedowns(root) {
       const ear = new THREE.Group(); ear.position.set(px + e * 0.0355, py, pz - 0.0004); ear.rotation.y = e * 0.42; if (e < 0) ear.scale.x = -1; grp.add(ear);
       const slot = new THREE.Path(); { const w = 0.0085, h = 0.0155, n = 10, L = []; for (let i = 0; i <= n; i++) L.push([w * Math.cos(Math.PI * i / n), (h - w) + w * Math.sin(Math.PI * i / n)]); for (let i = 0; i <= n; i++) L.push([-w * Math.cos(Math.PI * i / n), -(h - w) - w * Math.sin(Math.PI * i / n)]); const c = Math.cos(-0.35), q = Math.sin(-0.35); slot.setFromPoints(L.map(([x, y]) => new THREE.Vector2(0.031 + x * c - y * q, -0.004 + x * q + y * c))); }
       geo(plate([[0, 0.028], [0.048, 0.026], [0.056, 0.016], [0.053, -0.006], [0.040, -0.026], [0.018, -0.034], [0, -0.036]], [slot]), powder, 'torkliftEar', ear); }
-    { const lab = geo(new THREE.PlaneGeometry(0.062, 0.053), label, 'torkliftLabel'); lab.position.set(px, py - 0.022, pz + 0.0006); if (s < 0) lab.scale.x = -1; lab.castShadow = false; }
+    { const lab = geo(new THREE.PlaneGeometry(0.062, 0.053), label(a.name.toUpperCase()), 'torkliftLabel'); lab.position.set(px, py - 0.022, pz + 0.0006); if (s < 0) lab.scale.x = -1; lab.castShadow = false; }
 
     // ---- camper: tab under the wing, screwed on through its flange
     const [tx, tz] = a.top, yH = yW - 0.024;
@@ -81,7 +82,7 @@ export function buildTiedowns(root) {
     const y1 = -0.575, y2 = -L + 0.150, rod = new THREE.CylinderGeometry(0.0064, 0.0064, y1 - y2, 16, 1, true), uv = rod.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * Math.round((y1 - y2) / 0.0021)); geo(rod.translate(0, (y1 + y2) / 2, 0), thread, 'fastgunRod', F);
     // from the plain part on in truck coordinates: straight down, a round bend, the tip through the slot toward the truck
     const p = (y) => top.clone().addScaledVector(up, y), bend = foot.clone().addScaledVector(up, 0.012), tip = V(foot.x - a.end * 0.030, py - 0.006, pz - 0.034), hole = V(px + a.end * (0.0355 + 0.031 * Math.cos(0.42)), py - 0.006, pz - 0.0145);
-    put(tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, steel, { segments: 60, radial: 12, tension: 0.35 }), 'fastgunRodEnd');
+    put(tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, galv, { segments: 60, radial: 12, tension: 0.35 }), 'fastgunRodEnd');
   }
   return td;
 }

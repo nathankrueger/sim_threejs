@@ -16,12 +16,12 @@ const made = {}, once = (k, f) => (made[k] ||= f());
 const PITCH = 60, LUG_Y = 0.352;                                // blocks round the tyre (4.2 cm each: 0232, 6271); where the shoulder lugs begin, in tyre widths from the middle
 /** Tread of a Michelin LTX A/T2, ten blocks of the round per tile: five rows, zigzag grooves between them, cross grooves, thin wavy sipes, neighbouring rows half a block apart (6271, 0232). */
 const treadTiles = () => {
-  const GR = [-0.215, -0.072, 0.072, 0.215], zig = (u, k) => 0.016 * (Math.abs(((u * 10 + k * 0.5) % 1) * 2 - 1) * 2 - 1), cl = (x) => Math.min(1, Math.max(0, x));
+  const GR = [-0.215, -0.072, 0.072, 0.215], zig = (u, k) => 0.015 * (Math.abs(((u * 10 + k * 0.5) % 1) * 2 - 1) * 2 - 1), cl = (x) => Math.min(1, Math.max(0, x));
   return generateSet('treadAT2', 1024, 512, (u, v) => {
     const y = 0.5 - v; let row = 0, dg = 1; GR.forEach((g, k) => { const z = g + zig(u, k); if (y > z) row = k + 1; dg = Math.min(dg, Math.abs(y - z)); });                        // y, dg: in tyre widths
-    const mid = [-0.32, -0.143, 0, 0.143, 0.32][row], p = u * 10 + (row % 2) * 0.5 + (y - mid) * [2.2, 1.6, -1.6, 1.6, 2.2][row] + 0.10 * Math.sin((y - mid) * 40), f = ((p % 1) + 1) % 1, dc = Math.min(f, 1 - f) * 0.171;      // distance to the cross groove, in tyre widths
-    const g1 = cl((dg - 0.0145) / 0.007), g2 = cl((dc - 0.0115) / 0.007); let h = Math.min(g1, g2);
-    for (const c of [0.34, 0.66]) { const d = Math.abs(f - c - 0.016 * Math.sin((y - mid) * 105 + c * 9)) * 0.171; if (d < 0.0026) h = Math.min(h, 0.72); }
+    const mid = [-0.32, -0.143, 0, 0.143, 0.32][row], p = u * 10 + (row % 2) * 0.5 + (y - mid) * [2.2, 1.6, -1.6, 1.6, 2.2][row] + 0.05 * Math.sin((y - mid) * 40), f = ((p % 1) + 1) % 1, dc = Math.min(f, 1 - f) * 0.171;      // distance to the cross groove, in tyre widths
+    const g1 = cl((dg - 0.0165) / 0.006), g2 = cl((dc - 0.0105) / 0.006); let h = Math.min(g1, g2);
+    for (const c of [0.34, 0.66]) { const d = Math.abs(f - c - 0.0075 * Math.sin((y - mid) * 150 + c * 9)) * 0.171; if (d < 0.0024) h = Math.min(h, 0.80); }
     const t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
   }, { normalStrength: 7, roughness: false });
 };
@@ -44,8 +44,8 @@ function sharedGeo() {
   const tread = mergeGeometries([band, lugs]);
   // ---- sidewall lathe (one side, +Y). Profile (r, y): a raised ring just under the lugs and one by the rim
   const prof = [
-    [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5050], [0.283, TW * 0.4960],
-    [0.2700, TW * 0.4840], [0.2685, TW * 0.4895], [0.2650, TW * 0.4870], [0.2630, TW * 0.4770], [0.2520, TW * 0.4540], [0.2450, TW * 0.4280], [0.2415, TW * 0.3980], [0.2390, TW * 0.360],
+    [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4910], [0.283, TW * 0.4770],
+    [0.2720, TW * 0.4620], [0.2700, TW * 0.4665], [0.2665, TW * 0.4625], [0.2645, TW * 0.4500], [0.2560, TW * 0.4330], [0.2490, TW * 0.4150], [0.2440, TW * 0.3960], [0.2410, TW * 0.360],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const side = new THREE.LatheGeometry(prof, 84);
   // custom UVs: u around, v radial (for sidewall lettering)
@@ -87,7 +87,7 @@ const innerSteel = () => once('innerSteel', () => new THREE.MeshStandardMaterial
 
 /** Chrome lug covers: low domes, each in a round pressed cup (6271, 2772, 9458). */
 function lugNuts(group, z, radius, n = 8) {
-  const nut = new THREE.LatheGeometry([[0.0212, -0.0012], [0.0204, 0.0008], [0.0190, 0.0011], [0.0176, 0.0002], [0.0158, -0.0008], [0.0142, -0.0006], [0.0140, 0.0062], [0.0130, 0.0096], [0.0098, 0.0122], [0.0052, 0.0136], [0, 0.0140]].map(([r, h]) => new THREE.Vector2(r, h)), 20);
+  const nut = new THREE.LatheGeometry([[0.0212, -0.0012], [0.0204, 0.0008], [0.0190, 0.0011], [0.0176, 0.0002], [0.0158, -0.0008], [0.0146, -0.0006], [0.0143, 0.0070], [0.0137, 0.0094], [0.0122, 0.0110], [0.0098, 0.0117], [0.0050, 0.0122], [0, 0.0124]].map(([r, h]) => new THREE.Vector2(r, h)), 20);
   nut.rotateX(Math.PI / 2);
   const m = new THREE.InstancedMesh(nut, TM.chrome(), n); m.name = 'lugCovers';
   const mat = new THREE.Matrix4();
@@ -133,7 +133,8 @@ export function buildWheel(kind) {
     face.castShadow = true; spin.add(face);
     // dull black drum between the face and the hub cover; the cover is one thick chrome ring with rounded edges and a wide smooth bore
     spin.add(latheZ([[0.1185, 0.112], [0.1185, 0.171]], once('hubDrum', () => new THREE.MeshStandardMaterial({ name: 'hubDrum', color: 0x141414, roughness: 0.92 })), 48));
-    spin.add(latheZ([[0.112, 0.1670], [0.1235, 0.1670], [0.1258, 0.1685], [0.1265, 0.1715], [0.1265, 0.1850], [0.1250, 0.1925], [0.1210, 0.1980], [0.1150, 0.2005], [0.1060, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0612, 0.1600], [0.0608, 0.1250]], TM.chrome(), 72));
+    spin.add(latheZ([[0.112, 0.1670], [0.1235, 0.1670], [0.1258, 0.1685], [0.1265, 0.1715], [0.1265, 0.1850], [0.1250, 0.1925], [0.1210, 0.1980], [0.1150, 0.2005], [0.1060, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.chrome(), 72));
+    spin.add(latheZ([[0.0615, 0.1702], [0.0596, 0.1690], [0.0590, 0.1250]], once('hubBore', () => new THREE.MeshStandardMaterial({ name: 'hubBore', color: 0x1a1a1a, metalness: 0.4, roughness: 0.45 })), 48));      // the chrome goes 3 cm down, then the dark hub begins (6271)
     spin.add(latheZ([[0.0612, 0.126], [0.050, 0.126], [0.049, 0.148], [0.032, 0.150], [0.030, 0.141], [0, 0.141]], once('hubCore', () => new THREE.MeshStandardMaterial({ name: 'hubCore', color: 0x2c2b2a, metalness: 0.7, roughness: 0.5 })), 40));
     lugNuts(spin, 0.2010, 0.0945);
   } else if (kind === 'rearOuter') {

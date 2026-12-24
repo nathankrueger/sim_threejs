@@ -326,7 +326,7 @@ export function buildCab(root) {
   for (const key of ['fl', 'fr']) {
     const d = out.doors[key];
     const m = buildTowMirror(key);                               // on the door's black sail, ahead of the glass
-    m.mount.position.set(-0.092, 1.47, ghZ(1.47) - W + 0.0145); d.door.add(m.mount);
+    m.mount.position.set(-0.158, 1.47, ghZ(1.47) - W + 0.0145); d.door.add(m.mount);
     out.mirrors[key] = { ...m, side: d.side };
   }
   return out;

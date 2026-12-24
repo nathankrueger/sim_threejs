@@ -291,11 +291,11 @@ export function buildFrontFace(root, out) {
   // Ford oval: almost black navy badge in a broad domed chrome rim, the front camera's hole at the rim's foot (9575)
   const OW = 0.176, OH = 0.079;
   const oval = (a, b) => Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2) * a, YC + Math.sin((i / 72) * Math.PI * 2) * b]);
-  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.0140, 0.004], [-0.0135, 0.0260], [-0.0110, 0.0330], [-0.0065, 0.0375], [-0.0005, 0.0390], [0.0050, 0.0375], [0.0090, 0.0330], [0.0113, 0.0250], [0.0118, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
-  const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.019) * r, y = Math.sin(a) * (OH - 0.019) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
-  { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.019)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.019)) * 0.5); }
+  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.0200, 0.004], [-0.0195, 0.0245], [-0.0170, 0.0315], [-0.0115, 0.0365], [-0.0035, 0.0390], [0.0035, 0.0378], [0.0085, 0.0332], [0.0113, 0.0250], [0.0118, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
+  const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.0275) * r, y = Math.sin(a) * (OH - 0.0275) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
+  { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.0275)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.0275)) * 0.5); }
   badge.material.side = THREE.DoubleSide;
-  { const c = add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(-Math.PI / 2 + 0.55), M.recess(), 'frontCamera'); c.position.set(...at(0.0150, YC - OH + 0.0085, 0)); }
+  { const c = add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(-Math.PI / 2 + 0.12), M.recess(), 'frontCamera'); c.position.set(...at(0.0182, YC - OH + 0.0140, 0)); }
 
   // ------------------------------------------------------- lamps (each side)
   const flat = [[-0.0152, -0.050], [-0.0124, -0.0022], [-0.0106, 0], [0.0106, 0], [0.0124, -0.0022], [0.0152, -0.050]];
@@ -407,7 +407,7 @@ export function buildFrontFace(root, out) {
     for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const A = pt(r, i), B = pt(r, i + 1), c = pt(r + 1, i), e = pt(r + 1, i + 1); pos.push(...A, ...B, ...c, ...B, ...e, ...c); }
     { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.computeVertexNormals(); add(f, M.plastic(), 'fogBezel'); }
     const n1 = planAt(s * (C[0] + 0.01)), m1 = planAt(s * (C[0] - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * C[0], V(C[1]) + DL, C[1])); F.rotation.y = Math.atan2((n1[0] - m1[0]) * s, (n1[1] - m1[1]) * s); g.add(F);
-    add(roundedBoxGeo(0.052, 0.059, 0.010, 0.006), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.044, 0.050), gloss, 'fogBack', F).position.x = -0.006;
+    add(roundedBoxGeo(0.010, 0.056, 0.058, 0.004), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.044, 0.050), gloss, 'fogBack', F).position.x = -0.006;
     // lens: a flat middle, both sides turned away, a dark line between them
     const L3 = [[-0.0240, -0.0040], [-0.0088, 0.0036], [-0.0076, 0.0024], [0.0076, 0.0024], [0.0088, 0.0036], [0.0240, -0.0040]], pl = []; for (let i = 0; i < 5; i++) { const [z0, x0] = L3[i], [z1, x1] = L3[i + 1], y0 = -0.0200 + 0.0030 * (i === 0 || i === 4), A = [x0, y0, z0], B = [x1, y0, z1], c = [x1, -y0, z1], e = [x0, -y0, z0]; pl.push(...A, ...c, ...B, ...A, ...e, ...c); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3)); fg.computeVertexNormals(); const fl = add(fg, null, 'fogLens', F); fl.position.x = 0.0045; out.lamps.fog.push(fl);
@@ -428,7 +428,7 @@ export function buildFrontFace(root, out) {
     add(patch((u, v) => {
       const q = -1.175 + 2.35 * u, a = Math.abs(q), j = Math.round(v * (ROWS.length - 1)), [k, o] = ROWS[j], yT = damTop(q), yB = 0.288 + 0.010 * ss(0.85, 1.12, a), yL = 0.362 + 0.014 * ss(0.30, 0.75, a), y = k === 'L' ? yL + o : k === 'B' ? yB + o : yT + (yB - yT) * k;
       const end = 0.795 - 0.040 * (yT - y) / (yT - yL), pocket = 0.026 * ss(end, end - 0.045, a) * (y > yL + 0.004 ? 1 : y > yL ? 0.92 : y > yL - 0.006 ? 0.25 : 0) * ss(0, 0.08, v);
-      return inPlan(q, 0.050 - 0.006 * v - (j >= ROWS.length - 3 ? 0.0135 : j === ROWS.length - 4 ? 0.0090 : 0) + pocket, y);
+      return inPlan(q, 0.050 - 0.006 * v - (j >= ROWS.length - 3 ? 0.0040 : j === ROWS.length - 4 ? 0.0028 : 0) + pocket, y);
     }, 200, ROWS.length - 1, { flip: true }), M.plastic(), 'airDam', g, true);
     for (const e of [1, -1]) add(patch((u, v) => { const q = e * 1.175, yT = damTop(q), yB = 0.298; return inPlan(q, 0.045 + 0.075 * u, yT + (yB - yT) * v); }, 1, 1, { flip: e > 0 }), M.plastic(), 'airDamEnd'); }
   add(patch((u, v) => { const q = -1.12 + 2.24 * u; return inPlan(q, 0.055 + 0.16 * v, 0.292 + 0.02 * v); }, 80, 2), M.plastic(), 'airDamUnder');

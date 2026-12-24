@@ -25,13 +25,15 @@ export function buildLighting(app, root, parts) {
   }
   L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xc4d8ff, lensGlow: 1.3, lensBase: 0xaeaeac });   // light guides: milky grey plastic when off, bluish white when lit (9575, 2772)
   L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 2.0, lensBase: 0xa3a8ad });   // modest: stays under the bloom threshold
-  L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || [])], lensColor: 0xff8a10, signal: true, lensGlow: 0.85, lensBase: 0xc0c3c2 });      // clear lenses, amber only when lit (9575, 2772, 7811)
+  L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || [])], lensColor: 0xff8a10, signal: true, lensGlow: 0.85, lensBase: 0xd2d5d4 });      // clear lenses, amber only when lit (9575, 2772, 7811)
   L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff0a05, signal: true, lensGlow: 0.34, lensBase: 0xc4131d });
   L.brake = createLight({ ...common, id: 'truck.brake', parent: root, kind: 'none', lenses: [...bed.lamps.brake, ...bed.lamps.chmsl], lensColor: 0xff1208, signal: true, lensGlow: 3.0, lensBase: 0xb8121b });
   L.cargo = createLight({ ...common, id: 'truck.cargo', parent: root, kind: 'none', lenses: bed.lamps.cargo || [], lensColor: 0xffffff, lensGlow: 7, lensBase: 0x3a3a3c });
   L.reverse = createLight({ ...common, id: 'truck.reverse', parent: root, kind: 'point', position: [-1.25, 1.1, 0], color: 0xffffff, intensity: 6, distance: 7, lenses: bed.lamps.reverse, lensColor: 0xffffff, lensGlow: 6, lensBase: 0x0b0a0b });
 
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR', 'drl', 'roof']) L[k].lensMat.roughness = 0.12;      // glossy lenses
+  L.roof.lensMat.metalness = 0.45; L.roof.lensMat.roughness = 0.07;      // clear plastic over a mirror: bright and dark by turns (9575)
+  const CLEAR = [['roof', 0xd2d5d4, 0x7a3d08], ['mirrorL', 0xa9abad, 0x7a3d08], ['mirrorR', 0xa9abad, 0x7a3d08]];      // clear lenses with an amber lamp: white when off, and no white left over the amber when lit (2772)
 
   // --------------------------------------------------------------- state
   const st = {
@@ -82,6 +84,7 @@ export function buildLighting(app, root, parts) {
     // front side markers and the mirrors' amber bars burn steadily with the parking lamps, and blink bright as turn signals (2772)
     for (const [k, on, turning] of [['L', left, blinking && (st.hazard || st.turn === 'left')], ['R', right, blinking && (st.hazard || st.turn === 'right')]]) for (const [n, w] of [['turnF', 0.38], ['turnSpot', 1.15], ['mirror', 1]]) level(L[n + k], w * (turning ? (on ? 2.6 : 0) : parking ? 0.7 : 0));
     L.turnRL.set(left); L.turnRR.set(right);
+    for (const [k, off, lit] of CLEAR) L[k].lensMat.color.setHex(L[k].on ? lit : off);
     // puddle lamps when any front door open or approach at night
     const doorsOpen = parts.doorsOpen?.() ?? false;
     L.puddleL.set(doorsOpen && night); L.puddleR.set(doorsOpen && night);

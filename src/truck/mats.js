@@ -262,9 +262,9 @@ export function decalMat(key, w, h, draw, { metal = 0.0, rough = 0.4, emissive =
 export function fordOvalMat() {      // nearly black navy, a thin double silver line inside the edge (9575)
   return decalMat('fordOval', 512, 200, (g, w, h) => {
     const el = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, Math.PI * 2); };
-    g.fillStyle = '#0a1326'; el(1); g.fill(); g.strokeStyle = '#c9ced4'; g.lineWidth = 3.4; el(12); g.stroke(); g.lineWidth = 1.6; el(19); g.stroke();
-    g.save(); g.translate(w / 2, h / 2); g.scale(1.16, 1.16); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#e3e6ea'); g.restore();
-  }, { metal: 0.3, rough: 0.2 });
+    g.fillStyle = '#0c1834'; el(1); g.fill(); g.strokeStyle = '#dfe2e6'; g.lineWidth = 4.4; el(8); g.stroke(); g.lineWidth = 4.8; el(21); g.stroke();
+    g.save(); g.translate(w / 2, h / 2); g.scale(1.16, 1.16); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#f1f3f5'); g.restore();
+  }, { metal: 0.12, rough: 0.2 });
 }
 
 /** "Ford" script drawn as strokes (no font dependency — identical on every platform). */
