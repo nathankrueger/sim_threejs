@@ -14,13 +14,16 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  */
 function silver(m, contrast = 1.25, gain = 1.35) {
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+    // how much of the surroundings a mirror sees is asked 40 cm out along the mirrored line of sight: right at the bumper the baked light is that of the dark underside, and the chrome mirrored nothing but black
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#define giIrradiance( w, n, z ) giIrradiance( ( z ) == 0 ? ( w ) + ( n ) * 0.4 : ( w ), n, z )\n#include <envmap_physical_pars_fragment>\n#undef giIrradiance')
+      .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular )
 { float sl = dot(radiance, vec3(0.2126, 0.7152, 0.0722)); vec3 sn = mix(vec3(sl) * vec3(0.985, 1.0, 1.03), radiance, 0.12);
   float sk = max(sl, 1e-4) / 0.35; sn *= pow(sk, ${(contrast - 1).toFixed(3)}) * ${gain.toFixed(3)}; radiance = sn / (1.0 + dot(sn, vec3(0.333)) * 0.52); }   // soft shoulder: sky gaps stay below bloom
 #endif
 #include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`);
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.7));`)
+      .replace('#include <opaque_fragment>', '{ float pk = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); if ( pk > 1.5 ) outgoingLight *= ( 1.5 + ( pk - 1.5 ) / ( 1.0 + ( pk - 1.5 ) / 0.7 ) ) / pk; }   // sky and sun together stay under the bloom threshold (2.4): no white blobs on the wheels\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => `truckSilver|${contrast}|${gain}`;
   return m;
@@ -135,6 +138,7 @@ export const TM = {
   glassSide: () => once('glassSide', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0x101416, roughness: 0.03, transparent: true, opacity: 0.20, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
   reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
+  tailBody: () => once('tailBody', () => new THREE.MeshPhysicalMaterial({ name: 'tailBody', color: 0x86101a, roughness: 0.10, clearcoat: 1, clearcoatRoughness: 0.03 })),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),
   aluPolished: () => once('alu', () => silver(new THREE.MeshStandardMaterial({ name: 'aluPolished', color: 0xe9ebee, metalness: 1, roughness: 0.11 }), 1.15, 1.3)),   // polished dually wheels

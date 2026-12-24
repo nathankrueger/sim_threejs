@@ -8,8 +8,8 @@ import { BS, bedZ } from './bedside.js';
 import { cylinderBetween } from '../core/geom.js';
 import { relief, fillet, sdf, wrapOn, lerp, ss } from './sculpt.js';
 
-let _rubber = null; const rubber = () => (_rubber ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x1a1b1c, roughness: 0.78, side: THREE.DoubleSide }), { name: 'flapRubber' }));
-const oval = () => decalMat('flapOval', 512, 220, (g, w, h) => { drawFordScript(g, w, h, 'rgba(150,153,158,0.20)'); }, { metal: 0, rough: 0.7 });
+let _rubber = null; const rubber = () => (_rubber ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x262625, roughness: 0.80, side: THREE.DoubleSide }), { name: 'flapRubber' }));
+const oval = () => decalMat('flapOval', 512, 220, (g, w, h) => { drawFordScript(g, w, h, 'rgba(150,153,158,0.045)'); }, { metal: 0, rough: 0.7 });
 
 /** x of a wheel opening's rear lip at height y: arch centre cx, half width a, base and top heights, superellipse n. */
 const lipX = (cx, a, base, top, n) => (y) => cx - a * Math.max(0, 1 - Math.max(0, (y - base) / (top - base)) ** n) ** (1 / n);
@@ -23,8 +23,8 @@ function flap({ z0, y0, yb, yh, lip, edge, name, flip = 1 }) {      // flip = -1
   const P = (z, y) => [x(y), y, z];                              // seen from behind: z to the right, y up, normal rearward
   const pan = fillet([[z0 + W * 0.17, y0 + 0.128], [zo(yb) - 0.040, y0 + 0.112], [zo(yb) - 0.036, yb + 0.10], [z0 + W * 0.17, yb + 0.10]], 0.030, 8), pd = sdf([pan]);
   const oc = [z0 + W * 0.42, y0 + 0.066], oa = 0.076, ob = 0.029;
-  const nf = (z, y) => 0.0030 - 0.0026 * ss(-0.004, 0.004, pd(z, y));
-  const sheet = wrapOn(relief(out, [], nf, { cell: 0.018, k: 3, roll: 0.0028, skirt: (z, y) => (z > zo(y) - 0.012 ? -0.021 : -0.0055), step: 0.012, fine: (z, y) => Math.abs(pd(z, y)) < 0.012 }), P);
+  const nf = (z, y) => 0.0030 - 0.0026 * ss(-0.004, 0.004, pd(z, y)) + 0.0028 * ss(0.0125, 0.0085, zo(y) - z);       // pressed panel, thicker outer rim (5484, 6271)
+  const sheet = wrapOn(relief(out, [], nf, { cell: 0.018, k: 3, roll: 0.0028, skirt: (z, y) => (z > zo(y) - 0.012 ? -0.030 : -0.0055), step: 0.012, fine: (z, y) => Math.abs(pd(z, y)) < 0.012 || zo(y) - z < 0.02 }), P);
   const m = new THREE.Mesh(sheet, rubber()); m.name = 'mudflap'; m.castShadow = m.receiveShadow = true; g.add(m);
   const s = new THREE.Mesh(new THREE.PlaneGeometry(oa * 1.72, oa * 1.72 * 220 / 512), oval()); s.name = 'mudflapScript'; s.scale.x = flip; s.rotation.y = -Math.PI / 2; s.position.set(x(oc[1]) - 0.0042, oc[1], oc[0]); g.add(s);
   { const E = new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => { const a = i / 48 * Math.PI * 2, y = oc[1] + Math.sin(a) * ob; return new THREE.Vector3(x(y) - 0.0030, y, oc[0] + Math.cos(a) * oa); }), true), r = new THREE.Mesh(new THREE.TubeGeometry(E, 96, 0.0013, 6, true), rubber()); r.name = 'mudflapOval'; g.add(r); }
@@ -39,7 +39,7 @@ export function buildMudflaps(root) {
   const RA = BS.lip, RB = D.rearArch.base, rear = lipX(0, RA.a, RB, RA.top, RA.n), FA = D.frontArch, front = lipX(D.frontAxleX, FA.a, D.rockerY + 0.020, FA.top, 2.4);
   for (const s of [1, -1]) {
     const side = new THREE.Group(); side.name = 'mudflaps_' + (s > 0 ? 'R' : 'L'); if (s < 0) side.scale.z = -1; root.add(side);
-    side.add(flap({ flip: s, name: 'mudflapRear', z0: 0.700, y0: 0.200, yb: RB + 0.004, yh: 0.790, lip: rear, edge: (y) => bedZ(rear(y) - 0.012, y) - 0.024 + 0.014 * ss(0.55, 0.65, y) }));
-    side.add(flap({ flip: s, name: 'mudflapFront', z0: 0.700, y0: 0.255, yb: D.rockerY + 0.026, yh: 0.800, lip: front, edge: () => D.cabHalfW - 0.026 }));
+    side.add(flap({ flip: s, name: 'mudflapRear', z0: 0.700, y0: 0.200, yb: RB + 0.004, yh: 0.790, lip: rear, edge: (y) => bedZ(rear(y) - 0.012, y) - 0.006 }));
+    side.add(flap({ flip: s, name: 'mudflapFront', z0: 0.700, y0: 0.300, yb: D.rockerY + 0.026, yh: 0.800, lip: front, edge: () => 0.992 }));
   }
 }

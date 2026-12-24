@@ -3,6 +3,7 @@
 // flare around the wheel, and the lower body crease running through all of it. No separate boxes.
 import * as THREE from 'three';
 import { D } from './dims.js';
+import { fillet, relief, wrapOn } from './sculpt.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const XR = D.bedRearOuterX, XF = D.bedFrontOuterX, YB = D.bedBotY, YR = D.bed.railY, Z0 = D.bedOuterHalfW;
@@ -50,7 +51,7 @@ export function bedZ(x, y) {
 export const STEP = { x: [1.038, 1.398], y: [0.583, 0.785], slope: [1.310, 0.735] };       // top edge drops from slope[0] to slope[1] at the cab end
 const inStep = (x, y) => x > STEP.x[0] + 0.024 && x < STEP.x[1] - 0.016 && y < 0.768 - Math.max(0, x - 1.300) * 0.52;
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
-export const NOTCH = { x: XR + 0.118, y: YR - 0.600 };
+export const NOTCH = { x: -1.003, y: 0.902 };
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Lower edge of the bed side: down at the flare's feet, rising to the step in front and to the bumper behind. */
 export const bodyBottom = (x) => (x > 0 ? AB + (STEP.y[0] - AB) * sm(0.66, 1.02, x) : AB + 0.022 * sm(-0.66, -0.90, x));
@@ -92,21 +93,27 @@ export function bedSideGeometry() {
   return g;
 }
 
-// ---------------------------------------------------------------- tail lamp (5683, 9458, 2824)
-const LY0 = YR - 0.585, LY1 = YR - 0.066, zS = (y) => bedZ(XR + 0.05, y) + 0.007, zIn = 0.862, xBack = XR - 0.012, rc = 0.034;
-/** Width of the lamp on the bed side: broad on top, stepping in just below the middle. */
-const lampW = (t) => { const s = clamp((t - 0.36) / 0.20), k = s * s * (3 - 2 * s); return 0.112 + 0.042 * k; };
-/** Point on the lamp: t = height 0..1, u = 0 (front edge on the side) .. 1 (inner end on the rear face); d = depth below the surface. */
-function lampPoint(u, t, d = 0) {
-  const y = LY0 + (LY1 - LY0) * t, z = zS(y) - d, xb = xBack + d, xf = XR + lampW(t), l1 = xf - (xb + rc), l2 = rc * Math.PI / 2, l3 = z - rc - zIn, s = u * (l1 + l2 + l3);
-  if (s <= l1) return [xf - s, y, z]; if (s <= l1 + l2) { const a = (s - l1) / rc; return [xb + rc - Math.sin(a) * rc, y, z - rc + Math.cos(a) * rc]; } return [xb, y, z - rc - (s - l1 - l2)];
+// ---------------------------------------------------------------- tail lamp (6810 square on; 5683, 2824, 9458, 6070)
+// Drawn on one surface: s = distance from x = -1.000 along the bed side (negative: rearward), round the corner and on across the rear face; y = height.
+const LX = -1.000, LZ = 0.820, LR = 0.034, LY0 = 0.900, LY1 = 1.357;
+const lampP = (s, y) => {
+  const z = bedZ(XR + 0.05, Math.min(y, 1.35)) + 0.013, xb = -1.207 + 0.013 * sm(1.215, 1.195, y) + 0.011 * sm(1.08, 0.92, y), l1 = LX - xb - LR, l2 = LR * Math.PI / 2, a = -s;     // the upper lens reaches a little further back
+  if (a <= l1) return [LX - a, y, z]; if (a <= l1 + l2) { const t = (a - l1) / LR; return [xb + LR - Math.sin(t) * LR, y, z - LR + Math.cos(t) * LR]; } return [xb, y, z - LR - (a - l1 - l2)];
+};
+const SE = -(LX + 1.207 - LR + LR * Math.PI / 2 + (Z0 + 0.013 - LR - LZ));                          // s of its inner end
+/** The lamp's parts as [geometry, what]: dark red body and the black seal round it, tail (upper lens), reverse (smoked), brake and turn (lower lens; its front bar), ribbed reflectors on the lenses. */
+export function lampParts() {
+  const lay = (P, r, h, o = {}) => wrapOn(relief(fillet(P, r, 6), [], typeof h === 'function' ? h : () => h, { cell: 0.018, k: 2, roll: 0.0035, skirt: 0, step: 0.012, fine: (s) => Math.abs(s + 0.20) < 0.045, ...o }), lampP), e = SE + 0.012;
+  const dome = (s0, s1, y0, y1, h0, h) => (s, y) => { const u = clamp((s - s0) / (s1 - s0)) * 2 - 1, v = clamp((y - y0) / (y1 - y0)) * 2 - 1; return h0 + h * (1 - u * u * u * u) * (1 - v * v); };
+  const ribs = (s0, s1, y0, n, pitch, h) => Array.from({ length: n }, (_, i) => lay([[s0, y0 + i * pitch], [s1, y0 + i * pitch], [s1, y0 + i * pitch + 0.0085], [s0, y0 + i * pitch + 0.0085]], 0.002, h, { roll: 0.0030, cell: 0.012, step: 0.02, fine: null }));
+  const outline = (g) => [[SE, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
+  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052 }), 'body'], [lay(outline(0.005), R, -0.0105, { roll: 0.001, skirt: -0.030 }), 'seal']];      // the seal: a dark line round the lamp
+  out.push([lay([[e, 1.221], [-0.043, 1.221], [-0.043, 1.297], [-0.082, 1.334], [e, 1.334]], [0.006, 0.006, 0.010, 0.012, 0.006], dome(e, -0.043, 1.221, 1.334, 0.0030, 0.0030)), 'tail']);
+  for (const g of ribs(-0.134, -0.080, 1.232, 6, 0.0135, 0.0078)) out.push([g, 'tail']);
+  out.push([lay([[e, 1.113], [-0.064, 1.113], [-0.046, 1.211], [e, 1.211]], [0.004, 0.008, 0.008, 0.004], 0.0002, { roll: 0.0015 }), 'reverse']);
+  out.push([lay([[e, 0.914], [-0.089, 0.914], [-0.089, 1.102], [e, 1.102]], [0.006, 0.004, 0.004, 0.006], dome(e, -0.089, 0.914, 1.102, 0.0030, 0.0028)), 'brake']);
+  out.push([lay([[-0.085, 0.914], [-0.051, 0.914], [-0.051, 1.102], [-0.085, 1.102]], [0.004, 0.006, 0.008, 0.004], (s) => 0.0030 + 0.0030 * (1 - Math.min(1, Math.abs(s + 0.068) / 0.017) ** 2)), 'turn']);
+  for (const g of ribs(-0.128, -0.094, 1.056, 4, 0.0108, 0.0078)) out.push([g, 'brake']);
+  out.push([lay([[-0.128, 0.926], [-0.094, 0.926], [-0.094, 1.050], [-0.128, 1.050]], 0.004, 0.0066, { roll: 0.0012, skirt: 0.002 }), 'body']);
+  return out;
 }
-/** Module covering u0..u1 × t0..t1, edges rolled down into the lamp body. */
-export function lampModule(u0, u1, t0, t1, lift = 0, roll = 0.006) {
-  const nu = 34, nv = 20, pos = [], idx = [], uv = [];
-  const edge = (i, n) => (i <= 0 ? 0 : i >= n ? 1 : i === 1 ? 0.012 : i === n - 1 ? 0.988 : 0.012 + 0.976 * (i - 1) / (n - 2));
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const fu = edge(i, nu), fv = edge(j, nv), rim = i === 0 || i === nu || j === 0 || j === nv; pos.push(...lampPoint(u0 + (u1 - u0) * fu, t0 + (t1 - t0) * fv, rim ? roll - lift : -lift)); uv.push(fu, fv); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-export const LAMP = { y0: LY0, y1: LY1 };
