@@ -34,7 +34,7 @@ export const D = {
   wheelY: TRUCK.tire.radius,
   frontArch: { a: TRUCK.frontArch.radius, top: TRUCK.frontArch.topY },
   // with the camper on, the lip sits 59 cm above the wheel's middle (5683, 9458, 2824, 5546, 8489: 0.580 to 0.597); 1.06 was the empty truck of drawing 5419
-  rearArch: { a: 0.53, top: 0.993, base: 0.530 },
+  rearArch: { a: 0.53, top: 0.993, base: 0.560 },
   // ---- front clip
   bumperFrontX: 5.44, bumperBackX: 5.27, bumperTopY: TRUCK.frontBumper.topY, bumperChromeBotY: 0.55, bumperBotY: 0.46,
   grilleX: TRUCK.grille.x - 0.004, grilleHalfW: 0.615, grilleTop: TRUCK.grille.topY, grilleBot: TRUCK.grille.bottomY,
@@ -55,7 +55,7 @@ export const D = {
   // ---- bed. The rail runs level with the side windows' lower edge (drawing 5419, 6810, 9458: 1.41 to 1.44 m; the layout had it 9 cm higher)
   bed: { ...TRUCK.bed, railY: 1.445 },
   bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.155, bedBotY: 0.6,
-  flareX: [-0.99, 0.95], flareTopY: 1.29,
+  flareX: [-0.875, 0.95], flareTopY: 1.30,           // 6810, 6070, 0232: behind the fender 14 cm of plain bed side up to the lamp
   rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.815, botY: 0.53 }, // Ford: rear overhang 52.0"
   // ---- running boards / frame
   boardX: [TRUCK.rearDoorX + 0.04, TRUCK.frontDoorX - 0.1],
@@ -102,20 +102,36 @@ export const fenderR = () => 0.012;
 const YG = 1.4635, YW = 1.05, BELT_IN = 0.1003;
 /**
  * Doors and cab quarters, offset from cabHalfW. Section read off the B-pillar shut line in 1957 and 5546, heights on 9458, 5546, 5683 and 6810:
- * from the rocker out to a ridge at yL; above it a facet leaning in by 16 degrees, 9 cm high, that catches the sky; its upper line is a narrow
- * valley under the door panel's rolled lower edge. At the front of the front door that line runs down to 2 cm over the ridge and on across the fender.
+ * from the bottom edge out by 11 degrees to a small S-shaped step (CR), 6 mm inward over 15 mm of height, which faces the sky and draws a thin light line
+ * along both doors (5484, 9458, 6810); upright from there to a ridge at yL; above it a facet
+ * leaning in by 16 degrees, 9 cm high, that catches the sky; its upper line is a narrow valley under the door panel's rolled lower edge. At the
+ * front of the front door that line runs down to 2 cm over the ridge and on across the fender. The bed side carries the same lines (bedS).
  */
 export const BAND = { t: 0.894, cove: 0.014, m: 0.285, w: 0.005, h: mono([[1.5, 0.094], [2.3, 0.094], [2.6, 0.092], [2.9, 0.0905], [3.1, 0.088], [3.3, 0.0845], [3.42, 0.082], [3.5, 0.0785], [3.55, 0.0725], [3.6, 0.061], [3.65, 0.0445], [3.7, 0.029], [3.75, 0.0198], [3.8, 0.019], [4.6, 0.019]]) };
+/** Bend of a straight line at d = 0, rounded over ± w: 0 before it, d after it. */
+const bend = (d, w) => (d <= -w ? 0 : d >= w ? d : (d + w) ** 2 / (4 * w));
+/** The step low on the doors: from y1 down to y0 the skin comes out by `out`; `up`, `in`: slopes above and below it; rows: heights the meshes keep a row of points on. */
+export const CR = { y1: 0.6645, y0: 0.6495, out: 0.006, up: 0.06, in: 0.20, w: 0.004, rows: [0.6455, 0.6495, 0.6532, 0.6570, 0.6608, 0.6645] };
+const lowStep = (y, amp, w) => CR.out * amp * ssd(CR.y1, CR.y0, y) - (CR.in - CR.up) * bend(CR.y0 - y, w);
 const ridge = (x) => 0.012 - 0.008 * ssd(3.35, 3.72, x);
 export function bodyS(y, x = 2) {
   if (y >= YW) return -BELT_IN * ((y - YW) / (YG - YW)) ** 1.67;
-  const { m, w, cove } = BAND, R = ridge(x), d = y - SIDE.yL, a = 0.10;
-  if (d <= -w) return R + a * d - (R - 0.002) / 0.04 * d * d;                     // always 18 mm in at the door's bottom edge
-  if (d < w) return R + a * d - (m + a) / (4 * w) * (d + w) ** 2;
+  const { m, w, cove } = BAND, R = ridge(x), d = y - SIDE.yL, a = CR.up;
+  if (d < w) return R + a * d + lowStep(y, 1 - ssd(3.785, 3.835, x), CR.w) - (m + a) * bend(d, w);      // on the front fender the step ends in a small pit (5484)
   const b = BAND.h(x), V = R - m * b; if (d <= b) return R - m * d;
   const lip = 0.0045 * Math.min(1, b / 0.09), H = (t, h, p, q, u, v) => (2 * t ** 3 - 3 * t * t + 1) * p + (t ** 3 - 2 * t * t + t) * h * u + (3 * t * t - 2 * t ** 3) * q + (t ** 3 - t * t) * h * v;
   if (d <= b + cove) return H((d - b) / cove, cove, V, V + lip, 0.05, 0.045);
   const y1 = SIDE.yL + b + cove, h = YW - y1; return H((y - y1) / h, h, V + lip, 0, 0.045 * Math.min(1, b / 0.09), 0);
+}
+/**
+ * The same lines on the bed side, offset from bedOuterHalfW. Facet height: 5 cm on the plain side, deeper over the step's sloping frame, where it meets the
+ * doors' (6810, 9458); on the fender's side face it closes up to little more than a hairline, as on the front fender (7811, 6810, 6070).
+ */
+const bedFacet = (x) => 0.054 + 0.043 * Math.min(1, Math.max(0, (x - 1.250) / 0.125)) - 0.043 * (1 - ssd(0.60, 0.80, x)) * ssd(D.flareX[0], D.flareX[0] + 0.10, x);
+export const BED_LINE = SIDE.yL + BAND.h(2), bedRidge = (x) => BED_LINE - bedFacet(x);
+export function bedS(y, x) {
+  const { m, w } = BAND, k = Math.min(1, bedFacet(x) / 0.054), V = bodyS(BED_LINE) * k; if (y >= YW) return 0; if (y >= BED_LINE) return bodyS(y) * k;
+  const amp = ssd(0.78, 0.95, x); return V + m * (BED_LINE - y) - (m + CR.up) * bend(bedRidge(x) - y, w) + lowStep(y, amp, 0.012 - 0.008 * amp);
 }
 /** Mesh coordinate t of a height on the door, and back: the upper line lies at t = BAND.t everywhere, so one row of points follows it. */
 const bandKnots = (x) => { const b = BAND.h(x); return [[SIDE.yL, SIDE.yL], [BAND.t, SIDE.yL + b], [BAND.t + BAND.cove, SIDE.yL + b + BAND.cove], [YW, YW]]; };
@@ -159,7 +175,7 @@ export const GHO = (() => {
   const top = smooth([[bp + 0.002, 1.9180], [2.70, 1.9170], [2.80, 1.9120], [2.90, 1.9025], [3.00, 1.8865], [3.08, 1.8660], [3.16, 1.8375], [3.24, 1.8005], [3.32, 1.7560], [3.42, 1.6930], [3.56, 1.6020]], 3);
   const e = top[top.length - 1], c0 = offPath(top, GAP), ce = c0[c0.length - 1], K = [FX, ce[1] - 0.65 * (FX - ce[0])], cut = [...c0.slice(0, -1), ...turn(ce, K, [FX, 1.30], 0.15), [FX, 1.40]].filter((p, i, a) => !i || p[0] >= a[i - 1][0] - 1e-6);
   const sail = offPath(cut, -(GAP - W));                       // edge of the paint round the window and the mirror sail
-  const front = { x: xF, mould: top, cut, hole: sail, tip: [3.516, 0], foot: 3.566 };
+  const front = { x: xF, mould: top, cut, hole: sail, tip: [3.527, 0], foot: 3.527 };       // the visible glass ends on an upright line (9458: 3.52 at both ends; 6810, 5683)
   // rear: level top, 10 cm corner, upright rear edge, tight lower corner, then the belt kicks down over 15 cm
   const kick = smooth([[1.6765, 1.5370], [1.7220, 1.5075], [1.7615, 1.4870], [1.8200, 1.4680], [1.8800, 1.4622], [1.9400, beltAt(1.94)]], 3), P0 = [1.6955, 1.9255], P1 = [1.6765, 1.5370];
   const line = [[bp - 0.002, 1.9180], [2.20, 1.9235], [1.95, 1.9250], ...turn([1.95, 1.9250], P0, P1, 0.098), ...turn(P0, P1, kick[4], 0.034, 10), ...kick.slice(5)]; for (let x = 1.98; x < bp - 0.002; x += 0.04) line.push([x, beltAt(x)]); line.push([bp - 0.002, beltAt(bp - 0.002)]);

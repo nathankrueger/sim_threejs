@@ -1,12 +1,13 @@
 // 8' bed with DRW fender flares, tail lamps, fuel door, chrome rear bumper.
 // Tailgate is off (camper installed); the camper basement occupies the bed.
 import * as THREE from 'three';
-import { D } from './dims.js';
+import { D, CR } from './dims.js';
 import { TM, plateMat } from './mats.js';
 import { fx4, raised } from './badges.js';
 import { fillet, relief, wrapOn, gridOn } from './sculpt.js';
 import { patch } from './loft.js';
-import { BS, NOTCH, STEP, bedSideGeometry, bedZ, lampModule } from './bedside.js';
+import { BS, NOTCH, STEP, bedSideGeometry, bedZ, lampModule, tailPiece } from './bedside.js';
+import { UM } from './underbody.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { roundedRectShape } from '../core/geom.js';
 
@@ -16,12 +17,14 @@ export function buildBed(root, cab) {
   const out = { lamps: { tail: [], brake: [], turnR: [], turnL: [], reverse: [], chmsl: [], markersRear: [] } };
   const paint = TM.paint();
   const xr = D.bedRearOuterX, xf = D.bedFrontOuterX, yb = D.bedBotY, yr = D.bed.railY;
-  const skin = bedSideGeometry();
+  const { skin, under } = bedSideGeometry(), endPiece = tailPiece();
   for (const s of [1, -1]) {
     const side = new THREE.Group(); if (s < 0) side.scale.z = -1; root.add(side);
     // bed side, dually fender and flare: one continuous painted skin (bedside.js)
     const flare = new THREE.Mesh(skin, paint);
     flare.name = 'dualFlare'; flare.castShadow = flare.receiveShadow = true; side.add(flare);
+    const flange = new THREE.Mesh(under, UM.tub()); flange.name = 'dualFlareUnder'; flange.castShadow = flange.receiveShadow = true; side.add(flange);
+    const end = new THREE.Mesh(endPiece, TM.texBlack()); end.name = 'bedSideEndPiece'; end.castShadow = end.receiveShadow = true; side.add(end);
     // the wheel housing and everything behind it: underbody.js
     // black moulded rail cap (9458, 2824)
     const cap = slab(shapeFrom([[xr, 0], [xf, 0], [xf, 0.088], [xr, 0.088]]), 0.026, 0.008, TM.texBlack(), 2);   // inner edge clear of the bed wall
@@ -29,20 +32,22 @@ export function buildBed(root, cab) {
     side.add(cap);
     // FX4 OFF ROAD film behind the rear wheel, high on the fender (5683, 6810, 9458)
     const onSkin = (x, y) => [x, y, bedZ(x, y)];
-    for (const [g, m, n] of fx4(onSkin, s < 0, -0.540, BS.shoulder - 0.026)) { const o = new THREE.Mesh(g, m); o.name = n; o.receiveShadow = true; side.add(o); }
-    // step let into the bed side ahead of the wheel: moulded surround, dark recess, ribbed tread standing out a little
+    for (const [g, m, n] of fx4(onSkin, s < 0, -0.540, BS.shoulder - 0.041)) { const o = new THREE.Mesh(g, m); o.name = n; o.receiveShadow = true; side.add(o); }
+    // step let into the bed side ahead of the wheel: broad grey frame, flat as a panel toward the cab, dark recess with an upright plate in it, thick step
+    // with slanted bars standing out to z 1.07 (6810 and 9458 measured alike, 9575)
     {
-      const [a, b] = STEP.x, [y0, y1] = STEP.y, [sx, sy] = STEP.slope, W = 0.036, blk = TM.texBlackDS(), put = (g, m, n) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); };
-      const ring = fillet([[a, y0], [a, y1], [sx, y1], [b, sy], [b, y0], [b - W, y0], [b - W, sy - 0.024], [sx - 0.012, y1 - W], [a + W, y1 - W], [a + W, y0]], [0.002, 0.030, 0.060, 0.030, 0.002, 0.002, 0.020, 0.040, 0.016, 0.002], 7);
-      put(wrapOn(relief(ring, [], () => 0.0065, { cell: 0.013, k: 2, roll: 0.0045, skirt: -0.020 }), onSkin), TM.texBlack(), 'bedStepSurround');
-      const zi = 0.800, zo = 0.992, xa = a + 0.020, xb = b - 0.014, yt = y1 - 0.016;
-      put(gridOn((u, v) => [xa + (xb - xa) * u, 0.560 + (yt - 0.560) * v, zi], 1, 1), blk, 'bedStepRecess'); put(gridOn((u, v) => [xa + (xb - xa) * u, yt - Math.max(0, xa + (xb - xa) * u - 1.300) * 0.52, zo - (zo - zi) * v], 8, 1), blk, 'bedStepRecess');
-      for (const x of [xa, xb]) put(gridOn((u, v) => [x, 0.560 + (yt - 0.560) * v, zi + (zo - zi) * u], 1, 1), blk, 'bedStepRecess');
-      const tr = slab(roundedRectShape(0.270, 0.225, 0.020), 0.052, 0.008, TM.texBlack(), 3); tr.name = 'bedStep'; tr.rotation.x = -Math.PI / 2; tr.position.set(1.222, 0.607, 0.925); side.add(tr);
-      for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.004, 0.009), TM.texBlack()); r.name = 'bedStepRib'; r.position.set(1.222, 0.6085, 0.862 + i * 0.024); side.add(r); }
+      const [a, b] = STEP.x, [y0, y1] = STEP.y, [[sx], [ex, ey]] = STEP.slope, [ha, hb] = STEP.hole, yi = y1 - STEP.w, ye = ey - 0.030, dark = TM.bedliner(), grey = TM.texBlack(), put = (g, m, n) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; side.add(o); return o; };
+      const ring = fillet([[a, y0], [a, y1], [sx, y1], [ex, ey], [b, ey], [b, y0], [hb, y0], [hb, ye], [sx + 0.010, yi], [ha, yi], [ha, y0]], [0.002, 0.034, 0.050, 0.030, 0.003, 0.002, 0.002, 0.022, 0.040, 0.018, 0.002], 7), cy = [CR.rows[0], CR.rows[5]];
+      put(wrapOn(relief(ring, [], () => 0.0085, { cell: 0.016, k: 3, roll: 0.0065, skirt: -0.022, rows: [CR.rows], fine: (x, y) => y > cy[0] - 0.008 && y < cy[1] + 0.008 }), onSkin), grey, 'bedStepSurround');
+      const zi = 0.800, zo = 0.990, xa = ha - 0.006, xb = hb + 0.006, roof = (x) => yi + 0.004 - Math.max(0, x - sx - 0.010) * (yi - ye) / (hb - sx - 0.010), X = (u) => xa + (xb - xa) * u;
+      put(gridOn((u, v) => [X(u), 0.545 + (roof(X(u)) - 0.545) * v, zi], 8, 1), dark, 'bedStepRecess'); put(gridOn((u, v) => [X(u), roof(X(u)), zi + (zo - zi) * v], 8, 1), dark, 'bedStepRecess');
+      put(gridOn((u, v) => [xa, 0.545 + (roof(xa) - 0.545) * v, zo - (zo - zi) * u], 1, 1), dark, 'bedStepRecess'); put(gridOn((u, v) => [xb, 0.545 + (roof(xb) - 0.545) * v, zi + (zo - zi) * u], 1, 1), dark, 'bedStepRecess');
+      const plate = slab(shapeFrom([[1.112, 0.590], [1.344, 0.590], [1.344, 0.690], [1.130, 0.690]]), 0.014, 0.004, grey, 2); plate.name = 'bedStepPlate'; plate.position.z = 0.915; side.add(plate);
+      const [s0, s1, zf] = [1.052, 1.320, 1.071], tr = slab(shapeFrom([[s0, -zf + 0.026], [s0 + 0.024, -zf], [s1 - 0.018, -zf], [s1, -zf + 0.020], [s1, -0.880], [s0, -0.880]]), 0.076, 0.0095, grey, 3); tr.name = 'bedStep'; tr.rotation.x = -Math.PI / 2; tr.position.y = 0.634; side.add(tr);
+      for (let i = 0; i < 9; i++) { const r = put(new THREE.BoxGeometry(0.011, 0.006, 0.150), grey, 'bedStepRib'); r.position.set(1.076 + i * 0.0272, 0.6352, 0.975); r.rotation.y = 0.42; }
     }
     // small oval side markers on the flare: clear/amber ahead of the wheel, red behind it (9458, 2824)
-    for (const [x, y, list] of [[0.585, 0.735, (out.lamps.markersFront ||= [])], [-0.600, 0.735, out.lamps.markersRear]]) {
+    for (const [x, y, list] of [[0.560, 0.805, (out.lamps.markersFront ||= [])], [-0.566, 0.808, out.lamps.markersRear]]) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12).scale(0.027, 0.0125, 0.006), null), e = 0.004, n = new THREE.Vector3(-(bedZ(x + e, y) - bedZ(x - e, y)) / (2 * e), -(bedZ(x, y + e) - bedZ(x, y - e)) / (2 * e), 1).normalize();
       m.name = 'fenderMarker'; m.position.set(x, y, bedZ(x, y) + 0.001); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); side.add(m); list.push(m);
     }

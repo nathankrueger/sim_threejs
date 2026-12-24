@@ -1,10 +1,12 @@
-// Cowl: the wide matte panel between the hood's bowed rear edge and the glass, with its louvred air slots, washer nozzles and wiper wells, the glass's black
-// foot, both wipers at rest and the short antenna. Measured on 2772 (camera solved with 1957 and 9575); heights from 1957.
+// Cowl: the moulded matte panel between the hood's bowed rear edge and the glass: deep louvred air slots with raised rims, the two ramps in which the hood's long
+// grooves run out, washer nozzles, open pockets round the wiper pivots and a rounded lip along the glass; the glass's black foot, both wipers at rest and the
+// short antenna. Measured on 2772 (camera solved with 1957 and 9575); heights from 1957.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, flow, hoodRear, hoodSkin } from './dims.js';
 import { outdoors } from './mats.js';
 import { sheet } from './hood.js';
+import { fillet, relief, sdf, wrapOn, frameAt, lerp } from './sculpt.js';
 import { sweep } from './body-cab.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, GAP = 0.0048, ZO = 0.8445;
@@ -20,31 +22,35 @@ export function buildCowl(root, wsPoint) {
   const add = (g, m, n, shadow = true) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = shadow; o.receiveShadow = true; root.add(o); return o; };
   const yF = (z) => hoodSkin(hoodRear(z) + 0.004, z, false) - 0.0012, groove = (z) => hoodSkin(hoodRear(z) + 0.004, z) - hoodSkin(hoodRear(z) + 0.004, z, false);
   const yR = (z) => { const a = Math.abs(z); return 1.511 + 0.010 * ss(0.48, 0.72, a) - 0.015 * ss(0.785, 0.843, a); };
-  const dip = (x, z) => WELL.reduce((d, [wz, wx, lz, lx]) => d + 0.013 * (1 - ss(0.55, 1.0, Math.hypot((z - wz) / lz, (x - wx) / lx))), 0);
-  /** Height of the panel, d behind its front edge; the hood's grooves run out in it (the small wedges beside the slots). */
-  const top = (d, z) => { const w = xf(z) - xr(z), t = Math.min(1, Math.max(0, d / w)), a = yF(z); return a + (yR(z) - a) * t + groove(z) * (1 - ss(0.05, 0.80, t)) - dip(xf(z) - d, z); };
+  const dip = (x, z) => WELL.reduce((d, [wz, wx, lz, lx]) => d + 0.020 * (1 - ss(0.70, 1.0, (Math.abs((z - wz) / lz) ** 3 + Math.abs((x - wx) / lx) ** 3) ** (1 / 3))), 0);
+  /** Height of the panel, d behind its front edge. The hood's grooves run on into it for 4 cm, then a ramp of even slope climbs out of them: longest at the groove's deep outer side, so it looks like a wedge. */
+  const top = (d, z) => { const w = xf(z) - xr(z), t = Math.min(1, Math.max(0, d / w)), a = yF(z); return a + (yR(z) - a) * t - Math.max(0, -1.25 * groove(z) - 0.16 * Math.max(0, d - 0.040)) - dip(xf(z) - d, z); };
 
-  // --------------------------------------------------------------- panel
-  const N = 380, side = [[ZO, 0.020], [ZO, 0.0045], [ZO - 0.0012, 0.0014], [ZO - 0.0045, 0]], zs = [...side.map(([z, d]) => [-z, d]), ...Array.from({ length: N - 1 }, (_, i) => [-(ZO - 0.0045) + 2 * (ZO - 0.0045) * (i + 1) / N, 0]), ...side.map(([z, d]) => [z, d]).reverse()], uv = [];
-  const rows = zs.map(([z, drop]) => {
-    const x0 = xf(z), w = x0 - xr(z), h = (d) => top(d, z) - drop, P = [[0, h(0.0045) - 0.055], [0, h(0.0045) - 0.0045], [0.0012, h(0.0045) - 0.0013], [0.0045, h(0.0045)]];
-    for (let i = 1; i <= 26; i++) { const d = 0.0045 + (w - 0.024 - 0.0045) * i / 26; P.push([d, h(d)]); }
-    P.push([w - 0.018, h(w - 0.018) + 0.0016], [w - 0.012, h(w - 0.012) + 0.0024], [w - 0.006, h(w - 0.006) + 0.0010], [w - 0.002, h(w - 0.002) - 0.0025], [w, h(w) - 0.007], [w, h(w) - 0.016]);
-    for (const [d] of P) uv.push((z + ZO) / (2 * ZO), d / w); return P.map(([d, y]) => [x0 - d, y, z]);
-  });
-  const g = sheet(rows, true); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); add(g, panelMat(xf, xr), 'cowlPanel');
+  // --------------------------------------------------------------- panel: s across (−z), t from the front edge (0) to the glass (T)
+  const T = 0.145, wide = (z) => xf(z) - xr(z), P = (s, t) => { const d = t / T * wide(-s); return [xf(-s) - d, top(d, -s), -s]; }, tOf = (z, x) => (xf(z) - x) / wide(z) * T, HW = 0.0165;
+  const plastic = outdoors(new THREE.MeshStandardMaterial({ name: 'cowlPlastic', color: 0x2f2f2e, roughness: 0.86, side: THREE.DoubleSide }));
+  const slots = SLOTS.map(([z, a, b]) => fillet([[-z - HW, tOf(z + HW, b)], [-z + HW, tOf(z - HW, b)], [-z + HW, tOf(z - HW, a)], [-z - HW, tOf(z + HW, a)]], 0.0045, 4)), inSlot = sdf(slots), side = Array.from({ length: 60 }, (_, i) => -ZO + 2 * ZO * i / 59);
+  const near = (s, t) => { const z = -s, x = xf(z) - t / T * wide(z), a = Math.abs(z); return (groove(z) < -0.0004 && t < 0.125) || (a > 0.27 && a < 0.45 && t < 0.125) || WELL.some(([wz, wx, lz, lx]) => Math.abs(z - wz) < lz * 1.15 && Math.abs(x - wx) < lx * 1.15); };
+  add(wrapOn(relief([...side.map((z) => [z, 0]), ...side.slice().reverse().map((z) => [z, T])], slots, (x, y) => 0.0026 * ss(0.011, 0.005, -inSlot(x, y)), { cell: 0.0145, k: 3, roll: 0.0030, skirt: (x, y) => (y < 0.004 ? -0.055 : -0.016), holeSkirt: -0.012, step: 0.012, fine: near }), P), plastic, 'cowlPanel');
+  { // floors of the slots with their fine fins, drawn: from further away they melt into one even grey, never into dots
+    const c = document.createElement('canvas'); c.width = 96; c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#060606'; g.fillRect(0, 0, 96, 4); for (let i = 0; i < 6; i++) { g.fillStyle = '#6e6e6c'; g.fillRect(i * 16 + 5, 0, 5, 4); g.fillStyle = '#a4a4a0'; g.fillRect(i * 16 + 5, 0, 2, 4); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
+    const L = SLOTS.map(([z, a, b]) => { const q = [[z + HW, b], [z - HW, b], [z + HW, a], [z - HW, a]].map(([zz, x]) => { const s = -zz, y = tOf(zz, x), p = P(s, y), N = frameAt(P, s, y, 0.0015)[2]; return [p[0] - N.x * 0.0105, p[1] - N.y * 0.0105, p[2] - N.z * 0.0105]; }), f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(q.flat(), 3)); f.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); f.setIndex([0, 1, 2, 2, 1, 3]); f.computeVertexNormals(); return f; });
+    add(mergeGeometries(L), outdoors(new THREE.MeshStandardMaterial({ name: 'cowlFins', map: t, roughness: 0.9, side: THREE.DoubleSide })), 'cowlSlotFloors', false);
+  }
+  // rounded lip along the glass
+  root.add(sweep(121, (i) => { const z = lerp(-ZO + 0.004, ZO - 0.004, i / 120), k = Math.min(1, (ZO - Math.abs(z)) / 0.03 + 0.35); return [[xr(z) + 0.0075, top(wide(z) - 0.0075, z), z], [1, 0, 0], [0, k, 0]]; }, [[-0.0095, -0.008], [-0.0092, 0.0050], [-0.0070, 0.0105], [-0.0030, 0.0135], [0.0015, 0.0135], [0.0055, 0.0095], [0.0085, 0.0035], [0.0100, -0.004]], plastic, 'cowlLip'));
 
   // --------------------------------------------------------------- rubber seal under the shut line, on the panel's front edge
   const black = outdoors(new THREE.MeshStandardMaterial({ name: 'cowlSeal', color: 0x070708, roughness: 0.9, side: THREE.DoubleSide }));
   add(sheet(Array.from({ length: 141 }, (_, i) => { const z = -0.852 + 1.704 * i / 140, x = hoodRear(z), y = yF(z) + Math.min(0, groove(z)); return [[-0.006, -0.014], [-0.004, -0.0210], [0.003, -0.0225], [0.011, -0.0280], [0.018, -0.0355], [0.018, -0.062]].map(([d, dy]) => [x + d, y + dy, z]); }), true), black, 'cowlSeal', false);
 
   // --------------------------------------------------------------- foot of the glass: black, from the panel up over the lowest 5 cm of the windshield
-  const n = [0.522, 0.853], vF = 0.056, glassAt = (z, v, off) => { const p = wsPoint(0.5 + 0.5 * z / (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v), v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2]]; };
-  add(sheet(Array.from({ length: 81 }, (_, i) => { const q = -1 + 2 * i / 80, z = q * (D.windshield.bw - 0.001), a = xr(z) + 0.002, y = yR(z) - 0.010, b = W(z), k = (t) => { const f = glassAt(z, 0, 0.002); return [a + (f[0] - a) * t, y + (f[1] - y) * t - 0.012 * t * (1 - t) * Math.min(1, (a - b) / 0.10), z]; }, zv = (v) => q * (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v - 0.001); return [k(0), k(0.25), k(0.5), k(0.75), k(0.93), glassAt(zv(0.004), 0.004, 0.0020), glassAt(zv(0.02), 0.02, 0.0018), glassAt(zv(0.04), 0.04, 0.0016), glassAt(zv(vF), vF, 0.0012)]; }), true),
+  const n = [0.522, 0.853], vF = 0.024, glassAt = (z, v, off) => { const p = wsPoint(0.5 + 0.5 * z / (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v), v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2]]; };
+  add(sheet(Array.from({ length: 81 }, (_, i) => { const q = -1 + 2 * i / 80, z = q * (D.windshield.bw - 0.001), a = xr(z) + 0.002, y = yR(z) - 0.010, b = W(z), k = (t) => { const f = glassAt(z, 0, 0.002); return [a + (f[0] - a) * t, y + (f[1] - y) * t - 0.012 * t * (1 - t) * Math.min(1, (a - b) / 0.10), z]; }, zv = (v) => q * (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v - 0.001); return [k(0), k(0.25), k(0.5), k(0.75), k(0.93), glassAt(zv(0.004), 0.004, 0.0020), glassAt(zv(0.014), 0.014, 0.0017), glassAt(zv(vF), vF, 0.0012)]; }), true),
     outdoors(new THREE.MeshStandardMaterial({ name: 'cowlGlassFoot', color: 0x050506, roughness: 0.16, side: THREE.DoubleSide })), 'cowlGlassFoot', false);
 
   // its dull inner side, seen over the dash from the seats, and a wall down from it: nothing shines through under the glass
-  add(sheet(Array.from({ length: 41 }, (_, i) => { const q = -1 + i / 20, zv = (v) => q * (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v - 0.001), a = glassAt(zv(0), 0, -0.0035); return [glassAt(zv(vF), vF, -0.0020), glassAt(zv(0.02), 0.02, -0.0030), a, [a[0] - 0.002, a[1] - 0.030, a[2]], [a[0] - 0.002, a[1] - 0.095, a[2]]]; }), true), new THREE.MeshStandardMaterial({ name: 'cowlInner', color: 0x050506, roughness: 0.95, side: THREE.DoubleSide }), 'cowlInner', false);
+  add(sheet(Array.from({ length: 41 }, (_, i) => { const q = -1 + i / 20, zv = (v) => q * (D.windshield.bw + (D.windshield.tw - D.windshield.bw) * v - 0.001), a = glassAt(zv(0), 0, -0.0035); return [glassAt(zv(vF), vF, -0.0020), glassAt(zv(0.012), 0.012, -0.0030), a, [a[0] - 0.002, a[1] - 0.030, a[2]], [a[0] - 0.002, a[1] - 0.095, a[2]]]; }), true), new THREE.MeshStandardMaterial({ name: 'cowlInner', color: 0x050506, roughness: 0.95, side: THREE.DoubleSide }), 'cowlInner', false);
 
   // --------------------------------------------------------------- wipers: flat blades on the glass's foot, arms from their wells
   const satin = outdoors(new THREE.MeshStandardMaterial({ name: 'wiperArm', color: 0x0d0d0e, roughness: 0.42 })), rub = outdoors(new THREE.MeshStandardMaterial({ name: 'wiperBlade', color: 0x0b0b0c, roughness: 0.62 }));
@@ -64,20 +70,8 @@ export function buildCowl(root, wsPoint) {
   }
 
   // --------------------------------------------------------------- washer nozzles, antenna (passenger side only, 18 cm: 1957, 2772)
-  const plastic = outdoors(new THREE.MeshStandardMaterial({ name: 'cowlTrim', color: 0x101011, roughness: 0.55 })), bits = [];
+  const fitting = outdoors(new THREE.MeshStandardMaterial({ name: 'cowlTrim', color: 0x101011, roughness: 0.55 })), bits = [];
   for (const z of [0.312, -0.308]) { const q = new THREE.SphereGeometry(1, 20, 12, 0, 7, 0, Math.PI / 2), x = 4.150; q.scale(0.013, 0.0085, 0.009); q.rotateZ(0.12); q.translate(x, top(xf(z) - x, z) - 0.0006, z); bits.push(q); }
   { const x = 3.966, z = 0.816, y = top(xf(z) - x, z), lathe = new THREE.LatheGeometry([[0.0125, -0.004], [0.0125, 0.0035], [0.0112, 0.0060], [0.0082, 0.0085], [0.0070, 0.0170], [0.0058, 0.0215], [0.0047, 0.030], [0.0040, 0.080], [0.0031, 0.174], [0.0026, 0.1775], [0.0012, 0.1795], [0, 0.180]].map(([r, h]) => new THREE.Vector2(r, h)), 28); lathe.translate(x, y, z); bits.push(lathe); }
-  add(mergeGeometries(bits.map((q) => q.toNonIndexed())), plastic, 'cowlAntenna');
-}
-
-/** Grey, faintly grained plastic with the louvred slots drawn in: from further away they melt into one even grey, never into dots. */
-function panelMat(xf, xr) {
-  const w = 4096, h = 512, make = (draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.anisotropy = 16; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
-  const slots = (g, rim, floor, slit) => { for (const [z, a, b] of SLOTS) for (let k = 0; k < 40; k++) {   // each slot in strips across its width: its ends follow the panel's curve
-    const HW = 0.0165, z0 = z - HW + 2 * HW * k / 40, zc = z0 + HW / 40, T = (x) => (xf(zc) - x) / (xf(zc) - xr(zc)), X = (z0 + ZO) / (2 * ZO) * w, dX = 2 * HW / 40 / (2 * ZO) * w + 0.6, r = Math.max(0, Math.abs(zc - z) - HW + 0.005), o = 0.005 - Math.sqrt(Math.max(0, 0.005 ** 2 - r * r)), Y0 = (1 - T(a + o)) * h, Y1 = (1 - T(b - o)) * h, e = 0.0016 / 0.14 * h;
-    g.fillStyle = rim; g.fillRect(X, Y0, dX, Y1 - Y0); if (Math.abs(zc - z) > HW - 0.0014) continue; const q = ((zc - z + HW) / 0.0055) % 1; g.fillStyle = q > 0.18 && q < 0.72 ? slit : floor; g.fillRect(X, Y0 + e, dX, Y1 - Y0 - 2 * e); } };
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const map = make((g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); slots(g, '#484848', '#585858', '#050505'); }); map.colorSpace = THREE.SRGBColorSpace;
-  const bump = make((g) => { g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60000; i++) { const v = 186 + Math.floor(rnd() * 28); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } slots(g, '#707070', '#989898', '#101010'); });
-  return outdoors(new THREE.MeshStandardMaterial({ name: 'cowlPlastic', color: 0x2b2c2f, roughness: 0.80, map, bumpMap: bump, bumpScale: 0.8, side: THREE.DoubleSide }));
+  add(mergeGeometries(bits.map((q) => q.toNonIndexed())), fitting, 'cowlAntenna');
 }
