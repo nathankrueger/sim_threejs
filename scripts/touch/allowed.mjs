@@ -12,17 +12,16 @@ export const FREE = [
   [/\/speakerGrille /, 0.003, 'the grille sits in its recess in the door panel with a groove round it; its clips are behind it'],
   [/^cab\/door_/, 0.004, 'a truck door: its hinges are on none of the photos, so they were left out; open, it stands a hair off the body', /^truck\.door/],
   [/^frontClip\/hoodPivot\//, 0.035, 'the hood: its hinges, too, are on none of the photos', /^frontClip$|hood/],
+  [/glassFrit/, 0.0065, 'the black print on the inner side of the windshield, which is 5 mm thick; only its outer side is drawn'],
   [/bathToiletries |rackSpices|rackMugsLids|fridgeFood|fridgeDoorFood/, 0.0036, 'loose contents of a jar, a box or a bag'],
 ];
 
 /**
- * Found, but not repaired yet: places that were being worked on elsewhere when the search was first made (2026-12-24), and a handful of clips and labels deep in the engine
- * bay. The test lets them pass and counts them; whoever repairs one strikes its line out, and then it cannot come back. name · no wider than this · what is wrong
+ * Found, but not repaired yet, because somebody else is working on it. The test lets them pass and counts them; whoever repairs one strikes its line out, and then it cannot
+ * come back. name · no wider than this · what is wrong
  */
 export const OPEN = [
   [/^camperExterior\/awning\./, 0.017, 'the awnings\' arms, links and valance'],
-  [/^cab\/rearWindow\/|glassFrit/, 0.005, 'the truck\'s rear window in its opening'],
-  [/^camperExterior\/(hatch|jack|coaxPort)|^hatchBox\.|^camperExterior \((brass|hatchPlastic|vinylBlack|stainless)\)/, 0.006, 'outside compartments, their contents, fittings and front jacks'],
   [/^truck\/engineBay\//, 0.022, 'clips, caps and labels in the engine bay'],
 ];
 

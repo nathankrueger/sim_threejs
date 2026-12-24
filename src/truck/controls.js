@@ -116,7 +116,7 @@ export function buildControls(app, root, parts) {
   });
   // --------------------------------------------------- rear sliding window
   const slider = cab.rearPanes[1];
-  act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.012 * Math.min(1, t * 8); } });
+  act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.0045 * Math.min(1, t * 8); } });
   registerInteractable(slider, { id: 'truck.rearSlider', label: 'Power rear slider', group: G, action: () => act.slider.toggle(), state: () => (act.slider.isOpen ? 'Open' : 'Closed'), verb: () => (act.slider.isOpen ? 'Close' : 'Open') });
 
   // --------------------------------------------------- console, visors, glovebox

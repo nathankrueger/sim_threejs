@@ -141,7 +141,7 @@ export function buildDecals(app, group) {
     const oval = (rx, ry, z, m, d) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, d, 56), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; b.add(e); };
     oval(0.103, 0.0365, 0.0015, new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.35, metalness: 0.4 }), 0.003);
     oval(0.0975, 0.032, 0.0036, new THREE.MeshStandardMaterial({ color: 0xb4b7ba, roughness: 0.42, metalness: 0.35 }), 0.004);
-    const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
+    const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.655, (y - 2.6295) * 0.66 - 0.0053]); le.position.z = 0.0062; b.add(le);      // it fills three fifths of the oval's width and stays inside it (5683)
     group.add(b);
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
     // carbon-look film: ribs 3.6 mm apart that rise to the right at 36 degrees (3129, 3128); the picture has them 5 mm apart at 45

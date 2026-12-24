@@ -60,7 +60,7 @@ export function hondaEU2200i() {
     const path = [V(0, 0.322, -0.196), V(0, 0.352, -0.172), V(0, 0.392, -0.128), V(0, 0.412, -0.092), V(0, 0.417, -0.045), V(0, 0.417, 0.020), V(0, 0.414, 0.062), V(0, 0.398, 0.088), V(0, 0.366, 0.098), V(0, 0.335, 0.104)], cv = new THREE.CatmullRomCurve3(path, false, 'centripetal'), rings = [], N = 46;
     for (let i = 0; i <= N; i++) { const t = i / N, p = cv.getPoint(t), T = cv.getTangent(t), n = V(0, T.z, -T.y), e = Math.min(1, Math.min(t, 1 - t) / 0.16), w = 0.021 + 0.013 * (1 - e) ** 2, h = 0.0125 + 0.010 * (1 - e) ** 2; rings.push(Array.from({ length: 26 }, (_, k) => { const a = k / 26 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), u = Math.sign(c) * Math.abs(c) ** 0.62 * w, v = Math.sign(s) * Math.abs(s) ** 0.62 * h; return [u, p.y + n.y * v, p.z + n.z * v]; })); }
     add(loft(rings, { capStart: true, capEnd: true }), red, 'generatorHandle');
-    const dots = []; for (let i = 0; i < 26; i++) for (let k = -2; k <= 2; k++) dots.push(new THREE.SphereGeometry(0.0016, 6, 4).scale(1, 0.6, 1).translate(k * 0.0068, 0.4294, -0.082 + i * 0.0050 + (k & 1) * 0.0025)); add(join(dots), red, 'generatorGrip');       // moulded grip dots
+    const dots = []; for (let i = 3; i < 26; i++) for (let k = -2; k <= 2; k++) dots.push(new THREE.SphereGeometry(0.0016, 6, 4).scale(1, 0.6, 1).translate(k * 0.0068, 0.4294, -0.082 + i * 0.0050 + (k & 1) * 0.0025)); add(join(dots), red, 'generatorGrip');       // moulded grip dots
   }
   add(loft([section(0.094, 0.060, 0.330, 0.356, 0.004, 0.010, 0.006), section(0.106, 0.064, 0.326, 0.378, 0.004, 0.014, 0.010), section(0.150, 0.062, 0.326, 0.376, 0.004, 0.016, 0.011), section(0.200, 0.054, 0.322, 0.356, 0.004, 0.014, 0.010), section(0.216, 0.048, 0.318, 0.342, 0.004, 0.010, 0.008)], { capStart: true, capEnd: true }), black, 'generatorRiser');
   { // cap: a dozen broad finger lobes, stepped top, grey vent lever
@@ -119,7 +119,8 @@ export function hondaEU2200i() {
     const x = s * (HW + 0.0004), ry = s * Math.PI / 2, up = (y) => -s * 0.008 * Math.max(0, (y - 0.09) / 0.25);           // the shell leans in 8 mm toward the top
     const put = (geo, m, y, z, name, out = 0) => add(geo.rotateY(ry).translate(x + up(y) + s * out, y, z), m, name);
     label(0.108, 0.026, (c, W, H) => honda(c, 2, 2, W - 4, H - 4, '#f4f4f2'), x + up(0.235) + s * 0.0012, 0.235, -0.070, { ry, px: 3000, name: 'generatorLogo' });
-    const lv = []; for (let i = 0; i < 7; i++) lv.push(box(0.034, 0.0065, 0.0016, 0.0007).translate(0, (3 - i) * 0.0145, 0)); put(join(lv), pit, 0.158, -0.178, 'generatorLouvres');
+    const lv = []; for (let i = 0; i < 7; i++) lv.push(box(0.034, 0.0065, 0.0016, 0.0007).translate(0, (3 - i) * 0.0145, -0.0006 * (7 - i) - 0.0001));      // each on the shell, which leans in here
+    put(join(lv), pit, 0.158, -0.178, 'generatorLouvres');
     put(join([box(0.246, 0.0014, 0.0008, 0.0003), box(0.0014, 0.234, 0.0008, 0.0003).translate(-s * 0.1235 * (s > 0 ? 1 : 1), -0.092, 0)]), pit, 0.296, -0.062, 'generatorSeams');
     return put;
   };
@@ -132,7 +133,7 @@ export function hondaEU2200i() {
   const sw = new THREE.Group(); sw.position.set(-HW - 0.0012, 0.118, 0.066); sw.rotation.y = -Math.PI / 2; jig.add(sw);
   const knob = new THREE.Mesh(join([new THREE.CylinderGeometry(0.0195, 0.0215, 0.009, 40).rotateX(Math.PI / 2).translate(0, 0, 0.0045), box(0.0125, 0.0385, 0.012, 0.0045).translate(0, 0, 0.0125)]), grey); knob.name = 'generatorSwitch'; knob.castShadow = true; sw.add(knob); { const m = new THREE.Mesh(box(0.0022, 0.0100, 0.0008, 0.0003).translate(0, 0.0125, 0.0187), new THREE.MeshStandardMaterial({ name: 'hondaMark', color: 0xf2f2f0, roughness: 0.6 })); sw.add(m); }
   L(box(0.048, 0.0165, 0.0020, 0.0060), pit, 0.300, at(-0.112), 'generatorChokeSlot'); L(box(0.018, 0.0085, 0.0100, 0.0022), black, 0.300, at(-0.108), 'generatorChoke', 0.0050); L(new THREE.CylinderGeometry(0.0085, 0.0085, 0.002, 26).rotateX(Math.PI / 2), black, 0.302, at(-0.060), 'generatorCoverScrew', 0.0006);
-  label(0.030, 0.0075, (c, W, H) => { c.fillStyle = '#0d0d0e'; c.fillRect(0, 0, W, H); text(c, 'CHOKE  |⁄|', W * 0.06, H * 0.76, H * 0.68, { weight: 800, max: W * 0.88 }); }, -HW + 0.0048, 0.3175, -0.112, { ry: -Math.PI / 2, px: 5000, name: 'generatorChokeLabel' });
+  const ck = label(0.030, 0.0075, (c, W, H) => { c.fillStyle = '#0d0d0e'; c.fillRect(0, 0, W, H); text(c, 'CHOKE  |⁄|', W * 0.06, H * 0.76, H * 0.68, { weight: 800, max: W * 0.88 }); }, -HW + 0.0269, 0.3175, -0.112, { ry: -Math.PI / 2, px: 5000, name: 'generatorChokeLabel' }); ck.rotation.order = 'YXZ'; ck.rotation.x = -0.604;      // on the shell's rounded shoulder
   // exhaust end (not in the photo): slotted cover and the tail pipe
   { const s = []; for (let i = 0; i < 8; i++) s.push(box(0.120, 0.0060, 0.002, 0.0008).translate(0, 0.120 + i * 0.0140, -0.2500)); add(join(s), pit, 'generatorRearSlots'); add(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 26, 1, true).rotateX(Math.PI / 2).translate(0.062, 0.095, -0.254), steel, 'generatorExhaust'); }
   return { g, jig, body, panel, knob: sw, recoil, eco, lamps };
