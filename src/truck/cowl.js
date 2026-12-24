@@ -1,7 +1,7 @@
 // Cowl: the wide matte panel between the hood's bowed rear edge and the glass, with its louvred air slots, washer nozzles and wiper wells, the glass's black
 // foot, both wipers at rest and the short antenna. Measured on 2772 (camera solved with 1957 and 9575); heights from 1957.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { D, flow, hoodRear, hoodSkin } from './dims.js';
 import { outdoors } from './mats.js';
 import { sheet } from './hood.js';

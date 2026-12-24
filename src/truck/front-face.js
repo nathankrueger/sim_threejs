@@ -373,7 +373,7 @@ export function buildFrontFace(root, out) {
 
     // one clear lens over the whole lamp: just off the ribbon, down onto the light guide, round the surround
     const lz = [[ZL + 0.0185, 1.1945], [ZL + 0.0060, 1.1770], [ZL + 0.0014, 1.1525], [0.6400, 1.1510], [0.6400, 1.0700], [0.6155, 1.0600], [0.5965, 1.0410], [0.5965, 0.9630], [0.6155, 0.9430], [0.6400, 0.9340], [0.6400, 0.8560], [ZL + 0.0110, 0.8515], [ZL + 0.0040, 0.8260], [0.6020, 0.8120]];
-    const edge = W1.map((p, i) => mixP(p, W2[i], 0.90)).reverse(), lens = [...lz, ...edge], dEdge = (z, y) => { let m = 1e9; for (let i = 1; i < W2.length; i++) { const [az, ay] = W2[i - 1], dz = W2[i][0] - az, dy = W2[i][1] - ay, t = Math.max(0, Math.min(1, ((z - az) * dz + (y - ay) * dy) / (dz * dz + dy * dy || 1))); m = Math.min(m, Math.hypot(z - az - dz * t, y - ay - dy * t)); } return m; };
+    const edge = W1.map((p, i) => mixP(p, W2[i], 0.90)).reverse(), lens = [...lz, ...edge], dEdge = (z, y) => { let m = 1e9; for (let i = 1; i < W2.length; i++) { const [az, ay] = W2[i - 1], dz = W2[i][0] - az, dy = W2[i][1] - ay, t = Math.max(0, Math.min(1, ((z - az) * dz + (y - ay) * dy) / (dz * dz + dy * dy || 1))), ez = z - az - dz * t, ey = y - ay - dy * t; if (ez * ez + ey * ey <= m * m * 1.000001) m = Math.min(m, Math.hypot(ez, ey)); } return m; };
     const lensH = (zz, y) => { const z = Math.abs(zz), q = dEdge(z, y), w = 0.0105, lo = -0.0225; return q < w ? lo + (back(z) + 0.0105 - lo) * (1 - q / w) ** 1.25 : lo + 0.0262 * ss(0.046, 0.066, q); };
     const lg = trimmed(mir(lens), [], X0, lensH, { cell: 0.006 }), lm = add(lg, M.lens(), 'lampLens', L); lm.renderOrder = 2; lm.userData.noPick = true;
   }

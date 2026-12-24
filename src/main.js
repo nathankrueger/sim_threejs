@@ -2,6 +2,7 @@
 // Parts are imported dynamically and isolated so one broken part never takes
 // down the others. ?only=truck,camperExterior limits which parts load.
 import './core/seenswitch.js';                                      // first of all: before any object exists
+import './core/geomfast.js';
 import './core/raychunks.js';
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';

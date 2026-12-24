@@ -41,12 +41,12 @@ export class HeadSpace {
   }
   _mark(g, m, inCut) {
     const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, { min: lo } = this, [nx, ny, nz] = this.n, G = this.grid, e = m.elements;
-    const X = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); X[i * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12] - lo.x) / CELL; X[i * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13] - lo.y) / CELL; X[i * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14] - lo.z) / CELL; }
-    const put = (x, y, z) => { const i = x | 0, j = y | 0, k = z | 0; if (x >= 0 && y >= 0 && z >= 0 && i < nx && j < ny && k < nz && !G[(i * ny + j) * nz + k] && !(inCut && inCut(_c.set(lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL)))) G[(i * ny + j) * nz + k] = 1; };
+    const X = new Float32Array(P.count * 3), raw = P.isBufferAttribute && P.itemSize === 3 && !P.normalized ? P.array : null; for (let i = 0; i < P.count; i++) { const x = raw ? raw[i * 3] : P.getX(i), y = raw ? raw[i * 3 + 1] : P.getY(i), z = raw ? raw[i * 3 + 2] : P.getZ(i); X[i * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12] - lo.x) / CELL; X[i * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13] - lo.y) / CELL; X[i * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14] - lo.z) / CELL; }
+    const put = (x, y, z) => { const i = x | 0, j = y | 0, k = z | 0; if (x >= 0 && y >= 0 && z >= 0 && i < nx && j < ny && k < nz && !G[(i * ny + j) * nz + k] && !(inCut && inCut(_c.set(lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL)))) G[(i * ny + j) * nz + k] = 1; }, ix = I ? I.array : null;
     for (let t = 0; t < n; t += 3) {
-      const a = (I ? I.getX(t) : t) * 3, b = (I ? I.getX(t + 1) : t + 1) * 3, c = (I ? I.getX(t + 2) : t + 2) * 3, ax = X[a], ay = X[a + 1], az = X[a + 2], ux = X[b] - ax, uy = X[b + 1] - ay, uz = X[b + 2] - az, vx = X[c] - ax, vy = X[c + 1] - ay, vz = X[c + 2] - az;
+      const a = (ix ? ix[t] : t) * 3, b = (ix ? ix[t + 1] : t + 1) * 3, c = (ix ? ix[t + 2] : t + 2) * 3, ax = X[a], ay = X[a + 1], az = X[a + 2], ux = X[b] - ax, uy = X[b + 1] - ay, uz = X[b + 2] - az, vx = X[c] - ax, vy = X[c + 1] - ay, vz = X[c + 2] - az;
       if (Math.max(ax, X[b], X[c]) < 0 || Math.max(ay, X[b + 1], X[c + 1]) < 0 || Math.max(az, X[b + 2], X[c + 2]) < 0 || Math.min(ax, X[b], X[c]) > nx || Math.min(ay, X[b + 1], X[c + 1]) > ny || Math.min(az, X[b + 2], X[c + 2]) > nz) continue;
-      const L = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)), k = Math.min(400, Math.max(1, Math.ceil(L / 0.8)));      // sample points closer than a cell
+      const L = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2)), k = Math.min(400, Math.max(1, Math.ceil(L / 0.8)));      // sample points closer than a cell
       for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const p = i / k, q = j / k; put(ax + ux * p + vx * q, ay + uy * p + vy * q, az + uz * p + vz * q); }
     }
   }

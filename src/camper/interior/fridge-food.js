@@ -1,7 +1,7 @@
 // What was in the fridge in IMG_6518, shelf by shelf (own plain labels instead of the brands).
 // Local frame: x left → right as you look in, y up, z toward you. Origin of every item: the middle of its footprint.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices } from '../../core/geomfast.js';
 import { makeNoise, rng } from '../../core/noise.js';
 import { boxGeo, mergeAt } from './kit.js';
 

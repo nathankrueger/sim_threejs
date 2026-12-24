@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CAMPER, OPENINGS, CEIL, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
 

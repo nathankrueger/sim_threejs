@@ -5,7 +5,7 @@
 //
 // Local frame: origin on the ceiling at the middle of the opening, +X forward, +Y up, +Z passenger side.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { mergeGeometries } from '../../core/geom.js';
 
 const TAU = Math.PI * 2;

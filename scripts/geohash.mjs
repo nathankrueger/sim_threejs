@@ -30,7 +30,7 @@ const take = async (url) => {
       for (const o of O) { let path = o.name || o.type; for (let q = o.parent; q; q = q.parent) path = `${q.name || q.type}/${path}`;
         const e = { path, obj: [o.type, `vis=${o.visible}`, `order=${o.renderOrder}`, `layers=${o.layers.mask}`, `cast=${o.castShadow}${o.receiveShadow}`, `cull=${o.frustumCulled}`, `matrix=${mix(new Float64Array(o.matrixWorld.elements))}`, `rank=${ro.get(o.id)}/${mats(o).map((m) => rm.get(m.id))}/${o.geometry ? rg.get(o.geometry.id) : ''}`] };
         if (o.isInstancedMesh) e.obj.push(`n=${o.count}`, `inst=${arr(o.instanceMatrix)}`, `col=${o.instanceColor ? arr(o.instanceColor) : '-'}`); if (o.geometry) e.geo = geo(o.geometry); if (o.material) e.mat = mats(o).map(mat); list.push(e); }
-      const t = app.scene.environment; return { list, scene: [`env=${t ? tex(t) : '-'}`, `bg=${app.scene.background?.isTexture ? tex(app.scene.background) : '-'}`], tris: O.reduce((s, o) => s + (o.geometry?.index ? o.geometry.index.count / 3 : (o.geometry?.attributes.position?.count || 0) / 3), 0), shapes: rg.size, mats: rm.size, pictures: [...seen.keys()].filter((k) => k.isTexture).length };
+      const t = app.scene.environment, hs = app._heads; return { list, scene: [`head room=${hs ? mix(hs.grid) + '/' + hs.movers.length : '-'}`, `qa=${JSON.stringify([app.qa?.hidden, app.qa?.partial, app.qa?.nan, app.qa?.normals])}`, `env=${t ? tex(t) : '-'}`, `bg=${app.scene.background?.isTexture ? tex(app.scene.background) : '-'}`], tris: O.reduce((s, o) => s + (o.geometry?.index ? o.geometry.index.count / 3 : (o.geometry?.attributes.position?.count || 0) / 3), 0), shapes: rg.size, mats: rm.size, pictures: [...seen.keys()].filter((k) => k.isTexture).length };
     });
   } finally { await b.close(); }
 };

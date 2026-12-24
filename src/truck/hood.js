@@ -1,7 +1,7 @@
 // Hood: crowned middle, one soft slope down to a shelf beside it (7 cm over 7 cm amidships, 4 cm at the nose), long stamped grooves, upright nose with SUPER DUTY letters and a
 // folded chin that drops between the lamps to the grille's top bar (9575, 2772). Its rear edge bows forward round the cowl panel; hinged near the rear corners; lined underside.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { D, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
 import { TM } from './mats.js';
@@ -49,7 +49,7 @@ export function buildHood(root, out, paint) {
   const lip = (z, zAt) => {
     let X = 5.26; for (let k = 0; k < 40; k++) X = noseX(hoodSkin(X, zAt(X)));             // where the top would meet the nose
     const w = ss(0.71, 0.50, Math.abs(z)), rx = 0.022 + 0.118 * w, ry = 0.020 + 0.072 * w, yc = hoodSkin(X, zAt(X)), za = zAt(X - rx), a = [X - rx, hoodSkin(X - rx, za)], yb = yc - ry, b = [noseX(yb), yb], e = 1e-3, m = (hoodSkin(X - rx, za) - hoodSkin(X - rx - e, zAt(X - rx - e))) / e, q = [a[0] + rx * 0.5, a[1] + m * rx * 0.5], r = [noseX(yb + ry * 0.5), yb + ry * 0.5];
-    const at = (t) => { const u = 1 - t, B = [u ** 4, 4 * u ** 3 * t, 6 * u * u * t * t, 4 * u * t ** 3, t ** 4], c = [X, yc]; return [0, 1].map((k) => B[0] * a[k] + B[1] * q[k] + B[2] * c[k] + B[3] * r[k] + B[4] * b[k]); };      // no curvature at either end
+    const at = (t) => { const u = 1 - t, A = u ** 4, B = 4 * u ** 3 * t, C = 6 * u * u * t * t, D = 4 * u * t ** 3, E = t ** 4; return [A * a[0] + B * q[0] + C * X + D * r[0] + E * b[0], A * a[1] + B * q[1] + C * yc + D * r[1] + E * b[1]]; };      // no curvature at either end
     return { X, yc, rx, za, yb, at };
   };
   // rear edge: every column starts on the bowed line in front of the cowl panel, rolled over and turned under to the inner panel

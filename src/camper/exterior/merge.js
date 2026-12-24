@@ -109,18 +109,18 @@ function bake(m, toAnchor, withUv, uber) {
   g.applyMatrix4(mat);
   if (mat.determinant() < 0) { // mirrored: restore front-face winding
     for (const name of Object.keys(g.attributes)) {
-      const a = g.attributes[name], n = a.itemSize;
-      for (let t = 0; t + 2 < a.count; t += 3) for (let c = 0; c < n; c++) { const v = a.getComponent(t + 1, c); a.setComponent(t + 1, c, a.getComponent(t + 2, c)); a.setComponent(t + 2, c, v); }
+      const { array: a, count, itemSize: n } = g.attributes[name];
+      for (let t = 0; t + 2 < count; t += 3) for (let c = 0, p = (t + 1) * n; c < n; c++, p++) { const v = a[p]; a[p] = a[p + n]; a[p + n] = v; }
     }
   }
   // Zero-area triangles and zero-length normals turn into NaN pixels in the
   // shader (black flashes once bloom spreads them): drop / repair them here.
-  { const P = g.attributes.position, N = g.attributes.normal, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  { const P = g.attributes.position, p = P.array, N = g.attributes.normal.array, keep = [];
     for (let t = 0; t + 2 < P.count; t += 3) {
-      a.fromBufferAttribute(P, t); b.fromBufferAttribute(P, t + 1).sub(a); c.fromBufferAttribute(P, t + 2).sub(a); b.cross(c);
-      const L = b.length(); if (!(L > 1e-11)) continue;
-      b.divideScalar(L); keep.push(t);
-      for (let k = t; k < t + 3; k++) { const l = Math.hypot(N.getX(k), N.getY(k), N.getZ(k)); if (!(l > 1e-3)) N.setXYZ(k, b.x, b.y, b.z); }
+      const o = t * 3, ax = p[o], ay = p[o + 1], az = p[o + 2], ux = p[o + 3] - ax, uy = p[o + 4] - ay, uz = p[o + 5] - az, vx = p[o + 6] - ax, vy = p[o + 7] - ay, vz = p[o + 8] - az, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      const L = Math.sqrt(x * x + y * y + z * z); if (!(L > 1e-11)) continue;
+      const s = 1 / L; keep.push(t);
+      for (let k = o; k < o + 9; k += 3) if (!(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2] > 1e-6)) { N[k] = x * s; N[k + 1] = y * s; N[k + 2] = z * s; }
     }
     if (keep.length * 3 < P.count) for (const name of Object.keys(g.attributes)) {
       const s = g.attributes[name], n = s.itemSize, out = new Float32Array(keep.length * 3 * n);

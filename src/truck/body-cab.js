@@ -3,7 +3,7 @@
 // Left-side parts are built in right-side convention and mirrored with a
 // negative Z scale on their group (three.js flips culling automatically).
 import * as THREE from 'three';
-import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, toCreasedNormals } from '../core/geomfast.js';
 import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, BAND, bandY, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
 import { TM, outdoors } from './mats.js';
 import { patch } from './loft.js';
