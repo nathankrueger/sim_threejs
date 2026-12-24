@@ -17,8 +17,9 @@ import { buildHeki } from './heki.js';
 import { buildAC } from './ac.js';
 import { buildUtilities } from './utilities.js';
 import { mergeStatic } from './merge.js';
+import { pause } from '../../core/pace.js';
 
-export function buildCamperExterior(app) {
+export async function buildCamperExterior(app) {
   const group = new THREE.Group();
   group.name = 'camperExterior';
   app.root.add(group);
@@ -34,7 +35,7 @@ export function buildCamperExterior(app) {
     ['heki', buildHeki], ['ac', buildAC], ['utilities', buildUtilities],
   ];
   for (const [name, fn] of steps) {
-    try { out[name] = fn(app, group); }
+    await pause(); try { out[name] = fn(app, group); }
     catch (err) { console.error(`[camperExterior] ${name} failed:`, err); }
   }
   group.traverse((o) => { if (o.isMesh && o.castShadow === false && !o.material?.transparent && !o.userData.noCast) o.castShadow = true; });

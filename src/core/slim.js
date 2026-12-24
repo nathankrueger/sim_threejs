@@ -5,13 +5,14 @@
 //   releaseCopies    once everything is on the chip: the page's own copies are let go
 //   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
 import * as THREE from 'three';
+import { attempt, stage } from './attempt.js';
 
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap'];
 const eachTexture = (root, f) => { const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && !seen.has(t)) { seen.add(t); f(t, k); } } }); };
 const isCanvas = (i) => typeof HTMLCanvasElement !== 'undefined' && i instanceof HTMLCanvasElement, isImage = (i) => isCanvas(i) || (typeof HTMLImageElement !== 'undefined' && i instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap);
 
 /** Pictures that show something (colour, print, light) keep more pixels than those that only shape a surface. Screens that are redrawn stay as they are. */
-export function shrinkTextures(root, { picture = 640 * 1024, surface = 256 * 1024 } = {}) {
+export function shrinkTextures(root, { picture = 640 * 1024 >> attempt.level, surface = 256 * 1024 >> attempt.level } = {}) {
   const live = new Set(), role = new Map(); let before = 0, after = 0;
   eachTexture(root, (t, k) => { const s = t.source; if (t.userData.live) live.add(s); if (!isImage(s.data)) return; const pic = k === 'map' || k === 'emissiveMap' || k === 'alphaMap'; role.set(s, { pic: pic || role.get(s)?.pic, list: [...(role.get(s)?.list || []), t] }); });
   for (const [s, { pic, list }] of role) {
@@ -40,6 +41,13 @@ export function plainMaterials(root) {
   console.info(`[slim] ${seen.size} materials`);
 }
 
+/** For warmUp(): as soon as every texture made from a picture is on the chip, the page's own copy of it goes. Waiting with that until the end meant that a
+ *  phone held everything twice just when it needed most. */
+export function freeAsSent(app) {
+  const left = new Map(), live = new Set(); eachTexture(app.scene, (t) => { if (t.userData.live) live.add(t.source); left.set(t.source, (left.get(t.source) || 0) + 1); });
+  return (t) => { const s = t.source, n = (left.get(s) || 0) - 1; left.set(s, n); if (n === 0 && !live.has(s) && isCanvas(s.data) && s.data.width * s.data.height > 65536) s.data.width = s.data.height = 0; };
+}
+
 /** Everything the chip needs is put there now, then the copies in the page go. Moving geometry and live screens keep theirs. */
 export function releaseCopies(app) {
   const r = app.renderer, big = [], live = new Set(); let px = 0, bytes = 0;
@@ -52,5 +60,6 @@ export function releaseCopies(app) {
 }
 
 export function watchContext(app) {
-  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const again = () => { if (document.visibilityState === 'visible' && performance.now() > 20000) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+  const t0 = performance.now();
+  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stage(window.__ready ? 'open' : document.querySelector('#loading .what')?.textContent || 'loading', 'graphics taken away'); const again = () => { if (document.visibilityState === 'visible' && (!window.__ready || performance.now() - t0 > 20000)) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
 }

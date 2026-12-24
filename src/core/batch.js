@@ -42,16 +42,16 @@ function kind(o) {
   for (const a of Object.values(A)) if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage) return null;
   const maps = Object.keys(m).some((k) => /map$/i.test(k) && m[k]?.isTexture && k !== 'envMap'), use = ['position', 'normal']; if (maps && !A.uv) return null; if (maps) { use.push('uv'); if (A.uv1) use.push('uv1'); }
   if (own && A.rm) use.push('rm'); if (m.vertexColors) { if (!A.color) return null; use.push('color' + A.color.itemSize); } if (A.tangent && (m.normalMap || m.anisotropy)) use.push('tangent');
-  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() : '', o.layers.mask, o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
+  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
 }
 
 class Batch extends THREE.Mesh {
   constructor(parts, use, table, own) {
     const first = parts[0].material, indexed = !!parts[0].geometry.index, geo = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const o of parts) { nv += o.geometry.attributes.position.count; ni += o.geometry.index?.count || 0; }
     const notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun };
-    mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch1|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
+    mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch2|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
     super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
-    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.mask = parts[0].layers.mask; this.raycast = () => {};
+    this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.enableAll();                 // the parts are asked about their layers (mirrors, lamp shadows); the batch draws those that said yes this.raycast = () => {};
     const id = new Uint16Array(nv), ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
     let v = 0, i = 0; this.parts = parts.map((o, k) => {
       const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, bytes: 0 };
@@ -61,6 +61,7 @@ class Batch extends THREE.Mesh {
       v += n; return part;
     });
     for (const { name, size, a } of arrays) geo.setAttribute(name, new THREE.BufferAttribute(a, size)); geo.setAttribute('partId', new THREE.BufferAttribute(id, 1)); if (ix) geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    for (const a of [...Object.values(geo.attributes), ...(ix ? [geo.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); });                       // on the chip now; the parts still have their own
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-20, -20, -20), new THREE.Vector3(20, 20, 20));
     this.unit = ix ? ix.BYTES_PER_ELEMENT : 1; this._multiDrawStarts = new Int32Array(parts.length); this._multiDrawCounts = new Int32Array(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = [];
   }
@@ -74,10 +75,11 @@ class Batch extends THREE.Mesh {
 }
 let depth = -1;
 
+// not `flat`, though all corners of a part have the same values: on Apple's chips every draw with a flat value has its triangle list rewritten first (user: "a bit slower")
 function inject(sh, own) {
   const put = (s, a, b) => { if (!s.includes(a)) throw new Error('batch.js: shader layout changed: ' + a); return s.replace(a, b); }, C = THREE.ShaderChunk;
-  sh.vertexShader = put(put(sh.vertexShader, '#include <common>', '#include <common>\nflat varying highp vec4 vPartA;\nflat varying highp vec4 vPartB;'), '#include <batching_vertex>', '#include <batching_vertex>\nvPartA = PART( 4 ); vPartB = PART( 5 );').replace('modelMatrix * vec4(transformed', 'modelMatrix * batchingMatrix * vec4(transformed');
-  let f = put(sh.fragmentShader, '#include <common>', '#include <common>\nflat varying highp vec4 vPartA;\nflat varying highp vec4 vPartB;');
+  sh.vertexShader = put(put(sh.vertexShader, '#include <common>', '#include <common>\nvarying highp vec4 vPartA;\nvarying highp vec4 vPartB;'), '#include <batching_vertex>', '#include <batching_vertex>\nvPartA = PART( 4 ); vPartB = PART( 5 );').replace('modelMatrix * vec4(transformed', 'modelMatrix * batchingMatrix * vec4(transformed');
+  let f = put(sh.fragmentShader, '#include <common>', '#include <common>\nvarying highp vec4 vPartA;\nvarying highp vec4 vPartB;');
   f = put(f, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vPartA.rgb, opacity );'); f = put(f, 'vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vPartB.rgb;');
   if (!own || f.includes('#include <roughnessmap_fragment>')) f = put(f, '#include <roughnessmap_fragment>', put(C.roughnessmap_fragment, '= roughness;', '= vPartA.w;'));      // (some bring values of their own with every corner)
   if (!own || f.includes('#include <metalnessmap_fragment>')) f = put(f, '#include <metalnessmap_fragment>', put(C.metalnessmap_fragment, '= metalness;', '= vPartB.w;')); sh.fragmentShader = f;
