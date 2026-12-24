@@ -1,78 +1,52 @@
-// Generic exterior compartment: molded flange, hinged door (side or top hinge,
-// gas-strut style swing), keyed latches, recessed tub, optional louvers. The
-// parts are in hatch-parts.js, the daylight inside the box in hatch-light.js.
+// Generic exterior compartment: moulded frame, hinged door, latches, the box behind it. The parts are in hatch-parts.js, the paint in
+// hatch-skin.js, the daylight inside the box in hatch-light.js. What can only be seen with the door open (box, jamb, back of the door) stands
+// in groups called hatchBox.*: detailcull.js draws none of it while the door is shut.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
-import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { addCut, onWall, keyLatch, makeCutMesh } from './util.js';
+import { addCut, onWall, makeCutMesh } from './util.js';
 import { markDynamic } from './merge.js';
-import { registerBox, linerMat, pebbleMat, boxMat } from './hatch-light.js';
-import { ringSweep, mouldedFrame, stampedDoor, flatBack, camLatch, boxInside, throatFace } from './hatch-parts.js';
-
-/** Louver grille texture-free geometry (horizontal slats) inside w×h. */
-export function louvers(w, h, n, material, { depth = 0.012, slat = 0.6 } = {}) {
-  const g = new THREE.Group();
-  const pitch = h / n;
-  for (let i = 0; i < n; i++) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(w, pitch * slat, depth), material);
-    s.position.set(0, -h / 2 + pitch * (i + 0.5), 0);
-    s.rotation.x = -0.55;
-    s.castShadow = true;
-    g.add(s);
-  }
-  return g;
-}
+import { registerBox, linerMat, pebbleMat, lumpyMat, boxMat } from './hatch-light.js';
+import { skinMat, satin } from './hatch-skin.js';
+import { mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip, camLatch, boxInside, throatFace, FACE, GAP, SHEET } from './hatch-parts.js';
 
 /**
  * Build a compartment on a wall.
  * spec: { wall, x:[a0,a1] or z:[a0,a1], y:[y0,y1] } (layout OPENINGS.compartments)
- * opts: { id, label, hinge: 'left'|'right'|'top'|'bottom', depth, r, openAngle, latches, louvered, doorColor, onOpen,
- *         back: 'stamped' (louvred sheet in a frame, bare aluminium behind: propane, battery, fridge) | 'pebble' | 'smooth' (flat door),
+ * opts: { id, label, hinge: 'left'|'right'|'top'|'bottom', depth, r, openAngle,
+ *         latches: [{ x, y, tee, turn }], louvres: columns for doorFront(), joint: the frame's joint with its screw, hingeLen: share of the edge the hinge takes,
+ *         back: 'stamped' (bare louvred sheet behind: propane, battery, fridge; plate: [y0, y1] of a pebbled sheet across it) | 'pebble' | 'smooth' (flat door),
  *         bounce: how much of the daylight the box's inside throws back, ownGloss: gloss in the box mirrors the outdoors only through the opening,
- *         thin: a lid of 12 mm instead of 24, ledge: how far the frame's inner lip reaches into the opening }; with flangeWidth set the frame stays a flat ring (water heater, shower)
- * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, act, w, h }.
+ *         flangeGrow: twice the frame's width, ledge: how far the frame's inner lip reaches into the opening, splitRubber: [top, bottom] half widths left free in the middle of its rubber,
+ *         thin: a lid of 12 mm instead of 24 (under the stairs),
+ *         own: { cut: [w, h, r], light: [w, h] if daylight comes in wider than that, pivot: [x, y, z], build(H) → what can be clicked }: frame and door made elsewhere (water heater, shower) }
+ * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, back (seen only from behind), act, w, h }.
  */
 export function buildHatch(app, group, spec, opts) {
   const along = spec.x || spec.z;
   const a = (along[0] + along[1]) / 2, w = Math.abs(along[1] - along[0]);
   const yc = (spec.y[0] + spec.y[1]) / 2, h = spec.y[1] - spec.y[0];
-  const r = opts.r ?? 0.05;
-  const depth = opts.depth ?? 0.35;
+  const r = opts.r ?? 0.05, own = opts.own, depth = opts.depth ?? 0.35;
   const root = onWall(spec.wall, a, yc, 0, opts.surface ?? null);
   root.name = 'hatch.' + opts.id;
   group.add(root);
   // cut only the outer skin
-  const W = spec.wall;
-  const flat = opts.flangeWidth !== undefined, ledge = opts.ledge ?? 0.008, cut = flat ? -0.004 : 0.004;   // behind a moulded frame the skin ends outside the jamb, so no edge of it shows in the opening
+  const W = spec.wall, ledge = opts.ledge ?? 0.008, [cw, ch, cr] = own ? own.cut : [w + 0.008, h + 0.008, r];   // behind a moulded frame the skin ends outside the jamb, so no edge of it shows in the opening
   const outer = opts.surface ?? (W === 'right' || W === 'left' ? CAMPER.halfWidth : W === 'rear' ? CAMPER.rearWallX : CAMPER.frontWallX);
-  if (W === 'right' || W === 'left') addCut('hatch.' + opts.id, [a, yc, Math.sign(W === 'right' ? 1 : -1) * Math.abs(outer)], [w / 2 + cut, h / 2 + cut, opts.cutDepth ?? 0.03], r, 2);
-  else addCut('hatch.' + opts.id, [outer, yc, a], [opts.cutDepth ?? 0.03, h / 2 + cut, w / 2 + cut], r, 0);
+  if (W === 'right' || W === 'left') addCut('hatch.' + opts.id, [a, yc, Math.sign(W === 'right' ? 1 : -1) * Math.abs(outer)], [cw / 2, ch / 2, opts.cutDepth ?? 0.03], cr, 2);
+  else addCut('hatch.' + opts.id, [outer, yc, a], [opts.cutDepth ?? 0.03, ch / 2, cw / 2], cr, 0);
 
-  if (!flat) { // vinyl stripes that run across the opening end at its edge, like the wall under them
+  if (!own) { // vinyl stripes that run across the opening end at its edge, like the wall under them
     app.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(app.root.matrixWorld).invert(), hole = new THREE.Box3().setFromCenterAndSize(root.position, W === 'right' || W === 'left' ? new THREE.Vector3(w, h, 0.06) : new THREE.Vector3(0.06, h, w)), bb = new THREE.Box3();
-    group.traverse((o) => { if (!o.isMesh || o.material?.name !== 'vinylBlack' || o.material.userData.cutMat) return; o.geometry.computeBoundingBox(); if (bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv).intersectsBox(hole)) makeCutMesh(o, app.root, true); });
+    group.traverse((o) => { if (!o.isMesh || !/^vinyl(Black|Carbon)$/.test(o.material?.name) || o.material.userData.cutMat) return; o.geometry.computeBoundingBox(); if (bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv).intersectsBox(hole)) makeCutMesh(o, app.root, true); });
   }
 
-  // frame: moulded, with a ledge and black rubber behind the door (5662); a flat ring for the fittings that bring their own
-  if (flat) {
-    const fl = new THREE.Mesh(frameGeometry(w + (opts.flangeGrow ?? 0.07), h + (opts.flangeGrow ?? 0.07), opts.flangeWidth, 0.016, { r: r + (opts.flangeGrow ?? 0.06) / 2, rIn: r }), mat('hatchPlastic'));
-    fl.position.z = 0.005; // back face recessed 3 mm into the gelcoat (no coplanar faces)
-    fl.name = 'hatchFlange.' + opts.id; fl.castShadow = true; fl.receiveShadow = true;
-    root.add(fl);
-  } else { const fr = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.07) / 2, ledge }); fr.name = 'hatchFlange.' + opts.id; root.add(fr); }
-  // the thin dark line all round every closed door (photos 2824, 1370): a seal on the flat ones, the shadow of the gap on the moulded ones
-  const gasket = flat ? new THREE.Mesh(frameGeometry(w + 0.001, h + 0.001, 0.009, 0.012, { r: r + 0.002, rIn: Math.max(0.01, r - 0.006) }), opts.gasketMat ?? mat('rubberBlack'))
-    : markDynamic(new THREE.Mesh(ringSweep(w, h, r, [[-0.0062, 0], [-0.0003, 0]]), opts.gasketMat ?? mat('rubberBlack')));
-  gasket.position.z = flat ? 0.0095 : 0.0062; gasket.name = 'hatchGasket.' + opts.id; root.add(gasket);
-  // tub (dark molded liner)
-  const tub = new THREE.Group(); tub.name = 'hatchBox.' + opts.id;
+  const box = (parent, part) => { const g = markDynamic(new THREE.Group()); g.name = 'hatchBox.' + opts.id + part; parent.add(g); return g; }, rooms = [];   // of its own when the static parts are merged, so that it can be left out
+  const jamb = box(root, '.jamb'), tub = box(root, ''); rooms.push(jamb, tub);
   tub.position.z = -0.004;
   tub.quaternion.copy(root.userData.plumb); // the box behind stays plumb with the cabinetry
-  root.add(tub);
   const liner = opts.lining === undefined ? linerMat() : boxMat(new THREE.MeshStandardMaterial({ color: opts.lining, roughness: 0.6, side: THREE.DoubleSide }));
   // liner walls sit 8 mm inside the cut so they never share a plane with
   // furniture the interior builds tight around the locker. opts.box narrows
@@ -82,63 +56,30 @@ export function buildHatch(app, group, spec, opts) {
   const bx = opts.box || {};
   const X0 = bx.x0 ?? -w / 2 + e, X1 = bx.x1 ?? w / 2 - e, Y0 = bx.y0 ?? -h / 2 + e, Y1 = bx.y1 ?? h / 2 - e;
   const throat = X0 > -w / 2 + e + 1e-4 || X1 < w / 2 - e - 1e-4 || Y0 > -h / 2 + e + 1e-4 || Y1 < h / 2 - e - 1e-4;
-  const zT = flat ? (throat ? 0.028 : 0) : 0.0225; // box liner starts behind the wall skin, or where the moulded frame ends
-  const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner);
-  if (throat) {
-    const ow = flat ? w - 2 * e : w + 0.01, oh = flat ? h - 2 * e : h + 0.01;
-    if (flat) { const jamb = new THREE.Mesh(ringSweep(ow, oh, 0.004, [[0, -zT], [0, 0]], 2), liner); jamb.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(jamb.geometry.attributes.position.count * 2).fill(0.4), 2)); jamb.receiveShadow = true; tub.add(jamb); }
-    const tf = throatFace(ow, oh, X0, X1, Y0, Y1, -zT);
-    if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); }
-  }
-  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), hb = registerBox(app, root, w - 2 * (flat ? 0 : ledge), h - 2 * (flat ? 0 : ledge), { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
+  const zT = own ? 0 : 0.0225; // the box starts where the moulded frame ends
+  if (!opts.noLiner) { const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner); }
+  if (throat && !own) { const tf = throatFace(w + 0.01, h + 0.01, X0, X1, Y0, Y1, -zT); if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); } }
+  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? own.light?.[0] ?? cw : w - 2 * lip, own ? own.light?.[1] ?? ch : h - 2 * lip, own ? { x0: -cw / 2, x1: cw / 2, y0: -ch / 2, y1: ch / 2, depth } : { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
 
-  // door
-  const hinge = opts.hinge || 'left';
-  const piv = new THREE.Group();
-  const hx = hinge === 'left' ? -w / 2 : hinge === 'right' ? w / 2 : 0;
-  const hy = hinge === 'top' ? h / 2 : hinge === 'bottom' ? -h / 2 : 0;
-  piv.position.set(hx, hy, flat ? 0.014 : 0.0085); piv.userData.bakeOpen = true;         // left out of the light bake: an opened compartment is lit from outside
+  // door: turns about the pin of its hinge
+  const hinge = opts.hinge || 'left', piv = markDynamic(new THREE.Group()), PZ = 0.0085;
+  const [hx, hy, hz] = own?.pivot ?? [hinge === 'left' ? -w / 2 : hinge === 'right' ? w / 2 : 0, hinge === 'top' ? h / 2 : hinge === 'bottom' ? -h / 2 : 0, PZ];
+  piv.position.set(hx, hy, hz); piv.userData.bakeOpen = true;         // left out of the light bake: an opened compartment is lit from outside
   root.add(piv);
-  const doorGroup = new THREE.Group();
-  doorGroup.position.set(-hx, -hy, 0);
-  piv.add(doorGroup);
-  const doorMat = opts.doorMaterial || mat('hatchPlastic'), gap = flat ? 0.009 : 0.0048, W2 = w - 2 * gap, H2 = h - 2 * gap, r2 = Math.max(0.01, r - (flat ? 0.006 : gap));
-  const stamped = opts.back === 'stamped', louvres = [opts.louvered || []].flat(), clickables = [], insides = [];
-  if (stamped) {
-    const d = stampedDoor(W2, H2, r2, louvres.map((q) => ({ w: q.w ?? w * 0.6, h: q.h ?? h * 0.5, n: q.n ?? 8, x: q.x, y: q.y })));
-    d.front[0].name = 'hatchDoor.' + opts.id; doorGroup.add(...d.front, ...d.back); clickables.push(...d.front); insides.push(...d.back);
-  } else {
-    const zB = opts.thin ? -0.003 : -0.012, dGeo = new THREE.ExtrudeGeometry(roundedRectShape(W2, H2, r2), { depth: 0.004 - zB, bevelEnabled: true, bevelThickness: 0.004, bevelSize: flat ? 0.004 : 0.003, bevelOffset: flat ? 0 : -0.003, bevelSegments: 2, curveSegments: 8 });
-    dGeo.translate(0, 0, zB + 0.004);
-    const door = new THREE.Mesh(dGeo, doorMat);
-    door.castShadow = door.receiveShadow = true;
-    door.name = 'hatchDoor.' + opts.id;
-    doorGroup.add(door); clickables.push(door);
-    if (flat) {
-      const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial({ color: opts.insideColor ?? 0xe4e2dc, roughness: 0.5 }));
-      inside.rotation.y = Math.PI; inside.position.z = opts.insideZ ?? -0.0155; doorGroup.add(inside); insides.push(inside);
-    } else { const bk = flatBack(W2, H2, r2, zB, opts.back === 'smooth' ? mat('hatchPlastic') : pebbleMat()); doorGroup.add(...bk); insides.push(...bk); }
-    for (const lv of louvres) {
-      const L = louvers(lv.w ?? w * 0.6, lv.h ?? h * 0.5, lv.n ?? 8, doorMat);
-      L.position.set(lv.x ?? 0, lv.y ?? 0, 0.012);
-      doorGroup.add(L);
-      clickables.push(...L.children);
-    }
-  }
-  { // slim hinge rod along the hinge edge
-    const vert = hinge === 'left' || hinge === 'right', len = (vert ? h : w) * 0.78;
-    const rod = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, len, 4, 10), doorMat);
-    if (!vert) rod.rotation.z = Math.PI / 2;
-    rod.position.set(hx - Math.sign(hx) * 0.0063, hy - Math.sign(hy) * 0.0063, 0.0125); rod.castShadow = true; doorGroup.add(rod);
-    clickables.push(rod, ...insides, gasket); // usable from either side, open or shut
-  }
-  // keyed latches
-  const nl = opts.latches ?? 1;
-  const latchPos = opts.latchPos || (hinge === 'left' ? [[w / 2 - 0.05, 0]] : hinge === 'right' ? [[-w / 2 + 0.05, 0]] : hinge === 'top' ? (nl === 2 ? [[-w / 2 + 0.06, -h / 2 + 0.05], [w / 2 - 0.06, -h / 2 + 0.05]] : [[0, -h / 2 + 0.05]]) : [[0, h / 2 - 0.05]]);
-  for (const [lx, ly] of latchPos) {
-    if (flat) { const k = keyLatch(mat('chrome'), mat('plasticBlack')); k.position.set(lx, ly, 0.008); doorGroup.add(k); clickables.push(...k.children); continue; }
-    const k = camLatch(stamped ? 0.0082 : 0.012, stamped ? 0.0072 : opts.thin ? -0.0036 : -0.0126);
-    for (const q of [k.front, k.back]) { q.position.set(lx, ly, 0); doorGroup.add(q); clickables.push(...q.children); }
+  const door = new THREE.Group(); door.position.set(-hx, -hy, own ? -hz : FACE - 0.012 - PZ); piv.add(door);
+  const back = box(door, '.back'); rooms.push(back);
+  const H = { root, tub, door, back, piv, w, h, depth, hb, box: { x0: X0, x1: X1, y0: Y0, y1: Y1 } }, clickables = [];
+  let gap = null;
+  if (own) clickables.push(...own.build(H));
+  else {
+    const W2 = w - 2 * GAP, H2 = h - 2 * GAP, r2 = Math.max(0.01, r - GAP), cols = opts.louvres || [], vert = hinge === 'left' || hinge === 'right';
+    const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, split: opts.splitRubber, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
+    gap = markDynamic(new THREE.Mesh(satin(gapGeometry(w, h, r)), skinMat())); gap.name = 'hatchGap.' + opts.id; gap.userData.noCast = true; gap.receiveShadow = true; root.add(gap);
+    const zB = opts.thin ? -0.001 : -0.010, front = doorFront(W2, H2, r2, cols, zB); front.name = 'hatchDoor.' + opts.id; door.add(front);
+    back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: lumpyMat() }) : flatBack(W2, H2, r2, zB, opts.back === 'smooth' ? skinMat() : pebbleMat())));
+    const pin = hingeStrip((vert ? h : w) * (opts.hingeLen ?? 0.74), 0.012 + door.position.z); if (vert) pin.rotation.z = hinge === 'left' ? Math.PI / 2 : -Math.PI / 2; else if (hinge === 'bottom') pin.rotation.z = Math.PI; piv.add(pin);
+    clickables.push(front, pin, gap, ...back.children); // usable from either side, open or shut
+    for (const l of opts.latches || [{ x: 0, y: -h / 2 + 0.045 }]) { const k = camLatch(SHEET, opts.back === 'stamped' ? SHEET - 0.001 : zB - 0.0026, l); for (const [q, to] of [[k.front, door], [k.back, back]]) { q.position.set(l.x, l.y, 0); to.add(q); clickables.push(...q.children); } }
   }
   const ang = opts.openAngle ?? (hinge === 'top' ? 1.35 : 1.7);
   const act = new Actuator({
@@ -148,12 +89,11 @@ export function buildHatch(app, group, spec, opts) {
       else if (hinge === 'right') piv.rotation.y = t * ang;
       else if (hinge === 'top') piv.rotation.x = -t * ang;
       else piv.rotation.x = t * ang;
-      if (!flat) gasket.visible = t < 0.015;
+      if (gap) gap.visible = t < 0.015;
       opts.onMove?.(t);
     },
     onArrive: (v) => { if (v === 0) playSfx('thunk', root, { zone: 'outside', volume: 0.7 }); opts.onArrive?.(v); },
   });
-  markDynamic(piv);
   registerInteractable(clickables, {
     id: 'hatch.' + opts.id, label: opts.label, group: 'Compartments',
     action: () => {
@@ -163,6 +103,7 @@ export function buildHatch(app, group, spec, opts) {
     state: () => (act.target > 0.5 ? 'Open' : 'Closed'),
     verb: () => (act.target > 0.5 ? 'Close' : 'Unlock & open'),
   });
-  tub.userData.hatch = act;                                    // detailcull.js: shut, its contents are not drawn
-  return { root, tub, door: doorGroup, act, w, h, depth, hb, box: { x0: X0, x1: X1, y0: Y0, y1: Y1 } };
+  for (const g of rooms) g.userData.hatch = act;                                    // detailcull.js: shut, they are not drawn
+  for (const g of [jamb, back]) g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noCast = true; } });      // nor do they shade the sun, which would show at the door's edge: the door itself does
+  return Object.assign(H, { act });
 }

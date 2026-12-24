@@ -4,7 +4,7 @@
 // extruded gloss-black mouldings, as on the camper.
 import { noseCaps, noseGaps, noseLite } from './nose-letters.js';
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { CAMPER } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
 import { clipCell, surfacePoint, roofRise } from './contour.js';
 import * as PATHS from './decal-paths.js';
@@ -48,14 +48,14 @@ export function carbonMat() {
 const REAR_COLS = [-9, -0.68, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 9];
 /** Drape polygons (wall coordinates a, y) over a contoured wall. `uv`: gives every corner a place in a picture. */
 function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f, uv } = {}) {
-  const pos = [], tex = [], flip = wall === 'left', cols = wall === 'rear' && REAR_COLS;
+  const pos = [], tex = [], flip = wall === 'left', cols = wall === 'rear' && REAR_COLS, [cx, cy] = Array.isArray(cell) ? cell : [cell, cell];
   const A = new THREE.Vector3();
   for (const s of shapesFrom(polys, f)) {
     const all = s.pts.concat(...s.holes);
     for (const tri of THREE.ShapeUtils.triangulateShape(s.pts, s.holes)) {
       const t = tri.map((i) => [all[i].x, all[i].y]);
       const x0 = Math.min(...t.map((p) => p[0])), x1 = Math.max(...t.map((p) => p[0])), y0 = Math.min(...t.map((p) => p[1])), y1 = Math.max(...t.map((p) => p[1]));
-      const cells = cols ? cols.slice(1).map((b, i) => [cols[i], b, -9, 9]).filter(([a, b]) => a < x1 && b > x0) : []; if (!cols) for (let i = Math.floor(x0 / cell); i * cell < x1; i++) for (let j = Math.floor(y0 / cell); j * cell < y1; j++) cells.push([i * cell, (i + 1) * cell, j * cell, (j + 1) * cell]);
+      const cells = cols ? cols.slice(1).map((b, i) => [cols[i], b, -9, 9]).filter(([a, b]) => a < x1 && b > x0) : []; if (!cols) for (let i = Math.floor(x0 / cx); i * cx < x1; i++) for (let j = Math.floor(y0 / cy); j * cy < y1; j++) cells.push([i * cx, (i + 1) * cx, j * cy, (j + 1) * cy]);
       for (const c of cells) {
         const q = clipCell(t, ...c);
         for (let k = 1; k < q.length - 1; k++) if (Math.abs((q[k][0] - q[0][0]) * (q[k + 1][1] - q[0][1]) - (q[k + 1][0] - q[0][0]) * (q[k][1] - q[0][1])) > 1e-9) for (const v of flip ? [q[0], q[k + 1], q[k]] : [q[0], q[k], q[k + 1]]) {
@@ -144,7 +144,10 @@ export function buildDecals(app, group) {
     const le = flatDecal(PATHS.limitedEdition, vinylMat(), (x, y) => [(x + 1.333) * 0.86, (y - 2.6295) * 0.72]); le.position.z = 0.0062; b.add(le);
     group.add(b);
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
-    group.add(drape(wall, PATHS.swoosh, vinylMat(), { f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, vinylMat(), { f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, vinylMat(), { cell: 0.5, f: (x, y) => [x + 0.015, y - 0.013] }));
+    // carbon-look film: ribs 3.6 mm apart that rise to the right at 36 degrees (3129, 3128); the picture has them 5 mm apart at 45
+    const weave = (a, y) => { const u = R ? a : -a, k = 4.985 / 3.6, c = Math.cos(9 * Math.PI / 180) * k, q = Math.sin(9 * Math.PI / 180) * k; return [u * c - y * q, u * q + y * c]; }, film = carbonMat();
+    // the wall has a soft crease at x 0.48, where the seam begins to climb: the pieces end there, or the wall comes through the film
+    group.add(drape(wall, PATHS.swoosh, film, { cell: [0.16, 0.14], uv: weave, f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, film, { uv: weave, f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, film, { cell: 0.5, uv: weave, f: (x, y) => [x + 0.015, y - 0.013] }));
   }
 
   // ----- rear wall: swoosh either side of the door, vertical letters, model text -----
@@ -177,20 +180,16 @@ export function buildDecals(app, group) {
   wallDecal(group, 'rear', -0.7415, 1.8880, 0.0500, 0.0320, (g, W, H) => { g.fillStyle = '#f0f0ed'; g.fillRect(0, 0, W, H); words(g, W, H, [[0.06, 0.82, 0.17, 0.10], [0.02, 0.86, 0.36, 0.10], [0.10, 0.82, 0.54, 0.10], [0.14, 0.76, 0.84, 0.10]], '#3d3e40'); }, { pxPerM: 2600 });
 
   // ----- warning / info stickers -----
-  const sticker = (wall, a, y, w, h, head, body, headColor = '#c8161d') =>
-    wallDecal(group, wall, a, y, w, h, (g, W, H) => {
-      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      g.fillStyle = headColor; g.fillRect(0, 0, W, H * 0.3);
-      g.fillStyle = '#fff'; g.font = `bold ${H * 0.2}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(head, W / 2, H * 0.16, W * 0.9);
-      g.fillStyle = '#222'; g.font = `${H * 0.085}px Arial`;
-      body.forEach((t, i) => g.fillText(t, W / 2, H * (0.42 + i * 0.12), W * 0.92));
-    }, { pxPerM: 2400 });
-  const P = OPENINGS.compartments.propane;
-  sticker('right', P.x[0] - 0.05, P.y[0] + 0.18, 0.045, 0.06, 'DANGER', ['LP GAS', 'CYLINDERS', 'SHUT OFF', 'WHEN', 'REFUELING']);
-  sticker('right', P.x[0] - 0.05, P.y[0] + 0.1, 0.045, 0.06, 'DANGER', ['DO NOT', 'STORE', 'GASOLINE', 'IN THIS', 'COMPT.']);
-  const WH = OPENINGS.compartments.waterHeater;
-  // two red DANGER labels low beside the water heater (3061)
-  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.110, 0.050, 0.052, 'DANGER', ['ALL PILOT LIGHTS,', 'APPLIANCES AND IGNITERS', 'MUST BE TURNED OFF', 'BEFORE REFUELING.']);
-  sticker('left', WH.x[0] - 0.062, WH.y[0] + 0.052, 0.050, 0.052, 'DANGER', ['TOUTES LES VEILLEUSES', 'DOIVENT ÊTRE ÉTEINTES', 'AVANT DE FAIRE', 'LE PLEIN.']);
+  // one tall bilingual DANGER label on each side (3061, 5965): two red bars with a white triangle, small black text ranged left
+  const danger = (g, W, H) => {
+    g.fillStyle = '#8d8f90'; g.beginPath(); g.roundRect(0, 0, W, H, W * 0.07); g.fill(); g.fillStyle = '#ecebe8'; g.beginPath(); g.roundRect(1.5, 1.5, W - 3, H - 3, W * 0.066); g.fill();
+    [[0.030, 'DANGER', ['All pilot lights, appliances, and their', 'igniters (see operating instructions)', 'shall be turned off before refueling of', 'motor fuel tanks and/or propane', 'containers.', 'Can cause ignition of flammable', 'vapors, which can lead to a fire or', 'explosion and result in death or', 'serious injury.']],
+      [0.468, 'DANGER', ['Éteindre les veilleuses, les appareils', 'et leur dispositif d’allumage (voir les', 'instructions d’utilisation) avant le', 'remplissage des réservoirs de', 'carburant et (ou) des bouteilles de', 'propane.', 'L’avitaillement de carburant peut', 'causer l’inflammation spontanée de', 'vapeurs inflammables, ce qui peut', 'causer un incendie ou une explosion', 'et entraîner des blessures graves ou', 'la mort.']]].forEach(([y, head, body]) => {
+      g.fillStyle = '#b02a22'; g.fillRect(W * 0.060, H * y, W * 0.880, H * 0.083); g.strokeStyle = '#4a1512'; g.lineWidth = 1.5; g.strokeRect(W * 0.060, H * y, W * 0.880, H * 0.083);
+      g.fillStyle = '#f0efec'; g.textAlign = 'center'; g.font = `bold ${H * 0.069}px Arial, sans-serif`; g.fillText(head, W * 0.540, H * (y + 0.066), W * 0.500); g.beginPath(); g.moveTo(W * 0.170, H * (y + 0.068)); g.lineTo(W * 0.270, H * (y + 0.068)); g.lineTo(W * 0.220, H * (y + 0.012)); g.closePath(); g.fill(); g.fillStyle = '#b02a22'; g.font = `bold ${H * 0.044}px Arial, sans-serif`; g.fillText('!', W * 0.220, H * (y + 0.062));
+      g.fillStyle = '#1b1b1c'; g.textAlign = 'left'; g.font = `600 ${H * 0.0325}px Arial, sans-serif`; body.forEach((t, i) => g.fillText(t, W * 0.062, H * (y + 0.119 + i * 0.0345), W * 0.88)); }); };
+  wallDecal(group, 'left', 0.7125, 1.6466, 0.0810, 0.1240, danger, { pxPerM: 5000 }); wallDecal(group, 'right', 0.8050, 1.6510, 0.0800, 0.1220, danger, { pxPerM: 5000 });
+  wallDecal(group, 'left', 1.2510, 1.5790, 0.0720, 0.0190, (g, W, H) => { g.fillStyle = '#9b9c9a'; g.fillRect(0, 0, W, H); g.fillStyle = '#efeeeb'; g.fillRect(2, 2, W - 4, H - 4); g.fillStyle = '#a3262a'; g.textAlign = 'center'; g.font = `bold ${H * 0.40}px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif`; g.fillText('TIEDOWN USED FOR', W / 2, H * 0.44, W * 0.92); g.fillText('CHASSIS GROUND', W / 2, H * 0.86, W * 0.84); }, { pxPerM: 7000 });      // under the orange reflector (3061)
+  { const d = group.children.at(-1).children[0]; d.rotation.x = 0.17; d.position.z = -0.0014; }      // the wall already begins to round off there
   return {};
 }

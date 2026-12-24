@@ -12,11 +12,12 @@ import { sys, dumpTank, has12V } from '../../core/systems.js';
 import { createLight } from '../../core/lights.js';
 import { rng } from '../../core/noise.js';
 import { buildHatch } from './hatch.js';
+import { SHEET } from './hatch-parts.js';
 import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 import { relight, boxMat, boxFill } from './hatch-light.js';
 import { sewerOutlet } from './sewer.js';
-import { Kit, M, stand, route, slack, pipe, turned, rod, slab, skin, PEX, nut, pex, crimp, fitting, ballValve, tHandle, stud, screw, grommet, wire, ribbedHose, sealant, ovalLight } from './plumbing-parts.js';
+import { Kit, M, stand, route, pipe, turned, rod, slab, skin, PEX, nut, pex, crimp, fitting, ballValve, tHandle, stud, screw, grommet, wire, ribbedHose, sealant, ovalLight } from './plumbing-parts.js';
 
 const OC = OPENINGS.compartments, G = 1;
 const X0 = -0.389, X1 = 0.322, FLOOR = -0.235, TOP = 0.25, BACK = -0.553;   // inside of the bay
@@ -70,8 +71,8 @@ function drain(B) {
     q.font = `bold ${h * 0.21}px Verdana, Arial, sans-serif`; q.fillText('bristol', w / 2, h * 0.27); waves(q, w * 0.04, h * 0.13, w * 0.2, h * 0.045); waves(q, w * 0.76, h * 0.13, w * 0.2, h * 0.045);
     q.font = `${h * 0.095}px Arial, sans-serif`; q.fillText('Made in USA', w / 2, h * 0.52); q.font = `${h * 0.08}px Arial, sans-serif`; q.fillText('3"  ·  301', w / 2, h * 0.71); q.fillText('ASME UC-24  CSA Z240.3.2', w / 2, h * 0.89); }, h), { clear: true, px: 5000, rough: 0.35 }), face([0, -0.1034, 0.0985], Y, Z), 'valveText'));   // reads from the pipe's side
   { // bar-code sticker, aslant on the coupling (3063, 2701)
-    const st = print(0.014, 0.047, (g, w, h) => { g.fillStyle = '#e6e5e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#17181a'; const r = rng(5); for (let y = h * 0.1; y < h * 0.88;) { const t = 2 + r() * 5; g.fillRect(w * 0.42, y, w * 0.4, t); y += t + 2 + r() * 5; } g.save(); g.translate(w * 0.26, h * 0.5); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.font = `${w * 0.2}px Arial`; g.fillStyle = 'rgba(23,24,26,0.38)'; g.fillRect(-h * 0.36, -w * 0.07, h * 0.5, w * 0.09); g.fillRect(-h * 0.36, w * 0.08, h * 0.32, w * 0.07); g.restore(); }, { px: 5000 });
-    put(B, skin(0.0518, -0.92, -0.65, 0.047, { skew: 0.42, up: true }), st, new THREE.Matrix4().makeTranslation(SX, -0.020, SZ).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)), 'couplingSticker'); }
+    const st = print(0.014, 0.047, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e6e5e0'; g.beginPath(); g.roundRect(0, 0, w, h, w * 0.14); g.fill(); g.fillStyle = '#17181a'; const r = rng(5); for (let y = h * 0.1; y < h * 0.88;) { const t = 2 + r() * 5; g.fillRect(w * 0.42, y, w * 0.4, t); y += t + 2 + r() * 5; } g.save(); g.translate(w * 0.26, h * 0.5); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.font = `${w * 0.2}px Arial`; g.fillStyle = 'rgba(23,24,26,0.38)'; g.fillRect(-h * 0.36, -w * 0.07, h * 0.5, w * 0.09); g.fillRect(-h * 0.36, w * 0.08, h * 0.32, w * 0.07); g.restore(); }, { px: 5000, clear: true });
+    put(B, skin(0.0518, -1.77, -1.50, 0.047, { skew: -0.42, up: true }), st, new THREE.Matrix4().makeTranslation(SX, -0.020, SZ).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)), 'couplingSticker'); }
 
   // handles: only these move
   const bh = new THREE.Group(), gh = new THREE.Group();
@@ -89,9 +90,9 @@ function drain(B) {
 function tankAndWalls(B, T) {
   const k = new Kit(), tx = 0.043, ty = 0.037, tz = -0.110;
   k.add(M.tank, slab(X1 - tx + 0.012, TOP - ty + 0.01, 0.43, 0.010, 0.006), [(X1 + tx + 0.012) / 2, ty, tz - 0.215]);
-  put(B, new THREE.PlaneGeometry(0.262, 0.196), print(0.262, 0.196, (g, w, h) => { const r = rng(17); g.fillStyle = '#343538'; g.fillRect(0, 0, w, h);   // moulded edge round the face, wiped dust (3063, 2701)
+  put(B, new THREE.PlaneGeometry(0.262, 0.196), print(0.262, 0.196, (g, w, h) => { const r = rng(17); g.fillStyle = '#4f4d4a'; g.fillRect(0, 0, w, h);   // moulded edge round the face, wiped dust (3063, 2701)
     for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, R = (0.04 + r() * 0.16) * w, a = 0.012 + r() * 0.03, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, r() > 0.35 ? `rgba(150,152,156,${a})` : `rgba(0,0,0,${a * 2})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
-    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(190,188,180,${0.05 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 1 + r(), 1 + r()); }
+    g.lineCap = 'round'; for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, a = r() * 6.3, L = 12 + r() * 60; g.strokeStyle = `rgba(178,176,168,${0.05 + r() * 0.13})`; g.lineWidth = 1 + r() * 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + r() * 12, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } { const q = g.createLinearGradient(0, h * 0.86, 0, h); q.addColorStop(0, 'rgba(170,168,160,0)'); q.addColorStop(1, 'rgba(170,168,160,0.30)'); g.fillStyle = q; g.fillRect(0, h * 0.86, w, h * 0.14); }
     for (const [d, c] of [[0, 'rgba(120,122,126,0.20)'], [2.5, 'rgba(0,0,0,0.35)']]) { g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); g.roundRect(w * 0.035 + d, -h * 0.2, w * 1.2, h * 1.12 + d, w * 0.03); g.stroke(); } }, { px: 2400, rough: 0.48 }), new THREE.Matrix4().makeTranslation(tx + 0.142, ty + 0.108, tz + 0.0003), 'tankFace');
   const probe = (x, y) => { k.add(M.probe, turned([[0.0122, 0], [0.0122, 0.0016], [0.0108, 0.0028], [0.0108, 0.0028], [0, 0.0030]], 28), stand([x, y, tz], Z)); screw(k, [x, y, tz + 0.0028], Z, 0.0036); k.add(M.zinc, turned([[0.0026, 0], [0.0026, 0.0065], [0, 0.007]], 10), stand([x, y, tz + 0.003], Z)); };
   probe(0.057, 0.120); probe(0.172, 0.077);
@@ -111,19 +112,18 @@ function tankAndWalls(B, T) {
   wire(k, M.wWhite, [[0.120, ty + 0.002, -0.300], [0.126, 0.000, -0.312], [0.150, -0.045, -0.328], [0.186, -0.079, -0.345]], 0.0022, 18);                        // from under the tank to the pump (3064)
   k.build(B, 'plumbingTank');
 
-  // black painted plywood floor: open pores, scuffs, white dust (2701)
+  // black painted plywood floor: smooth, with scuffs and white dust (2701)
   const fw = X1 - X0, fd = -BACK - 0.018;
   put(B, new THREE.PlaneGeometry(fw, fd), print(fw, fd, (g, w, h) => { const r = rng(31); g.fillStyle = '#3b3938'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h, R = (0.03 + r() * 0.13) * w, a = 0.02 + r() * 0.05, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, r() > 0.5 ? `rgba(140,134,124,${a})` : `rgba(0,0,0,${a * 2.5})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
-    for (let i = 0; i < 5200; i++) { const v = r(); g.fillStyle = v > 0.7 ? `rgba(120,116,110,${0.05 + r() * 0.1})` : `rgba(6,6,6,${0.10 + r() * 0.28})`; g.fillRect(r() * w, r() * h, 6 + r() * 46, 0.8 + r() * 0.8); }
     for (let i = 0; i < 1500; i++) { const e = r() < 0.6 ? 1 - r() * r() * 0.5 : r(); g.fillStyle = `rgba(214,208,196,${0.15 + r() * r() * 0.75})`; const q = 0.7 + r() * 1.6; g.fillRect(r() * w, e * h, q, q); }
     g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h, a = r() * 6.3, L = 30 + r() * 130; g.strokeStyle = `rgba(150,146,138,${0.05 + r() * 0.12})`; g.lineWidth = 0.8 + r() * 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + r() * 24, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
   }, { px: 2700, rough: 0.6 }), new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition((X0 + X1) / 2, FLOOR + 0.0004, -0.018 - fd / 2), 'bayFloor');
-  // silver-grey speckled sheet on the forward wall and behind the pump (3063, 3064)
-  const speck = print(0.25, 0.25, (g, w, h) => { const r = rng(21); g.fillStyle = '#5a5c5f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = r(), a = 0.10 + r() * 0.30; g.fillStyle = v > 0.5 ? `rgba(176,178,182,${a})` : `rgba(28,29,31,${a})`; g.beginPath(); g.ellipse(r() * w, r() * h, 1.5 + r() * 4.5, 1 + r() * 2.5, r() * 3.2, 0, 6.3); g.fill(); } }, { px: 2048, rough: 0.5, metal: 0.25 });
+  // silver-grey sheet with a fine soft crinkle on the forward wall (3063); behind the pump a plain mid-grey panel (3064)
+  const speck = print(0.25, 0.25, (g, w, h) => { const r = rng(21); g.fillStyle = '#5f6163'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; for (let i = 0; i < 9000; i++) { const x = r() * w, y = r() * h, a = r() * 6.3, L = 3 + r() * 9, up = r() > 0.5; g.strokeStyle = up ? `rgba(150,152,155,${0.06 + r() * 0.10})` : `rgba(44,45,47,${0.06 + r() * 0.10})`; g.lineWidth = 1.5 + r() * 2.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + r() * 4, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } }, { px: 2048, rough: 0.5, metal: 0.25 });
   speck.map.wrapS = speck.map.wrapT = THREE.RepeatWrapping;
-  const sheet = (w, h, m) => { const g = new THREE.BoxGeometry(w, h, 0.004), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 0.25, u.getY(i) * h / 0.25); put(B, g, speck, m, 'speckledSheet'); };
-  sheet(0.455, TOP - FLOOR - 0.03, face([X0 + 0.002, 0.018, -0.2375], X, Y)); sheet(0.215, 0.36, face([0.115, -0.053, BACK + 0.002], Z, Y));
+  const sheet = (w, h, m, M2 = speck) => { const g = new THREE.BoxGeometry(w, h, 0.004), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 0.25, u.getY(i) * h / 0.25); put(B, g, M2, m, 'baySheet'); };
+  sheet(0.455, TOP - FLOOR - 0.03, face([X0 + 0.002, 0.018, -0.2375], X, Y)); sheet(0.215, 0.36, face([0.115, -0.053, BACK + 0.002], Z, Y), new THREE.MeshStandardMaterial({ color: 0x46484a, roughness: 0.6 }));
 }
 
 // ---------------------------------------------------------------------------
@@ -133,7 +133,7 @@ function controller(B) {
   k.add(M.absDull, slab(h + 0.014, d, w + 0.022, 0.004), new THREE.Matrix4().makeTranslation(x, y0 + h / 2, cz).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)));
   for (const s of [-1, 1]) screw(k, [x + d, y0 - 0.002, cz + s * (w / 2 + 0.006)], X, 0.003);
   const fz = cz + 0.004 - 0.012;
-  for (let i = 0; i < 5; i++) k.add([M.wood, M.fuse, M.wYellow, M.fuse, M.fuse][i], slab(0.0052, 0.017, 0.0034, 0.0008, 0.0004), new THREE.Matrix4().makeTranslation(x + d + 0.0002, y0 + 0.008, fz + 0.012 - i * 0.0072).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)));
+  for (let i = 0; i < 5; i++) k.add(M.fuse, slab(0.0052, 0.0160, 0.0034, 0.0008, 0.0004), new THREE.Matrix4().makeTranslation(x + d + 0.0002, y0 + 0.0020, fz + 0.012 - i * 0.0072).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)));
   // earth and battery cables loop from the box's rear side up the wall; the harness goes up beside them; red/black pair runs along to its hole
   const s = z0 - w - 0.010;
   for (const [m, y, dz, r] of [[M.wGreen, 0.006, 0.052, 0.0032], [M.wBlack, 0.012, 0.030, 0.0032]]) { wire(k, m, [[x + 0.022, y, s + 0.004], [x + 0.024, y, s - dz * 0.6], [x + 0.022, y + 0.030, s - dz], [x + 0.016, y + 0.085, s - dz * 0.86], [x + 0.010, 0.17, s - dz * 0.4], [x + 0.008, TOP, s - dz * 0.2]], r, 36); }
@@ -155,7 +155,8 @@ function controller(B) {
   }, { px: 9000, rough: 0.4 });
   const o = put(B, new THREE.PlaneGeometry(w, h), cover, face([x + d + 0.0005, y0 + h / 2, cz], X, Y), 'controllerCover');
   const ledMat = new THREE.MeshStandardMaterial({ color: 0x401010, emissive: 0xff2a10, emissiveIntensity: 0, roughness: 0.4 }); markDynamic(ledMat);
-  for (const [z, y, r] of [[z0 - 0.012, y0 + h - 0.0045, 0.0022], [z0 - 0.043, y0 + h + 0.0015, 0.0030]]) put(B, new THREE.SphereGeometry(r, 10, 6), ledMat, new THREE.Matrix4().makeTranslation(x + d + 0.001, y, z), 'controllerLed');
+  put(B, new THREE.BoxGeometry(0.0012, 0.0050, 0.0030), ledMat, new THREE.Matrix4().makeTranslation(x + d + 0.0010, y0 + h - 0.0045, z0 - 0.012), 'controllerLed');      // the small red display is lit, the round lens beside the bar code is not (3063)
+  put(B, new THREE.SphereGeometry(0.0030, 12, 8), new THREE.MeshStandardMaterial({ color: 0x5a1212, roughness: 0.3 }), new THREE.Matrix4().makeTranslation(x + d + 0.001, y0 + h + 0.0015, z0 - 0.043), 'controllerLens');
   return { cover: o, ledMat };
 }
 
@@ -175,16 +176,16 @@ function water(B) {
   // hot line on the floor: from the rear wall, through the red valve, to the rear wall again behind the pump
   const rx = 0.262, rz = -0.335;
   grommet(k, [X1, lo, -0.056], NX, PEX); pex(k, M.red, [[X1 + 0.004, lo, -0.056], [rx + LEGX, lo, -0.056]]); fitting(k, [rx, lo, -0.056], [X, NZ]); pex(k, M.red, [[rx, lo, -0.056 - LEGX], [rx, lo, -0.214 + 0.0305]]); crimp(k, [rx, lo, -0.128], Z); H.hot = ballValve(k, B, [rx, lo, -0.214], Z, Y, M.redKnob);
-  pex(k, M.red, [[rx, lo, -0.214 - 0.0305], [rx, lo, rz + LEGX]]); crimp(k, [rx, lo, -0.2715], Z); fitting(k, [rx, lo, rz], [Z, Y]); pex(k, M.red, [[rx, lo + LEGX, rz], [rx, -0.022, rz], [X1 + 0.004, -0.022, rz]], 0.034); grommet(k, [X1, -0.022, rz], NX, PEX);
+  pex(k, M.red, [[rx, lo, -0.214 - 0.0305], [rx, lo, rz + LEGX]]); crimp(k, [rx, lo, -0.2715], Z); fitting(k, [rx, lo, rz], [Z, Y]); pex(k, M.red, [[rx, lo + LEGX, rz], [rx, -0.150, rz], [X1 + 0.004, -0.150, rz]], 0.022); grommet(k, [X1, -0.150, rz], NX, PEX);
   // suction line: along the rear wall from the pump's inlet, down beside the door, back along the floor through the blue valve
   const bx = 0.298, py = -0.1295;
   fitting(k, [0.215, py, -0.4315], [Z, X], { first: 'swivel' }); pex(k, M.blue, [[0.215 + LEGX, py, -0.4315], [bx - 0.028, py, -0.4315]]); fitting(k, [bx, py, -0.4315], [NX, Z], { legs: [0.028, LEGX] });
   pex(k, M.blue, [[bx, py, -0.4315 + LEGX], [bx, py, -0.128 - LEGX]]); fitting(k, [bx, py, -0.128], [NZ, NY]); pex(k, M.blue, [[bx, py - LEGX, -0.128], [bx, lo + LEGX, -0.128]]); fitting(k, [bx, lo, -0.128], [Y, NZ]);
   pex(k, M.blue, [[bx, lo, -0.128 - LEGX], [bx, lo, -0.212 + 0.0305]]); H.suction = ballValve(k, B, [bx, lo, -0.212], Z, Y, M.blueKnob); pex(k, M.blue, [[bx, lo, -0.212 - 0.0305], [bx, lo, BACK - 0.004]]); crimp(k, [bx, lo, -0.262], Z); grommet(k, [bx, lo, BACK], Z, PEX);
-  // low-point drain at the forward wall: blue valve, coupler, barbed spout into the floor
+  // low-point drain at the forward wall: blue valve, coupler, a short barbed nipple
   const dz = -0.170, dx = -0.319;
   grommet(k, [X0, y, dz], X, PEX); pex(k, M.wWhite, [[X0 - 0.004, y, dz], [dx - 0.0305, y, dz]]); H.drain = ballValve(k, B, [dx, y, dz], X, Y, M.blueKnob); pex(k, M.greyPipe, [[dx + 0.0305, y, dz], [-0.262, y, dz]]); crimp(k, [-0.2755, y, dz], X); nut(k, [-0.262, y, dz], X);
-  { const C = route([[-0.243, y, dz], [-0.216, y, dz], [-0.210, FLOOR - 0.002, dz]], 0.016, 10); k.add(M.white, pipe(C, 0.0092, 14)); for (const q of [0.35, 0.6, 0.85]) k.add(M.white, turned([[0.0092, 0], [0.0112, 0.001], [0.0092, 0.0052]], 16), stand(new THREE.Vector3(-0.216, y, dz).lerp(new THREE.Vector3(-0.210, FLOOR, dz), q), [0.006, -0.035, 0])); grommet(k, [-0.210, FLOOR, dz], Y, 0.0095); }
+  { const d = [1, -0.20, 0]; k.add(M.white, turned([[0.0092, 0], [0.0092, 0.0150], [0.0104, 0.0160], [0.0092, 0.0205], [0.0092, 0.0265], [0.0104, 0.0275], [0.0090, 0.0350], [0.0084, 0.0400], [0.0066, 0.0400], [0.0062, 0.0300]], 20), stand([-0.2440, y, dz], d)); k.add(M.wood, rod(0.0062, 0.0004, 14), stand([-0.2150, y - 0.0058, dz], d)); }      // goes on straight behind the nut and ends open above the floor (3063)
   // white coiled hose lying double on the floor, its plain end tied to the drain's nut with a clear clip (3063)
   k.add(M.coil, ribbedHose([[X0 - 0.004, FLOOR + 0.0085, -0.122], [-0.326, FLOOR + 0.0072, -0.128], [-0.240, FLOOR + 0.0072, -0.143], [-0.162, FLOOR + 0.0072, -0.151], [-0.122, FLOOR + 0.0072, -0.150], [-0.1115, FLOOR + 0.0072, -0.139], [-0.122, FLOOR + 0.0072, -0.128], [-0.170, FLOOR + 0.0072, -0.1215], [-0.244, FLOOR + 0.0072, -0.110]], 0.0066, 0.0050, 0.0015));
   grommet(k, [X0, FLOOR + 0.0085, -0.122], X, 0.0066); wire(k, M.coil, [[-0.240, FLOOR + 0.0072, -0.1105], [-0.251, FLOOR + 0.0085, -0.112], [-0.254, -0.214, -0.128], [-0.252, -0.1985, -0.1495], [-0.2505, -0.1875, -0.158]], 0.0022, 22);
@@ -213,10 +214,10 @@ function pump(B) {
   k.add(M.absDull, turned([[0, -0.019], [0.006, -0.019], [0.011, -0.0165], [0.0135, -0.011], [0.0135, -0.011], [0.0135, -0.005], [0.0135, -0.005], [R - 0.004, -0.004], [R - 0.0012, 0.0005]], 40), stand([0.064, my, mz], X));   // end bell with its bearing cap
   for (const [y, z] of [[0.0145, 0.018], [-0.014, 0.019]]) { k.add(M.zinc, slab(0.007, 0.006, 0.0085, 0.001, 0.0005), [0.0605, my + y - 0.003, mz + z]); }
   { // cast bracket: from the motor's round end to the square flange (2701)
-    const n = 48, ring = (h, hz, r, x) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = r || Math.min(h / Math.max(Math.abs(s), 1e-3), hz / Math.max(Math.abs(c), 1e-3), Math.hypot(h, hz) * 0.93); return [x, my + s * q, mz + c * q]; });
-    const L = [ring(0, 0, R + 0.0012, 0.1445), ring(0, 0, R + 0.0022, 0.1475), ring(0.049, 0.047, 0, 0.1655), ring(0.052, 0.050, 0, 0.1665), ring(0.052, 0.050, 0, 0.1775)], pos = [], idx = [];
-    L.forEach((q) => q.forEach((p) => pos.push(...p))); for (let j = 0; j + 1 < L.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const q = g.toNonIndexed(); q.computeVertexNormals(); k.add(M.alu, q);
+    const n = 48, at = (h, hz, r, i) => { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = r || Math.min(h / Math.max(Math.abs(s), 1e-3), hz / Math.max(Math.abs(c), 1e-3), Math.hypot(h, hz) * 0.93); return [my + s * q, mz + c * q]; };
+    const pos = [], nor = [], strip = (A, x0, B2, x1, N) => { for (let i = 0; i < n; i++) { const p = [A(i), A(i + 1), B2(i), B2(i + 1)], N4 = N ? [N, N, N, N] : [i, i + 1, i, i + 1].map((k) => { const a = k / n * Math.PI * 2; return [0, Math.sin(a), Math.cos(a)]; }); for (const [q, x] of [[0, x0], [2, x1], [1, x0], [1, x0], [2, x1], [3, x1]]) { pos.push(x, ...p[q]); nor.push(...N4[q]); } } };
+    const C1 = (i) => at(0, 0, R + 0.0012, i), C2 = (i) => at(0, 0, R + 0.0030, i), Q1 = (i) => at(0.052, 0.050, 0, i); strip(C1, 0.1445, C2, 0.1475); strip(C2, 0.1475, C2, 0.1660); strip(C2, 0.1660, Q1, 0.1660, [-1, 0, 0]); strip(Q1, 0.1660, Q1, 0.1775);      // collar round the motor, the flat square flange, its edge
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); k.add(M.alu, g);
     for (const a of [0.72, 2.42, 3.86, 5.56]) k.add(M.zinc, rod(0.0042, 0.010, 6), stand([0.1575, my + Math.sin(a) * 0.052, mz + Math.cos(a) * 0.050], X)); }
   const side = new THREE.Matrix4().makeRotationZ(-Math.PI / 2), block = (h, w, d, r, x, y, z) => k.add(M.absDull, slab(h, w, d, r, 0.0015), new THREE.Matrix4().makeTranslation(x, y, z).multiply(side));
   block(0.088, 0.010, 0.084, 0.012, 0.1775, my, mz); block(0.082, 0.034, 0.078, 0.014, 0.1870, my + 0.002, mz); block(0.060, 0.013, 0.058, 0.010, 0.2205, my + 0.002, mz);                            // valve plate, upper housing, cover
@@ -295,26 +296,28 @@ function bayLamp(B) {
   const base = put(F, mergeGeometries([O.base, O.skirt].map((g) => { const q = g.toNonIndexed(); for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(n)) q.deleteAttribute(n); return q; })), white, null, 'bayLightBase');
   const button = put(F, O.button, white, new THREE.Matrix4().makeTranslation(...O.buttonAt), 'bayLightButton'), lens = put(F, O.lens, white, null, 'bayLightLens'); lens.castShadow = false; markDynamic(button);
   const draw = (W, H, f) => { const c = document.createElement('canvas'); c.width = W; c.height = H; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, ribs = (g, a, b) => { for (let y = 0; y < 256; y += 8) { g.fillStyle = a; g.fillRect(0, y, 512, 3); g.fillStyle = b; g.fillRect(0, y + 4, 512, 3); } };
-  const glow = draw(512, 256, (g) => { g.fillStyle = '#8d959b'; g.fillRect(0, 0, 512, 256); const q = g.createRadialGradient(150, 118, 20, 150, 118, 190); q.addColorStop(0, '#ffffff'); q.addColorStop(0.24, '#f4f8fb'); q.addColorStop(0.42, '#bfc8cd'); q.addColorStop(1, 'rgba(120,130,136,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(60,70,78,0.10)', 'rgba(255,255,255,0.08)'); });
-  const fx = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: B, position: [X1 - 0.05, -0.036, -0.246], target: [-0.02, -0.150, -0.205], kind: 'spot', angle: 1.36, penumbra: 0.95, color: 0xe9f1ff, intensity: LAMP, distance: 1.25, lenses: [lens], lensColor: 0xe9f1ff, lensGlow: 1.15, clickTargets: [lens, base, button] });
-  fx.lensMat.emissiveMap = glow; fx.lensMat.map = draw(512, 256, (g) => { g.fillStyle = '#dfe1df'; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(90,96,100,0.20)', 'rgba(255,255,255,0.35)'); }); fx.lensMat.roughness = 0.22;
+  const glow = draw(512, 256, (g) => { g.fillStyle = '#565d5c'; g.fillRect(0, 0, 512, 256); const q = g.createRadialGradient(140, 122, 26, 140, 122, 210); q.addColorStop(0, '#a4aeae'); q.addColorStop(0.35, '#7f8988'); q.addColorStop(1, 'rgba(86,93,92,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(40,48,48,0.06)', 'rgba(200,210,210,0.05)');
+    for (let i = 0; i < 11; i++) { g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.roundRect(96 + i * 1.9, 66 + i * 2.1, 88 - i * 3.8, 112 - i * 4.2, 22 - i); g.fill(); } });      // the square field of its diodes burns out white (3064)
+  const fx = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: B, position: [X1 - 0.05, -0.036, -0.246], target: [-0.02, -0.150, -0.205], kind: 'spot', angle: 1.36, penumbra: 0.95, color: 0xe9f1ff, intensity: LAMP, distance: 1.25, lenses: [lens], lensColor: 0xe9f1ff, lensGlow: 7.5, clickTargets: [lens, base, button] });
+  fx.lensMat.emissiveMap = glow; fx.lensMat.map = draw(512, 256, (g) => { g.fillStyle = '#dfe1df'; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(90,96,100,0.10)', 'rgba(255,255,255,0.16)'); }); fx.lensMat.roughness = 0.22;
   fx.lensMat = lens.material = boxMat(fx.lensMat); fx.set(false);
   const inn = O.buttonAt[2]; let was = -1; return { fx, press: (hb) => { const k = fx.on ? fx.dim : 0; if (k === was) return; was = k; button.position.z = inn - (fx.on ? 0.0022 : 0); boxFill(hb, FILL[0] * k, FILL[1] * k, FILL[2] * k); } };
 }
-const LAMP = 0.10, FILL = [0.20, 0.215, 0.235];   // the lamp itself; what the bay's walls, the white fittings and the door throw back
+const LAMP = 0.16, FILL = [0.20, 0.215, 0.235];   // the lamp itself; what the bay's walls, the white fittings and the door throw back
 
 // ---------------------------------------------------------------------------
 export function plumbing(app, group) {
   const s = OC.plumbing, hw = (s.x[1] - s.x[0]) / 2, hh = (s.y[1] - s.y[0]) / 2;
   let lamp = null, blackV = null, greyV = null;
-  const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: -BACK * G, r: 0.074, latches: 2, ledge: 0.034, flangeGrow: 0.044, openAngle: 2.2, bounce: 0.8, ownGloss: true,   // 3063, 3064: swings well past square; a wide landing, then the rubber
-    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G }, latchPos: [[hw - 0.042, 0.103], [hw - 0.042, -0.096]],
+  const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: -BACK * G, r: 0.074, ledge: 0.034, flangeGrow: 0.044, openAngle: 2.2, bounce: 0.8, ownGloss: true,   // 3063, 3064: swings well past square; a wide landing, then the rubber
+    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G }, latches: [{ x: hw - 0.064, y: 0.087, tee: true, turn: 1.45 }, { x: hw - 0.064, y: -0.120 }],
     beforeToggle: (act) => { if (act.target > 0.5 && blackV?.target > 0.5) { flash('The black tank valve is pulled out: push it closed first'); return false; } },
     onMove: (t) => { lamp?.fx.setDim(t > 0.01 ? 1 : 0); } });                 // shut, the lamp stays as it was switched, but no light may leave the bay
   { // sticker on the back of the door, near the hinge (3064)
-    const st = labelPlane(0.088, 0.056, (g, W, Hh) => { g.fillStyle = '#ecebe8'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#e8861c'; g.fillRect(W * 0.05, Hh * 0.07, W * 0.9, Hh * 0.36); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.font = `bold ${Hh * 0.27}px Arial, sans-serif`; g.fillText('\u26A0 WARNING', W / 2, Hh * 0.35); g.font = `600 ${Hh * 0.125}px Arial, sans-serif`; g.fillText('DO NOT STORE COMBUSTIBLE', W / 2, Hh * 0.62, W * 0.92); g.fillText('MATERIAL IN THIS AREA', W / 2, Hh * 0.80, W * 0.92); }, { pxPerM: 3600 });
-    st.rotation.y = Math.PI; st.position.set(-hw + 0.105, hh - 0.066, -0.0133); H.door.add(st);
+    const st = labelPlane(0.088, 0.056, (g, W, Hh) => { g.fillStyle = '#8b8c8a'; g.beginPath(); g.roundRect(0, 0, W, Hh, Hh * 0.08); g.fill(); g.fillStyle = '#efeeea'; g.beginPath(); g.roundRect(2, 2, W - 4, Hh - 4, Hh * 0.075); g.fill(); g.fillStyle = '#e8861c'; g.fillRect(W * 0.05, Hh * 0.07, W * 0.9, Hh * 0.36); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.font = `bold ${Hh * 0.27}px Arial, sans-serif`; g.fillText('\u26A0 WARNING', W / 2, Hh * 0.345, W * 0.78); g.font = `600 ${Hh * 0.125}px Arial, sans-serif`; g.fillText('DO NOT STORE COMBUSTIBLE', W / 2, Hh * 0.62, W * 0.92); g.fillText('MATERIAL IN THIS AREA', W / 2, Hh * 0.80, W * 0.92); }, { pxPerM: 3600 });
+    st.rotation.y = Math.PI; st.position.set(-hw + 0.105, hh - 0.066, -0.0111); H.back.add(st);
   }
+  { const st = labelPlane(0.0350, 0.0200, (g, W, Hh) => { g.fillStyle = '#b32a26'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#f0eeea'; g.textAlign = 'center'; g.font = `bold ${Hh * 0.38}px Arial, sans-serif`; g.fillText('NOT FOR', W / 2, Hh * 0.45, W * 0.86); g.fillText('STORAGE', W / 2, Hh * 0.84, W * 0.90); }, { pxPerM: 7000 }); st.position.set(-0.0130, hh - 0.0350, SHEET + 0.0002); H.door.add(st); }      // in the middle of its upper edge (3060)
   const B = new THREE.Group(); B.name = 'plumbingBay'; B.scale.setScalar(G); H.tub.add(B);
   const D = drain(B); tankAndWalls(B); const ctl = controller(B), wl = water(B), pu = pump(B), ab = sensorNode(B); lamp = bayLamp(B); lamp.fx.setDim(0);
   const pex5 = { front: ['plumbing.frontValve', 'PEX valve, front line'], riser: ['plumbing.riserValve', 'PEX valve under the capped riser'], hot: ['plumbing.hotValve', 'PEX valve, hot line (red)'], suction: ['plumbing.suctionValve', 'PEX valve, pump inlet (blue)'], drain: ['plumbing.drainValve', 'Low-point drain (blue)'] };

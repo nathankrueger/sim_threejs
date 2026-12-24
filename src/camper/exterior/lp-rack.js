@@ -6,7 +6,7 @@ import { mat } from '../../core/materials.js';
 import { rbox, mergeGeometries, roundedRectShape } from '../../core/geom.js';
 import { labelPlane } from './util.js';
 import { ringSweep } from './hatch-parts.js';
-import { boxMat } from './hatch-light.js';
+import { boxMat, spangleMat } from './hatch-light.js';
 
 const mesh = (g, m, name) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (name) o.name = name; return o; };
 const V2 = (a) => a.map((p) => new THREE.Vector2(...p)), V3 = (a) => a.map((p) => new THREE.Vector3(...p));
@@ -39,8 +39,8 @@ export function holdDown(half, bar) {
   g.add(mesh(joined([lat([[0.040, y0], [0.034, 0.0035], [0.0165, 0.0110], [0.0125, 0.0115], [0.0115, 0.0185], [0.0050, 0.0190]], 4).rotateY(Math.PI / 4)]), powder()));
   // channel, open side down
   const s = new THREE.Shape(V2([[-0.0160, 0], [-0.0160, 0.0262], [0.0160, 0.0262], [0.0160, 0], [0.0138, 0], [0.0138, 0.0240], [-0.0138, 0.0240], [-0.0138, 0]]));
-  const ch = mesh(new THREE.ExtrudeGeometry(s, { depth: 2 * half, bevelEnabled: false }), std(0xd2d6d8, 0.40, 0.6), 'lpBar'); ch.position.set(0, bar, -half); g.add(ch);
-  const yb = bar + 0.0262, Z = std(0xcdd1d4, 0.36, 0.65), prof = V3([[0, 0.0012, -0.0565], [0, -0.0190, -0.0490], [0, -0.0350, -0.0330], [0, -0.0415, -0.0160], [0, -0.0420, 0], [0, -0.0415, 0.0160], [0, -0.0350, 0.0330], [0, -0.0190, 0.0490], [0, 0.0012, 0.0565]].map(([x, y, z]) => [x, y + yb + 0.0435, z]));
+  const ch = mesh(new THREE.ExtrudeGeometry(s, { depth: 2 * half, bevelEnabled: false }), spangleMat(), 'lpBar'); { const P = ch.geometry.attributes.position, u = ch.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, P.getZ(i) / 0.06, (P.getX(i) + P.getY(i)) / 0.06); } ch.position.set(0, bar, -half); g.add(ch);
+  const yb = bar + 0.0262, Z = std(0xcdd1d4, 0.36, 0.65), prof = V3([[0, 0.0060, -0.0660], [0, -0.0170, -0.0545], [0, -0.0345, -0.0385], [0, -0.0415, -0.0200], [0, -0.0420, 0], [0, -0.0415, 0.0200], [0, -0.0345, 0.0385], [0, -0.0170, 0.0545], [0, 0.0060, 0.0660]].map(([x, y, z]) => [x, y + yb + 0.0435, z]));
   const strip = new THREE.CatmullRomCurve3(prof, false, 'centripetal').getPoints(44), pos = [], idx = []; strip.forEach((p, i) => { const a = strip[Math.max(0, i - 1)], b = strip[Math.min(strip.length - 1, i + 1)], ty = b.y - a.y, tz = b.z - a.z, l = Math.hypot(ty, tz), ny = tz / l, nz = -ty / l, k = i / (strip.length - 1), w = 0.0068 + 0.0030 * Math.sin(k * Math.PI); for (const [sx, o] of [[-1, 0.0013], [1, 0.0013], [1, -0.0013], [-1, -0.0013]]) pos.push(sx * w, p.y + ny * o, p.z + nz * o); });
   for (let i = 0; i + 1 < strip.length; i++) for (let c = 0; c < 4; c++) { const a = i * 4 + c, b = i * 4 + (c + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); } const e = (strip.length - 1) * 4; idx.push(0, 1, 2, 0, 2, 3, e, e + 2, e + 1, e, e + 3, e + 2);
   let sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setIndex(idx); sg = sg.toNonIndexed(); sg.computeVertexNormals();
@@ -50,7 +50,7 @@ export function holdDown(half, bar) {
 
 /** Ball-bearing slide on one side: rail on the wall, middle member, member on the pan (its outer face stamped MARATHON). s = -1 rear side, x = wall. */
 export function slide(x, s, y0, z0, len) {
-  const M = std(0xc6cbce, 0.36, 0.5), D = std(0x4d5256, 0.30, 0.55), H = 0.035;
+  const M = std(0xd3d8da, 0.28, 0.55), D = std(0x484b4d, 0.34, 0.60), edge = std(0xe2e6e7, 0.24, 0.55), black = mat('plasticBlack'), H = 0.035;
   const chan = (off, h, lip, m, L) => { const q = new THREE.Shape(V2([[0, 0], [0, h], [lip, h], [lip, h - 0.0016], [0.0012, h - 0.0016], [0.0012, 0.0016], [lip, 0.0016], [lip, 0]])), g = new THREE.ExtrudeGeometry(q, { depth: L, bevelEnabled: false }).translate(off, y0 + (H - h) / 2, z0); if (s > 0) { g.scale(-1, 1, 1); const p = g.attributes; for (const a of [p.position, p.normal, p.uv]) for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const v = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, v); } } const o = mesh(g, m); o.position.x = x; return o; };
   const fixed = chan(0.0005, H, 0.0045, M, len), mid = new THREE.Group(), run = new THREE.Group();
   mid.add(chan(0.0030, H - 0.0056, 0.0042, M, len - 0.03));
@@ -60,11 +60,13 @@ export function slide(x, s, y0, z0, len) {
     const k = w / (len - 0.03), slot = (u, a, b) => { c.fillStyle = '#e9ebec'; c.beginPath(); c.roundRect(u * k - a * k / 2, h / 2 - b * k / 2, a * k, b * k, Math.min(a, b) * k / 2); c.fill(); };
     for (const u of [0.035, 0.175, 0.315]) { slot(u, 0.0095, 0.0050); slot(u + 0.0155, 0.0050, 0.0125); c.fillStyle = '#a9aeb1'; c.beginPath(); c.arc((u + 0.029) * k, h / 2, 0.0052 * k, 0, 7); c.fill(); c.fillStyle = '#33373a'; c.beginPath(); c.arc((u + 0.029) * k, h / 2, 0.0023 * k, 0, 7); c.fill(); }
     slot(len - 0.075, 0.0095, 0.0060); slot(len - 0.060, 0.0050, 0.0125); slot(len - 0.047, 0.0048, 0.0048);
-    c.save(); c.translate((len - 0.135) * k, h / 2); c.rotate(Math.PI); c.font = `bold ${0.0105 * k}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [o, col] of [[-1.5, 'rgba(20,22,24,0.75)'], [1.5, 'rgba(214,218,221,0.85)']]) { c.fillStyle = col; c.fillText('MARATHON', o, o); } c.restore();                      // stamped, and upside down on this side
+    c.save(); c.translate((len - 0.135) * k, h / 2); c.rotate(Math.PI); c.font = `bold ${0.0105 * k}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [o, col] of [[-1.3, 'rgba(12,13,14,0.80)'], [1.3, 'rgba(208,212,214,0.80)'], [0, '#4c4f51']]) { c.fillStyle = c.strokeStyle = col; c.fillText('MARATHON', o, o); c.lineWidth = 0.0014 * k; for (const q of [0, 1, 2]) { c.beginPath(); c.moveTo((-0.0395 + q * 0.0030) * k + o, 0.0035 * k + o); c.lineTo((-0.0375 + q * 0.0030) * k + o, -0.0035 * k + o); c.stroke(); } } c.restore();                      // stamped: only its edges catch light; upside down on this side
   }, { pxPerM: 2600 });
   st.rotation.y = s < 0 ? -Math.PI / 2 : Math.PI / 2; st.position.set(web + s * 0.0004, y0 + H / 2, z0 + (len - 0.012) / 2); run.add(st);
-  run.add(mesh(joined([-1, 1].map((e) => new THREE.BoxGeometry(0.0016, 0.0018, len - 0.013).translate(web + s * 0.0010, y0 + H / 2 + e * (H / 2 - 0.0008), z0 + (len - 0.012) / 2))), M));     // bright rolled edges
+  run.add(mesh(joined([-1, 1].map((e) => new THREE.BoxGeometry(0.0022, 0.0030, len - 0.013).translate(web + s * 0.0009, y0 + H / 2 + e * (H / 2 - 0.0014), z0 + (len - 0.012) / 2))), edge));     // bright rolled edges
   mid.add(mesh(joined([0.10, 0.21, 0.42, 0.53].map((u) => new THREE.BoxGeometry(0.0004, 0.0130, 0.030).translate(x - s * 0.0029, y0 + H / 2, z0 + u))), mat('plasticBlack')));                             // punched windows
+  { const zE = z0 + len - 0.030, X = (d) => x - s * d; mid.add(mesh(joined([-1, 1].flatMap((e) => [new THREE.BoxGeometry(0.0085, 0.0075, 0.0130).translate(X(0.0075), y0 + H / 2 + e * 0.0110, zE - 0.0060), new THREE.BoxGeometry(0.0030, 0.0035, 0.0040).translate(X(0.0110), y0 + H / 2 + e * 0.0060, zE + 0.0020)])), black));      // two black stops at its end and, behind them, a few balls in their cage (5965)
+    mid.add(mesh(joined([-1, 1].flatMap((e) => Array.from({ length: 7 }, (_, i) => new THREE.SphereGeometry(0.0021, 8, 6).translate(X(0.0082), y0 + H / 2 + e * 0.0125, zE - 0.0200 - i * 0.0075)))), edge)); }
   const cage = mesh(joined([-1, 1].map((e) => new THREE.BoxGeometry(0.0030, 0.0042, 0.10).translate(x - s * 0.0068, y0 + H / 2 + e * 0.0125, z0 + len - 0.09))), mat('plasticBlack')); mid.add(cage);
   return { fixed, mid, run };
 }
