@@ -575,7 +575,7 @@ function installProbes(app) {
       // stay below white (3073–3075), and by day the eye opens up further there than the bright cabin's level would allow.
       const bp = app.root.worldToLocal(bathP.copy(app.camera.position)), bath = z === 1 && bp.x < shared.lzBathMax.value.x && bp.z < shared.lzBathMax.value.z && bp.x > shared.lzBathMin.value.x;
       // The cab is mostly black: metered to mid grey its dash turned blue-grey, so it aims lower (0111, 1527, 7874).
-      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.22 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : app.photoEnv?.active ? 2.2 : 1.5); 
+      const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.054 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.22 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : app.photoEnv?.active ? 2.2 : 1.5); 
         // a lit white room behind a dark doorway (the bath seen from the aisle, 3074): the dark wood around it must not burn it out, the brightest eighth of the picture stays below white
         // (the more so, the darker the rest); in the cabin itself (5576, 3085) this hardly ever takes hold
         if (zn === 1 && app.photoEnv?.active === false && app.viewMeter?.bright) { const b = app.viewMeter.bright, c = THREE.MathUtils.clamp(Math.log2(b / Math.max(1e-4, seen)) - 1.4, 0, 1); viewK = Math.min(viewK, Math.max(0.05, (1.15 - 0.57 * c) / (b * T))); }
@@ -589,7 +589,7 @@ function installProbes(app) {
         target = app.photoEnv?.active === false ? Math.min(open, 1.5) + Math.max(0, open - 1.5) * door : Math.max(shade, Math.min(open, shade) + Math.max(0, open - shade) * door);
         // the same beside an open truck door: the eye settles on the dark cab, not on the woods beyond it (7874, 5490)
         let cab = 0; app.camera.getWorldDirection(look3).transformDirection(app.root.matrixWorld.clone().invert());
-        for (const [x0, x1, , , side, k] of app.cabDoorways?.() ?? []) if (side * bathP.z > 0) { const X = (x0 + x1) / 2 - bathP.x, Y = 1.25 - bathP.y, Z = side * 0.6 - bathP.z; cab = Math.max(cab, k * (1 - THREE.MathUtils.smoothstep(Math.hypot(Math.max(x0 - bathP.x, 0, bathP.x - x1), Math.max(0, side * bathP.z - 0.95)), 0.5, 1.7)) * THREE.MathUtils.smoothstep((X * look3.x + Y * look3.y + Z * look3.z) / Math.hypot(X, Y, Z), 0.35, 0.80)); }
+        for (const [x0, x1, , , side, k] of app.cabDoorways?.() ?? []) if (side * bathP.z > 0) { const X = (x0 + x1) / 2 - bathP.x, Y = 1.25 - bathP.y, Z = side * 0.6 - bathP.z; cab = Math.max(cab, k * (1 - THREE.MathUtils.smoothstep(Math.hypot(Math.max(x0 - bathP.x, 0, bathP.x - x1), Math.max(0, side * bathP.z - 0.95)), 0.6, 2.8)) * THREE.MathUtils.smoothstep((X * look3.x + Y * look3.y + Z * look3.z) / Math.hypot(X, Y, Z), 0.35, 0.80)); }
         if (cab > 0) { const keep = viewK; target = Math.max(target, Math.exp(Math.log(Math.max(b0, inside(2)) / b0) * 0.75 * cab)); viewK = keep; } cabSide = cab;
       }
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);

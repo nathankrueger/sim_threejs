@@ -32,9 +32,9 @@ function patchQuad(f, nu, nv) {
 function ribTex() {
   const N = 1024, c = document.createElement('canvas'); c.width = 2 * N; c.height = N; const g = c.getContext('2d'); g.fillStyle = '#404040'; g.fillRect(0, 0, 2 * N, N); g.lineCap = 'round'; g.lineJoin = 'round';
   const rib = (pts, w) => { for (const [k, col] of [[w + 8, '#242424'], [w, '#b8b8b8'], [w * 0.45, '#ffffff']]) { g.strokeStyle = col; g.lineWidth = k; g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.stroke(); } };
-  for (let i = 0; i < 7; i++) { const x = 110 + i * 126, a = 960 - (i % 3) * 26, b = 190 + (i % 2) * 34; for (const s of [-1, 0, 1]) rib([[x + s * 30, a], [x + s * 30, b + 250], [x + s * 15 + 16, b + 205], [x + s * 15 + 16, b + 100], [x + s * 34, b + 48], [x + s * 34, b + (s ? 0 : 26)]], 11); rib([[x + 63, a - 10], [x + 63, b + 300]], 11); }
+  for (let i = 0; i < 7; i++) { const x = 110 + i * 126, a = 960 - (i % 3) * 26, b = 190 + (i % 2) * 34; for (const s of [-1, 0, 1]) rib([[x + s * 30, a], [x + s * 30, b + 250], [x + s * 15 + 16, b + 205], [x + s * 15 + 16, b + 100], [x + s * 34, b + 48], [x + s * 34, b + (s ? 0 : 26)]], 16); rib([[x + 63, a - 10], [x + 63, b + 300]], 16); }
   const X = (x) => N + (x - 3.19) / 0.56 * N, Y = (z) => N - (z - 0.265) / 0.52 * N, line = (P, w) => rib(P.map(([x, z]) => [X(x), Y(z)]), w);
-  for (let i = 0; i < 9; i++) { const x = 3.345 + i * 0.0285, z1 = 0.655 - (i % 3) * 0.012 + (i > 6 ? -0.03 : 0); line([[x, 0.335 + (i % 2) * 0.01], [x, z1 - 0.040], [x + 0.010, z1 - 0.012], [x + 0.010, z1 + 0.012]], 10); if (i % 2) line([[x, z1 - 0.040], [x - 0.012, z1 - 0.010], [x - 0.012, z1 + 0.020]], 10); if (i % 3 === 1) line([[x + 0.0095, 0.36], [x + 0.0095, z1 - 0.075]], 7); }      // forks like a Y toward the door
+  for (let i = 0; i < 9; i++) { const x = 3.345 + i * 0.0285, z1 = 0.655 - (i % 3) * 0.012 + (i > 6 ? -0.03 : 0); line([[x, 0.335 + (i % 2) * 0.01], [x, z1 - 0.040], [x + 0.010, z1 - 0.012], [x + 0.010, z1 + 0.012]], 17); if (i % 2) line([[x, z1 - 0.040], [x - 0.012, z1 - 0.010], [x - 0.012, z1 + 0.020]], 15); if (i % 3 === 1) line([[x + 0.0095, 0.36], [x + 0.0095, z1 - 0.075]], 9); }      // forks like a Y toward the door
   { const q = [X(3.3000), Y(0.6500)], r = 0.030 / 0.56 * N; for (const [k, w, col] of [[r, 10, '#d8d8d8'], [r, 4, '#fff'], [r - 9, 8, '#202020'], [10, 14, '#c0c0c0']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.ellipse(q[0], q[1], k, k * 0.56 / 0.52, 0, 0, 7); g.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
@@ -78,7 +78,7 @@ export function buildInterior(app, root, { cab }) {
   const tunnel = rbox(1.1, 0.16, 0.36, carpet, { r: 0.06 }); tunnel.position.set(2.55, floorY + 0.07, 0); gs.add(tunnel);
   // SUPER DUTY rubber liners: trays with a rolled lip that folds over the sill and climbs the toe board. The driver's has its own shape: foot rest, block under the brake pedal (5490, 5491, 7874)
   {
-    const bump = ribTex(), lm = std('matLiner', { color: 0x2b2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 2.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
+    const bump = ribTex(), lm = std('matLiner', { color: 0x2b2b2d, roughness: 0.62, bumpMap: bump, bumpScale: 3.2 }), bumpOf = (a, b, w, v) => ss(a - w, a + w, v) * ss(b + w, b - w, v);
     const XA = 3.190, XB = 3.725, zIn = (x) => lerp(0.288, 0.300, ss(3.45, 3.70, x)), zOut = (x) => 0.770 + 0.016 * ss(3.19, 3.25, x) - 0.032 * ss(3.52, 3.70, x), up = [];
     for (let i = 0; i <= 46; i++) up.push(i / 46);
     const lip = [0, 0.004, 0.011, 0.019, 0.028, 0.040], ends = (n) => { const o = [...lip.map((d) => d / 0.48)]; for (let i = 1; i < n; i++) o.push(lerp(0.040, 0.440, i / n) / 0.48); return [...o, ...lip.map((d) => 1 - d / 0.48).reverse()]; }, us = ends(38), vs = ends(34);
@@ -86,13 +86,14 @@ export function buildInterior(app, root, { cab }) {
     for (const s of [-1, 1]) {
       const drv = s < 0, H = (x, z) => {
         let h = carpetY(x, floorY) + 0.004; if (!drv) return h + 0.010 * ss(3.60, 3.70, x);
-        const rest = bumpOf(3.515, 3.690, 0.007, x) * bumpOf(0.628 - 0.02 * ss(3.55, 3.69, x), 0.742, 0.007, z); h += rest * (0.012 + 0.016 * ss(3.52, 3.68, x));   // foot rest: a flat pad, slanting up
+        const rest = bumpOf(3.532, 3.690, 0.007, x) * bumpOf(0.628 - 0.02 * ss(3.55, 3.69, x), 0.742, 0.007, z); h += rest * (0.012 + 0.016 * ss(3.52, 3.68, x));   // foot rest: a flat pad, slanting up
         return h + ss(3.572, 3.612, x + 0.4 * (z - 0.55)) * ss(0.612, 0.592, z) * ss(0.330, 0.40, z) * (0.020 + 0.028 * ss(3.60, 3.71, x)) + 0.0025 * bumpOf(0.0, 0.027, 0.0015, Math.hypot(x - 3.300, z - 0.650));
       };
       const rows = us.map((u) => vs.map((v) => { const x = lerp(XA, XB, u), a = zIn(x), b = zOut(x), z = lerp(a, b, v), d = Math.min(x - XA, XB - x, z - a, b - z), fold = ss(0.020, 0.0, b - z) * ss(3.50, 3.42, x); return [x, H(x, z) + rim(d) + 0.004 * fold, s * (z + 0.010 * fold)]; }));
       const g2 = skin(rows, [0, 1, 0]), uv = g2.attributes.uv, p = g2.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((p.getX(i) - 3.19) / 0.56 + (drv ? 1 : 0)) / 2, (Math.abs(p.getZ(i)) - 0.265) / 0.52);
       const m = new THREE.Mesh(g2, lm); m.name = 'floorLiner'; m.castShadow = m.receiveShadow = true; m.position.x = -DX; gs.add(m);
-      const lg = print('super', 0.2120, 0.0283), lx = 3.413; lg.name = 'linerLogo'; lg.rotation.set(-Math.PI / 2, 0, s > 0 ? 0 : Math.PI); lg.position.set(lx - DX, carpetY(lx, floorY) + 0.0052, s * 0.7010); gs.add(lg);      // 21 cm long, read from the door
+      const lg = print('super', 0.2120, 0.0283, 12), lx = 3.413, lp = lg.geometry.attributes.position; for (let i = 0; i < lp.count; i++) lp.setZ(i, carpetY(lx + s * lp.getX(i), floorY) - carpetY(lx, floorY));      // it follows the floor where that begins to climb
+      lg.name = 'linerLogo'; lg.rotation.set(-Math.PI / 2, 0, s > 0 ? 0 : Math.PI); lg.position.set(lx - DX, carpetY(lx, floorY) + 0.0056, s * 0.7010); gs.add(lg);      // 21 cm long, read from the door
     }
   }
   // toe board: the carpet climbs to the firewall
