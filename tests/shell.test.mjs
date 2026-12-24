@@ -2,8 +2,9 @@
 // once folded over themselves, because parts of the surface were pushed forward and the points beside them were not (user, 2026-12-24).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { outerProfile } from '../src/camper/exterior/shell.js';
-import { buildBodyGeometry } from '../src/camper/exterior/contour.js';
+import './node-hooks.mjs';
+
+const { outerProfile } = await import('../src/camper/exterior/shell.js'), { buildBodyGeometry } = await import('../src/camper/exterior/contour.js');
 
 test('the outer body has no folds or creases', () => {
   const { corners, radii, edges } = outerProfile(), g = buildBodyGeometry(corners, radii, edges).geometry, p = g.attributes.position.array, ix = g.index.array;

@@ -14,7 +14,8 @@ const early = new WeakSet();
  * outside the graphics thread (Apple's chips, `app.tiled`); elsewhere a picture sent now stands in line behind the compiler, for seconds. If one takes long after all, no more are sent.
  */
 export async function sendEarly(app, until, sent) {
-  if (!app.tiled || !until) return; const r = app.renderer, pace = pacer(r.getContext(), { ahead: 1 }), t0 = performance.now(); let over = false, n = 0, worst = 0; const end = () => { over = true; }; until.then(end, end);
+  // phones only so far: on the owner's MacBook a jam of compilers and uploads had frozen the whole desktop, and nobody has seen yet how this behaves there (its time log will tell)
+  if (!app.tiled || app.quality !== 'mobile' || !until) return; const r = app.renderer, pace = pacer(r.getContext(), { ahead: 1 }), t0 = performance.now(); let over = false, n = 0, worst = 0; const end = () => { over = true; }; until.then(end, end);
   for (const t of picturesOf(app.scene)) {
     await pause(); if (over) break; const t1 = performance.now(); try { r.initTexture(t); } catch { continue; } early.add(t); sent?.(t); n++; await pace.sent();
     const ms = performance.now() - t1; worst = Math.max(worst, ms); if (ms > 200) break;
