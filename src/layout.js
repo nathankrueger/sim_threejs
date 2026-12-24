@@ -203,7 +203,7 @@ export const OPENINGS = {
   roof: {
     heki:     { x: 2.180, z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
     mainFan:  { x: -1.330, z: 0.245, size: 14 * IN },                // rain-sensor fan, smoked lid
-    bathFan:  { x: -1.480, z: -0.855, size: 14 * IN },               // black square vent over wet bath
+    bathFan:  { x: -1.470, z: -0.875, size: 14 * IN },               // black square vent over wet bath
     ac:       { x: 0.277,    z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
     antenna:  { x: 1.590, z: 0.0 },
     fridgeVent: { x: -0.835, z: 0.95 },

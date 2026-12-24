@@ -78,7 +78,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
-| Bath fan | x -1.480, z -0.855 | 3073, 3075, 5614 | B |
+| Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |
 
 A window's `inner` rectangle is the hole in its cream frame inside; the outer one is the dark pane. They belong to one window and move together.
