@@ -73,16 +73,12 @@ export function buildKitchenCabinets(ctx) {
   // forward drawer bay: a thin deck over the propane locker (compartments.js, top 2.151), closed in front below the drawer box
   hollowBox(base, fx0, fx1, 2.1560, drawerY[1], depth, { t: 0.0045 });
   slab(base, [fx0 - 0.004, drawerY[0] - 0.008, -0.031], [fx1 + 0.004, 2.1512, -0.0200], lmat('cabInterior'), { cast: false });
-  // under-sink plumbing: trap + red/blue PEX (above the wing floor)
+  // under the sink: the trap (above the wing floor; no photo looks in here)
   { const abs = lmat('black'), px = -(KITCHEN.sinkX[0] + KITCHEN.sinkX[1]) / 2, pz = -((KITCHEN.sinkZ[0] + KITCHEN.sinkZ[1]) / 2 + 0.015 - K.KF), top = K.CT - 0.240, low = K.CT - 0.385, r = 0.034;
     const pts = [[0, top, 0], [0, low, 0], ...Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return [0, low - Math.sin(a) * r, -r + Math.cos(a) * r]; }), [0, low + 0.03, -2 * r], [0, low + 0.045, -2 * r - 0.015], [0, low + 0.045, -(sinkDeep - 0.013) - pz]];
     const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(px, pts[i - 1][1], pz + pts[i - 1][2]), new THREE.Vector3(px, pts[i][1], pz + pts[i][2])));
     const trap = new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.019, 14, false), abs); trap.name = 'sinkTrap'; base.add(trap);
     for (const [y, z] of [[top - 0.02, 0], [low + 0.012, 0], [low + 0.018, -2 * r]]) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.018, 12), abs); nut.position.set(px, y, pz + z); base.add(nut); } }
-  for (const [dx, c] of [[-0.06, 0xc0392b], [0.06, 0x2e6fb5]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.70, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-    p.position.set((sx0 + sx1) / 2 + dx, sinkFloor + 0.350, -(sinkDeep - 0.035));                                  // up out of the cabinet floor base.add(p);
-  }
   // not a drawer: a tilt-out sink front, hinged along its bottom edge, with a sponge tray on its back (user, 3107)
   const tilt = tipDoor({ run: base, x0: sd0 - 0.012, x1: sd1 + 0.012, y0: trayY[0] - 0.012, y1: trayY[1] + 0.012, id: 'kitchen.sinkDrawer', label: 'Sink tilt-out tray (sponge)', group: G, maxAngle: THREE.MathUtils.degToRad(40), pull: { centered: true } });
   spongeTray(tilt.pivot, trayY[1] - trayY[0] + 0.024, sd1 - sd0);

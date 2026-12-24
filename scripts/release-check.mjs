@@ -1,13 +1,13 @@
 // Nothing is published that has not passed this. It looks at a finished build the way a visitor gets it (served by scripts/serve.py, with everything that
 // only a build has: compressed files, early shader programs), on a computer, a phone, and devices that can do less:
-//   node scripts/release-check.mjs DIR [--only=computer,phone,…] [--keep=FOLDER]        exit code 0: fit to publish
+//   node scripts/release-check.mjs DIR [--only=computer,phone,…] [--keep=FOLDER]        exit code 0: fit to publish. ONE=1: one device after the other, for a computer short of memory
 //   1. it opens; no error on the page or in the console, no missing file, no message that something cannot be drawn
 //   2. the graphics driver accepted every shader program and reports no error
 //   3. what is on the picture is right: every view is drawn a second time by the plain way (no early programs, no batches, no culling, nothing rested),
 //      on a second page, and the two may differ by no more than two loads of the same page do. A shortcut that fails on this build shows here.
 //   4. pointing at things is quick (it happens with every move of the mouse)
 //   5. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
-// "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
+// "apple" draws in the order used on Apple's chips (app.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
@@ -17,7 +17,7 @@ process.chdir(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; })), dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist');
 const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }), out = path.resolve(typeof opt.keep === 'string' ? opt.keep : 'shots/release'); fs.mkdirSync(out, { recursive: true });
 const PC = { viewport: { width: 1000, height: 640 } }, PHONE = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 } }, GPU = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-gpu-shader-disk-cache'];
-const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'] };      // WebKit on Linux paints on the processor: small, and without the second page
+const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], apple: [PC, null, null, '?tiled=1'], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'] };      // WebKit on Linux paints on the processor: small, and without the second page
 const VIEWS = { outside: ['6.5,1.7,6@1.5,1.6,0', 0.5], driver: ['-1.4,2.2,-8@1,1.7,0', 0.5], rear: ['-6,1.7,-3@-2,1.8,0', 0.5], kitchen: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.5], bed: ['1.75,2.95,0.1@-1,2.35,0.3', 0.5], cab: ['2.2,1.75,-0.4@4,1.5,-0.3', 0.5], hood: ['6.35,1.95,0.75@4.45,1.05,-0.05', 0.5, 'truck.hood'], night: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.95, 'int.ceiling1+int.ceiling2'] };
 const problems = [], bad = (run, what) => { problems.push(`${run}: ${what}`); console.log(`  ✗ ${run}: ${what}`); }, wait = +(opt.wait || process.env.PATIENCE || 240000);      // PATIENCE=900000 when the computer is very busy
 
@@ -25,7 +25,7 @@ async function open(browser, run, [ctxOpts, without], query) {
   const page = await (await browser.newContext(ctxOpts)).newPage();
   page.on('pageerror', (e) => bad(run, 'error on the page: ' + e.message.slice(0, 200))); page.on('console', (m) => { if (m.type() === 'error') bad(run, 'console: ' + m.text().slice(0, 240)); }); page.on('response', (r) => { if (r.status() >= 400) bad(run, `${r.status()} for ${new URL(r.url()).pathname}`); });
   await page.addInitScript((without) => { localStorage.setItem('helpSeen', '1'); if (!without) return; for (const P of [window.WebGL2RenderingContext?.prototype]) { const g = P.getExtension, s = P.getSupportedExtensions; P.getExtension = function (n) { return without.includes(n) ? null : g.call(this, n); }; P.getSupportedExtensions = function () { return s.call(this).filter((n) => !without.includes(n)); }; } }, without || null);
-  await page.goto(`http://127.0.0.1:${port}/${query}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: wait }); return page;
+  await page.goto(`http://127.0.0.1:${port}/${query}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && (window.__app.batch?.sorted ?? true), null, { timeout: wait }); return page;
 }
 const look = (page, [cam, time, ids = '']) => page.evaluate(async ({ cam, time, ids, limit }) => {
   const a = window.__app, [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), press = (id, on) => a.press?.(id, on); a._governRes = () => {}; a.renderer.setPixelRatio(1); a.composer.setPixelRatio?.(1); a.setTimeOfDay(time); for (const i of ids.split('+').filter(Boolean)) press(i, true); a.setMode('seat', { pos: e, target: t }); const sky = a.photoEnv?.sky; if (sky) { sky.userData.centre.set(0, 0); sky.position.x = sky.position.z = 0; }                  // the forest comes along a little when you move: start it from the same place
@@ -43,10 +43,10 @@ print(round(100 * sum(h[13:]) / n, 2), round(100 * (k - 1), 1), max(ImageStat.St
 // two pages with the whole rig need up to 6 GB: on a full computer the system stops one of them (it happened), so wait until there is room
 const room = async () => { for (let i = 0; i < 120; i++) { let free = 99; try { free = +fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)/)[1] / 1048576; } catch { return; } if (free > 6.5) return; await new Promise((r) => setTimeout(r, 5000)); } };
 async function check(run) {
-  const [ctxOpts, without, engine] = RUNS[run], start = Date.now(); let browser;
+  const [ctxOpts, without, engine, query = ''] = RUNS[run], start = Date.now(); let browser;
   try { browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: GPU }); } catch (e) { if (engine) { console.log(`  – ${run}: not checked, WebKit is not installed (npx playwright-core install webkit)`); return; } throw e; }
   try {
-    const page = await open(browser, run, [ctxOpts, without], ''); if (engine === 'webkit') await page.evaluate(() => { window.__few = 6; });
+    const page = await open(browser, run, [ctxOpts, without], query); if (engine === 'webkit') await page.evaluate(() => { window.__few = 6; });
     const state = await page.evaluate(() => { const a = window.__app, r = a.renderer, gl = r.getContext(), P = r.info.programs; return { programs: P.length, refused: P.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => `${p.name}: ${(gl.getProgramInfoLog(p.program) + gl.getShaderInfoLog(p.vertexShader) + gl.getShaderInfoLog(p.fragmentShader)).replace(/\s+/g, ' ').slice(0, 160)}`), said: a.refused || '', error: gl.getError(), parts: a.batch?.parts, toast: [...document.querySelectorAll('.toasts *')].map((e) => e.textContent).join(' ').slice(0, 200) }; });
     if (state.refused.length || state.said) bad(run, `${state.refused.length} of ${state.programs} shader programs refused: ${state.refused[0] || state.said}`); if (state.error) bad(run, 'graphics error ' + state.error); if (state.toast) bad(run, 'the page says: ' + state.toast);
     // you stand on the ground where you start, also after a while, and can walk
@@ -77,5 +77,5 @@ async function check(run) {
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(0), two(1)]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all(process.env.ONE ? [two(0)] : [two(0), two(1)]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);

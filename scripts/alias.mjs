@@ -9,7 +9,7 @@ const rig = await openRig(`&photo&noao&nobloom&nomirror&q=high${only ? '&only=' 
 await p.waitForFunction(() => window.__photoReady, null, { timeout: 60000 });
 console.log(`page ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 const r = await p.evaluate(async ({ where, N, W, H, PICS, OPEN, TIME, LEFT, VIEW }) => {
-  const app = window.__app, THREE = await import('/node_modules/.vite/deps/three.js'), { TRUCK: T } = await import('/src/layout.js'), r = app.renderer, wait = (ms) => new Promise((k) => setTimeout(k, ms)), K = 4;
+  const app = window.__app, THREE = await import('/tests/three.mjs'), { TRUCK: T } = await import('/src/layout.js'), r = app.renderer, wait = (ms) => new Promise((k) => setTimeout(k, ms)), K = 4;
   const pts = VIEW.length ? VIEW : where === 'camper' ? [[-1.6, 2.95, 0.1], [-1.0, 3.0, 0.1], [-0.3, 3.0, 0.05], [0.3, 2.95, 0.1], [0.75, 2.95, 0.1], [0.2, 2.45, 0.1], [1.9, 2.85, 0.0], [2.4, 2.8, -0.3], [-1.3, 2.8, -0.75]]
     : where === 'truck' ? [[2.9, T.roofY - 0.28, 0.45], [2.9, T.roofY - 0.28, -0.45], [3.5, T.roofY - 0.32, 0.42], [3.5, T.roofY - 0.32, -0.42]] : [[-5, 1.7, 2.4], [-5, 1.7, -2.6], [-1, 1.7, 5], [2.5, 1.7, 5], [6.5, 1.7, 4], [9.5, 1.7, 0.5], [6.5, 1.7, -4.2], [1.5, 1.7, -5], [-2, 1.7, -5], [14, 1.7, 7]];
   const dirs = [[1, -0.1, 0], [-1, -0.1, 0], [0, -0.05, 1], [0, -0.05, -1], [0.7, 0.35, 0.7], [0.7, 0.35, -0.7], [-0.7, 0.35, 0.7], [-0.7, 0.35, -0.7], [0.7, -0.7, 0.7], [-0.7, -0.7, 0.7], [0.7, -0.7, -0.7], [-0.7, -0.7, -0.7]], views = [];
