@@ -3,7 +3,7 @@
 // of the airbag cover from spoke to spoke and down into a wide loop with a brushed lip; the domed, pebbled cover lies inside the
 // rim's outline, between two black key pods. The column's parts are placed by points triangulated from the photos.
 import * as THREE from 'three';
-import { TM } from './mats.js';
+import { TM, decalMat, drawFordScript } from './mats.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { fillet, relief, sdf } from './sculpt.js';
@@ -18,6 +18,12 @@ function limb(pts, r, { seg = 28, sides = 20, e = 1 } = {}) {
 }
 /** lathe about +z that faces outward (profile [r, z] from the foot up) */
 function turned(P, seg = 36) { const g = new THREE.LatheGeometry(P.map(([a, b]) => new THREE.Vector2(a, b)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); return g; }
+
+/** the oval on the cover: navy with smoky chrome letters, dark at night (5490, 7664, 0119) */
+const ovalMat = () => decalMat('fordOvalWheel', 512, 200, (g, w, h) => {
+  const q = g.createLinearGradient(0, 0, 0, h), oval = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, 7); g.fill(); }; q.addColorStop(0, '#1b2549'); q.addColorStop(1, '#0f1630');
+  g.fillStyle = '#8b9098'; oval(2); g.fillStyle = q; oval(9); drawFordScript(g, w, h, '#a3a8b0');
+}, { metal: 0.3, rough: 0.32 });
 
 export function buildWheel(rimMat) {
   const w = new THREE.Group(), R = 0.180, T = 0.0166;
@@ -53,7 +59,7 @@ export function buildWheel(rimMat) {
   const brow = (x) => 0.0440 - 3.0 * x * x, zp = (x, y) => 0.0138 + 0.0048 * (1 - (x / 0.090) ** 2) * (1 - (y / 0.105) ** 2) - 0.15 * (y - brow(x) + Math.hypot(y - brow(x), 0.0045));
   const pad = toFront(relief(po, [], zp, { cell: 0.013, roll: 0.0062, skirt: 0.0020, k: 3, fine: (x, y) => Math.abs(y - brow(x)) < 0.012 })); grainUV(pad, 0.62);
   add(new THREE.Mesh(pad, DM.pad()), 0, 0, 0, 'airbagPad');
-  const oy = -0.0130, oz = zp(0, oy) + 0.0003, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0278, 56), null); w.userData.oval = ov; add(ov, 0, oy, oz + 0.0010, 'wheelOval'); ov.scale.set(1, 0.405, 1);
+  const oy = -0.0130, oz = zp(0, oy) + 0.0003, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0278, 56), ovalMat()); add(ov, 0, oy, oz + 0.0010, 'wheelOval'); ov.scale.set(1, 0.405, 1);
   { const o = new THREE.Mesh(skin(Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * Math.PI * 2, C = Math.cos(a), S2 = Math.sin(a); return [[0.0276, 0.0109, 0.0009], [0.0281, 0.0114, 0.0018], [0.0287, 0.0120, 0.0020], [0.0293, 0.0126, 0.0015], [0.0296, 0.0129, -0.0008]].map(([rx, ry, z]) => [C * rx, S2 * ry, z]); }), [0, 0, 1]), TM.chrome()); add(o, 0, oy, oz, 'wheelOvalRim'); }
   add(labelMesh(label('airbag', 220, 120, (c) => { c.strokeStyle = c.fillStyle = 'rgba(8,8,9,0.85)'; c.font = '600 30px Arial'; c.letterSpacing = '4px'; c.fillText('AIRBAG', 110, 30); c.lineWidth = 5; c.beginPath(); c.arc(110, 74, 20, 0.3, 2.84); c.stroke(); c.beginPath(); c.arc(110, 92, 6, 0, 7); c.stroke(); }, false), 0.0300, 0.0164), 0, -0.0445, zp(0, -0.0445) + 0.0006, 'airbagText');
   // key pods

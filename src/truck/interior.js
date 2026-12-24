@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, ghZ, backX, skinY } from './dims.js';
-import { TM, fordOvalMat, decalMat } from './mats.js';
+import { TM, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox, cylinderBetween, tube } from '../core/geom.js';
 import { shapeFrom, slab, roundedBoxGeo, roofY, WSC, shell, topT, cornerDrop } from './body-cab.js';
@@ -115,7 +115,6 @@ export function buildInterior(app, root, { cab }) {
   gs.add(wheelPivot);
   const rimMat = mat('leatherTruckBlack');
   const wheel = buildWheel(rimMat); wheel.rotation.y = -Math.PI / 2; wheelPivot.add(wheel); // wheel plane faces -X (driver)
-  wheel.userData.oval.material = fordOvalMat(true);
   out.steering = wheel; out.wheelPivot = wheelPivot;
   // column shroud, shifter and stalk hang off the same axis as the wheel (dash-wheel.js)
   buildColumn(gs, WP, out.controls, DX);
