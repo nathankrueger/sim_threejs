@@ -2,7 +2,7 @@
 // Console: tan box with a hollow, lined bin under a hinged armrest (tan top and nose, black cheeks); behind it a gloss cap and a
 // black hollow with two cupholders for the back seat. Ahead of it a tray sunk between two satin rails with knurled strips: a bin on
 // the driver's side, two cups in a figure-eight on the passenger's, a slot between two cross bars and a phone tray against the stack.
-// The rails swell and flare round the foot of the stack; below each a tan strip, a long black cubby and a skirt that bulges out.
+// The rails swell and flare round the foot of the stack; the tan flanks below them, with their long pockets, are in console-flank.js.
 // Its points were triangulated from 5488, 5490, 5491, 7874, 7875 and 5806.
 // Glovebox: the lower dash is really cut open; the door carries a bucket that tilts out with it.
 // Not visible in any photo, so inferred: the inside of the console bin (tray, mat) and the glovebox bucket.
@@ -14,8 +14,9 @@ import { slab, shapeFrom } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM } from './dash-kit.js';
 import { print } from './overhead.js';
-import { ss, lerp, edge, sdf, fillet, dense, relief, loft, cap, bead, stitches } from './sculpt.js';
+import { ss, lerp, edge, sdf, fillet, dense, loft, cap, bead, stitches } from './sculpt.js';
 import { D } from './dims.js';
+import { buildFlank, seamN } from './console-flank.js';
 
 const cache = new Map();
 const std = (k, o) => { if (!cache.has(k)) { const m = new THREE.MeshStandardMaterial(o); m.name = k; cache.set(k, m); } return cache.get(k); };
@@ -60,16 +61,8 @@ function flatPlate(parent, outline, holes, y, t, b, m, name) {
 /** value of a [x, value] table at x, straight between its points */
 const tab = (T) => (x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x <= T[i][0]) return lerp(T[i - 1][1], T[i][1], (x - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T[T.length - 1][1]; };
 // Long lines of the front half, half widths and heights at x, seen in 5488 and 7874 together (they miss each other by under 0.5 mm):
-const seamN = tab([[3.02, 0.158], [3.26, 0.1645], [3.333, 0.1660], [3.370, 0.1680], [3.386, 0.1735], [3.402, 0.1785], [3.419, 0.1835], [3.436, 0.1880], [3.450, 0.1930], [3.464, 0.1990], [3.479, 0.2050], [3.496, 0.2095], [3.555, 0.2270], [3.62, 0.2400]]);   // satin over tan
 const crestN = tab([[3.02, 0.1475], [3.18, 0.1490], [3.33, 0.1510], [3.369, 0.1530], [3.385, 0.1600], [3.398, 0.1690], [3.412, 0.1780], [3.425, 0.1850], [3.435, 0.1950], [3.447, 0.2040], [3.460, 0.2130], [3.475, 0.2180], [3.517, 0.2260], [3.62, 0.2380]]), crestY = tab([[3.02, 1.1505], [3.369, 1.1520], [3.385, 1.1545], [3.412, 1.1580], [3.447, 1.1620], [3.62, 1.1620]]);
 const ridgeN = tab([[3.02, 0.1370], [3.355, 0.1455], [3.402, 0.1380], [3.47, 0.1290], [3.62, 0.1290]]), ridgeY = tab([[3.02, 1.1535], [3.355, 1.1555], [3.402, 1.1550], [3.47, 1.1500], [3.62, 1.1500]]);   // top edge of the knurled strip, then of the tray
-const stripN = tab([[3.02, 0.1330], [3.05, 0.1340], [3.267, 0.1500], [3.383, 0.1515], [3.402, 0.1525], [3.421, 0.1555], [3.436, 0.1625], [3.455, 0.1650], [3.471, 0.1690], [3.484, 0.1780], [3.494, 0.1920], [3.513, 0.2000], [3.575, 0.2240], [3.65, 0.2430], [3.71, 0.2460]]);      // lower edge of the tan strip
-const skirtN = tab([[3.00, 0.1620], [3.09, 0.1720], [3.18, 0.1980], [3.28, 0.2160], [3.36, 0.2220], [3.46, 0.2245], [3.56, 0.2270], [3.65, 0.2430], [3.71, 0.2460], [3.80, 0.2480]]);
-/** the tan skin in world x: lid box, undercut strip under the satin rail, and the skirt that bulges out beside the cubby */
-const flankN = (x, y) => {
-  const box = 0.1455 + 0.0115 * ss(1.206, 1.104, y) + 0.007 * ss(1.09, 0.99, y), low = Math.max(0, 1.003 - y), skirt = skirtN(x) - 0.012 * Math.min(1, low / 0.16) ** 1.4, strip = lerp(stripN(x), seamN(x), Math.min(1, Math.max(0, (y - 1.072) / 0.032)));
-  return lerp(lerp(box, strip, ss(3.030, 3.095, x) * ss(1.115, 1.095, y)), skirt, ss(1.045, 1.012, y) * ss(3.02, 3.10, x));
-};
 
 /** parent: seat-frame group (x along the cab); returns { lid } (hinge group, opens with +z rotation). Everything in here is measured in the truck's x. */
 export function buildConsole(parent, { floorY }) {
@@ -78,18 +71,11 @@ export function buildConsole(parent, { floorY }) {
   const YL = 1.203, XR = 2.425, X0 = 2.712, X1 = 3.0065, YD = 1.1360;     // box rim; rear end, hinge line, front of the box; tray deck
   const rimY = tab([[2.425, 1.158], [2.47, 1.196], [2.49, 1.213], [2.52, 1.236], [2.551, 1.256], [2.575, 1.2665], [2.60, 1.2735], [2.63, 1.2790], [2.66, 1.2810], [2.72, 1.2815]]), bandY = (x) => Math.min(1.2125, rimY(x) - 0.030);   // the black end piece falls away to the rear (5488)
 
-  // ---- tan skins with the long cubby, and the satin rail: one per side
-  const cub = fillet([[3.0520, 1.0655], [3.15, 1.0690], [3.267, 1.0728], [3.383, 1.0722], [3.421, 1.0714], [3.455, 1.0685], [3.484, 1.0665], [3.513, 1.0546], [3.545, 1.0340], [3.574, 1.0165], [3.545, 1.0045], [3.510, 0.9975], [3.45, 1.0010], [3.33, 1.0040], [3.14, 1.0035], [3.082, 1.0085]], [0.003, 0.3, 0.3, 0.2, 0.1, 0.08, 0.05, 0.05, 0.1, 0.004, 0.02, 0.05, 0.2, 0.3, 0.05, 0.02], 4);
-  const cubTop = tab([[3.052, 1.0655], [3.267, 1.0728], [3.421, 1.0714], [3.484, 1.0665], [3.513, 1.0546], [3.545, 1.0340], [3.574, 1.0165]]);
+  // ---- tan flanks with their long pockets (console-flank.js), and the satin rail: one per side
   for (const s of [-1, 1]) {
     const f = new THREE.Group(); if (s > 0) f.scale.z = -1; g.add(f);
-    const back = []; for (let x = XR; x < 2.735; x += 0.025) back.push([x, bandY(x)]);
-    const out = [[XR, floorY + 0.006], [3.37, floorY + 0.006], [3.45, 0.820], [3.52, 0.842], [3.67, 0.878], [3.78, 0.925], [3.72, 0.955], [3.65, 0.990], [3.622, 1.024], [3.60, 1.1035], [3.0215, 1.1035], [X1, YL + 0.004], [2.735, YL + 0.004], ...back.reverse()];
-    mesh(f, relief(out, [cub], flankN, { roll: 0.004, skirt: (x, y) => flankN(x, y) - (x < 2.735 && y > 1.12 ? 0.010 : 0.020), holeSkirt: (x, y) => flankN(x, y) - 0.013, cell: 0.036, step: 0.04, fine: (x, y) => x > 3.0 && x < 3.62 && y > 0.96 && y < 1.11 }), tan, 'consoleFlank', true);
-    { // the cubby: black inside, its floor sunk behind the skirt; the tray above stays clear
-      const xs = [3.040]; for (let i = 0; i <= 14; i++) xs.push(lerp(3.050, 3.590, i / 14)); const rows = xs.map((x) => { const y = cubTop(x) + 0.003, o = Math.max(0.150, flankN(x, 1.0) - 0.0085), e = x < 3.05 || x > 3.58 ? 0.02 : 0; return [[Math.max(0.132, stripN(x) - 0.004), y], [0.1275, y - 0.002], [0.1245, y - 0.012], [0.1245 + e, 1.0], [0.1265 + e, 0.966], [0.134 + e, 0.956], [o - 0.010 - e, 0.956], [o - 0.002 - e, 0.966], [o - e, 1.004]].map(([n, q]) => [x, q, n]); });
-      mesh(f, loft(rows, { flip: true }), liner, 'consoleCubby'); for (const [r, d] of [[rows[0], 1], [rows[rows.length - 1], -1]]) mesh(f, cap(r, [d, 0, 0]), liner, 'consoleCubbyEnd');
-    }
+    const box = [[X1, YL + 0.004], [2.735, YL + 0.004]]; for (let x = 2.725; x > XR; x -= 0.025) box.push([x, bandY(x)]); box.push([XR, bandY(XR)]);
+    buildFlank(f, s < 0, { tan, wall: deck, box, rear: XR });
     // rail: a low face leaning out to the tan strip with a faint crease along it, a flat top, the knurled strip sloping in to the tray and a polished edge below it; toward the stack it swells and flares (7874, 5806)
     const xs = [3.0208, 3.0214, 3.0228, 3.0250, 3.05, 3.10, 3.17, 3.24, 3.30, 3.345, 3.357, 3.366, 3.376, 3.386, 3.394, 3.402, 3.411, 3.419, 3.428, 3.436, 3.443, 3.450, 3.457, 3.465, 3.474, 3.484, 3.496, 3.515, 3.54, 3.57, 3.60];
     const wide = (x) => ss(3.262, 3.296, x), tipX = 3.3585;                // where the polished edge ends the strip grows inward over its place

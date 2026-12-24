@@ -138,7 +138,7 @@ export function bedS(y, x) {
 /** Mesh coordinate t of a height on the door, and back: the upper line lies at t = BAND.t everywhere, so one row of points follows it. */
 const bandKnots = (x) => { const b = BAND.h(x); return [[SIDE.yL, SIDE.yL], [BAND.t, SIDE.yL + b], [BAND.t + BAND.cove, SIDE.yL + b + BAND.cove], [YW, YW]]; };
 /** Smooth monotone curve through [x, v] points (Fritsch-Carlson), constant beyond the ends. */
-function mono(P) {
+export function mono(P) {
   const n = P.length, d = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0])), m = P.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
   return (x) => { if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1]; let i = 0; while (x > P[i + 1][0]) i++; const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, u = 1 - t; return (1 + 2 * t) * u * u * P[i][1] + t * u * u * h * m[i] + t * t * (3 - 2 * t) * P[i + 1][1] - t * t * u * h * m[i + 1]; };
 }
