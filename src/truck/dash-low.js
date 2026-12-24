@@ -2,7 +2,7 @@
 // under the band, a nearly upright face, a level crease, and below it the panel folds away toward the firewall. At the doors it
 // turns the corner into a flank that ends beside the separate end piece (dash-end.js). On the driver's side the panel is cut out
 // under the column: a tan ledge runs across to the block beside the stack, black behind it. On the passenger's side everything
-// from the stack to a fine seam near the corner is the glovebox door. Hidden in every photo, so inferred: the glovebox bucket.
+// from the stack to a fine seam near the corner is the glovebox door: below the crease its edge draws in until it meets the console (7874, 7875, 5806). Hidden in every photo, so inferred: the glovebox bucket.
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { rbox, roundedRectShape } from '../core/geom.js';
@@ -42,7 +42,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     { const n = q.attributes.normal, I = q.index.array, k = 34 * 22 + 3; if (n.getX(k) > 0) { for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } }
     put(g, q, tan, name, true);
     // underneath: folded back, so the edge is never paper thin
-    put(g, skin([0, 0.35, 0.7, 1].map((k) => { const z = s * lerp(from(yLow), zCorner(yLow) - 0.004, k), x = xL(yLow, yc) + back + 0.0004; return [[x, yLow, z], [x + 0.004, yLow - 0.0010, z], [3.72, yLow + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
+    put(g, skin([0, 0.5, 1, 1.25, 1.5, 1.75, 2].map((k) => { const Z = zCorner(yLow), a = Math.max(0, k - 1) * Math.PI / 2, z = s * (k < 1 ? lerp(from(yLow), Z - r, k) : Z - r + (r - 0.0006) * Math.sin(a)), x = xL(yLow, yc) + back + r - r * Math.cos(a) + 0.0004; return [[x - 0.0010, yLow + 0.0020, z], [x, yLow, z], [x + 0.004, yLow - 0.0010, z], [x + 0.022, yLow + 0.0010, z], [x + 0.0235, yLow + 0.0120, z]]; }), [0, -1, 0]), tan, 'dashUnder');
   };
 
   // =============================================================== driver's side
@@ -57,7 +57,9 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
     put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
     corner(-1, () => 0.7520, LOW.L, yCrease(-0.756), 0.00025, 'dashCornerL');
-    put(g, skin([zO, -0.5, -0.33, zI].map((z) => { const x = xL(LOW.L, yCrease(z)) + 0.0002; return [[x, LOW.L, z], [x + 0.004, LOW.L - 0.001, z], [3.72, LOW.L + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
+    put(g, skin([zO, -0.5, -0.33, zI].map((z) => { const x = xL(LOW.L, yCrease(z)) + 0.0002; return [[x - 0.0012, LOW.L + 0.0020, z], [x + 0.0002, LOW.L - 0.0002, z], [x + 0.004, LOW.L - 0.001, z], [x + 0.022, LOW.L + 0.001, z], [x + 0.0235, LOW.L + 0.012, z]]; }), [0, -1, 0]), tan, 'dashUnder');
+    // from its hem a plain felt cover like the passenger's runs on to the toe board; the pedals' arms go up through it (nothing but black to be seen there in 5490, so inferred)
+    put(g, skin([-0.768, -0.60, -0.42, -0.224].map((z) => { const x = xL(LOW.L, yCrease(z)); return [[x + 0.0215, LOW.L + 0.0060, z], [x + 0.034, LOW.L + 0.0085, z], [3.72, LOW.L + 0.0110, z], [3.932, LOW.L + 0.0190, z]]; }), [0, -1, 0]), DM.felt(), 'dashCoverL');
     // the ledge behind the lip, and the black space over it
     put(g, skin([-0.585, -0.45, -0.34, -0.300].map((z) => { const y = z < -0.44 ? lerp(1.1990, 1.1870, (z + 0.573) / 0.143) : 1.1850; return [[3.500, y - 0.0020, z], [3.545, y + 0.0040, z], [3.570, y + 0.0120, z]]; }), [0, 1, 0]), tan, 'kneeLedge');
     const cav = DM.cavity(); put(g, skin([[-0.600, 0], [-0.590, 1], [-0.300, 1], [-0.160, 1]].map(([z, k]) => [[3.548, 1.185, z], [3.60 + 0.03 * k, 1.20, z], [3.64, 1.36, z], [3.50, 1.362, z]]), [-1, 0, 0]), cav, 'kneeCavity');
@@ -83,8 +85,11 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
   // =============================================================== glovebox
   {
     const at = (P) => (y) => { let i = 1; while (i < P.length - 1 && P[i][0] > y) i++; const [a, b] = [P[i - 1], P[i]]; return lerp(a[1], b[1], (a[0] - y) / (a[0] - b[0])); };
-    const zi = at([[1.334, 0.2600], [1.322, 0.2480], [1.306, 0.2385], [1.286, 0.2350], [1.262, 0.2400], [1.2365, 0.2530], [1.1745, 0.2850], [1.004, 0.3500]]), zo = at([[1.334, 0.7220], [1.325, 0.7310], [1.300, 0.7440], [1.264, 0.7530], [1.187, 0.7640], [1.107, 0.7610], [1.004, 0.7450]]);
+    const zi = at([[1.334, 0.2600], [1.322, 0.2480], [1.306, 0.2385], [1.286, 0.2350], [1.262, 0.2400], [1.2365, 0.2530], [1.1745, 0.2720], [1.1430, 0.2590], [1.1170, 0.2490], [1.0960, 0.2410], [1.0750, 0.2350], [1.0400, 0.2360], [1.0040, 0.2420]]), zo = at([[1.334, 0.7220], [1.325, 0.7310], [1.300, 0.7440], [1.264, 0.7530], [1.187, 0.7640], [1.107, 0.7610], [1.004, 0.7450]]);
     corner(1, (y) => zo(y) + 0.0012, LOW.R, CREASE, 0, 'dashCornerR');
+    // the seam to the corner and the slit beside the console end in the dark
+    put(g, skin([1.334, 1.306, 1.264, 1.225, 1.187, 1.147, 1.107, 1.055, 1.0065].map((y) => [[xL(y) + 0.0172, y, zo(y) - 0.0016], [xL(y) + 0.0172, y, zo(y) + 0.0016], [xL(y) + 0.0172, y, zo(y) + 0.0016], [xL(y) + 0.0003, y, zo(y) + 0.0016]]), [-1, 0, -1]), DM.dull(), 'dashSeamBack');
+    put(g, skin([1.000, 1.040, 1.075, 1.096, 1.117, 1.143, 1.1745, 1.2365, 1.262].map((y) => [[3.6485, y, 0.2200], [3.6485, y, zi(y) + 0.0020]]), [-1, 0, 0]), DM.dull(), 'dashGapBack');
     const hx = xL(LOW.R) + 0.001, hy = LOW.R + 0.004, zc = (0.2350 + 0.7640) / 2, hinge = new THREE.Group(); hinge.name = 'glovebox'; hinge.position.set(hx, hy, zc); g.add(hinge);
     const f = flat(hinge, X0 - hx, -hy, -zc), Y = [1.334, 1.322, 1.306, 1.286, 1.262, 1.2365, 1.20, 1.1745, 1.12, 1.06, LOW.R], G = 0.0010;
     const outline = [...Y.map((y) => [-zo(y) + G, y]), ...Y.slice().reverse().map((y) => [-zi(y), y])];

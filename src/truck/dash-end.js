@@ -23,16 +23,17 @@ export function buildDashEnds(g) {
     // u: from the flank to the door, v: from the foot to the pad
     const at = (u, v, lift = 0) => {
       const yA = lerp(LOW, 1.4725, v), yB = lerp(LOW - (s < 0 ? 0.012 : 0), 1.4890, v), y0 = lerp(yA, yB, u), xA = nearEdge(yA) + 0.0003, xB = farX(yB), x = lerp(xA, xB, u), y = v > 0.999 ? topY(x) : y0, w = xB - xA, a = u * w, b = (1 - u) * w, t = (1 - v) * (1.480 - LOW), q = v * (1.480 - LOW);
-      const zA = nearZ(yA), zB = farZ(yB), f = rimW(y), h1 = 0.0062 * (1 - ss(f - 0.008, f, a)), h3 = 0.0062 * (1 - ss(0.022, 0.030, t)), h4 = 0.0062 * (1 - ss(0.010, 0.040, q)), h2 = (zB - zA + 0.0040) * Math.max(0, 1 - b / 0.046), e = 0.0010, m = Math.max(h1, h3, h4), h = 0.5 * (h2 + m + Math.sqrt((h2 - m) ** 2 + e * e)) - e * 0.5;
+      const zA = nearZ(yA), zB = farZ(yB), f = rimW(y), h1 = 0.0062 * (1 - ss(f - 0.008, f, a)), h3 = 0.0062 * (1 - ss(0.022, 0.030, t)), h4 = 0.0062 * (1 - ss(0.010, 0.040, q)), h2 = (zB - zA + 0.0040) * Math.max(0, 1 - b / Math.min(0.046, 0.72 * w)), e = 0.0010, m = Math.max(h1, h3, h4), h = 0.5 * (h2 + m + Math.sqrt((h2 - m) ** 2 + e * e)) - e * 0.5;
       const rim = Math.min(a, t + 0.0022, q + 0.002), roll = 0.0024 * (1 - Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, Math.max(0, rim) / 0.0024)) ** 2)));
       return [x, y, s * (zA - 0.0040 + h - roll + lift)]; };
     const seq = (P) => P.flatMap(([a, b, n], i) => Array.from({ length: n }, (_, k) => lerp(a, b, k / n)).concat(i === P.length - 1 ? [b] : []));
     const U = seq([[0, 0.022, 3], [0.022, 0.09, 1], [0.09, 0.32, 6], [0.32, 0.54, 2], [0.54, 0.70, 3], [0.70, 1, 3]]), V = RUNGS(LOW).reverse().map((y) => (y - LOW) / (1.4725 - LOW));
-    add(skin(V.map((v) => U.map((u) => at(u, v))), () => [-0.2, 0, s]), tan, 'dashEndPiece');
+    // (the hem on the door's side is 46 mm wide, but never the whole piece: at the foot, where it is narrower, its near edge used to jump out with the hem and left a hole beside the flank)
+    add(skin([U.map((u) => { const p = at(u, 0); return [p[0] + 0.0070, p[1] + 0.0020, p[2] - s * 0.0010]; }), ...V.map((v) => U.map((u) => at(u, v)))], () => [-0.2, 0, s]), tan, 'dashEndPiece');
     // dark behind the joint between it and the flank
-    add(skin(RUNGS(LOW).map((y) => { const x = nearEdge(y), z = nearZ(y); return [[x - 0.004, y, s * (z - 0.0045)], [x + 0.012, y, s * (z - 0.0040)]]; }), () => [0, 0, s]), DM.seam(), 'dashEndJoint').castShadow = false;
-    // black rubber from its far edge out to the opening's seal
-    add(skin(Array.from({ length: 16 }, (_, i) => { const y = lerp(LOW - 0.030, 1.4880, i / 15), x = farX(y), z = farZ(y), k = sealX(y) - 3.6545; return [[x + 0.003, z - 0.0020], [x - 0.0012, z - 0.0004], [x - 0.0040 + k * 0.4, z + 0.0030], [x - 0.0052 + k * 0.7, z + 0.0100], [3.6545 + k, 0.8120], [3.6540 + k, 0.8240]].map(([a, b]) => [a, y, s * b]); }), () => [-1, 0, s * 0.6]), DM.dull(), 'dashEndRubber');
+    add(skin(RUNGS(s < 0 ? 1.0645 : LOW).map((y) => { const x = nearEdge(y), z = nearZ(y); return [[x - 0.011, y, s * (z - 0.0050)], [x + 0.016, y, s * (z - 0.0044)]]; }), () => [0, 0, s]), DM.seam(), 'dashEndJoint').castShadow = false;
+    // black rubber from its far edge out to the opening's seal; its lower end tapers off beside the kick panel
+    add(skin(Array.from({ length: 16 }, (_, i) => { const y = lerp(LOW - 0.030, 1.4880, i / 15), x = farX(y), z = lerp(farZ(y), 0.8190, ss(LOW + 0.004, LOW - 0.028, y)), k = sealX(y) - 3.6545; return [[x + 0.003, z - 0.0020], [x - 0.0012, z - 0.0004], [x - 0.0040 + k * 0.4, z + 0.0030], [x - 0.0052 + k * 0.7, z + 0.0100], [3.6545 + k, 0.8120], [3.6540 + k, 0.8240]].map(([a, b]) => [a, y, s * b]); }), () => [-1, 0, s * 0.6]), DM.dull(), 'dashEndRubber');
     // the grille: a flush parallelogram with eight slanted openings on its near side and a plain slope beside them
     const uAt = (x, y) => (x - nearEdge(y)) / (farX(y) - nearEdge(y)), vAt = (y) => (y - LOW) / (1.478 - LOW), q = (x, y, l = 0.0006) => new THREE.Vector3(...at(uAt(x, y), vAt(y), l)), c = q(3.5790, 1.3340, 0.0010), up = q(3.560, 1.355).sub(q(3.560, 1.315)).normalize(), rt = q(3.602, 1.336).sub(q(3.540, 1.336)).multiplyScalar(s).normalize(), n = rt.clone().cross(up).normalize(); rt.crossVectors(up, n);
     const vent = labelMesh(label('endvent' + s, 420, 250, (k, W, H) => { if (s < 0) { k.translate(W, 0); k.scale(-1, 1); }
