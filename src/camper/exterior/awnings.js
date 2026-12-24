@@ -178,7 +178,7 @@ class Strips {
     fx.lensMat.emissiveMap = ledRow(); u.strips = [this.row, this.n, this.side]; u.bounce = BOUNCE; app.onUpdate(() => { this.tell(); this.glare(app); }); return fx;
   }
 }
-const GLOW = 5, BOUNCE = [5, 6, 14];                                  // what cloth, walls and ground throw back is in the baked light, made with a warm lamp above the shut awning (after a new bake: 5, 5, 5)
+const GLOW = 5, BOUNCE = [5, 5, 5];                                  // what cloth, walls and ground throw back is in the baked light
 function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.10, 225], [0.22, 84], [0.45, 26], [0.72, 6], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function ledRow() { if (ledRow.t) return ledRow.t; const n = 64, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) d.fill(255 * (0.62 + 0.38 * Math.exp(-((((i + 0.5) / n - 0.5) / 0.16) ** 2))), i * 4, i * 4 + 4);
   const t = ledRow.t = new THREE.DataTexture(d, 1, n); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
