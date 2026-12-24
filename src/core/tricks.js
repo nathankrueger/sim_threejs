@@ -41,6 +41,12 @@ if ( trick < 1.5 ) { // dust stains on the sealant
 	vec2 q = vTrick.xz / trickA.x; diffuseColor.a *= 1.0 - ( 1.0 - threads( q.x, trickA.y ) ) * ( 1.0 - threads( q.y, trickA.y ) );
 }
 #endif`,
+  lights_physical_fragment: `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+// where a bent sheet or pane turns away, one pixel mirrors several degrees of the forest: it takes the picture blurred by just as much. Looked up sharp, roof edge, fenders and the
+// windshield's far edge broke up into fine streaks that flickered (three adds the bend to the roughness; the width of the mirrored patch goes with its square)
+material.clearcoatRoughness = min( pow( pow4( max( clearcoatRoughness, 0.045 ) ) + 0.6 * geometryRoughness * geometryRoughness, 0.25 ), 1.0 );
+#endif`,
   normal_fragment_maps: `#include <normal_fragment_maps>
 #ifndef USE_CLEARCOAT
 if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition ) + 0.25 * normal );      // gauze: threads are round, one sees the side of them that faces the eye
@@ -65,7 +71,7 @@ bool glassOut = ownRoom > 2.5 && ownRoom < 3.5 ? lzOuterFace : gl_FrontFacing;  
 bool glassOut = gl_FrontFacing;
 #endif
 #if defined( RE_IndirectSpecular )
-if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? mix( trickA.x, 0.8, gz ) : 0.35 );      // at a glancing angle glass mirrors nearly everything: no more than there is
+if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? mix( trickA.x, 1.0, gz ) : 0.35 );      // at a glancing angle glass mirrors nearly everything: no more than there is
 	 clearcoatRadiance = wr / ( 1.0 + dot( wr, vec3( 0.333 ) ) * 0.06 ); radiance *= glassOut ? 1.0 : 0.3; }
 #endif
 #endif
@@ -79,7 +85,7 @@ if ( trick > 3.5 && trick < 4.5 ) reflectedLight.directSpecular = min( reflected
   opaque_fragment: `
 #ifdef USE_CLEARCOAT
 if ( trick > 6.5 ) { // what you see through glass fades with its tint, the reflection on top does not
-	if ( ! glassOut ) diffuseColor.a *= trickA.y;
+	if ( glassOut ) diffuseColor.a = 1.0 - ( 1.0 - diffuseColor.a ) * pow2( 1.0 - 0.96 * gz * gz * ( 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ) ) ); else diffuseColor.a *= trickA.y;      // edge-on a pane lets nothing through: both faces mirror it all
 	gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );
 } else {
 #else
