@@ -17,7 +17,8 @@ for (const key of ['fr', 'fl', 'rr']) test(`door ${key}: clean seams`, { timeout
   const r = study(code, D, key), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); console.log(`   ${key}: ${r.triangles} triangles, flat crossings ${sum(r.flat).toFixed(0)} mm, looked through ${sum(r.open).toFixed(0)} mm2, paint inside the panel ${r.paint.toFixed(0)} mm2, bare paint in the lower front quarter ${(r.bare / 100).toFixed(0)} cm2`);
   if (process.env.DOORS) { for (const k of ['flat', 'open', 'bent', 'chips']) console.log('   ' + k, Object.entries(r[k]).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v.toFixed(0)}`).join(', ')); console.log(Object.entries(r.where).map(([k, p]) => `      ${k}: ${p.filter((_, i) => i % Math.ceil(p.length / 4) === 0).join(' | ')}`).join('\n')); }
   const panel = Object.fromEntries(Object.entries(r.bent).filter(([k]) => /^doorPanel|Tub$|^doorUpper|^doorWood|^sail|^speaker/.test(k))), chips = Object.fromEntries(Object.entries(r.chips).filter(([k]) => /^doorPanel|Tub$/.test(k)));
-  assert.deepEqual([...list(r.flat, (k) => MEANT[k] ?? 8, 'mm', 'flat crossing'), ...list(r.open, () => 12, 'mm2', 'looked through'), ...list(panel, (k) => BENT[k] ?? 60, 'mm2', 'bent too sharply'), ...list(chips, () => 0, 'chips', 'sticks out'), ], []);
+  assert.deepEqual([...list(r.flat, (k) => MEANT[k] ?? 8, 'mm', 'flat crossing'), ...list(r.open, () => 12, 'mm2', 'looked through'), ...list(panel, (k) => BENT[k] ?? 60, 'mm2', 'bent too sharply'), ...list(chips, () => 0, 'chips', 'sticks out'), ...(r.paint > 8 ? [`paint seen inside the panel: ${r.paint.toFixed(0)} mm2`] : [])], []);
+  assert.ok(r.bare < 20000, `the lower front corner shows ${(r.bare / 100).toFixed(0)} cm2 of bare paint`);
 });
 
 test('a moulded skin keeps its outline: every edge has two sides but for the ends of its walls', async () => {
