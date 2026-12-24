@@ -63,7 +63,7 @@ const shared = {
 
 /** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor, plus `side`: the lens bulges 3 cm out of the ceiling, so its rim also shines level, `reach` up and
  *  down from there (the front of the air conditioner half a metre away is as bright as the walls, 5576); `near` (m²) stands for the size of the lens */
-export const LOBE = { up: '0.03', down: '1.0', from: 0.10, to: 0.95, side: '0.16', mid: '0.06', reach: '0.40', near: '0.05' };
+export const LOBE = { up: '0.03', down: '1.0', from: 0.10, to: 0.95, side: '0.13', mid: '0.06', reach: '0.40', near: '0.05' };
 
 const GLSL = /* glsl */`
 #define LZ_RIG
