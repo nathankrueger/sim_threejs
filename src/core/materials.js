@@ -91,7 +91,7 @@ const defs = {
   greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
   // the lower casework of the kitchen: the same veneer stained almost black, plain, with a faint straight grain (3096, 6178, 2338); tile 1.2 × 0.6 m
   greystokesCharcoal: () => scaled(new THREE.MeshStandardMaterial({ roughness: 0.5 }), T.surface('charcoal'), 0.5, 1),
-  counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.7 }), T.surface('counter'), 1, 1),
+  counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.6, 0.6, 0.6), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.55 }), T.surface('counter'), 1, 1),      // dark beside the wall (3085, 5576, 3096)
   wallpaper: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84 }), T.surface('linen'), DENSITY.wallpaper, DENSITY.wallpaper),
   ceilingFelt: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.50, 0.50), roughness: 0.96 }), T.surface('felt'), 1.25, 1.25),
   // the black padded accents of the camper (window valances, bed valances, over the bath door): one smooth leather everywhere, only a hint of grain (user; 3079, 3093)
