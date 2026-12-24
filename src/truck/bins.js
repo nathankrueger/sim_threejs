@@ -137,13 +137,13 @@ export function buildConsole(parent, { floorY }) {
   const bx = [2.752, 2.978], bz = 0.116, xm = (bx[0] + bx[1]) / 2, plan = rr(bx[1] - bx[0], bz * 2, 0.022, xm, 0);
   flatPlate(g, rr(X1 - 2.708 + 0.010, 0.286, 0.010, (X1 + 2.708) / 2 + 0.002, 0), [plan], YL + 0.0030, 0.012, 0.0022, deck, 'consoleRim');
   const DEEP = 0.250; mesh(g, wellGeo(dense(plan, 0.03, true), YL + 0.0015, DEEP, { taper: 0.008, cove: 0.012 }), liner, 'consoleBin');
-  flatPlate(g, rr(0.186, 0.190, 0.02, xm, 0), [], YL - DEEP + 0.0085, 0.005, 0.001, TM.rubber(), 'consoleBinMat');
-  for (let i = 0; i < 9; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.0018, 0.004), TM.rubber()); r.position.set(xm, YL - DEEP + 0.0092, -0.076 + i * 0.019); r.name = 'consoleMatRib'; g.add(r); }
-  for (const s of [-1, 1]) { const r = rbox(0.200, 0.006, 0.008, deck, { r: 0.002 }); r.position.set(xm, YL - 0.0625, s * (bz - 0.0045)); r.name = 'consoleTrayRail'; g.add(r); }
+  flatPlate(g, rr(0.186, 0.190, 0.02, xm, 0), [], YL - DEEP + 0.0065, 0.005, 0.001, TM.rubber(), 'consoleBinMat');
+  for (let i = 0; i < 9; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.0018, 0.004), TM.rubber()); r.position.set(xm, YL - DEEP + 0.0072, -0.076 + i * 0.019); r.name = 'consoleMatRib'; g.add(r); }
+  for (const s of [-1, 1]) { const r = rbox(0.200, 0.007, 0.014, deck, { r: 0.002 }); r.position.set(xm, YL - 0.0620, s * (bz - 0.0075)); r.name = 'consoleTrayRail'; g.add(r); }
   { // tray: thin-walled, hung on the rails at the front
     const xa = bx[1] - 0.112, xb = bx[1] - 0.012, w = 0.208, yT = YL - 0.018, o = rr(xb - xa, w, 0.012, (xa + xb) / 2, 0), c = dense(rr(xb - xa - 0.010, w - 0.012, 0.010, (xa + xb) / 2, 0), 0.03, true);
     flatPlate(g, o, [c], yT, 0.004, 0.0012, deck, 'consoleTrayRim'); mesh(g, wellGeo(c, yT - 0.001, 0.034, { taper: 0.003, cove: 0.006 }), liner, 'consoleTray');
-    mesh(g, skirtGeo(o, yT - 0.002, yT - 0.040), liner, 'consoleTrayShell'); flatPlate(g, rr(xb - xa - 0.003, w - 0.003, 0.011, (xa + xb) / 2, 0), [], yT - 0.0385, 0.002, 0, deck, 'consoleTrayBottom');
+    mesh(g, skirtGeo(o, yT - 0.002, yT - 0.040), liner, 'consoleTrayShell'); flatPlate(g, rr(xb - xa - 0.0010, w - 0.0010, 0.011, (xa + xb) / 2, 0), [], yT - 0.0385, 0.002, 0, deck, 'consoleTrayBottom');
   }
 
   // ---- armrest lid, 33 cm long: hinged along the polished line behind it, its rear edge slanting forward to the bottom
@@ -164,7 +164,7 @@ export function buildConsole(parent, { floorY }) {
     const a = col(L), r = col(0); mesh(lid, cap(full(L, [...a.side, ...a.top.slice(1)]), [1, 0, 0]), mat('leatherTan'), 'consoleLidNose'); mesh(lid, cap(full(0, [...r.side, ...r.top.slice(1)]), [-1, 0, 0]), black, 'consoleLidRear');
     for (const s of [-1, 1]) mesh(lid, stitches((t) => { const x = lerp(0.012, L - 0.006, t), q = col(x), p = P(x, q.seam[1] + 0.0010, s * (q.seam[0] + 0.0050)); return p; }, 62, 0.0006), TM.threadLight(), 'consoleLidStitch');
     // underside: moulded inner panel with a lined field, plus the latch
-    flatPlate(lid, rr(L - 0.060, 2 * W2 - 0.034, 0.03, L / 2 - 0.004, 0), [], Y0 + 0.0035, 0.006, 0.0018, deck, 'consoleLidUnder');
+    flatPlate(lid, rr(L - 0.060, 2 * W2 - 0.020, 0.03, L / 2 - 0.004, 0), [], Y0 + 0.0035, 0.006, 0.0018, deck, 'consoleLidUnder');
     { const o = slab(shapeFrom(rr(0.205, 0.20, 0.022, L / 2 - 0.010, 0)), 0.004, 0.0015, liner, 2); o.geometry.rotateX(Math.PI / 2); o.position.y = Y0 - 0.0030; o.name = 'consoleLidLiner'; lid.add(o); }
     const lt = rbox(0.009, 0.030, 0.060, deck, { r: 0.0035 }); lt.position.set(L - 0.0005, Y0 + 0.050, 0); lt.name = 'consoleLatch'; lid.add(lt);
   }
