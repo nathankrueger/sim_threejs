@@ -20,16 +20,19 @@ export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const meshes = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.test(app.camera.layers) && !(o._part && !o._part.off)) meshes.push(o); });
   const masks = meshes.map((o) => o.layers.mask), culls = meshes.map((o) => o.frustumCulled), rt = app.composer.readBuffer, sc = rt.scissor.clone(), st = rt.scissorTest, sh = r.shadowMap.needsUpdate, cull = app.detailCull, on = cull?.on;
   for (const o of meshes) { o.layers.mask = 0; o.frustumCulled = false; }
+  // three.js would walk through the whole tree of 4,700 objects for each of these 220 little pictures: hand it the lamps and the few meshes, and keep the tree out of it
+  const lamps = [], NONE = [], tree = scene.children, before = scene.onBeforeRender, auto = scene.matrixWorldAutoUpdate; scene.traverseVisible((o) => { if (o.isLight) lamps.push(o); }); const kids = [...lamps, ...meshes].filter((o) => o.children.length).map((o) => [o, o.children]); let few = null;
+  scene.onBeforeRender = function (...a) { before.apply(this, a); if (few) { scene.children = few; for (const k of kids) k[0].children = NONE; } }; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
   mirrorState.frozen = true; if (cull) cull.on = false; r.shadowMap.needsUpdate = false; rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
   try {
     for (let i = 0; i < meshes.length; i += batch) {
       for (let k = i; k < Math.min(meshes.length, i + batch); k++) meshes[k].layers.mask = masks[k];
-      r.setRenderTarget(rt); r.render(scene, app.camera); r.setRenderTarget(null);
+      few = [...lamps, ...meshes.slice(i, i + batch)]; try { r.setRenderTarget(rt); r.render(scene, app.camera); } finally { few = null; scene.children = tree; for (const k of kids) k[0].children = k[1]; } r.setRenderTarget(null);
       for (let k = i; k < Math.min(meshes.length, i + batch); k++) meshes[k].layers.mask = 0;
       await pace.sent(); last = performance.now();
     }
   } finally {
-    meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
+    scene.onBeforeRender = before; scene.matrixWorldAutoUpdate = auto; meshes.forEach((o, i) => { o.layers.mask = masks[i]; o.frustumCulled = culls[i]; });
     mirrorState.frozen = false; if (cull) cull.on = on; r.shadowMap.needsUpdate = sh; rt.scissor.copy(sc); rt.scissorTest = st; r.setRenderTarget(null);
   }
   await pace.all(); await rest(true);

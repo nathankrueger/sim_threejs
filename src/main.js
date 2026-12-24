@@ -103,6 +103,7 @@ if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.erro
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
 try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); } lap('headspace');
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
+try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs');
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');

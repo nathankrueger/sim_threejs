@@ -9,13 +9,26 @@
 import * as THREE from 'three';
 import { photoDome, groundMaterial, buildDebris } from './groundcover.js';
 import { RANGE } from './packed.js';
+import { isTurned } from './download.js';
+import { pacer } from './pace.js';
+import { heat } from './preheat.js';
 
 const SKY_HEIGHT = 2.2;      // apparent camera height of the HDRI capture (m)
 const SUN_AZIMUTH = 300;     // rotate the photo so its sun sits here (deg, same convention as app.setTimeOfDay)
 
 function picture(img, maxSize) {
   let src = img; if (img.width > maxSize) { src = document.createElement('canvas'); src.width = maxSize; src.height = maxSize * img.height / img.width; const g = src.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, src.width, src.height); }
-  const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = new THREE.Texture(src); if (isTurned(img)) t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
+/** A big picture goes to the chip in strips of 8 MB: 130 MB in one piece hold the page for a third of a second. */
+async function sendInStrips(r, t, rows = 256) {
+  const i = t.image, gl = r.getContext(), pace = pacer(gl); if (!isTurned(i) || i.height <= rows * 4) return;
+  t.source.dataReady = false; r.initTexture(t); t.source.dataReady = true;                                              // the room for it, and three.js takes it as sent
+  for (let y = 0; y < i.height; y += rows) {
+    r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture); r.state.pixelStorei(gl.UNPACK_ALIGNMENT, 4); r.state.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, i.width, Math.min(rows, i.height - y), gl.RGBA, gl.UNSIGNED_BYTE, i); r.state.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await pace.sent();
+  }
 }
 
 /** the bright pixels, as an RGBE picture that is empty (exponent 0) everywhere else */
@@ -26,13 +39,13 @@ function brightPixels({ width: W, height: H, bright: n, runs: m }, bytes) {
 }
 
 /** photo → the light it gives (three's blurred cube map), the same size whichever copy it is made from, so no shader has to be rebuilt */
-function lightFrom(app, map, hi, width) {
+async function lightFrom(app, map, hi, width) {
   const rt = new THREE.WebGLRenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false }), r = app.renderer, prev = r.getRenderTarget();
   const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, hi: { value: hi } }, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: `varying vec2 q; uniform sampler2D map, hi; void main(){ vec4 h = texture2D( hi, vec2( q.x, 1.0 - q.y ) ) * 255.0; gl_FragColor = vec4( h.a > 0.5 ? h.rgb * exp2( floor( h.a + 0.5 ) - 136.0 ) : texture2D( map, q ).rgb * ${RANGE.toFixed(1)}, 1.0 ); }` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(); quad.frustumCulled = false; scene.add(quad);
-  r.setRenderTarget(rt); r.render(scene, new THREE.Camera()); r.setRenderTarget(prev);
+  await sendInStrips(r, map); r.setRenderTarget(rt); r.render(scene, new THREE.Camera()); r.setRenderTarget(prev);
   rt.texture.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(r), out = pmrem.fromEquirectangular(rt.texture); pmrem.dispose(); rt.dispose(); mat.dispose(); quad.geometry.dispose(); hi.dispose(); return out;
 }
@@ -49,7 +62,7 @@ export async function installPhotoEnvironment(app, D) {
   const rotY = wantAz - photoAz;
   const sunDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).normalize();
 
-  let dome = picture(photo.v.image, maxSize), envRT = lightFrom(app, dome, brightPixels(photo.v.info, photo.v.hi), envWidth);
+  let dome = picture(photo.v.image, maxSize), envRT = null;
 
   const sky = photoDome(app, dome, SKY_HEIGHT); sky.material.color.setScalar(RANGE);
   sky.rotation.y = rotY; const envTwin = sky.userData.envTwin, ev = sky.userData.evening; envTwin.rotation.y = rotY; app.envScene.add(envTwin);
@@ -57,7 +70,7 @@ export async function installPhotoEnvironment(app, D) {
 
   // Photographed ground near the rig, fraying out into the photo's own forest floor
   const aniso = Math.min(lite ? 4 : 16, app.renderer.capabilities.getMaxAnisotropy());
-  const tex = {}; for (const [k, img] of Object.entries(soil.v)) { const t = tex[k] = new THREE.Texture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = /Diffuse/.test(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; }
+  const tex = {}; for (const [k, img] of Object.entries(soil.v)) { const t = tex[k] = new THREE.Texture(img); if (isTurned(img)) t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = /Diffuse/.test(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; }
   const pbr = (b) => ({ map: tex[`${b}_Diffuse`], normalMap: tex[`${b}_nor_gl`] });
   const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), groundMaterial({ duff: pbr('forrest_ground_03'), stony: pbr('forest_ground_04'), lite }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(1.3, 0.004, 0); ground.receiveShadow = true; ground.renderOrder = -1;
@@ -65,7 +78,7 @@ export async function installPhotoEnvironment(app, D) {
   const debris = buildDebris(app);
   app.scene.add(ground, debris);
 
-  const state = { active: false, sky, ground, pad: ground, debris, envTex: envRT.texture, sunDir, sunInfo: sun, rotY };
+  const state = { active: false, sky, ground, pad: ground, debris, envTex: null, sunDir, sunInfo: sun, rotY };
   app.photoEnv = state;
 
   // Day → photo; dusk/night → procedural sky (stars, moon), keeping the photo ground
@@ -79,7 +92,7 @@ export async function installPhotoEnvironment(app, D) {
     if (app.stars) app.stars.visible = !day;
     ground.visible = true;
     if (day) {
-      app.scene.environment = state.envTex;
+      if (state.envTex) app.scene.environment = state.envTex;
       app.scene.environmentRotation.set(0, rotY, 0);
       app.scene.environmentIntensity = 0.85;
       app._fog.density = 0;   // fog stays in the shaders (removing it would recompile them all)
@@ -108,11 +121,15 @@ export async function installPhotoEnvironment(app, D) {
   });
   app.onTimeOfDay(() => apply());
   apply();
+  // Its light is worked out on the graphics chip. While the driver compiles the programs of the list (preheat.js) that would hold the page for seconds, so it waits for the end of them;
+  // the rest of the preparations goes on meanwhile (main.js waits for `lit` before the first picture). Phones shrink the dome's picture in between: the light comes from the full one.
+  { const whole = lite ? picture(photo.v.image, maxSize) : dome, hi = brightPixels(photo.v.info, photo.v.hi);
+    state.lit = Promise.resolve(heat.done).catch(() => {}).then(() => lightFrom(app, whole, hi, envWidth)).then((rt) => { envRT = rt; state.envTex = rt.texture; if (state.active) app.scene.environment = state.envTex; if (whole !== dome) whole.dispose(); }); state.lit.catch(() => {}); }
   // full quality, when it was not there in time
-  state.full = Promise.all([photo.full || D.photoFull.promise.then((big) => {
-    const map = picture(big.image, maxSize), light = lightFrom(app, map, brightPixels(big.info, big.hi), envWidth), old = [dome, envRT];
+  state.full = Promise.all([photo.full || D.photoFull.promise.then(async (big) => {
+    await state.lit.catch(() => {}); const map = picture(big.image, maxSize), light = await lightFrom(app, map, brightPixels(big.info, big.hi), envWidth), old = [dome, envRT];
     app.renderer.initTexture(map); sky.material.map = dome = map; envRT = light; state.envTex = light.texture; if (state.active) app.scene.environment = state.envTex; old.forEach((q) => q.dispose());
-  }), soil.full || D.groundFull.promise.then(async (big) => { for (const [k, img] of Object.entries(big)) { const t = tex[k]; t.dispose(); t.image = img; t.needsUpdate = true; app.renderer.initTexture(t); await new Promise((q) => setTimeout(q, 60)); } })]);
+  }), soil.full || D.groundFull.promise.then(async (big) => { for (const [k, img] of Object.entries(big)) { const t = tex[k]; t.dispose(); t.image = img; t.flipY = !isTurned(img); t.needsUpdate = true; app.renderer.initTexture(t); await new Promise((q) => setTimeout(q, 60)); } })]);
   console.info(`[photoenv] ${photo.full ? 'full quality' : 'small copies first'}, sun elev ${sun.elevationDeg.toFixed(1)}°, peak ${sun.peak.toFixed(0)}, rotated ${THREE.MathUtils.radToDeg(rotY).toFixed(0)}°`);
   return state;
 }

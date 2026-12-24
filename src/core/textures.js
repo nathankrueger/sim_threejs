@@ -2,7 +2,7 @@
 // Each generator fills per-pixel color (sRGB 0..255), height (0..1) and
 // roughness (0..1); we derive normal maps from height. All sets tile.
 import * as THREE from 'three';
-import { getImage } from './download.js';
+import { getImage, isTurned } from './download.js';
 import { makeNoise, fbm, heightToNormal, hexToRgb, mix, clamp01, rng } from './noise.js';
 
 const cache = new Map();
@@ -19,7 +19,7 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
   t.anisotropy = 8;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (isTurned(canvas)) t.flipY = false;
   t.needsUpdate = true;
   return t;
 }
@@ -32,7 +32,7 @@ const SURFACES = { oak: 'cnr', ply: 'cnr', charcoal: 'c', plank: 'cnr', linen: '
 const surfaceImg = new Map();
 export async function loadSurfaces({ lite = false } = {}) {
   await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
-    surfaceImg.set(`${name}_${k}`, await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true }));      // phones: half-size copies (scripts/pack.mjs)
+    surfaceImg.set(`${name}_${k}`, await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true, chip: !lite }));      // phones: half-size copies (scripts/pack.mjs)
   })));
 }
 /** { map, normalMap, roughnessMap } of one offline surface */

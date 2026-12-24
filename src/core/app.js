@@ -64,6 +64,8 @@ export class App {
 
     // ---------- renderer ----------
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
+    // asked now, while the driver is idle: the first question after the shader programs are handed over (preheat.js) waits until all of them are compiled, a second and more
+    for (const e of ['EXT_texture_filter_anisotropic', 'WEBGL_multi_draw', 'KHR_parallel_shader_compile']) r.extensions.has(e); r.capabilities.getMaxAnisotropy();
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
     this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : 1.5 }[this.quality] ?? 1.5);
     this._pr = this._prMax;
