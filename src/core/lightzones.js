@@ -477,7 +477,7 @@ function installProbes(app) {
   // ---- capture: one cube face per frame; the 7th step filters it into a PMREM
   const step = (p) => {
     const prevRT = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel();
-    const ac = r.autoClear, sm = r.shadowMap.autoUpdate;
+    const ac = r.autoClear, sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;      // the sun's shadow is drawn with the main picture, when the sun is in its new place
     const og = lzOutGain.value; lzOutGain.value = 1; const rc = shared.lzReflCap.value; shared.lzReflCap.value = 1e6;           // the room's own reflections and light level keep the true brightness of the windows
     mirrorState.frozen = true;
     try {
@@ -498,7 +498,7 @@ function installProbes(app) {
         p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
       }
     } finally {
-      r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm;
+      r.setRenderTarget(prevRT, prevFace, prevMip); r.autoClear = ac; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu;
       mirrorState.frozen = false; lzOutGain.value = og; shared.lzReflCap.value = rc;
     }
   };
@@ -582,5 +582,5 @@ function installProbes(app) {
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });
-  return { probes, shared, get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
+  return { probes, shared, busy: () => probes.some((p) => p.todo > 0 || p.face >= 0), get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
 }

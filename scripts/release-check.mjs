@@ -1,0 +1,74 @@
+// Nothing is published that has not passed this. It looks at a finished build the way a visitor gets it (served by scripts/serve.py, with everything that
+// only a build has: compressed files, early shader programs), on a computer, a phone, and devices that can do less:
+//   node scripts/release-check.mjs DIR [--only=computer,phone,…] [--keep=FOLDER]        exit code 0: fit to publish
+//   1. it opens; no error on the page or in the console, no missing file, no message that something cannot be drawn
+//   2. the graphics driver accepted every shader program and reports no error
+//   3. what is on the picture is right: every view is drawn a second time by the plain way (no early programs, no batches, no culling, nothing rested),
+//      on a second page, and the two may differ by no more than two loads of the same page do. A shortcut that fails on this build shows here.
+//   4. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
+// "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, execFileSync } from 'node:child_process';
+import { chromium, webkit, devices } from 'playwright-core';
+
+process.chdir(new URL('..', import.meta.url).pathname);
+const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; })), dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist');
+const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }), out = path.resolve(typeof opt.keep === 'string' ? opt.keep : 'shots/release'); fs.mkdirSync(out, { recursive: true });
+const PC = { viewport: { width: 1000, height: 640 } }, PHONE = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 } }, GPU = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-gpu-shader-disk-cache'];
+const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'] };      // WebKit on Linux paints on the processor: small, and without the second page
+const VIEWS = { outside: ['6.5,1.7,6@1.5,1.6,0', 0.5], driver: ['-1.4,2.2,-8@1,1.7,0', 0.5], rear: ['-6,1.7,-3@-2,1.8,0', 0.5], kitchen: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.5], bed: ['1.75,2.95,0.1@-1,2.35,0.3', 0.5], cab: ['2.2,1.75,-0.4@4,1.5,-0.3', 0.5], hood: ['6.35,1.95,0.75@4.45,1.05,-0.05', 0.5, 'truck.hood'], night: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.95, 'int.ceiling1+int.ceiling2'] };
+const problems = [], bad = (run, what) => { problems.push(`${run}: ${what}`); console.log(`  ✗ ${run}: ${what}`); }, wait = +(opt.wait || 240000);
+
+async function open(browser, run, [ctxOpts, without], query) {
+  const page = await (await browser.newContext(ctxOpts)).newPage();
+  page.on('pageerror', (e) => bad(run, 'error on the page: ' + e.message.slice(0, 200))); page.on('console', (m) => { if (m.type() === 'error') bad(run, 'console: ' + m.text().slice(0, 240)); }); page.on('response', (r) => { if (r.status() >= 400) bad(run, `${r.status()} for ${new URL(r.url()).pathname}`); });
+  await page.addInitScript((without) => { localStorage.setItem('helpSeen', '1'); if (!without) return; for (const P of [window.WebGL2RenderingContext?.prototype]) { const g = P.getExtension, s = P.getSupportedExtensions; P.getExtension = function (n) { return without.includes(n) ? null : g.call(this, n); }; P.getSupportedExtensions = function () { return s.call(this).filter((n) => !without.includes(n)); }; } }, without || null);
+  await page.goto(`http://127.0.0.1:${port}/${query}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: wait }); return page;
+}
+const look = (page, [cam, time, ids = '']) => page.evaluate(async ({ cam, time, ids }) => {
+  const a = window.__app, [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), press = (id, on) => a.press?.(id, on); a._governRes = () => {}; a.renderer.setPixelRatio(1); a.composer.setPixelRatio?.(1); a.setTimeOfDay(time); for (const i of ids.split('+').filter(Boolean)) press(i, true); a.setMode('seat', { pos: e, target: t }); const sky = a.photoEnv?.sky; if (sky) { sky.userData.centre.set(0, 0); sky.position.x = sky.position.z = 0; }                  // the forest comes along a little when you move: start it from the same place
+  const t0 = performance.now(); let last = 0, calm = 0; while (performance.now() - t0 < 40000 && calm < (window.__few || 40)) { await new Promise((r) => requestAnimationFrame(r)); const x = a.renderer.toneMappingExposure; calm = Math.abs(x / last - 1) < 0.0015 && !a.moving && !a.probes?.busy?.() && performance.now() - t0 > 2000 ? calm + 1 : 0; last = x; }      // everything has come to rest
+  const c = a.renderer.domElement, o = document.createElement('canvas'); o.width = 500; o.height = Math.round(500 * c.height / c.width); const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, o.width, o.height); const png = o.toDataURL('image/png'); for (const i of ids.split('+').filter(Boolean)) press(i, false); return png;
+}, { cam, time, ids });
+const compare = (a, b) => execFileSync('python3', ['-c', `
+import sys
+from PIL import Image, ImageChops, ImageFilter, ImageStat
+a, b = [Image.open(p).convert('RGB').filter(ImageFilter.BoxBlur(2)) for p in sys.argv[1:3]]
+k = [x / max(1, y) for x, y in zip(ImageStat.Stat(a).mean, ImageStat.Stat(b).mean)]; k = sum(k) / 3
+d = ImageChops.difference(a, b.point(lambda v: min(255, v * k))).convert('L'); h = d.histogram(); n = sum(h)
+print(round(100 * sum(h[13:]) / n, 2), round(100 * (k - 1), 1), max(ImageStat.Stat(a).mean))`, a, b]).toString().trim().split(' ').map(Number);      // share of the picture that clearly differs, difference in brightness, brightness
+
+async function check(run) {
+  const [ctxOpts, without, engine] = RUNS[run], start = Date.now(); let browser;
+  try { browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: GPU }); } catch (e) { if (engine) { console.log(`  – ${run}: not checked, WebKit is not installed (npx playwright-core install webkit)`); return; } throw e; }
+  try {
+    const page = await open(browser, run, [ctxOpts, without], ''); if (engine === 'webkit') await page.evaluate(() => { window.__few = 6; });
+    const state = await page.evaluate(() => { const a = window.__app, r = a.renderer, gl = r.getContext(), P = r.info.programs; return { programs: P.length, refused: P.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => `${p.name}: ${(gl.getProgramInfoLog(p.program) + gl.getShaderInfoLog(p.vertexShader) + gl.getShaderInfoLog(p.fragmentShader)).replace(/\s+/g, ' ').slice(0, 160)}`), said: a.refused || '', error: gl.getError(), parts: a.batch?.parts, toast: [...document.querySelectorAll('.toasts *')].map((e) => e.textContent).join(' ').slice(0, 200) }; });
+    if (state.refused.length || state.said) bad(run, `${state.refused.length} of ${state.programs} shader programs refused: ${state.refused[0] || state.said}`); if (state.error) bad(run, 'graphics error ' + state.error); if (state.toast) bad(run, 'the page says: ' + state.toast);
+    // you stand on the ground where you start, also after a while, and can walk
+    const feet = await page.evaluate(async () => { const a = window.__app, w = (ms) => new Promise((r) => setTimeout(r, ms)), y = () => +a.camera.position.y.toFixed(2), out = [a.mode, y()]; await w(2500); out.push(y()); a.walk.keys.KeyW = true; await w(1500); a.walk.keys.KeyW = false; out.push(y(), +a.camera.position.x.toFixed(1)); return out; });
+    if (feet[0] !== 'walk' || [feet[1], feet[2], feet[3]].some((y) => y < 0.9 || y > 4)) bad(run, `at the start: ${feet[0]}, eyes at ${feet.slice(1, 4).join(', ')} m`);
+    if (engine === 'webkit') { // it opens, the shaders are accepted, the views are not black
+      const seen = []; for (const n of ['outside', 'kitchen', 'cab']) { const f = `${out}/${run}_${n}.png`; fs.writeFileSync(f, Buffer.from((await look(page, VIEWS[n])).split(',')[1], 'base64')); const [, , mean] = compare(f, f); seen.push(`${n} ${mean.toFixed(0)}`); if (mean < 12) bad(run, `${n}: the picture is black (${f})`); }
+      console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, brightness ${seen.join(', ')} (${((Date.now() - start) / 1000).toFixed(0)} s)`); return;
+    }
+    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill'), seen = [];
+    for (const [n, v] of Object.entries(VIEWS)) {
+      const [a, b] = await Promise.all([look(page, v), look(plain, v)]), fa = `${out}/${run}_${n}.png`, fb = `${out}/${run}_${n}_plain.png`; fs.writeFileSync(fa, Buffer.from(a.split(',')[1], 'base64')); fs.writeFileSync(fb, Buffer.from(b.split(',')[1], 'base64'));
+      const [share, light, mean] = compare(fa, fb); seen.push(`${n} ${share}%`); if (mean < 4) bad(run, `${n}: the picture is black`); if (share > 1.2) bad(run, `${n}: ${share} % of the picture differs from the plain drawing (${fa}, ${fb})`); if (Math.abs(light) > 12) bad(run, `${n}: brightness differs by ${light} %`);
+    }
+    await plain.close();
+    const before = `${out}/${run}_before.png`, after = `${out}/${run}_after.png`; fs.writeFileSync(before, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64'));
+    // batches (batch.js) keep a table of places: each row has to agree with the mesh it stands for
+    await page.evaluate(() => { window.__where = () => { const B = window.__app.batch; if (!B) return ''; const L = [], T = B.table.data; for (const b of B.batches) for (const q of b.parts) { if (q.off) continue; const e = q.o.matrixWorld.elements, k = q.row * 24; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(T[k + i] - e[i])); let on = true; for (let o = q.o; o; o = o.parent) on &&= o.visible; if (d > 1e-3 && on && !q.o._cull?.dirty) L.push(`${q.o.name} by ${d.toFixed(2)}`); } return L.length ? `${L.length}: ${L.slice(0, 3).join(', ')}` : ''; }; });
+    await page.evaluate(async () => { const a = window.__app, w = (ms) => new Promise((r) => setTimeout(r, ms)); for (const id of ['truck.door.fl', 'door.entry']) { a.press?.(id); await w(1500); a.press?.(id); await w(1500); } const x = a.explode; await x.toggle(); x.set(1); await w(1500); x.set(0); a.press?.('truck.hood'); await w(3000); window.__stray = window.__where(); a.press?.('truck.hood'); await w(3000); x.set(0.4); await w(700); x.hold = false; x.to = 0; x.k = 0.02; await w(2500); });
+    const stray = await page.evaluate(() => [window.__stray, window.__where()]); if (stray[0] || stray[1]) bad(run, `parts drawn where they are not: ${stray[0] || stray[1]}`);
+    if (await page.evaluate(() => window.__app.explode.active)) bad(run, 'Explode does not close'); fs.writeFileSync(after, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64')); const [again] = compare(before, after); if (again > 1.2) bad(run, `after doors and Explode the picture is not the same: ${again} %`);
+    const late = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(); return [gl.getError(), a.renderer.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).length]; }); if (late[0] || late[1]) bad(run, `after use: graphics error ${late[0]}, ${late[1]} programs refused`);
+    console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, differences ${seen.join(', ')}, after use ${again}% (${((Date.now() - start) / 1000).toFixed(0)} s)`);
+  } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
+}
+await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = 9 * 60e3, two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes longer than nine minutes'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
+server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);

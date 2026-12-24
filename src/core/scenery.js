@@ -110,6 +110,5 @@ export function buildScenery(app) {
   g.add(table);
 
   app.scene.add(g);
-  app.addCollider(new THREE.Box3(new THREE.Vector3(-1000, -1, -1000), new THREE.Vector3(1000, 0, 1000)), { walkable: true, solid: false, name: 'ground' });
   return g;
 }
