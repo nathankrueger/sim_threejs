@@ -33,6 +33,7 @@ import { lzExplode } from './explode.js';
 import { GI_GLSL, giUniforms } from './gi.js';
 import { lzOutGain, selfGain, signalGain } from './outgain.js';
 import { gelCab } from './gloss.js';
+import { CLEAN } from './ao.js';
 
 const PROBE_SIZE = 256;
 const LZ_MAX_LOD = Math.log2(PROBE_SIZE) - 3; // PMREM LOD_MIN = 3
@@ -455,8 +456,9 @@ function installProbes(app) {
   // Apple's chips finish a shader once more for every kind of picture it is drawn into (number formats, samples per pixel), 80 ms each at its first use. The reflections went straight into
   // a plain cube, the main picture has four samples: right after opening all 66 shaders were finished a second time, and the desktop stood still for 5.5 s (time log of the owner's MacBook,
   // counted with a hook on the drawing calls). So each face is drawn into a small picture that is just like the main one, and copied into the cube from there.
+  // Nothing but proper numbers may pass: the cube is blurred, and a single invalid pixel (a flame's tip did it) made everything black that mirrors anything (user, 2026-12-24).
   const like = app.composer?.renderTarget1, flat = like ? new THREE.WebGLRenderTarget(PROBE_SIZE, PROBE_SIZE, { type: THREE.HalfFloatType, samples: like.samples, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
-  const copy = flat && new FullScreenQuad(new THREE.ShaderMaterial({ name: 'probeCopy', uniforms: { t: { value: flat.texture } }, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D t; void main() { gl_FragColor = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ); }', depthTest: false, depthWrite: false, toneMapped: false }));
+  const copy = flat && new FullScreenQuad(new THREE.ShaderMaterial({ name: 'probeCopy', uniforms: { t: { value: flat.texture } }, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: `uniform sampler2D t; ${CLEAN} void main() { vec4 c = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ); gl_FragColor = vec4( fixv( c.r ), fixv( c.g ), fixv( c.b ), c.a ); }`, depthTest: false, depthWrite: false, toneMapped: false }));
   const probes = [
     { zone: 1, local: [(I.xRear + I.xFront) / 2, C.floorY + 1.25, 0.17], uni: 'lzEnvA', on: 'x' },
     { zone: 2, local: [(T.cabBackX + T.seats.driverEye.x) / 2 + 0.15, T.seats.driverEye.y - 0.12, 0], uni: 'lzEnvB', on: 'y' },

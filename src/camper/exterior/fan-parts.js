@@ -87,7 +87,7 @@ export function lidMats(uni, tint, { rear = 1, steps = 0 } = {}) {
   const filter = new THREE.ShaderMaterial({ ...o, name: 'fanLidFilter', blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fragmentShader: `${head} uniform float k; void main() { ${path} gl_FragColor = vec4( k * pow( tint, vec3( 0.6 + 0.4 * len ) ), 1.0 ); }` });
   // the rear half stands against the bright horizon and shines about twice as strongly as the top over the front half; moulded steps cross it as thin dark lines (3067, 3076)
   const glow = new THREE.ShaderMaterial({ ...o, name: 'fanLidGlow', blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fragmentShader: `${head} uniform float glow;
-float groove( float x, float at, float w ) { float f = fwidth( x ) + w; return w / f * exp( - pow( ( x - at ) / f, 2.0 ) ); }
+float groove( float x, float at, float w ) { float f = fwidth( x ) + w; float q = ( x - at ) / f; return w / f * exp( - q * q ); }
 void main() { ${path}
   float x = vP.x, g = vSee * mix( 1.0, REAR, 1.0 - smoothstep( - 0.105, - 0.035, x ) ) * mix( 1.15, 1.0, smoothstep( 0.45, 0.95, vUp ) );
   float s = 0.55 * groove( x, - 0.128, 0.0015 ) + 0.55 * groove( x, - 0.139, 0.0015 ) + 0.65 * groove( x, - 0.1495, 0.0015 ) + 0.65 * groove( x, - 0.158, 0.0017 ) + 0.42 * groove( x, - 0.094, 0.0050 ) + 0.40 * groove( x, - 0.113, 0.0042 );

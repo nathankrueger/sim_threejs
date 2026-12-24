@@ -24,14 +24,14 @@ vec3 bayGI( vec3 w, vec3 n, int zone ) {
 	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = vec3( 5.05 + 0.25 * ( p.x - 4.5 ), 1.95, p.z * 1.15 );
 	vec3 open = giIrradiance( w + ( q - p ) * m, normalize( n + vec3( 0.30, 0.45, 0.0 ) * m ), 0 );
 	open = mix( vec3( dot( open, vec3( 0.2126, 0.7152, 0.0722 ) ) ), open, 0.35 ) * 2.4;      // white balance and exposure of a phone held into the bay
-	return mix( shut, open, k ) * mix( 1.0, vColor.a, k );
+	return mix( shut, open, k ) * mix( 1.0, max( vColor.a, 0.0 ), k );      // (at a rounded edge the smoothing reads a little past the end: below zero, and the root of it is no number)
 }
 #define giIrradiance( w, n, z ) bayGI( w, n, z )
 #include <envmap_physical_pars_fragment>
 #undef giIrradiance
 `;
 const SHADOW = `
-{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, vColor.a, k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, normalize( mix( geometryNormal, nonPerturbedNormal, smoothstep( 0.1, 0.35, material.roughness ) ) ) ), material.roughness ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * a, vec3( mix( 4.0, 0.75, k ) ) ); }      // no white flares off a pipe
+{ float k = max( bayOpen, lzExplode ), a = mix( 1.0, max( vColor.a, 0.0 ), k ); vec3 s = reflectedLight.indirectSpecular; reflectedLight.indirectSpecular = mix( s, vec3( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 ), metalnessFactor ), 0.85 * k ) * a * mix( 1.0, a, 0.5 ) * ( 1.0 + 0.7 * k ) * ( 1.0 - 0.62 * bayOpen * ( 1.0 - lzExplode ) * bayLid( lzFragWorld, transpose( mat3( viewMatrix ) ) * reflect( - geometryViewDir, normalize( mix( geometryNormal, nonPerturbedNormal, smoothstep( 0.1, 0.35, material.roughness ) ) ) ), material.roughness ) ); reflectedLight.directDiffuse *= sqrt( a ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * a, vec3( mix( 4.0, 0.75, k ) ) ); }      // no white flares off a pipe
 #include <aomap_fragment>
 `;
 export function bayLit(m) {
