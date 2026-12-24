@@ -29,6 +29,18 @@ const _rigInv = new THREE.Matrix4(), _rigP = new THREE.Vector3();
 
 const _v = new THREE.Vector3();
 
+/**
+ * Only the scene itself needs every pixel four times over (for smooth edges) and a depth. three's composer gives its second buffer the same, and swaps the two,
+ * so every step after the scene wrote and averaged four equal values per pixel: 2 ms for a multiplication, and as much memory again. Here the scene always goes
+ * to the first buffer; what comes after it goes to and fro between two plain ones. (The second of those is only made when two steps in a row need it: fisheye.)
+ */
+function thinBuffers(comp) {
+  const main = comp.renderTarget1, plain = () => new THREE.WebGLRenderTarget(main.width, main.height, { type: THREE.HalfFloatType, depthBuffer: false }), size = comp.setSize, render = comp.render; comp.renderTarget2.dispose();
+  const a = (comp.renderTarget2 = plain()), b = plain(), start = () => { comp.readBuffer = main; comp.writeBuffer = a; }; start();
+  comp.swapBuffers = () => { const w = comp.writeBuffer; comp.readBuffer = w; comp.writeBuffer = w === a ? b : a; };
+  comp.setSize = function (w, h) { size.call(this, w, h); b.setSize(a.width, a.height); }; comp.render = function (dt) { start(); try { render.call(this, dt); } finally { start(); } };
+}
+
 export class App {
   constructor(container) {
     this.container = container;
@@ -202,7 +214,7 @@ export class App {
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? (attempt.level ? 0 : 2) : 4, depthTexture: new THREE.DepthTexture(w, h) });
-    const comp = (this.composer = new EffectComposer(renderer, rt));
+    const comp = (this.composer = new EffectComposer(renderer, rt)); thinBuffers(comp);
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));
     // Sanitize: one NaN pixel (degenerate normal) or an Inf (a sun glint overflowing half-float)
@@ -220,7 +232,7 @@ export class App {
       }));
       comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
     } else {                                                                       // ao.js does the same in its last step
-      this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance });
+      this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance, canFloat: !!renderer.getContext().getExtension('EXT_color_buffer_float') }); this.gtao.depth = comp.readBuffer.depthTexture;
       this.gtao.blendIntensity = 0.85;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
