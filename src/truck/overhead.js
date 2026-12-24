@@ -185,16 +185,18 @@ export function buildOverhead(g, cab, out) {
     const t0 = V([3.5475, 1.8665, 0.030]), t1 = V([x + 0.020, 1.8240, 0.012]), tm = t0.clone().lerp(t1, 0.45); tm.y -= 0.004; put(g, new THREE.Mesh(bead([t0, tm, t1].map((p) => [p.x, p.y, -p.z]), 0.0026, { seg: 7, per: 4 }), DM.dull()), 'mirrorCable');
   }
 
-  // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners
+  // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners, at the outer ones a cut-out with the hinge's plate and rod (1524)
   out.visors = [];
   for (const s of [-1, 1]) {
     const xm = (VIS.x0 + VIS.x1) / 2, zm = s * (VIS.z0 + VIS.z1) / 2, y = (x) => headY(x, zm) + 0.0005, a = Math.atan((y(VIS.x1) - y(VIS.x0)) / (VIS.x1 - VIS.x0)), w = VIS.x1 - VIS.x0, h = VIS.z1 - VIS.z0;
     const v = new THREE.Group(); v.position.set(VIS.x1, y(VIS.x1), zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; v.add(t);
     const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; t.rotation.x = -Math.atan(lean);
-    const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2], [-w, h / 2]], [0.022, 0.016, 0.016, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
+    const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2 - 0.074], [-0.044, h / 2 - 0.046], [-0.050, h / 2], [-w, h / 2]].map(([a, c]) => [a, s * c]), [0.022, 0.016, 0.020, 0.018, 0.010, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
     const lab = (k, x, z, W, H) => { const p = print(k, W, H); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x - VIS.x1, -0.0017, z - zm); t.add(p); };   // header toward the rear, as the folded-up visor shows it (5490, 5491, 7874)
     lab('warn', 3.1150, s * (s < 0 ? 0.4700 : 0.3800), 0.168, 0.138); if (s < 0) lab('belt', 3.1420, -0.3000, 0.075, 0.075);
     const c = slab(small(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
+    const hz = s * 0.5780, hx = 3.1930, pl = slab(shapeFrom(fillet([[-0.021, -0.020], [0.022, -0.020], [0.022, 0.021], [-0.021, 0.021]], [0.004, 0.014, 0.004, 0.004], 4).map(([a, c]) => [a, s * c])), 0.007, 0.0018, plastic, 2); pl.geometry.rotateX(Math.PI / 2); pl.position.set(hx, headY(hx, hz) - 0.0015, hz); pl.rotation.z = a; put(g, pl, 'visorHinge');
+    put(g, cylinderBetween([3.2080, headY(3.208, hz) - 0.0010, s * 0.5700], [3.2080, headY(3.208, s * 0.535) - 0.0010, s * 0.5350], 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
     out.visors.push(v);
   }
 }
