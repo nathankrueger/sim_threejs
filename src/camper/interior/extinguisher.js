@@ -7,7 +7,8 @@ import { registerInteractable, flash } from '../../core/interact.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y), boxGeometry = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 export function buildExtinguisher(root) {
-  const fe = new THREE.Group(); fe.name = 'extinguisher'; fe.position.set(K.xR + 0.072, K.F + 0.006, K.KF - 0.050); root.add(fe);
+  const fe = new THREE.Group(); fe.name = 'extinguisher'; fe.position.set(K.xR + 0.164, K.F + 0.074, K.KF - 0.050);      // it hangs, its foot 4 cm over the mat (3122 and 3069)
+  root.add(fe);
   const steel = new THREE.MeshStandardMaterial({ color: 0xb9babb, metalness: 0.85, roughness: 0.38 }), add = (list, m, name) => { const o = new THREE.Mesh(mergeAt(list), m); o.name = name; o.castShadow = o.receiveShadow = true; fe.add(o); return o; };
   const R = 0.0420, body = new THREE.LatheGeometry([[0, 0.0040], [0.0330, 0.0040], [0.0360, 0], [0.0395, 0.0010], [0.0416, 0.0045], [R, 0.0100], [R, 0.2980], [0.0412, 0.3060], [0.0388, 0.3140], [0.0345, 0.3225], [0.0285, 0.3300], [0.0215, 0.3355], [0.0155, 0.3385], [0.0135, 0.3420], [0.0130, 0.3520], [0, 0.3520]].map(([r, y]) => V2(r, y)), 32);
   const can = new THREE.Mesh(body, new THREE.MeshPhysicalMaterial({ color: 0xf1f0ed, roughness: 0.28, clearcoat: 0.6 })); can.castShadow = can.receiveShadow = true; fe.add(can);

@@ -10,6 +10,7 @@
 //    strut runs from the wall to the elbow.
 // Motion is staged: motor spin-up + unlatch → eased travel → lock → fabric settle.
 import * as THREE from 'three';
+import { far } from '../../core/far.js';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
@@ -32,15 +33,8 @@ const CLOTH = { wide: 1.2, long: 2.35 };
 let fabricTex = null;
 function fabricTexture() {
   if (fabricTex) return fabricTex;
-  const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), id = g.createImageData(W, H), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103];
-  const bands = [[0.266, T], [0.325, C], [0.395, D], [0.459, C], [0.562, D], [0.608, C], [0.80, T], [0.90, D], [0.93, C], [1.03, D], [1.06, C], [1.36, D], [1.69, T], [9, D]];
-  const wave = Float32Array.from({ length: W }, (_, x) => { const a = x / W * Math.PI * 2; return 0.0036 * Math.sin(a * 10) + 0.0009 * Math.sin(a * 7 + 1) + 0.0006 * Math.sin(a * 20 + 2); }), px = CLOTH.long / H;
-  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, slub = Float32Array.from({ length: W }, () => (rnd() - 0.5) * 0.05);
-  for (let y = 0; y < H; y++) { const pick = 1 + (y % 2 ? 0.035 : -0.035) + (rnd() - 0.5) * 0.05; for (let x = 0; x < W; x++) {
-    const d = (H - y - 0.5) * px + wave[x]; let k = 0; while (d > bands[k][0]) k++; const e = k ? Math.min(1, (d - bands[k - 1][0]) / px) : 1, a = bands[k][1], b = k ? bands[k - 1][1] : a, w = pick * (1 + slub[x] + (x % 2 ? 0.025 : -0.025)), q = (y * W + x) * 4;
-    for (let m = 0; m < 3; m++) id.data[q + m] = (a[m] * e + b[m] * (1 - e)) * w; id.data[q + 3] = 255; } }
-  g.putImageData(id, 0, 0);
+  const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  far('awningCloth', [CLOTH.long], (px) => g.putImageData(new ImageData(px, W, H), 0, 0));                    // painted by another core
   fabricTex = new THREE.CanvasTexture(c);
   fabricTex.colorSpace = THREE.SRGBColorSpace; fabricTex.anisotropy = 8;
   fabricTex.wrapS = THREE.RepeatWrapping;

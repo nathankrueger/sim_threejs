@@ -8,6 +8,7 @@ import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { frameGeometry, roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
+import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { cabinMats } from './fans.js';
@@ -67,20 +68,21 @@ export function buildHeki(app, group) {
   lidGeo.rotateX(-Math.PI / 2);
   // dome it
   { const p = lidGeo.attributes.position; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) / ((sx + 0.13) / 2), lz = p.getZ(i) / ((sz + 0.13) / 2); p.setY(i, p.getY(i) + 0.035 * Math.max(0, 1 - lx * lx) * Math.max(0, 1 - lz * lz)); } lidGeo.computeVertexNormals(); }
-  // smoked, double-glazed acrylic: from inside a closed dome reads as a tinted pane, not open sky
-  const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x6d6862, roughness: 0.05, transparent: true, opacity: 0.62, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide });
+  // clear, colourless acrylic, dome and inner sheet (user; 5614, 6251, 8408: sky and trees show in their own colours). A pane adds its mirror image and takes a little light: the blending
+  // is 'picture behind x 0.96 + mirror image', not the usual mix, in which so clear a pane would mirror nothing. Through all three faces 88 % is left
+  const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x000000, roughness: 0.05, transparent: true, opacity: 0.04, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, specularIntensity: 0.6, clearcoat: 0.6, clearcoatRoughness: 0.04, depthWrite: false, side: THREE.DoubleSide });
   const lid = new THREE.Mesh(lidGeo, lidMat); lid.position.set(-(sx / 2 + 0.07), 0, 0); lid.renderOrder = 2;
   hinge.add(lid);
   // inner glazing: a flat acrylic sheet under the dome (lifts with it)
-  const paneMat = new THREE.MeshPhysicalMaterial({ color: 0x9a9690, roughness: 0.04, transparent: true, opacity: 0.28, clearcoat: 1, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(sx + 0.06, sz + 0.06), paneMat);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(sx + 0.06, sz + 0.06), lidMat);
   pane.rotation.x = -Math.PI / 2; pane.position.set(-(sx / 2 + 0.07), -0.006, 0); pane.renderOrder = 2; pane.name = 'hekiInnerPane';
   hinge.add(pane);
   const lidFrame = new THREE.Mesh(frameGeometry(sz + 0.16, sx + 0.16, 0.035, 0.03, { r: 0.075, rIn: 0.045 }), mat('plasticWhite'));
   lidFrame.rotation.x = -Math.PI / 2; lidFrame.rotation.z = Math.PI / 2; lidFrame.position.set(-(sx / 2 + 0.07), 0.01, 0); hinge.add(lidFrame);
-  // scissor stays (visible when open)
-  const stays = [];
-  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), mat('plasticGrey')); root.add(st); stays.push({ st, s }); }
+  // two flat stays carry the open lid (inferred: no photo shows the lid from the side). Each is pinned to the side of the lid's frame halfway back and slides with its foot
+  // on the curb; it keeps its length (tests/stays.test.mjs)
+  const SL = sx * 0.55 - 0.050, SZ = sz / 2 + 0.0826, stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0630, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(-sx * 0.55, 0.0060, s * SZ) }); }
 
   // interior frame on the (sloped) ceiling
   const inner = new THREE.Group();
@@ -132,7 +134,7 @@ export function buildHeki(app, group) {
     const N2 = g.attributes.normal; for (let i = 0; i <= NS; i++) { const a2 = i * (NR + 1), b2 = a2 + NR, v = new THREE.Vector3(N2.getX(a2) + N2.getX(b2), N2.getY(a2) + N2.getY(b2), N2.getZ(a2) + N2.getZ(b2)).normalize(); N2.setXYZ(a2, v.x, v.y, v.z); N2.setXYZ(b2, v.x, v.y, v.z); }
     return g;
   })();
-  const grip = new THREE.Mesh(barG, mat('plasticWhite')); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
+  const grip = new THREE.Mesh(barG, inWhite); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
   // side linkages on the lid: slim plate with a dark slot and two screws, where the feet pivot
   const linkMeshes = [];
   for (const sd of [-1, 1]) {
@@ -177,17 +179,13 @@ export function buildHeki(app, group) {
       hinge.rotation.z = -THREE.MathUtils.degToRad(45) * ease.inOut(t);
       handle.rotation.z = Math.min(1, t * 4) * 0.45 + t * 0.55;   // the bow swings down first, then hangs from the rising lid
       for (const s of stays) {
-        const tip = new THREE.Vector3(-sx * 0.55, 0, s.s * (sz / 2 + 0.03)).applyAxisAngle(new THREE.Vector3(0, 0, 1), hinge.rotation.z).add(hinge.position);
-        const base = new THREE.Vector3(sx / 2 + 0.02, 0.05, s.s * (sz / 2 + 0.03));
-        const mid = base.clone().lerp(tip, 0.5);
-        s.st.position.copy(mid);
-        s.st.scale.set(1, 1, 1);
-        s.st.lookAt(tip.clone().applyMatrix4(root.matrixWorld));
-        s.st.scale.z = base.distanceTo(tip) / 0.01;
+        s.b.copy(s.q).applyAxisAngle(AX, hinge.rotation.z).add(hinge.position); const dy = s.b.y - s.a.y; s.a.x = s.b.x + Math.sqrt(SL * SL - dy * dy); s.foot.copy(s.a).y = 0.0570;
+        along.subVectors(s.b, s.a).normalize(); s.st.position.copy(s.a).lerp(s.b, 0.5); s.st.quaternion.setFromRotationMatrix(turn.makeBasis(AX, side.crossVectors(along, AX), along));
         s.st.visible = t > 0.03;
       }
     },
   });
+for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * (sz / 2 + 0.0800)], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
   const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
   const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
   const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };

@@ -75,7 +75,7 @@ export function buildOverhead(g, cab, out) {
   // ---- headliner in one piece, rolled over along the glass
   {
     const xs = []; for (let i = 0; i < 11; i++) xs.push(i / 10 * 0.72); for (let i = 1; i <= 4; i++) xs.push(0.72 + 0.105 * i / 4); for (let i = 1; i <= 27; i++) xs.push(0.825 + 0.175 * i / 27);
-    const W = D.roofRailHalfW - 0.002, zh = [0, 0.05, 0.10, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2115, 0.217, 0.2225, 0.255, 0.285, 0.315, 0.345, 0.375, 0.405, 0.44, 0.50, 0.56, 0.6155, 0.621, 0.6265, 0.66, 0.70, W], zs = [...zh.slice(1).reverse().map((z) => -z), ...zh];      // close together where the visors' pockets and the console's edge are
+    const W = D.roofRailHalfW - 0.002, zh = [0, 0.05, 0.10, 0.134, 0.150, 0.166, 0.182, 0.198, 0.2115, 0.217, 0.2225, 0.255, 0.285, 0.315, 0.345, 0.375, 0.405, 0.44, 0.50, 0.56, 0.6155, 0.621, 0.6265, W], zs = [...zh.slice(1).reverse().map((z) => -z), ...zh];      // close together where the visors' pockets and the console's edge are (it ran out to 0.70 and back again: a black corner stood out of the A-pillar)
     const rows = xs.map((u) => zs.map((z) => { const x = 1.514 + u * (edgeX(z) - 1.514); return [x, headY(x, z) + pocket(x, z), z]; }));
     for (const [a, b] of [[0.0035, 0.0012], [0.0060, 0.0045], [0.0070, 0.0120], [0.0060, 0.0300]]) rows.push(zs.map((z) => { const x = edgeX(z), y = headY(x, z) + b; return [Math.min(x + a, glassX(y, z) - 0.007), y, z]; }));
     mesh(g, skin(rows, [0, -1, 0]), cloth, 'headliner');

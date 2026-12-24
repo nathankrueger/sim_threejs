@@ -176,7 +176,8 @@ export async function installGI(app, D) {
   const level = (zone) => vols.find((q) => q.zone === zone)?.meter ?? 0;   // what a camera would meter in that room
   const tint = (zone) => vols.find((q) => q.zone === zone)?.tint ?? [1, 1, 1];
   const shade = (zone) => vols.find((q) => q.zone === zone)?.shade ?? 1;          // daylight left by the shades, 1 = all open
-  app.gi = { vols, tex, update, irradianceAt, level, tint, shade };
+  app.gi = { letGo(drop) { for (const v of vols) { drop(v.acc); for (const f of v.basesF || []) drop(f); } },      // slim.js: the page is left
+    vols, tex, update, irradianceAt, level, tint, shade };
   app.gi.full = D.giRest.then((rest) => {
     rest.forEach(add);
     for (const v of vols) v.weights = null; sig = ''; update();

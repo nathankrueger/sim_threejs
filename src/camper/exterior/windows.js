@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape, cylinderBetween, rbox } from '../../core/geom.js';
+import { frameGeometry, roundedRectShape, cylinderBetween, rbox, mergeGeometries } from '../../core/geom.js';
+import { addStay } from '../../core/stays.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -196,22 +197,22 @@ function buildS4(app, group, id, label, spec) {
     inner.add(exitLbl);
   }
 
-  // friction stays (both sides)
-  const stayMat = cabin(mat('plasticBlack'), { name: 'windowStay', roughness: 0.55 });
-  // gas struts: body + chrome rod on each side, one instanced draw per part
-  const stays = [];
-  const strutBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.1, 14), mat('plasticBlack'), 2);
-  const strutRod = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.1, 12), stayMat, 2);
-  for (const im of [strutBody, strutRod]) { im.castShadow = true; im.frustumCulled = false; root.add(im); }
-  for (const sx of [-1, 1]) stays.push({ sx, outer: new THREE.Object3D(), rod: new THREE.Object3D() });
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-  const placeCyl = (m, p, q) => {
-    const d = _b.copy(q).sub(p); const L = d.length();
-    m.position.copy(p).addScaledVector(d, 0.5);
-    m.quaternion.setFromUnitVectors(_up, d.normalize());
-    m.scale.set(1, L / 0.1, 1);
-  };
+  // gas struts, one beside each jamb (3110–3112): the tube hangs on a black block high on the jamb, the rod ends beside the corner latch at the sash's lower edge.
+  // Tube and rod keep their lengths, the rod slides (tests/stays.test.mjs). One instanced draw per part
   const maxAng = spec.exit ? 0.95 : 0.62;
+  const stayMat = cabin(mat('plasticBlack'), { name: 'windowStay', roughness: 0.55 }), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AX = V(1, 0, 0), ONE = V(1, 1, 1), dir = V(0, 0, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), inn = 0.022;      // inn: how far the struts stand inside the jambs
+  const zs = Math.max(-0.0225, 0.0085 - depthIn), lowY = -sashH + 0.044 + IN.y[0] - spec.y[0], stays = [-1, 1].map((s) => { const x = off[0] + s * (w / 2 - inn); return { s, a: V(x, off[1] + h * 0.36, zs), b: V(0, 0, 0), q: V(x, lowY, zs - 0.004) }; });      // zs: between the pane and the pulled-up shade
+  const span = (s, ang) => dir.copy(s.b.copy(s.q).applyAxisAngle(AX, -ang).add(hinge.position)).sub(s.a).length();
+  let short = 9, long = 0; for (let i = 0; i <= 12; i++) { const L = span(stays[0], maxAng * i / 12); short = Math.min(short, L); long = Math.max(long, L); }
+  const tubeL = Math.min(0.2, short * 0.55), rodL = long - tubeL + 0.012;
+  const cyl = (r, y0, y1, n) => new THREE.CylinderGeometry(r, r, y1 - y0, n).translate(0, (y0 + y1) / 2, 0);
+  const strutBody = new THREE.InstancedMesh(mergeGeometries([cyl(0.0045, 0, tubeL - 0.008, 14), cyl(0.0037, tubeL - 0.008, tubeL, 14)].map((g) => g.toNonIndexed())), mat('plasticBlack'), 2);
+  const strutRod = new THREE.InstancedMesh(cyl(0.0024, -rodL, 0, 12), stayMat, 2);
+  for (const im of [strutBody, strutRod]) { im.castShadow = true; im.frustumCulled = false; root.add(im); }
+  { // the blocks: on the jamb with a stud through the tube's end; on the pane, up against the corner latch
+    const jamb = w / 2 - 0.0055, up = [], low = []; for (const s of stays) { up.push(new THREE.BoxGeometry(jamb - w / 2 + inn + 0.0058, 0.022, 0.0100).translate(off[0] + s.s * (jamb + w / 2 - inn - 0.0058) / 2, s.a.y, s.a.z)); low.push(new THREE.BoxGeometry(0.014, 0.018, -0.0155 - s.q.z + 0.0036).translate(s.q.x, s.q.y - 0.004, (-0.0155 + s.q.z - 0.0036) / 2)); }
+    const p = new THREE.Mesh(mergeGeometries(up), mat('plasticBlack')), q = new THREE.Mesh(mergeGeometries(low), mat('plasticBlack')); p.name = 'windowStayBlocks'; p.castShadow = q.castShadow = true; root.add(p); sash.add(q); }
+
 
   // --- actuators ---
   const state = { screen: 0, shade: 0 };
@@ -221,20 +222,11 @@ function buildS4(app, group, id, label, spec) {
       const latchT = seg(t, 0, 0.12), swing = ease.inOut(seg(t, 0.12, 1));
       for (const L of latches) L.lever.rotation.z = -L.side * latchT * Math.PI / 2;
       hinge.rotation.x = -swing * maxAng;
-      // stays: fixed point on the frame side, moving point at sash bottom corner
-      hinge.updateMatrix();
-      for (const s of stays) {
-        const p = _a.set(s.sx * (w / 2 - 0.022), h * 0.36, -0.024); // black end block high on the jamb
-        const q = new THREE.Vector3(s.sx * (w / 2 - 0.022), -sashH + 0.05, -0.018).applyMatrix4(hinge.matrix);
-        const dir = q.clone().sub(p);
-        const outerEnd = p.clone().addScaledVector(dir.clone().normalize(), Math.min(dir.length() - 0.02, 0.2));
-        placeCyl(s.outer, p, outerEnd);
-        placeCyl(s.rod, p, q);
-      }
-      stays.forEach((s, i) => { s.outer.updateMatrix(); s.rod.updateMatrix(); strutBody.setMatrixAt(i, s.outer.matrix); strutRod.setMatrixAt(i, s.rod.matrix); });
+      stays.forEach((s, i) => { const L = span(s, swing * maxAng); _q.setFromUnitVectors(UP, dir.divideScalar(L)); strutBody.setMatrixAt(i, _m.compose(s.a, _q, ONE)); strutRod.setMatrixAt(i, _m.compose(s.b, _q, ONE)); });
       strutBody.instanceMatrix.needsUpdate = strutRod.instanceMatrix.needsUpdate = true;
     },
   });
+  stays.forEach((s, i) => addStay({ name: `${id} ${s.s < 0 ? 'left' : 'right'}`, act: sashAct, space: root, a: s.a, b: s.b, foot: [off[0] + s.s * (w / 2 - 0.006), s.a.y, s.a.z], move: hinge, tip: [s.q.x, s.q.y, -0.016], tube: strutBody, rod: strutRod, i, radius: 0.0045, own: [mat('plasticBlack').name, 'windowStay'] }));
   markDynamic(hinge, scr, scrRail, shadeCloth.mesh, shRail, latches.map((L) => L.lever), strutBody, strutRod);
   const applyBlinds = () => {
     const sb = top - state.screen * openH; // screen bottom edge

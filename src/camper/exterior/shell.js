@@ -100,6 +100,8 @@ export function buildShell(app, group) {
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
+  // Their rear end stands inside the lower body, across the hold under the stairs: through the open hatch it was a pale wall with the tub going through it (3058: dark and empty). Nobody sees it from anywhere else
+  for (const { band } of slabs) { const P = band.attributes.position, I = band.index, n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i), keep = []; for (let i = 0; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)]; if (t.some((k) => P.getX(k) > bx0 + 0.001)) keep.push(...t); } band.setIndex(keep); }
   // The strip of basement between wing and bed rail (9458, 2824, 5546) wears a skin 1 mm in front of the wall that shows only its outer side. Two reasons. The sink
   // cabinet's bottom reaches out under the passenger wing (sinkWell below) and its hole goes through wall and wing: from outside both are whole there, while from the
   // cabin the cabinet stays open behind the skin (core/lightzones.js knows it by its place and counts it as outdoors). And the baked light, whose points stand 24 cm
@@ -110,7 +112,7 @@ export function buildShell(app, group) {
     const wall = (x0, x1, z) => { const g = new THREE.PlaneGeometry(x1 - x0, Y1 - Y0); if (s < 0) g.rotateY(Math.PI); parts.push(g.translate((x0 + x1) / 2, (Y0 + Y1) / 2, s * z)); };
     wall(xS, 1.270, hs); wall(C.rearLower.frontX - 0.010, xS + 0.001, hs + 0.09); parts.push(new THREE.PlaneGeometry(0.09, Y1 - Y0).rotateY(Math.PI / 2).translate(xS + 0.001, (Y0 + Y1) / 2, s * (hs + 0.045)));
   }
-  { const Zi = hs - 0.033, Z1 = w.z + e; parts.push(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge
+  { const Zi = hs - 0.033, Z1 = w.z + e, wing = new THREE.Mesh(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2), gel); boxProjectUV(wing.geometry, 0.5); wing.name = 'wingSkin'; wing.userData.exPart = 'shellLower'; wing.receiveShadow = true; wing.castShadow = false; wing.userData.noCast = true; group.add(wing); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge. Plain gelcoat: core/gloss.js lights the whole underside
   const sg = mergeGeometries(parts); boxProjectUV(sg, 0.5);
   const skin = new THREE.Mesh(sg, slot); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
   app.onUpdate(() => slot.color.copy(gel.color).multiplyScalar(app.explode?.active ? 1 : 1.75));
@@ -367,7 +369,7 @@ function seamInterruptions() {
     z.push({ min: [x0 - flange - 0.006, y0 - flange, zz[0]], max: [x1 + flange + 0.006, y1 + flange, zz[1]] });
   };
   for (const [k, c] of Object.entries(OPENINGS.compartments)) if (k !== 'shower' && (c.wall === 'right' || c.wall === 'left')) // (fill hatch sits below the seam)
-    side(c.wall, c.x[0], c.x[1], c.y[0], c.y[1], 0.035);
+    side(c.wall, c.x[0], c.x[1], c.y[0], c.y[1], 0.020);      // it runs right up to the frame (3129)
   for (const w of Object.values(OPENINGS.windows)) if (w.wall === 'right' || w.wall === 'left') side(w.wall, w.x[0], w.x[1], w.y[0], w.y[1], 0.05);
   return z;
 }

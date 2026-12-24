@@ -14,7 +14,7 @@ import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
-import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
+import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
@@ -48,6 +48,7 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
+letGoOnLeave(app);
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
 const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
@@ -101,7 +102,8 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
-await arrived(); lap('forest and light'); const phone = app.quality === 'mobile';
+await arrived(); try { app.gi?.update(); } catch (e) { console.warn('[gi]', e.message); } lap('forest and light');      // (which of the two came first must not show: the mix of the baked light asks whether the photo's day is on)
+ const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30)); lap('slim');

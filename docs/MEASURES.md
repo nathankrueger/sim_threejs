@@ -41,6 +41,8 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | 3rd step | 59 x 21.5 cm, tread y 1.187, rail y 1.341, middle z 0.066 | 5813, 8330 | A |
 | Ladder | rails z -0.835 and -0.531, 13 cm off the wall; treads y 1.294 + 0.3075 each | 5813, 5911, 3059 | A |
 | Rear jacks | tube 5.3 cm, middle z -1.142 and 1.117, head's underside y 1.891 and 1.874, foot 0.64 | 5813, 5597, 5683 | A |
+| Front jacks | tube 5.3 cm, middle x 1.525 z 1.152 (both sides), head's underside y 1.918, sleeve's lower end 0.628 (driver) and 0.605, foot 0.613 and 0.569; hinge x 1.399 z 1.162; side plate's rear corner x 1.240, lower edge y 1.483 | 3061, 3062, 5683, 8489, 9458, 2824, 5546, 1370 | A |
+| Front tie-downs | hook x 1.188 z 1.131 y 1.534; middle of the frame plate x 1.364 z 1.121 y 0.598 | 3061, 5683, 8489, 1370, 2824, 9458 | A, plate B |
 
 ## Heights inside
 
@@ -99,6 +101,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |
+| Ledges beside the bed | top y 2.495, front edge at z 0.812; lids 44.5 x 27 cm and 2 cm thick, lying on it: x 2.067 to 2.512 and 2.564 to 3.009, z 0.834 to 1.104 | 3079, 3083, 3088, 3089 within 1 cm | A |
 
 A window's `inner` rectangle is the hole in its cream frame inside; the outer one is the dark pane. They belong to one window and move together.
 

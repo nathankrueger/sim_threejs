@@ -27,7 +27,7 @@ THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
 `;
 
 // materials with a shader of their own whose changes depend on nothing but the name of the change (no values of their own), and that leave the corners where they are
-const SAFE = /^(hatchbox[01]onBeforeCompile\(\) \{\}|exteriorUber|tricks)$/;
+const SAFE = /^(hatchbox[01]onBeforeCompile\(\) \{\}|exteriorUber|tricks|gelGloss5[\d.|]+)$/;
 const LIVE = new Set(['uuid', 'name', 'version', 'userData', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'onBeforeCompile', 'customProgramCacheKey', '_listeners']);
 const text = (v) => (v == null || typeof v !== 'object' ? String(v) : v.isTexture ? v.uuid : v.toArray ? v.toArray().join() : JSON.stringify(v));
 const look = (m) => Object.keys(m).filter((k) => !LIVE.has(k)).sort().map((k) => k + '=' + text(m[k])).join('|');      // everything but the values in the table
@@ -82,7 +82,7 @@ class Batch extends THREE.Mesh {
     } else for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } }
     this._multiDrawCount = n;
   }
-  onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)], order.how); }
+  onBeforeRender() { this.pieces(this.warm || this.lists[Math.max(0, depth)], order.how); }                 // `warm`: one part, whatever can be seen (warmup.js)
   onBeforeShadow() { this.pieces(this.sun, 'place'); this.sun.length = 0; }                  // nothing is painted there
 }
 let depth = -1; const order = { how: 'join' };
@@ -113,7 +113,7 @@ class Table {
 export function installBatches(app, { least = 2 } = {}) {
   const groups = new Map(), scene = app.scene; app.root.updateMatrixWorld(true);
   app.root.traverse((o) => { const k = kind(o); if (!k) return; const g = groups.get(k.key); if (g) g.parts.push(o); else groups.set(k.key, { use: k.use, own: k.own, parts: [o] }); });
-  const list = [...groups.values()].filter((g) => g.parts.length >= least), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;
+  const list = [...groups.values()].filter((g) => g.parts.length >= (/^gelGloss/.test(g.own?.key()) ? 1 : least)), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;      // glossy gelcoat even when there is only one part: drawn by itself it would need a shader of its own
   const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
   const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
   const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
