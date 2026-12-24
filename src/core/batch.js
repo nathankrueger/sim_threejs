@@ -70,7 +70,9 @@ class Batch extends THREE.Mesh {
   /** place for so many more pieces */
   room(n) { this.most += n; this._multiDrawStarts = new Int32Array(this.most); this._multiDrawCounts = new Int32Array(this.most); }
   /** the list → pieces of the buffer, neighbours joined (the list comes in the order of the scene, which is the buffer's). `how`: 'place' leaves it so, the fewest
-   *  pieces; 'near' puts the nearest part first, so that chips which paint whatever comes do not paint what is covered later; 'join' joins first, then nearest first */
+   *  pieces; 'join' joins, then puts the
+   *  nearest first, so that chips which paint whatever comes do not paint what is covered later; 'near' sorts every part: ten times the pieces, no quicker, and
+   *  browsers on Windows and macOS send each piece by itself */
   pieces(list, how) {
     const S = this._multiDrawStarts, C = this._multiDrawCounts, u = this.unit; let n = 0;
     if (how === 'near') list.sort((a, b) => a.z - b.z); else { let at = -1; for (const p of list) { if (p.start < at) { list.sort((a, b) => a.start - b.start); break; } at = p.start; } }
@@ -83,7 +85,7 @@ class Batch extends THREE.Mesh {
   onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)], order.how); }
   onBeforeShadow() { this.pieces(this.sun, 'place'); this.sun.length = 0; }                  // nothing is painted there
 }
-let depth = -1; const order = { how: 'near' };
+let depth = -1; const order = { how: 'join' };
 
 // not `flat`, though all corners of a part have the same values: on Apple's chips every draw with a flat value has its triangle list rewritten first (user: "a bit slower")
 function inject(sh, own) {
@@ -119,7 +121,7 @@ export function installBatches(app, { least = 2 } = {}) {
   r.render = function (s, c) { depth++; const e = eyes[depth]; if (e) { e.cam = c; e.known = e.framed = false; e.cone = c.isPerspectiveCamera && !s.overrideMaterial; } for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
   shadows.render = function (...a) { inSun = true; for (const b of batches) b.sun.length = 0; try { return sun.apply(this, a); } finally { inSun = false; send(); } };
   const send = () => { if (table.changed) { table.changed = false; table.tex.needsUpdate = true; } };
-  order.how = app.tiled ? 'place' : 'near'; let worn = null, flatParts = null;
+  order.how = app.tiled ? 'place' : 'join'; let worn = null, flatParts = null;
   const st = {
     on: true, fine: true, sorted: false, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's

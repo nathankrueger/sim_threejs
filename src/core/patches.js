@@ -53,7 +53,7 @@ class Singles {
     const list = [], B = app.batch;
     this.arm = (q, o, cam, mat) => {
       const e = B.eye(cam); if (!e) return; if (!q.fresh) q.place(o.matrixWorld.elements); if (q.whole) return; list.length = 0; const c = app.detailCull;
-      q.pick(list, e.planes, mat.side !== THREE.DoubleSide ? e.pos : null, mat.side === THREE.BackSide, c?.holesFor(o, cam) || null, e.pos); if (B.order.how !== 'place') list.sort((a, b) => a.z - b.z);
+      q.pick(list, e.planes, mat.side !== THREE.DoubleSide ? e.pos : null, mat.side === THREE.BackSide, c?.holesFor(o, cam) || null, e.pos); if (B.order.how === 'near') list.sort((a, b) => a.z - b.z);
       if (S.length < list.length) { S = new Int32Array(list.length * 2); C = new Int32Array(list.length * 2); } n = 0; for (const p of list) { if (n && S[n - 1] + C[n - 1] === p.start) C[n - 1] += p.count; else { S[n] = p.start; C[n++] = p.count; } } armed = true;
     };
     this.off = () => { armed = false; };
