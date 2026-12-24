@@ -105,7 +105,7 @@ const gen = {
       flat(0, 0.050, 0.0032, 0.11, 0.05, 0.6, 0.004), flat(1, 0.060, 0.0040, -0.14, -0.07, 0.1, 0.006), flat(2, 0.045, 0.0030, 0.13, 0.10, 0.8, 0.004), flat(3, 0.050, 0.0045, -0.09, -0.01, 0.3, 0.007),
       flat(4, 0.055, 0.0036, 0.15, -0.10, 0.0, 0.004), flat(5, 0.050, 0.0048, 0.08, 0.06, 0.9, 0.008), flat(6, 0.060, 0.0033, -0.12, 0.07, 0.3, 0.004), [0.525, 0.6, { z: 0.052, w: 0.0042, y: 0.10, tone: 0, warm: 0, amp: 0.006, pores: 0, end: true }],
       [0.6, 0.9, { z: 0.066, w: 0.0060, y: 0.030, tone: -0.06, warm: 0.45, amp: 0.004, rise: 0.075, wob: 0.0034, line: 0.36 }], [0.9, 1.2, { z: 0.070, w: 0.0054, y: -0.045, tone: -0.10, warm: 0.25, amp: 0.005, rise: -0.070, wob: 0.0034, line: 0.36 }],
-    ], { seed: 101, light: hex('#c6ab8c'), mid: hex('#907a63'), dark: hex('#443a33'), poreDepth: 1.0, ringDepth: 0.27, relief: 0.30, gloss: 0.50, flecks: 0.17, mean: [0.1385, 0.1010, 0.0690] });      // a fifth of what the wallpaper throws back (5576, 3067, 3085, 6178)
+    ], { seed: 101, light: hex('#c6ab8c'), mid: hex('#907a63'), dark: hex('#443a33'), poreDepth: 1.0, ringDepth: 0.27, relief: 0.30, gloss: 0.50, flecks: 0.17, mean: [0.1210, 0.0880, 0.0600] });      // a fifth of what the wallpaper throws back (5576, 3067, 3085, 6178)
   },
   // oak veneer, stained charcoal: every fixed panel, face frame and the wall at the dinette (3110, 3122, 3096, 3103). Broad arches 10-20 cm wide of dark wavy
   // lines with calm fields between them, straight lines only toward the sides of a leaf; satin, so it goes pale grey in raking light
