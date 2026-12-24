@@ -15,8 +15,8 @@ How things are counted:
 | Status | Corrections |
 |---|---:|
 | fixed: the code, the notes or a commit shows it | 319 |
-| fixed?: probably, but nothing on record proves it | 57 |
-| in progress: being worked on, or not yet committed | 5 |
+| fixed?: probably, but nothing on record proves it | 61 |
+| in progress: being worked on, or not yet committed | 1 |
 | open: not started | 2 |
 | **Total** | **383** |
 
@@ -38,7 +38,7 @@ How things are counted:
 | Camper shell, roof and trim | 41 | – |
 | Truck body | 40 | – |
 | Lights and lighting | 35 | – |
-| Camera, walking, performance | 30 | 4 |
+| Camera, walking, performance | 30 | – |
 | Entry and screen door | 22 | – |
 | Buttons and controls (UI) | 21 | – |
 | Kitchen | 21 | – |
@@ -53,7 +53,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **383** | **7** |
+| **Total** | **383** | **3** |
 
 ## Repeat offenders
 
@@ -426,7 +426,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 314 | 12-23 13:28 | 425 | light comin in from edges of heatsheild when covering windows which is realistic and good, make it slightly less light | Lights and lighting | fixed |
 | 315 | 12-23 13:29 | 426 | door can only be opened with black slider to the left (such that latch is exposed for your hand). | Entry and screen door | fixed |
 | 316 | 12-23 13:31 | 427 | do better | Propane and outside hatches | fixed |
-| 317 | 12-23 13:32 | 432 | sometimes it gets very slow | Camera, walking, performance | in progress |
+| 317 | 12-23 13:32 | 432 | sometimes it gets very slow | Camera, walking, performance | fixed? |
 | 318 | 12-23 13:34 | 433 | it overdoes it -- "problem repeatedly occured" | Camera, walking, performance | fixed? |
 | 319 | 12-23 13:34 | 435 | on the phone swap crouch button with = hamburger | Buttons and controls (UI) | fixed? |
 | 320 | 12-23 13:35 | 436 | the bottom of the plumbing cabinet is part of the rounded bottom edge, i think this is wrong | Camper shell, roof and trim | fixed? |
@@ -466,7 +466,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 354 | 12-23 14:32 | 499 | lighting seems regressed in this build | Lights and lighting | fixed |
 | 355 | 12-23 14:33 | 500 | i was seeing strange lighting inside the cab in a few instances | Lights and lighting | fixed? |
 | 356 | 12-23 14:34 | 501 | jaggies | Dots, dashes and shimmer | fixed |
-| 357 | 12-23 14:34 | 502 | i need speedup with same quality | Camera, walking, performance | in progress |
+| 357 | 12-23 14:34 | 502 | i need speedup with same quality | Camera, walking, performance | fixed? |
 | 358 | 12-23 14:43 | 508 | the little pull tag here is not on the joint its next to the joint to pin the tv from moving during transit | Bed and cabover | fixed |
 | 359 | 12-23 14:45 | 509 | these pistons are the same color as the handles, bronzed | Cabinets and drawers | fixed |
 | 360 | 12-23 14:47 | 513 | this should not be bright, its like the clock, it's lcd grey | Cabinets and drawers | fixed |
@@ -488,8 +488,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 376 | 12-23 19:57 | 567 | i got the warming up all the way back to 1s and then went through the loading seq again on the iphone | Camera, walking, performance | fixed? |
 | 377 | 12-23 19:59 | 571 | what is this dipstick in the intake manifold hehe | Engine and sound | fixed |
 | 378 | 12-23 20:02 | 572 | hood was open, did an explode, exited explode, closed lid, hood stayed open | Camera, walking, performance | fixed |
-| 379 | 12-23 20:06 | 579 | it feels a bit slower | Camera, walking, performance | in progress |
-| 380 | 12-23 20:09 | 581 | performance needs to be as good or better as you add functionality | Camera, walking, performance | in progress |
+| 379 | 12-23 20:06 | 579 | it feels a bit slower | Camera, walking, performance | fixed? |
+| 380 | 12-23 20:09 | 581 | performance needs to be as good or better as you add functionality | Camera, walking, performance | fixed? |
 | 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | fixed |
 | 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
