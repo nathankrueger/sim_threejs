@@ -14,7 +14,7 @@ import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
-import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
+import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
@@ -48,6 +48,7 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
+letGoOnLeave(app);
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
 const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');

@@ -82,7 +82,7 @@ class Batch extends THREE.Mesh {
     } else for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } }
     this._multiDrawCount = n;
   }
-  onBeforeRender() { this.pieces(this.lists[Math.max(0, depth)], order.how); }
+  onBeforeRender() { this.pieces(this.warm || this.lists[Math.max(0, depth)], order.how); }                 // `warm`: one part, whatever can be seen (warmup.js)
   onBeforeShadow() { this.pieces(this.sun, 'place'); this.sun.length = 0; }                  // nothing is painted there
 }
 let depth = -1; const order = { how: 'join' };
