@@ -39,6 +39,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - **Lights (`lights.js`):** `createLight({id, label, group, parent, position, kind: 'point'|'spot'|'none', intensity, distance, lenses, lensColor, lensGlow, clickTargets, register, on})` returns `{set(on), toggle(), on, setDim(d)}`.
   - Lights are created once and switched by intensity, so toggling never triggers a shader recompile.
   - **Real-light budget:** truck ≤ 10, camper exterior ≤ 10, camper interior ≤ 20. Use `kind:'none'` (emissive only) for markers and indicator LEDs.
+  - **LED strips (awnings):** one lamp per awning stands for all its strips. Its row in the lamp table (`shaderdata.js`, 3.w = 1) points at the strips' own rows (ends, light per metre, where they face), and `lzStrips()` in `lightzones.js` adds up exactly what a surface gets from them: cloth, walls and ground are lit as by a 3 m strip and the light follows the arms. No extra lamp and no extra kind of shader; while they are off it costs nothing. The `Strips` class in `camper/exterior/awnings.js` keeps the bands and the table in step.
 - **Audio (`audio.js`):**
   - `noiseLoop({type, filters, gain, object, zone})` and `toneLoop(...)` return `{setLevel}`.
   - `playSfx('click'|'switch'|'latch'|'thunk'|'drawer'|'igniter'|'whoosh'|'flush'|'beep'|'chime', object, {zone})`.
@@ -202,6 +203,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `labels` | lettering in the cab that is cut off at the edge of its picture or lies under the part it is printed on |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
+| `awning` | awning arms coming through the cloth, awnings touching the wall, ladder, door or lamps, a gap between cloth and roll (40 steps from in to out) |
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
 | `touch` | parts that float: every connected piece of every mesh must hang on the shell, the truck or the ground through pieces that touch (1 mm), at rest and with each of the 129 movements at its other end. What may hang free, and why, and what is still open stands in `scripts/touch/allowed.mjs` |
 

@@ -95,6 +95,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
 | Side awning, stowed | cover y 3.15 to 3.23, folded arms 3.08 to 3.15, front at z 1.36, gap between the arms x -0.44 to -0.36 | 9458, 5546, 2824 | A |
+| Side awning, out | the roll itself travels (Carefree Latitude, maker's manual 070005-301): 2.15 m, 5.25° down, roll at y 2.99, z 3.46; arms hinge at x -1.625 and 1.050 on the wall (y 3.11), elbows 16 cm under the straight line, valance 24 cm | owner's night photo of 2026-12-24, camera solved from 11 points; the strips' ends met within 2.4 px of 497 | C |
 | Rear awning, stowed | arms at z -0.956 and 0.961, their ends y 1.846, foot 1.566; roller y 3.27, 11 cm off the wall; housings y 3.112 to 3.335 | 5813, 5597, 5683, 2824 | A |
 | Rear awning, out | roller 2.23 m from the wall at y 3.17, elbow 1.04 m at 2.41, joint on the wall y 3.022 | 8330 | C |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |

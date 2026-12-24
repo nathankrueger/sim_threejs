@@ -155,7 +155,7 @@ export async function installGI(app, D) {
     lift = app.giLift?.() ?? null;
     doors = app.cabDoorways?.() ?? []; const open = doors.join();
     let s = `${day}|${sky.getHexString()}|${app.timeOfDay.toFixed(3)}|${lift ? 1 : 0}|${open}`;
-    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] * (id === 'int.bath' ? BATH : BOUNCE[v.zone]) : 0; return [k, k, k]; }));
+    const wts = vols.map((v) => v.bases.map((id, b) => { const dl = DAYLIGHT[v.zone]; if (id.includes('@')) { const [kind, hole] = id.split('@'), q = (kind === 'day') === day ? -dl * Math.round(24 * (1 - (app.daylight?.[hole]?.() ?? 1))) / 24 : 0; return day ? [q, q, q] : [q * sky.r, q * sky.g, q * sky.b]; } if (b === 0) return day ? [dl, dl, dl] : [0, 0, 0]; if (b === 1) return day ? [0, 0, 0] : [sky.r * dl, sky.g * dl, sky.b * dl]; const L = getLight(id)?.light, k = L ? L.intensity / v.ref[b] * (id === 'int.bath' ? BATH : BOUNCE[v.zone]) : 0, c = L?.userData.bounce; return c ? c.map((x) => x * k) : [k, k, k]; }));
     s += wts.map((w) => w.map((x) => x[0].toFixed(3)).join()).join('|');
     if (s === sig) return; sig = s;
     vols.forEach((v, i) => {

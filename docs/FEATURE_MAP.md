@@ -131,7 +131,7 @@ Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the wat
 **Exterior:**
 - rear porch light (5813)
 - passenger-side porch/awning light (1370)
-- awning LED strips
+- awning LED strips: side awning under both pieces of both arms and along the roll, rear awning along the roll and under the cloth's rail on the wall (owner's night photo, 2026-12-24)
 - 5 amber cabover marker lights (2772, 8450)
 - 3 red rear clearance lights
 - corner and side markers
