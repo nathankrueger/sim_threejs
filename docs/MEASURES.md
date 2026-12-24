@@ -35,6 +35,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Middle of the roof | low gable, 3.44 at the rear, 3.46 at most; step at \|z\| 0.64 to 0.68; shoulders fall 19 cm per metre | 5597, 5813, 8489, 5614 | B |
 | Cabover underside | y 2.143 | drawing: 46 in | A |
 | Steps in the rear wall (outer zones 1.8 cm proud) | \|z\| 0.615 to 0.665 on the driver side, 0.605 to 0.655 on the passenger side | 5813, 5911 | A |
+| The same step, passenger side, height by height (NOT built: the model's is upright) | its middle: z 0.60 at y 3.14, 0.615 at 2.67, 0.635 at 2.28, 0.65 at the seam (2.01), 0.64 at 1.81, 0.625 at 1.61, 0.61 at the lettering (1.29) and 0.60 at 1.01; it runs through the dash of "10-2EXCD", and the W and K stand clear of it on the flat | 5813; 5911 agrees from the roof to the seam, but stays at 0.645 below it; 3057 for the dash | B |
 | Rear deck | top y 0.975, front edge x -2.650, its straight middle z -0.311 to 0.445, corners x -2.355, \|z\| 1.203; lip 4.6 cm | 5813, 5911, 8330, 5683 | A |
 | Folding steps | bolts x -2.621, y 0.8725; upper tread's edge x -2.855, y 0.761; lower one x -3.073, y 0.555, 57.7 cm wide between the plates | 5813, 5911, 8330 | A |
 | 3rd step | 59 x 21.5 cm, tread y 1.187, rail y 1.341, middle z 0.066 | 5813, 8330 | A |
