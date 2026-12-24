@@ -63,7 +63,8 @@ function uberMaterial(side, envI) {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm;\nvarying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;')
-      .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('float roughnessFactor = roughness;', 'float roughnessFactor = vRM.x;'))
+      .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n#define noSun ( vRM.x > 5.0 ? 1.0 : 0.0 )')      // parts that want no direct sun (core/lightzones.js) carry a mark on their roughness
+      .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('float roughnessFactor = roughness;', 'float roughnessFactor = vRM.x > 5.0 ? vRM.x - 10.0 : vRM.x;'))
       .replace('#include <metalnessmap_fragment>', THREE.ShaderChunk.metalnessmap_fragment.replace('float metalnessFactor = metalness;', 'float metalnessFactor = vRM.y;'));
   };
   m.customProgramCacheKey = () => 'exteriorUber';
@@ -101,7 +102,7 @@ function bake(m, toAnchor, withUv, uber) {
   if (!withUv && g.attributes.uv) g.deleteAttribute('uv');
   if (uber) {
     const n = g.attributes.position.count, c = m.material.color, col = new Float32Array(n * 3), rm = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rm[i * 2] = m.material.roughness; rm[i * 2 + 1] = m.material.metalness; }
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rm[i * 2] = m.material.roughness + (m.material.userData.noSun ? 10 : 0); rm[i * 2 + 1] = m.material.metalness; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rm', new THREE.BufferAttribute(rm, 2));
   }
   const mat = new THREE.Matrix4().multiplyMatrices(toAnchor, m.matrixWorld);

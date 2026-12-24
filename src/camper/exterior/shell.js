@@ -95,9 +95,10 @@ export function buildShell(app, group) {
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
   // the sink cabinet's bottom reaches out of the basement under the passenger wing (sinkWell below) and its hole goes through the basement's wall. Seen from outside
-  // the wall is whole there, one even pale strip between wing and bed rail (9458, 2824): a skin in the wall's own plane that shows only its outer side, so that
+  // wall and wing are whole there, one even pale strip between wing and bed rail (9458, 2824): a skin in the wall's own plane, another under the wing, that show only their outer side, so that
   // from the cabin the cabinet stays open behind it. core/lightzones.js knows it by its place and counts it as outdoors
-  const w = SINK_WELL, e = 0.004, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.012, Z = C.basementHalfWidth + 0.001, sg = new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z); boxProjectUV(sg, 0.5);
+  const w = SINK_WELL, e = 0.012, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, Z = C.basementHalfWidth + 0.001, Z1 = w.z + e, Zi = Z - 0.033;      // Zi: the second one reaches in over the wall's rounded upper edge
+  const sg = mergeGeometries([new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z), new THREE.PlaneGeometry(X1 - X0, Z1 - Zi).rotateX(Math.PI / 2).translate((X0 + X1) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)]); boxProjectUV(sg, 0.5);
   const skin = new THREE.Mesh(sg, gel); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
   const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL])].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
