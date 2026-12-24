@@ -31,7 +31,7 @@ const toLin = Array.from({ length: 256 }, (_, i) => (i <= 10 ? i / 255 / 12.92 :
  * mean: average colour the surface has to have, linear light, so that a change of pattern never changes the brightness of the room.
  * small: the colours too are kept at half size. squash: how much longer than wide a pixel is (its slopes along the grain are that much gentler)
  */
-function save(name, col, hgt, rough, strength, { small = false, mean = null, squash = 1, quality = 86 } = {}) {
+function save(name, col, hgt, rough, strength, { small = false, mean = null, squash = 1, quality = 86, only = 'cnr' } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tex-')), w2 = SX / 2, h2 = SY / 2; fs.mkdirSync(OUT, { recursive: true });
   const avg = () => { const m = [0, 0, 0], n = SX * SY; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) m[c] += toLin[col[i * 3 + c]] / n; return m; };
   if (mean) for (let k = 0; k < 2; k++) { const lut = avg().map((v, c) => Uint8Array.from({ length: 256 }, (_, i) => Math.round(Math.min(255, toByte(toLin[i] * mean[c] / v))))); for (let i = 0; i < col.length; i++) col[i] = lut[i % 3][col[i]]; }
@@ -42,13 +42,14 @@ function save(name, col, hgt, rough, strength, { small = false, mean = null, squ
   execFileSync('python3', ['-c', `
 import sys
 from PIL import Image
-t,o,small,cq=sys.argv[1:5]
+t,o,small,cq,only=sys.argv[1:6]
 for k,q in (('c',int(cq)),('n',90),('r',80)):
+  if k not in only: continue
   im=Image.open(t+'/'+k+'.ppm')
   if k=='c' and small=='1': im=im.resize((im.width//2,im.height//2),Image.BOX)
   im.save(o+'_'+k+'.webp',quality=q,method=6)
-`, tmp, OUT + name, small ? '1' : '0', String(quality)]); fs.rmSync(tmp, { recursive: true });
-  console.log(name, 'mean linear', avg().map((v) => v.toFixed(4)).join(' '), ['c', 'n', 'r'].map((k) => `${k} ${(fs.statSync(`${OUT}${name}_${k}.webp`).size / 1024) | 0}K`).join(' '));
+`, tmp, OUT + name, small ? '1' : '0', String(quality), only]); fs.rmSync(tmp, { recursive: true });
+  console.log(name, 'mean linear', avg().map((v) => v.toFixed(4)).join(' '), [...only].map((k) => `${k} ${(fs.statSync(`${OUT}${name}_${k}.webp`).size / 1024) | 0}K`).join(' '));
 }
 
 // ---------------------------------------------------------------------------------------------------- oak
@@ -60,8 +61,8 @@ for k,q in (('c',int(cq)),('n',90),('r',80)):
  * rise: how far the log tapers toward the cut over one tile. It opens the flames into long V's, but the ends of the tile no longer
  * meet, so parts must stay inside one tile along the grain (kit.js picks the offsets). pores, ring: how strongly pores and rings show on this board.
  */
-function wood(name, [W, H], TU, TV, boards, { seed, light, mid, dark, poreDepth, ringDepth, relief, gloss, mean, strength = 1.1 }) {
-  SX = W; SY = H; const N = W * H, pv = H / TV, pu = W / TU, R = rng(seed), early = new Float32Array(N), pore = new Float32Array(N), n = [1, 2, 3, 4, 5].map((k) => makeNoise(seed + k));
+function wood(name, [W, H], TU, TV, boards, { seed, light, mid, dark, poreDepth, ringDepth, relief, gloss, mean, strength = 1.1, flecks = 0 }) {
+  SX = W; SY = H; const N = W * H, pv = H / TV, pu = W / TU, R = rng(seed), early = new Float32Array(N), pore = new Float32Array(N), pale = new Float32Array(N), n = [1, 2, 3, 4, 5].map((k) => makeNoise(seed + k));
   const rowB = new Int16Array(H); boards.forEach(([a, b], k) => { for (let y = Math.round(a * pv); y < Math.round(b * pv); y++) rowB[wrap(y, H)] = k; });
   for (let y = 0; y < H; y++) {
     const k = rowB[y], [v0, v1, b] = boards[k], yc = y / pv - (v0 + v1) / 2 - b.y, ph = k * 1.7;
@@ -77,10 +78,11 @@ function wood(name, [W, H], TU, TV, boards, { seed, light, mid, dark, poreDepth,
     }
   }
   const mm = pu / 1000, across = pv / 1000;
-  for (let i = 0, M = TU * TV * 1e6 * 0.55 | 0; i < M; i++) {                                                                     // tries per mm²
+  for (let i = 0, M = TU * TV * 1e6 * 0.46 | 0; i < M; i++) {                                                                     // tries per mm²
     const x = R() * W, y = R() * H, b = boards[rowB[y | 0]][2], e = early[(y | 0) * W + (x | 0)]; if (R() > (0.17 + 0.83 * e ** 1.4) * (b.pores ?? 1)) continue;
-    stroke(pore, 0, y, x, Math.max(2.5, (2.5 + 14 * R() ** 2.4 * (0.4 + 0.6 * e)) * mm), (0.10 + 0.10 * R() + 0.07 * e) * across, (0.35 + 0.65 * R()) * (0.6 + 0.4 * e), R, 0.05 * across);
+    stroke(pore, 0, y, x, Math.max(2.5, (1.5 + 30 * R() ** 2.6 * (0.4 + 0.6 * e)) * mm), (0.07 + 0.12 * R() ** 1.5 + 0.06 * e) * across, (0.22 + 0.78 * R() ** 1.4) * (0.6 + 0.4 * e), R, 0.06 * across);
   }
+  if (flecks) for (let i = 0, M = TU * TV * 1e6 * flecks | 0; i < M; i++) stroke(pale, 0, R() * H, R() * W, (3 + 26 * R() ** 2) * mm, (0.07 + 0.10 * R()) * across, 0.25 + 0.75 * R(), R, 0.05 * across);      // pores filled by the varnish, paler than the wood (3096)
   const col = new Uint8ClampedArray(N * 3), h = new Float32Array(N), ro = new Float32Array(N);
   for (let y = 0; y < H; y++) { const [v0, , b] = boards[rowB[y]], rd = ringDepth * (b.ring ?? 1); for (let x = 0; x < W; x++) {
     const i = y * W + x, u = x / W, v = y / H, e = early[i], p = pore[i];
@@ -89,7 +91,7 @@ function wood(name, [W, H], TU, TV, boards, { seed, light, mid, dark, poreDepth,
       mid.forEach((q0, c) => { col[i * 3 + c] = q0 * m * (1 + 0.05 * (c - 1)); }); h[i] = 0.8; ro[i] = 0.46; continue;
     }
     const fine = fbm(n[2], u, v, { freqX: 9, freqY: 1024, octaves: 2 }), streak = fbm(n[3], u, v, { freqX: 3, freqY: 180, octaves: 3 }), cloud = fbm(n[0], u, v, { freqX: 3, freqY: 9, octaves: 2 });
-    const t = clamp01(0.64 + b.tone + fine * 0.16 + streak * 0.20 + cloud * 0.10 - e * rd), k = Math.min(1, p * poreDepth);
+    const t = clamp01(0.64 + b.tone + fine * 0.16 + streak * 0.20 + cloud * 0.10 + pale[i] * 0.42 - e * rd), k = Math.min(1, p * poreDepth);
     for (let c = 0; c < 3; c++) col[i * 3 + c] = lerp(t < 0.5 ? lerp(dark[c], mid[c], t * 2) : lerp(mid[c], light[c], t * 2 - 1), dark[c] * 0.62, k) * (1 + b.warm * 0.035 * (1 - c));
     h[i] = 0.8 - p * relief - e * 0.02; ro[i] = gloss - p * 0.08 + e * 0.05 - fine * 0.03;                                      // the varnish pools in the pores
   } }
@@ -103,14 +105,21 @@ const gen = {
       flat(0, 0.050, 0.0032, 0.11, 0.05, 0.6, 0.004), flat(1, 0.060, 0.0040, -0.14, -0.07, 0.1, 0.006), flat(2, 0.045, 0.0030, 0.13, 0.10, 0.8, 0.004), flat(3, 0.050, 0.0045, -0.09, -0.01, 0.3, 0.007),
       flat(4, 0.055, 0.0036, 0.15, -0.10, 0.0, 0.004), flat(5, 0.050, 0.0048, 0.08, 0.06, 0.9, 0.008), flat(6, 0.060, 0.0033, -0.12, 0.07, 0.3, 0.004), [0.525, 0.6, { z: 0.052, w: 0.0042, y: 0.10, tone: 0, warm: 0, amp: 0.006, pores: 0, end: true }],
       [0.6, 0.9, { z: 0.066, w: 0.0060, y: 0.030, tone: -0.06, warm: 0.45, amp: 0.004, rise: 0.075, wob: 0.0034, line: 0.36 }], [0.9, 1.2, { z: 0.070, w: 0.0054, y: -0.045, tone: -0.10, warm: 0.25, amp: 0.005, rise: -0.070, wob: 0.0034, line: 0.36 }],
-    ], { seed: 101, light: hex('#b49b7e'), mid: hex('#907a63'), dark: hex('#4b4038'), poreDepth: 0.86, ringDepth: 0.20, relief: 0.30, gloss: 0.50, mean: [0.2520, 0.1800, 0.1175] });
+    ], { seed: 101, light: hex('#c6ab8c'), mid: hex('#907a63'), dark: hex('#443a33'), poreDepth: 1.0, ringDepth: 0.27, relief: 0.30, gloss: 0.50, flecks: 0.17, mean: [0.1385, 0.1010, 0.0690] });      // a fifth of what the wallpaper throws back (5576, 3067, 3085, 6178)
   },
   // oak veneer, stained charcoal: every fixed panel, face frame and the wall at the dinette (3110, 3122, 3096, 3103). Broad arches 10-20 cm wide of dark wavy
   // lines with calm fields between them, straight lines only toward the sides of a leaf; satin, so it goes pale grey in raking light
   ply() {
     const b = (v0, v1, z, w, y, tone, rise) => [v0, v1, { z, w, y, tone, warm: 0.1, amp: 0.009, rise, wob: 0.0034, line: 0.30 }];
     wood('ply', [1536, 3072], 2.4, 1.2, [b(0, 0.16, 0.062, 0.0082, 0.012, 0.03, 0.105), b(0.16, 0.33, 0.070, 0.0096, -0.020, -0.02, 0.120), b(0.33, 0.47, 0.055, 0.0076, 0.030, 0.01, 0.090), b(0.47, 0.64, 0.066, 0.0090, -0.010, -0.01, 0.115), b(0.64, 0.80, 0.060, 0.0080, 0.022, 0.03, 0.100), b(0.80, 0.97, 0.072, 0.0098, -0.028, 0, 0.125), b(0.97, 1.2, 0.068, 0.0086, 0.015, -0.03, 0.110)],
-      { seed: 211, light: hex('#5a5652'), mid: hex('#4d4945'), dark: hex('#2b2726'), poreDepth: 0.55, ringDepth: 0.36, relief: 0.22, gloss: 0.46, mean: [0.1140, 0.1070, 0.0920], strength: 0.7 });
+      { seed: 211, light: hex('#5a5652'), mid: hex('#4d4945'), dark: hex('#2b2726'), poreDepth: 0.55, ringDepth: 0.30, relief: 0.22, gloss: 0.46, mean: [0.1060, 0.1000, 0.0905], strength: 0.7 });
+  },
+  // the fixed panels of the kitchen's base (3096, 6178, 2338, 3123): the same veneer, but stained almost black and plain: a faint, dead straight grain, no flames. Colour only. One tile = 1.2 × 0.6 m
+  charcoal() {
+    SX = SY = 1024; const N = SX * SY, R = rng(271), n = [272, 273, 274].map(makeNoise), line = new Float32Array(N), col = new Uint8ClampedArray(N * 3), flat = new Float32Array(N).fill(0.5), c0 = hex('#3b3a39');
+    for (let k = 0; k < 9000; k++) stroke(line, 0, R() * SY, R() * SX, (6 + 60 * R() ** 2) * SX / 1200, 0.25 + 0.7 * R(), 0.15 + 0.6 * R() ** 1.6, R, 0.02);
+    for (let y = 0; y < SY; y++) for (let x = 0; x < SX; x++) { const i = y * SX + x, u = x / SX, v = y / SY, l = 1 + 0.16 * fbm(n[0], u, v, { freqX: 2, freqY: 40, octaves: 3 }) + 0.20 * fbm(n[1], u, v, { freqX: 5, freqY: 300, octaves: 2 }) - 0.30 * line[i]; for (let c = 0; c < 3; c++) col[i * 3 + c] = c0[c] * l; }
+    save('charcoal', col, flat, flat, 1, { mean: [0.0405, 0.0390, 0.0380], quality: 82, only: 'c' });
   },
   // linen-look vinyl on the walls (3066, 3065, 3096): plain weave of 0.78 mm threads. In some places the upright threads lie on top, in others the
   // level ones, in between they alternate like a chessboard; every thread changes its tone along its length, and dark grey-brown ones run 5-60 mm.
@@ -119,20 +128,20 @@ const gen = {
     const R = rng(31), P = 4, N = S / P, mm = S / 400, buf = () => [new Float32Array(S * S), new Float32Array(S * S)], dark = buf(), pale = buf(), n = [32, 33, 34, 35, 36, 37].map(makeNoise);      // [level threads, upright threads]
     for (let d = 0; d < 2; d++) {
       const lay = (b, count, len, w, a, wob = 0.03) => { for (let k = 0; k < count; k++) stroke(b[d], d, Math.floor(R() * N) * P + 1.5 + (R() - 0.5) * 0.8, R() * S, len() * mm, w(), a(), R, wob); };
-      lay(dark, d ? 1500 : 1900, () => 7 + 46 * R() ** 1.8, () => 0.95 + 0.85 * R(), () => 0.55 + 0.45 * R());                 // the dark threads one sees from a metre away, about a millimetre thick
-      lay(dark, 5200, () => 5 + 20 * R() ** 1.5, () => 0.8 + 0.7 * R(), () => 0.18 + 0.36 * R() ** 1.2);
-      lay(dark, 13000, () => 2.5 + 9 * R(), () => 0.7 + 0.5 * R(), () => 0.12 + 0.28 * R());
-      lay(pale, 8000, () => 6 + 30 * R() ** 1.7, () => 1.0 + 0.5 * R(), () => 0.25 + 0.75 * R());
+      lay(dark, d ? 1500 : 1900, () => 7 + 46 * R() ** 1.8, () => 0.85 + 0.65 * R(), () => 0.38 + 0.44 * R());                 // the dark threads one sees from a metre away, about a millimetre thick
+      lay(dark, 7000, () => 4 + 16 * R() ** 1.5, () => 0.8 + 0.7 * R(), () => 0.20 + 0.42 * R() ** 1.2);
+      lay(dark, 26000, () => 1.5 + 6 * R(), () => 0.7 + 0.5 * R(), () => 0.14 + 0.36 * R());
+      lay(pale, 8000, () => 6 + 30 * R() ** 1.7, () => 0.9 + 0.4 * R(), () => 0.12 + 0.56 * R());
     }
-    const tone = [0, 1].map(() => Array.from({ length: N }, () => (R() - 0.5) * 0.06));                                          // no two threads alike
-    const col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S), L = new Float32Array(S * S), round = (t) => 1 - 0.62 * Math.abs(2 * t - 1) ** 2.2; let mean = 0;
+    const tone = [0, 1].map(() => Array.from({ length: N }, () => (R() - 0.5) * 0.12));                                          // no two threads alike
+    const col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S), L = new Float32Array(S * S), round = (t) => 1 - 0.74 * Math.abs(2 * t - 1) ** 2.0; let mean = 0;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = y * S + x, u = x / S, v = y / S, wx = 1.7 * fbm(n[4], u, v, { freqX: 34, freqY: 21, octaves: 2 }), wy = 1.7 * fbm(n[5], u, v, { freqX: 21, freqY: 34, octaves: 2 });      // threads are not drawn with a ruler
+      const i = y * S + x, u = x / S, v = y / S, wx = 1.7 * fbm(n[4], u, v, { freqX: 34, freqY: 21, octaves: 2 }) + 2.2 * fbm(n[2], u, v, { freqX: 171, freqY: 6, octaves: 1 }), wy = 1.7 * fbm(n[5], u, v, { freqX: 21, freqY: 34, octaves: 2 }) + 2.2 * fbm(n[3], u, v, { freqX: 6, freqY: 171, octaves: 1 });      // threads are not drawn with a ruler, and some are half as thick again as others
       const X = x + 0.5 + wx + S, Y = y + 0.5 + wy + S, cx = Math.floor(X / P) % N, cy = Math.floor(Y / P) % N, top = (cx + cy) & 1 ? 1 : -1, ax = round(X / P % 1), ay = round(Y / P % 1), j = wrap(Y | 0) * S + wrap(X | 0);
       const lean = 0.14 + 2.6 * fbm(n[0], u, v, { freqX: 96, freqY: 17, octaves: 2 }) - 2.6 * fbm(n[1], u, v, { freqX: 17, freqY: 96, octaves: 2 });      // which way the threads on top run here
       const wv = st(-0.95, 0.95, top + lean), jx = fbm(n[2], u, v, { freqX: N / 2, freqY: 26, octaves: 2 }), jy = fbm(n[3], u, v, { freqX: 26, freqY: N / 2, octaves: 2 });
       const up = ax * (0.70 + 0.30 * ay) * (1 + 0.32 * pale[1][j] + tone[1][cx] + 0.6 * jx), lev = ay * (0.70 + 0.30 * ax) * (0.94 + 0.32 * pale[0][j] + tone[0][cy] + 0.6 * jy);
-      const dk = 1 - (1 - dark[1][j] * (0.70 + 0.30 * wv)) * (1 - dark[0][j] * (1 - 0.30 * wv));
+      const dk = 1 - (1 - dark[1][j] * (0.88 + 0.12 * wv)) * (1 - dark[0][j] * (1 - 0.12 * wv));
       const l = (wv * up + (1 - wv) * lev) * (1 - 0.86 * dk); L[i] = l; mean += l / (S * S);
       h[i] = 0.30 + 0.45 * (wv * ax * (0.8 + 0.2 * ay) + (1 - wv) * ay * (0.8 + 0.2 * ax)) + 0.10 * (pale[0][j] + pale[1][j]) - 0.18 * dk; ro[i] = 0.72 + dk * 0.1;
     }
@@ -153,18 +162,18 @@ const gen = {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const u = x / S, v = y / S, X = wrap(Math.round(x + 9 * fbm(n[3], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), Y = wrap(Math.round(y + 9 * fbm(n[4], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), i = y * S + x;      // frayed outlines
       const f = fbm(n[0], u, v, { freqX: 260, freqY: 260, octaves: 2 }), g = fbm(n[1], u, v, { freqX: 80, freqY: 80, octaves: 3 }), l = 1 - Math.exp(-1.7 * loop[Y * S + X]), t = l + g * 0.20 + f * 0.16 + (nap[i] - 0.3) * 0.10;
-      const m = 0.96 * (0.81 + 0.23 * t); for (let c = 0; c < 3; c++) col[i * 3 + c] = Math.min(255, base[c] * m); h[i] = 0.60 * t;
+      const m = 0.96 * (0.73 + 0.32 * t); for (let c = 0; c < 3; c++) col[i * 3 + c] = Math.min(255, base[c] * m); h[i] = 0.60 * t;
     }
     save('felt', col, h, ro, 1.8, { small: true, mean: [0.5194, 0.4578, 0.3642] });
   },
-  // Montana Dusk laminate (3096, 3098): short torn bristles, 1-3 mm long, of brown-black, warm grey, tan and cream lying over each other every which way, darker and
-  // paler spots of about a centimetre; no blue and no big patches. One tile = 0.40 m
+  // Montana Dusk laminate (3096, 3098): short torn bristles, 1-3 mm long, of brown-black, warm grey, tan and cream lying over each other every which way, dark patches
+  // and cream flecks of 3-8 mm, a little longer along the counter; no blue and no big patches. One tile = 0.40 m
   counter() {
     SX = SY = 1536; const N = SX * SY, mm = SX / 400, R = rng(56), n = [51, 52, 53].map(makeNoise), pal = ['#292522', '#3f3a35', '#625c54', '#857d70', '#a69b84', '#c6bba2'].map(hex), buf = new Float32Array(N * 3), lum = new Float32Array(N);
     for (let y = 0; y < SY; y++) for (let x = 0; x < SX; x++) { const i = y * SX + x, t = clamp01(0.5 + 1.1 * fbm(n[0], x / SX, y / SY, { freqX: 90, freqY: 90, octaves: 3, gain: 0.6 })); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(pal[1][c], pal[3][c], t); lum[i] = t; }
     for (let k = 0; k < 300000; k++) {
-      const x0 = R() * SX, y0 = R() * SY, u = x0 / SX, v = y0 / SY, spot = fbm(n[1], u, v, { freqX: 44, freqY: 44, octaves: 4, gain: 0.75 }), turn = fbm(n[2], u, v, { freqX: 40, freqY: 40, octaves: 2 });
-      const g = clamp01(0.46 + 0.95 * spot + (R() - 0.5) * 0.92), j = Math.min(5, g ** 1.15 * 6 | 0), p = pal[j], a = turn * 9 + (R() - 0.5) * 1.3, dx = Math.cos(a), dy = Math.sin(a), len = (0.8 + 1.4 * R() ** 1.6) * mm, w = (0.26 + 0.34 * R()) * mm, al = 0.30 + 0.45 * R();
+      const x0 = R() * SX, y0 = R() * SY, u = x0 / SX, v = y0 / SY, spot = fbm(n[1], u, v, { freqX: 38, freqY: 62, octaves: 4, gain: 0.62 }), turn = fbm(n[2], u, v, { freqX: 40, freqY: 40, octaves: 2 });
+      const g = clamp01(0.46 + 1.20 * spot + (R() - 0.5) * 0.86), j = Math.min(5, g ** 1.15 * 6 | 0), p = pal[j], a = turn * 3.2 + (R() - 0.5) * 1.5, dx = Math.cos(a), dy = Math.sin(a), len = (0.8 + 1.4 * R() ** 1.6) * mm, w = (0.26 + 0.34 * R()) * mm, al = 0.30 + 0.45 * R();
       for (let y = Math.floor(y0 - len / 2 - w); y <= y0 + len / 2 + w; y++) for (let x = Math.floor(x0 - len / 2 - w); x <= x0 + len / 2 + w; x++) {
         const X = x - x0, Y = y - y0, l = Math.abs(X * dx + Y * dy) / (len / 2), q = Math.abs(-X * dy + Y * dx); if (l > 1) continue; const f = clamp01(w * (1 - 0.7 * l) + 0.5 - q) * al; if (f <= 0) continue;
         const i = wrap(y, SY) * SX + wrap(x, SX); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(buf[i * 3 + c], p[c], f); lum[i] = lerp(lum[i], j / 5, f);

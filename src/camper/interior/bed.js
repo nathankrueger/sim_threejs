@@ -236,7 +236,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
   const lines = new THREE.DataTexture(px, 16, 1); lines.colorSpace = THREE.SRGBColorSpace; lines.wrapS = THREE.RepeatWrapping; lines.minFilter = THREE.LinearMipmapLinearFilter; lines.magFilter = THREE.LinearFilter; lines.generateMipmaps = true; lines.anisotropy = 8; lines.needsUpdate = true;
   const pg = new THREE.BoxGeometry(D, H, PW), stack = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ name: 'drapeParked', color: 0xf4eddb, map: lines, roughness: 0.85 })); stack.castShadow = stack.receiveShadow = true; stack.position.set(x, (yTop + yBot) / 2, zStow + PW / 2);
   { const n = pg.attributes.normal, uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, Math.abs(n.getX(i)) > 0.5 ? uv.getX(i) * N : 0.5); }
-  const base = g.attributes.position.array.slice();
+  const base = g.attributes.position.array.slice(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);      // it moves corner by corner: weld.js must leave it alone, or every second pleat is missing and one sees through
   const stile = meshBox(0.018, H + 0.006, 0.026, mat('plasticWhite'), [x, (yTop + yBot) / 2, zStow], { r: 0.003 });
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), mat('brass'));
   root.add(mesh, stack, stile, knob);

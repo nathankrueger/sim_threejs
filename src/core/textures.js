@@ -28,7 +28,7 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
 // Camper interior surfaces: simulated offline at real scale from close-up photos (scripts/tex/gen.mjs → public/mat).
 // Loaded before the rig is built, so every material can use them straight away.
 // ---------------------------------------------------------------------------
-const SURFACES = { oak: 'cnr', ply: 'cnr', plank: 'cnr', linen: 'cn', felt: 'cn', counter: 'cn' };   // colour, normal, roughness
+const SURFACES = { oak: 'cnr', ply: 'cnr', charcoal: 'c', plank: 'cnr', linen: 'cn', felt: 'cn', counter: 'cn' };   // colour, normal, roughness
 const surfaceImg = new Map();
 export async function loadSurfaces({ lite = false } = {}) {
   await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
@@ -110,11 +110,11 @@ export function carpet() {
   }, { normalStrength: 1.5, roughness: false });
 }
 
-/** The door mat's chenille: soft grey fingers 8.5 mm thick in even rows, each leaning over the next, with a dark gap only here and there (3122, 3069). BOBBLE.tile metres per tile. */
+/** The door mat's chenille: soft grey fingers 8.5 mm thick in even rows, each leaning over the next, with a dark gap only here and there, always darker than the carpet beside it (3122, 3069, 3108). BOBBLE.tile metres per tile. */
 export const BOBBLE = { pitch: 0.0085, n: 30, tile: 0.0085 * 30 };
 export function chenille() {
-  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#b4b3b2', '#a9a8a7', '#bebdbc', '#afaead'].map(hexToRgb);
-  const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.74 + 0.24 * R(), w: 0.55 + 0.10 * R() }));
+  const S = 512, C = BOBBLE.n, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb);
+  const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() }));
   return generateSet('chenille', S, S, (u, v, x, y) => {
     const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {

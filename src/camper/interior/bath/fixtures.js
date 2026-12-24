@@ -15,7 +15,7 @@ const tubeAt = (pts, r, seg = 40, rad = 10) => new THREE.TubeGeometry(new THREE.
 const aim = (g, d, p) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())).translate(p.x, p.y, p.z);
 
 export function buildFixtures(ctx) {
-  const { root } = ctx, white = lmat('whitePlastic'), chrome = mat('chrome'), CT = M.counter;
+  const { root } = ctx, white = lmat('whitePlastic'), chrome = mat('chromeIndoor'), CT = M.counter;
   const add = (g, m, name, parent = root) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = q.receiveShadow = true; parent.add(q); return q; };
 
   // ---------------------------------------------------------------- oval sink: a thin rolled rim on the counter, deep smooth bowl

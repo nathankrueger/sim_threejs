@@ -1,6 +1,6 @@
 // Soft shadows for the camper's ceiling lamps (3096: the faucet and the paper roll shade the wall behind them; 3066: so do the clock and the remotes).
 // three's own point-light shadows would need a cube map and a texture unit per lamp. These lamps all shine down from
-// the ceiling, so each gets one wide downward view (150°) in a single shared picture, redrawn only when
+// the ceiling, so each gets one wide downward view (156°) in a single shared picture, redrawn only when
 // something in the rig moves or the lamp is switched on. The lamp loop in lightzones.js asks lzLampShadow().
 //
 // The picture holds, per direction, the nearness (1 / distance) of the first thing and its square (a "variance shadow map"): unlike plain depth, that may be
@@ -12,10 +12,10 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { getLight } from './lights.js';
-import { CAMPER } from '../layout.js';
+import { CAMPER, ZONES } from '../layout.js';
 
 const IDS = ['int.ceiling1', 'int.ceiling2', 'int.ceiling3', 'int.ceiling4', 'int.kitchenUnder', 'int.dinetteUnder', 'int.bath', 'int.caboverL', 'int.cabover'];
-const HALF = 75 * Math.PI / 180, T = Math.tan(HALF), RISE = 0.04, NEAR = 0.035, FAR = 2.7, LAYER = 7, LENS = 0.045;      // LENS: half the width of a lens, metres; RISE: the light sits 7.5 cm under the ceiling, the lens that throws the shadow 3.5 cm
+const HALF = 78 * Math.PI / 180, T = Math.tan(HALF), RISE = 0.04, NEAR = 0.035, FAR = 2.7, LAYER = 7, LENS = 0.045;      // LENS: half the width of a lens, metres; RISE: the light sits 7.5 cm under the ceiling, the lens that throws the shadow 3.5 cm
 const REF = NEAR / 1.0;                    // nearness is kept as its difference from that of a thing 1 m away: then half precision is enough (counter, table and wall devices lie around there)
 // Every lamp has a square tile and two smaller, softer copies of it (half, quarter size). The four lamps of the aisle light everything there is, so theirs are twice as
 // fine: a drawer pull 12 mm thick throws its shadow on the drawer (3096). Sorted by size and laid along a Z-curve the squares fit together without a gap.
@@ -60,7 +60,7 @@ float lzLampShadow( int k, vec3 w, vec3 n ) {
   vec2 uv = c * 0.5 + 0.5, m0 = lzLampRead( t, uv ), m1 = lzLampRead( lzLampTile[ k * 3 + 1 ], uv ), m2 = lzLampRead( lzLampTile[ k * 3 + 2 ], uv );
   float p0 = lzLit( m0, y, g * ${F(VAR[0])} ), p1 = lzLit( m1, y, g * ${F(VAR[1])} ), p2 = lzLit( m2, y, g * ${F(VAR[2])} ), b = 3.0 - p0 - p1 - p2;
   if ( b < 0.01 ) return mix( 1.0, room, smoothstep( 0.92, 0.985, e ) );
-  float near = ${F(REF)} - ( m0.x + m1.x + m2.x - ( p0 + p1 + p2 ) * y ) / b;          // the thing that shades: how near it is to the lamp, from all three pictures by how much each sees of it
+  float near = ${F(REF)} - ( min( m0.x, y ) + min( m1.x, y ) + min( m2.x, y ) - ( p0 + p1 + p2 ) * y ) / b;          // the thing that shades: how near it is to the lamp, from all three pictures by how much each sees of it; what lies behind the lit surface tells nothing about it (it made hairlines beside the shadows)
   float r = ${F(LENS)} * max( near / z - 1.0, 0.0 ) * t.z / ( d * ${F(2 * T)} );       // half width of the half-shadow, in pixels of the sharp picture
   float a = clamp( log2( max( r, 1.0e-3 ) / 2.1 ) * 0.70, 0.0, 2.0 ), s = a < 1.0 ? mix( p0, p1, a ) : mix( p1, p2, a - 1.0 );
   s = smoothstep( 0.12, 0.92, s );                                                  // the thin light that leaks where two things shade each other
@@ -83,10 +83,18 @@ export function installLampShadows(app) {
   const blur = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() }, sigma: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: 'uniform highp sampler2D t; uniform vec2 dir; uniform float sigma; varying vec2 vUv; void main() { vec2 s = vec2( 0.0 ); float k = 0.0; for ( int i = -6; i <= 6; i ++ ) { float w = exp( - 0.5 * float( i * i ) / ( sigma * sigma ) ); s += w * textureLod( t, vUv + dir * float( i ), 0.0 ).rg; k += w; } gl_FragColor = vec4( s / k, 0.0, 1.0 ); }' });
-  const quad = new FullScreenQuad(blur), soften = (from, to, x, y, sigma, size) => { blur.uniforms.t.value = from.texture; blur.uniforms.dir.value.set(x / size, y / size); blur.uniforms.sigma.value = sigma; r.setRenderTarget(to); quad.render(r); };
+  // What no part of the cabin covers is the wall behind it. Walls and floor are no casters (the outer shell's boxes would lid the aisle), but if the picture held `nothing` there, the blur
+  // would mix a paper roll with something endlessly far away: its shadow on the wall came out too small, with a black hairline beside it. So every tile starts with the room itself, a
+  // little further out than it is: 5 cm (window recesses) and 5 % (in a corner the blur sees both walls and must not take the nearer one for a thing in the way).
+  const room = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { lo: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3() } },
+    vertexShader: 'varying vec2 c; void main() { c = position.xy; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: `uniform vec3 lo, hi; varying vec2 c; void main() { vec2 s = c * ${F(T)}; float n = max( max( 1.0 / lo.y, max( s.x / hi.x, - s.x / lo.x ) ), max( - s.y / hi.z, s.y / lo.z ) ), d = ${F(REF)} - ${F(NEAR * 0.95)} * n; gl_FragColor = vec4( d, d * d, 0.0, 1.0 ); }` });      // lo, hi: how far the walls are from the lamp; lo.y: the floor below it
+  const walls = (k) => { const B = k.f.id === 'int.bath' ? ZONES.wetBath : { x: [I.xRear, CAMPER.noseTipX], z: [I.zLeft, I.zRight] }, l = lampUniforms.lzLampPos.value[k.i], e = 0.05;
+    room.uniforms.lo.value.set(l.x - B.x[0] + e, l.y - CAMPER.floorY + e, l.z - B.z[0] + e); room.uniforms.hi.value.set(B.x[1] - l.x + e, 1, B.z[1] - l.z + e); quad.material = room; quad.render(r); quad.material = blur; };
+  const I = CAMPER.interior, quad = new FullScreenQuad(blur), soften = (from, to, x, y, sigma, size) => { blur.uniforms.t.value = from.texture; blur.uniforms.dir.value.set(x / size, y / size); blur.uniforms.sigma.value = sigma; r.setRenderTarget(to); quad.render(r); };
 
   // casters: opaque things in the cabin; fixtures that hold a lamp must not shade it
-  const I = CAMPER.interior, box = new THREE.Box3(new THREE.Vector3(I.xRear - 0.1, CAMPER.floorY - 0.1, I.zLeft - 0.08), new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.08)), b = new THREE.Box3(), m = new THREE.Matrix4();
+  const box = new THREE.Box3(new THREE.Vector3(I.xRear - 0.1, CAMPER.floorY - 0.1, I.zLeft - 0.08), new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.08)), b = new THREE.Box3(), m = new THREE.Matrix4();
   const mark = () => {
     const inv = m.copy(app.root.matrixWorld).invert().clone();
     // only the interior's own parts: the outer shell's boxes have their openings cut in their shaders and would lid the aisle
@@ -108,7 +116,7 @@ export function installLampShadows(app) {
     const S0 = SIZE[k.i], S1 = S0 / 2, S2 = S0 / 4, { view, flat, small } = desk(S0), tile = (n) => { const t = TILES[k.i * 3 + n]; rt.viewport.set(t.x, t.y, t.z, t.z); rt.scissor.set(t.x, t.y, t.z, t.z); return rt; };
     const all = app.detailCull, far = all?.sun; if (all) all.sun = true;                                                              // drawn once and kept while you walk up to things: small parts count too (a lamp switched on from afar left the clock without its shadow)
     try {
-      wipe(view); r.setRenderTarget(view); r.render(s, cam);
+      wipe(view); r.setRenderTarget(view); walls(k); r.render(s, cam);
       soften(view, flat, 1, 0, BLUR[0], S0); soften(flat, tile(0), 0, 1, BLUR[0], S0);                                    // sharp
       soften(flat, small[0], 0, 1, 1.2, S0); soften(small[0], small[1], 1, 0, BLUR[1], S1); soften(small[1], tile(1), 0, 1, BLUR[1], S1);      // half size
       soften(small[1], small[2], 0, 1, 1.4, S1); soften(small[2], small[3], 1, 0, BLUR[2], S2); soften(small[3], tile(2), 0, 1, BLUR[2], S2);      // quarter size

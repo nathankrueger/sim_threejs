@@ -62,7 +62,7 @@ export function lmat(name) {
   let m;
   switch (name) {
     case 'birch': m = new THREE.MeshStandardMaterial({ color: 0xd9c3a0, roughness: 0.7 }); break;
-    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xcfb48a, roughness: 0.75 }); break;
+    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xbd9763, roughness: 0.6 }); break;
     case 'cabInterior': m = new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 }); break;
     case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.55 }); break;
@@ -104,6 +104,8 @@ export const wood = () => mat('greystokes');
 export const woodDark = () => mat('greystokesDark');
 /** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
 export const ply = () => mat('greystokesPly');
+/** The same ply stained almost black: every fixed panel of the kitchen's base (3096, 6178). */
+export const charcoal = () => mat('greystokesCharcoal');
 
 // Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of seven straight-grained
 // 75 mm boards (0–0.525 m from the top of the picture), sawn ends from the strip of end grain below them, wide parts from the two flame-figured

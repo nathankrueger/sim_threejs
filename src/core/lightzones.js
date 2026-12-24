@@ -61,10 +61,12 @@ const shared = {
   lzReflCap: { value: 1e6 },
 };
 
-/** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor; `near` (m²) stands for the size of the lens */
-export const LOBE = { up: '0.05', down: '1.0', from: -0.04, to: 0.88, near: '0.05' };
+/** light given off by a dome lamp by direction: `up` everywhere, plus `down` toward the floor, plus `side`: the lens bulges 3 cm out of the ceiling, so its rim also shines level, `reach` up and
+ *  down from there (the front of the air conditioner half a metre away is as bright as the walls, 5576); `near` (m²) stands for the size of the lens */
+export const LOBE = { up: '0.03', down: '1.0', from: 0.10, to: 0.95, side: '0.16', mid: '0.06', reach: '0.40', near: '0.05' };
 
 const GLSL = /* glsl */`
+#define LZ_RIG
 uniform mat4 lzWorldToRig;
 uniform float lzReflCap;                   // brightest thing a surface indoors can mirror
 uniform float lzExplode;                   // the rig is taken apart (explode.js): every part is outdoors
@@ -118,7 +120,7 @@ int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 float lzLampLobe( float look, vec3 w, vec3 l ) {
   if ( look >= 0.0 ) return 1.0;
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
-  return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) ) * r2 / ( r2 + ${LOBE.near} );
+  return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) + ${LOBE.side} * ( 1.0 - smoothstep( 0.0, ${LOBE.reach}, abs( c - ${LOBE.mid} ) ) ) ) * r2 / ( r2 + ${LOBE.near} );
 }
 // The lamp in the fridge lights the fridge and what can be seen from it through its doorway. Without this it shone through the shelf and the closed
 // freezer door, whose rounded edges then glittered in dots (user, 2026-12-23).
@@ -332,7 +334,7 @@ function patchMaterial(m) {
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
-  m.customProgramCacheKey = () => 'lz36|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -398,12 +400,12 @@ export function installLightZones(app, { probes = true } = {}) {
   };
   const before = app.scene.onBeforeRender; app.scene.onBeforeRender = function (...a) { before.apply(this, a); writeLamps(points, spots, lampZone); };
   softLamps();
-  let frame = 0;
+  let frame = 0; const truck = app.root.getObjectByName('truck');
   app.onUpdate(() => {
     if (cell) shared.lzCellDoor.value.set(...cell.hinge, cell.angle());
     // the rig hangs directly off the scene, so its local matrix is its world matrix
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
-    app.root.updateMatrix(); gelCab.value = shared.lzExplode.value > 0.5 ? 0 : 1;
+    app.root.updateMatrix(); gelCab.value = shared.lzExplode.value > 0.5 || !truck?.visible ? 0 : 1;
     shared.lzWorldToRig.value.copy(app.root.matrix).invert();
     if (++frame % 90 === 0 || late) { late = false; sweep(); softLamps(); } // materials created later (clones, dynamic parts)
   });
@@ -557,7 +559,7 @@ function installProbes(app) {
       const inside = (zn) => { const T = THREE.MathUtils.clamp((app.exposureK?.[zn] ?? (zn === 1 ? 1.9 : 1.3)) / Math.pow(app.gi.level(zn) + 0.012, 0.86), 0.6, 26); viewK = seen == null ? 1 : THREE.MathUtils.clamp(Math.pow((zn === 2 ? 0.065 : app.photoEnv?.active === false ? (bath ? 0.075 : 0.13) : 0.20 * (zn === 1 ? app.gi.shade?.(1) ?? 1 : 1) ** 0.4) / Math.max(1e-4, seen * T), 0.85), 0.05, bath ? 4 : 1.5); 
         // a lit white room behind a dark doorway (the bath seen from the aisle, 3074): the dark wood around it must not burn it out, the brightest eighth of the picture stays below white
         // (the more so, the darker the rest); in the cabin itself (5576, 3085) this hardly ever takes hold
-        if (zn === 1 && app.photoEnv?.active === false && app.viewMeter?.bright) { const b = app.viewMeter.bright, c = THREE.MathUtils.clamp(Math.log2(b / Math.max(1e-4, seen)) - 1.4, 0, 1); viewK = Math.min(viewK, Math.max(0.05, (1.15 - 0.45 * c) / (b * T))); }
+        if (zn === 1 && app.photoEnv?.active === false && app.viewMeter?.bright) { const b = app.viewMeter.bright, c = THREE.MathUtils.clamp(Math.log2(b / Math.max(1e-4, seen)) - 1.4, 0, 1); viewK = Math.min(viewK, Math.max(0.05, (1.15 - 0.57 * c) / (b * T))); }
         return T * viewK; };
       if (z) target = inside(z) / b0;
       else if (seen != null && outLum > 0) { // outside: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold

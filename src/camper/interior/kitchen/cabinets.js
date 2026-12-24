@@ -13,7 +13,7 @@
 // + wall thickness), so carcasses are split: shallow below CAMPER.wingFloorY.
 import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
-import { K, lmat, wood, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt } from '../kit.js';
+import { K, lmat, wood, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { worldUV } from '../soft.js';
 import { RANGE_BOTTOM } from './range-dims.js';
 import { wardrobeGoods, pantryGoods, midUpperGoods, hoodUpperGoods } from './cabinet-goods.js';
@@ -63,7 +63,7 @@ export function buildKitchenCabinets(ctx) {
   faceFrame(base, bx0, bx1, yFoot, yUnder, [
     [sd0, sd1, drawerY[0], drawerY[1]], [sx0, sx1, doorY[0], doorY[1]],
     [fx0, fx1, drawerY[0], drawerY[1]],
-  ]);   // forward column: drawer only, fixed panel below (docs/CABINETS.md)
+  ], { material: charcoal() });   // forward column: drawer only, fixed panel below (docs/CABINETS.md)
   // under the sink: one open space whose flat floor lies just above the camper's own floor (user), so it reaches below the wing
   // floor; its back stands where the truck's bed side begins. Open top, sides notched: the sink bowl hangs in it
   const sinkFloor = K.F + 0.020, sinkDeep = 0.372;
@@ -87,7 +87,7 @@ export function buildKitchenCabinets(ctx) {
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
   const [rx0, rx1] = L(...KITCHEN.rangeX);
   const rangeBottom = K.CT + RANGE_BOTTOM, ovenY = [K.F + 0.206, rangeBottom - 0.016];
-  faceFrame(base, rx0, rx1, yFoot, rangeBottom, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]]);
+  faceFrame(base, rx0, rx1, yFoot, rangeBottom, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]], { material: charcoal() });
   carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.47);
   drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.44, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
   // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
@@ -95,7 +95,7 @@ export function buildKitchenCabinets(ctx) {
   for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
   // narrow stile between the range and the partition
   const st = L(...KITCHEN.stripX);
-  faceFrame(base, st[0] + 0.002, st[1] - 0.001, yFoot, yUnder, []);
+  faceFrame(base, st[0] + 0.002, st[1] - 0.001, yFoot, yUnder, [], { material: charcoal() });
   // thin pale bead where the panels meet the carpet (3101, 3104)
   const bead = (run, a, b) => slab(run, [a, K.F + 0.004, 0.0004], [b, K.F + 0.020, 0.0060], lmat('birchEdge'), { grain: 'x', r: 0.002, cast: false }); bead(base, st[1] < bx0 ? bx0 : bx0, bx1); bead(base, rx0 + 0.001, st[1] - 0.002);
 
@@ -121,7 +121,7 @@ export function buildKitchenCabinets(ctx) {
     [qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1]],
     [cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1]],
   ]);
-  bead(col, cx0 + 0.001, cx1 - 0.001);
+  bead(col, cx0 + 0.001, -(K.xR + 0.497));                        // it ends where the door mat begins (3122, 3069)
   // black trim above the fridge so the black glass reads floor-to-ceiling (3108)
   slab(col, [fbx0 + 0.008, fridgeY[1] + 0.004, -0.02], [fbx1 - 0.008, doorTop - 0.02, 0.004], lmat('black'));
   carcass(col, fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1], depth);
@@ -215,7 +215,7 @@ function buildCounter(root) {
   counter.castShadow = true; counter.receiveShadow = true;
   root.add(counter);
   const line = lmat('birchEdge');
-  for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0012], [b, K.CT + 0.0012, front + 0.0022], line, { cast: false });
+  for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0004], [b, K.CT + 0.0003, front + 0.0014], line, { cast: false });
 }
 
 // mosaic strip: 1" courses of black / grey / brushed tiles along the counter on the partition (2817, 3098)

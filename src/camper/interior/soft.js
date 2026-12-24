@@ -362,19 +362,19 @@ let _lens = null;
 export function lensTextures() {
   if (_lens) return _lens;
   const W = 1024, H = 432, px = W / 0.27, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; }, [cc, c] = mk(), [ce, e] = mk(), [cb, b] = mk();
-  c.fillStyle = '#d9dddd'; c.fillRect(0, 0, W, H); e.fillStyle = '#4a4f52'; e.fillRect(0, 0, W, H); b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
+  c.fillStyle = '#d9dddd'; c.fillRect(0, 0, W, H); e.fillStyle = '#2e3234'; e.fillRect(0, 0, W, H); b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
   const pad = (g, cx, fn) => { g.save(); g.translate(cx, H / 2); fn(g); g.restore(); }, rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, mm = px / 1000;
   for (const cx of [W * 0.245, W * 0.755]) {
     const dir = cx < W / 2 ? 1 : -1;
     pad(c, cx, (g) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(172,177,177,0.38)'; rr(g, -21 * mm, -25 * mm, 42 * mm, 50 * mm, 12 * mm); g.fillStyle = 'rgba(232,232,220,0.45)'; rr(g, -14 * mm, -19 * mm, 28 * mm, 38 * mm, 3 * mm); g.fillStyle = 'rgba(176,176,158,0.40)'; for (let i = 0; i < 4; i++) rr(g, -10 * mm, (-16.5 + i * 9.4) * mm, 20 * mm, 5 * mm, 1 * mm); g.fillStyle = 'rgba(164,170,171,0.40)'; rr(g, dir > 0 ? 15 * mm : -27 * mm, -4 * mm, 12 * mm, 8 * mm, 1 * mm); g.filter = 'none'; });
     pad(e, cx, (g) => {
-      const gr = g.createRadialGradient(0, 0, 8 * mm, 0, 0, 58 * mm); gr.addColorStop(0, 'rgba(235,240,240,1)'); gr.addColorStop(0.35, 'rgba(170,178,180,0.95)'); gr.addColorStop(0.65, 'rgba(116,123,126,0.8)'); gr.addColorStop(1, 'rgba(74,79,82,0)'); g.fillStyle = gr; g.fillRect(-W * 0.245, -H / 2, W * 0.49, H);
+      const gr = g.createRadialGradient(0, 0, 8 * mm, 0, 0, 58 * mm); gr.addColorStop(0, 'rgba(150,154,155,1)'); gr.addColorStop(0.35, 'rgba(106,111,113,0.95)'); gr.addColorStop(0.65, 'rgba(71,76,78,0.8)'); gr.addColorStop(1, 'rgba(46,50,52,0)'); g.fillStyle = gr; g.fillRect(-W * 0.245, -H / 2, W * 0.49, H);
       g.filter = 'blur(4px)'; g.fillStyle = 'rgba(60,66,70,0.5)'; rr(g, -20 * mm, -25 * mm, 40 * mm, 50 * mm, 13 * mm); g.fillStyle = '#e2e7e8'; rr(g, -16 * mm, -21 * mm, 32 * mm, 42 * mm, 5 * mm); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) rr(g, -14 * mm, (-19 + i * 9.8) * mm, 28 * mm, 8 * mm, 3 * mm);
       g.fillStyle = 'rgba(200,206,208,0.8)'; rr(g, dir > 0 ? 17 * mm : -28 * mm, -4 * mm, 11 * mm, 8 * mm, 1 * mm); g.filter = 'none'; });
   }
   const s = 2.6 * mm; for (let j = 0; j * s < H; j++) for (let i = 0; i * s < W; i++) { const k = (i + j) % 2; c.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(70,80,84,0.10)'; c.fillRect(i * s, j * s, s, s); e.fillStyle = k ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.20)'; e.fillRect(i * s, j * s, s, s); b.fillStyle = k ? '#a8a8a8' : '#5a5a5a'; b.fillRect(i * s, j * s, s, s); }
   // the relief ends 3 mm before the edge of the lens: a clear, plain border (3079)
-  for (const [g, col] of [[c, '#dfe3e3'], [e, '#6d7477'], [b, '#808080']]) for (const sg of [-1, 1]) { const r = (0.114 / 2 - 0.0036) * px, hs = (0.27 / 2 - 0.114 / 2) * px; g.save(); g.translate(W / 2, H / 2); g.scale(sg, 1); g.strokeStyle = col; g.lineWidth = 6 * mm; g.beginPath(); g.moveTo(7 * mm, -r * 0.6); g.lineTo(7 * mm, r * 0.6); g.quadraticCurveTo(9 * mm, r * 0.9, 13 * mm, r); g.lineTo(hs, r); g.arc(hs, 0, r, Math.PI / 2, -Math.PI / 2, true); g.lineTo(13 * mm, -r); g.quadraticCurveTo(9 * mm, -r * 0.9, 7 * mm, -r * 0.6); g.stroke(); g.restore(); }
+  for (const [g, col] of [[c, '#dfe3e3'], [e, '#42474a'], [b, '#808080']]) for (const sg of [-1, 1]) { const r = (0.114 / 2 - 0.0036) * px, hs = (0.27 / 2 - 0.114 / 2) * px; g.save(); g.translate(W / 2, H / 2); g.scale(sg, 1); g.strokeStyle = col; g.lineWidth = 6 * mm; g.beginPath(); g.moveTo(7 * mm, -r * 0.6); g.lineTo(7 * mm, r * 0.6); g.quadraticCurveTo(9 * mm, r * 0.9, 13 * mm, r); g.lineTo(hs, r); g.arc(hs, 0, r, Math.PI / 2, -Math.PI / 2, true); g.lineTo(13 * mm, -r); g.quadraticCurveTo(9 * mm, -r * 0.9, 7 * mm, -r * 0.6); g.stroke(); g.restore(); }
   const t = (cv, srgb) => { const q = new THREE.CanvasTexture(cv); if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.flipY = false; q.anisotropy = 8; return q; };
   _lens = { map: t(cc, true), glow: t(ce, true), bump: t(cb, false) }; return _lens;
 }

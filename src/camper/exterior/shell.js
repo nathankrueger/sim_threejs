@@ -94,7 +94,13 @@ export function buildShell(app, group) {
   const well = { x: [0.0455, 0.6425], y: [C.floorY + 0.0005, C.wingBottomY + 0.012], z: 0.8750 }, skin = new THREE.BoxGeometry(well.x[1] - well.x[0], well.y[1] - well.y[0], well.z - C.basementHalfWidth + 0.030, 1, 1, 1);
   skin.translate((well.x[0] + well.x[1]) / 2, (well.y[0] + well.y[1]) / 2, (well.z + C.basementHalfWidth - 0.030) / 2);
   { const idx = [...skin.index.array]; skin.setIndex([0, 1, 3, 4].flatMap((f) => idx.slice(f * 6, f * 6 + 6))); }                // no top and no inner side: the two ends, the bottom and the outer side
-  const baseGeo = mergeGeometries([base.band, base.capR, base.capL, skin].map(prepMerge));
+  // low on the front face two white strips, each with a second, shorter plate on it and a rubber bumper that rests against the front of the truck's bed (8450; measured there: 7 cm wide, 30 cm high, bumper 6 cm across)
+  const plate = (s, w, y0, y1, x0, x1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, (y0 + y1) / 2, s * 0.528), FX = C.frontWallX - 0.002;
+  const strips = [-1, 1].flatMap((s) => [plate(s, 0.070, 1.007, 1.305, FX - 0.004, FX + 0.0055), plate(s, 0.064, 1.036, 1.186, FX, FX + 0.0085)]);
+  { const black = mat('rubberBlack'), at = FX + 0.0085, turn = (P, n, x, y, z) => new THREE.LatheGeometry(P.map(([r, h]) => new THREE.Vector2(r, h)), n).rotateZ(-Math.PI / 2).translate(x, y, z), geo = [];
+    for (const s of [-1, 1]) { geo.push(turn([[0.0312, 0], [0.0300, 0.040], [0.0285, 0.043], [0.0165, 0.043], [0.0150, 0.041], [0.0130, 0.022], [0, 0.022]], 28, at, 1.100, s * 0.533)); for (const [y, x] of [[1.289, at - 0.003], [1.172, at], [1.050, at], [1.021, at - 0.003]]) geo.push(turn([[0.0042, 0], [0.0038, 0.0016], [0, 0.0024]], 10, x, y, s * 0.528)); }
+    const b = new THREE.Mesh(mergeGeometries(geo.map(prepMerge)), black); b.name = 'bedBumpers'; b.userData.exPart = 'shellLower'; b.castShadow = b.receiveShadow = true; group.add(b); }
+  const baseGeo = mergeGeometries([base.band, base.capR, base.capL, skin, ...strips].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
