@@ -89,7 +89,7 @@ export function buildBed(ctx) {
   registerInteractable([...curt.map((c) => c.mesh), ...ties], { id: 'bed.cabThruCurtain', label: 'Cab-thru window curtains', group: G, action: () => cabAct.toggle(), state: () => (cabAct.target > 0.5 ? 'Closed' : 'Open (tied back)'), verb: () => (cabAct.target > 0.5 ? 'Tie back' : 'Close') });
 
   // ================================================================== raised vinyl step between bench face and kitchen face (2796, 3103–3107)
-  const sx = STEP_X, sz = [K.dinetteAisleZ + 0.001, K.KF - 0.001];
+  const sx = STEP_X, sz = [K.dinetteAisleZ + 0.001, K.KB - 0.001];
   // seven rows of tiles ACROSS the camper, joints where 3105 has them (scripts/tex/gen.mjs plank)
   layTiles(slab(root, [sx - 0.012, stepTop - 0.030, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.0149 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';
   // the drawer front covers the middle 71% of the riser, with a strip of plain wood on either side (2796); it lies on that face, under the tiles' edge

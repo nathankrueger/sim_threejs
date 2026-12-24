@@ -54,10 +54,10 @@ export function buildKitchenCabinets(ctx) {
   const G = 'Kitchen';
   const yFoot = K.F + 0.0015;                  // the panels run down to the floor, no toe kick (3101, 3103)
   const yUnder = K.CT - 0.032;
-  const depth = K.zR - K.KF - 0.02;
+  const depth = K.zR - K.KF - 0.02, low = K.zR - K.KB - 0.02;      // how deep a box may be: behind the column, behind the low part
 
   // ================================================================== base run (range → bulkhead)
-  const base = makeRun(root, '-z', K.KF);
+  const base = makeRun(root, '-z', K.KB);
   const [bx0, bx1] = L(KITCHEN.rangeX[1] + 0.002, K.bulkX + 0.005)          /* casework runs a few mm into the walls it meets: no slit at the joint */;
   const [sx0, sx1] = L(...KITCHEN.sinkDoorsX), [sd0, sd1] = L(...KITCHEN.sinkTrayX), [fx0, fx1] = L(...KITCHEN.fwdX);
   const drawerY = [2.162, yUnder - 0.02], trayY = [2.207, yUnder - 0.02];      // the forward drawer is 16 cm high, the sink's tilt-out front beside it 10.5 (6178, 2338)
@@ -68,13 +68,13 @@ export function buildKitchenCabinets(ctx) {
   ], { material: charcoal() });   // forward column: drawer only, fixed panel below (docs/CABINETS.md)
   // under the sink: one open space whose flat floor lies just above the camper's own floor (user), so it reaches below the wing
   // floor; its back stands where the truck's bed side begins. Open top, sides notched: the sink bowl hangs in it
-  const sinkFloor = K.F + 0.020, sinkDeep = 0.372;
-  const well = hollowBox(base, sx0, sx1, sinkFloor, trayY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KF - 0.012, y: K.CT - 0.192, back: K.CT - 0.256 } });   // the back stops below the drain, which hangs over it
+  const sinkFloor = K.F + 0.020, sinkDeep = 0.872 - K.KB;
+  const well = hollowBox(base, sx0, sx1, sinkFloor, trayY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KB - 0.012, y: K.CT - 0.192, back: K.CT - 0.256 } });   // the back stops below the drain, which hangs over it
   // forward drawer bay: a thin deck over the propane locker (compartments.js, top 2.151), closed in front below the drawer box
-  hollowBox(base, fx0, fx1, 2.1560, drawerY[1], depth, { t: 0.0045 });
+  hollowBox(base, fx0, fx1, 2.1560, drawerY[1], low, { t: 0.0045 });
   slab(base, [fx0 - 0.004, drawerY[0] - 0.008, -0.031], [fx1 + 0.004, 2.1512, -0.0200], lmat('cabInterior'), { cast: false });
   // under the sink: the trap (above the wing floor; no photo looks in here)
-  { const abs = lmat('black'), px = -(KITCHEN.sinkX[0] + KITCHEN.sinkX[1]) / 2, pz = -((KITCHEN.sinkZ[0] + KITCHEN.sinkZ[1]) / 2 + 0.015 - K.KF), top = K.CT - 0.240, low = K.CT - 0.385, r = 0.034;
+  { const abs = lmat('black'), px = -(KITCHEN.sinkX[0] + KITCHEN.sinkX[1]) / 2, pz = -((KITCHEN.sinkZ[0] + KITCHEN.sinkZ[1]) / 2 + 0.015 - K.KB), top = K.CT - 0.240, low = K.CT - 0.385, r = 0.034;
     const pts = [[0, top, 0], [0, low, 0], ...Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return [0, low - Math.sin(a) * r, -r + Math.cos(a) * r]; }), [0, low + 0.03, -2 * r], [0, low + 0.045, -2 * r - 0.015], [0, low + 0.045, -(sinkDeep - 0.013) - pz]];
     const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(px, pts[i - 1][1], pz + pts[i - 1][2]), new THREE.Vector3(px, pts[i][1], pz + pts[i][2])));
     const trap = new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.019, 14, false), abs); trap.name = 'sinkTrap'; base.add(trap);
@@ -87,13 +87,13 @@ export function buildKitchenCabinets(ctx) {
   // the box reaches out under the wing, where from outside only the basement's flat wall shows (camper/exterior/shell.js): out there it is drawn only while one of its fronts is open
   const doorR = hingedDoor({ run: base, x0: sx0 + sw + 0.002, x1: sx1 + 0.012, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'right', id: 'kitchen.sinkDoorR', label: 'Under-sink door (right)', group: G, pull: { vertical: true, x: -(sw + 0.010 - 0.028), y: dh / 2 + 0.012 - 0.287 } });
   well.userData.static = false; well.userData.bakeShow = true; app.onUpdate(() => { well.visible = [tilt, doorL, doorR].some((d) => d.act.raw > 0 || d.act.moving) || app.zoneOf?.(app.camera.position) === 1; });
-  drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.027, y1: drawerY[1] + 0.012, depth: 0.46, boxX: [fx0 + 0.013, fx1 - 0.013], boxY: [2.1580, drawerY[1] - 0.004], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G });
+  drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.027, y1: drawerY[1] + 0.012, depth: 0.43, boxX: [fx0 + 0.013, fx1 - 0.013], boxY: [2.1580, drawerY[1] - 0.004], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G });
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
   const [rx0, rx1] = L(...KITCHEN.rangeX);
   const rangeBottom = K.CT + RANGE_BOTTOM, ovenY = [K.F + 0.206, rangeBottom - 0.016];
   faceFrame(base, rx0, rx1, yFoot, rangeBottom, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]], { material: charcoal() });
-  carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.47);
-  drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.44, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
+  carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.44);
+  drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.41, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
   // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
   // doors meet (measured on 3103 from the doors' corners: 12.9 cm wide, middle 24.5 cm behind the left door's front edge)
   for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
@@ -194,7 +194,7 @@ export function buildKitchenCabinets(ctx) {
   buildCounter(root);
   paperTowel(root);
 
-  solid(app, [K.partX[1], K.F, K.KF - 0.03], [K.bulkX, K.CT, K.zR]);
+  solid(app, [K.partX[1], K.F, K.KB - 0.03], [K.bulkX, K.CT, K.zR]);
   solid(app, [K.xR, K.F, K.KF - 0.02], [K.partX[1], K.CEIL, K.zR]);
   return { base, col, up };
 }
@@ -203,7 +203,7 @@ export function buildKitchenCabinets(ctx) {
 // One piece of laminate from the partition to the front wall, notched around the drop-in range (3098),
 // laminate front edge with the thin wood line along its top corner (2338, 3107).
 function buildCounter(root) {
-  const front = K.KF - 0.028, back = K.zR - 0.002, th = 0.036;
+  const front = K.KB - 0.028, back = K.zR - 0.002, th = 0.036;
   const x0 = K.partX[1] + 0.0005, x1 = K.bulkX - 0.0005, g0 = 0.0015;
   const r0 = KITCHEN.rangeX[0] - g0, r1 = KITCHEN.rangeX[1] + g0, rb = K.KF + 0.495 + g0;
   const s = new THREE.Shape();
