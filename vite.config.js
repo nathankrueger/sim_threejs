@@ -38,6 +38,7 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
 
 export default defineConfig(({ command }) => ({
   plugins: [packed(), readyPrograms()],
+  cacheDir: '.vite-cache',                                      // every working copy its own: copies that share node_modules spoiled each other's (504 Outdated Optimize Dep)
   define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev') },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
   // (with several servers running, for tests and screenshots, that made page loads fail with 504)
