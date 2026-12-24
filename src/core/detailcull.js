@@ -49,10 +49,15 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
   r.render = function (scene, camera) { // three asks its own frustum about every object first; the shadow map asks another one later
     const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
+    const p = object._part; if (!p) return seen.call(this, object);                                         // batch.js: a part that can be seen is drawn with its batch
+    if (app.explode?.active) return !app.batch.take(p, 0);
+    if (!seen.call(this, object)) return false; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
+  };
+  const seen = function (object) {
     const c = object._cull || note(object), room = c.room, on = cull.on && !cull.exact && room !== cull.spare; if (cull.main) cull.fr ||= this; if (on && cull.hidden[room]) return false;
     if (c.own) return orig.call(this, object);
     const g = object.geometry, l = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere), m = l.center, w = c.ball;
-    if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); }
+    if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); if (object._part) app.batch.moved(object._part); }
     if (!this.intersectsSphere(w)) return false;
     if (!cull.on || c.keep) return true;
     if (w.radius * cull.k <= w.center.distanceTo(cull.cam) * minPx) return false;                         // projected radius below the limit in pixels

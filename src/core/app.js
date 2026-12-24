@@ -1,6 +1,7 @@
 // App core: renderer, scene, sky/sun/time-of-day, environment lighting,
 // post-processing, camera modes (orbit / walk / seat), picking and the main loop.
 import * as THREE from 'three';
+import { withoutParts } from './batch.js';
 import { lzOutGain } from './outgain.js';
 import { setLampDaylight, tickSignals } from './lights.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -712,7 +713,7 @@ export class App {
     this._refreshEnv();
     const r = this.renderer, t = performance.now();
     r.setRenderTarget(this.composer.readBuffer);
-    const done = r.compileAsync(this.scene, this.camera);
+    const done = withoutParts(this, () => r.compileAsync(this.scene, this.camera));
     r.setRenderTarget(null);
     await done;
     console.info(`[compile] ${r.info.programs.length} programs in ${((performance.now() - t) / 1000).toFixed(1)} s`);
