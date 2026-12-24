@@ -124,7 +124,7 @@ export function buildWheel(kind) {
   }[kind]();
   spin.add(latheZ([...barrel, ...flange], kind === 'rearInner' ? innerSteel() : kind === 'front' ? TM.aluPolishedDS() : TM.wheelBowl(), kind === 'rearInner' ? 56 : 80));
   const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [RIM_R - 0.0205, RIM_R - 0.0205, 0.075], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
-  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.065, rearInner: -0.02 }[kind];      // up to the face's own barrel spin.add(barrelIn);
+  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.065, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the face's own barrel
 
   if (kind === 'front') {
     // the face bulges out to the hub and ends only 1.5 cm behind the flange; big D-shaped windows (6271, 2772, 9458)

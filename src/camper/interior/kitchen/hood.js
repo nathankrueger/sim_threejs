@@ -44,7 +44,7 @@ export function buildHood(ctx) {
   const x2 = c.getContext('2d'); x2.fillStyle = '#3a3c3e'; x2.font = 'bold 26px sans-serif'; x2.textAlign = 'center'; x2.fillText('FURRION', 128, 30);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  { const lean = 0.0063 / (h - 0.008), ly = h * 0.55; logo.rotation.set(Math.atan(lean), Math.PI, 0); logo.position.set((x0 + x1) / 2, y0 + ly, z0 + 0.0012 + (ly - 0.008) * lean - 0.0003); }      // printed on the band, which leans back logo.userData.noPick = true;
+  { const lean = 0.0063 / (h - 0.008), ly = h * 0.55; logo.rotation.set(Math.atan(lean), Math.PI, 0); logo.position.set((x0 + x1) / 2, y0 + ly, z0 + 0.0012 + (ly - 0.008) * lean - 0.0003); logo.userData.noPick = true; }      // printed on the band, which leans back
   g.add(logo);
   // two buttons at the front right (viewer's right = -x)
   const btnMat = () => new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, emissive: 0x3b7bff, emissiveIntensity: 0 });

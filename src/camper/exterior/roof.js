@@ -64,7 +64,7 @@ function solarPanel(longAlongX, at, feet, tilt = 0) {
     lieOnRoof(pad); pad.applyMatrix4(toPanel); g.add(pad);
   });
   const jb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.12), mat('plasticBlack'));
-  jb.position.set(0, T / 2 - 0.0165, L / 2 - 0.2);      // stuck to the panel's back g.add(jb);
+  jb.position.set(0, T / 2 - 0.0165, L / 2 - 0.2); g.add(jb);      // stuck to the panel's back
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
