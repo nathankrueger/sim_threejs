@@ -2,7 +2,7 @@
 // Each generator fills per-pixel color (sRGB 0..255), height (0..1) and
 // roughness (0..1); we derive normal maps from height. All sets tile.
 import * as THREE from 'three';
-import { getImage, isTurned } from './download.js';
+import { getImage, isTurned, turnOver, turns } from './download.js';
 import { makeNoise, fbm, hexToRgb, mix, clamp01, rng, pixels } from './noise.js';
 import { far } from './far.js';
 
@@ -27,20 +27,25 @@ function tex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
 
 // ---------------------------------------------------------------------------
 // Camper interior surfaces: simulated offline at real scale from close-up photos (scripts/tex/gen.mjs → public/mat).
-// Loaded before the rig is built, so every material can use them straight away.
+// The rig is built while they arrive: every material gets its textures at once, and the pictures take their place in them (all copies of a texture
+// share one `source`). main.js waits for them before anything is drawn, and before phones shrink them.
 // ---------------------------------------------------------------------------
 const SURFACES = { oak: 'cnr', ply: 'cnr', charcoal: 'c', plank: 'cnr', linen: 'cn', felt: 'cn', counter: 'cn' };   // colour, normal, roughness
-const surfaceImg = new Map();
-export async function loadSurfaces({ lite = false } = {}) {
-  await Promise.all(Object.entries(SURFACES).flatMap(([name, kinds]) => [...kinds].map(async (k) => {
-    surfaceImg.set(`${name}_${k}`, await getImage(`/mat/${lite ? 'lite/' : ''}${name}_${k}.webp`, { opening: true, chip: !lite }));      // phones: half-size copies (scripts/pack.mjs)
-  })));
+const surfaceTex = new Map();
+/** { known: textures can be handed out (a moment), here: all pictures are in place } */
+export function loadSurfaces({ lite = false } = {}) {
+  const known = turns.then((over) => { for (const [name, kinds] of Object.entries(SURFACES)) for (const k of kinds) { const t = tex(null, { srgb: k === 'c' }); t.flipY = !(over && !lite); surfaceTex.set(`${name}_${k}`, t); } });
+  const here = known.then(() => Promise.allSettled([...surfaceTex].map(async ([key, t]) => {
+    const put = (i) => { t.source.data = isTurned(i) === !t.flipY ? i : turnOver(i); };
+    try { put(await getImage(`/mat/${lite ? 'lite/' : ''}${key}.webp`, { opening: true, chip: !lite })); }      // phones: half-size copies (scripts/pack.mjs)
+    catch (e) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 1; g.fillStyle = key.endsWith('_n') ? 'rgb(128,128,255)' : '#fff'; g.fillRect(0, 0, 1, 1); t.source.data = c; throw e; }
+  }))).then((all) => { const bad = all.find((r) => r.reason); if (bad) throw bad.reason; });
+  here.catch(() => {}); return { known, here };
 }
 /** { map, normalMap, roughnessMap } of one offline surface */
 export function surface(name) {
   if (cache.has(name)) return cache.get(name);
-  const t = (k) => { const i = surfaceImg.get(`${name}_${k}`); return i ? tex(i, { srgb: k === 'c' }) : null; };
-  const set = { map: t('c'), normalMap: t('n'), roughnessMap: t('r') }; cache.set(name, set); return set;
+  const t = (k) => surfaceTex.get(`${name}_${k}`) || null, set = { map: t('c'), normalMap: t('n'), roughnessMap: t('r') }; cache.set(name, set); return set;
 }
 
 /**

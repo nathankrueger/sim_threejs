@@ -50,11 +50,11 @@ const lap = (what) => performance.mark(`lap ${what}`);                          
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
-const wood = loadSurfaces({ lite: app.lite });
-say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
-const D = startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') });
-say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
-lap('download'); try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
+// The wood comes first (its speed says which copies of the rest to fetch), but nobody waits for it: the rig is built meanwhile, and the pictures take their place when they are here.
+const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null;
+const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') }); }, begun = wood.then(begin);
+say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
+lap('download'); say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
 const t0 = performance.now(); lap('wood');
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
@@ -64,12 +64,13 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
-    lap(name); if (app.quality === 'mobile') { await arrived(); shrinkTextures(app.root); }      // at once: all prints at full size together are too much for a phone
+    lap(name); if (app.quality === 'mobile') { await arrived(); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`)); say('Building the rig'); shrinkTextures(app.root); }      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
-lap('parts'); try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
+lap('parts'); if (!D) { await whileArriving(begun, 60000, (p) => say(`Loading${mb(p)}`)); begin(); } lap('wood late');
+try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
 if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); } lap('weld');
 try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); } lap('picking');   // hover ray tests: ~10x faster on merged meshes
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); } lap('detailcull');
