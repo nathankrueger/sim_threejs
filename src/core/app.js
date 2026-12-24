@@ -9,7 +9,7 @@ import { EveningSky, eveningExposure } from './eveningsky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { HoverPass } from './outline.js';
 import { AmbientPass, CLEAN } from './ao.js';
 import { ViewMeterPass } from './viewmeter.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -217,7 +217,7 @@ export class App {
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       comp.addPass(this.gtao);
     }
-    this.outline = new OutlinePass(new THREE.Vector2(w, h), scene, camera);
+    this.outline = new HoverPass(this, w, h);
     this.outline.edgeStrength = 3.2; this.outline.edgeGlow = 0.2; this.outline.edgeThickness = 1.2;
     this.outline.visibleEdgeColor.set(0x7fd4ff); this.outline.hiddenEdgeColor.set(0x1d4f66);
     comp.addPass(this.outline);
@@ -741,10 +741,8 @@ export class App {
       updateAudio(this.camera);
       this._updateHover();
       this._refreshEnv();
-      if (this.gtao) { // GTAO reads the depth of whichever buffer the RenderPass draws into this frame
-        const d = this.composer.readBuffer.depthTexture;
-        if (this.gtao.depthTexture !== d) this.gtao.depth = d;
-      }
+      this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
+      if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
       this.beforeFrame?.();                                  // fastpath.js
       this.composer.render(dt);
       this._governRes(rawDt);
