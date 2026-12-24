@@ -220,15 +220,15 @@ function clusterHood() {
 }
 
 /**
- * The brushed band. Its section is a list of eight points [d, c] (d = outward from the front inner crease): flat faces joined by
+ * The brushed band. Its section is a list of nine points [d, c] (d = outward from the front inner crease): flat faces joined by
  * bevels a good millimetre wide, which catch the light as fine bright lines. It changes along the way: a ring round the end vents,
  * a flat shelf under the upper glovebox, a slim lip in front of the screen.
  */
-const SIDE = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, 0], [0.0200, -0.0010], [0.0212, -0.0020], [0.0258, -0.0088], [0.0266, -0.0104], [0.0290, -0.060]];
-const TOP = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, 0], [0.0190, -0.0125], [0.0202, -0.0140], [0.0265, -0.0380], [0.0272, -0.0404], [0.0355, -0.1180]];
-const SILL = [[-0.0160, -0.062], [-0.0052, -0.0125], [0.0030, 0], [0.0240, -0.0130], [0.0252, -0.0146], [0.0290, -0.0230], [0.0296, -0.0250], [0.0300, -0.075]];
-const SHELF = [[-0.0150, -0.062], [-0.0010, -0.0026], [0.0002, 0], [0.0305, -0.0195], [0.0318, -0.0208], [0.0340, -0.0262], [0.0344, -0.0280], [0.0345, -0.075]];
-const LIP = [[-0.0050, -0.0150], [-0.0012, -0.0022], [0.0003, 0], [0.0195, -0.0015], [0.0207, -0.0025], [0.0232, -0.0070], [0.0238, -0.0085], [0.0240, -0.055]];
+const SIDE = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, -0.0006], [0.0050, 0], [0.0200, -0.0010], [0.0212, -0.0020], [0.0258, -0.0088], [0.0266, -0.0104], [0.0290, -0.060]];
+const TOP = [[-0.0050, -0.045], [-0.0035, -0.0075], [0.0030, -0.0002], [0.0050, -0.0010], [0.0190, -0.0125], [0.0202, -0.0140], [0.0265, -0.0380], [0.0272, -0.0404], [0.0355, -0.1180]];
+const SILL = [[-0.0160, -0.062], [-0.0052, -0.0125], [0.0030, -0.0002], [0.0050, -0.0006], [0.0240, -0.0130], [0.0252, -0.0146], [0.0290, -0.0230], [0.0296, -0.0250], [0.0300, -0.075]];
+const SHELF = [[-0.0150, -0.062], [-0.0010, -0.0026], [0.0002, -0.0003], [0.0018, -0.0008], [0.0305, -0.0195], [0.0318, -0.0208], [0.0340, -0.0262], [0.0344, -0.0280], [0.0345, -0.075]];
+const LIP = [[-0.0050, -0.0150], [-0.0012, -0.0022], [0.0003, -0.0004], [0.0020, 0], [0.0195, -0.0015], [0.0207, -0.0025], [0.0232, -0.0070], [0.0238, -0.0085], [0.0240, -0.055]];
 function buildBand({ F, surf, add, plate }) {
   const mix = (A, B, t) => A.map((p, i) => [lerp(p[0], B[i][0], t), lerp(p[1], B[i][1], t)]), arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + r * Math.cos(a), cy + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }), H = Math.PI / 2;
   const row = ([a, b, c, nx, ny, S]) => S.map(([d, e]) => [a + nx * d, b + ny * d, c + e]);
@@ -255,9 +255,9 @@ function buildBand({ F, surf, add, plate }) {
   // chrome clasp on each end: a mirror face between two raised bars; round the side its field is dark, with five bright ribs, two short and three long (7874, 5490)
   for (const s of [-1, 1]) {
     const lift = [[0.1335, 0.0002], [0.1331, 0.0016], [0.1297, 0.0016], [0.1290, 0.0007], [0.1290, 0.0007], [0.1042, 0.0007], [0.1042, 0.0007], [0.1035, 0.0016], [0.1001, 0.0016], [0.0997, 0.0002]], X = 0.7305, C = -0.0040;
-    const rows = (I, J) => lift.slice(...I).map(([b, h]) => J.map((i) => { const [d, c] = SIDE[i], inn = i < 2; return [s * (X + d + (inn ? -h : i > 4 ? h : 0)), b, C + c + (inn || i > 6 ? 0 : h * (i > 4 ? 0.4 : 1))]; })), all = [0, 1, 2, 3, 4, 5, 6, 7];
+    const rows = (I, J) => lift.slice(...I).map(([b, h]) => J.map((i) => { const [d, c] = SIDE[i], inn = i < 2; return [s * (X + d + (inn ? -h : i > 5 ? h : 0)), b, C + c + (inn || i > 7 ? 0 : h * (i > 5 ? 0.4 : 1))]; })), all = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     const o = (p) => [s * (Math.abs(p[0]) > 0.752 ? 1 : 0.05), 0, 0.5];
-    surf(rows([0, 5], all), o, TM.chrome(), 'bandClasp'); surf(rows([5, 10], all), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [0, 1, 2, 3, 4, 5]), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [5, 6, 7]), [s, 0, 0], DM.piano(), 'claspField');
+    surf(rows([0, 5], all), o, TM.chrome(), 'bandClasp'); surf(rows([5, 10], all), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [0, 1, 2, 3, 4, 5, 6]), o, TM.chrome(), 'bandClasp'); surf(rows([4, 6], [6, 7, 8]), [s, 0, 0], DM.piano(), 'claspField');
     for (let i = 0; i < 5; i++) { const b = 0.1262 - i * 0.0046, c1 = i < 2 ? -0.0300 : -0.0400, a = X + 0.0274; add(new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0018, c1 * -1 - 0.0160), TM.chrome()), F, s * (a + 0.0006), b, C + (c1 - 0.0160) / 2, 'claspRib'); }
   }
   // SUPER DUTY, engraved in outline on the shelf, which rises a little toward the door: 32.5 cm long, 24 mm deep (7874, 7875 seen square on)

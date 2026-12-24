@@ -56,17 +56,17 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   // ------------------------------------------------- the passenger's airbag pad
   // section: under the roll, up its front, over the top (v = 0 at the seam, negative down the front, positive toward the glass)
   const ROLL = new THREE.CatmullRomCurve3([[3.5005, 1.52625], [3.4925, 1.5252], [3.4852, 1.5215], [3.4802, 1.5152], [3.4778, 1.5070], [3.4775, 1.4980], [3.4797, 1.4900], [3.4835, 1.4838], [3.4893, 1.4797], [3.4970, 1.4780], [3.5150, 1.4775]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'), LR = ROLL.getLength(), rp = ROLL.getSpacedPoints(160);
-  const ZR = (x) => 0.6110 + 0.036 * ss(3.50, 3.63, x), G = 0.0011;                            // its outer side
+  const ZR = (x) => 0.6110 + 0.033 * Math.min(1, Math.max(0, (x - 3.500) / 0.1145)), G = 0.0011;                            // its outer side
   const P = (z, v) => { let x, y; if (v >= 0) { x = 3.5005 + v; y = padY(x); } else { const f = Math.min(1, -v / LR) * 160, i = Math.min(159, Math.floor(f)), a = rp[i], b = rp[i + 1]; x = lerp(a.x, b.x, f - i); y = lerp(a.y, b.y, f - i); }
     const e = ZR(x) - z, r = 0.0075, drop = e >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, e)) ** 2)); const q = Math.min(1, Math.max(0, -v / 0.012)) * Math.PI / 2; return [x + drop * 0.8 * Math.sin(q), y - drop * Math.cos(q), z]; };
   const vEnd = (z) => xEnd(z) - 3.5005, zL = 0.2300, zU = 0.165;
-  const seamZ = (v) => ZR(3.5005 + v) - 0.0060, side = Array.from({ length: 6 }, (_, i) => { const v = 0.112 * i / 5; return [seamZ(v), v]; });
+  const seamZ = (v) => ZR(3.5005 + v) - 0.0130, side = Array.from({ length: 6 }, (_, i) => { const v = 0.112 * i / 5; return [seamZ(v), v]; });
   const far = Array.from({ length: 9 }, (_, i) => { const v = lerp(0.120, 0.352, i / 8); return [ZR(3.5005 + v), v]; });
   const lid = (o) => [...fillet([[zU, o], [side[0][0] - o, o], ...side.slice(1).map(([z, v]) => [z - o, v])], [0, 0.016, 0.03, 0.03, 0.03, 0], 6, false), [ZR(3.6165), 0.1160], ...far, ...Array.from({ length: 7 }, (_, i) => { const z = lerp(far[8][0] - 0.02, -0.02, i / 6); return [z, vEnd(z)]; }), [0.03, 0.18], [0.10, 0.09]];
   const front = lid(0).slice(0, lid(0).findIndex((p) => p[1] > 0.1155));                                                  // the seam itself
   const L0 = lid(G), Lf = fillet([[zU, -G], [side[0][0] + G, -G], ...side.slice(1).map(([z, v]) => [z + G, v])], [0, 0.0166, 0.03, 0.03, 0.03, 0], 6, false);
   const opt = { cell: 0.018, k: 3, roll: 0.0016, step: 0.012 };
-  add(wrapOn(relief(ccw(L0), [], () => 0, { ...opt, skirt: -0.012, fine: (z, v) => z > ZR(3.5005 + v) - 0.022 }), P), pad, 'airbagLid');
+  add(wrapOn(relief(ccw(L0), [], () => 0, { ...opt, skirt: -0.012, fine: (z, v) => z > ZR(3.5005 + v) - 0.030 }), P), pad, 'airbagLid');
   { // the roll below the seam and the narrow strip beside it, one piece; its left end goes in behind the pod's frame
     const o = [[zL, -LR + 0.002], [0.6045, -LR + 0.002], [ZR(3.48), -LR + 0.018], [ZR(3.48), -0.02], ...Array.from({ length: 7 }, (_, i) => { const v = lerp(0, 0.1155, i / 6); return [ZR(3.5005 + v), v]; }), ...Lf.slice().reverse().filter((p) => p[1] < 0.115 && p[0] > zL), [zL, -G]];
     add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.0135, k: 3, roll: 0.0014, step: 0.010, skirt: (z, v) => (v < -0.05 ? -0.020 : v > 0 && z > seamZ(v) + 0.003 ? -0.002 : -0.010), fine: (z, v) => v < -0.004 || z > 0.58 }), P), pad, 'airbagRoll'); }
@@ -94,7 +94,7 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
     for (let i = 0; i <= 2 * N; i++) { const u = i <= N ? i / N : 2 - i / N, w = i <= N ? 1 : -1, p = pt(u, w), m = pt(u, w * 1.09), o = pt(u, w * 1.18); rim.push([p, [m[0], m[1] + 0.0008, m[2]], [o[0], o[1] - 0.0008, o[2]]]); } rim.push(rim[0]); add(skin(rim, [0, 1, 0]), pad, 'demisterRim');
   }
   { // defroster slot: one thin even dark line in the shadow at the foot of the glass
-    for (const sd of [1, -1]) add(skin(Array.from({ length: 23 }, (_, i) => { const z = sd * lerp(0.05, 0.66, i / 22), x = xEnd(z) - 0.034, y = (q) => Math.max(sd > 0 && z > 0.06 ? padY(q) : 0, Math.abs(z) > 0.56 && !(sd > 0 && z < 0.64) ? outerY(q, sd) : 0, Math.abs(z) < 0.57 && z < 0.2 ? H(q, Math.max(-0.6, z)) : 0) + 0.0006; return [[x - 0.0045, y(x - 0.0045), z], [x + 0.0045, y(x + 0.0045), z]]; }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
+    for (const sd of [1, -1]) add(skin(Array.from({ length: 23 }, (_, i) => { const z = sd * lerp(0.05, sd > 0 ? 0.62 : 0.66, i / 22), x = xEnd(z) - 0.034, y = (q) => Math.max(sd > 0 && z > 0.06 ? padY(q) : 0, Math.abs(z) > 0.56 && !(sd > 0 && z < 0.64) ? outerY(q, sd) : 0, Math.abs(z) < 0.57 && z < 0.2 ? H(q, Math.max(-0.6, z)) : 0) + 0.0006; return [[x - 0.0045, y(x - 0.0045), z], [x + 0.0045, y(x + 0.0045), z]]; }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
   }
 
   // ------------------------------------------------------------------- the ribbed tray in the middle, the sun sensor in its front edge
