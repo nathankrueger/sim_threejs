@@ -269,8 +269,8 @@ function rearAwning(app, group) {
 
   // fixed: cream fabric rail under the roof edge + LED strip, wall channels on their brackets
   const yRail = 3.262, steel = mat('steelGalv'), dark = new THREE.MeshStandardMaterial({ color: 0x6c6d67, metalness: 0.4, roughness: 0.5 });
-  const railFixed = rbox(0.018, 0.026, W + 0.16, vinyl, { r: 0.006 });
-  railFixed.position.set(xw - 0.010, yRail, zc); root.add(railFixed);
+  const railFixed = rbox(0.036, 0.026, W + 0.16, vinyl, { r: 0.006 });      // the wall already rounds off into the roof at this height: rail and straps reach back to it
+  railFixed.position.set(xw - 0.001, yRail, zc); root.add(railFixed);
   const ledLens = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, W - 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   ledLens.position.set(xw - 0.012, yRail - 0.016, zc); root.add(ledLens);
   const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
@@ -278,7 +278,7 @@ function rearAwning(app, group) {
     const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
     // wall channel: a flat extrusion 6.2 cm wide, 3 to 5.5 cm off the wall, its middle a little proud (5683, 2824, 5911); a sleeve round its top (8330)
     put(box(0.0180, y1 - y0, 0.0620), xw - 0.0390, (y0 + y1) / 2, z); put(rbox(0.0100, y1 - y0, 0.0450, white, { r: 0.0035 }), xw - 0.0500, (y0 + y1) / 2, z); put(box(0.0290, 0.150, 0.0640), xw - 0.0425, 3.1700, z);
-    for (const [ya, yb] of [[3.262, 3.232], [3.142, 3.166]]) { const a = [xw - 0.001, ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    for (const [ya, yb] of [[3.266, 3.232], [3.142, 3.166]]) { const a = [xw + (ya > 3.2 ? 0.010 : -0.001), ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     put(box(0.003, 0.070, 0.040), xw - 0.0290, 3.199, z); put(box(0.030, 0.050, 0.050), xw - 0.0155, 2.10, z);      // zigzag strap at the top, spacer block half way
     // the strap's foot beside the roller, one bolt
     put(box(0.004, 0.046, 0.036), xw - 0.002, 3.196, z - s * 0.062); put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, 3.194, z - s * 0.064);

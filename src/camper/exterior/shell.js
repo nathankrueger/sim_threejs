@@ -10,11 +10,15 @@ import { toCreasedNormals } from '../../core/geomfast.js';
 import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt } from './contour.js';
 import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
+import { bodyHalfWidth } from './contour.js';
+import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
 
 const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
 /** the sink cabinet's box below the wing floor: x, underside, outer side (kitchen/cabinets.js) */
 const SINK_WELL = { x: [0.2045, 0.7525], y0: C.floorY + 0.007, z: 0.872 };
+/** the bath's front wall seen from the aisle (K.bathX1 in interior/kit.js) */
+const BATH_FRONT = -0.636;
 const prepMerge = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
 
 /** Remove triangles that collapsed when vertices were welded (they would yield NaN normals). */
@@ -44,26 +48,22 @@ export function outerProfile() {
       [N.roofMeet.x, N.roofMeet.y],   // the roof's side edge; the middle rises above it (roofRise)
       [N.rearTop.x, N.rearTop.y],
     ],
-    radii: [0.032, 0.022, 0.030, 0.018, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
+    radii: [0.032, 0.022, 0.030, 0.028, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
     // rounding of the edge between each profile face and the side panels
     // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
     edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 
-/** Outer roof height at (x, z): the side edge plus the rise toward the middle. */
-let roofSamples = null;
+/** Outer roof height at (x, z), read off the shell's own points: the middle, the shoulders, and the rounded edges down to where the wall begins. */
+let roofSamples = null, roofNet = null, atX = 0;
+const rowY = (i, z) => {      // where row i crosses z: its height, and its x in atX
+  const { pos: p, M } = roofNet, o = i * M * 3; let a = 0, b = M - 1; if (z <= p[o + 2]) b = 1; else if (z >= p[o + b * 3 + 2]) a = b - 1; else while (b - a > 1) { const m = (a + b) >> 1; if (p[o + m * 3 + 2] <= z) a = m; else b = m; }
+  const A = o + a * 3, B = o + b * 3, d = p[B + 2] - p[A + 2], t = d > 1e-9 ? Math.min(1, Math.max(0, (z - p[A + 2]) / d)) : 0; atX = p[A] + (p[B] - p[A]) * t; return p[A + 1] + (p[B + 1] - p[A + 1]) * t; };
 export function roofYAt(x, z = 0) {
-  if (!roofSamples) return C.roofY;
-  let best = null;
-  for (let i = 0; i < roofSamples.length - 1; i++) {
-    const a = roofSamples[i], b = roofSamples[i + 1];
-    if ((a.x - x) * (b.x - x) <= 0 && a.y > C.caboverUndersideY + 0.3 && b.y > C.caboverUndersideY + 0.3) {
-      const y = a.y + (b.y - a.y) * ((x - a.x) / ((b.x - a.x) || 1));
-      if (best == null || y > best) best = y;
-    }
-  }
-  return (best ?? C.noseProfile.roofMeet.y) + roofRise(x, z);
+  if (!roofNet) return C.roofY;
+  let a = roofNet.i0, b = roofNet.i1; while (b - a > 1) { const m = (a + b) >> 1; rowY(m, z); if (atX >= x) a = m; else b = m; }      // the rows run from the tip of the nose to the rear
+  const ya = rowY(a, z), xa = atX, yb = rowY(b, z), d = xa - atX; return ya + (yb - ya) * (d > 1e-9 ? Math.min(1, Math.max(0, (xa - x) / d)) : 0);
 }
 /** Roof slope angle (radians, about Z) at (x, z). */
 export function roofSlopeAt(x, z = 0) { const d = 0.05; return Math.atan2(roofYAt(x + d, z) - roofYAt(x - d, z), 2 * d); }
@@ -78,9 +78,14 @@ export function buildShell(app, group) {
   // ---------------- outer body ----------------
   const body = buildBodyGeometry(prof.corners, prof.radii, prof.edges);
   roofSamples = body.outline.pts.map((p) => ({ x: p.x, y: p.y }));
+  { const top = body.outline.out.flatMap((n, i) => (n.y > 0.02 && body.outline.pts[i].y > C.seam.frontY ? [i] : [])); roofNet = { ...body.net, i0: top[0], i1: top[top.length - 1] }; }
   let bodyGeo = mergeVertices(body.geometry, 2e-4);
   bodyGeo = dropDegenerate(bodyGeo);
   bodyGeo.computeVertexNormals();
+  { // the two lower rear corners: a tight rolled edge running round a wide rounding. Averaged from its long thin triangles the shine flickers there, so it is worked out
+    const P = bodyGeo.attributes.position, N = bodyGeo.attributes.normal, R = BODY.rRear, r = BODY.rLow, y0 = C.rearLowerBottomY, x0 = C.rearWallX + R;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), dz = Math.abs(z) - (bodyHalfWidth(x, y) - R); if (y > y0 + r + 1e-4 || y < y0 + 1e-4 || x > x0 + 1e-4 || dz < -1e-4) continue;
+      const S = 1 - (y - y0) / r, c = Math.sqrt(1 - S * S), q = R - r * (1 - c), t = Math.atan2(dz / q, (x0 - x) / (q + BODY.rearProud)), a = -q * Math.cos(t), b = (q + BODY.rearProud) * Math.sin(t), l = Math.hypot(a, b); N.setXYZ(i, a / l * c, -S, Math.sign(z) * b / l * c); } }
   boxProjectUV(bodyGeo, 0.5);
   const shell = new THREE.Mesh(bodyGeo, gel);
   shell.name = 'camperShell'; shell.userData.exHalves = (x, y) => y - seamYAt(x);     // explode.js: moulded in two halves, bonded at the seam (user)
@@ -195,10 +200,11 @@ function buildInnerSkin(app, group) {
   };
   const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.125, zC], cy = (x, z) => [x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z], half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
   const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
-    const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { if (j >= nr) return cy(x, s * out[j - nr]); const [a, y] = rollAt(x)[j]; return [x, y + 0.003, s * a]; };
+    const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { const p = j >= nr ? cy(x, s * out[j - nr]) : rollAt(x)[j]; if (j < nr) { p[1] += 0.003; p.splice(0, 2, x, p[1], s * p[0]); }
+      if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return p; };      // over the bath the roll stays above the white moulded ceiling (3073; user)
     return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
   };
-  add(cloth([xR - 0.012, -1.98, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
+  add(cloth([xR - 0.012, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
   add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.66, 2.70, 2.74, 2.78, CEIL.end]), feltMat, 'ceilingSlope', 0);
   add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);

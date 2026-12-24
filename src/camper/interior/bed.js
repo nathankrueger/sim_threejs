@@ -130,8 +130,10 @@ export function buildBed(ctx) {
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083)
   // Lids sit flush in a wood top, hinged on the WALL side a few cm off the wall: they swing up and
   // lean back on the window trim (~92°). Both open the same papered cavity, down to the platform.
-  const nsTop = P + 0.275, nsX = [1.932, NX0 - 0.057], lids = [[2.063, 2.524], [2.582, 3.040]];
+  const nsTop = P + 0.275, lids = [[2.063, 2.524], [2.582, 3.040]], cxc = 1.875, cx1 = 1.926;      // cxc, cx1: front sides of the closet (driver) and of the cubby under the TV (passenger)
+  const joint = (a, b) => { slab(root, [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])], [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])], lmat('jointBead'), { r: 0.002, cast: false }).name = 'jointBead'; };
   for (const side of [-1, 1]) {
+    const nsX = [side < 0 ? cxc : cx1, NX0 - 0.057];      // the ledge runs tight against the cabinet at the foot of the bed (3083, 3088; user)
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
     const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
     const [fz0, fz1] = lo(zi, zf), [dz0, dz1] = lo(zf, zh + side * 0.002), [rz0, rz1] = lo(zh + side * 0.002, zwall), [cz0, cz1] = lo(zf, zh);
@@ -139,6 +141,8 @@ export function buildBed(ctx) {
     slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], ply(), { grain: 'x' }).name = 'ledgeWallRail';
     // fixed top between / beside the lids (the plain stretch next to the cubby in 3083)
     for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], ply(), { grain: 'x' }).name = 'ledgeTop';
+    // pale bead in the three joints that meet in that corner: ledge and cabinet, ledge and wall, cabinet and wall (3079, 3083 on the passenger side)
+    { const h = 0.0065, x = nsX[0], w = side * (zW + 0.002), c = side * (zW - h); joint([x, nsTop, zi], [x + h, nsTop + h, c]); joint([x, nsTop, c], [nsX[1], nsTop + h, w]); joint([x, nsTop + h, c], [x + h, side < 0 ? K.ceil(x, zW) : P + 0.472, w]); }
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     const lidDepth = Math.abs(zh - zf) - 0.003;
@@ -163,7 +167,7 @@ export function buildBed(ctx) {
   // ---------------------------------------------------------------- cubby under the TV (passenger, 3083, 3089, 3090): stands above the mattress,
   // drop-front: hinged at its bottom edge, opens toward the bed and rests just ABOVE the bedding, almost flat (the pull is
   // underneath then) — user, repeatedly. Cable tray on top, papered side with a round speaker facing the nose
-  const cx0 = E + 0.012, cx1 = 1.926, bx = tvBox.x + 0.001, tvRun = makeRun(root, '-z', zIn);      // the cubby starts at the front of the TV's box
+  const cx0 = E + 0.012, bx = tvBox.x + 0.001, tvRun = makeRun(root, '-z', zIn);      // the cubby starts at the front of the TV's box
   const tvx = [-cx1 + 0.071, -bx - 0.022], cb0 = mTop + 0.140, cb1 = P + 0.458, tvDepth = zW - zIn - 0.004;
   faceFrame(tvRun, -cx1, -bx, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
@@ -178,16 +182,16 @@ export function buildBed(ctx) {
     ctx.bedSpeaker = sp; }
 
   // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
-  const clRun = makeRun(root, '+z', -zIn), clTop = 3.250, cxc = 1.875;
+  const clRun = makeRun(root, '+z', -zIn), clTop = 3.250;
   const clx = [1.482, cxc - 0.026], cl0 = 2.655, cl1 = 3.222, clDepth = zW - zIn - 0.004;
   const face = faceFrame(clRun, cx0, cxc, P, clTop, [[clx[0], clx[1], cl0, cl1]]); face.name = 'closetFace';
   // it runs right up to the ceiling and follows its slope, with the pale bead along the joint (3081, 3085; user)
   const upTo = (m, wx) => { const p = m.geometry.attributes.position, u = m.geometry.attributes.uv, y = m.position.y; for (let i = 0; i < p.count; i++) if (p.getY(i) + y > clTop - 0.004) { const d = K.ceil(wx(p.getX(i)), zIn) + 0.003 - clTop; p.setY(i, p.getY(i) + d); } p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); };
   upTo(face, (x) => x);
   hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp, cap: (z) => K.ceil(clx[1], zIn - z) - 0.006 });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
-  ceilWall(root, [cxc - 0.014, P, -zW + 0.003], [cxc, -zIn - 0.0195], ply(), { tile: 0.6 }).name = 'closetSide';
+  ceilWall(root, [cxc - 0.014, P, -zW + 0.003], [cxc, -zIn - 0.0195], wp).name = 'closetSide';      // papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   { const b = lmat('jointBead'), h = 0.0075, bar = (len, x, z, along, tilt) => { const m = slab(root, [x - (along ? len / 2 : h / 2), 0, z - (along ? h / 2 : len / 2)], [x + (along ? len / 2 : h / 2), h, z + (along ? h / 2 : len / 2)], b, { r: 0.002, cast: false }); m.position.y = K.ceil(x, z) - h / 2 + 0.001; if (along) m.rotation.z = tilt; else m.rotation.x = tilt; m.name = 'ceilingBead'; };
-    bar(cxc - cx0, (cx0 + cxc) / 2, -zIn + h / 2, true, Math.atan((K.ceil(cxc, zIn) - K.ceil(cx0, zIn)) / (cxc - cx0))); bar(zW - zIn - 0.004, cxc + h / 2, -(zW + zIn) / 2, false, -Math.atan(CEIL.side)); }
+    bar(cxc - cx0, (cx0 + cxc) / 2, -zIn + h / 2, true, Math.atan((K.ceil(cxc, zIn) - K.ceil(cx0, zIn)) / (cxc - cx0))); bar(zW - zIn + h, cxc + h / 2, -(zW + zIn - h) / 2, false, -Math.atan(CEIL.side)); }
   hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)

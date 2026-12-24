@@ -99,7 +99,7 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, 
     const I = P.map((p, i) => { const q = (i - 1 + n) % n; return lineIntersect(P[q].clone().addScaledVector(nrm[q], -inset[q]), dir[q], p.clone().addScaledVector(nrm[i], -inset[i]), dir[i]); });
     const F = P.map((_, i) => {
       const q = (i - 1 + n) % n, convex = dir[q].x * dir[i].y - dir[q].y * dir[i].x > 0;
-      const avg = (inset[q] + inset[i]) / 2, rho = convex ? Math.max(0.010, radii[i] - Math.min(inset[q], inset[i])) : radii[i] + avg;      // two edges rounded differently: the corner keeps the radius of the smaller one, else the surface folds
+      const avg = (inset[q] + inset[i]) / 2, rho = convex ? Math.max(i < 4 ? 0 : 0.010, radii[i] - Math.min(inset[q], inset[i])) : radii[i] + avg;      // two edges rounded differently: the corner keeps the radius of the smaller one, else the surface folds. Below (corners 0 to 3) the three roundings end in a ball
       const ang = Math.acos(THREE.MathUtils.clamp(dir[q].dot(dir[i]), -1, 1)), t = rho * Math.tan(ang / 2);
       const A = I[i].clone().addScaledVector(dir[q], -t), B = I[i].clone().addScaledVector(dir[i], t);
       const cen = A.clone().addScaledVector(nrm[q], convex ? -rho : rho);
@@ -116,7 +116,7 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, 
         const { R, r } = column, H = Math.PI / 2, t = 1 - phi / H;
         for (let s = 0; s < 28; s++) {
           const a = s / 28, L = a <= 0.5 ? [0, 2 * a * H] : [(2 * a - 1) * H, H], turn = H + t * (L[0] - H), roll = t * L[1], q = R - r * (1 - Math.cos(roll));
-          const p = new THREE.Vector2(P[0].x + R - q * Math.cos(turn), P[0].y + r * (1 - Math.sin(roll))); p.zi = R - q * Math.sin(turn);
+          const p = new THREE.Vector2(P[0].x + R - q * Math.cos(turn), P[0].y + r * (1 - Math.sin(roll))); p.zi = R - q * Math.sin(turn); p.rear = Math.cos(turn);
           pts.push(p); out.push(new THREE.Vector2(-Math.cos(L[1]), -Math.sin(L[1]))); edge.push([f.q, i, a]);
         }
       } else
@@ -162,23 +162,28 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
     0, 0.03, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 0.695, 0.72, 0.8, 0.9, 1, 1.05, 1.075, 1.10];
   const pos = [], idx = [];
   const M = 2 * (nPhi + 1) + zFix.length;
-  const front = (p, n, z) => p.x > 0 && n.x > 0.75 && p.y < C.caboverUndersideY && p.x < C.frontWallX + 0.1 ? ss(n.x, 0.75, 0.98) * (frontXAt(p.y, z) - frontXAt(p.y, 1.215)) : 0;
-  const relief = (p, n, z, e) => ({ r: ss(-n.x, 0.75, 0.98) * rearOut(z) + front(p, n, z), y: e >= 6 && e <= 8 ? roofRise(p.x, z) : 0 });      // edges 6 to 8 of the outline: nose slope and roof
+  // The front wall's outer strips sweep back: every row of it moves straight forward as a whole, both rounded ends included, and the flat undersides below and above take up the
+  // difference; faded out inside the roundings it left a wave in the corner under the cabover. Only up there: the rear section's own front face is flat (2824, 6070), it had been given
+  // the same sweep and folded over into the wing above and the corner below (user, 2026-12-24)
+  const swept = base.pts.map((p, i) => p.x > C.frontWallX - 0.12 && p.x < C.frontWallX + 0.06 && p.y < C.caboverUndersideY + 1e-6 && (base.out[i].x > 0.01 || p.y > C.wingBottomY + 0.1)), front = (y, z) => frontXAt(y, z) - frontXAt(y, 1.215);
+  // `rear`: in the lower rear corner the proud outer zone moves the whole rolled edge with it and runs out round the corner; faded out inside the 2 cm roll it left a crease and a notch
+  // r: along the outline's normal · x, y: straight forward, straight up (edges 6 to 8 of the outline: nose slope and roof)
+  const relief = (p, n, z, e, i) => (p.rear != null ? { r: 0, x: -rearOut(z) * p.rear, y: 0, turned: true } : { r: ss(-n.x, 0.75, 0.98) * rearOut(z), x: swept[i] ? front(p.y, z) : 0, y: e >= 6 && e <= 8 ? roofRise(p.x, z) : 0 });
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] * (1 - t) + edgeRadii[e1] * t, n = base.out[i];
     const side = (s, k) => {
       const phi = (k / nPhi) * Math.PI / 2, p = rings[k].pts[i];
-      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), q = relief(p, n, z, e0), f = q.r * Math.cos(phi);
-      pos.push(p.x + n.x * f, p.y + n.y * f + q.y, z);
+      const z = s * (bodyHalfWidth(p.x, p.y) - (p.zi ?? R * (1 - Math.sin(phi)))), q = relief(p, n, z, e0, i), c = Math.cos(phi), f = q.r * c;
+      pos.push(p.x + n.x * f + q.x * (q.turned ? 1 : c), p.y + n.y * f + q.y, z);
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);
     const p = base.pts[i], lim = bodyHalfWidth(p.x, p.y) - (p.zi ?? R);      // never past the start of the rounding: a fold there cancels the normals and shows as a black line down the corner
-    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, n, z, e0); pos.push(p.x + n.x * f.r, p.y + n.y * f.r + f.y, z); }
+    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, n, z, e0, i); pos.push(p.x + n.x * f.r + f.x, p.y + n.y * f.r + f.y, z); }
     for (let k = 0; k <= nPhi; k++) side(1, k);
   }
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
-    for (let k = 0; k < M - 1; k++) { const a = i * M + k, b = j * M + k, c = j * M + k + 1, d = i * M + k + 1; idx.push(a, b, d, b, c, d); }
+    for (let k = 0; k < M - 1; k++) { const a = i * M + k, b = j * M + k, c = j * M + k + 1, d = i * M + k + 1; k < M / 2 - 1 ? idx.push(a, b, c, a, c, d) : idx.push(a, b, d, b, c, d); }      // cut the same way on both sides: across the bend, or the driver side's corners show facets
   }
   // side panels: innermost ring cut into cells so the surface can follow the contour
   const poly = rings[nPhi].pts.map((p) => [p.x, p.y]);
@@ -201,5 +206,5 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  return { geometry: g, outline: base };
+  return { geometry: g, outline: base, net: { pos, N, M } };      // net: N rows round the outline, M points from the driver side to the passenger side each
 }

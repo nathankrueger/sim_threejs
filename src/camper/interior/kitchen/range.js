@@ -24,7 +24,7 @@ import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
 import { ovenHandle, footStrip, doorInside } from './oven-front.js';
 import { ovenTowels } from './towels.js';
-import { ovenInside } from './oven-inside.js';
+import { ovenInside, TUBE } from './oven-inside.js';
 import { pizza } from './pizza.js';
 
 const W = 0.533, HW = W / 2;       // 21" wide
@@ -37,11 +37,12 @@ const PAN = -0.052;                 // floor of the burner pan, 50 mm under the 
 const GRATE_Y = -0.002;             // grate top, just under the glass
 const COVER_Y = TOP;
 const PANE_D = 0.2;
-const OVEN = { w: 0.458, h: 0.232, d: 0.420, y: RANGE_BOTTOM + 0.128 };      // clear cavity: 458 × 232 mm at the mouth (3101), its floor 12.8 cm above the range's underside
+const OVEN = { w: 0.458, h: 0.232, d: 0.420, y: RANGE_BOTTOM + 0.128 }, OVEN_Z = -0.021;      // clear cavity: 458 × 232 mm at the mouth (3101), its floor 12.8 cm above the range's underside
 const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
 const BACK = -0.4135;               // back edge of the grate
 
 const at = ({ x, d }, s) => ({ x: s * x / 1000, z: BACK + d / 1000, r: HEAD_R });   // burners sit where the grate's fingers point
+const DIRECT = 9;             // layer of what only the eye sees, not the reflection probes (core/lightzones.js), which know nothing of what stands in between
 const BURNERS = [
   { key: 'rearLeft', label: 'Rear-left burner', ...at(WELLS.rear, -1), btu: 6500 },
   { key: 'front', label: 'Front burner', ...at(WELLS.front, 1), btu: 8000 },
@@ -86,7 +87,8 @@ export function buildRange(ctx) {
   g.add(grate);
 
   // ---------------------------------------------------------------- burners, flames, electrodes
-  const fire = burnerFlames(BURNERS, { y: PAN + PORT_Y, r: BURNERS[0].r + 0.0005 }); g.add(fire.mesh);
+  app.camera.layers.enable(DIRECT);
+  const fire = burnerFlames(BURNERS, { y: PAN + PORT_Y, r: BURNERS[0].r + 0.0005, tube: { x: 0, y: OVEN.y + (TUBE.y + 2) / 1000, z0: OVEN_Z + TUBE.z0 / 1000, z1: OVEN_Z + TUBE.z1 / 1000, n: 24, r: TUBE.r / 1000 } }); g.add(fire.mesh);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xdfe9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const sparks = [];
   const state = { burners: [], oven: null, coverT: 0, coverMoving: false, leakTime: 0, igniting: 0, lit: 0 };
@@ -119,6 +121,7 @@ export function buildRange(ctx) {
     const ringMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, emissive: 0x2a5cff, emissiveIntensity: 0, roughness: 0.25 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.001;
+    ring.layers.set(DIRECT);      // not in the picture the room's gloss mirrors: the red rings shone from the oven's walls, its open door and the fridge's edge (user)
     holder.add(ring);
     return { holder, knob, ring, ringMat };
   });
@@ -200,16 +203,14 @@ export function buildRange(ctx) {
   state.oven = oven;
   const ovenTop = -0.105, ovenBot = RANGE_BOTTOM + 0.010, oh = ovenTop - ovenBot - 0.055;
   // cavity
-  const inside = ovenInside({ w: OVEN.w, h: OVEN.h, d: OVEN.d }); inside.position.set(0, OVEN.y, -0.021); g.add(inside); inside.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; });
+  const inside = ovenInside({ w: OVEN.w, h: OVEN.h, d: OVEN.d }); inside.position.set(0, OVEN.y, OVEN_Z); g.add(inside); inside.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; });
   { // the row of round holes in the sill below the mouth (3101)
     const c = [], hole = new THREE.CircleGeometry(0.0085, 24); for (let i = 0; i < 10; i++) c.push([hole, [(i - 4.5) * 0.0425, OVEN.y - 0.022, -0.0194]]); const m = new THREE.Mesh(mergeAt(c), new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 1 })); m.name = 'ovenSillHoles'; m.userData.noPick = true; g.add(m); }
   // a pepperoni pizza on the rack (user; 5576 shows one coming out of this oven). It stays in there, door open or shut (user): the lamp shows it through the window.
   const shelf = new THREE.Group(); shelf.name = 'ovenShelf'; shelf.userData.noMerge = true; inside.add(shelf); if (inside.userData.rack) shelf.add(inside.userData.rack);
   { const pie = pizza({ r: 0.145 }); pie.position.set(0.004, inside.userData.rackY, -0.168); pie.rotation.y = 0.4; pie.traverse((o) => { if (o.isMesh) o.userData.noMerge = true; }); shelf.add(pie); shelf.userData.pie = pie; }
-  // oven burner flame strip (visible through the bottom slots when lit)
-  const ovenFlame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.006, 0.02), new THREE.MeshBasicMaterial({ color: 0x3d6dff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  ovenFlame.position.set(0, OVEN.y - 0.006, -0.25); ovenFlame.userData.noPick = true; g.add(ovenFlame);
-  const ovenSpark = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), sparkMat.clone()); ovenSpark.position.set(0.17, OVEN.y - 0.004, -0.25); g.add(ovenSpark); sparks.push(ovenSpark);
+  const ovenSpark = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), sparkMat.clone()); ovenSpark.position.set(0.007, OVEN.y + 0.027, OVEN_Z - 0.056);      // at the igniter's holder in front of the burner
+   g.add(ovenSpark); sparks.push(ovenSpark);
   // drop-down door: black glass with window + stainless bar handle
   const doorPivot = new THREE.Group(); doorPivot.position.set(0, ovenBot, 0.0); g.add(doorPivot);
   const dh = ovenTop - ovenBot;
@@ -332,7 +333,7 @@ export function buildRange(ctx) {
       if (state.igniting <= 0) for (const s of sparks) s.material.opacity = 0;
     }
     // burners
-    let lit = 0, unlitGas = 0, i = 0;
+    let lit = 0, unlitGas = 0, i = 0; const led = 1.1 / Math.max(0.5, app.renderer.toneMappingExposure);      // the rings look the same to the opened eye of a dark room as by day: red is red, not white
     for (const b of state.burners) {
       if (b.lit && !lp) b.lit = false; // flame-out when propane runs out
       b.flame.target = b.lit ? b.level : 0;
@@ -343,7 +344,7 @@ export function buildRange(ctx) {
       // knob rotation + LED ring
       b.knob.knob.rotation.y += (knobAngle(b.level) - b.knob.knob.rotation.y) * Math.min(1, dt * 12);
       b.knob.ringMat.emissive.setHex(b.gas ? 0xff1a1a : 0x2a5cff);
-      b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? 2.0 : knobLights.on ? 0.9 : 0) : 0;
+      b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? led : knobLights.on ? led * 0.8 : 0) : 0;
       fire.set(i, f);
       i++;
     }
@@ -354,18 +355,18 @@ export function buildRange(ctx) {
     if (oven.gas && !oven.lit && lp) unlitGas++;
     const ovenBurning = oven.lit && oven.tempF < oven.setF + 5;          // thermostat cycling
     oven.tempF += ((ovenBurning ? 520 : 70) - oven.tempF) * dt * (ovenBurning ? 0.05 : 0.02);
-    oven.glow.target = oven.lit ? Math.min(1, (oven.tempF - 70) / 300) : 0; oven.glow.tick(dt);
+    oven.glow.target = ovenBurning ? 1 : 0; oven.glow.tick(dt);         // full while it heats up, low once the thermostat holds
     { // with its lamp on the whole oven is softly lit, brightest where the enamel is open to the lamp, and the picture looks the same by day and by night
-      const w = inside.userData.wall, k = Math.pow(2.2 / Math.max(0.5, app.renderer.toneMappingExposure), 0.55), hot = oven.glow.value * 0.020, lamp = ovenLightRef.on ? 0.085 * k : 0;
-      w.emissive.setHex(lamp > hot ? 0x31456c : 0xff5a10);      // the enamel is very dark blue: lit, it stays so (user)
-      w.emissiveIntensity = Math.max(hot, lamp); if (ovenLightRef.on) ovenLight.light.intensity = 0.024 * k; }
-    ovenFlame.material.opacity = ovenBurning ? Math.min(1, (0.8 + Math.sin(t * 40) * 0.1) * selfGain.value) : 0;
+      const w = inside.userData.wall, k = Math.pow(2.2 / Math.max(0.5, app.renderer.toneMappingExposure), 0.55), f = oven.glow.value, blue = inside.userData.blue;
+      w.emissiveIntensity = ovenLightRef.on ? 0.085 * k : 0; if (ovenLightRef.on) ovenLight.light.intensity = 0.024 * k;
+      // alight it shows no red at all, only a faint blue from the small flames under the baffle (user)
+      fire.set(state.burners.length, f * 0.3); blue.visible = f > 0.02; if (blue.visible) blue.material.color.setRGB(0.045, 0.13, 0.60).multiplyScalar(1.1 * f * (1 + 0.04 * Math.sin(t * 21) + 0.03 * Math.sin(t * 34)) * selfGain.value); }
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
     ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
     ovenKnob.ringMat.emissive.setHex(oven.gas ? 0xff1a1a : 0x2a5cff);
-    ovenKnob.ringMat.emissiveIntensity = has12V() ? (oven.gas ? 2.0 : knobLights.on ? 0.9 : 0) : 0;
+    ovenKnob.ringMat.emissiveIntensity = has12V() ? (oven.gas ? led : knobLights.on ? led * 0.8 : 0) : 0;
     igniter.ringMat.emissive.setHex(0x2a5cff);
-    igniter.ringMat.emissiveIntensity = has12V() && knobLights.on ? 0.9 : 0;
+    igniter.ringMat.emissiveIntensity = has12V() && knobLights.on ? led * 0.8 : 0;
     // unlit-gas timer (seconds)
     state.leakTime = unlitGas > 0 ? state.leakTime + dt : 0;
     // light + sound

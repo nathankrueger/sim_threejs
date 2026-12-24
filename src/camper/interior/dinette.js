@@ -1,6 +1,6 @@
 // Face-to-face dinette, driver side (2340, 2818, 3077, 3095, 3102–3106, 3109–3117, 5576):
 // all-wood bench boxes standing on the wing-height vinyl platform, black / grey channel-stitched
-// cushions, a round-cornered table on ONE cream folding leg, rear-bench aisle face = flush drawer +
+// cushions, a round-cornered table on ONE cream folding leg, rear-bench aisle face = drawer front lying on it +
 // round register, front-bench aisle face = one black converter faceplate (furnace grille left,
 // breakers behind a side-hinged door right) + round vent, two round speakers on the front bench's
 // table side, front seat lifts to the water-heater bay, Greystokes panel around the EXIT window,
@@ -52,7 +52,7 @@ export function buildDinette(ctx) {
 
   // ---------------------------------------------------------------- bench boxes: all Greystokes wood
   const aisle = makeRun(root, '+z', zA);
-  const rDrawer = [R.x0 + 0.055, R.x1 - 0.082, 1.693, 1.932];
+  const rDrawer = [R.x0 + 0.069, R.x1 - 0.096, 1.707, 1.918];      // the opening: the front laps 12 mm over it all round
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
   faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base, []).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
   slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
@@ -66,8 +66,8 @@ export function buildDinette(ctx) {
     solid(app, [b.x0, K.F, zW], [x1, K.seatTop, zA]);
   }
 
-  // ---------------------------------------------------------------- rear bench aisle face: flush drawer (2818); its round register is in furnace.js
-  drawer({ run: aisle, x0: rDrawer[0] + 0.002, x1: rDrawer[1] - 0.002, y0: rDrawer[2] + 0.002, y1: rDrawer[3] - 0.002, depth: 0.36, z: -0.0205, id: 'dinette.benchDrawer', label: 'Dinette bench drawer', group: G });
+  // ---------------------------------------------------------------- rear bench aisle face: the drawer's front lies on the panel like the doors, all its thickness proud (3104; user); its round register is in furnace.js
+  drawer({ run: aisle, x0: rDrawer[0] - 0.012, x1: rDrawer[1] + 0.012, y0: rDrawer[2] - 0.012, y1: rDrawer[3] + 0.012, depth: 0.36, id: 'dinette.benchDrawer', label: 'Dinette bench drawer', group: G });
 
   // ---------------------------------------------------------------- front bench, table side: two round speakers stacked by the aisle corner + small lit socket (3095)
   const tside = makeRun(root, '-x', Fr.x0);                                                 // local x = world z
