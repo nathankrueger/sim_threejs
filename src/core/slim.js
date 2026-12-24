@@ -59,7 +59,24 @@ export function releaseCopies(app) {
   console.info(`[slim] released ${(px * 4 / 1e6).toFixed(0)} MB of pictures`);
 }
 
+/**
+ * A page that is left or loaded again lets go of everything at once. The browser keeps the old page's memory until it gets round to tidying up, and by then the new one is half built:
+ * the peak was 2.1 GB instead of 1.4, and an iPhone closed the page in the middle of "Warming up" (user). When the address is opened once more, Safari even keeps the whole old page
+ * for the Back button. Lists of numbers are taken apart by hand, pictures closed, the chip given back; whoever does go back gets the page loaded afresh, at the place they left.
+ */
+export function letGoOnLeave(app) {
+  addEventListener('pageshow', (e) => { if (e.persisted && app.left) location.reload(); });
+  addEventListener('pagehide', () => {
+    if (app.left) return; app.left = true; const r = app.renderer, seen = new Set();
+    const drop = (a) => { const b = a?.buffer; if (!b || seen.has(b) || !(b instanceof ArrayBuffer)) return; seen.add(b); try { b.transfer?.(0); } catch { /* in use by another thread */ } };
+    const shape = (g) => { if (!g || seen.has(g)) return; seen.add(g); for (const q of [g.index, ...Object.values(g.attributes || {})]) drop(q?.data?.array ?? q?.array); };
+    const picture = (t) => { const i = t?.source?.data; if (!i || seen.has(i)) return; seen.add(i); try { if (isCanvas(i)) i.width = i.height = 0; else if (i.close) i.close(); else if (i.data) drop(i.data); else if (Array.isArray(i)) for (const q of i) drop(q?.data); } catch { /* gone already */ } };
+    try { r.setAnimationLoop(null); for (const root of [app.scene, app.envScene]) root?.traverse((o) => { shape(o.geometry); drop(o.instanceMatrix?.array); drop(o.instanceColor?.array); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) picture(m[k]); if (m.uniforms) for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) picture(m.uniforms[k].value); } }); } catch { /* what is left goes with the page */ }
+    try { app.gi?.letGo?.(drop); r.forceContextLoss(); r.domElement.width = r.domElement.height = 1; } catch { /* no chip any more */ }
+  });
+}
+
 export function watchContext(app) {
   const t0 = performance.now();
-  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stage(window.__ready ? 'open' : document.querySelector('#loading .what')?.textContent || 'loading', 'graphics taken away'); const again = () => { if (document.visibilityState === 'visible' && (!window.__ready || performance.now() - t0 > 20000)) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { if (app.left) return; e.preventDefault(); stage(window.__ready ? 'open' : document.querySelector('#loading .what')?.textContent || 'loading', 'graphics taken away'); const again = () => { if (document.visibilityState === 'visible' && (!window.__ready || performance.now() - t0 > 20000)) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
 }
