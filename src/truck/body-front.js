@@ -37,7 +37,7 @@ export function buildFront(root) {
   const below = (pts, x, yS, yb, zs) => {
     const lo = x > D.frontAxleX ? yb : Math.max(yb, CREST[0] + 0.002); let p = yS; const to = (y, n) => { const q = Math.min(p, Math.max(yb, y)); for (let i = 1; i <= n; i++) { const v = p + (q - p) * i / n; pts.push([v, zs(v)]); } p = q; };
     const near = (d) => Math.max(lo, arch(x, d));
-    to(near(BW + 0.006), 40); to(near(BW + 0.002), 2); to(near(BW), 1); to(near(BW - 0.002), 1); to(near(BW - 0.006), 1); to(lo, 7);
+    to(near(BW + 0.006), 27); to(near(BW + 0.002), 2); to(near(BW), 1); to(near(BW - 0.002), 1); to(near(BW - 0.006), 1); to(lo, 4);
     for (const y of CREST) to(y, 1); to(CR.rows[5], 6); for (let i = 4; i >= 0; i--) to(CR.rows[i], 1); to(yb, 3); return pts;
   };
   // top: three points down into the gap, the hood's own surface on to the shelf's crease (HOOD.rim), then one curve over the shoulder to the side: steep at the
