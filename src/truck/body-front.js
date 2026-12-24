@@ -50,7 +50,7 @@ export function buildFront(root) {
     const yR = top(zR), th = 1.32 - 0.67 * ss(4.05, 4.60, x), d = [yS, zs(yS)], p1 = [yR - Math.sin(th) * c, zR + Math.cos(th) * c], h1 = 0.055 + 0.015 * ss(4.0, 4.6, x), h2 = 0.42 * (yR - yS), dz = (zs(yS + 0.002) - zs(yS - 0.002)) / 0.004;
     for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; pts.push([0, 1].map((k) => u * u * pts[15][k] + 2 * u * t * [yR, zR][k] + t * t * p1[k])); }     // the crease itself, 7 to 16 mm either side
     const b = [p1[0] - Math.sin(th) * h1, p1[1] + Math.cos(th) * h1], e = [d[0] + h2, d[1] + h2 * dz], door = 1 - ss(XR - 0.05, 4.05, x);
-    for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t, q = [0, 1].map((k) => u * u * u * p1[k] + 3 * u * u * t * b[k] + 3 * u * t * t * e[k] + t * t * t * d[k]); q[1] += (Math.max(zs(q[0]), q[1] - 0.02) - q[1]) * door * ss(0, 0.25, t); pts.push(q); }
+    for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t, q = [0, 1].map((k) => u * u * u * p1[k] + 3 * u * u * t * b[k] + 3 * u * t * t * e[k] + t * t * t * d[k]); { const g = zs(q[0]) - q[1] + 0.02; q[1] += (0.5 * (g + Math.sqrt(g * g + 0.006 ** 2)) - 0.02) * door * ss(0, 0.25, t); } pts.push(q); }
     return below(pts, x, yS, yb, zs);
   };
   const XE = 4.86, NE = 48, stns = stations(D.fenderRearX, XE, 0.01, [...Array.from({ length: 80 }, (_, i) => 3.767 + i * 0.0042), ...[0.008, 0.018, 0.03, 0.045, 0.06, 0.08, 0.10].map((d) => D.frontAxleX - FA.a * (1 - (d / (FA.top - D.rockerY - 0.02)) ** AN) ** (1 / AN)), XR + 0.0004, XR + 0.0012, XR + 0.0022, XR + 0.0035, XR + 0.006]);

@@ -51,16 +51,19 @@ const A0 = WS.tx - 0.321, ARCS = Array.from({ length: 281 }, (_, i) => { const s
 const arcAt = (s, j) => { const q = (s - A0) / 0.0025; if (q <= 0 || q >= 280) return 0; const i = Math.floor(q); return ARCS[i][j] + (ARCS[i + 1][j] - ARCS[i][j]) * (q - i); };
 export const cornerDrop = (x, q) => arcAt(x, 0) * Math.min(1, Math.abs(q)) ** 6;       // q = 0 in the middle, ±1 at the ditch / the glass edge
 export const roofTop = (x, z) => roofBase(x, z) - cornerDrop(x, z / lerp(ZE, WS.tw, ss(2.58, WS.tx, x)));
-/** Outer face of the glass, u: 0..1 across (−z → +z), v: 0..1 from its foot to where its plane meets the roof. Bowed in plan, more so at the top (joint and pillars triangulated from 9575 and 2772). */
+/**
+ * Outer face of the glass, u: 0..1 across (−z → +z), v: 0..1 from its foot to where its plane meets the roof. It bulges far forward in plan: 16 cm at the foot, where
+ * the cowl's rear edge and the dash's far edge follow the same curve (2772), 13 cm at the top, a little more in between (outline against the trees in 9458).
+ */
 export function glassPoint(u, v, inset = 0) {
   const c = Math.min(1, Math.max(0, v)), xe = wsX(c), zw = WS.bw + (WS.tw - WS.bw) * v + arcAt(xe, 1), z = (u - 0.5) * 2 * zw, q = z / zw;
-  return [WS.bx + (WS.tx - WS.bx) * v + (0.04 + 0.05 * c) * (1 - q * q) - 0.012 * Math.sin(v * Math.PI) - inset, WS.by + (WS.ty - WS.by - WSC * q * q) * v - cornerDrop(xe, q), z];
+  return [WS.bx + (WS.tx - WS.bx) * v + (0.165 - 0.035 * c + 0.026 * Math.sin(c * Math.PI)) * (1 - q * q) - 0.012 * Math.sin(v * Math.PI) - inset, WS.by + (WS.ty - WS.by - WSC * q * q) * v - cornerDrop(xe, q), z];
 }
 /**
  * The black joint between roof and glass, as v on column q (−1..1): the middle part lies 4 cm further forward than the outer ones, an S-shaped step
  * between them at |z| 0.33 to 0.39 (9575, 2772).
  */
-const jointV = (() => { const X = (z) => (z < 0.33 ? 3.415 : z < 0.39 ? 3.415 - 0.037 * ss(0.33, 0.39, z) : 3.378 - 0.078 * ((z - 0.39) / 0.28) ** 1.6), f = (q) => { let lo = 0.6, hi = 1; for (let i = 0; i < 26; i++) { const v = (lo + hi) / 2, p = glassPoint(0.5 + q / 2, v); if (p[0] > X(Math.abs(p[2]))) lo = v; else hi = v; } return lo; }; const memo = new Map(); return (q) => { const k = Math.round(Math.abs(q) * 2e4); let v = memo.get(k); if (v === undefined) memo.set(k, v = f(k / 2e4)); return v; }; })();
+const jointV = (() => { const X = (z) => (z < 0.33 ? 3.452 : z < 0.39 ? 3.452 - 0.037 * ss(0.33, 0.39, z) : 3.415 - 0.115 * ((z - 0.39) / 0.28) ** 1.6), f = (q) => { let lo = 0.6, hi = 1; for (let i = 0; i < 26; i++) { const v = (lo + hi) / 2, p = glassPoint(0.5 + q / 2, v); if (p[0] > X(Math.abs(p[2]))) lo = v; else hi = v; } return lo; }; const memo = new Map(); return (q) => { const k = Math.round(Math.abs(q) * 2e4); let v = memo.get(k); if (v === undefined) memo.set(k, v = f(k / 2e4)); return v; }; })();
 /** Roof height as the headliner needs it: the panel, drawn down to the rail at the sides and the back. */
 export function roofY(x, z) {
   const f = ss(D.roofRailHalfW + 0.004, D.roofHalfW - 0.03, Math.abs(z)) * ss(1.50, 1.60, x);
@@ -260,9 +263,11 @@ export function buildCab(root) {
   ];
   const nearCut = (x, y) => y < section(x).ys + 0.03 && x > 1.55 && x < FX + 0.02;
   const inset = (s, t) => (s > FX - 0.01 ? 0.0015 * ss(fenderTopY(s) - fenderR(s) + 0.002, fenderTopY(s) - fenderR(s) - 0.010, t) : 0);     // the pillar's foot slips under the fender's shoulder
-  const cabGeo = sheet(sideOutline, (s, t) => { const p = shell(s, t); p[2] -= inset(s, t); return p; }, {
-    skirt: (x, y) => (nearCut(x, y) ? 0.034 : y > section(x).ys + 0.06 ? 0.012 : 0.020), h: 0.0015, step: 0.007, tuck: 0.0005,
-    fine: (x, y) => (x > 1.385 && x < 1.60) || y > section(x).ys - 0.02 || onCrease(y) || Math.abs(y - SIDE.yS) < 0.012, rows: CREASE,
+  // Its mesh is laid out along the door's upper edge, not level: every line of the pillar's section then runs along a row of points (across the rows it broke up into small steps).
+  const TA = 1.30, T0 = 2.00, tOf = (s, q) => { const y = section(s).ys; return q <= TA ? q : q >= T0 ? y + q - T0 : TA + (q - TA) * (y - TA) / (T0 - TA); }, qOf = ([s, t]) => { const y = section(s).ys; return [s, t <= TA ? t : t >= y ? T0 + t - y : TA + (t - TA) * (T0 - TA) / (y - TA)]; };
+  const cabGeo = sheet(sideOutline.map(qOf), (s, q) => { const t = tOf(s, q), p = shell(s, t); p[2] -= inset(s, t); return p; }, {
+    skirt: (x, q) => { const y = tOf(x, q); return nearCut(x, y) ? 0.034 : y > section(x).ys + 0.06 ? 0.012 : 0.020; }, h: 0.0015, step: 0.007, tuck: 0.0005,
+    fine: (x, q) => { const y = tOf(x, q); return (x > 1.385 && x < 1.60) || y > section(x).ys - 0.02 || onCrease(y) || Math.abs(y - SIDE.yS) < 0.012; }, rows: CREASE,
   });
   const lipPath = (P, sg) => { const L = dense(P, 0.03), N = offPath(L, sg); return sweep(L.length, (i) => { const [x, y] = L[i], q = shell(x, y), f = frameAt(shell, x, y, 0.002); return [q, [f[0].x * (N[i][0] - x) + f[1].x * (N[i][1] - y), f[0].y * (N[i][0] - x) + f[1].y * (N[i][1] - y), f[0].z * (N[i][0] - x) + f[1].z * (N[i][1] - y)], [f[2].x, f[2].y, f[2].z]]; }, [[0.008, -0.052], [0.008, -0.030], [-0.005, -0.0285], [-0.0110, -0.0315], [-0.0135, -0.0380], [-0.0110, -0.0450], [-0.0040, -0.0500]], jambMat, 'openingSealTop'); };
   const cabUnder = cutUnder(cabGeo, D.doorBotY + 0.006);
@@ -277,7 +282,7 @@ export function buildCab(root) {
     const bj = new THREE.Mesh(new THREE.BoxGeometry(0.03, (yR + 0.004 - D.beltF) / ct, 0.02), jambMat); bj.name = 'jambB';
     bj.position.set(D.bPillarX, ((D.beltF + yR + 0.004) / 2 - Yp) / ct, -0.040); gh.add(bj);
     // rocker under the doors (tucked in under the tuck-under)
-    const rocker = slab(shapeFrom([[D.cabBackX + 0.035, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.doorBotY - 0.005], [D.cabBackX + 0.035, D.doorBotY - 0.005]]), 0.07, 0.015, paint);   // outline inset by the bevel
+    const rocker = slab(shapeFrom([[D.cabBackX + 0.035, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.rockerY + 0.015], [D.fenderRearX - 0.015, D.doorBotY - 0.005], [D.cabBackX + 0.035, D.doorBotY - 0.005]]), 0.07, 0.015, jambMat);   // black, as under the doors in 0230 and 5484: painted, its bevel drew a golden line. Outline inset by the bevel
     rocker.name = 'rocker'; rocker.position.z = skinY(D.doorBotY) - 0.024; side.add(rocker);
   }
 
@@ -290,18 +295,18 @@ export function buildCab(root) {
   // edges: a slim dull black strip from the glass onto the pillars, the 5 mm joint to the painted roof, and the glass's black border
   {
     const gN = (u, v) => { const e = 0.01, a = wsPoint(u - e, v), b = wsPoint(u + e, v), c = wsPoint(u, v - e), d = wsPoint(u, v + e); const n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(d[0] - c[0], d[1] - c[1], d[2] - c[2])).normalize(); return n.x < 0 ? n.negate() : n; };
-    const PR = [[0.0105, -0.007], [0.0100, 0.0016], [0.0085, 0.0026], [-0.0090, 0.0020], [-0.0112, 0.0012], [-0.0118, -0.001]];
-    for (const s of [1, -1]) root.add(sweep(33, (i) => { const v = -0.015 + 1.013 * i / 32, u = s > 0 ? 1 : 0, n = gN(u, v); return [wsPoint(u, v), [0, 0, s], [n.x, n.y, 0]]; }, PR, ditchMat, 'windshieldMoulding'));
+    const PR = [[0.0085, -0.007], [0.0080, 0.0014], [0.0068, 0.0022], [-0.0050, 0.0018], [-0.0068, 0.0010], [-0.0074, -0.001]];
+    for (const s of [1, -1]) root.add(sweep(33, (i) => { const v = -0.015 + 1.013 * i / 32, u = s > 0 ? 1 : 0, n = gN(u, v); return [wsPoint(u, v), [0, 0, s], [n.x, n.y, 0]]; }, PR, jambMat, 'windshieldMoulding'));
     const J = Array.from({ length: 121 }, (_, i) => i / 120), up = new THREE.Vector3(WS.tx - WS.bx, WS.ty - WS.by, 0).normalize();
-    root.add(sweep(J.length, (i) => { const u = J[i], n = gN(u, jV(u)); return [wsPoint(u, jV(u)), [up.x, up.y, 0], [n.x, n.y, 0]]; }, [[0.0050, -0.004], [0.0046, -0.0012], [0.0036, -0.0008], [-0.0024, -0.0004], [-0.0032, -0.0010], [-0.0034, -0.004]], ditchMat, 'roofGlassJoint'));
+    root.add(sweep(J.length, (i) => { const u = J[i], n = gN(u, jV(u)); return [wsPoint(u, jV(u)), [up.x, up.y, 0], [n.x, n.y, 0]]; }, [[0.0056, -0.004], [0.0054, 0.0002], [0.0040, 0.0009], [-0.0022, 0.0009], [-0.0036, 0.0002], [-0.0038, -0.004]], jambMat, 'roofGlassJoint'));
     const frit = Object.assign(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.5, side: THREE.DoubleSide }), { name: 'glassFrit' }), w = 0.030;
     const back = (u, v) => { const p = wsPoint(u, v, 0.004); p[1] -= 0.002; return p; }, put = (g) => root.add(Object.assign(new THREE.Mesh(g, frit), { name: 'glassFrit' }));
     for (const s of [1, -1]) put(patch((a, b) => { const v = a, d = w / (2 * (ws.bw + (ws.tw - ws.bw) * v)); return back(s > 0 ? 1 - d * b : d * b, v); }, 30, 1));
     put(patch((a, b) => back(a, jV(a) + 0.006 - 0.062 * b), 80, 2));
-    // the dark cover of the camera and the mirror's foot behind the glass, with the Ford oval on it (2772)
-    const cover = [[-0.250, 0], [0.105, 0], [0.085, 0.075], [0.052, 0.130], [-0.060, 0.150], [-0.185, 0.118], [-0.225, 0.060]], onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };
-    { const S = new THREE.ShapeGeometry(shapeFrom(fillet(cover, [0, 0, 0.03, 0.03, 0.03, 0.03, 0.03], 5)), 6), g = subdivide(S, 0.05), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, ...onGlass(P.getX(i), P.getY(i), 0)); g.computeVertexNormals(); put(g); }
-    const mark = new THREE.Mesh(gridOn((a, b) => onGlass(0.047 - 0.094 * a - 0.040, 0.082 - 0.052 * b, 0.0012), 8, 4), decalMat('glassFordOval', 256, 142, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 5; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
+    // the dark cover of the camera and the mirror's foot behind the glass, with the Ford oval on it (triangulated from 2772 and 9575)
+    const cover = [[-0.225, 0], [0.176, 0], [0.172, 0.084], [-0.138, 0.090]], onGlass = (z, d, lift) => { const u = 0.5 + z / (2 * (ws.bw + (ws.tw - ws.bw) * 0.75)), p = wsPoint(u, jV(u) - 0.050 - d / 0.86, 0.006 - lift); p[1] -= 0.003 - lift; return p; };
+    { const S = new THREE.ShapeGeometry(shapeFrom(fillet(cover, [0, 0, 0.012, 0.030], 5)), 6), g = subdivide(S, 0.05), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, ...onGlass(P.getX(i), P.getY(i), 0)); g.computeVertexNormals(); put(g); }
+    const mark = new THREE.Mesh(gridOn((a, b) => onGlass(0.069 - 0.098 * a, 0.028 - 0.054 * b, 0.0012), 8, 4), decalMat('glassFordOval', 256, 142, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 5; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
   }
   // ------------------------------------------------------------------- roof
   // panel between the two ditches; behind, it carries on over the rear edge down to the rear window
@@ -316,11 +321,11 @@ export function buildCab(root) {
   const sideE = E.slice(0, horn + 1), backE = E.slice(horn), zSide = (x) => at1(sideE, 'x', x, 'z'), rearOf = new Map(), xRear = (q) => { const k = Math.abs(q); let x = rearOf.get(k); if (x !== undefined) return x; x = 1.62; for (let i = 0; i < 12; i++) x = at1(backE, 'z', k * zSide(x), 'x'); rearOf.set(k, x); return x; };      // the grids ask for the same lines over and over
   const HR = 0.13, nearE = E.filter((e) => e.x < 1.90), blendY = (x, z) => { if (x > 1.85) return 0; const az = Math.abs(z); let bd = 9, S = 0, dy = 0, m = 0; for (const e of nearE) { const d = (e.x - x) ** 2 + (e.z - az) ** 2, w = (d + 2e-6) ** -1.5; if (d < bd) bd = d; S += w; dy += w * e.dy; m += w * e.m; } const u = Math.sqrt(bd) / HR; return u >= 1 ? 0 : ((1 + 2 * u) * (1 - u) ** 2 * dy + u * (1 - u) ** 2 * HR * m) / S; };
   // In front the panel bends over and runs on in the glass's own surface down to the black joint: on every column q a stretch of roof, a soft bend (L1 behind
-  // the corner where roof and glass plane would meet, L2 below it; none at the pillars, whose edge already is an arc) and the painted front of the glass plane.
+  // the corner where roof and glass plane would meet, L2 below it, ending above the joint's highest place so that its S-shaped steps leave no ripple in the bend; none at the pillars, whose edge already is an arc) and the painted front of the glass plane.
   const bends = new Map(), bendAt = (q) => {
     const k = Math.round(q * 1e6); let r = bends.get(k); if (r) return r; const u = 0.5 + q / 2, f = 1 - Math.abs(q) ** 8, V = (p) => new THREE.Vector3(...p);
     let lo = 0.80, hi = 1; for (let i = 0; i < 30; i++) { const v = (lo + hi) / 2, p = glassPoint(u, v); if (p[1] > roofTop(p[0], p[2])) hi = v; else lo = v; }
-    const v1 = Math.abs(q) > 0.9999 ? 1 : (lo + hi) / 2, C = V(glassPoint(u, v1)), z0 = (x) => (x < WS.tx - 1e-3 ? q * zSide(x) : C.z), x0 = C.x - 0.130 * f - 0.004, top = (x) => { const z = z0(x); return V([x, roofTop(x, z) + blendY(x, z), z]); }, A = top(x0), v2 = v1 - (0.100 * f + 0.004) / 0.86, B = V(glassPoint(u, v2));
+    const v1 = Math.abs(q) > 0.9999 ? 1 : (lo + hi) / 2, C = V(glassPoint(u, v1)), z0 = (x) => (x < WS.tx - 1e-3 ? q * zSide(x) : C.z), x0 = C.x - 0.130 * f - 0.004, top = (x) => { const z = z0(x); return V([x, roofTop(x, z) + blendY(x, z), z]); }, A = top(x0), a2 = v1 - (0.100 * f + 0.004) / 0.86 - 0.870, v2 = 0.870 + 0.5 * (a2 + Math.sqrt(a2 * a2 + 0.0004)), B = V(glassPoint(u, v2));
     const tA = top(x0).sub(top(x0 - 0.002)).normalize(), tB = V(glassPoint(u, v2 + 0.002)).sub(B).normalize(); r = { x0, A, B, v2, vJ: jointV(q) + 0.004, u, P: [A, A.clone().addScaledVector(tA, A.distanceTo(C) / 2), C, B.clone().addScaledVector(tB, B.distanceTo(C) / 2), B] }; bends.set(k, r); return r;
   };
   const A1 = 0.72, A2 = 0.92, panelAt = (a, b, drop = 0) => {
@@ -336,6 +341,7 @@ export function buildCab(root) {
   { const sB = backS(0, tTop); for (const s of [1, -1]) { const u = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? 1 - b1 : b1, v = 1.690 + (sB - 0.004 - 1.690) * a, t = topT(v), k = 0.032 * b - 0.012, p = shell(v, t), q = shell(v, t - 0.010); if (k <= 0) { const r = shell(v, t + k), n = frameAt(shell, v, t + Math.min(k, -0.004), 0.002)[2]; return [r[0] - n.x * 0.0022, r[1] - n.y * 0.0022, s * (r[2] - n.z * 0.0022)]; } const h = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = p[0] + (p[0] - q[0]) / h * k, z = Math.max(0, p[2] + (p[2] - q[2]) / h * k); return [x, Math.min(p[1] + 0.3 * k, roofTop(x, z) + blendY(x, z)) - 0.0028, s * z]; }, 90, 12), paint); u.name = 'roofRearEdgeUnder'; root.add(u); } }
   const roof = new THREE.Mesh(gridOn((a, b) => panelAt(1 - a, b), 100, 64), paint);
   roof.name = 'roofPanel'; roof.castShadow = roof.receiveShadow = true; root.add(roof);
+  { const l = new THREE.Mesh(gridOn((a, b) => panelAt(0.62 + 0.378 * a, b, 0.012), 14, 24), new THREE.MeshStandardMaterial({ name: 'headliner', color: 0x262524, roughness: 0.95 })); l.name = 'roofFrontLiner'; root.add(l); }      // from the seats: the roof's front bend is lined down to the glass, no bare paint
   for (const s of [1, -1]) {                                     // the ditch itself: black, 9 mm down
     const sA = 1.612, f = new THREE.Mesh(gridOn((a, b1) => { const b = s > 0 ? b1 : 1 - b1, v = sA + (WS.tx - sA) * a ** 1.6, t = topT(v), p = shell(v, t), [, T, N] = frameAt(shell, v, t - 0.004, 0.002), w = -0.006 + (DITCH + 0.018) * b, x = p[0] + T.x * w - N.x * 0.009, z = p[2] + T.z * w - N.z * 0.009; return [x, Math.min(p[1] + T.y * w - N.y * 0.009, roofTop(x, z) + blendY(x, z) - 0.007), s * z]; }, 90, 6), ditchMat); f.name = 'roofDitch'; root.add(f);
     const lip = new THREE.Mesh(gridOn((a, b) => panelAt(a, s > 0 ? 1 : 0, 0.012 * b), 100, 1), ditchMat); lip.name = 'roofDitchLip'; root.add(lip);      // dark: painted, this narrow wall drew a dashed line of its own along the roof
