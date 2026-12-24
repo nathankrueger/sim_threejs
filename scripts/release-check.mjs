@@ -1,6 +1,6 @@
 // Nothing is published that has not passed this. It looks at a finished build the way a visitor gets it (served by scripts/serve.py, with everything that
 // only a build has: compressed files, early shader programs), on a computer, a phone, and devices that can do less:
-//   node scripts/release-check.mjs DIR [--only=computer,phone,…] [--keep=FOLDER]        exit code 0: fit to publish
+//   node scripts/release-check.mjs DIR [--only=computer,phone,…] [--keep=FOLDER]        exit code 0: fit to publish. ONE=1: one device after the other, for a computer short of memory
 //   1. it opens; no error on the page or in the console, no missing file, no message that something cannot be drawn
 //   2. the graphics driver accepted every shader program and reports no error
 //   3. what is on the picture is right: every view is drawn a second time by the plain way (no early programs, no batches, no culling, nothing rested),
@@ -77,5 +77,5 @@ async function check(run) {
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(0), two(1)]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all(process.env.ONE ? [two(0)] : [two(0), two(1)]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);
