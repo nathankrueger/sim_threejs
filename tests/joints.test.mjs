@@ -36,3 +36,26 @@ test('no gaps between the boards along the aisle, from the carpet to the counter
   if (process.env.JOINTS) console.log(all.map((e) => (pair(e[0]) ? '(real) ' : '') + say(e)).join('\n')); console.log(`   ${r.n} rays in ${r.sec} s, ${all.length} holes, ${all.filter(([k]) => pair(k)).length} of them real: a pair of doors, a drawer inside its opening`);
   assert.deepEqual(r.strip, [], 'the strip beside the fridge does not run down to the floor'); assert.deepEqual(all.filter(([k]) => !pair(k)).map(say), []);
 });
+
+// "tv is floating, there is no gap in reality of course" (user, 2026-12-24): the plate at the end of the arm stood 1 cm off the TV's back. In every position of the arm, and on the way:
+// the plate lies flat on the back, the wall plate on its box, and down through each of the three joints one part lies on the next.
+test('the TV is screwed to its arm and the arm to the wall', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&only=camperExterior,camperInterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'), { activate } = await import('/src/core/interact.js'), { tickActuators } = await import('/src/core/anim.js'), ins = app.parts.camperInterior.group, V = THREE.Vector3;
+    const by = (n) => { let f; ins.traverse((o) => { if (o.name === n) f ||= o; }); return f; }, back = by('tvBack'), bracket = by('tvBracket'), head = bracket.parent.parent, elbow = head.parent.parent, base = elbow.parent.parent, arm = [], fixed = [];
+    const under = (o) => { for (let p = o; p; p = p.parent) if (p === base) return true; return false; }, shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }, near = new THREE.Box3().setFromCenterAndSize(base.getWorldPosition(new V()), new V(0.2, 0.3, 0.4));
+    ins.traverse((o) => { if (!o.isMesh || /^tvStrap/.test(o.name) || !shown(o)) return; const mine = under(o); if (!mine && !new THREE.Box3().setFromObject(o).intersectsBox(near)) return; for (const m of [o.material].flat()) m.side = THREE.DoubleSide; (mine ? arm : fixed).push(o); });
+    const ray = new THREE.Raycaster(), o = new V(), d = new V(), n = new V(), worst = { back: 0, wall: 0, joint: 0 }, bad = [], add = (k, g, say) => { worst[k] = Math.max(worst[k], g); if (g > 1) bad.push(`${say}: ${g.toFixed(1)} mm`); };
+    /** the widest piece of air between two solids along a ray, in mm; `first`: how far the first solid is */
+    const air = (list, far) => { ray.set(o, d); ray.far = far; let inside = 0, end = null, wide = 0, first = Infinity; for (const [s, w] of ray.intersectObjects(list, false).map((h) => [h.distance, n.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(d) < 0 ? 1 : -1]).sort((p, q) => p[0] - q[0] || q[1] - p[1])) { if (w > 0) { first = Math.min(first, s); if (!inside && end !== null) wide = Math.max(wide, s - end); inside++; } else { inside = Math.max(0, inside - 1); end = s; } } return { wide: wide * 1000, first }; };
+    const look = (pose) => { app.root.updateMatrixWorld(true); bracket.geometry.computeBoundingBox(); const b = bracket.geometry.boundingBox;
+      for (const [y, z] of [[-0.052, -0.040], [-0.052, 0.040], [0.052, -0.040], [0.052, 0.040], [-0.030, 0.012]]) { o.set(b.max.x - 0.002, y, z).applyMatrix4(bracket.matrixWorld); d.set(1, 0, 0).transformDirection(bracket.matrixWorld); add('back', air([bracket, back], 0.06).wide || (ray.intersectObject(back, false).length ? 0 : 99), `${pose}, between plate and TV`);
+        base.getWorldPosition(o); o.x -= 0.010; o.y += y * 0.8 - 0.010; o.z += z * 1.6; d.set(-1, 0, 0); const w = air(fixed, 0.045); add('wall', w.first < 0.0185 ? w.wide : 99, `${pose}, between wall plate and box`); }
+      for (const [name, joint] of [['wall', base], ['elbow', elbow], ['TV', head]]) for (const a of [0.4, 2.5, 4.6]) { joint.getWorldPosition(o); o.x += Math.cos(a) * 0.0098; o.z += Math.sin(a) * 0.0098; o.y += 0.06; d.set(0, -1, 0); add('joint', air(arm, 0.16).wide, `${pose}, in the joint at the ${name}`); } };      // down through the joint, 1 cm beside its bolt
+    look('stowed'); let count = 1; const go = (say) => { for (let i = 0; i < 130; i++) { tickActuators(0.02); if (i % 8 === 0) { look(say); count++; } } }, at = [];
+    activate('tv.pin'); go('stowed'); for (const [i, say] of [[1, 'to the opening'], [2, 'to the bed'], [0, 'back']]) { activate('tv.arm', i); go(say); head.getWorldPosition(o); at.push(`${say} ${o.x.toFixed(2)}, ${o.z.toFixed(2)}`); }
+    return { worst, count, at, bad: [...new Set(bad)] };
+  });
+  console.log(`   ${r.count} positions (TV end of the arm: ${r.at.join('; ')}); air at most: plate to TV ${r.worst.back.toFixed(2)} mm, wall plate to box ${r.worst.wall.toFixed(2)} mm, inside a joint ${r.worst.joint.toFixed(2)} mm`); assert.deepEqual(r.bad, []);
+});

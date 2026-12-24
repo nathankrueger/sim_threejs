@@ -8,7 +8,7 @@ import { Actuator, ease, lerp } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { playSfx, noiseLoop, toneLoop } from '../../core/audio.js';
 import { has12V, setLoad } from '../../core/systems.js';
-import { K, lmat, meshBox, boxGeo, lcd } from './kit.js';
+import { K, lmat, meshBox, boxGeo, mergeAt, lcd } from './kit.js';
 import { ZONES } from '../../layout.js';
 import { roundedRectShape } from '../../core/geom.js';
 
@@ -40,9 +40,11 @@ export function buildTV(ctx) {
   for (const y of [0.040, -0.034]) for (const z of [-0.068, 0.010, 0.066]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 18, 10).scale(0.5, 1, 1), zinc); put(root, s, B.x + 0.0036, J0.y - 0.010 + y, J0.z + 0.003 + z); }
   { const y = J0.y - 0.008, z0 = J0.z + 0.003 + 0.084; put(root, cyl(0.0052, 0.006, zinc, 6), B.x + 0.0075, y, z0).rotation.z = Math.PI / 2; const rod = put(root, cyl(0.0024, 0.040, zinc, 12), B.x + 0.0245, y + 0.006, z0 + 0.012); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.80, 0.22, 0.45).normalize()); put(root, new THREE.Mesh(new THREE.SphereGeometry(0.0072, 18, 12), black), B.x + 0.0415, y + 0.0105, z0 + 0.0215); }
   // hinge block: two lugs welded to the plate round the first pivot
-  put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -0.0215, 0); put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -0.0640, 0); put(base, cyl(0.0125, 0.040, dark, 28), 0, -0.0430, 0); bolt(base, 0, 0, 0.0165, -0.0670);
-  // square tubes: hollow, seen into at their free ends (3090)
-  const tube = (to, len, y, open) => { const x0 = -0.018, x1 = len + 0.018, g = new THREE.Mesh(boxGeo(x1 - x0, TU, TU, { r: 0.0022 }), dark); put(to, g, (x0 + x1) / 2, y, 0); const e = new THREE.Mesh(new THREE.PlaneGeometry(TU - 0.006, TU - 0.006).rotateY(open * Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020202 })); put(to, e, open > 0 ? x1 + 0.0003 : x0 - 0.0003, y, 0); return g; };
+  // the tube lies on the upper lug (3084): every part of the arm touches the next one (tests/joints.test.mjs)
+  put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -TU / 2 - 0.0030, 0); put(base, meshBox(-px + 0.004, 0.006, 0.026, dark), px / 2, -0.0640, 0); put(base, cyl(0.0125, 0.047, dark, 28), 0, -TU / 2 - 0.0235, 0); bolt(base, 0, 0, 0.0165, -0.0670);
+  // square tubes: hollow, seen into at their free ends (3090). Lit like the rest: an unlit black shone grey at night, when the eye is wide open
+  const hollow = new THREE.MeshStandardMaterial({ name: 'tubeDark', color: 0x040404, roughness: 1 });
+  const tube = (to, len, y, open) => { const x0 = -0.018, x1 = len + 0.018, g = new THREE.Mesh(boxGeo(x1 - x0, TU, TU, { r: 0.0022 }), dark); put(to, g, (x0 + x1) / 2, y, 0); const e = new THREE.Mesh(new THREE.PlaneGeometry(TU - 0.006, TU - 0.006).rotateY(open * Math.PI / 2), hollow); put(to, e, open > 0 ? x1 + 0.0003 : x0 - 0.0003, y, 0); return g; };
   const arm1 = new THREE.Group(); base.add(arm1); const t1 = tube(arm1, L1, 0, 1);
   const elbow = new THREE.Group(); elbow.position.set(L1, 0, 0); arm1.add(elbow);
   const arm2 = new THREE.Group(); elbow.add(arm2); const t2 = tube(arm2, L2, TU + 0.002, -1); bolt(elbow, 0, 0, TU * 1.5 + 0.0025, -TU / 2 - 0.0005); put(elbow, cyl(0.0135, 0.002, zinc, 24), 0, TU / 2 + 0.001, 0);
@@ -57,15 +59,21 @@ export function buildTV(ctx) {
     strap = put(strapG, new THREE.Mesh(st, new THREE.MeshStandardMaterial({ name: 'tvStrap', color: 0x141416, roughness: 0.95, side: THREE.DoubleSide })), 0, 0.0065, 0); strap.name = 'tvStrap';
     put(strapG, new THREE.Mesh(new THREE.TorusGeometry(0.0066, 0.0021, 12, 28), mat('brass')), 0, -0.0055, 0.0022).name = 'tvEyelet'; }
   const pinSet = (t) => { pin.position.y = -PIN.draw * t; strap.scale.y = 1 - t * PIN.draw / LEN; };                  // drawn, the strap bunches up on the cabinet below
-  // TV end: pivot under the upper tube, tilt block, slotted bracket plate on four screws
+  // TV end: pivot under the upper tube, tilt block, and a moulded plate that lies flat on the TV's back: four lobes with a hole each (100 mm apart), ribs towards them, four
+  // screws in the inner pattern (75 mm). It holds the TV 3.5 cm above its middle (3086, 3090)
   const head = new THREE.Group(); head.position.set(L2, TU + 0.002, 0); arm2.add(head);
-  put(head, cyl(0.0125, 0.050, dark, 28), 0, -0.0430, 0); bolt(head, 0, 0, TU / 2 + 0.0005, -0.0690);
+  put(head, cyl(0.0125, 0.052, dark, 28), 0, -TU / 2 - 0.0260, 0); bolt(head, 0, 0, TU / 2 + 0.0005, -0.0680);
   const tilt = new THREE.Group(); tilt.position.y = -0.0340; head.add(tilt);
-  for (const z of [-0.012, 0.012]) put(tilt, meshBox(0.036, 0.040, 0.004, dark), 0.024, -0.006, z); { const kb = put(tilt, cyl(0.0062, 0.016, black, 16), 0.026, -0.006, 0.022); kb.rotation.x = Math.PI / 2; }
-  { const s = roundedRectShape(0.118, 0.118, 0.010); for (const [x, y] of [[0, 0.036], [0, -0.036], [0.036, 0], [-0.036, 0]]) s.holes.push(roundedRectShape(x ? 0.022 : 0.030, y ? 0.022 : 0.030, 0.006, { path: true, cx: x, cy: y })); const v = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0035, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 2, curveSegments: 6 }).rotateY(Math.PI / 2), dark); put(tilt, v, 0.043, 0, 0);
-    for (const y of [-0.050, 0.050]) for (const z of [-0.050, 0.050]) put(tilt, new THREE.Mesh(new THREE.SphereGeometry(0.0046, 16, 8).scale(0.5, 1, 1), zinc), 0.0426, y, z); }
+  for (const z of [-0.012, 0.012]) put(tilt, meshBox(0.042, 0.040, 0.004, dark), 0.021, -0.006, z); { const kb = put(tilt, cyl(0.0062, 0.016, black, 16), 0.026, -0.006, 0.022); kb.rotation.x = Math.PI / 2; }
+  const BACK = 0.0475;                                                     // plane of the TV's back, measured from the pivot
+  { const a = 0.0600, c = 0.0210, k = 0.0150, s = new THREE.Shape(), R = 0.0085; s.moveTo(-a + R, -a); s.lineTo(-c - 0.004, -a); s.bezierCurveTo(-c + 0.004, -a, -c + 0.004, -a + k, 0, -a + k); s.bezierCurveTo(c - 0.004, -a + k, c - 0.004, -a, c + 0.004, -a); s.lineTo(a - R, -a); s.quadraticCurveTo(a, -a, a, -a + R); s.lineTo(a, a - R); s.quadraticCurveTo(a, a, a - R, a);
+    s.lineTo(c + 0.004, a); s.bezierCurveTo(c - 0.004, a, c - 0.004, a - k, 0, a - k); s.bezierCurveTo(-c + 0.004, a - k, -c + 0.004, a, -c - 0.004, a); s.lineTo(-a + R, a); s.quadraticCurveTo(-a, a, -a, a - R); s.lineTo(-a, -a + R); s.quadraticCurveTo(-a, -a, -a + R, -a);
+    for (const y of [-0.050, 0.050]) for (const z of [-0.050, 0.050]) s.holes.push(new THREE.Path().absarc(z, y, 0.0040, 0, Math.PI * 2, true));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.0044, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 2, curveSegments: 8 }).rotateY(Math.PI / 2).translate(BACK - 0.0052, 0, 0), rib = boxGeo(0.0030, 0.0016, 0.046);
+    const v = put(tilt, new THREE.Mesh(mergeAt([[g, [0, 0, 0]], [boxGeo(0.0050, 0.046, 0.030, { r: 0.0012 }), [BACK - 0.0068, -0.004, 0]], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([y, z]) => [rib, [BACK - 0.0065, y * 0.030, z * 0.030], [-y * z * Math.PI / 4, 0, 0]])]), dark), 0, 0, 0); v.name = 'tvBracket';
+    for (const y of [-0.0375, 0.0375]) for (const z of [-0.0375, 0.0375]) { put(tilt, cyl(0.0058, 0.0010, zinc, 20), BACK - 0.0064, y, z).rotation.z = Math.PI / 2; put(tilt, new THREE.Mesh(new THREE.SphereGeometry(0.0042, 16, 8).scale(0.6, 1, 1), zinc), BACK - 0.0074, y, z); } }
   // TV: thin gloss front frame, raised matte housing behind it with a stepped bay for the connectors, slots along its top
-  const tv = new THREE.Group(); tv.position.set(0.100, 0.0, 0); tilt.add(tv);
+  const tv = new THREE.Group(); tv.position.set(BACK + 0.0430, -0.035, 0); tilt.add(tv);
   const W = 0.556, H = 0.335;
   const body = new THREE.Mesh(boxGeo(0.018, H, W, { r: 0.0055 }), mat('plasticBlackGloss'));
   body.castShadow = true;
@@ -74,7 +82,7 @@ export function buildTV(ctx) {
     const hw = W / 2 - 0.022, hh = H / 2 - 0.018, s = new THREE.Shape([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => new THREE.Vector2(a, b)));      // x = world z, y up
     s.holes.push(new THREE.Path([[-hw + 0.030, -0.036], [-hw + 0.030, 0.118], [-hw + 0.098, 0.118], [-hw + 0.098, -0.036]].map(([a, b]) => new THREE.Vector2(a, b))), new THREE.Path([[-hw + 0.120, -hh + 0.022], [-hw + 0.120, -hh + 0.066], [hw - 0.110, -hh + 0.066], [hw - 0.110, -hh + 0.022]].map(([a, b]) => new THREE.Vector2(a, b))));
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.030, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 3 }).rotateY(-Math.PI / 2); g.translate(-0.006, 0, 0);     // local z of the shape → world -x (away from the screen)
-    put(tv, new THREE.Mesh(g, shell), 0, 0, 0); put(tv, meshBox(0.003, H - 0.03, W - 0.03, deep, [0, 0, 0], { cast: false }), -0.0160, 0, 0);
+    put(tv, new THREE.Mesh(g, shell), 0, 0, 0).name = 'tvBack'; put(tv, meshBox(0.003, H - 0.048, W - 0.056, deep, [0, 0, 0], { cast: false }), -0.0160, 0, 0);
     put(tv, meshBox(0.020, 0.146, 0.003, silver, [0, 0, 0], { cast: false }), -0.0270, 0.041, -hw + 0.097); for (const [y, h] of [[0.070, 0.016], [0.034, 0.012], [0.012, 0.012], [-0.012, 0.012]]) put(tv, meshBox(0.010, h, 0.0012, deep, [0, 0, 0], { cast: false }), -0.0280, y, -hw + 0.0950);
     for (const z of [-0.012, 0.004, 0.020]) put(tv, cyl(0.0032, 0.006, zinc, 14), -0.0260, -hh + 0.0650, z);
     const vc = document.createElement('canvas'); vc.width = 512; vc.height = 32; const q = vc.getContext('2d'); q.fillStyle = '#17181a'; q.fillRect(0, 0, 512, 32); q.fillStyle = '#030303'; for (let i = 0; i < 64; i++) q.fillRect(i * 8 + 2, 4, 3, 24); const vt = new THREE.CanvasTexture(vc); vt.anisotropy = 8; vt.colorSpace = THREE.SRGBColorSpace;
