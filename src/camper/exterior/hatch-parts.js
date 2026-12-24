@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { roundedRectShape, mergeGeometries } from '../../core/geom.js';
 import { mat } from '../../core/materials.js';
 import { labelPlane } from './util.js';
+import { pipe } from './plumbing-parts.js';
 import { bareAluMat, boxMat } from './hatch-light.js';
-import { skinMat, toned, gapV, louvreV, LIP, PLAIN } from './hatch-skin.js';
+import { skinMat, skinOf, toned, satin, gapV, louvreV, LIP, PLAIN } from './hatch-skin.js';
 
 /** Outline of a rounded rectangle: points with outward normals, counter-clockwise. step: extra points on the straight sides, at most so far apart. */
 function outline(w, h, r, arc = 10, step = 0) {
@@ -23,8 +24,8 @@ function outline(w, h, r, arc = 10, step = 0) {
  */
 export function ringSweep(w, h, r, profile, arc = 10, smooth = 0) {
   const O = outline(w, h, r, arc), n = O.length, pos = [], nor = [], uv = [], idx = [], S = [];
-  for (let k = 0; k + 1 < profile.length; k++) { const [d0, z0] = profile[k], [d1, z1] = profile[k + 1], L = Math.hypot(d1 - d0, z1 - z0); if (L > 1e-7) S.push({ a: profile[k], b: profile[k + 1], n: [-(z1 - z0) / L, (d1 - d0) / L] }); }
-  const meet = (p, q) => { if (!p || !smooth || p.n[0] * q.n[0] + p.n[1] * q.n[1] < Math.cos(smooth)) return q.n; const x = p.n[0] + q.n[0], y = p.n[1] + q.n[1], l = Math.hypot(x, y); return [x / l, y / l]; };
+  for (let k = 0; k + 1 < profile.length; k++) { const [d0, z0] = profile[k], [d1, z1] = profile[k + 1], L = Math.hypot(d1 - d0, z1 - z0); if (L > 1e-7) S.push({ a: profile[k], b: profile[k + 1], n: [-(z1 - z0) / L, (d1 - d0) / L], L }); }
+  const meet = (p, q) => { if (!p || !smooth || p.n[0] * q.n[0] + p.n[1] * q.n[1] < Math.cos(smooth)) return q.n; const x = p.n[0] * p.L + q.n[0] * q.L, y = p.n[1] * p.L + q.n[1] * q.L, l = Math.hypot(x, y); return [x / l, y / l]; };      // the wider strip counts for more, so that flat faces stay flat
   S.forEach((s, k) => {
     const n0 = meet(S[k - 1], s), n1 = meet(S[k + 1], s), b = pos.length / 3;
     for (const [x, y, c, q] of O) for (const [[d, z, v], [nd, nz]] of [[s.a, n0], [s.b, n1]]) { pos.push(x + c * d, y + q * d, z); nor.push(c * nd, q * nd, nz); uv.push(0.5, v ?? PLAIN); }
@@ -36,14 +37,19 @@ export function ringSweep(w, h, r, profile, arc = 10, smooth = 0) {
 }
 /** Round rubber bead of radius q, its centre d outside the rectangle's edge at height z. */
 export const beadGeometry = (w, h, r, d, z, q) => ringSweep(w, h, r, Array.from({ length: 9 }, (_, i) => { const a = Math.PI - i / 8 * 2 * Math.PI; return [d + Math.cos(a) * q, z + Math.sin(a) * q]; }), 8, 1);
+/** One half (s = -1 left, 1 right) of such a bead that stops short of the middle, `split` [top, bottom] away from it (5662). */
+function openBead(w, h, r, d, z, q, s, [top, bot]) {
+  const P = outline(w, h, r, 8).filter(([x]) => x * s > Math.min(top, bot)).map(([x, y, c, n]) => new THREE.Vector3(x + c * d, y + n * d, z)).sort((a, b) => b.y - a.y || (a.x - b.x) * s), T = P[0], B = P[P.length - 1];
+  return pipe([new THREE.Vector3(s * top, T.y, z), ...P, new THREE.Vector3(s * bot, B.y, z)], q, 10);
+}
 /** Hand-smoothed strip of sealant round a part (3060, 3061, 5662): `band` wide and a millimetre high, its outer edge a little uneven, a shade darker than the paint. */
-export function sealantRing(w, h, r, { band = 0.005, high = 0.0013, seed = 1, arc = 6 } = {}) {
+export function sealantRing(w, h, r, { band = 0.0038, high = 0.0010, seed = 1, arc = 6 } = {}) {
   const O = outline(w, h, r, arc, 0.018), n = O.length, pos = [], nor = [], idx = []; let s = 0;
-  O.forEach(([x, y, c, q], i) => { const p = O[(i + n - 1) % n]; s += i ? Math.hypot(x - p[0], y - p[1]) : 0; const k = 1 + 0.20 * Math.sin(s * 118 + seed) + 0.14 * Math.sin(s * 187 + seed * 2.7), out = band * k;
+  O.forEach(([x, y, c, q], i) => { const p = O[(i + n - 1) % n]; s += i ? Math.hypot(x - p[0], y - p[1]) : 0; const k = 1 + 0.16 * Math.sin(s * 118 + seed) + 0.12 * Math.sin(s * 187 + seed * 2.7), out = band * k;
     for (const [d, z, nz] of [[-0.0004, high, 0.96], [out * 0.55, high * 0.72, 0.93], [out, -0.0003, 0.90]]) { const l = Math.sqrt(1 - nz * nz); pos.push(x + c * d, y + q * d, z); nor.push(c * l, q * l, nz); } });
   for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k, e = ((i + 1) % n) * 3 + k; idx.push(a, a + 1, e, e, a + 1, e + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(toned(g, gapV(0.13)), skinMat()); m.name = 'sealantBead'; m.receiveShadow = true; m.userData.noCast = true; return m;
+  const m = new THREE.Mesh(toned(g), skinOf(0xc9c6bc)); m.name = 'sealantBead'; m.receiveShadow = true; m.userData.noCast = true; return m;
 }
 
 const mesh = (g, m, name) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (name) o.name = name; return o; };
@@ -53,16 +59,16 @@ export const joined = (list) => mergeGeometries(list.map((q) => { const f = q.in
 /** heights of the moulded kind, from the skin of the wall: the closed door's face, the crest of the frame's inner bead, the floor of the gap between them */
 export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0048, FLOOR = 0.0068;
 /**
- * White frame on the wall: a broad flat bead `fw` wide with a fine groove along the opening (3129, 6070), sealant round it; behind the door a jamb down to a ledge the closed
+ * White frame on the wall: a flat face `fw` wide, rounded off outside, with a fine groove along the opening (3129, 6070, 9458), sealant round it; behind the door a jamb down to a ledge the closed
  * door rests on, with black rubber on the ledge's inner lip. Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
  */
-export function mouldedFrame(w, h, r, { fw, ledge, joint = false, seed = 1 }) {
-  const front = [], inner = [], zL = -0.014, q = Math.min(0.0045, ledge * 0.42), skin = skinMat();
-  front.push(mesh(joined([ringSweep(w, h, r, [[0, 0.0070], [0, 0.0086], [0.0010, 0.0100], [0.0026, CREST], [0.0042, 0.0099], [0.0052, 0.0086], [0.0062, 0.0086], [0.0075, 0.0100], [fw * 0.55, 0.0109], [fw * 0.80, 0.0094], [fw - 0.0022, 0.0058], [fw, 0.0010], [fw, -0.0010]], 9, 0.75),
-    ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), gapV(0.24))] : [])]), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
+export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1 }) {
+  const front = [], inner = [], zL = -0.014, q = Math.min(0.0055, ledge * 0.60), skin = skinMat();
+  front.push(mesh(satin(joined([ringSweep(w, h, r, [[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST, PLAIN], [0.0040, CREST, gapV(0.02)], [0.0056, CREST - 0.0004, gapV(0.20)], [0.0072, CREST, gapV(0.02)], [0.0072, CREST, PLAIN], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
+    ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), gapV(0.24))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
-  inner.push(mesh(ringSweep(w, h, r, [[-ledge, zL - 0.012], [-ledge, zL], [0, zL], [0, 0.0086]], 9), skin, 'hatchJamb'));
-  inner.push(mesh(beadGeometry(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q), mat('rubberBlack')));
+  inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));
+  inner.push(mesh(split ? joined([-1, 1].map((s) => openBead(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q, s, split))) : beadGeometry(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q), mat('rubberBlack')));
   if (ledge > 0.0075) for (const [x, y] of [[-w * 0.22, h / 2], [w * 0.22, h / 2], [-w * 0.22, -h / 2], [w * 0.22, -h / 2], [-w / 2, h * 0.2], [w / 2, -h * 0.2]]) {   // screws through the jamb
     const s = mesh(new THREE.CylinderGeometry(0.0032, 0.0036, 0.0016, 12), mat('steelGalv')), sx = Math.abs(x) > w / 2 - 1e-6;
     if (sx) s.rotation.z = Math.PI / 2; s.position.set(sx ? x - Math.sign(x) * 0.0007 : x, sx ? y : y - Math.sign(y) * 0.0007, -0.007); inner.push(s);
@@ -76,7 +82,7 @@ export const gapGeometry = (w, h, r) => ringSweep(w, h, r, [[-GAP - 0.0006, FACE
  * A column of louvres pressed out of the sheet: each a bulge that ends in an open lip, the slot under it dark, a soft shadow on the sheet below (6070, 2824). Seen from
  * outside; `back` gives the hollows of the bare inside (3129). lip = height of the first lip, p = from lip to lip, hood = height of a bulge, d = how far it stands out. z 0 = sheet.
  */
-function louvreColumn({ x, lip, w, n, p, hood, d = 0.0062 }, back = false) {
+function louvreColumn({ x, lip, w, n, p, hood, d = 0.0045 }, back = false) {
   const E = back ? [0, 0.0025, 0.0060, 0.0105, 0.0160] : [0, 0.0030, 0.0085], F = back ? [0, 0.34, 0.78, 0.96, 1] : [0, 0.62, 1], us = [...E, ...E.map((e) => w - e).reverse()], fs = [...F, ...[...F].reverse()], nu = us.length, pos = [], uv = [], idx = [];
   const sh = Math.min(LEAD, p - hood), strips = [[[hood, 0, 0.42], [hood * 0.55, 0.62, 0.55], [hood * 0.22, 0.93, 0.74], [0, 1, LIP]], [[0, 1, LIP + 0.004], [0, 0, 0.96]], [[0, 0, 0], [-sh, 0, 0.30]], [[-sh, 0, 0.30], [hood - p, 0, 0.42]]];
   for (let i = 0; i < n; i++) strips.forEach((rows, q) => { if (q === 3 && (i === n - 1 || p - hood - sh < 1e-5)) return; const b = pos.length / 3;
@@ -95,21 +101,21 @@ export const SHEET = Z1 - 0.0011;                                            // 
  * sheet. W × H = outside size, z 0 = middle of its thickness. cols: [{ x, lip, w, n, p, hood }].
  */
 export function doorFront(W, H, r, cols = []) {
-  const s = roundedRectShape(W - 2 * RIM, H - 2 * RIM, Math.max(0.006, r - RIM)); for (const c of cols) s.holes.push(columnHole(c));
-  return mesh(joined([ringSweep(W, H, r, [[-RIM, SHEET, gapV(0.78)], [-RIM + 0.0012, Z1 - 0.0001, gapV(0.92)], [-RIM + 0.0030, Z1], [-0.0032, Z1], [-0.0011, Z1 - 0.0007], [0, Z1 - 0.0028], [0, Z0 + 0.002]], 9, 0.75),
+  const e = RIM + 0.0030, s = roundedRectShape(W - 2 * e, H - 2 * e, Math.max(0.006, r - e)); for (const c of cols) s.holes.push(columnHole(c));
+  return mesh(joined([ringSweep(W, H, r, [[-RIM - 0.0030, SHEET, gapV(1)], [-RIM - 0.0004, SHEET, gapV(0.80)], [-RIM + 0.0008, SHEET + 0.0004, gapV(0.785)], [-RIM + 0.0036, Z1, gapV(1)], [-RIM + 0.0036, Z1], [-0.0032, Z1], [-0.0011, Z1 - 0.0007], [0, Z1 - 0.0028], [0, Z0 + 0.002]], 9, 0.75),
     toned(new THREE.ShapeGeometry(s, 9).translate(0, 0, SHEET)), ...cols.map((c) => louvreColumn(c).translate(0, 0, SHEET))]), skinMat());
 }
 /** Back of a louvred door: white rim, black bulb seal, the bare sheet with its deep hollows, a small dark hole at each end of every slot (3129, 5662). plate: [y0, y1] pebbled white sheet across it (5662). */
 export function stampedBack(W, H, r, cols, { plate = null, plateMat = null } = {}) {
   const rim = 0.0155, ri = Math.max(0.006, r - rim), zp = SHEET - 0.0009, out = [];
-  out.push(mesh(toned(ringSweep(W, H, r, [[0, Z0 + 0.002], [-0.002, Z0], [-rim, Z0], [-rim, zp]], 9)), skinMat()));
+  out.push(mesh(satin(toned(ringSweep(W, H, r, [[0, Z0 + 0.002], [-0.002, Z0], [-rim, Z0], [-rim, zp]], 9))), skinMat()));
   const s = roundedRectShape(W - 2 * rim + 0.002, H - 2 * rim + 0.002, ri); const deep = cols.map((c) => ({ ...c, hood: c.p > 0.024 ? c.hood : c.p * 0.95, d: 0.0070 })); for (const c of deep) s.holes.push(columnHole(c));
   const bare = joined([flip(new THREE.ShapeGeometry(s, 9)).translate(0, 0, zp), ...deep.map((c) => flip(louvreColumn(c, true)).translate(0, 0, zp))]);
   { const p = bare.attributes.position, uv = bare.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.4, p.getY(i) / 0.4); }
   out.push(mesh(bare, boxMat(bareAluMat())));
-  const holes = cols.flatMap((c) => Array.from({ length: c.n }, (_, i) => [-1, 1].map((k) => new THREE.CircleGeometry(0.0017, 7).rotateY(Math.PI).scale(1.3, 0.8, 1).translate(c.x + k * (c.w / 2 - 0.0032), c.lip - i * c.p + 0.0012, zp - 0.0003))).flat());
+  const holes = cols.flatMap((c) => Array.from({ length: c.n }, (_, i) => [-1, 1].map((k) => new THREE.CircleGeometry(0.0011, 8).rotateY(Math.PI).scale(1.3, 0.8, 1).translate(c.x + k * (c.w / 2 - 0.0032), c.lip - i * c.p + 0.0012, zp - 0.0003))).flat());
   out.push(mesh(joined([beadGeometry(W - 2 * rim, H - 2 * rim, ri, -0.0062, Z0 + 0.0036, 0.0058), ringSweep(W - 2 * rim, H - 2 * rim, ri, [[0, Z0 + 0.001], [-0.0125, Z0 + 0.004], [-0.0125, zp - 0.001]], 9), ...holes]), mat('rubberBlack')));      // hollow bulb seal
-  if (plate) { const q = 2 * (W / 2 - rim), g = new THREE.BoxGeometry(q, plate[1] - plate[0], 0.003).translate(0, (plate[0] + plate[1]) / 2, Z0 + 0.0022), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / 0.12, P.getY(i) / 0.12); out.push(mesh(g, plateMat)); }
+  if (plate) { const q = 2 * (W / 2 - rim), g = new THREE.BoxGeometry(q, plate[1] - plate[0], 0.003).translate(0, (plate[0] + plate[1]) / 2, Z0 + 0.0022), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / 0.30, P.getY(i) / 0.30); out.push(mesh(g, plateMat)); }
   out.push(mesh(joined([-1, 1].map((s) => new THREE.CylinderGeometry(0.0021, 0.0026, 0.0014, 10).rotateX(-Math.PI / 2).translate(s * 0.012, H / 2 - rim * 0.5, Z0 - 0.0005))), mat('steelGalv')));   // rivets at the joint of the frame
   return out;
 }
@@ -121,15 +127,16 @@ export function hingeStrip(len, up) {
 /** Back of a flat door: white trim round the edge, plain or pebbled sheet inside it (3064, 3058). z = back face of the slab. */
 export function flatBack(W, H, r, z, sheetMat) {
   const t = 0.02, out = [];
-  out.push(mesh(toned(ringSweep(W, H, r, [[-t, z + 0.002], [-t, z - 0.0012], [-t + 0.0012, z - 0.0022], [-0.0035, z - 0.0022], [-0.0012, z - 0.0012], [0, z + 0.002]].reverse(), 9)), skinMat()));
+  out.push(mesh(satin(toned(ringSweep(W, H, r, [[-t, z + 0.002], [-t, z - 0.0012], [-t + 0.0012, z - 0.0022], [-0.0035, z - 0.0022], [-0.0012, z - 0.0012], [0, z + 0.002]].reverse(), 9))), skinMat()));
   const g = new THREE.ShapeGeometry(roundedRectShape(W - 2 * t + 0.002, H - 2 * t + 0.002, Math.max(0.006, r - t)), 9); flip(g); g.translate(0, 0, z - 0.0006);
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 0.12, uv.getY(i) / 0.12);
-  out.push(mesh(sheetMat === skinMat() ? toned(g) : g, sheetMat)); return out;
+  out.push(mesh(sheetMat === skinMat() ? satin(toned(g)) : g, sheetMat)); return out;
 }
 
 /** Lettering raised out of a moulding or pressed out of sheet, without colour of its own: a light upper and a dark lower edge (3061, 3060). */
 export function pressedText(t, w, h) {
-  return labelPlane(w, h, (g, X, Y) => { g.textAlign = 'center'; g.font = `600 ${Y * 0.86}px Arial, "Helvetica Neue", Helvetica, sans-serif`; const o = Math.max(1.2, Y * 0.045), fit = X * 0.96; for (const [d, c] of [[-o, 'rgba(255,255,255,0.60)'], [o, 'rgba(40,42,44,0.62)']]) { g.fillStyle = c; g.fillText(t, X / 2 + d * 0.5, Y * 0.80 + d, fit); } g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.92)'; g.fillText(t, X / 2, Y * 0.80, fit); }, { pxPerM: 9000 });
+  const m = 0.0040, k = 9000 * m;      // clear margin: labels share one picture, and small copies of it would show the neighbour's edge
+  return labelPlane(w + 2 * m, h + 2 * m, (g, XX, YY) => { const X = XX - 2 * k, Y = YY - 2 * k; g.translate(k, k); g.textAlign = 'center'; g.font = `600 ${Y * 0.86}px Arial, "Helvetica Neue", Helvetica, sans-serif`; const o = Math.max(1.2, Y * 0.045), fit = X * 0.96; for (const [d, c] of [[-o, 'rgba(255,255,255,0.75)'], [o, 'rgba(30,32,34,0.80)']]) { g.fillStyle = c; g.fillText(t, X / 2 + d * 0.5, Y * 0.80 + d, fit); } g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.92)'; g.fillText(t, X / 2, Y * 0.80, fit); }, { pxPerM: 9000 });
 }
 
 let _steel = null;

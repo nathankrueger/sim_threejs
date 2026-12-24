@@ -11,8 +11,10 @@ const H = 1024;
 /** places in the picture (v = height in it, 0…1): plain paint; the gap from the frame's face (0) over its floor to the door's face (1); one louvre from its top (0) to the next one (1) */
 export const PLAIN = 0.05, gapV = (t) => 0.18 + 0.27 * t, louvreV = (t) => 0.58 + 0.30 * t;
 const GAP = [[0, 1], [0.12, 0.93], [0.22, 0.70], [0.30, 0.16], [0.36, 0.05], [0.64, 0.05], [0.70, 0.16], [0.78, 0.70], [0.88, 0.93], [1, 1]];
-const LOUVRE = [[0, 0.50], [0.05, 0.62], [0.13, 0.86], [0.22, 0.97], [0.30, 1], [0.80, 1], [0.84, 0.98], [0.865, 0.30], [0.89, 0.045], [1, 0.03]];      // shadow under the louvre above, sheet, its bulge, lip, the open underside
+const LOUVRE = [[0, 0.16], [0.07, 0.22], [0.15, 0.66], [0.24, 0.90], [0.30, 1], [0.42, 1], [0.56, 0.94], [0.78, 0.94], [0.84, 0.90], [0.865, 0.30], [0.89, 0.045], [1, 0.03]];      // shadow under the louvre above, sheet, its bulge, lip, the open underside
 export const LIP = 0.84;
+/** place across the picture, which is the same everywhere there: how much orange peel the paint has. 0 = satin and smooth, like the water heater's door (3061), 0.5 = gloss with all its peel */
+const GLOSS = 0.5; export const satin = (g, x = 0) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, x); return g; };
 
 let tones = null; const skins = new Map();
 function picture() {
@@ -26,9 +28,9 @@ function picture() {
 }
 /** The paint in another shade: the same shader and draw call. */
 export function skinOf(color) {
-  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.09 }), { peel: 0.030, own: true }));
+  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.09 }), { peel: 0.010, own: true }));
   return skins.get(color);
 }
 export const skinMat = () => skinOf(0xe8ebea);
 /** Give a shape the place in the picture for all its corners (plain paint unless told otherwise). */
-export function toned(g, v = PLAIN) { const n = g.attributes.position.count, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = v; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
+export function toned(g, v = PLAIN) { const n = g.attributes.position.count, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = GLOSS; uv[i * 2 + 1] = v; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }

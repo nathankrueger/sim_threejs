@@ -10,11 +10,12 @@ import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
-import { sealantRing } from './hatch-parts.js';
+import { sealantRing, joined } from './hatch-parts.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { skinMat, toned } from './hatch-skin.js';
 import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 
-const U = OPENINGS.utilities;
+const U = OPENINGS.utilities, rboxGeo = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 1, r);
 
 function shimmerMaterial() {
   return new THREE.ShaderMaterial({
@@ -127,6 +128,19 @@ export function buildUtilities(app, group) {
     const side = new THREE.Shape([[0, 0.0405], [D - 0.003, 0.0405], [D, 0.0380], [D, 0.0335], [D - 0.0025, 0.0320], [D - 0.0010, 0.0290], [D + 0.0008, 0.0255], [D + 0.0008, 0.0215], [D - 0.0020, 0.0190], [D - 0.0030, 0.0060], [D - 0.0080, -0.0290], [D - 0.0060, -0.0335], [D - 0.0060, -0.0370], [D - 0.0110, -0.0385], [0, -0.0405]].map((p) => new THREE.Vector2(...p)));      // ledge, hinge roll, sloping lid with its lip
     const b = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: W - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 2 }).rotateY(-Math.PI / 2).translate(W / 2 - 0.0015, 0, 0), skinMat()); toned(b.geometry); b.castShadow = b.receiveShadow = true; w.add(b);
     w.add(sealantRing(W, 0.081, 0.002, { seed: 3, band: 0.004 }));
+  }
+  // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, the white backing plate of the rear tie-down with two bolts and a red warning. All in the
+  // rig's own coordinates, because the gelcoat's light under there goes by the place on the body (core/gloss.js)
+  {
+    const Y = CAMPER.wingBottomY, white = [], black = [], down = (g, x, z, y = Y, turn = 0) => g.rotateY(turn).rotateX(Math.PI).translate(x, y, z), lat = (P, n = 40) => new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), n);
+    for (const [x, z] of [[-0.757, 1.020], [1.040, 0.885], [1.197, 0.970]]) {
+      white.push(down(lat([[0.0660, -0.001], [0.0655, 0.0022], [0.0600, 0.0040], [0.0560, 0.0052], [0.0520, 0.0056], [0, 0.0056]].reverse()), x, z));
+      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.BoxGeometry(L, 0.0004, 0.0062).translate(0, 0.0057, o), x, z, Y, 0.95)); white.push(down(new THREE.BoxGeometry(L, 0.0012, 0.0050).rotateX(-0.5).translate(0, 0.0072, o + 0.0050), x, z, Y, 0.95)); }
+      for (const a of [0.4, 1.97, 3.54, 5.11]) black.push(down(new THREE.CylinderGeometry(0.0030, 0.0030, 0.0010, 10).translate(Math.cos(a) * 0.0470, 0.0058, Math.sin(a) * 0.0470), x, z)); }
+    white.push(rboxGeo(0.186, 0.0030, 0.150, 0.0012).translate(-1.057, Y - 0.0013, 1.070)); const bolts = [[-0.980, 1.1130], [-0.986, 1.0180]].map(([x, z]) => down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
+    const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
+    const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
+    tag.rotation.set(Math.PI / 2, 0, Math.PI); tag.position.set(-1.060, Y - 0.0031, 1.118); group.add(tag);
   }
   // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
   {

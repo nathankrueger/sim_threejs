@@ -14,7 +14,7 @@ import { labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 import { relight, boxMat, bareAluMat } from './hatch-light.js';
 import { ringSweep, sealantRing, joined, pressedText } from './hatch-parts.js';
-import { skinOf, toned, gapV, louvreV } from './hatch-skin.js';
+import { skinOf, toned, satin, gapV, louvreV } from './hatch-skin.js';
 import { Kit, M, stand, turned, rod, slab, pipe, route, wire } from './plumbing-parts.js';
 
 const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -59,28 +59,28 @@ const reinspection = () => labelPlane(0.101, 0.064, (g, W, H) => {
 }, { pxPerM: 7000 });
 
 /** Welded wire mesh, 23 by 16 cells, as a picture with real holes: it turns an even grey with distance. over = how far its cut ends stick out above and below. */
-const wireMesh = (over) => { const w = 0.1815, h = 0.1310, o = labelPlane(w, h + 2 * over, (g, W, H) => { const k = W / w, px = W / 23, r = 0.00062 * k, e = over * k; g.clearRect(0, 0, W, H);
+const wireMesh = (over) => { const w = 0.1815, h = 0.1310, o = labelPlane(w, h + 2 * over, (g, W, H) => { const k = W / w, px = W / 23, r = 0.00085 * k, e = over * k; g.clearRect(0, 0, W, H);
   const line = (x0, y0, x1, y1, c, l) => { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-  for (let j = 0; j <= 16; j++) { const y = e + (H - 2 * e) * (j + 0.3) / 16.6; line(0, y, W, y, '#5f625f', 2 * r); line(0, y - r * 0.35, W, y - r * 0.35, '#b4b8b5', r * 0.9); }
-  for (let i = 0; i <= 23; i++) { const x = Math.min(W - r, Math.max(r, i * px)); line(x, 0, x, H, '#6a6d6a', 2 * r); line(x - r * 0.3, 0, x - r * 0.3, H, '#bfc3c0', r * 0.9); } }, { pxPerM: 3400 }); o.material.alphaTest = 0.02; return o; };
+  for (let j = 0; j <= 16; j++) { const y = e + (H - 2 * e) * (j + 0.3) / 16.6; line(0, y, W, y, '#868a87', 2 * r); line(0, y - r * 0.35, W, y - r * 0.35, '#d3d7d3', r * 0.9); }
+  for (let i = 0; i <= 23; i++) { const x = Math.min(W - r, Math.max(r, i * px)); line(x, 0, x, H, '#8f9390', 2 * r); line(x - r * 0.3, 0, x - r * 0.3, H, '#dcdfdb', r * 0.9); } }, { pxPerM: 3400 }); o.material.alphaTest = 0.02; return o; };
 
 export function waterHeater(app, group) {
-  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xc6cbc9), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xaab0b3, metalness: 0.55, roughness: 0.42, side: THREE.DoubleSide }), { name: 'galvanised' }));
+  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xc6cbc9), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xb8bec1, metalness: 0.55, roughness: 0.42, side: THREE.DoubleSide }), { name: 'galvanised' }));
   const HX = 0.1830, HY = 0.1310, hx = 0.0605, hy = 0.0968;                            // the hole with the mesh: size and middle in the door
   let clicks = null;
-  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.10, r: 0.05, noLiner: true, openAngle: 3.08, bounce: 0.42, duration: 1.1,
-    own: { cut: [0.350, 0.352, 0.052], pivot: [0, -0.1925, 0.0142], build: ({ root, door, back }) => {
+  const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.10, r: 0.05, cutDepth: 0.075, noLiner: true, openAngle: 3.08, bounce: 0.42, duration: 1.1,
+    own: { cut: [0.350, 0.352, 0.052], light: [0.42, 0.42], pivot: [0, -0.1925, 0.0142], build: ({ root, door, back }) => {
       // ---- the door: one sheet with its edge rolled back, five louvres and two lines of lettering pressed out of it
       const W = 0.3920, h = 0.3880, cy = -0.0025, r = 0.054, zf = 0.0118, hole = (x, y, w, hh) => new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(x + a * w / 2, y + b * hh / 2)));
-      const sheet = (z, inset) => { const f = roundedRectShape(W - 2 * inset, h - 2 * inset, r - inset); f.holes.push(hole(hx, hy, HX, HY), hole(-0.0605, 0.1560, 0.0026, 0.0120)); return new THREE.ShapeGeometry(f, 10).translate(0, 0, z); };
+      const y1 = (i) => 0.1110 - i * 0.01975 - cy, sheet = (z, inset, cut) => { const f = roundedRectShape(W - 2 * inset, h - 2 * inset, r - inset); f.holes.push(hole(hx, hy, HX, HY), hole(-0.0605, 0.1560, 0.0026, 0.0120)); if (cut) for (let i = 0; i < 5; i++) f.holes.push(new THREE.Path([[-0.1656, 0], [-0.1578, 0.0145], [-0.0710, 0.0145], [-0.0632, 0]].map(([a, b]) => new THREE.Vector2(a, y1(i) + b)))); return new THREE.ShapeGeometry(f, 10).translate(0, 0, z); };
       const louvre = (i, k) => { // from a slanted top to a straight lip; k = 1 outside, -1 the hollow seen from behind
-        const y1 = 0.1110 - i * 0.01975 - cy, x0 = -0.1656, x1 = -0.0632, up = 0.0145, d = k > 0 ? 0.0068 : 0.0062, sl = 0.0078, z = k > 0 ? zf + 0.0001 : zf - 0.0010, P = [[x0, y1, z], [x1, y1, z], [x1 - sl, y1 + up, z], [x0 + sl, y1 + up, z], [x0 + 0.0022, y1, z + d], [x1 - 0.0022, y1, z + d]], F = [[4, 5, 2], [4, 2, 3], [0, 4, 3], [5, 1, 2], [0, 1, 5], [0, 5, 4]], pos = [], uv = [];
+        const yl = y1(i), x0 = -0.1656, x1 = -0.0632, up = 0.0145, d = k > 0 ? 0.0068 : 0.0062, sl = 0.0078, z = k > 0 ? zf + 0.0001 : zf - 0.0010, P = [[x0, yl, z], [x1, yl, z], [x1 - sl, yl + up, z], [x0 + sl, yl + up, z], [x0 + 0.0022, yl, z + d], [x1 - 0.0022, yl, z + d]], F = [[4, 5, 2], [4, 2, 3], [0, 4, 3], [5, 1, 2], [0, 1, 5], [0, 5, 4]], pos = [], uv = [];
         F.forEach((f, n) => (k > 0 ? f : [f[0], f[2], f[1]]).forEach((q) => { pos.push(...P[q]); uv.push(0.5, n > 3 ? louvreV(0.96) : 0.05); })); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
-      const shade = (i) => { const y1 = 0.1110 - i * 0.01975 - cy, g = new THREE.PlaneGeometry(0.1010, 0.0032).translate(-0.1144, y1 - 0.0017, zf + 0.00015), u = g.attributes.uv; for (let q = 0; q < u.count; q++) u.setY(q, gapV(u.getY(q) > 0.5 ? 0.24 : 0.05)); return g; };      // soft shadow on the sheet under each lip
+      const shade = (i) => { const g = new THREE.PlaneGeometry(0.1010, 0.0032).translate(-0.1144, y1(i) - 0.0017, zf + 0.00015), u = g.attributes.uv; for (let q = 0; q < u.count; q++) u.setY(q, gapV(u.getY(q) > 0.5 ? 0.24 : 0.05)); return g; };      // soft shadow on the sheet under each lip
       const flipped = (g) => { const i = g.index; for (let q = 0; q < i.count; q += 3) { const a = i.getX(q + 1); i.setX(q + 1, i.getX(q + 2)); i.setX(q + 2, a); } const n = g.attributes.normal; for (let q = 0; q < n.count; q++) n.setXYZ(q, -n.getX(q), -n.getY(q), -n.getZ(q)); return g; };
       const D = new THREE.Group(), B = new THREE.Group(); D.position.y = B.position.y = cy; door.add(D); back.add(B);
-      const front = mesh(joined([ringSweep(W, h, r, [[-0.0095, zf], [-0.0050, zf - 0.0005], [-0.0016, zf - 0.0022], [0, zf - 0.0055], [0, zf - 0.0102], [-0.0010, zf - 0.0108]], 9, 0.8), toned(sheet(zf, 0.0095)), ...[0, 1, 2, 3, 4].flatMap((i) => [louvre(i, 1), shade(i)])]), paint, 'hatchDoor.waterHeater'); D.add(front);
-      B.add(mesh(joined([toned(flipped(sheet(zf - 0.0010, 0.0095))), ringSweep(W, h, r, [[-0.0010, zf - 0.0108], [-0.0018, zf - 0.0055], [-0.0032, zf - 0.0030], [-0.0060, zf - 0.0014], [-0.0095, zf - 0.0010]], 9, 0.8), ...[0, 1, 2, 3, 4].map((i) => louvre(i, -1))]), paint));
+      const front = mesh(satin(joined([ringSweep(W, h, r, [[-0.0095, zf], [-0.0042, zf - 0.0002], [-0.0014, zf - 0.0012], [0, zf - 0.0036], [0, zf - 0.0102], [-0.0010, zf - 0.0108]], 9, 0.8), toned(sheet(zf, 0.0095)), ...[0, 1, 2, 3, 4].flatMap((i) => [louvre(i, 1), shade(i)])])), paint, 'hatchDoor.waterHeater'); D.add(front);
+      B.add(mesh(satin(joined([toned(flipped(sheet(zf - 0.0010, 0.0095, true))), ringSweep(W, h, r, [[-0.0010, zf - 0.0108], [-0.0018, zf - 0.0055], [-0.0032, zf - 0.0030], [-0.0060, zf - 0.0014], [-0.0095, zf - 0.0010]], 9, 0.8), ...[0, 1, 2, 3, 4].map((i) => louvre(i, -1))])), paint));
       const grid = wireMesh(0.0004); grid.position.set(hx, hy, zf - 0.0006); D.add(grid);
       const grid2 = wireMesh(0.0140); grid2.position.set(hx, hy, zf - 0.0022); grid2.rotation.set(0, Math.PI, 0); B.add(grid2);
       const hot = pressedText('HOT', 0.0165, 0.0078), dont = pressedText('DO NOT BLOCK ANY OPENINGS', 0.0930, 0.0068); hot.position.set(0.0598, 0.1745, zf + 0.0002); dont.position.set(-0.1146, 0.0090, zf + 0.0002); D.add(hot, dont);
@@ -91,7 +91,7 @@ export function waterHeater(app, group) {
       // back: plate, sticker (they stand upright when the door hangs), the clips of the bail
       const up = (o, x, y) => { o.rotation.set(0, Math.PI, Math.PI); o.position.set(x, y - cy, zf - 0.0014); B.add(o); }; const ins = instructions(), re = reinspection(); up(ins, -0.0040, -0.1320); up(re, -0.1130, -0.0030);
       B.add(mesh(joined([-0.1360, 0.1375].map((x) => new THREE.CylinderGeometry(0.0034, 0.0034, 0.0240, 10).rotateZ(Math.PI / 2).translate(x, -h / 2 + 0.0085, zf - 0.0048))), white));
-      root.add(sealantRing(0.3800, 0.3780, 0.050, { seed: 4, band: 0.0055 })); root.children.at(-1).position.set(-0.0040, 0.0040, 0);
+      root.add(sealantRing(0.3790, 0.3750, 0.050, { seed: 4, band: 0.0030 })); root.children.at(-1).position.set(-0.0040, 0.0010, 0);
       return (clicks = [front, grid, pull, ...B.children]);
     } } });
 
@@ -99,9 +99,9 @@ export function waterHeater(app, group) {
   const seen = new THREE.Group(); seen.name = 'hatchBox.waterHeaterSeen'; markDynamic(seen); H.root.add(seen); const T = H.tub; T.position.z = 0; T.quaternion.identity();
   const PX = -0.0080, PY = 0.0025, PW = 0.3265, PH = 0.3290, PR = 0.046, uvs = (g, k = 0.4) => { const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) + p.getZ(i) * 0.7) / k; uv[i * 2 + 1] = (p.getY(i) + p.getZ(i)) / k; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
   { // pan and flange, drawn from one sheet; the bottom is dented a little round the holes
-    const bot = new THREE.ShapeGeometry(roundedRectShape(PW - 0.050, PH - 0.050, PR - 0.012), 10).translate(0, 0, ZB);
+    const bot = new THREE.ShapeGeometry(roundedRectShape(PW - 0.050, PH - 0.050, PR - 0.0250), 10).translate(0, 0, ZB);
     seen.add(mesh(uvs(joined([bot, ringSweep(PW, PH, PR, [[-0.0250, ZB], [-0.0150, ZB + 0.0016], [-0.0085, ZB + 0.0075], [-0.0060, ZB + 0.0170], [-0.0030, -0.0120], [-0.0008, -0.0040], [0.0030, 0.0002], [0.0085, 0.0014], [0.0255, 0.0014], [0.0262, 0.0008], [0.0262, -0.0010]], 9, 0.9)])).translate(PX, PY, 0), galv, 'heaterPan')); }
-  const K = new Kit(), S = new Kit(), steel = std(0x9ea3a5, 0.40, 0.55), dull = std(0x868a8a, 0.50, 0.45), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.8, rr * 0.8, 0.0003), [x, y, z + 0.0021]); };
+  const K = new Kit(), S = new Kit(), steel = std(0x9ea3a5, 0.40, 0.55), dull = std(0x9a9d9c, 0.50, 0.45), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.6, rr * 0.6, 0.0003), [x, y, z + 0.0020]); };
   for (const [x, y] of [[-0.130, 0.187], [-0.0118, 0.187], [0.1062, 0.188], [-0.1945, 0.1165], [-0.1910, -0.0020], [-0.1850, -0.1185], [0.1745, 0.1210], [0.1755, 0.0028], [0.1762, -0.1145]].map(([x, y]) => [THREE.MathUtils.clamp(x, -0.1810, 0.1650), Math.min(y, 0.1800)])) screwAt(K, x, y, 0.0013);
   // folded burner cover under its open hood; a second sheet with two screws lies along the joint
   const flat = (x0, x1, y0, y1, z, t = 0.001) => new THREE.BoxGeometry(x1 - x0, y1 - y0, t).translate((x0 + x1) / 2, (y0 + y1) / 2, z);
@@ -110,7 +110,7 @@ export function waterHeater(app, group) {
   screwAt(S, 0.0690, 0.0662, -0.0112, 0.0040); screwAt(S, 0.0690, -0.0332, -0.0112, 0.0040);
   S.add(tarnish, joined([new THREE.BoxGeometry(0.1400, 0.001, 0.0460).rotateX(0.05).translate(0.0560, 0.1405, -0.0320), new THREE.BoxGeometry(0.001, 0.1150, 0.0440).translate(-0.0140, 0.0835, -0.0320), new THREE.BoxGeometry(0.001, 0.1130, 0.0440).translate(0.1280, 0.0835, -0.0320)]));
   // catch for the finger ring, riveted to a strip under the pan's upper edge
-  S.add(steel, joined([flat(-0.0808, -0.0530, 0.1442, 0.1640, -0.0070), flat(-0.0530, -0.0200, 0.1480, 0.1637, -0.0078), flat(-0.0202, 0.0166, 0.1507, 0.1616, -0.0092)])); S.add(white, new THREE.TorusGeometry(0.0078, 0.0021, 8, 20).rotateY(Math.PI / 2 - 0.25), [-0.0692, 0.1585, -0.0025]); screwAt(S, -0.0027, 0.1562, -0.0086, 0.0036); for (const x of [-0.0404, -0.0253]) S.add(steel, rod(0.0030, 0.0016, 10), stand([x, 0.1550, -0.0074], OUT));
+  S.add(steel, joined([flat(-0.0808, -0.0530, 0.1442, 0.1640, -0.0070), flat(-0.0530, -0.0200, 0.1480, 0.1637, -0.0078), flat(-0.0202, 0.0166, 0.1507, 0.1616, -0.0092)])); S.add(white, new THREE.TorusGeometry(0.0072, 0.0020, 8, 22).rotateY(Math.PI / 2 - 0.45), [-0.0692, 0.1590, 0.0035]); screwAt(S, -0.0027, 0.1562, -0.0086, 0.0036); for (const x of [-0.0404, -0.0253]) S.add(steel, rod(0.0030, 0.0016, 10), stand([x, 0.1550, -0.0074], OUT));
   const cover = S.build(seen, 'heaterCover');
   // reset buttons under a rubber cover, element cover, drain plug in its ribbed ring
   const black = std(0x191a1b, 0.58);

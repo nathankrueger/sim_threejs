@@ -9,7 +9,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { addCut, onWall, makeCutMesh } from './util.js';
 import { markDynamic } from './merge.js';
-import { registerBox, linerMat, pebbleMat, boxMat } from './hatch-light.js';
+import { registerBox, linerMat, pebbleMat, lumpyMat, boxMat } from './hatch-light.js';
 import { skinMat } from './hatch-skin.js';
 import { ringSweep, mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip, camLatch, boxInside, throatFace, FACE, GAP, SHEET } from './hatch-parts.js';
 
@@ -20,8 +20,8 @@ import { ringSweep, mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack,
  *         latches: [{ x, y, tee, turn }], louvres: columns for doorFront(), joint: the frame's joint with its screw, hingeLen: share of the edge the hinge takes,
  *         back: 'stamped' (bare louvred sheet behind: propane, battery, fridge; plate: [y0, y1] of a pebbled sheet across it) | 'pebble' | 'smooth' (flat door),
  *         bounce: how much of the daylight the box's inside throws back, ownGloss: gloss in the box mirrors the outdoors only through the opening,
- *         flangeGrow: twice the frame's width, ledge: how far the frame's inner lip reaches into the opening,
- *         own: { cut: [w, h, r], pivot: [x, y, z], build(H) → what can be clicked }: frame and door made elsewhere (water heater, shower) }
+ *         flangeGrow: twice the frame's width, ledge: how far the frame's inner lip reaches into the opening, splitRubber: [top, bottom] half widths left free in the middle of its rubber,
+ *         own: { cut: [w, h, r], light: [w, h] if daylight comes in wider than that, pivot: [x, y, z], build(H) → what can be clicked }: frame and door made elsewhere (water heater, shower) }
  * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, back (seen only from behind), act, w, h }.
  */
 export function buildHatch(app, group, spec, opts) {
@@ -59,7 +59,7 @@ export function buildHatch(app, group, spec, opts) {
   const zT = own ? 0 : 0.0225; // the box starts where the moulded frame ends
   if (!opts.noLiner) { const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner); }
   if (throat && !own) { const tf = throatFace(w + 0.01, h + 0.01, X0, X1, Y0, Y1, -zT); if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); } }
-  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? cw : w - 2 * lip, own ? ch : h - 2 * lip, { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
+  const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? own.light?.[0] ?? cw : w - 2 * lip, own ? own.light?.[1] ?? ch : h - 2 * lip, { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
 
   // door: turns about the pin of its hinge
   const hinge = opts.hinge || 'left', piv = markDynamic(new THREE.Group()), PZ = 0.0085;
@@ -73,10 +73,10 @@ export function buildHatch(app, group, spec, opts) {
   if (own) clickables.push(...own.build(H));
   else {
     const W2 = w - 2 * GAP, H2 = h - 2 * GAP, r2 = Math.max(0.01, r - GAP), cols = opts.louvres || [], vert = hinge === 'left' || hinge === 'right';
-    const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
+    const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, split: opts.splitRubber, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
     gap = markDynamic(new THREE.Mesh(gapGeometry(w, h, r), skinMat())); gap.name = 'hatchGap.' + opts.id; gap.userData.noCast = true; gap.receiveShadow = true; root.add(gap);
     const front = doorFront(W2, H2, r2, cols); front.name = 'hatchDoor.' + opts.id; door.add(front);
-    back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: pebbleMat() }) : flatBack(W2, H2, r2, -0.010, opts.back === 'smooth' ? skinMat() : pebbleMat())));
+    back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: lumpyMat() }) : flatBack(W2, H2, r2, -0.010, opts.back === 'smooth' ? skinMat() : pebbleMat())));
     const pin = hingeStrip((vert ? h : w) * (opts.hingeLen ?? 0.74), 0.012 + door.position.z); if (vert) pin.rotation.z = hinge === 'left' ? Math.PI / 2 : -Math.PI / 2; else if (hinge === 'bottom') pin.rotation.z = Math.PI; piv.add(pin);
     clickables.push(front, pin, gap, ...back.children); // usable from either side, open or shut
     for (const l of opts.latches || [{ x: 0, y: -h / 2 + 0.045 }]) { const k = camLatch(SHEET, opts.back === 'stamped' ? SHEET - 0.001 : -0.0126, l); for (const [q, to] of [[k.front, door], [k.back, back]]) { q.position.set(l.x, l.y, 0); to.add(q); clickables.push(...q.children); } }

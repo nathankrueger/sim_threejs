@@ -2,6 +2,7 @@
 // flip-lid port, orange reflector | furnace intake/exhaust: two wire domes under a scoop | steel 30 A inlet | CITY WATER dish |
 // SHOWER hatch (shower.js). Positions: layout.js OPENINGS.utilities.
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe, tube } from '../../core/geom.js';
@@ -72,10 +73,10 @@ function reflectorMat() {
 
 // ---------------------------------------------------------------- furnace intake / exhaust (3060, 8489): a wide plate with a scoop like the peak of a cap pressed out of it, a narrower strip below, two domes of fine woven wire
 let _mesh; function wireMesh() { // one tile = 6 mm = two wires each way, over and under; small, it is one even grey
-  if (_mesh) return _mesh; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#26272a'; g.fillRect(0, 0, 64, 64);
-  const wire = (x, y, up) => { for (const [d, q, col] of [[0, 9.5, '#5d5f60'], [-1.2, 6.5, '#8e908f'], [-2.2, 3, '#b9bab8']]) { g.strokeStyle = col; g.lineWidth = 2 * q; g.beginPath(); if (up) { g.moveTo(x + d, y - 17); g.lineTo(x + d, y + 17); } else { g.moveTo(x - 17, y + d); g.lineTo(x + 17, y + d); } g.stroke(); } };
+  if (_mesh) return _mesh; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#3a3a38'; g.fillRect(0, 0, 64, 64);
+  const wire = (x, y, up) => { for (const [d, q, col] of [[0, 9.5, '#6f706d'], [-1.2, 6.5, '#a3a49f'], [-2.2, 3, '#c9cac4']]) { g.strokeStyle = col; g.lineWidth = 2 * q; g.beginPath(); if (up) { g.moveTo(x + d, y - 17); g.lineTo(x + d, y + 17); } else { g.moveTo(x - 17, y + d); g.lineTo(x + 17, y + d); } g.stroke(); } };
   for (const over of [0, 1]) for (const i of [0, 1]) for (const j of [0, 1]) for (const [ox, oy] of [[0, 0], [64, 0], [-64, 0], [0, 64], [0, -64]]) wire(16 + i * 32 + ox, 16 + j * 32 + oy, ((i + j) % 2 === 0) === !!over);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, metalness: 0.35, roughness: 0.5 }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, metalness: 0.12, roughness: 0.5 }));
 }
 export function furnaceVent(group) {
   const g = onWall('left', U.furnaceVent.x, U.furnaceVent.y, 0), white = abs(); group.add(g);
@@ -93,11 +94,11 @@ export function furnaceVent(group) {
 
 // ---------------------------------------------------------------- 30 A inlet: steel flange on a black gasket, a low stepped lid between two hinge ears (3060 open, 8489 and 5683 shut); returns what the cord code needs
 export function shoreInlet(group) {
-  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = Object.assign(new THREE.MeshStandardMaterial({ color: 0xbcbec0, roughness: 0.24, metalness: 0.72 }), { name: 'inletSteel' }), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
+  const g = onWall('left', U.shoreInlet.x, U.shoreInlet.y, 0), steel = Object.assign(new THREE.MeshStandardMaterial({ color: 0xc4c6c8, roughness: 0.22, metalness: 0.60 }), { name: 'inletSteel' }), black = mat('plasticBlack'), out = (geo) => { const m = new THREE.Mesh(geo, steel); m.castShadow = m.receiveShadow = true; return m; }; group.add(g);
   g.add(turned([[0.0565, -0.0005], [0.0565, 0.0018], [0.0540, 0.0021], [0.0400, 0.0021]].reverse(), mat('rubberBlack'), 48));
   const ring = turned([[0.0535, 0.0018], [0.0535, 0.0040], [0.0525, 0.0050], [0.0430, 0.0050], [0.0420, 0.0035]].reverse(), steel, 48); g.add(ring); for (const a of [0.785, 2.356, 3.927, 5.498]) screwAt(g, Math.cos(a) * 0.0478, Math.sin(a) * 0.0478, 0.0050, 0.0034);
-  const well = turned([[0.0430, 0.0045], [0.0425, 0.0030], [0, 0.0030]].reverse(), black, 40), body = turned([[0.0345, 0.0030], [0.0345, 0.0165], [0.0330, 0.0180], [0, 0.0180]].reverse(), black, 36); g.add(well, body);
-  const pins = []; for (const a of [Math.PI / 2, Math.PI * 1.17, Math.PI * 1.83]) { const b = rbox(0.0026, 0.012, 0.0070, mat('brass'), { r: 0.0008 }); b.position.set(Math.cos(a) * 0.019, Math.sin(a) * 0.019, 0.0205); b.rotation.z = a; g.add(b); pins.push(b); }
+  const well = turned([[0.0430, 0.0045], [0.0425, 0.0030], [0, 0.0030]].reverse(), black, 40), body = turned([[0.0345, 0.0030], [0.0345, 0.0130], [0.0330, 0.0145], [0, 0.0145]].reverse(), black, 36); g.add(well, body);
+  const pins = []; for (const a of [Math.PI / 2, Math.PI * 1.17, Math.PI * 1.83]) { const b = rbox(0.0026, 0.010, 0.0050, mat('brass'), { r: 0.0008 }); b.position.set(Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0.0165); b.rotation.z = a; g.add(b); pins.push(b); }
   // lid: turned in steps, a ring and the maker's oval embossed in its middle field (the photos do not show the name clearly: left blank), thumb tab below
   const HY = 0.0535, HZ = 0.0135, piv = markDynamic(new THREE.Group()); piv.position.set(0, HY, HZ); g.add(piv);
   const pr = [[0.0480, 0.0062], [0.0484, 0.0074], [0.0476, 0.0096], [0.0440, 0.0128], [0.0420, 0.0136], [0.0318, 0.0202], [0.0300, 0.0218], [0.0282, 0.0218], [0.0272, 0.0206], [0.0205, 0.0212], [0.0196, 0.0222], [0.0184, 0.0222], [0.0175, 0.0212], [0, 0.0214]].reverse(), lid = turned(pr, steel, 56), under = turned(pr.slice().reverse().map(([r, z]) => [r * 0.985, z - 0.0009]), steel, 40); { const ix = under.geometry.index; for (let i = 0; i < ix.count; i += 3) { const q = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, q); } under.geometry.computeVertexNormals(); }
@@ -117,11 +118,11 @@ export function cityWater(app, group) {
   const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.0042, bevelEnabled: true, bevelThickness: 0.0036, bevelSize: 0.0036, bevelOffset: -0.0020, bevelSegments: 3, curveSegments: 22 }), white); plate.position.z = 0.0010; plate.castShadow = plate.receiveShadow = true; g.add(plate);
   const bowl = turned([[0.0436, 0.0080], [0.0420, 0.0060], [0.0410, 0.0020], [0.0330, -0.0230], [0.0290, -0.0320], [0.0255, -0.0340], [0, -0.0342]].reverse(), boxMat(new THREE.MeshStandardMaterial({ color: 0xdcdbd5, roughness: 0.5 })), 44); g.add(bowl);
   for (const [x, y] of [[-0.0440, 0.0440], [0.0440, 0.0440], [-0.0440, -0.0440], [0.0440, -0.0440]]) screwAt(g, x, y, 0.0088);
-  const lobes = (n, R, d, depth, z, bev, N) => { const S = new THREE.Shape(); for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = R + d * Math.cos(a * n); i ? S.lineTo(Math.cos(a) * r, Math.sin(a) * r) : S.moveTo(r, 0); } const m = new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 3 }), white); m.position.z = z; m.castShadow = m.receiveShadow = true; return m; };
+  const lobes = (n, R, d, depth, z, bev, N) => { const S = new THREE.Shape(); for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = R + d * Math.cos(a * n); i ? S.lineTo(Math.cos(a) * r, Math.sin(a) * r) : S.moveTo(r, 0); } const m = new THREE.Mesh(toCreasedNormals(new THREE.ExtrudeGeometry(S, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 3 }), 0.9), white); m.position.z = z; m.castShadow = m.receiveShadow = true; return m; };
   const nut = lobes(5, 0.0235, 0.0042, 0.0080, -0.0060, 0.0050, 60); g.add(nut); g.add(turned([[0.0170, -0.0340], [0.0170, -0.0070]].reverse(), white, 24));
   const cap = markDynamic(new THREE.Group()); g.add(cap); { const c = lobes(8, 0.0158, 0.0009, 0.0080, 0.0090, 0.0030, 56), k = turned([[0.0036, 0.0205], [0.0040, 0.0225], [0.0062, 0.0232], [0.0062, 0.0252], [0.0050, 0.0262], [0, 0.0265]].reverse(), white, 16); cap.add(c, k); }
   // strap: a flat band 1 cm wide with an eye over the cap's button, hanging in an arc back into the dish
-  const strap = markDynamic(new THREE.Mesh(band([[0, 0.0050, 0.0238], [0, -0.0060, 0.0240], [0.0008, -0.0150, 0.0226], [0.0030, -0.0245, 0.0170], [0.0085, -0.0310, 0.0070], [0.0170, -0.0330, -0.0040], [0.0255, -0.0290, -0.0110]], 0.0085, 0.0018), mat('rubberBlack'))); strap.castShadow = strap.receiveShadow = true; g.add(strap); const eye = turned([[0.0040, 0.0232], [0.0040, 0.0247], [0.0068, 0.0247], [0.0068, 0.0229]].reverse(), mat('rubberBlack'), 18); cap.add(eye);
+  const strap = markDynamic(new THREE.Mesh(band([[0, 0.0050, 0.0238], [0, -0.0060, 0.0240], [0.0008, -0.0150, 0.0226], [0.0030, -0.0245, 0.0170], [0.0085, -0.0310, 0.0070], [0.0170, -0.0330, -0.0040], [0.0255, -0.0290, -0.0110]], 0.0062, 0.0016), mat('rubberBlack'))); strap.castShadow = strap.receiveShadow = true; g.add(strap); const eye = turned([[0.0040, 0.0232], [0.0040, 0.0247], [0.0068, 0.0247], [0.0068, 0.0229]].reverse(), mat('rubberBlack'), 18); cap.add(eye);
   { const q = sealantRing(0.1200, 0.1200, 0.0240, { seed: 7, band: 0.0050 }); g.add(q); }
   const lab = labelPlane(0.0590, 0.0140, (c, W, H) => { c.fillStyle = '#9a9b98'; c.fillRect(0, 0, W, H); c.fillStyle = '#f2f2ef'; c.fillRect(2, 2, W - 4, H - 4); c.fillStyle = '#a5282a'; c.textAlign = 'center'; c.font = `700 ${H * 0.70}px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif`; c.fillText('CITY WATER', W / 2, H * 0.75, W * 0.90); }, { pxPerM: 7000 }); lab.position.set(0, 0.0820, 0.0010); g.add(lab);
   // white drinking-water hose while connected

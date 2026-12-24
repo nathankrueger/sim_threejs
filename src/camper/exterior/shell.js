@@ -104,7 +104,7 @@ export function buildShell(app, group) {
     const wall = (x0, x1, z) => { const g = new THREE.PlaneGeometry(x1 - x0, Y1 - Y0); if (s < 0) g.rotateY(Math.PI); parts.push(g.translate((x0 + x1) / 2, (Y0 + Y1) / 2, s * z)); };
     wall(xS, 1.270, hs); wall(C.rearLower.frontX - 0.010, xS + 0.001, hs + 0.09); parts.push(new THREE.PlaneGeometry(0.09, Y1 - Y0).rotateY(Math.PI / 2).translate(xS + 0.001, (Y0 + Y1) / 2, s * (hs + 0.045)));
   }
-  { const Zi = hs - 0.033, Z1 = w.z + e; parts.push(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge
+  { const Zi = hs - 0.033, Z1 = w.z + e, wing = new THREE.Mesh(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2), gel); boxProjectUV(wing.geometry, 0.5); wing.name = 'wingSkin'; wing.userData.exPart = 'shellLower'; wing.receiveShadow = true; wing.castShadow = false; wing.userData.noCast = true; group.add(wing); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge. Plain gelcoat: core/gloss.js lights the whole underside
   const sg = mergeGeometries(parts); boxProjectUV(sg, 0.5);
   const skin = new THREE.Mesh(sg, slot); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
   app.onUpdate(() => slot.color.copy(gel.color).multiplyScalar(app.explode?.active ? 1 : 1.75));

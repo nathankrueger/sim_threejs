@@ -41,7 +41,8 @@ const prisms = () => {
   g.save(); g.beginPath(); g.rect(0, 0, W * 0.47, F); g.clip(); for (let j = -2; j < 40; j++) for (let i = -8; i < 26; i++) { const x = i * 11 + j * 5.5, y = j * 8, v = (i + j) & 1 ? 255 : 168; g.fillStyle = `rgb(${v},${v * 0.9},${v * 0.9})`; g.save(); g.translate(x, y); g.rotate(0.62); g.fillRect(0, 0, 9, 6); g.restore(); } g.restore();
   for (let j = 0; j * 7 < F; j++) for (let i = 0; W * 0.49 + i * 8 < W; i++) { g.fillStyle = 'rgba(96,70,70,0.75)'; g.beginPath(); g.arc(W * 0.49 + i * 8 + (j & 1) * 4, j * 7 + 4, 1.9, 0, 7); g.fill(); }
   { const q = g.createRadialGradient(W * 0.5, F * 0.5, 4, W * 0.5, F * 0.5, 66); q.addColorStop(0, 'rgba(24,8,8,0.80)'); q.addColorStop(0.45, 'rgba(40,14,14,0.45)'); q.addColorStop(1, 'rgba(60,20,20,0)'); g.fillStyle = q; g.save(); g.translate(W * 0.5, F * 0.5); g.scale(1, 0.55); g.translate(-W * 0.5, -F * 0.5); g.fillRect(0, -H, W, H * 3); g.restore(); }
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, F * 0.98, W * 0.06, H * 0.07); g.fillStyle = '#949494'; g.fillRect(0, H * 0.93, W, H * 0.07);
+  g.strokeStyle = '#d2d2d2'; g.lineWidth = 34; g.strokeRect(0, -4, W, F + 8); g.fillStyle = '#d2d2d2'; g.fillRect(0, F * 0.98, W, H * 0.07);      // plain rim
+  g.fillStyle = '#949494'; g.fillRect(0, H * 0.93, W, H * 0.07);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 };
 const lampSpot = () => radial(128, 64, [[0, '#ffffff'], [0.30, '#f0e6dc'], [0.75, '#a89a90'], [1, '#867a70']]);
@@ -79,9 +80,9 @@ export function buildLights(app, group) {
   for (const l of red) { const u = l.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.5, 0.02); }      // the plain dark strip along the picture's lower edge
   for (const wall of ['right', 'left']) { // side markers: a deep rounded box lens in white sealant on a white base, its face in two fields, the socket showing dark through the middle (5662, 3060)
     const w = onWall(wall, -1.905, 1.545, 0), W = 0.110, h = 0.052, flip = wall === 'left' ? -1 : 1;      // the prism field is the rear one, the tab sits at the front end
-    const base = new THREE.Mesh(ringSweepPlate(W + 0.010, h + 0.010, 0.022, 0.0035), mat('plasticWhite')); base.castShadow = base.receiveShadow = true; w.add(base, sealantRing(W + 0.010, h + 0.010, 0.022, { seed: 6, band: 0.006, high: 0.002 }));
+    const base = new THREE.Mesh(ringSweepPlate(W + 0.007, h + 0.007, 0.020, 0.0035), mat('plasticWhite')); base.castShadow = base.receiveShadow = true; w.add(base, sealantRing(W + 0.007, h + 0.007, 0.020, { seed: 6, band: 0.0045, high: 0.0018 }));
     const skin = (i, z) => roundQuad(-W / 2 + i, W / 2 - i, h / 2 - i, h / 2 - i, 0.0165, 0.0165, { arc: 6, side: 3, end: 2 }).map(([x, y]) => [x, z, y]), lens = new THREE.Mesh(ringLoft([skin(0, 0), skin(0.0006, 0.0165), skin(0.0022, 0.0195), skin(0.0052, 0.0212), skin(0.0110, 0.0222)], { crown: 0.0012, capSteps: 2 }).rotateX(Math.PI / 2), mat('redLens'));
-    { const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const e = P.getZ(i) < 0.0180; uv[i * 2] = e ? 0.02 : 0.5 + flip * P.getX(i) / W * 0.96; uv[i * 2 + 1] = e ? 0.12 : 0.55 + P.getY(i) / h * 0.80; } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    { const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = 0.5 + flip * P.getX(i) / W * 0.98; uv[i * 2 + 1] = 0.54 + P.getY(i) / h * 0.86; } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
     lens.position.z = 0.0030; lens.castShadow = lens.receiveShadow = true; w.add(lens); red.push(lens);
     const tab = rbox(0.0060, 0.0110, 0.0100, mat('redLens'), { r: 0.001 }); tab.position.set(flip * (W / 2 + 0.0012), 0, 0.0100); { const u = tab.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.02, 0.12); } w.add(tab); red.push(tab); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });

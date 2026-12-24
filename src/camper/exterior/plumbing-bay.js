@@ -296,13 +296,14 @@ function bayLamp(B) {
   const base = put(F, mergeGeometries([O.base, O.skirt].map((g) => { const q = g.toNonIndexed(); for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(n)) q.deleteAttribute(n); return q; })), white, null, 'bayLightBase');
   const button = put(F, O.button, white, new THREE.Matrix4().makeTranslation(...O.buttonAt), 'bayLightButton'), lens = put(F, O.lens, white, null, 'bayLightLens'); lens.castShadow = false; markDynamic(button);
   const draw = (W, H, f) => { const c = document.createElement('canvas'); c.width = W; c.height = H; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, ribs = (g, a, b) => { for (let y = 0; y < 256; y += 8) { g.fillStyle = a; g.fillRect(0, y, 512, 3); g.fillStyle = b; g.fillRect(0, y + 4, 512, 3); } };
-  const glow = draw(512, 256, (g) => { g.fillStyle = '#8d959b'; g.fillRect(0, 0, 512, 256); const q = g.createRadialGradient(150, 118, 20, 150, 118, 190); q.addColorStop(0, '#ffffff'); q.addColorStop(0.24, '#f4f8fb'); q.addColorStop(0.42, '#bfc8cd'); q.addColorStop(1, 'rgba(120,130,136,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(60,70,78,0.10)', 'rgba(255,255,255,0.08)'); });
-  const fx = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: B, position: [X1 - 0.05, -0.036, -0.246], target: [-0.02, -0.150, -0.205], kind: 'spot', angle: 1.36, penumbra: 0.95, color: 0xe9f1ff, intensity: LAMP, distance: 1.25, lenses: [lens], lensColor: 0xe9f1ff, lensGlow: 1.15, clickTargets: [lens, base, button] });
-  fx.lensMat.emissiveMap = glow; fx.lensMat.map = draw(512, 256, (g) => { g.fillStyle = '#dfe1df'; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(90,96,100,0.20)', 'rgba(255,255,255,0.35)'); }); fx.lensMat.roughness = 0.22;
+  const glow = draw(512, 256, (g) => { g.fillStyle = '#565d5c'; g.fillRect(0, 0, 512, 256); const q = g.createRadialGradient(140, 122, 26, 140, 122, 210); q.addColorStop(0, '#a4aeae'); q.addColorStop(0.35, '#7f8988'); q.addColorStop(1, 'rgba(86,93,92,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(40,48,48,0.06)', 'rgba(200,210,210,0.05)');
+    for (let i = 0; i < 11; i++) { g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.roundRect(96 + i * 1.9, 66 + i * 2.1, 88 - i * 3.8, 112 - i * 4.2, 22 - i); g.fill(); } });      // the square field of its diodes burns out white (3064)
+  const fx = createLight({ id: 'ext.plumbingBayLight', label: 'Plumbing bay light', group: 'Lights', parent: B, position: [X1 - 0.05, -0.036, -0.246], target: [-0.02, -0.150, -0.205], kind: 'spot', angle: 1.36, penumbra: 0.95, color: 0xe9f1ff, intensity: LAMP, distance: 1.25, lenses: [lens], lensColor: 0xe9f1ff, lensGlow: 7.5, clickTargets: [lens, base, button] });
+  fx.lensMat.emissiveMap = glow; fx.lensMat.map = draw(512, 256, (g) => { g.fillStyle = '#dfe1df'; g.fillRect(0, 0, 512, 256); ribs(g, 'rgba(90,96,100,0.10)', 'rgba(255,255,255,0.16)'); }); fx.lensMat.roughness = 0.22;
   fx.lensMat = lens.material = boxMat(fx.lensMat); fx.set(false);
   const inn = O.buttonAt[2]; let was = -1; return { fx, press: (hb) => { const k = fx.on ? fx.dim : 0; if (k === was) return; was = k; button.position.z = inn - (fx.on ? 0.0022 : 0); boxFill(hb, FILL[0] * k, FILL[1] * k, FILL[2] * k); } };
 }
-const LAMP = 0.10, FILL = [0.20, 0.215, 0.235];   // the lamp itself; what the bay's walls, the white fittings and the door throw back
+const LAMP = 0.16, FILL = [0.20, 0.215, 0.235];   // the lamp itself; what the bay's walls, the white fittings and the door throw back
 
 // ---------------------------------------------------------------------------
 export function plumbing(app, group) {

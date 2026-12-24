@@ -26,13 +26,16 @@ export function frontJack(g, d) {
   // small grey label on the leg's front face; its print is too small in 9458 to be read
   { const l = labelPlane(0.0300, 0.0800, (c, W, H) => { c.fillStyle = '#8f9396'; c.fillRect(0, 0, W, H); c.fillStyle = '#d9dadb'; c.fillRect(W * 0.08, H * 0.40, W * 0.84, H * 0.24); c.fillStyle = '#26282b'; c.fillRect(W * 0.12, H * 0.10, W * 0.76, H * 0.26); c.fillRect(W * 0.40, H * 0.43, W * 0.20, H * 0.17); for (let i = 0; i < 5; i++) c.fillRect(W * 0.12, H * (0.70 + i * 0.05), W * (i === 4 ? 0.4 : 0.74), H * 0.018); }, { pxPerM: 2600 }); l.position.set(d.x + 0.0330, HEAD - 0.1500, d.z); l.rotation.y = Math.PI / 2; g.add(l); }
   // the channel between leg and hinge, its long edges rounded
-  const hx = C.frontWallX + 0.0200, hz = s * 1.1720, ax0 = hx + 0.0080, ax1 = d.x - 0.0325;
+  const hx = C.frontWallX + 0.0270, hz = s * 1.1720, ax0 = hx + 0.0080, ax1 = d.x - 0.0325;
   put(new THREE.ExtrudeGeometry(roundedRectShape(ax1 - ax0, 0.0560, 0.0120), { depth: Y1 - Y0 - 0.0040, bevelEnabled: false, curveSegments: 5 }).rotateX(-Math.PI / 2), white, (ax0 + ax1) / 2, Y0 + 0.0020, s * (1.1800 - 0.0280));
   // hinge
   const n = 5, L = (Y1 - Y0) / n; for (let i = 0; i < n; i++) disc(0.0125, L - 0.0012, i % 2 ? zinc : white, hx, Y0 + (i + 0.5) * L, hz, 20);
   disc(0.0055, Y1 - Y0 + 0.0900, zinc, hx, (Y0 + Y1) / 2 - 0.0250, hz, 14); disc(0.0255, 0.0055, zinc, hx + 0.0040, Y1 + 0.0032, hz); disc(0.0130, 0.0085, zinc, hx, Y1 + 0.0100, hz, 6); disc(0.0265, 0.0055, zinc, hx + 0.0020, Y0 - 0.0032, hz);
   { const h = new THREE.CatmullRomCurve3(Array.from({ length: 49 }, (_, i) => { const a = i / 8 * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * 0.0098, Y0 - 0.0070 - i / 48 * 0.0290, Math.sin(a) * 0.0098); })); put(new THREE.TubeGeometry(h, 96, 0.0017, 6), steel, hx, 0, hz); } disc(0.0125, 0.0030, zinc, hx, Y0 - 0.0380, hz); disc(0.0115, 0.0110, steel, hx, Y0 - 0.0450, hz, 6);
   block(hx - 0.0290, hx - 0.0125, Y0 + 0.0010, Y1 - 0.0010, hz + s * 0.0080, hz - s * 0.0560, zinc, 0.001);      // the leaf on the wall's side
+  { // side plate that closes the space between hinge and wall; it reaches down below the camper, its rear corner cut off (3061)
+    const z = hz - s * 0.0500, X = (y) => frontXAt(Math.max(y, C.wingBottomY), hz) + 0.002, sh = new THREE.Shape([V(hx - 0.0130, Y1 - 0.0010), V(hx - 0.0130, Y0 - 0.0060), V(X(0) - 0.1060, Y0 - 0.0060), V(X(0) - 0.1300, Y0 + 0.0160), V(X(0) - 0.1300, C.wingBottomY - 0.0075), V(X(0), C.wingBottomY - 0.0075), V(X(1.75), 1.75), V(X(Y1), Y1 - 0.0010)]);
+    put(new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: false }), white, 0, 0, z - 0.0025); }
   // plate on the wall and ribs: the wall leans back toward its foot, the pin stands upright
   const zp = s * (hw - 0.052), xF = frontXAt(Y1 + 0.030, zp), wallX = (y, z = zp) => frontXAt(Math.max(y, C.wingBottomY), z) - xF, ym = (Y0 + 0.04 + Y1) / 2;
   for (const y of [Y0 + 0.0560, ym - 0.0260, Y1 - 0.0880]) block(xF + wallX(y) + 0.004, hx - 0.0200, y - 0.0040, y + 0.0040, zp - 0.036, zp + 0.036);
