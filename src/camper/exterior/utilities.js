@@ -58,7 +58,7 @@ export function buildUtilities(app, group) {
   const pedX = U.shoreInlet.x - 0.6, pedZ = -1.22 - 2.6;
   pedestal.position.set(pedX, 0, pedZ); // receptacle + site label face the camper (+Z)
   pedestal.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  group.add(pedestal);
+  group.add(pedestal); app.addCollider(new THREE.Box3(new THREE.Vector3(pedX - 0.16, 0, pedZ - 0.13), new THREE.Vector3(pedX + 0.16, 0.96, pedZ + 0.135)), { object: app.root, walkable: false, name: 'pedestal' });
   const cordMat = new THREE.MeshStandardMaterial({ color: 0xd8b21a, roughness: 0.55 });
   const plugMat = new THREE.MeshStandardMaterial({ name: 'plugRed', color: 0xb23a1c, roughness: 0.5 });      // the red adapter on the yellow cord in 3060
   const CORD_R = 0.011, GROUND = 0.006, REST = GROUND + CORD_R + 0.002; // campsite pad top + radius + 2 mm

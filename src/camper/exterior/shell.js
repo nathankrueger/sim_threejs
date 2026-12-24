@@ -382,7 +382,8 @@ function buildColliders(app) {
   B([I.xRear, yF - 0.06, -I.basementInnerHalf], [I.xFront, yF, I.basementInnerHalf], { walkable: true, solid: false, name: 'aisleFloor' });
   // side walls (solid, from wing bottom to roof)
   for (const s of [1, -1]) {
-    B([C.rearWallX, C.wingBottomY, s > 0 ? hw - 0.06 : -hw], [C.noseTipX, C.roofY, s > 0 ? hw : -hw + 0.06], { walkable: false, name: 'sideWall' });
+    B([C.rearWallX, C.wingBottomY, s > 0 ? hw - 0.06 : -hw], [C.frontWallX, C.roofY, s > 0 ? hw : -hw + 0.06], { walkable: false, name: 'sideWall' });
+    B([C.frontWallX, C.caboverUndersideY, s > 0 ? hw - 0.06 : -hw], [C.noseTipX, C.roofY, s > 0 ? hw : -hw + 0.06], { walkable: false, name: 'sideWall' });      // the cabover hangs over the cab: under it you can walk up to the truck's doors
     // basement aisle walls inside
     B([I.xRear, C.yB, s > 0 ? I.basementInnerHalf : -I.basementInnerHalf - 0.04], [I.xFront, C.wingFloorY, s > 0 ? I.basementInnerHalf + 0.04 : -I.basementInnerHalf], { walkable: false, name: 'basementWall' });
   }
