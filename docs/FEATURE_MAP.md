@@ -33,11 +33,11 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
   - the screen door is on the inside of the main door;
   - its slide panel exposes the main door's paddle latch + red lock (3123–3127).
 - **Compartment hinges:**
-  - water heater door hinges at the bottom;
+  - water heater door hinges at the bottom on a wire bail and hangs straight down when open (3062);
   - fridge access and under-stairs hatches hinge at the top;
   - the under-stairs box is a **slide-out tray** (3058–3059);
   - the plumbing bay has an interior light (3064).
-- **Driver-side fittings, front → rear:** furnace double-mesh vent, **30 A shore inlet** (this is the "plug access"), city water, **square fresh-fill hatch** (3060).
+- **Driver-side fittings, front → rear:** furnace double-mesh vent, **30 A shore inlet** (this is the "plug access"), city water, **square fresh-fill hatch** (3060). On the passenger wall, low between fridge hatch and propane door, a small white box with a flip lid (3128, 2824, 9458); what it covers is unknown. Under the passenger wing three round vents and the backing plate of the rear tie-down (6070).
 - **Privacy drape:** an accordion-pleated cream curtain across the bed opening (3119–3121); pushed together it is drawn as one smooth body with its folds as a picture (3081).
 - **Cabover:** nightstand boxes with lift-up lids, gooseneck reading lights, curved black valances over the windows, closet beside the bed.
 - **Wet bath:** foot-pedal toilet, corner sink, hand shower with clips, mirrored 3-shelf medicine cabinet, black square fan + tall dome light, full-length mirror on the outside of the bath door (3073–3075, 3093).
@@ -104,11 +104,11 @@ Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, d
 | Compartment | Location | Photos | Contents |
 |---|---|---|---|
 | Propane closet | passenger side, front, tall vented door beside front jack | 5965, 1370, 7811 | sliding tray, 2× 20 lb Manchester cylinders, 2-stage auto-changeover regulator, pigtails |
-| Battery closet | passenger side, rear, small hatch above a red marker light | 5662, 1370 | grey/blue LiFePO4 battery, bus bars, fuse, cables |
-| Fridge access door | passenger side, middle, large louvered door with lock | 1370, 6070, 9458 | fridge back: burner box, coils, flue |
+| Battery closet | passenger side, rear, small hatch above a red marker light | 5662, 1370 | slim grey LiFePO4 case under a blue lid, negative stud with two white cables to the front, green loop, bus studs on the rear wall (`battery.js`) |
+| Fridge access door | passenger side, middle, large louvered door with lock | 1370, 6070, 9458 | back of the fridge (3129, 3128, `fridge-back.js`): black vessel with its labels under finned pipes, ribbed hose in a loop, galvanised cover with wiring diagram, gas valve, control box, outlet with angle plug |
 | Generator cubby | passenger side, rear lower section, big door with lock | 1370, 6070, brochure p.7, product photo from the user (2026-12-23) | Honda EU2200i standing lengthwise, its black control face looking out of the cubby (on the ground in 8330) |
 | Plumbing / valve closet | driver side, rear lower section, tall door with 2 latches | 8489, 5421 → inside: 2701 | 3" black-tank gate valve (T-handle), grey valve, SHURflo pump, PEX manifold, your custom PCB labelled **AB01-7** |
-| Water heater cover | driver side, front, louvered door | 8489, 5421 | Suburban 6 gal heater face, burner window, electric element |
+| Water heater cover | driver side, front, louvered door | 8489, 5421 | galvanised pan with the burner under its folded cover, gas valve, PUSH TO RESET cover, relief valve, element cover, drain plug; instruction plate on the back of the door (3061, 3062, `water-heater.js`) |
 | Outdoor shower | driver side, square lid marked SHOWER | 3060, 8489, reference picture from the user (2026-12-23) | white box: faucet bar with clear H and C knobs, hand shower tucked above the faucet, hose looped round it |
 | Under-stairs long box | rear wall base, behind the folding step | 5813 | long horizontal hatch (sewer hose, chocks) |
 
