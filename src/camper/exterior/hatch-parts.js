@@ -8,7 +8,7 @@ import { mat } from '../../core/materials.js';
 import { labelPlane } from './util.js';
 import { pipe } from './plumbing-parts.js';
 import { bareAluMat, boxMat } from './hatch-light.js';
-import { skinMat, skinOf, toned, satin, gapV, creaseV, louvreV, LIP, PLAIN } from './hatch-skin.js';
+import { skinMat, skinOf, toned, satin, bandV, pressV, creaseV, louvreV, LIP, PLAIN } from './hatch-skin.js';
 
 /** Outline of a rounded rectangle: points with outward normals, counter-clockwise. step: extra points on the straight sides, at most so far apart. */
 function outline(w, h, r, arc = 10, step = 0) {
@@ -43,7 +43,7 @@ function openBead(w, h, r, d, z, q, s, [top, bot]) {
   return pipe([new THREE.Vector3(s * top, T.y, z), ...P, new THREE.Vector3(s * bot, B.y, z)], q, 10);
 }
 /** Hand-smoothed strip of sealant round a part (3060, 3061, 5662): `band` wide and a millimetre high, its outer edge a little uneven, a shade darker than the paint. */
-export function sealantRing(w, h, r, { band = 0.0038, high = 0.0010, seed = 1, arc = 6 } = {}) {
+export function sealantRing(w, h, r, { band = 0.0038, high = 0.0010, seed = 1, arc = 10 } = {}) {
   const O = outline(w, h, r, arc, 0.018), n = O.length, pos = [], nor = [], idx = []; let s = 0;
   O.forEach(([x, y, c, q], i) => { const p = O[(i + n - 1) % n]; s += i ? Math.hypot(x - p[0], y - p[1]) : 0; const k = 1 + 0.16 * Math.sin(s * 118 + seed) + 0.12 * Math.sin(s * 187 + seed * 2.7), out = band * k;
     for (const [d, z, nz] of [[-0.0004, high, 0.96], [out * 0.55, high * 0.72, 0.93], [out, -0.0003, 0.90]]) { const l = Math.sqrt(1 - nz * nz); pos.push(x + c * d, y + q * d, z); nor.push(c * l, q * l, nz); } });
@@ -57,14 +57,14 @@ const mesh = (g, m, name) => { const o = new THREE.Mesh(g, m); o.castShadow = o.
 export const joined = (list) => mergeGeometries(list.map((q) => { const f = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(f.attributes)) if (!['position', 'normal', 'uv'].includes(k)) f.deleteAttribute(k); return f; }));
 
 /** heights of the moulded kind, from the skin of the wall: the closed door's face, the crest of the frame's inner bead, the floor of the gap between them */
-export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0048, FLOOR = 0.0068;
+export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0038, FLOOR = 0.0068;
 /**
  * White frame on the wall: a flat face `fw` wide, rounded off outside, with a fine groove along the opening (3129, 6070, 9458), sealant round it; behind the door a jamb down to a ledge the closed
  * door rests on, with black rubber on the ledge's inner lip. Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
  */
-export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1 }) {
-  const front = [], inner = [], zL = -0.014, q = Math.min(0.0055, ledge * 0.60), skin = skinMat();
-  front.push(mesh(satin(joined([ringSweep(w, h, r, [[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST, PLAIN], [0.0040, CREST, creaseV(0)], [0.0056, CREST - 0.0004, creaseV(0.55)], [0.0072, CREST, creaseV(0)], [0.0072, CREST, PLAIN], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
+export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1, rubber = 0.0055 }) {
+  const front = [], inner = [], zL = -0.014, q = Math.min(rubber, ledge * 0.60), skin = skinMat();
+  front.push(mesh(satin(joined([ringSweep(w, h, r, [...[[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST], [0.0056, CREST - 0.0004], [0.0072, CREST], [0.0092, CREST]].map(([d, z]) => [d, z, bandV(d)]), [0.0092, CREST], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
     ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), creaseV(1))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
   inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));
@@ -76,7 +76,7 @@ export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, 
   return { front, inner };
 }
 /** The gap round a closed door: a shallow channel whose picture is one unbroken dark line, soft at both sides (2824, 3060). */
-export const gapGeometry = (w, h, r) => ringSweep(w, h, r, [[-GAP - 0.0006, FACE - 0.0010, gapV(0.90)], [-GAP + 0.0003, FACE - 0.0032, gapV(0.72)], [-GAP + 0.0006, FLOOR, gapV(0.62)], [-0.0006, FLOOR, gapV(0.38)], [-0.0002, 0.0088, gapV(0.22)], [0.0006, 0.0100, gapV(0.08)]], 10);
+export const gapGeometry = (w, h, r) => ringSweep(w, h, r, [[-GAP - 0.0006, FACE - 0.0010], [-GAP + 0.0003, FACE - 0.0032], [-GAP + 0.0006, FLOOR], [-0.0006, FLOOR], [-0.0002, 0.0088], [0.0006, 0.0100]].map(([d, z]) => [d, z, bandV(d)]), 10);
 
 /**
  * A column of louvres pressed out of the sheet: each a bulge that ends in an open lip, the slot under it dark, a soft shadow on the sheet below (6070, 2824). Seen from
@@ -101,8 +101,8 @@ export const SHEET = Z1 - 0.0011;                                            // 
  * sheet. W × H = outside size, z 0 = middle of its thickness, zB = where its edge ends behind. cols: [{ x, lip, w, n, p, hood }].
  */
 export function doorFront(W, H, r, cols = [], zB = Z0 + 0.002) {
-  const e = RIM + 0.0030, s = roundedRectShape(W - 2 * e, H - 2 * e, Math.max(0.006, r - e)); for (const c of cols) s.holes.push(columnHole(c));
-  return mesh(joined([ringSweep(W, H, r, [[-RIM - 0.0030, SHEET, creaseV(0)], [-RIM - 0.0004, SHEET, creaseV(0.9)], [-RIM + 0.0008, SHEET + 0.0004, creaseV(1)], [-RIM + 0.0036, Z1, creaseV(0)], [-RIM + 0.0036, Z1], [-0.0032, Z1], [-0.0011, Z1 - 0.0007], [0, Z1 - 0.0028], [0, zB]], 9, 0.75),
+  const e = RIM + 0.0055, s = roundedRectShape(W - 2 * e, H - 2 * e, Math.max(0.006, r - e)), M = -RIM + 0.0004, line = (d, z) => [d, z, pressV(d - M)], edge = (d, z) => [d, z, bandV(d - GAP)]; for (const c of cols) s.holes.push(columnHole(c));
+  return mesh(joined([ringSweep(W, H, r, [line(-e, SHEET), line(-RIM - 0.0022, SHEET), line(-RIM - 0.0004, SHEET), line(-RIM + 0.0008, SHEET + 0.0004), line(-RIM + 0.0036, Z1), line(-RIM + 0.0066, Z1), [-RIM + 0.0066, Z1], [-0.0095, Z1], edge(-0.0095, Z1), edge(-0.0032, Z1), edge(-0.0011, Z1 - 0.0007), edge(0, Z1 - 0.0028), edge(0, zB)], 9, 0.75),
     toned(new THREE.ShapeGeometry(s, 9).translate(0, 0, SHEET)), ...cols.map((c) => louvreColumn(c).translate(0, 0, SHEET))]), skinMat());
 }
 /** Back of a louvred door: white rim, black bulb seal, the bare sheet with its deep hollows, a small dark hole at each end of every slot (3129, 5662). plate: [y0, y1] pebbled white sheet across it (5662). */
@@ -120,9 +120,9 @@ export function stampedBack(W, H, r, cols, { plate = null, plateMat = null } = {
   out.push(mesh(joined([-1, 1].map((s) => new THREE.CylinderGeometry(0.0021, 0.0026, 0.0014, 10).rotateX(-Math.PI / 2).translate(s * 0.012, H / 2 - rim * 0.5, Z0 - 0.0005))), mat('steelGalv')));   // rivets at the joint of the frame
   return out;
 }
-/** Hinge along one edge of a door: a white drawn strip round the pin, covering the gap (2824, 6070). Lies along x, pin at the origin, leaf toward -y (into the door), whose face is `up` above the pin. */
+/** Hinge along one edge of a door: a white drawn strip round the pin, covering the gap and the groove in the frame beside it (2824, 6070): with the groove half covered its line broke into dashes. Lies along x, pin at the origin, leaf toward -y (into the door), whose face is `up` above the pin. */
 export function hingeStrip(len, up) {
-  return mesh(joined([toned(new THREE.CylinderGeometry(0.0066, 0.0066, len, 14, 1).rotateZ(Math.PI / 2)), toned(new THREE.BoxGeometry(len, 0.0075, 0.0012).translate(0, -0.0088, up + 0.0004), creaseV(0.25)), ...[-1, 1].map((s) => toned(new THREE.CircleGeometry(0.0028, 8).rotateY(s * Math.PI / 2).translate(s * (len / 2 + 0.0002), 0, 0), creaseV(1)))]), skinMat(), 'hatchHinge');
+  return mesh(joined([toned(new THREE.CylinderGeometry(0.0078, 0.0078, len, 16, 1).rotateZ(Math.PI / 2)), toned(new THREE.BoxGeometry(len, 0.0075, 0.0012).translate(0, -0.0088, up + 0.0004)), ...[-1, 1].map((s) => toned(new THREE.CircleGeometry(0.0028, 8).rotateY(s * Math.PI / 2).translate(s * (len / 2 + 0.0002), 0, 0), creaseV(1)))]), skinMat(), 'hatchHinge');
 }
 
 /** Back of a flat door: white trim round the edge, plain or pebbled sheet inside it (3064, 3058). z = back face of the slab. */
@@ -151,7 +151,7 @@ export const lockSteel = () => (_steel ||= Object.assign(new THREE.MeshStandardM
  */
 export function camLatch(zf, zb, { pad = true, dir = 1, tee = false, turn = 0 } = {}) {
   const front = new THREE.Group(), back = new THREE.Group(), zinc = mat('steelGalv'), steel = lockSteel();
-  if (pad) { const w = 0.0400, h = 0.0420, r = 0.0130; front.add(mesh(joined([ringSweep(w, h, r, [[-0.0030, zf + 0.0012], [-0.0008, zf + 0.0009, creaseV(0.2)], [0, zf - 0.0002, creaseV(1)]], 5), toned(new THREE.ShapeGeometry(roundedRectShape(w - 0.006, h - 0.006, r - 0.003), 5).translate(0, 0, zf + 0.0012))]), skinMat())); }
+  if (pad) { const w = 0.0400, h = 0.0420, r = 0.0130; front.add(mesh(joined([ringSweep(w, h, r, [[-0.0030, zf + 0.0012], [-0.0008, zf + 0.0009, creaseV(0)], [0, zf - 0.0002, creaseV(1)]], 5), toned(new THREE.ShapeGeometry(roundedRectShape(w - 0.006, h - 0.006, r - 0.003), 5).translate(0, 0, zf + 0.0012))]), skinMat())); }
   const zq = zf + (pad ? 0.0012 : 0);
   front.add(mesh(new THREE.LatheGeometry([[0.0122, 0], [0.0122, 0.0032], [0.0112, 0.0050], [0.0088, 0.0058], [0.0080, 0.0048], [0, 0.0048]].map((p) => new THREE.Vector2(...p)), 22).rotateX(Math.PI / 2).translate(0, 0, zq), steel));
   if (tee) { const s = new THREE.Shape([[-0.0215, -0.0026], [-0.0205, -0.0034], [-0.0070, -0.0024], [0.0070, -0.0024], [0.0205, -0.0034], [0.0215, -0.0026], [0.0215, 0.0026], [0.0205, 0.0034], [0.0070, 0.0024], [-0.0070, 0.0024], [-0.0205, 0.0034], [-0.0215, 0.0026]].map((p) => new THREE.Vector2(...p)));      // thicker toward its ends

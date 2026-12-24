@@ -19,7 +19,7 @@ import { mouldedFrame, gapGeometry, doorFront, stampedBack, flatBack, hingeStrip
  *         latches: [{ x, y, tee, turn }], louvres: columns for doorFront(), joint: the frame's joint with its screw, hingeLen: share of the edge the hinge takes,
  *         back: 'stamped' (bare louvred sheet behind: propane, battery, fridge; plate: [y0, y1] of a pebbled sheet across it) | 'pebble' | 'smooth' (flat door),
  *         bounce: how much of the daylight the box's inside throws back, ownGloss: gloss in the box mirrors the outdoors only through the opening,
- *         flangeGrow: twice the frame's width, ledge: how far the frame's inner lip reaches into the opening, splitRubber: [top, bottom] half widths left free in the middle of its rubber,
+ *         flangeGrow: twice the frame's width, ledge: how far the frame's inner lip reaches into the opening, splitRubber: [top, bottom] half widths left free in the middle of its rubber, rubber: how thick that is (radius),
  *         thin: a lid of 12 mm instead of 24 (under the stairs),
  *         own: { cut: [w, h, r], light: [w, h] if daylight comes in wider than that, pivot: [x, y, z], build(H) → what can be clicked }: frame and door made elsewhere (water heater, shower) }
  * Returns { root (wall frame at door center), tub (Group inside, local z<0), door, back (seen only from behind), act, w, h }.
@@ -73,7 +73,7 @@ export function buildHatch(app, group, spec, opts) {
   if (own) clickables.push(...own.build(H));
   else {
     const W2 = w - 2 * GAP, H2 = h - 2 * GAP, r2 = Math.max(0.01, r - GAP), cols = opts.louvres || [], vert = hinge === 'left' || hinge === 'right';
-    const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, split: opts.splitRubber, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
+    const F = mouldedFrame(w, h, r, { fw: (opts.flangeGrow ?? 0.054) / 2, ledge, joint: opts.joint, split: opts.splitRubber, rubber: opts.rubber, seed: a * 7 }); root.add(...F.front); jamb.add(...F.inner);
     gap = markDynamic(new THREE.Mesh(satin(gapGeometry(w, h, r)), skinMat())); gap.name = 'hatchGap.' + opts.id; gap.userData.noCast = true; gap.receiveShadow = true; root.add(gap);
     const zB = opts.thin ? -0.001 : -0.010, front = doorFront(W2, H2, r2, cols, zB); front.name = 'hatchDoor.' + opts.id; door.add(front);
     back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: lumpyMat() }) : flatBack(W2, H2, r2, zB, opts.back === 'smooth' ? skinMat() : pebbleMat())));
