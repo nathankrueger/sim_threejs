@@ -104,6 +104,7 @@ export function buildHatch(app, group, spec, opts) {
     verb: () => (act.target > 0.5 ? 'Close' : 'Unlock & open'),
   });
   for (const g of rooms) g.userData.hatch = act;                                    // detailcull.js: shut, they are not drawn
-  for (const g of [jamb, back]) g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noCast = true; } });      // nor do they shade the sun, which would show at the door's edge: the door itself does
+  jamb.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noCast = true; } });      // its edge would shade the sun at the door's edge
+  back.traverse((o) => { if (o.isMesh) o.castShadow = true; });                      // the shade of the open door: its front is a thin skin, and the shadow map only draws what is turned away from the sun. Shut, detailcull.js leaves it out
   return Object.assign(H, { act });
 }
