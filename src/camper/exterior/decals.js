@@ -100,6 +100,23 @@ function wallDecal(group, wall, a, y, w, h, draw, opts) {
   host.add(d); group.add(host); return d;
 }
 
+/** KELOWNA BC: the tracing of 5813 lost the thin strokes of these small letters. Drawn after the close photo 3059 (wide slanted slab serifs), each letter where the tracing has it. */
+function kelowna(g, traced, at, U, Y, k) {
+  const T = 0.195, t = 0.10, bar = (a, b, y, h = 0.088) => g.fillRect(a, y, b - a, h), line = (x0, y0, x1, y1, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }, stem = (x) => g.fillRect(x, 0, T, 1);
+  const L = {
+    K: [0.6008, () => { stem(0.12); bar(0, 0.42, 0); bar(0, 0.42, 0.912); line(0.29, 0.38, 0.84, 0.96, 0.085); line(0.47, 0.58, 0.88, 0.03, T); bar(0.66, 1.04, 0); bar(0.66, 1.00, 0.93); }],
+    E: [0.6310, () => { stem(0.10); bar(0, 0.95, 0); bar(0, 0.92, 0.93); bar(0.85, 0.95, 0, 0.32); bar(0.84, 0.92, 0.70, 0.3); bar(0.27, 0.64, 0.47); bar(0.57, 0.64, 0.35, 0.31); }],
+    L: [0.6588, () => { stem(0.10); bar(0, 0.42, 0.912); bar(0, 0.82, 0); bar(0.72, 0.82, 0, 0.36); }],
+    O: [0.6844, () => { g.beginPath(); g.ellipse(0.45, 0.5, 0.46, 0.52, 0, 0, 7); g.ellipse(0.45, 0.5, 0.29, 0.44, 0, 0, 7); g.fill('evenodd'); }],
+    W: [0.7139, () => { bar(0, 0.38, 0.93); bar(0.50, 0.88, 0.93); bar(1.06, 1.40, 0.93); line(0.17, 0.97, 0.42, 0, T); line(0.42, 0.02, 0.68, 0.97, t); line(0.68, 0.97, 0.93, 0, T); line(0.94, 0.02, 1.23, 0.97, t); }],
+    N: [0.7503, () => { line(0.20, 0, 0.20, 1, t); line(0.17, 0.98, 0.84, 0.02, T); line(0.87, 0, 0.87, 1, t); bar(0, 0.40, 0); bar(0, 0.24, 0.93); bar(0.68, 1.06, 0.93); }],
+    A: [0.7793, () => { line(0.14, 0.03, 0.47, 0.98, t); line(0.46, 1, 0.80, 0.03, T); bar(0.25, 0.68, 0.28); bar(0, 0.31, 0); bar(0.60, 0.98, 0); }],
+    B: [0.8240, () => { bar(0, 0.12, 0); bar(0, 0.12, 0.93); g.beginPath(); g.moveTo(0.10, 1); g.lineTo(0.55, 1); g.bezierCurveTo(0.88, 1, 0.88, 0.53, 0.58, 0.52); g.bezierCurveTo(0.98, 0.50, 0.98, 0, 0.58, 0); g.lineTo(0.10, 0); g.closePath(); g.moveTo(0.27, 0.93); g.lineTo(0.50, 0.93); g.bezierCurveTo(0.68, 0.93, 0.68, 0.56, 0.50, 0.56); g.lineTo(0.27, 0.56); g.closePath(); g.moveTo(0.27, 0.49); g.lineTo(0.54, 0.49); g.bezierCurveTo(0.76, 0.49, 0.76, 0.07, 0.54, 0.07); g.lineTo(0.27, 0.07); g.closePath(); g.fill('evenodd'); }],
+    C: [0.8522, () => { g.beginPath(); g.ellipse(0.45, 0.5, 0.46, 0.52, 0, 0.72, Math.PI * 2 - 0.72); g.ellipse(0.49, 0.5, 0.31, 0.44, 0, Math.PI * 2 - 0.80, 0.80, true); g.fill(); bar(0.74, 0.83, 0.64, 0.36); }] };
+  const all = traced.flatMap((q) => { const o = []; for (let i = 0; i < q.length; i += 2) o.push([q[i], q[i + 1]]); return o; });
+  for (const [x0, draw] of Object.values(L)) { const own = all.filter(([x]) => x > x0 - 0.001 && x < x0 + 0.020), base = Math.min(...own.map(([, y]) => y)), [a, y] = at(x0, base); g.save(); g.transform(k * 0.0228, 0, 0.30 * k * 0.0176, -k * 0.0176, U(a), Y(y)); draw(); g.restore(); }
+}
+
 export function buildDecals(app, group) {
   // ----- nose wordmark: 12 mm thick letters on the sloped face (photos 8450, 2772) -----
   const N = C.noseProfile;
@@ -140,7 +157,7 @@ export function buildDecals(app, group) {
   { const [a0, a1, y0, y1] = [0.525, 0.930, 1.045, 1.310], at = (x, y) => [0.9185 + (x - 0.9168) * 0.935, 1.2965 + (y - 1.2182) * 0.90];
     const lab = labelPlane(a1 - a0, y1 - y0, (g, W, H) => { const U = (a) => (a - a0) / (a1 - a0) * W, Y = (y) => (y1 - y) / (y1 - y0) * H, ink = '#121315', k = W / (a1 - a0); g.fillStyle = g.strokeStyle = ink; g.lineJoin = 'round';
       const path = (Q) => { g.beginPath(); for (const q of Q) { for (let i = 0; i < q.length; i += 2) { const [a, y] = at(q[i], q[i + 1]); i ? g.lineTo(U(a), Y(y)) : g.moveTo(U(a), Y(y)); } g.closePath(); } g.fill('evenodd'); };
-      const town = (q) => q[1] > 1.074 && q[1] < 1.108; path(PATHS.modelText.filter((q) => !town(q))); g.lineWidth = 0.00065 * k; g.stroke(); path(PATHS.modelText.filter(town)); g.lineWidth = 0.00095 * k; g.stroke();
+      const town = (q) => q[1] > 1.074 && q[1] < 1.108; path(PATHS.modelText.filter((q) => !town(q))); g.lineWidth = 0.00065 * k; g.stroke(); kelowna(g, PATHS.modelText.filter(town), at, U, Y, k);
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const print = (t, a, b, y, h, w) => { g.font = `${w} ${h * k}px Arial, Helvetica, sans-serif`; const f = (b - a) * k / g.measureText(t).width; g.save(); g.translate(U(a), Y(y)); g.scale(f, 1); g.fillText(t, 0, 0); g.lineWidth = 0.0006 * k; g.strokeText(t, 0, 0); g.restore(); };
       print('rvcentermontana.com', 0.7330, 0.8420, 1.0745, 0.0105, 600); print('BELGRADE, MT', 0.7170, 0.8135, 1.0568, 0.0148, 700); }, { pxPerM: 2600, pad: 0.014 }), [pa, pb] = lab.userData.uvPad;
     const m = drape('rear', [[a0, y0, a1, y0, a1, y1, a0, y1]], lab.material, { uv: (a, y) => [pa + (1 - 2 * pa) * (a - a0) / (a1 - a0), pb + (1 - 2 * pb) * (y - y0) / (y1 - y0)] }); lab.geometry.dispose(); group.add(m); }

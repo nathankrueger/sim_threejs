@@ -47,7 +47,7 @@ function tailMaps() {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W - 0.5) * SX, y = ((j + 0.5) / H - 0.5) * SY, o = opt(x, y), n = inner(x, y), q = (j * W + i) * 4, e = 0.0002, a = 1 - ss(o, 0.93, 1.0), b = 1 - ss(n, 0.985, 1.0);
     const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [124 - 34 * b, 14 - 10 * b, 18 - 10 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
     const sx = (high(x + e, y) - high(x - e, y)) / (2 * e), sy = (high(x, y + e) - high(x, y - e)) / (2 * e), l = 1 / Math.hypot(sx, sy, 1); nor.set([127.5 - 127.5 * sx * l, 127.5 - 127.5 * sy * l, 127.5 + 127.5 * l, 255], q);
-    const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 14 + 26 * halo + 90 * a * (1 - 0.5 * o), 8 + 60 * a * (1 - 0.6 * o), 255], q); }
+    const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 5 + 9 * halo + 74 * a * (1 - 0.5 * o), 5 + 6 * halo + 58 * a * (1 - 0.6 * o), 255], q); }
   const tex = (d, srgb) => { const t = new THREE.DataTexture(d, W, H); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
   return { map: tex(col, true), normal: tex(nor), glow: tex(glow, true) };
 }
@@ -73,7 +73,7 @@ export function buildLights(app, group) {
     const g = new THREE.Group(), r = Math.min(w, h) * 0.34, quad = (e, z) => roundQuad(-w / 2 - e, w / 2 + e, h / 2 + e, h / 2 + e, r + e, r + e, { arc: 5, side: 1, end: 1 }).map(([x, y]) => [x, z, y]);
     const part = (rings, crown, m) => { const o = new THREE.Mesh(ringLoft(rings, { crown, capSteps: 1 }).rotateX(Math.PI / 2), m); g.add(o); return o; };
     part([quad(0.0040, 0), quad(0.0040, 0.0030), quad(0.0025, 0.0050)], 0, mat('plasticWhite'));
-    red.push(part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0025, d * 0.92), quad(-0.0070, d)], 0.0015, mat('redLens'))); return g;                                   // only the lens lights up, not the plate it sits on
+    red.push(part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0025, d * 0.92), quad(-0.0070, d)], 0, mat('redLens'))); return g;                                   // only the lens lights up, not the plate it sits on
   };
   for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.383, 0); w.add(redLamp(0.1, 0.044)); group.add(w); }
   for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.146, 0); w.add(redLamp(0.0515, 0.106)); group.add(w); }
@@ -88,10 +88,10 @@ export function buildLights(app, group) {
   markers.set = (v) => { baseSet(v); markersRed.set(v); halo.on = !!v; return markers; };
   markers.set(false);
 
-  // --- oval LED stop/tail/turn lamps (3057, 3059, 5813): stepped rubber grommet 20.8 x 12.4 cm, 3 cm proud; in it a nearly flat lens 15 x 10.4 cm, smooth
+  // --- oval LED stop/tail/turn lamps (3057, 3059, 5813): stepped rubber grommet 20.8 x 12.4 cm, 2.2 cm proud; in it a nearly flat lens 15 x 10.4 cm, smooth
   // round its edge, finely ribbed inside, with four clear optics in a row. Rings, ribs and optics are pictures on one skin, so a lamp is one piece to draw ---
   const tails = [], maps = tailMaps(), oval = (t, n = 44) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * THREE.MathUtils.lerp(0.1040, 0.0750, t), Math.sin(a) * THREE.MathUtils.lerp(0.0620, 0.0520, t)]; });
-  const skin = (rings, crown) => ringLoft(rings.map(([t, z]) => oval(t).map(([x, y]) => [x, z, y])), { crown, capSteps: 3 }).rotateX(Math.PI / 2);
+  const LOW = 0.72, skin = (rings, crown) => ringLoft(rings.map(([t, z]) => oval(t).map(([x, y]) => [x, z * LOW, y])), { crown, capSteps: 3 }).rotateX(Math.PI / 2);
   const gromGeo = skin([[0, 0], [0, 0.0040], [0.10, 0.0104], [0.15, 0.0112], [0.18, 0.0104], [0.22, 0.0112], [0.44, 0.0240], [0.54, 0.0285], [0.66, 0.0300], [0.96, 0.0300], [1.0, 0.0280]], 0), lensGeo = skin([[1.0, 0.0260], [1.0, 0.0315], [1.018, 0.0332], [1.055, 0.0343], [1.14, 0.0350]], 0.0012);
   { const P = lensGeo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.150 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.104 + 0.5; } lensGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   for (const z of [-0.7480, 0.7450]) {

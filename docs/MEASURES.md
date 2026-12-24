@@ -34,6 +34,12 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Side edge of the roof | y 3.287 at the rear, 3.312 at x 1.45, crisp corner x 2.765, y 3.175 | 5546, 9458, 1370, 2824 | A |
 | Middle of the roof | low gable, 3.44 at the rear, 3.46 at most; step at \|z\| 0.64 to 0.68; shoulders fall 19 cm per metre | 5597, 5813, 8489, 5614 | B |
 | Cabover underside | y 2.143 | drawing: 46 in | A |
+| Steps in the rear wall (outer zones 1.8 cm proud) | \|z\| 0.615 to 0.665 on the driver side, 0.605 to 0.655 on the passenger side | 5813, 5911 | A |
+| Rear deck | top y 0.975, front edge x -2.650, its straight middle z -0.311 to 0.445, corners x -2.355, \|z\| 1.203; lip 4.6 cm | 5813, 5911, 8330, 5683 | A |
+| Folding steps | bolts x -2.621, y 0.8725; upper tread's edge x -2.855, y 0.761; lower one x -3.073, y 0.555, 57.7 cm wide between the plates | 5813, 5911, 8330 | A |
+| 3rd step | 59 x 21.5 cm, tread y 1.187, rail y 1.341, middle z 0.066 | 5813, 8330 | A |
+| Ladder | rails z -0.835 and -0.531, 13 cm off the wall; treads y 1.294 + 0.3075 each | 5813, 5911, 3059 | A |
+| Rear jacks | tube 5.3 cm, middle z -1.142 and 1.117, head's underside y 1.891 and 1.874, foot 0.64 | 5813, 5597, 5683 | A |
 
 ## Heights inside
 
@@ -83,6 +89,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
 | Side awning, stowed | cover y 3.15 to 3.23, folded arms 3.08 to 3.15, front at z 1.36, gap between the arms x -0.44 to -0.36 | 9458, 5546, 2824 | A |
+| Rear awning, stowed | arms at z -0.956 and 0.961, their ends y 1.846, foot 1.566; roller y 3.27, 11 cm off the wall; housings y 3.112 to 3.335 | 5813, 5597, 5683, 2824 | A |
+| Rear awning, out | roller 2.23 m from the wall at y 3.17, elbow 1.04 m at 2.41, joint on the wall y 3.022 | 8330 | C |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
@@ -110,5 +118,4 @@ For whoever builds the single parts:
 
 - Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
 - The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
-- Rear awning: its end caps cover part of the red corner lamps, which stand free beside them in 8489 (lamp: middle at z 1.055, y 3.145, 7 x 11 cm with its base).
 - Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.

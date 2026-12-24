@@ -31,7 +31,8 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
   - inside: water heater tank + plumbing (3115–3117).
 - **Entry door:**
   - the screen door is on the inside of the main door;
-  - its slide panel exposes the main door's paddle latch + red lock (3123–3127).
+  - its slide panel exposes the main door's paddle latch + red lock (3123–3127); it runs in a groove between the two cross rails and never covers them;
+  - its frame ends 3 cm over the sill, a brush under the kick panel closes the rest (5603).
 - **Compartment hinges:**
   - water heater door hinges at the bottom;
   - fridge access and under-stairs hatches hinge at the top;
@@ -110,7 +111,7 @@ Confirmed in 2802 / 5576 (looking rearward from the bed): kitchen on the left, d
 | Plumbing / valve closet | driver side, rear lower section, tall door with 2 latches | 8489, 5421 → inside: 2701 | 3" black-tank gate valve (T-handle), grey valve, SHURflo pump, PEX manifold, your custom PCB labelled **AB01-7** |
 | Water heater cover | driver side, front, louvered door | 8489, 5421 | Suburban 6 gal heater face, burner window, electric element |
 | Outdoor shower | driver side, square lid marked SHOWER | 3060, 8489, reference picture from the user (2026-12-23) | white box: faucet bar with clear H and C knobs, hand shower tucked above the faucet, hose looped round it |
-| Under-stairs long box | rear wall base, behind the folding step | 5813 | long horizontal hatch (sewer hose, chocks) |
+| Under-stairs long box | rear wall base, behind the folding step | 5813, 3058, 3059 | thin lid with two cam locks well in from its ends and a white pull tab; in the passenger half a dark moulded tub 1.4 m long with a rolled rim and a loop of webbing, in it a coiled power cable. Slid out it tips onto the deck's edge. The driver half is empty hold with a post |
 
 Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the water heater, chrome 30 A inlet, city-water inlet, round furnace exhaust/intake vents, sewer outlet under the rear corner (5911).
 
@@ -158,6 +159,8 @@ Also on the driver side (8489, 3060, 3061): fresh-water fill in front of the wat
 Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered by the second photo set (see section 0).
 6. Inside of the propane / generator / under-stairs compartments.
 
+- **Rear wall (5813, 5911, 5597, 8330, 3057, 3059, 8489, 5683, 2824):** `rear-fittings.js` (ladder, grab handle, licence lamp with its stamped bracket), `jack-rear.js` (rear jacks: cast head, angle brackets, junction box, the post beside each), `awnings.js` `rearAwning` (each rigid piece of the scissor is a group with its joint at the origin; the lengths in `link()` were solved from 8330 and fold up to what 5813 shows), `lights.js` (the tail lens is one skin with its rings and ribs as pictures), `decals.js` (labels nobody can read are drawn as lines, never as words; the stripe was traced from 5813 through its camera), `rear-steps.js` `bead()` for welds. Deck and steps are centred at z 0.067, 5 cm to the driver side of the door's middle.
+- **Fire extinguisher (5603, 3123, 3093):** `interior/extinguisher.js`.
 - **Fridge (3108, 6518):** black glass doors mirror the cabin while both are shut; groceries follow 6518 with plain labels (`interior/fridge-food.js`).
 - **Truck dash (7875, 7874, 5806, 5490, 5488, 7664, 0111, 0119, 1527):** `dash.js` (pod, band, stack, end vents), `dash-low.js` (tan knee panels, glovebox), `dash-end.js` (tan pieces and pad ends at the doors), `dash-top.js` (hood, airbag pad, outer pads, grille of the middle speaker with its B&O badge, which stands in a trough behind the stitched seam: 0111), `dash-wheel.js` (wheel, column, shifter, stalk), `dash-kit.js` (materials, label atlas, knobs, vents, `fold` for faces with a kink), `dash-icons.js`. Everything is made where it ends up; places and sizes were triangulated from the photos (docs/photo-cameras.json), nothing is bent to the body afterwards. Legends are drawn twice, as dull print and as what glows with the ignition on: `label(…, false)` for things that must not glow. `truck.upperGlovebox` opens from the button under the right vent; its hinge and inside are inferred, so is the bucket of `truck.glovebox`.
 - **Truck screens (`screens.js`):** cluster, SYNC and head-up display as in 0119 (dark, map), 0111 (light by day, head-up row with lane and flag) and 7664 (icon page); `truck.sync` switches between the map and the icon page. SYNC and head-up display are drawn only when something on them changes. The cluster lights its own hood and the bar over the screen (`screens.lit`). When SYNC gets another page, `app.cabLook` changes and lightzones.js renews the cab's reflection, or the windshield would go on mirroring the white day page at night. Inferred: the light look of Ford's tabs by day, News and Google Maps on the icon page.

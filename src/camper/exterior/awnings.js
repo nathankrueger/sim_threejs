@@ -283,7 +283,7 @@ function rearAwning(app, group) {
     // the strap's foot beside the roller, one bolt
     put(box(0.004, 0.046, 0.036), xw - 0.002, 3.196, z - s * 0.062); put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, 3.194, z - s * 0.064);
     // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
-    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.0990, 0.0000, -0.0700, -0.0100, -0.0350, -0.0125); f.lineTo(-0.0010, -0.0125); f.closePath();
+    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
       put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6), creamMat()), xw, 1.549, z - 0.047); }
     for (const q of [-1, 1]) put(box(0.026, 0.014, 0.0060, dark), xw - 0.0480, 1.5290, z + q * 0.0265);
     put(box(0.030, 0.022, 0.0420), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0420), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
@@ -312,10 +312,10 @@ function rearAwning(app, group) {
   const TOP = LA + 0.052, arms = zA.map((z, k) => { const s = k ? 1 : -1, piece = (name, list) => { const g = markDynamic(new THREE.Group()); g.name = 'rearAwning' + name; for (const [o, x, y, zz] of list) { o.position.set(x, y, zz); o.castShadow = o.receiveShadow = true; g.add(o); } root.add(g); return g; };
     const prof = new THREE.ExtrudeGeometry(new THREE.Shape([[0.031, -0.0305], [0.031, -0.0275], [-0.0195, -0.0275], [-0.0195, 0.0275], [0.031, 0.0275], [0.031, 0.0305], [-0.0205, 0.0305], [-0.0225, 0.0298], [-0.0240, 0.0275], [-0.0240, -0.0275], [-0.0225, -0.0298], [-0.0205, -0.0305]].reverse().map(([a, b]) => new THREE.Vector2(a, -b))), { depth: LC - 0.131, bevelEnabled: false }).rotateX(-Math.PI / 2);
     const slot = [box(0.0030, 0.0140, 0.0028, mat('plasticBlack')), -OFF - 0.0540, LC + 0.012, -s * 0.0490 + (k ? 0 : 0.008)];
-    const slides = [-1, 1].flatMap((q) => [[rbox(0.041, TOP + 0.030, 0.0155, white, { r: 0.0045, seg: 2 }), 0.0065, (TOP - 0.030) / 2, q * 0.0403], [box(0.031, 0.0010, 0.0095, dark), 0.0065, TOP + 0.0001, q * 0.0403]]);      // rectangular tube, dark where it is open at the top
+    const slides = [-1, 1].flatMap((q) => [[rbox(0.041, TOP + 0.0395, 0.0155, white, { r: 0.0045, seg: 2 }), 0.0065, (TOP - 0.0395) / 2, q * 0.0403], [box(0.031, 0.0010, 0.0095, dark), 0.0065, TOP + 0.0001, q * 0.0403]]);      // rectangular tube, dark where it is open at the top
     for (let i = 0; i < 6; i++) slides.push([M(new THREE.CylinderGeometry(0.0022, 0.0022, 0.001, 7).rotateX(Math.PI / 2), dark), 0.008, 0.503 - i * 0.0385, -s * 0.0482]);      // row of holes in the inner one
     for (const y of [0.0, 0.700, LA]) slides.push([M(boltGeo(0.0062, 0.0040, 9).rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2), steel), 0.0065, y, -s * 0.0480]);
-    slides.push([box(0.034, 0.0045, 0.066), 0.0065, -0.0265, 0], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, 0.0403], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, -0.0403]);
+    slides.push([box(0.034, 0.0045, 0.066), 0.0065, -0.0365, 0], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, 0.0403], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, -0.0403]);
     const bar = (L) => rbox(0.028, L, 0.044, white, { r: 0.0035, seg: 1 }), red = new THREE.MeshStandardMaterial({ color: 0xb0201c, roughness: 0.5 }), pale = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.5 });
     return { z,
       outer: piece('Arm', [[M(prof), 0, -0.015, 0], [M(headGeo, creamMat()), -OFF, LC, k ? 0 : 0.008], slot, [M(boltGeo(0.0088, 0.0050, 10).rotateY(Math.PI), steel), -0.0238, LC - 0.200, 0], [box(0.0040, 0.0100, 0.0040, dark), 0.0300, 0.330, 0.0290]]),

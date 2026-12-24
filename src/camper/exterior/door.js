@@ -146,7 +146,8 @@ export function buildDoor(app, group) {
     const back = new THREE.Mesh(frameGeometry(WF.w - 0.052, wd.h - 0.052, 0.048, 0.004, { r: 0.034, rIn: 0.020 }), blindMat); back.position.set(0, wd.cy, -dt + 0.0105); door.add(back);      // the shade runs in a channel: nothing bright past its edges
     const lw = WF.w - 0.112, lh = wd.h - 0.118, top = wd.cy + lh / 2, zs = -dt + 0.0015, sh = new PleatShade({ w: lw, h: lh - 0.012 });
     sh.mesh.name = 'doorShade' + key; sh.mesh.position.set(0, top, zs); sh.mesh.rotation.y = Math.PI; door.add(sh.mesh);
-    const rail = new THREE.Mesh(rbox(lw, 0.013, 0.012, blindMat, { r: 0.003 }).geometry, blindMat); rail.name = 'doorShadeRail' + key; rail.position.set(0, top, zs - 0.004); rail.castShadow = true; door.add(rail);
+    const bead = new THREE.Shape(); bead.moveTo(-0.006, -0.0065); bead.lineTo(0.001, -0.0065); bead.quadraticCurveTo(0.006, -0.0065, 0.006, 0); bead.quadraticCurveTo(0.006, 0.0065, 0.001, 0.0065); bead.lineTo(-0.006, 0.0065); bead.closePath();      // bottom rail, rounded toward the cabin
+    const rail = new THREE.Mesh(new THREE.ExtrudeGeometry(bead, { depth: lw, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -lw / 2).rotateY(Math.PI / 2), blindMat); rail.name = 'doorShadeRail' + key; rail.position.set(0, top, zs - 0.004); rail.castShadow = true; door.add(rail);
     const act = new Actuator({ duration: 1.1, ease: ease.inOut, value: 0, apply: (t) => { rail.position.y = top + sh.set(t) - 0.006; }, onStart: () => playSfx('whoosh', sh.mesh, { zone: 'camper', volume: 0.2 }), onArrive: () => playSfx('click', sh.mesh, { zone: 'camper', volume: 0.25 }) });
     markDynamic(sh.mesh, rail); shadeParts.push(sh.mesh, rail); shadeActs.push(act);
     registerInteractable([sh.mesh, rail], { id: 'door.shade' + key, label: `Door shade (${nm} window)`, group: 'Entry', action: () => act.toggle(), state: () => (act.target > 0.5 ? 'Up (window open to view)' : 'Down'), verb: () => (act.target > 0.5 ? 'Pull down' : 'Push up') });
@@ -157,7 +158,7 @@ export function buildDoor(app, group) {
   // both paddles swing out for a moment when the door is opened
   const pullAct = new Actuator({ duration: 0.22, ease: ease.inOut, apply: (t) => { latch.paddle.rotation.y = -t * 0.5; inLatch.paddle.rotation.y = t * 0.55; }, onArrive: (v) => { if (v === 1) pullAct.close(); } });
   // hinges: three, black, each of six separate barrels standing a little proud of the frame (3057, 5911)
-  { const b = new THREE.LatheGeometry([[0, 0.01815], [0.0076, 0.01815], [0.0085, 0.01725], [0.0085, -0.01725], [0.0076, -0.01815], [0, -0.01815]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 16);
+  { const b = new THREE.LatheGeometry([[0, 0.01815], [0.0088, 0.01815], [0.0098, 0.01715], [0.0098, -0.01715], [0.0088, -0.01815], [0, -0.01815]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 16);
     for (const hy of [0.208, 0.822, 1.368]) for (let i = 0; i < 6; i++) { const hg = new THREE.Mesh(b, black); hg.position.set(hingeX, hy + (i - 2.5) * 0.0380, hingeZ); hg.castShadow = hg.receiveShadow = true; hg.name = 'entryDoorHinge'; root.add(hg); } }
   // rubber seal ring (inner)
   const seal = new THREE.Mesh(leaf.userData.sealGeo, mat('rubberBlack')); seal.name = 'entryDoorSeal'; door.add(seal);
