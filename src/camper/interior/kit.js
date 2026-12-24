@@ -62,7 +62,7 @@ export function lmat(name) {
   let m;
   switch (name) {
     case 'birch': m = new THREE.MeshStandardMaterial({ color: 0xd9c3a0, roughness: 0.7 }); break;
-    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xcfb48a, roughness: 0.75 }); break;
+    case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xbd9763, roughness: 0.6 }); break;
     case 'cabInterior': m = new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 }); break;
     case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.55 }); break;
@@ -101,20 +101,31 @@ function stripeTex() {
 
 /** Solid Greystokes oak: doors, drawer fronts, frames, trim. */
 export const wood = () => mat('greystokes');
+/** The same oak, stained darker: round the bed opening (3085). */
+export const woodDark = () => mat('greystokesDark');
 /** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
 export const ply = () => mat('greystokesPly');
+/** The same ply stained almost black: every fixed panel of the kitchen's base (3096, 6178). */
+export const charcoal = () => mat('greystokesCharcoal');
 
-// Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of eight straight-grained
-// 75 mm boards (v 0–0.6 m), wide ones from the two flame-figured panels (v 0.6–0.9–1.2 m). Along the grain a part stays inside the
-// 1.2 m tile, whose ends do not meet; longer parts are stretched to fit. Seeded, so the same build always looks the same.
+// Every piece of oak is cut from its own spot in the board texture (scripts/tex/gen.mjs): narrow parts from one of seven straight-grained
+// 75 mm boards (0–0.525 m from the top of the picture), sawn ends from the strip of end grain below them, wide parts from the two flame-figured
+// panels (0.6–0.9–1.2 m). Along the grain a part stays inside the 1.2 m tile, whose ends do not meet; longer parts are stretched to fit. Seeded, so the
+// same build always looks the same. The texture's v runs up from the bottom of the picture: hence 1.2 − v.
 let _seed = 20261222;
 const rand = () => { _seed ^= _seed << 13; _seed ^= _seed >>> 17; _seed ^= _seed << 5; return (_seed >>> 0) / 4294967296; };
 function cutBoard(g, w, h, d, grain) {
-  const along = { x: w, y: h, z: d }[grain], across = Math.max(...['x', 'y', 'z'].filter((k) => k !== grain).map((k) => ({ x: w, y: h, z: d }[k]))), slack = (room) => (rand() - 0.5) * Math.max(0, room - across - 0.004);
-  const v = across < 0.073 ? ((rand() * 8 | 0) + 0.5) * 0.075 + slack(0.075) : across < 0.297 ? (rand() < 0.5 ? 0.75 : 1.05) + slack(0.3) : 0.9 + slack(0.6);
-  const fit = Math.min(1, 1.19 / along), u = 0.6 + (rand() - 0.5) * Math.max(0, 1.19 - along * fit), flip = rand() < 0.5 ? -1 : 1, uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 0.6 * fit * flip + u) / 0.6, uv.getY(i) + v / 0.6);
+  const S = { x: w, y: h, z: d }, along = S[grain], cross = ['x', 'y', 'z'].filter((k) => k !== grain), across = Math.max(...cross.map((k) => S[k])), wide = cross[S[cross[0]] >= S[cross[1]] ? 0 : 1], thin = cross[wide === cross[0] ? 1 : 0], slack = (room) => (rand() - 0.5) * Math.max(0, room - across - 0.004);
+  const v = across < 0.073 ? ((rand() * 7 | 0) + 0.5) * 0.075 + slack(0.075) : across < 0.297 ? (rand() < 0.5 ? 0.75 : 1.05) + slack(0.3) : 0.9 + slack(0.6);
+  const fit = Math.min(1, 1.19 / along), u = 0.6 + (rand() - 0.5) * Math.max(0, 1.19 - along * fit), flip = rand() < 0.5 && grain !== 'y' ? -1 : 1, uv = g.attributes.uv, P = g.attributes.position, get = { x: 'getX', y: 'getY', z: 'getZ' }, ends = endFaces(g, grain), k = Math.min(1, 0.07 / S[thin]);      // upright flames point up
+  for (let i = 0; i < uv.count; i++) if (ends[i]) uv.setXY(i, (P[get[wide]](i) + v) / 0.6, (1.2 - 0.5625 + P[get[thin]](i) * k) / 0.6); else uv.setXY(i, (uv.getX(i) * 0.6 * fit * flip + u) / 0.6, uv.getY(i) + (1.2 - v) / 0.6);
   return g;
+}
+/** which corners belong to the two sawn ends; on a rounded box the whole triangle decides, so that nothing is smeared over an edge */
+function endFaces(g, grain) {
+  const N = g.attributes.normal, out = new Uint8Array(N.count), c = { x: 0, y: 1, z: 2 }[grain], n = [0, 0, 0];
+  for (let i = 0; i < N.count; i += g.index ? 1 : 3) { const m = g.index ? 1 : 3; n[0] = n[1] = n[2] = 0; for (let j = 0; j < m; j++) { n[0] += Math.abs(N.getX(i + j)); n[1] += Math.abs(N.getY(i + j)); n[2] += Math.abs(N.getZ(i + j)); } if (n[c] > n[(c + 1) % 3] && n[c] > n[(c + 2) % 3]) for (let j = 0; j < m; j++) out[i + j] = 1; }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

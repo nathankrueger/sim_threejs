@@ -100,7 +100,15 @@ export function buildShell(app, group) {
   const w = SINK_WELL, e = 0.012, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, Z = C.basementHalfWidth + 0.001, Z1 = w.z + e, Zi = Z - 0.033;      // Zi: the second one reaches in over the wall's rounded upper edge
   const sg = mergeGeometries([new THREE.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, (Y0 + Y1) / 2, Z), new THREE.PlaneGeometry(X1 - X0, Z1 - Zi).rotateX(Math.PI / 2).translate((X0 + X1) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2)]); boxProjectUV(sg, 0.5);
   const skin = new THREE.Mesh(sg, gel); skin.name = 'basementSkin'; skin.userData.exPart = 'shellLower'; skin.receiveShadow = true; skin.castShadow = false; skin.userData.noCast = true; group.add(skin);
-  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL])].map(prepMerge));
+  // low on the front face two white strips, each with a second, shorter plate on it and a rubber bumper that rests against the front of the truck's bed (8450; measured there: 7 cm wide, 30 cm high, bumper 6 cm across)
+  // The face leans: they are built upright and then sheared to it
+  const xA = C.basementFrontX - 0.002, lean = (frontXAt(bTop) - 0.002 - xA) / (bTop - C.yB), onFace = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (p.getY(i) - C.yB) * lean); return g; };
+  const plate = (s, w, y0, y1, x0, x1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, (y0 + y1) / 2, s * 0.528), FX = xA;
+  const strips = [-1, 1].flatMap((s) => [plate(s, 0.070, 1.007, 1.305, FX - 0.004, FX + 0.0055), plate(s, 0.064, 1.036, 1.186, FX, FX + 0.0085)]);
+  { const black = mat('rubberBlack'), at = FX + 0.0085, turn = (P, n, x, y, z) => new THREE.LatheGeometry(P.map(([r, h]) => new THREE.Vector2(r, h)), n).rotateZ(-Math.PI / 2).translate(x, y, z), geo = [];
+    for (const s of [-1, 1]) { geo.push(turn([[0.0312, 0], [0.0300, 0.040], [0.0285, 0.043], [0.0165, 0.043], [0.0150, 0.041], [0.0130, 0.022], [0, 0.022]], 28, at, 1.100, s * 0.533)); for (const [y, x] of [[1.289, at - 0.003], [1.172, at], [1.050, at], [1.021, at - 0.003]]) geo.push(turn([[0.0042, 0], [0.0038, 0.0016], [0, 0.0024]], 10, x, y, s * 0.528)); }
+    const b = new THREE.Mesh(onFace(mergeGeometries(geo.map(prepMerge))), black); b.name = 'bedBumpers'; b.userData.exPart = 'shellLower'; b.castShadow = b.receiveShadow = true; group.add(b); }
+  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL]), ...strips.map(onFace)].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half

@@ -11,7 +11,7 @@ import { mat, matTiled } from '../../core/materials.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { K, lmat, wood, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
+import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
 import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, CEIL, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
@@ -55,10 +55,10 @@ export function buildBed(ctx) {
   }
   // wood trim around the opening: flat boards wrapping face and jamb, butt-jointed like the real one
   const tx0 = WX - 0.005, tx1 = E + 0.004, RL = P - 0.056;      // RL: lower edge of the slim rail and of the two posts beside it (3105, 3107)
-  const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], wood(), { grain, r: 0.002 });
+  const board = (z0, z1, y0, y1, grain) => slab(root, [tx0, y0, z0], [tx1, y1, z1], woodDark(), { grain, r: 0.002 });
   board(oz0 - T, oz1 + T, oT, oT + T, 'z');                                 // head
   board(oz0 - T, oz0, nY - T, oT, 'y'); board(oz1, oz1 + T, nY - T, oT, 'y'); // posts
-  slab(root, [tx0 - 0.004, RL, nl], [tx1, oB, nz], wood(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // rail across the foot of the bed
+  slab(root, [tx0 - 0.004, RL, nl], [tx1, oB, nz], woodDark(), { grain: 'z', r: 0.002 }).name = 'bedRail';   // rail across the foot of the bed
   board(nz, nz + T, RL, nY - T, 'y'); board(nz, oz1, nY - T, nY, 'z');
   board(nl - T, nl, RL, nY - T, 'y'); board(oz0, nl, nY - T, nY, 'z');                                     // the step over the counter end
   solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
@@ -118,7 +118,7 @@ export function buildBed(ctx) {
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
-  slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], wood(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, P + 0.303, zW - 0.003], wood(), { grain: 'z', cast: false });
+  slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], ply(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, P + 0.303, zW - 0.003], ply(), { grain: 'z', cast: false });
   { const y1 = 3.022, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }
   // its front stands at x 2.78 right under the ceiling's cloth, which goes on behind it down the slope; black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3085, 8408)
   { const yV = 3.150; hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.150, hMid: 0.070, flat: 0.10, straight: true, top: (z) => K.ceil(2.782, z) + 0.004 - yV }), [2.93, yV, 0], -Math.PI / 2, 'noseValance'); }
@@ -135,10 +135,10 @@ export function buildBed(ctx) {
     const zi = side * zIn, zf = zi + side * 0.019, zh = side * (zW - 0.05), zwall = side * (zW - 0.003);
     const lo = (a, b) => [Math.min(a, b), Math.max(a, b)], tb = nsTop - 0.02;
     const [fz0, fz1] = lo(zi, zf), [dz0, dz1] = lo(zf, zh + side * 0.002), [rz0, rz1] = lo(zh + side * 0.002, zwall), [cz0, cz1] = lo(zf, zh);
-    slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], wood(), { grain: 'x' }).name = 'ledgeFace';
-    slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], wood(), { grain: 'x' }).name = 'ledgeWallRail';
+    slab(root, [nsX[0], P, fz0], [nsX[1], nsTop, fz1], ply(), { grain: 'x' }).name = 'ledgeFace';
+    slab(root, [nsX[0], nsTop - 0.03, rz0], [nsX[1], nsTop, rz1], ply(), { grain: 'x' }).name = 'ledgeWallRail';
     // fixed top between / beside the lids (the plain stretch next to the cubby in 3083)
-    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], wood(), { grain: 'x' }).name = 'ledgeTop';
+    for (const [a, b] of [[nsX[0], lids[0][0]], [lids[0][1], lids[1][0]], [lids[1][1], nsX[1]]]) slab(root, [a, tb, dz0], [b, nsTop, dz1], ply(), { grain: 'x' }).name = 'ledgeTop';
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, zh); root.add(holder);            // hinge line on the top surface
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     const lidDepth = Math.abs(zh - zf) - 0.003;
@@ -168,8 +168,8 @@ export function buildBed(ctx) {
   faceFrame(tvRun, -cx1, -bx, P, cb1 + 0.014, [[tvx[0], tvx[1], cb0, cb1]]).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
   slab(root, [cx1 - 0.012, P, zIn + 0.0195], [cx1, cb1 + 0.014, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
-  slab(root, [bx, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], wood(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
-  for (const [a, b, gr] of [[[bx, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], wood(), { grain: gr, r: 0.002 });
+  slab(root, [bx, cb1 + 0.014, zIn - 0.012], [cx1 + 0.008, cb1 + 0.032, zW - 0.003], ply(), { grain: 'x', r: 0.002 }).name = 'tvCubbyTop';
+  for (const [a, b, gr] of [[[bx, zIn - 0.012], [cx1 + 0.008, zIn + 0.002], 'x'], [[cx1 - 0.006, zIn + 0.002], [cx1 + 0.008, zW - 0.003], 'z']]) slab(root, [a[0], cb1 + 0.032, a[1]], [b[0], cb1 + 0.058, b[1]], ply(), { grain: gr, r: 0.002 });
   tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: G, maxAngle: THREE.MathUtils.degToRad(84), pull: {} });
   ctx.tvCubbyTop = cb1 + 0.058;
   { const sp = new THREE.Group(); sp.userData.static = true; sp.rotation.y = Math.PI / 2; sp.position.set(cx1 + 0.001, (nsTop + cb1) / 2 + 0.008, (zIn + zW) / 2 - 0.02); root.add(sp);
@@ -196,8 +196,8 @@ export function buildBed(ctx) {
   // post from the rail up to the ceiling, three screws in the wallpaper, and the pale bead where wall and ceiling meet. All placed by working out
   // where 2802 was taken from: post 48 mm wide on the driver side of the middle, holes every 35 cm, rail 30 mm above a 25 mm track
   { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = tvBox.z - 0.002, yR = oT + 0.0185, yT = yR + 0.030;
-    slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], wood(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
-    slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.ceil(E, 0.135) + 0.004, -0.111], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
+    slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], woodDark(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
+    slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.ceil(E, 0.135) + 0.004, -0.111], woodDark(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
     const tr = new THREE.Shape([[0, 0.0185], [0.021, 0.0185], [0.021, 0.0155], [0.0245, 0.0142], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
     const tg = new THREE.ExtrudeGeometry(tr, { depth: zb - za - 0.004, bevelEnabled: false }), tm = new THREE.Mesh(tg, ivory); tm.name = 'drapeTrack'; tm.position.set(E + 0.0010, oT, za + 0.002); tm.castShadow = tm.receiveShadow = true; root.add(tm);
     // sunk screws: a shallow brown hole, shaded at the top, with a dull screw at the bottom; small round-head screws in the wallpaper, no brighter than the paper
@@ -208,9 +208,9 @@ export function buildBed(ctx) {
     root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0194, yR + 0.016, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', map: ht, roughness: 0.9 })));
     root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0004, yT + 0.006, z]])), new THREE.MeshStandardMaterial({ name: 'wallScrew', color: 0x8a857b, roughness: 0.5, metalness: 0.4 }))); }
   ceilBead(root, E, 0.004, -zW + 0.004, zW - 0.004); ceilBead(root, WX - 0.0005, -0.0035, K.DUF - 0.010, K.UF + 0.010);
-  const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.005, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.056 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
+  const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.0015, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.056 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
-  registerInteractable([drape.mesh, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
+  registerInteractable([drape.mesh, drape.stack, drape.stile, drape.knob], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
   return { drapeAct, cabAct };
 }
@@ -220,16 +220,22 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
   const H = yTop - yBot, N = 34;
   const g = new THREE.PlaneGeometry(1, H, N * 2, 1).toNonIndexed();
   g.rotateY(Math.PI / 2);
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'drapeCream', color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'drapeCream', color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide })); mesh.material.userData.pleated = true;      // lampshadows.js
   mesh.castShadow = mesh.receiveShadow = true;
+  // pushed together it is a stack of 34 folds in 10 cm: far too fine to be drawn fold by fold (every shadow edge across it broke up into dots, 3081). Then one smooth
+  // body stands in for it, and the folds are a picture that fades with distance
+  const PW = 0.10, D = 0.028, px = new Uint8Array(16 * 4); for (let i = 0; i < 16; i++) { const v = 255 * (0.80 + 0.20 * Math.sin((i + 0.5) / 16 * Math.PI) ** 0.6); px.set([v, v, v * 0.985, 255], i * 4); }
+  const lines = new THREE.DataTexture(px, 16, 1); lines.colorSpace = THREE.SRGBColorSpace; lines.wrapS = THREE.RepeatWrapping; lines.minFilter = THREE.LinearMipmapLinearFilter; lines.magFilter = THREE.LinearFilter; lines.generateMipmaps = true; lines.anisotropy = 8; lines.needsUpdate = true;
+  const pg = new THREE.BoxGeometry(D, H, PW), stack = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ name: 'drapeParked', color: 0xf4eddb, map: lines, roughness: 0.85 })); stack.castShadow = stack.receiveShadow = true; stack.position.set(x, (yTop + yBot) / 2, zStow + PW / 2);
+  { const n = pg.attributes.normal, uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, Math.abs(n.getX(i)) > 0.5 ? uv.getX(i) * N : 0.5); }
   const base = g.attributes.position.array.slice(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);      // it moves corner by corner: weld.js must leave it alone, or every second pleat is missing and one sees through
   const stile = meshBox(0.018, H + 0.006, 0.026, mat('plasticWhite'), [x, (yTop + yBot) / 2, zStow], { r: 0.003 });
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), mat('brass'));
-  root.add(mesh, stile, knob);
+  root.add(mesh, stack, stile, knob);
   const full = zFull - zStow - 0.026, pleat = full / N;
   function pose(t) {
-    const pos = g.attributes.position;
-    const width = 0.10 + (full - 0.10) * t, seg = width / (N * 2);
+    const pos = g.attributes.position; stack.visible = t < 0.01; mesh.visible = !stack.visible;
+    const width = PW + (full - PW) * t, seg = width / (N * 2);
     const depth = Math.min(0.03, Math.sqrt(Math.max(0, (pleat * 0.56) ** 2 - seg ** 2)) + 0.003);
     for (let i = 0; i < pos.count; i++) {
       const u = base[i * 3 + 2] + 0.5, y = base[i * 3 + 1], k = Math.round(u * N * 2);
@@ -239,7 +245,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
     stile.position.z = zStow + width + 0.013; knob.position.set(x - 0.016, (yTop + yBot) / 2, stile.position.z);
   }
   pose(0);
-  return { mesh, stile, knob, pose };
+  return { mesh, stack, stile, knob, pose };
 }
 
 /** One black curtain: hangs from the track at zEdge, gathered at the tie when open, drawn to zMeet when closed. */

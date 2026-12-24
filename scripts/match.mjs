@@ -5,8 +5,9 @@
 //   node scripts/match.mjs shot PHOTO… [--time=0.5] [--ids=a+b] [--crop=u0,v0,u1,v1] [--js='…'] [--only=truck] [--q=high] [--size=1400]
 //                                                                          writes shots/match/PHOTO_{photo,sim,pair}.jpg
 //   node scripts/match.mjs set PHOTO [--ids=a+b] [--time=0.9] [--js=…] [--note=…] [--skip=why]   what has to be open or lit for this photo; --skip: it cannot be matched
-//   node scripts/match.mjs eval "return app.renderer.info.render"            runs JavaScript in the simulator and prints the result
 //   node scripts/match.mjs list                                            photos with a saved camera
+//   node scripts/match.mjs js 'return app.renderer.info.render' --via=PORT  runs a line in the simulator that is open there
+//   node scripts/match.mjs view "x,y,z@tx,ty,tz[/fov]" FILE.png …          any other camera, with --ids, --time, --js, --size=1200x900
 //   node scripts/match.mjs serve PORT                                      keeps one simulator open; add --via=PORT to `points` and `shot` and they answer in seconds.
 //                                                                          After a change of the code: node scripts/match.mjs reload --via=PORT. --tag=NAME keeps the files of several users apart
 // PHOTO: name in _assets/ without ending (IMG_3062 or 3062). Pixels are those of the upright photo at its full size. Cameras: docs/photo-cameras.json.
@@ -85,13 +86,15 @@ async function points(S, a, o, say) {
   const r = await S.page.evaluate(async ({ uv, w, h }) => { const { pickAt } = await import('/src/core/pickat.js'); return uv.map(([u, v]) => pickAt(window.__app, u / w * 2 - 1, 1 - v / h * 2)); }, { uv: a.slice(2).map((s) => s.split(',').map(Number)), w: P.w, h: P.h });
   say(`photo ${P.w} × ${P.h} (upright copy: ${P.small}); the view is in ${file} (same shape, 1200 px along the long side)`); r.forEach((q, i) => say(`${a[i + 2]} → ${q ? `[${q.point.map((x) => x.toFixed(4)).join(', ')}]  ${q.name}  ${q.dist.toFixed(2)} m` : 'nothing'}`));
 }
+/** the simulator's eye needs 5 to 25 s to get used to a lamp-lit view: wait until the exposure stands still, or every evening picture comes out too bright */
+const settled = (page) => page.evaluate(async () => { const r = window.__app.renderer, t = performance.now(); let a = r.toneMappingExposure, calm = 0; while (performance.now() - t < 25000 && calm < 3) { await new Promise((f) => setTimeout(f, 700)); const b = r.toneMappingExposure; calm = Math.abs(b / a - 1) < 0.006 ? calm + 1 : 0; a = b; } window.__settled = a; });
 async function shot(S, list, o, say) {
   const size = +(o.size || 1400), all = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : {};
   for (const n of list) {
     const P = photo(n), cam = all[P.key]; if (!cam?.pos) { say(`${P.key} has no camera yet (solve … --save)`); continue; }
     const ids = String(o.ids ?? cam.ids ?? '').split('+').filter(Boolean);
     await S.look(cam, P, size); await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app; app.setTimeOfDay(time); for (const id of ids) app.press(id, true); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? cam.time ?? 0.5), ids, js: o.js || cam.js || '' });
-    await S.page.waitForTimeout(+(o.settle || 3200)); const out = path.resolve(`${OUT}/${P.key}${o.tag ? '_' + o.tag : ''}`), sim = out + '_sim.png'; await S.page.screenshot({ path: sim });
+    await S.page.waitForTimeout(+(o.settle || 2500)); if (!o.settle) await settled(S.page); const [ex, mv, mb] = await S.page.evaluate(() => { const a = window.__app, m = a.viewMeter || {}; return [a.renderer.toneMappingExposure, m.value ?? 0, m.bright ?? 0]; }), out = path.resolve(`${OUT}/${P.key}${o.tag ? '_' + o.tag : ''}`), sim = out + '_sim.png'; await S.page.screenshot({ path: sim });
     execFileSync('python3', ['-c', `
 import sys
 from PIL import Image, ImageOps
@@ -100,12 +103,22 @@ if crop: c = [float(x) for x in crop.split(',')]; k = b.width / W; b = b.crop([r
 s = float(size) / max(a.size); s = min(s, 4.0); a = a.resize((round(a.width * s), round(a.height * s)), Image.LANCZOS); b = b.resize(a.size, Image.LANCZOS)
 p = Image.new('RGB', (a.width * 2 + 12, a.height), (255, 0, 255)) if a.width <= a.height * 1.25 else Image.new('RGB', (a.width, a.height * 2 + 12), (255, 0, 255)); p.paste(a, (0, 0)); p.paste(b, (a.width + 12, 0) if a.width <= a.height * 1.25 else (0, a.height + 12)); p.save(out + '_pair.jpg', quality=92); b.save(out + '_sim.jpg', quality=92)`, path.join('_assets', P.file), sim, out, o.crop || '', String(size)]); fs.unlinkSync(sim);
     if (ids.length && S.stays) { await S.page.evaluate(async (ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }       // put it back for the next one
-    say(`${out}_pair.jpg   (photo ${P.w === undefined ? '' : P.w <= P.h * 1.25 ? 'left, simulator right' : 'above, simulator below'})`);
+    say(`${out}_pair.jpg   (exposure ${ex.toFixed(2)}, × typical light ${(ex * mv).toFixed(3)}, × brightest eighth ${(ex * mb).toFixed(2)}, photo ${P.w === undefined ? '' : P.w <= P.h * 1.25 ? 'left, simulator right' : 'above, simulator below'})`);
   }
 }
-/** runs a line of JavaScript in the open simulator (it gets `app`) and prints what it returns */
-async function evaluate(S, a, o, say) { say(JSON.stringify(await S.page.evaluate(`(async (app) => { ${a[0]} })(window.__app)`)) ?? 'nothing'); }
-const JOBS = { points, shot, eval: evaluate };
+/** runs a line of javascript in the open simulator (it gets `app`) and prints what it returns */
+async function js(S, [code], o, say) { say(JSON.stringify(await S.page.evaluate(async (c) => (0, eval)(`(async (app) => { ${c} })`)(window.__app), code)) ?? 'nothing'); }
+/** any camera: view "x,y,z@tx,ty,tz[/fov]" FILE.png … with --ids, --time, --js, --size=WxH like `shot` */
+async function view(S, list, o, say) {
+  const [w, h] = String(o.size || '1200x900').split('x').map(Number), ids = String(o.ids ?? '').split('+').filter(Boolean);
+  for (let i = 0; i + 1 < list.length; i += 2) {
+    const v = parseView(list[i], { w, h, f: h / 2 / Math.tan(Math.PI / 8) }); await S.look(v, { w, h }, Math.max(w, h));
+    if (!i) { await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app; app.setTimeOfDay(time); for (const id of ids) app.press(id, true); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? 0.5), ids, js: o.js || '' }); }
+    await S.page.waitForTimeout(+(o.settle || 1500)); if (!o.settle) await settled(S.page); await S.page.screenshot({ path: path.resolve(list[i + 1]) }); say(list[i + 1]);
+  }
+  if (ids.length && S.stays) { await S.page.evaluate((ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }
+}
+const JOBS = { points, shot, js, view };
 if (cmd === 'serve') {                                                    // one simulator that stays open: the other commands use it with --via=PORT
   const http = await import('node:http'); let S = await openSim(), queue = Promise.resolve(); S.stays = true; await S.page.evaluate(() => window.__hold(true));
   http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { queue = queue.then(async () => { const { cmd, rest, opt } = JSON.parse(b), out = []; try { if (cmd === 'reload') { await S.close(); S = await openSim(); S.stays = true; out.push('reloaded'); } else { await S.page.evaluate(() => window.__hold(false)); await JOBS[cmd](S, rest, opt, (t) => out.push(t)); } } catch (e) { out.push('FAILED ' + e.message.split('\n')[0]); } await S.page.evaluate(() => window.__hold(true)).catch(() => {}); r.end(out.join('\n') + '\n'); }); }); }).listen(+rest[0], '127.0.0.1', () => console.log(`simulator open on ${rest[0]}`));

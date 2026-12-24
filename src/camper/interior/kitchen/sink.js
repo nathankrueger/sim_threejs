@@ -41,7 +41,7 @@ export function buildSink(ctx) {
 
   // ---------------------------------------------------------------- bowl (photo 3097)
   const sinkSteel = steel.clone(); sinkSteel.side = THREE.DoubleSide; sinkSteel.roughness = 0.55; sinkSteel.anisotropy = 0;   // smooth highlights: anisotropy follows the triangles on curved walls
-  sinkSteel.metalness = 0.92; sinkSteel.color.set(0xdcdad6); sinkSteel.name = 'sinkSteel';
+  sinkSteel.metalness = 0.92; sinkSteel.color.setRGB(0.43, 0.43, 0.42); sinkSteel.name = 'sinkSteel';
   const LEDGE = 0.085, LIP = 0.025;  // faucet ledge behind the bowl; rim on the other three sides
   const rim = rrPath(x0 - LIP + 0.0015, x1 + LIP - 0.0015, z0 - LIP + 0.0015, z1 + LEDGE - 0.0015, 0.036);
   rim.holes.push(new THREE.Path(ring(cx, cz, (x1 - x0) / 2, (z1 - z0) / 2, 0.055).slice(0, -1).map(([x, z]) => new THREE.Vector2(x, -z)).reverse()));   // same outline as the bowl
@@ -63,7 +63,7 @@ export function buildSink(ctx) {
   const coverShape = roundedRectShape(bw - 0.006, bd - 0.006, 0.036); coverShape.holes.push(finger());
   const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 10 });
   cg.rotateX(-Math.PI / 2); cg.translate(0, 0.003, 0);
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.55 });
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1b, roughness: 0.55 });
   const board = new THREE.Mesh(cg, boardMat);
   { const f = new THREE.Shape(), X = bw / 2 - 0.013, Y = bd / 2 - 0.013, r = 0.026, d = holeY - 0.026;
     f.moveTo(-X + r, -Y); f.lineTo(X - r, -Y); f.quadraticCurveTo(X, -Y, X, -Y + r); f.lineTo(X, Y - r); f.quadraticCurveTo(X, Y, X - r, Y);
@@ -94,7 +94,7 @@ export function buildSink(ctx) {
   });
 
   // ---------------------------------------------------------------- faucet (pull-down gooseneck)
-  const chrome = mat('chrome');
+  const chrome = mat('chromeIndoor');
   const fx = cx, fz = z1 + 0.046, fy = K.CT + RIM;
   const faucet = new THREE.Group(); faucet.position.set(fx, fy, fz); root.add(faucet);
   // long rounded deck plate on the ledge, tapered body, one round arch, pull-down head with a dark joint (3096, 3097, 6178)

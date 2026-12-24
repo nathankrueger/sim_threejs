@@ -209,14 +209,14 @@ export class App {
     // gets smeared over the whole screen by the bloom blur and the screen goes black. Bit-level
     // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
     // `whiteBalance`: per-channel gain, set by lightzones.js indoors (what a phone camera does under warm bounced light).
-    this.whiteBalance = new THREE.Vector3(1, 1, 1);
+    this.whiteBalance = new THREE.Vector4(1, 1, 1, 0);      // w: below this light level shadows are lifted, 0 = not at all
     const P = new URLSearchParams(location.search), ao = !this.lite && !P.has('noao');
     if (!ao) {
       comp.addPass(new ShaderPass({
         uniforms: { tDiffuse: { value: null }, wb: { value: this.whiteBalance } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 wb; varying vec2 vUv; ${CLEAN}
-        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(vec3(fixv(c.r), fixv(c.g), fixv(c.b)) * wb, 1.0); }`,
+        fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 wb; varying vec2 vUv; ${CLEAN}
+        void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(develop(vec3(fixv(c.r), fixv(c.g), fixv(c.b)), wb), 1.0); }`,
       }));
       comp.passes[comp.passes.length - 1].uniforms.wb.value = this.whiteBalance;   // ShaderPass copies its uniforms: link the live one
     } else {                                                                       // ao.js does the same in its last step
@@ -702,8 +702,9 @@ export class App {
     } else if (this._ft < 1 / 28.5 && this._pr < this._prMax - 0.01 && this.time > (this._noRaiseUntil || 0)) set(Math.min(this._prMax, this._pr * 1.18));
   }
 
+  /** the room you are in, for sounds and reflections. The light's own test knows the camper's shape: a plain box took the driver's seat, under the cabover, for the kitchen */
   _listenerZone() {
-    const p = this.camera.position;
+    const p = this.camera.position; if (this.zoneOf) return ['outside', 'camper', 'cab'][this.zoneOf(p)] ?? 'outside';
     const I = CAMPER.interior;
     if (p.x > I.xRear && p.x < CAMPER.noseTipX && Math.abs(p.z) < CAMPER.halfWidth && p.y > CAMPER.floorY && p.y < CAMPER.roofY) return 'camper';
     if (p.x > TRUCK.cabBackX && p.x < TRUCK.windshieldBase.x && Math.abs(p.z) < TRUCK.bodyHalfWidthFront && p.y > TRUCK.rideHeight.cabFloor && p.y < TRUCK.roofY) return 'cab';

@@ -15,10 +15,10 @@ export function boxProjectUV(geometry, metersPerTile = 1, { grainAxis = 'x', off
   const pos = geometry.attributes.position;
   const nrm = geometry.attributes.normal || (geometry.computeVertexNormals(), geometry.attributes.normal);
   const uv = new Float32Array(pos.count * 2);
-  const s = 1 / metersPerTile;
+  const s = 1 / metersPerTile; let ax = 0, ay = 0, az = 0;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + offset[0], y = pos.getY(i) + offset[1], z = pos.getZ(i) + offset[2];
-    const ax = Math.abs(nrm.getX(i)), ay = Math.abs(nrm.getY(i)), az = Math.abs(nrm.getZ(i));
+    if (geometry.index || i % 3 === 0) { ax = ay = az = 0; for (let j = 0; j < (geometry.index ? 1 : 3); j++) { ax += Math.abs(nrm.getX(i + j)); ay += Math.abs(nrm.getY(i + j)); az += Math.abs(nrm.getZ(i + j)); } }      // loose triangles (rounded boxes): all three corners from the same side, or the edges show smears
     let u, v;
     if (ax >= ay && ax >= az) { // face points along X → plane YZ
       if (grainAxis === 'y') { u = y; v = z; } else { u = z; v = y; }
