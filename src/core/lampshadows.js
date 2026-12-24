@@ -82,7 +82,7 @@ export function installLampShadows(app) {
     clock += dt; if (clock > 2) { clock = 0; mark(); }
     const moving = app.moving > 0; if (moving || wasMoving) for (const k of lamps) k.dirty = true; wasMoving = moving;   // one more round once things have settled
     let drawn = 0;
-    for (const k of lamps) { const on = k.f.light.intensity > 0; if (on && !k.on) { draw(k); drawn++; } k.on = on; }        // just switched on: this very frame
+    for (const k of lamps) { const l = k.f.light, on = l.intensity > 0; if (on && (!k.on || l.userData.jumped)) { l.updateWorldMatrix(true, false); draw(k); drawn++; } l.userData.jumped = false; k.on = on; }        // just switched on: this very frame
     if (!drawn) for (let n = 0; n < lamps.length; n++) { const k = lamps[(turn + n) % lamps.length]; if (k.on && k.dirty) { draw(k); turn = (turn + n + 1) % lamps.length; break; } }   // otherwise one tile per frame
   });
   return { rt, lamps };

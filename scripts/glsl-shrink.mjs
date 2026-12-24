@@ -25,7 +25,8 @@ export function shrink(src) {
       const q = stack[stack.length - 1]; if (q.keep) { out.push(l); continue; }
       if (q.done) { q.on = false; continue; }
       const up = stack.slice(0, -1).every((z) => z.on); let v = up; if (up && k === 'elif') v = evaluate(rest, M); q.on = v; q.done = v;
-    } else if (k === 'endif') { if (stack.pop().keep) out.push(l); }
+    } else if (k === 'extension' && /multi_draw/.test(rest) && !/gl_DrawID/.test(src)) continue;                 // named by three for every batch; ours do not use it
+    else if (k === 'endif') { if (stack.pop().keep) out.push(l); }
     else if (live()) {
       if (k === 'define') { const m = rest.match(/^(\w+)(\(([^)]*)\))?\s*(.*)$/); if (stack.some((q) => q.keep)) throw new Error('macro in an open branch: ' + l); M.set(m[1], { params: m[2], body: m[4] }); }
       if (k === 'undef') M.delete(rest.trim());

@@ -9,14 +9,16 @@ import { buildBed } from './body-bed.js';
 import { buildWheels } from './wheels.js';
 import { buildChassis } from './chassis.js';
 import { buildEngineBay } from './engine-bay.js';
+import { buildEngineInternals } from './engine-internals.js';
 import { buildInterior } from './interior.js';
 import { buildLighting } from './lighting.js';
 import { buildControls } from './controls.js';
 import { D } from './dims.js';
 import { mergeStatic, acceleratePicking } from './merge.js';
 import { VIEWS } from '../layout.js';
+import { pause } from '../core/pace.js';
 
-export function buildTruck(app) {
+export async function buildTruck(app) {
   app.renderer.localClippingEnabled = true; // power-window glass is clipped at the beltline
   // Seat views: pitch ~14° down so the cluster shows through the wheel and the hood is in view.
   // (Runtime override of layout VIEWS — the coordinator owns layout.js.)
@@ -28,15 +30,17 @@ export function buildTruck(app) {
 
   const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
   const front = buildFront(sub('frontClip'));
-  const cab = buildCab(sub('cab'));
+  await pause(); const cab = buildCab(sub('cab')); await pause();
   buildCowl(sub('cowlPanel'), cab.wsPoint);
   const bed = buildBed(sub('bed'), cab);
-  const wheels = buildWheels(g);
+  await pause(); const wheels = buildWheels(g); await pause();
   const chassis = buildChassis(g);
-  const engineBay = buildEngineBay(g, front);
+  await pause(); const engineBay = buildEngineBay(g, front); await pause();
+  const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
   const interior = buildInterior(app, g, { cab });
-  const parts = { front, cab, bed, wheels, chassis, engineBay, interior };
-  parts.dashAnchor = interior.dashAnchor;
+  front.hoodPivot.userData.exFirst = 0; if (engineBay?.group) engineBay.group.userData.exFirst = 0.08;      // Explode: the hood goes first, then what lies on the engine, then the engine is lifted out
+  const parts = { front, cab, bed, wheels, chassis, engineBay, engineInternals, interior };
+  parts.dashAnchor = interior.dashAnchor; await pause();
   const lighting = buildLighting(app, g, parts);
   const controls = buildControls(app, g, { ...parts, lighting });
   parts.doorsOpen = controls.doorsOpen;

@@ -4,25 +4,37 @@
 // the first second; it works on its own threads. When three.js asks for a program, it gets the one that is ready (the hook is put into three.js
 // by vite.config.js), found by the fingerprint of the text three.js wrote: a program that differs by a single letter is compiled the normal way.
 import { getJSON } from './download.js';
+import { attempt } from './attempt.js';
 import { fingerprint } from './fingerprint.js';
 
-const ready = new Map(); export const heat = { asked: 0, had: 0, listed: 0 };
+const ready = new Map(); export const heat = { asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null };
+const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
 
 export async function preheat(app) {
-  const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram) return;
-  const gl = app.renderer.getContext(), skip = 'noPreheat';
-  try { if (localStorage.getItem(skip) === stamp) return; } catch { /* private window */ }
-  globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; } return p; };
+  const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;
+  const gl = app.renderer.getContext(); gl.getExtension('WEBGL_multi_draw');                      // batches (batch.js); three asks for it later, Safari refuses a shader that names it before
+  try { if (localStorage.getItem('noPreheat') === stamp) return; } catch { /* private window */ }
+  globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; heat.used.add(p.program); } return p; };
   let list; try { list = await getJSON(`/shaders/${kind}.json`, { init: { cache: 'no-cache' }, tries: 2 }); } catch { return; }
   if (list.build !== stamp) return;
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
-  heat.listed = list.programs.length; const clock = performance.now();
-  for (const [k, v, f, a] of list.programs) {
-    const vs = text(v), fs = text(f), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, vs), fragmentShader = make(gl.FRAGMENT_SHADER, fs);
-    gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); gl.flush();      // one at a time: the loading screen gets its turn in between
-  }
-  console.info(`[preheat] ${list.programs.length} programs handed over in ${(performance.now() - clock).toFixed(0)} ms`);
+  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], signalled = (q) => { const x = gl.clientWaitSync(q, 0, 0); return x !== gl.TIMEOUT_EXPIRED; };
+  // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too
+  heat.done = (async () => { while (queue.length) {
+    while (out.length && signalled(out[0])) gl.deleteSync(out.shift());
+    while (queue.length && out.length < AHEAD) {
+      const [k, v, f, a] = queue.shift(), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, text(v)), fragmentShader = make(gl.FRAGMENT_SHADER, text(f));
+      gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); out.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
+    }
+    await new Promise((r) => setTimeout(r, 4)); }
+    console.info(`[preheat] ${list.programs.length} programs handed over in ${((performance.now() - clock) / 1000).toFixed(1)} s`); })();
+}
+
+/** A device refused programs of the list: never again with this build, and load the page once more, now compiling the normal way. */
+export function preheatFailed(app, bad) {
+  if (!bad.some((p) => heat.used.has(p.program))) return false; console.warn('[preheat] refused by this device: loading again without the list');
+  try { if (localStorage.getItem('noPreheat') === __BUILD_STAMP__) return false; localStorage.setItem('noPreheat', __BUILD_STAMP__); if (localStorage.getItem('noPreheat') !== __BUILD_STAMP__) return false; } catch { return false; } location.reload(); return true;
 }
 
 /** when the page is open: tidy up, and remember a device for which the list is no use (its programs differ), so the next visit does not compile twice */
