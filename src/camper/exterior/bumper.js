@@ -69,7 +69,7 @@ export function buildBumper(app, group) {
     padPoly(s > 0 ? q.reverse() : q);
     // edge text on the angled faces
     const [t0, t1] = s > 0 ? [0.320, 0.760] : [0.243, 0.668], long = a.distanceTo(b) * (t1 - t0);      // where the words begin and end along the edge (5911, 5813)
-    const txt = labelPlane(long, 0.034, (c, W, H) => { c.fillStyle = '#101011'; c.font = `700 ${H * 0.80}px Arial, Helvetica, sans-serif`; c.strokeStyle = '#101011'; c.lineWidth = 1.6; c.lineJoin = 'round'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const t = s > 0 ? 'www.northern-lite.com' : '6 Year Structural Warranty'; c.scale(W * 0.996 / c.measureText(t).width, 1); c.fillText(t, 0, H * 0.775); c.strokeText(t, 0, H * 0.775); }, { pxPerM: 3000 });
+    const txt = labelPlane(long, 0.034, (c, W, H) => { c.fillStyle = '#101011'; c.font = `700 ${H * 0.80}px Arial, Helvetica, sans-serif`; c.strokeStyle = '#101011'; c.lineWidth = 1.6; c.lineJoin = 'round'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const t = s > 0 ? 'www.northern-lite.com' : '6 Year Structural Warranty'; c.scale(W * 0.996 / c.measureText(t).width, 1); c.fillText(t, 0, H * 0.775); c.strokeText(t, 0, H * 0.775); }, { pxPerM: 3000, pad: 0.012 });
     const p = a.clone().lerp(b, (t0 + t1) / 2).addScaledVector(n, -0.0006);
     txt.position.set(xW + p.x, yT - th / 2 - 0.0015, p.y);
     txt.rotation.y = Math.atan2(-n.x, -n.y); root.add(txt);
