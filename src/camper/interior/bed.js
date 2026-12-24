@@ -221,7 +221,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull }) {
   g.rotateY(Math.PI / 2);
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'drapeCream', color: 0xece5d2, roughness: 0.85, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
-  const base = g.attributes.position.array.slice();
+  const base = g.attributes.position.array.slice(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);      // it moves corner by corner: weld.js must leave it alone, or every second pleat is missing and one sees through
   const stile = meshBox(0.018, H + 0.006, 0.026, mat('plasticWhite'), [x, (yTop + yBot) / 2, zStow], { r: 0.003 });
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), mat('brass'));
   root.add(mesh, stile, knob);

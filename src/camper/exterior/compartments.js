@@ -106,7 +106,7 @@ function propane(app, group) {
 // ---------------------------------------------------------------------------
 function battery(app, group) {
   const s = OC.battery;
-  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, back: 'stamped', latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
+  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.07, flangeGrow: 0.054, back: 'stamped', latchPos: [[-(s.x[1] - s.x[0]) / 2 + 0.045, 0.0]],
     louvered: [{ w: 0.12, h: 0.075, n: 3, x: 0.02, y: 0.115 }, { w: 0.12, h: 0.05, n: 2, x: 0.02, y: -0.12 }] });
   const b = new THREE.Group();
   const grey = new THREE.MeshStandardMaterial({ color: 0x9a9fa5, roughness: 0.5 });
@@ -130,6 +130,7 @@ function battery(app, group) {
   for (const z of [-0.055]) { const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0xe6c21a })); lug.position.set(-0.06, 0.135, z); lug.rotation.x = Math.PI / 2; b.add(lug); }
   const neg = labelPlane(0.04, 0.012, (g, W, Hh) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#d0141a'; g.font = `bold ${Hh * 0.8}px Arial`; g.fillText('NEG', 4, Hh * 0.82); }, { pxPerM: 3000 });
   neg.position.set(0.02, 0.165, -0.09); neg.rotation.x = -0.6; b.add(neg);
+  b.scale.set(0.78, 0.80, 0.90); b.position.y = -0.032;                      // the case is 18 cm wide, narrower than its opening (5662)
   H.tub.add(relight(b));
   registerInteractable([body, lid], {
     id: 'battery.lifepo4', label: 'LiFePO4 house battery', group: 'Power',
@@ -142,7 +143,7 @@ function battery(app, group) {
 // ---------------------------------------------------------------------------
 function fridgeAccess(app, group) {
   const s = OC.fridgeAccess;
-  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, latches: 1, cutDepth: 0.025, back: 'stamped',
+  const H = buildHatch(app, group, s, { id: 'fridgeAccess', label: 'Fridge access vent', hinge: 'top', depth: 0.11, r: 0.06, flangeGrow: 0.054, latches: 1, cutDepth: 0.025, back: 'stamped',
     louvered: [-1, 0, 1].map((k) => ({ w: 0.112, h: 0.31, n: 14, x: k * 0.122, y: 0.028 })) });
   const w = H.w, h = H.h;
   const blk = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7, metalness: 0.3 });
