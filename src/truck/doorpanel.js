@@ -18,6 +18,7 @@ import { mat } from '../core/materials.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { label, labelMesh } from './dash.js';
+import { boMark, printOn } from './dash-kit.js';
 import { ss, lerp, edge, sdf, fillet, dense, relief, loft, cap, bead } from './sculpt.js';
 
 export const SHELL = 0.050;                                      // inner shell plane: this far inside the door skin
@@ -241,8 +242,7 @@ function buildKit(kind, S, x1) {
     add(relief(B, [hole], nB, { roll: 0.0072, skirt: (x, y) => (open(x, y) || (y < tip[1] && y > cr[1] - 0.004 && x < stepX(y) + 0.004) ? nB(x, y) - 0.0192 : Math.max(0, base - skin(y, x) + 0.012)), holeSkirt: (x, y) => nB(x, y) - 0.016, cell: 0.020, fine: front ? (x, y) => dWrap(x, y) < 0.07 || dSail(x, y) < 0.065 : null }), PM.tan(), 'doorPanelFront');
     // grille: slightly domed, seated in its recess; satin strip with the maker's mark along the top
     const dome = (x, y) => nB(x, y) - 0.0048 + 0.0040 * ss(0, 0.05, gsd(x, y)), [s0, s1] = S.strip, side = (d) => (p) => (p[1] - lerp(s0[1], s1[1], (p[0] - s0[0]) / (s1[0] - s0[0]))) * d - 0.0005;
-    add(relief(clip(gr0, side(-1)), [], dome, { roll: 0.0012, skirt: 0.02, cell: 0.024 }), PM.grille(), 'speakerGrille'); add(relief(clip(gr0, side(1)), [], (x, y) => dome(x, y) + 0.0005, { roll: 0.0012, skirt: 0.02, cell: 0.024 }), PM.strip(), 'speakerStrip');
-    K.bo = { x: S.bo[0], y: S.bo[1], n: dome(S.bo[0], S.bo[1]) + 0.0011 };
+    add(relief(clip(gr0, side(-1)), [], dome, { roll: 0.0012, skirt: 0.02, cell: 0.024 }), PM.grille(), 'speakerGrille'); K.strip = add(relief(clip(gr0, side(1)), [], (x, y) => dome(x, y) + 0.0005, { roll: 0.0012, skirt: 0.02, cell: 0.024 }), PM.strip(), 'speakerStrip');
   }
 
   // ------------------------------------------------------------------ pockets
@@ -291,7 +291,7 @@ const icon = {
   mirror: (k) => label1('mirror' + k, 64, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(k === 'R' ? 12 : 20, 10, 32, 24, 6); const x = k === 'R' ? 44 : 20, d = k === 'R' ? 1 : -1; c.moveTo(x, 30); c.lineTo(x + d * 9, 38); c.stroke(); if (k === 'fold') { c.beginPath(); c.moveTo(12, 14); c.lineTo(4, 22); c.lineTo(12, 30); c.stroke(); } if (k === 'heat') { c.beginPath(); c.moveTo(32, 16); c.lineTo(32, 28); c.moveTo(40, 16); c.lineTo(40, 28); c.stroke(); } }),
   key: () => label1('mirrorKey', 96, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(32, 12, 32, 24, 6); c.moveTo(22, 18); c.lineTo(14, 24); c.lineTo(22, 30); c.moveTo(74, 18); c.lineTo(82, 24); c.lineTo(74, 30); c.stroke(); }),
   pad: () => label1('mirrorPad', 96, 96, (c) => { c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.save(); c.translate(48, 48); c.rotate((k * Math.PI) / 2); c.beginPath(); c.moveTo(-6, -22); c.lineTo(0, -29); c.lineTo(6, -22); c.stroke(); c.restore(); } }),
-  bo: () => label1('bo', 128, 64, (c) => { c.fillStyle = c.strokeStyle = '#1b1c1e'; c.font = '600 46px Arial'; c.fillText('B', 34, 34); c.fillText('O', 92, 36); c.font = '600 26px Arial'; c.fillText('&', 63, 38); }),
+  bo: () => label1('bo', 256, 256, (c) => { c.fillStyle = c.strokeStyle = '#1b1c1e'; boMark(c, 256); }),
 };
 
 /** bright lip at a window switch's front edge and the small window on its top (1524), in one mesh: one drawing call per switch */
@@ -355,7 +355,7 @@ export function buildDoorPanel(key, d) {
     if (driver) { for (let k = 0; k < 3; k++) key2(0.0117 - k * 0.0117, 0.0088, 0.0106, 0.0168, icon.seat(k + 1), 0.0092, 0.0069); key2(0.0088, -0.0088, 0.0165, 0.0165, icon.lock(true), 0.0095, 0.0095); key2(-0.0088, -0.0088, 0.0165, 0.0165, icon.lock(false), 0.0095, 0.0095); }
     else { key2(0.0102, 0, 0.0195, 0.0158, icon.lock(true), 0.0092, 0.0092); key2(-0.0102, 0, 0.0195, 0.0158, icon.lock(false), 0.0092, 0.0092); }
   }
-  // maker's mark on the grille strip
-  { const m = labelMesh(icon.bo(), 0.027, 0.0135); m.position.set(K.bo.x, K.bo.y, -K.bo.n); m.rotation.y = Math.PI; if (flip) m.scale.x = -1; m.name = 'grilleMark'; g.add(m); }
+  // maker's mark on the grille strip: 12 mm square, letters 10 mm tall (7875, 5491)
+  { const m = printOn(K.strip, icon.bo(), { at: S.bo, w: 0.0122, h: 0.0122, rt: [flip ? 1 : -1, 0] }); m.name = 'grilleMark'; m.receiveShadow = true; g.add(m); }
   return g;
 }
