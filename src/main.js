@@ -13,6 +13,7 @@ import { shrinkTextures, plainMaterials, releaseCopies, watchContext } from './c
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
+import { weldAll } from './core/weld.js';
 import { installBatches } from './core/batch.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
@@ -56,6 +57,7 @@ for (const [name, load, fn] of PARTS) {
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
 try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
+if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }
 try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); }   // hover ray tests: ~10x faster on merged meshes
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }

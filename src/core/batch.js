@@ -54,7 +54,7 @@ class Batch extends THREE.Mesh {
     this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.layers.mask = parts[0].layers.mask; this.raycast = () => {};
     const id = new Uint16Array(nv), ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
     let v = 0, i = 0; this.parts = parts.map((o, k) => {
-      const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, bytes: 0 };
+      const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch: this, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, bytes: 0 };
       for (const { name, size, a } of arrays) { const s = g.attributes[name].array; a.set(s.length === n * size ? s : s.subarray(0, n * size), v * size); if (flip && !indexed) for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (v + t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } }
       id.fill(part.row, v, v + n);
       if (indexed) { const s = g.index, c = s.count; for (let t = 0; t < c; t++) ix[i + t] = s.getX(t) + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
@@ -111,10 +111,16 @@ export function installBatches(app, { least = 2 } = {}) {
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself */
     take(p, z) {
       const o = p.o; if (!st.on || p.off || !p.batch.visible) return false;
-      if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.m.transparent || !p.m.visible) { p.off = true; st.left++; return false; }
+      if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { p.off = true; st.left++; return false; }
       table.paint(p.row, p.m); p.z = z; (inSun ? p.batch.sun : p.batch.lists[depth < 0 ? 0 : depth]).push(p); return true;
     },
     moved(p) { table.place(p.row, p.o.matrixWorld); }, kind,
+    /** explode.js: which way every corner of this part goes, in the part's own axes (4 numbers per corner) */
+    scatter(p, a) {
+      const b = p.batch, out = (b.away ||= new THREE.BufferAttribute(new Float32Array(b.geometry.attributes.position.count * 4), 4)).array; out.set(a, p.v0 * 4);
+      if (p.flip && !b.geometry.index) for (let t = 0; t + 2 < p.n; t += 3) for (let c = 0; c < 4; c++) { const i = (p.v0 + t + 1) * 4 + c, x = out[i]; out[i] = out[i + 4]; out[i + 4] = x; }
+    },
+    apart(on) { for (const b of batches) if (b.away) { if (on) b.geometry.setAttribute('exDir', b.away); else b.geometry.deleteAttribute('exDir'); } },
   };
   scene.onBeforeRender = ((was) => function (...a) { was.apply(this, a); send(); })(scene.onBeforeRender);
   // the table is filled while three collects what is visible, after onBeforeRender: hand it over right before the first batch is drawn, too

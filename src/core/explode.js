@@ -109,7 +109,7 @@ export function installExplode(app) {
         for (let i = 0; i < n; i++) { const k = e.id[i] * 4; a[i * 4] = loc[k]; a[i * 4 + 1] = loc[k + 1]; a[i * 4 + 2] = loc[k + 2]; a[i * 4 + 3] = loc[k + 3]; }
         attr = new THREE.BufferAttribute(a, 4);
       }
-      g.setAttribute('exDir', attr); e.geo = g; e.id = e.inst = e.lin = e.src = null;
+      const part = e.mesh._part && !e.mesh._part.off ? e.mesh._part : null; if (part) { app.batch.scatter(part, attr.array); e.part = part; } else { g.setAttribute('exDir', attr); e.geo = g; } e.id = e.inst = e.lin = e.src = null;
       if (performance.now() - clock > 24) { progress(0.9 + 0.1 * m / list.length); await new Promise((r) => setTimeout(r)); clock = performance.now(); }
     }
     st.ready = true;
@@ -137,12 +137,12 @@ export function installExplode(app) {
   function enter() {
     st.active = true; lzExplode.value = 1; app.renderer.shadowMap.needsUpdate = true;
     saved = { auto: app.orbit.autoRotate, speed: app.orbit.autoRotateSpeed };
-    for (const e of list) { e.cull = e.mesh.frustumCulled; e.mesh.frustumCulled = false; e.mesh.geometry = e.geo; }
+    app.batch?.apart(true); for (const e of list) { if (e.part) continue; e.cull = e.mesh.frustumCulled; e.mesh.frustumCulled = false; e.mesh.geometry = e.geo; }
     app.setMode('orbit', { pos: [11.2, 4.6, 10.4], target: [1.5, 2.9, 0] }); app.orbit.update();
     app.orbit.autoRotate = true; app.orbit.autoRotateSpeed = 0.45;
   }
   function leave() {
-    st.active = st.fast = false; K[0] = 0; lzExplode.value = 0; for (const e of list) { e.mesh.geometry = e.own; e.mesh.frustumCulled = e.cull; }
+    st.active = st.fast = false; K[0] = 0; lzExplode.value = 0; app.batch?.apart(false); for (const e of list) if (!e.part) { e.mesh.geometry = e.own; e.mesh.frustumCulled = e.cull; }
     app.orbit.autoRotate = saved.auto; app.orbit.autoRotateSpeed = saved.speed; app._shadowDirty = true;
   }
   app.renderer.domElement.addEventListener('pointerdown', () => { if (st.active) app.orbit.autoRotate = false; });
