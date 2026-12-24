@@ -35,8 +35,9 @@ export function installFastPath(app) {
     up = Int32Array.from(from); was = new Float64Array(list.length * 16).fill(NaN); moved = new Uint8Array(list.length); list.forEach((o, i) => { const j = old.get(o); if (j !== undefined) was.set(w.subarray(j * 16, j * 16 + 16), i * 16); }); stale = false;
     at = list.flatMap((o) => [o.position, o.quaternion, o.scale]); notes = list.map((o) => (o.isMesh || o.isLine || o.isPoints ? o._cull || note(o) : null));
   };
+  let anyone = '', seen = new Uint8Array(0);
   const place = () => {
-    if (stale) gather();
+    anyone = ''; if (stale) { gather(); anyone = 'new objects'; } if (seen.length !== list.length) seen = new Uint8Array(list.length);
     for (let i = 0; i < list.length; i++) {
       const o = list[i], k = i * 16, p = up[i]; let now = p >= 0 && moved[p] === 1;
       if (o.matrixAutoUpdate) {
@@ -48,10 +49,11 @@ export function installFastPath(app) {
         if (p < 0) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(list[p].matrixWorld, o.matrix);
         if (o.isCamera) o.matrixWorldInverse.copy(o.matrixWorld).invert(); o.matrixWorldNeedsUpdate = false; if (notes[i]) notes[i].dirty = true; now = true;
       }
-      moved[i] = now ? 1 : 0;
+      moved[i] = now ? 1 : 0; const v = o.visible ? 1 : 0; if (v !== seen[i]) { seen[i] = v; if (!anyone && !o.isCamera) anyone = 'shown or hidden: ' + (o.name || o.type); } if (now && !anyone && !o.isCamera && !unseen.has(o)) anyone = o.name || o.type;
     }
   };
   scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
   app.beforeFrame = () => { if (r.info.programs.length !== count) learn(); if (off) { scene.updateMatrixWorld(true); stale = true; } else place(); };
-  app.fast = { get turn() { return turn; }, learn, get off() { return off; }, set off(v) { off = v; } };      // off: everything is sent every time, to compare pictures (scripts/lossless.mjs)
+  const unseen = new Set(); let c = app.camera; unseen.add(c); scene.traverse((o) => { if (o.isObject3D && (o.name === 'photoSky' || o.name === 'photoSkyEnv')) unseen.add(o); });        // the sky follows the camera; its place is in the shader's values
+  app.fast = { get moved() { return off ? 'unknown' : anyone; }, get count() { return list.length; }, get turn() { return turn; }, learn, get off() { return off; }, set off(v) { off = v; } };      // off: everything is sent every time, to compare pictures (scripts/lossless.mjs)
 }

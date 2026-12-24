@@ -744,7 +744,7 @@ export class App {
       this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
       if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
       this.beforeFrame?.();                                  // fastpath.js
-      this.composer.render(dt);
+      if (!this.still?.rest()) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays
       this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;
       requestAnimationFrame(loop);

@@ -14,6 +14,7 @@ import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp } from './core/warmup.js';
 import { weldAll } from './core/weld.js';
+import { installStill } from './core/still.js';
 import { installBatches } from './core/batch.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
@@ -91,6 +92,7 @@ try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.messag
 try { await within(app.precompile(), 60000); } catch (e) { console.warn('[precompile]', e.message); }
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app); } catch (e) { console.error('[warmup] failed', e); }
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
+try { installStill(app); } catch (e) { console.error('[still] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
