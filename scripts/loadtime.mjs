@@ -1,12 +1,14 @@
 // How long does a first visit take, at several link speeds, on a phone and on a computer?
 //   node scripts/loadtime.mjs [DIR] [--rates=2,10,50] [--devices=phone,pc] [--jobs=3] [--save] [--full]
-// DIR is a finished build (default dist/). It is served by scripts/serve.py on a private port, the link is slowed down inside the browser, and every
+// DIR is a finished build (default dist/). It is served by scripts/serve.py on a private port, the link is slowed down on the way
+// between the two (a small relay: the browser's own brake does not reach downloads in workers, and neither does its byte counter), and every
 // visit starts with an empty cache. Rates are in Mbit/s. Prints per visit: when the rig opens, how much was downloaded until then, when everything
 // (full quality) is there, and how much that was. --full waits for that on slow links too (minutes); otherwise it is worked out from what is left.
 // --save keeps the numbers in docs/bench/load.json; without it they are compared with the numbers there, and anything more than 15 % and 1.5 s slower,
 // or 5 % bigger, is reported and gives exit code 1.
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { chromium, devices } from 'playwright-core';
 
@@ -18,20 +20,28 @@ const rates = (opt.rates ? String(opt.rates).split(',') : Object.keys(LINKS)).ma
 const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' });
 const launch = () => chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 
+/** A line of so many Mbit/s and ms there and back, shared by all connections, that counts what comes through */
+async function line(rate, ms) {
+  const link = { bytes: 0 }, perByte = 8 / (rate * 1e3), sockets = new Set(); let free = 0;                      // ms a byte takes; when the line is free again
+  const relay = net.createServer((a) => { const b = net.connect(port, '127.0.0.1'); for (const q of [a, b]) { sockets.add(q); q.setNoDelay(true); q.on('error', () => { a.destroy(); b.destroy(); }); q.on('close', () => sockets.delete(q)); }
+    a.on('data', (d) => setTimeout(() => b.writable && b.write(d), ms)); a.on('end', () => setTimeout(() => b.end(), ms));                      // the way there: short messages, only the delay
+    let last = Promise.resolve(); b.on('data', (d) => { link.bytes += d.length; const now = performance.now(), at = Math.max(now, free) + d.length * perByte; free = at; if (at - now > 60) b.pause(); last = last.then(() => new Promise((r) => setTimeout(() => { if (a.writable) a.write(d); b.resume(); r(); }, Math.max(0, at - performance.now())))); });
+    b.on('end', () => last.then(() => a.end())); });
+  await new Promise((r) => relay.listen(0, '127.0.0.1', r)); link.port = relay.address().port; link.close = () => { for (const q of sockets) q.destroy(); relay.close(); }; return link;
+}
+
 async function visit(kind, rate) {
-  const b = await launch(), limit = 170000; try {
-    const ctx = await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(), c = await ctx.newCDPSession(p), bytes = (rate * 1e6) / 8;
-    let got = 0, files = 0, busy = 0; await c.send('Network.enable');
-    await c.send('Network.emulateNetworkConditions', { offline: false, latency: LINKS[rate]?.[0] ?? 40, downloadThroughput: bytes, uploadThroughput: bytes / 4 });
-    c.on('Network.dataReceived', (e) => { got += e.encodedDataLength; }); c.on('Network.requestWillBeSent', () => { files++; busy++; }); c.on('Network.loadingFinished', () => busy--); c.on('Network.loadingFailed', () => busy--);
-    await p.goto(`http://localhost:${port}/favicon.svg`); await p.waitForTimeout(300); got = files = 0;             // come from another site, like a visitor: leaving the browser's own blank page holds up the graphics
-    const t0 = Date.now(), at = () => (Date.now() - t0) / 1000; await p.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'commit', timeout: limit });
-    await p.waitForFunction(() => window.__ready, null, { timeout: limit, polling: 100 }); const open = at(), openMB = got / 1e6;
-    const all = p.waitForFunction(() => window.__photoReady && window.__giReady, null, { timeout: limit, polling: 200 }).then(() => ({ t: at(), mb: got / 1e6 }), () => null);
+  const b = await launch(), limit = 170000, link = await line(rate, LINKS[rate]?.[0] ?? 40); try {
+    const ctx = await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(), c = await ctx.newCDPSession(p);
+    let files = 0; await c.send('Network.enable'); c.on('Network.requestWillBeSent', () => { files++; });
+    await p.goto(`http://localhost:${port}/favicon.svg`); await p.waitForTimeout(300); const b0 = link.bytes, got = () => link.bytes - b0; files = 0;             // come from another site, like a visitor: leaving the browser's own blank page holds up the graphics
+    const t0 = Date.now(), at = () => (Date.now() - t0) / 1000; await p.goto(`http://127.0.0.1:${link.port}/`, { waitUntil: 'commit', timeout: limit });
+    await p.waitForFunction(() => window.__ready, null, { timeout: limit, polling: 100 }); const open = at(), openMB = got() / 1e6;
+    const all = p.waitForFunction(() => window.__photoReady && window.__giReady, null, { timeout: limit, polling: 200 }).then(() => ({ t: at(), mb: got() / 1e6 }), () => null);
     let full = await Promise.race([all, opt.full || rate >= 40 ? new Promise(() => {}) : new Promise((r) => setTimeout(r, 1500))]), guess = false;
     if (!full) { full = { t: null, mb: null }; guess = true; }
     return { kind, rate, open: +open.toFixed(1), openMB: +openMB.toFixed(1), full: full.t && +full.t.toFixed(1), fullMB: full.mb && +full.mb.toFixed(1), files };
-  } catch (e) { return { kind, rate, error: e.message.split('\n')[0].slice(0, 90) }; } finally { await b.close(); }
+  } catch (e) { return { kind, rate, error: e.message.split('\n')[0].slice(0, 90) }; } finally { await b.close(); link.close(); }
 }
 
 await new Promise((r) => setTimeout(r, 700));
