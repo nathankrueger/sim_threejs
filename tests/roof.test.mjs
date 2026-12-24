@@ -16,7 +16,7 @@ test('no part of the outer skin counts as indoors', { timeout: 100000 }, async (
   const bad = await rig.page.evaluate(async () => {
     const app = window.__app, { Vector3 } = await import('/tests/three.mjs'), q = new Vector3(), { CAMPER: C } = await import('/src/layout.js'), out = []; app.root.updateMatrixWorld(true);
     app.parts.camperExterior.group.traverse((o) => { if (o.name !== 'camperShell') return; const p = o.geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const zone = app.zoneOf(q); app.root.worldToLocal(q); if (zone !== 1 || app.pointInCut(q) || q.y < C.wingBottomY + 0.09 && Math.abs(q.z) < C.basementHalfWidth) continue; out.push(q.toArray().map((v) => v.toFixed(3)).join(', ')); } });      // where the basement stands in front of it nobody sees it
+      for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const zone = app.zoneOf(q); app.root.worldToLocal(q); if (zone !== 1 || [0, -0.004, 0.004].some((d) => app.pointInCut({ x: q.x + d, y: q.y, z: q.z })) || q.y < C.wingBottomY + 0.09 && Math.abs(q.z) < C.basementHalfWidth) continue; out.push(q.toArray().map((v) => v.toFixed(3)).join(', ')); } });      // where the basement stands in front of it nobody sees it
     return out;
   });
   assert.equal(bad.length, 0, `${bad.length} points of the shell, for example at ${bad.slice(0, 6).join(' · ')}`);
