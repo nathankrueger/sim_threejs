@@ -56,7 +56,7 @@ function shell(W, H, D, ledges) {
     P.push(x - nx * q, y - ny * q, z);
   }
   for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < m; i++) { const a = j * m + i, b = a + 1, c = a + m, d = c + 1; I.push(a, c, b, b, c, d); }
-  const last = (Z.length - 1) * m, hub = P.length / 3; P.push(0, H / 2, -D); for (let i = 0; i + 1 < m; i++) I.push(last + i, hub, last + i + 1);   // the back
+  const last = (Z.length - 1) * m, hub = P.length / 3; P.push(0, H / 2, -D); for (let i = 0; i < m; i++) I.push(last + i, hub, last + (i + 1) % m);   // the back, down to the floor
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 
@@ -85,7 +85,7 @@ function rod(pts, r, bend = 5, seg = 26) {
   return new THREE.TubeGeometry(C, seg, r, 10);
 }
 function rack(W, D, y) {
-  const G = [], x = W / 2 - 8, zb = -D + 36, O = outline(rect(-x, zb, x, FRONT, 14), Math.PI / 12), up = y + RAIL + WIRE - 0.5, P = [], N = [], I = [], k = 12;
+  const G = [], x = W / 2 - 6.5, zb = -D + 36, O = outline(rect(-x, zb, x, FRONT, 14), Math.PI / 12), up = y + RAIL + WIRE - 0.5, P = [], N = [], I = [], k = 12;
   O.forEach(([px, pz, nx, nz]) => { for (let i = 0; i < k; i++) { const a = i / k * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); P.push(px + nx * c * RAIL, y + s * RAIL, pz + nz * c * RAIL); N.push(nx * c, s, nz * c); } });
   O.forEach((_, j) => { const n = (j + 1) % O.length; for (let i = 0; i < k; i++) { const a = j * k + i, b = j * k + (i + 1) % k, c = n * k + i, d = n * k + (i + 1) % k; I.push(a, b, c, b, d, c); } });
   const frame = new THREE.BufferGeometry(); frame.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); frame.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); frame.setIndex(I); G.push(frame);
@@ -115,8 +115,11 @@ export function ovenInside({ w = 0.458, h = 0.30, d = 0.42 } = {}) {
   add(new THREE.PlaneGeometry(W - 4, D - 4).rotateX(-Math.PI / 2).translate(0, PIT - 5.2, -D / 2), new THREE.MeshBasicMaterial({ name: 'ovenBelow', color: 0x010101 }), 'ovenBelow', false);   // the dark under the holes
   const zinc = [new RoundedBoxGeometry(30, 14, 10, 2, 0.8).translate(7, yB - 19, -49)]; for (const x of [-14, 4]) zinc.push(new THREE.CylinderGeometry(5, 5.6, 1, 20).translate(x, yB + 0.5, -61), new THREE.SphereGeometry(3.6, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(x, yB + 1, -61));
   zinc.push(new THREE.CylinderGeometry(TUBE.r, TUBE.r, TUBE.z0 - TUBE.z1, 14).rotateX(Math.PI / 2).translate(0, TUBE.y, (TUBE.z0 + TUBE.z1) / 2));
+  // what holds what (inferred): the gas pipe comes in through the back wall and carries the burner, a stub at its front the holder, and the two screws hang the baffle on a tab of that
+  zinc.push(new THREE.CylinderGeometry(4.5, 4.5, D + TUBE.z1 + 4, 10).rotateX(Math.PI / 2).translate(0, TUBE.y, (TUBE.z1 - D) / 2), new THREE.CylinderGeometry(3.5, 3.5, 16, 8).rotateX(Math.PI / 2).translate(0, TUBE.y, TUBE.z0 + 7), new THREE.BoxGeometry(10, 14, 1.6).translate(0, 25, -51.5), new THREE.BoxGeometry(24, 1.2, 24).translate(-4, yB - 12.6, -58));
+  for (const x of [-14, 4]) zinc.push(new THREE.CylinderGeometry(2, 2, 12.5, 8).translate(x, yB - 6.4, -61));
   const blue = add(new THREE.PlaneGeometry(W - 4, D - 4).rotateX(-Math.PI / 2).translate(0, 0.6, -D / 2), floorGlow(W, D), 'ovenFloorGlow', false); blue.visible = false; blue.receiveShadow = false; blue.userData.noPick = blue.userData.noCast = true;
   add(mergeGeometries(zinc.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })), new THREE.MeshStandardMaterial({ name: 'ovenZinc', color: 0xa39d90, metalness: 0.85, roughness: 0.42 }), 'ovenBracket');   // the two screws and the holder of the igniter under them, and the burner
-  const [wires, top] = rack(W, D, ledges[ON] + 9.5), chrome = add(dim(wires, -99, 0.45), new THREE.MeshStandardMaterial({ name: 'ovenChrome', color: 0xcdc8be, metalness: 1, roughness: 0.24, aoMap: wall.aoMap }), 'ovenRack');   // plated wire, a little yellowed by heat
+  const [wires, top] = rack(W, D, ledges[ON] + 7.1), chrome = add(dim(wires, -99, 0.45), new THREE.MeshStandardMaterial({ name: 'ovenChrome', color: 0xcdc8be, metalness: 1, roughness: 0.24, aoMap: wall.aoMap }), 'ovenRack');   // plated wire, a little yellowed by heat
   Object.assign(root.userData, { rackY: top / 1000, wall, rack: chrome, blue }); return root;
 }

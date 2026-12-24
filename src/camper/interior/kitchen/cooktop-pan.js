@@ -46,7 +46,8 @@ export function buildFrame(g, { hole, half, back, z0, z1, top }) {
   const f = new THREE.Mesh(S.geometry(), black); f.name = 'cooktopFrame'; f.castShadow = f.receiveShadow = true; g.add(f);
   const box = (w, h, d, m, p, o = {}) => { const b = meshBox(w, h, d, m, p, { cast: false, ...o }); g.add(b); return b; };
   box(2 * nx - 0.002, 0.005, 0.005, black, [0, top - 0.003, hz + 0.0008], { r: 0.0022 });                                        // rolled lip of the rail
-  box(2 * hole.x - 0.004, 0.003, 0.034, lmat('blackMatte'), [0, -0.0245, hz - 0.0185]);                                         // dark duct under the slots
+  box(2 * hole.x - 0.004, 0.003, 0.034, lmat('blackMatte'), [0, -0.0245, hz - 0.0185]);                                         // dark duct under the slots, its ends closed up to the frame
+  for (const s of [-1, 1]) box(0.003, 0.0055, 0.034, lmat('blackMatte'), [s * (hole.x - 0.0035), -0.0225, hz - 0.0185]);
   for (const s of [-1, 1]) {
     box(0.095, 0.002, 0.012, pale, [s * 0.0975, -0.0224, hz - 0.0125]); box(0.090, 0.006, 0.001, pale, [s * 0.0965, -0.0085, hz - 0.0002]);          // bare duct metal behind the slots and in the two long openings below the lip
     const x = s * 0.2295, tab = box(0.015, 0.0012, 0.017, spring, [x, -0.0075, hz + 0.0105]); tab.rotation.x = 0.5;                        // steel tab and spring of the cover hinge (3100)

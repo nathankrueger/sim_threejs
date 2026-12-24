@@ -8,7 +8,7 @@ import { Actuator, ease } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx, toneLoop, noiseLoop } from '../../../core/audio.js';
 import { has120V } from '../../../core/systems.js';
-import { lmat, meshBox, boxGeo, lcd } from '../kit.js';
+import { lmat, meshBox, boxGeo, mergeAt, lcd } from '../kit.js';
 
 export function buildMicrowave(ctx) {
   const { app } = ctx;
@@ -22,7 +22,7 @@ export function buildMicrowave(ctx) {
   // ---- body behind the front: black painted shell, light enamel cavity, glass plate on its ring
   const zb = -TK, bw = W - 0.008, bh = H - 0.008, cavW = W * 0.665, cavH = H - 0.050, cavX = -W / 2 + 0.026 + cavW / 2, cavD = D - TK - 0.03;
   for (const [w, h, d, x, y, z] of [[bw, 0.008, D - TK, 0, bh / 2 - 0.004, zb - (D - TK) / 2], [bw, 0.008, D - TK, 0, -bh / 2 + 0.004, zb - (D - TK) / 2], [0.008, bh - 0.016, D - TK, -bw / 2 + 0.004, 0, zb - (D - TK) / 2], [0.008, bh - 0.016, D - TK, bw / 2 - 0.004, 0, zb - (D - TK) / 2], [bw - 0.016, bh - 0.016, 0.008, 0, 0, -D + 0.004]]) g.add(meshBox(w, h, d, paint, [x, y, z], { r: 0.0015 }));
-  for (const [x, z] of [[-1, -0.05], [1, -0.05], [-1, -D + 0.05], [1, -D + 0.05]]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, FOOT, 18), lmat('black')); f.position.set(x * (W / 2 - 0.045), -H / 2 - FOOT / 2 + 0.002, z); g.add(f); }
+  for (const [x, z] of [[-1, -0.05], [1, -0.05], [-1, -D + 0.05], [1, -D + 0.05]]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, FOOT + 0.0046, 18), lmat('black')); f.position.set(x * (W / 2 - 0.045), -H / 2 - FOOT / 2 + 0.0021, z); g.add(f); }
   { // the mask round the cavity mouth that the door closes on
     const s = new THREE.Shape([[-bw / 2 + 0.008, -bh / 2 + 0.008], [bw / 2 - 0.008, -bh / 2 + 0.008], [bw / 2 - 0.008, bh / 2 - 0.008], [-bw / 2 + 0.008, bh / 2 - 0.008]].map((q) => new THREE.Vector2(...q))), x0 = cavX - cavW / 2, x1 = cavX + cavW / 2;
     s.holes.push(new THREE.Path([[x0, -cavH / 2], [x0, cavH / 2], [x1, cavH / 2], [x1, -cavH / 2]].map((q) => new THREE.Vector2(...q)))); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false }), std({ name: 'mwMask', color: 0x3a3b3d, roughness: 0.5 })); m.position.z = zb - 0.006; g.add(m); }
@@ -31,7 +31,8 @@ export function buildMicrowave(ctx) {
   g.add(meshBox(0.003, 0.085, 0.105, std({ name: 'mwWaveguide', color: 0xa9a398, roughness: 0.8 }), [cavX + cavW / 2 - 0.0022, 0.01, cav.position.z], { cast: false }));      // mica cover on the right wall
   const glassy = new THREE.MeshPhysicalMaterial({ name: 'mwPlate', color: 0xe6f0f2, roughness: 0.05, transparent: true, opacity: 0.42, clearcoat: 1, side: THREE.DoubleSide });
   const plate = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.095, 0], [0.108, 0.003], [0.119, 0.009], [0.120, 0.011], [0.117, 0.011], [0.106, 0.0055], [0.094, 0.004], [0, 0.004]].map(([r, y]) => new THREE.Vector2(r, y)), 56), glassy); plate.position.set(cavX, -cavH / 2 + 0.013, cav.position.z); g.add(plate);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.003, 8, 40).rotateX(Math.PI / 2), std({ color: 0xd9d9d4, roughness: 0.5 })); ring.position.set(cavX, -cavH / 2 + 0.007, cav.position.z); g.add(ring);
+  const ring = new THREE.Mesh(mergeAt([[new THREE.TorusGeometry(0.078, 0.003, 8, 40).rotateX(Math.PI / 2), [0, 0, 0]], ...[0, 1, 2].map((k) => [new THREE.CylinderGeometry(0.0066, 0.0066, 0.007, 14).rotateX(Math.PI / 2).rotateY(k * Math.PI * 2 / 3), [Math.sin(k * Math.PI * 2 / 3) * 0.078, 0, Math.cos(k * Math.PI * 2 / 3) * 0.078]])]), std({ color: 0xd9d9d4, roughness: 0.5 })); ring.position.set(cavX, -cavH / 2 + 0.0065, cav.position.z);      // its three rollers stand on the floor and carry the plate (inferred)
+  g.add(ring);
 
   // ---- control column: brushed surround, black membrane panel, the big door button under it (3091)
   const colW = W - dW - 0.002, colX = W / 2 - colW / 2, pw = colW * 0.72, py0 = H * 0.5 - H * 0.808, py1 = H * 0.5 - H * 0.107, bh2 = H * 0.112, by = -H / 2 + H * 0.090;

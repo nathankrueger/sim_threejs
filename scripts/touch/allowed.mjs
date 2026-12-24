@@ -24,12 +24,9 @@ export const OPEN = [
   [/^bed\/bed\/|^camperInterior\/bed\/bed\/int\.hingeNickel/, 0.005, 'doors, drawer and hinges round the bed stand off their frames'],
   [/^camperInterior\/twinDome\/lights\//, 0.005, 'the lamps over the bed hang 4 mm under the sloping ceiling'],
   [/^camperInterior\/duvetButtons/, 0.002, 'the duvet\'s buttons'],
-  [/kitchencabinets\/|^camperInterior\/(strainer|hood|range)\/|^range\/|^ovenInside\/|^radioMount\/|^camperInterior\/bath\/bath\/int\.hingeNickel/, 0.035, 'kitchen, wall cabinets and closets: doors, hinges, pulls, things in the cupboards, the oven\'s rack and door'],
-  [/^camperExterior\/window\./, 0.012, 'the windows\' stays and blind rails'],
   [/^camperExterior\/awning\./, 0.017, 'the awnings\' arms, links and valance'],
   [/^cab\/rearWindow\/|glassFrit/, 0.005, 'the truck\'s rear window in its opening'],
   [/^camperExterior\/(hatch|jack|coaxPort)|^hatchBox\.|^camperExterior \((brass|hatchPlastic|vinylBlack|stainless)\)/, 0.006, 'outside compartments, their contents, fittings and front jacks'],
-  [/^fridge\/fridge\/fridge\/int\.blackMatte/, 0.002, 'the strip with the fridge\'s mode lamps'],
   [/^truck\/engineBay\//, 0.022, 'clips, caps and labels in the engine bay'],
 ];
 

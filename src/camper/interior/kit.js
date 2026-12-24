@@ -302,16 +302,16 @@ function pullScrews(pivot, x, y, len, vertical) {
  * door; the arm reaches from the cup to a mounting plate just inside the face frame and is redrawn between the two.
  * Returns f(angle) for the door's actuator.
  */
-function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z, deep = 0.050 }) {      // deep: how far behind the face the arm is held
-  const nick = lmat('hingeNickel'), CUP = 0.024, IN = 0.0165;            // cup centre and mounting plate, measured from the hinge edge
+function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z, deep = 0.050, over = 0.0130, box = run }) {      // deep: how far behind the face the arm is held; over: how far the door laps over the opening, where the wood begins that the plate is screwed to; box: what the plate goes with
+  const nick = lmat('hingeNickel'), CUP = 0.024, IN = Math.max(0.0165, over + 0.0035), TH = Math.max(0.0024, IN - over);            // cup centre and the mounting plate's inner side, measured from the hinge edge; its thickness makes up for the lap (3108)
   const along = (k, d, zz) => (lift ? [k, -d, zz] : [side * d, k, zz]), sz = (a, b, c) => (lift ? [a, b, c] : [b, a, c]);
   const cup = new THREE.CylinderGeometry(0.0168, 0.0168, 0.0022, 30).rotateX(Math.PI / 2), scr = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0008, 14).rotateX(Math.PI / 2);
   pivot.add(new THREE.Mesh(mergeAt(at.flatMap((k) => [[boxGeo(...sz(0.050, 0.0145, 0.0014), { r: 0.0006 }), along(k, CUP, -0.0007)], [cup, along(k, CUP, -0.0010)], ...[-1, 1].map((s) => [scr, along(k + s * 0.0195, CUP, -0.0017)])])), nick));
   // fixed mounting plates on the inner edge of the frame, inside the box
-  const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + 0.0012, 0.004 - deep] : [x + side * (IN - 0.0012), y + k, 0.004 - deep]; return [boxGeo(...sz(0.017, 0.0024, Math.min(0.040, deep * 1.4)), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; run.add(plate);
+  const plate = new THREE.Mesh(mergeAt(at.map((k) => { const c = lift ? [x + k, y - IN + TH / 2, 0.004 - deep] : [x + side * (IN - TH / 2), y + k, 0.004 - deep]; return [boxGeo(...sz(0.017, TH, Math.min(0.040, deep * 1.4)), { r: 0.0008 }), c]; })), nick); plate.userData.static = true; plate.receiveShadow = true; box.add(plate);
   // the arm: from the plate straight out past the frame's edge, then across to the cup. In one straight piece it cut through the frame and came apart (user; 3072)
   const mk = () => { const m = new THREE.Mesh(mergeAt(at.map((k) => [boxGeo(...sz(0.0105, 0.0046, 1), {}), lift ? [k, 0, 0.5] : [0, k, 0.5]])), nick); m.name = 'hingeArms'; m.userData.noMerge = m.userData.qaIgnore = m.userData.noBoundsCheck = m.userData.noPick = true; m.visible = false; m.receiveShadow = true; run.add(m); return m; };
-  const arm = [mk(), mk()], A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), OUT = 0.0195;      // OUT: the bend, clear of the frame's edge (doors overlap it by 13 mm)
+  const arm = [mk(), mk()], A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), OUT = IN + 0.0030;      // OUT: the bend, clear of the frame's edge (doors overlap it by 13 mm)
   const span = (m, P, Q) => { const u = lift ? Q.y - P.y : Q.x - P.x, w = Q.z - P.z, L = Math.hypot(u, w), e = 0.0016; m.position.copy(P); if (lift) { m.rotation.set(-Math.atan2(u, w), 0, 0); m.position.y -= (u / L) * e; } else { m.rotation.set(0, Math.atan2(u, w), 0); m.position.x -= (u / L) * e; } m.position.z -= (w / L) * e; m.scale.set(1, 1, L + 2 * e); };
   return (ang) => {
     const on = ang > 0.10; arm[0].visible = arm[1].visible = on; if (!on) return;
@@ -323,13 +323,13 @@ function concealedHinges(run, pivot, at, { lift = false, side = 1, x, y, z, deep
 }
 /**
  * Roller catch: on the back of the door a slim strike with two screws and a prong, on the cabinet two small rollers that grip it (3108, 3071, 3091, 3109). x, y = its place on the
- * run's face, at = the same in the door's frame, wall = [dx, dy] from there to the wood it is screwed to, upright = the strike's long side runs up and down.
+ * run's face, at = the same in the door's frame, wall = [dx, dy] from there to the edge of the opening it is screwed to (3109), upright = the strike's long side runs up and down.
  */
 function rollerCatch(run, pivot, { x, y, at, wall: [dx, dy], upright = true }) {
   const nick = lmat('hingeNickel'), B = (a, b, c) => (upright ? new THREE.BoxGeometry(a, b, c) : new THREE.BoxGeometry(b, a, c)), P = (a, b, c) => (upright ? [a, b, c] : [b, a, c]), scr = new THREE.CylinderGeometry(0.0030, 0.0034, 0.0011, 12).rotateX(-Math.PI / 2), add = (a, b) => a.map((v, i) => v + b[i]);
   pivot.add(new THREE.Mesh(mergeAt([[B(0.0095, 0.0440, 0.0012), add(at, P(0, 0, -0.0006))], ...[-1, 1].map((s) => [scr, add(at, P(0, s * 0.0165, -0.0017))]), [B(0.0070, 0.0034, 0.0100), add(at, P(0, 0, -0.0060))], [new THREE.CylinderGeometry(0.0030, 0.0030, 0.0070, 10).rotateZ(upright ? Math.PI / 2 : 0), add(at, P(0, 0, -0.0112))]]), nick));
   const w = Math.abs(upright ? dx : dy), sg = Math.sign(upright ? dx : dy), roll = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0090, 14).rotateZ(upright ? Math.PI / 2 : 0);      // a plate on the wood, two cheeks, a roller on either side of the prong
-  const m = new THREE.Mesh(mergeAt([[B(0.0014, 0.0300, 0.0130), [x + (upright ? sg * (w - 0.0007) : 0), y + (upright ? 0 : sg * (w - 0.0007)), -0.0275]], ...[-1, 1].flatMap((s) => [[B(w + 0.0050, 0.0014, 0.0110), [x + (upright ? sg * (w - 0.0050) / 2 : s * 0.0105), y + (upright ? s * 0.0105 : sg * (w - 0.0050) / 2), -0.0265]], [roll, [x + (upright ? 0 : s * 0.0064), y + (upright ? s * 0.0064 : 0), -0.0238]]])]), nick); m.name = 'rollerCatch'; m.userData.static = true; m.receiveShadow = true; run.add(m);
+  const m = new THREE.Mesh(mergeAt([[B(0.0014, 0.0300, 0.0100), [x + (upright ? sg * (w - 0.0007) : 0), y + (upright ? 0 : sg * (w - 0.0007)), -0.0132]], ...[-1, 1].flatMap((s) => [[B(w + 0.0050, 0.0014, 0.0110), [x + (upright ? sg * (w - 0.0050) / 2 : s * 0.0105), y + (upright ? s * 0.0105 : sg * (w - 0.0050) / 2), -0.0140]], [roll, [x + (upright ? 0 : s * 0.0064), y + (upright ? s * 0.0064 : 0), -0.0113]]])]), nick); m.name = 'rollerCatch'; m.userData.static = true; m.receiveShadow = true; run.add(m);
 }
 /**
  * Gas strut of a lift-up door, bronze like the handles (user; 3091, 3109). Its foot sits on the cabinet's side, just behind the face frame and 17.5 cm below the
@@ -452,7 +452,7 @@ function registerFront(targets, o, act) {
 
 /**
  * Side-hinged door. o: { run, x0, x1, y0, y1, hinge:'left'|'right', id, label, group,
- * maxAngle, pull:{len, at:[px,py] (local to door, from hinge-side corner), vertical}, t, material, flat }
+ * maxAngle, pull:{len, at:[px,py] (local to door, from hinge-side corner), vertical}, t, material, flat, over: how far it laps over the opening at the hinge }
  */
 export function hingedDoor(o) {
   const t = o.t ?? 0.019;
@@ -476,7 +476,7 @@ export function hingedDoor(o) {
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
-  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP });
+  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP, over: o.over, box: o.box });
   if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
   // concealed hinges carry the door sideways as it swings: open, it stands in front of its own cabinet, not beside the edge where a neighbour hangs
   const aside = hinges ? t + 0.004 : 0, zc = pivot.position.z;
@@ -509,7 +509,7 @@ export function liftDoor(o) {
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.drop ?? (o.hingeOnFace ? 0 : t + 0.005), zc = o.z ?? FRONT_GAP;
   const hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, [-w / 2 + Math.min(0.11, w * 0.2), w / 2 - Math.min(0.11, w * 0.2)], { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, z: zc, deep: o.hingeDeep });
   if (o.pull !== false && !o.hingeOnFace) pullScrews(pivot, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
-  if (o.catches) rollerCatch(o.run, pivot, { x: o.x1 - 0.030, y: o.y0 + 0.050, at: [w / 2 - 0.030, -h + 0.050, 0], wall: [0.0185, 0] });      // one, low on the viewer's right (3091, 3109)
+  if (o.catches) { const [e, d] = o.catches; rollerCatch(o.run, pivot, { x: o.x1 - e, y: o.y0 + 0.050, at: [w / 2 - e, -h + 0.050, 0], wall: [d, 0] }); }      // one, low on the viewer's right (3091, 3109): so far from the door's end, and from there to the opening's edge
   const swing = (e) => { const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a)); return a; };
   // one strut on the viewer's left, as on the rig; the heavy microwave door has two (3091)
   const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { id: o.id, side: s, wall: s < 0 ? o.x0 + 0.012 : o.x1 - 0.012, y1: o.y1, poses: swing }));
@@ -533,11 +533,14 @@ export function tipDoor(o) {
   const targets = [door];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? PULL, false);
-    p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, t);
+    p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, o.pull?.centered && !o.flat ? t - 0.006 : t);      // in the middle it stands on the recessed panel
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(30);
-  const act = attachActuator(o, pivot, (e) => { pivot.rotation.x = e * max; if (max < 1) pivot.position.y = o.y0 + (t + 0.002) * Math.sin(e * max); o.onPose?.(e); }, 'door');      // a tray that only tilts lifts its lower edge, clear of the doors below
+  // the same nickel hinges as on the other doors, along the lower edge: a lift-up door's, turned upside down. Their plates sit on the edge of the face frame
+  let hinges = null; if (o.over) { const T = new THREE.Group(), K2 = new THREE.Group(); T.rotation.z = K2.rotation.z = Math.PI; T.userData.static = true; o.run.add(T); pivot.add(K2);
+    hinges = concealedHinges(T, { add: (m) => K2.add(m), position: { get y() { return -pivot.position.y; }, get z() { return pivot.position.z; } } }, [-w / 2 + Math.min(0.11, w * 0.2), w / 2 - Math.min(0.11, w * 0.2)], { lift: true, x: -(o.x0 + o.x1) / 2, y: -o.y0, z: o.z ?? FRONT_GAP, deep: 0.016, over: o.over }); }
+  const act = attachActuator(o, pivot, (e) => { pivot.rotation.x = e * max; if (max < 1) pivot.position.y = o.y0 + (t + 0.002) * Math.sin(e * max); hinges?.(e * max); o.onPose?.(e); }, 'door');      // a tray that only tilts lifts its lower edge, clear of the doors below
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };
 }

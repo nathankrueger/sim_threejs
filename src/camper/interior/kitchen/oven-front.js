@@ -21,6 +21,22 @@ export function ovenHandle({ w, gap = 0.024 }) {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); return g;
 }
 
+/**
+ * The two hinges of the drop-down door (3101): out of a slot in a zinc plate at either lower corner of the range's mouth comes a forked arm, a lever is riveted between its cheeks and
+ * goes down into a slot in the door's inner face. Shut, all of it is hidden. Frame of the range; foot: height of the door's lower edge, face: the mouth's front (z). Returns the group and
+ * pose(angle): the arm ends in the door and always runs through its slot, what is too long of it stays in the range.
+ */
+export const HINGE_X = 0.2490;
+export function ovenHinges({ foot, face }) {
+  const g = new THREE.Group(); g.name = 'ovenHinges'; const zinc = mat('satinNickel'), A = [foot + 0.0385, face], B = [0.0220, -0.0150], x3 = (f) => [-1, 1].flatMap((s) => f(s * HINGE_X)), L = 0.052, V = (p) => new THREE.Vector2(...p);
+  const flat = (pts, t) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(V)), { depth: t, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-t / 2, 0, 0);      // side view: (forward, up)
+  const cheek = flat([[-0.0170, -0.0050], [-0.0120, -0.0030], [-0.0120, 0.0035], [-0.0160, 0.0060], [-L, 0.0060], [-L, -0.0080], [-0.0300, -0.0080]].map(([a, b]) => [-a, b]), 0.0013), lever = flat([[0.0040, -0.0090], [0.0060, -0.0020], [-0.0060, 0.0100], [-0.0100, 0.0125], [-0.0145, 0.0125], [-0.0185, 0.0095], [-0.0195, 0.0050], [-0.0180, -0.0010], [-0.0060, -0.0090]].map(([a, b]) => [-a, b]), 0.0026);
+  const arm = new THREE.Mesh(mergeAt(x3((x) => [[cheek, [x - 0.0032, 0, 0]], [cheek, [x + 0.0032, 0, 0]], [boxGeo(0.0077, 0.0013, 0.0320), [x, 0.0054, -0.0360]], [lever, [x, 0, 0]], [new THREE.CylinderGeometry(0.0026, 0.0026, 0.0100, 12).rotateZ(Math.PI / 2), [x, 0.0004, -0.0160]]])), zinc);
+  const plate = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0150, 0.0420, 0.0012), [x, A[0] + 0.0010, face + 0.0004]]])), zinc), slot = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0098, 0.0280, 0.0004), [x, A[0] - 0.0010, face + 0.0011]]])), mat('plasticBlack'));
+  for (const m of [arm, plate, slot]) { m.receiveShadow = true; m.userData.noPick = true; g.add(m); } arm.userData.noMerge = true; arm.name = 'ovenHingeArms';
+  return { g, pose: (a) => { const c = Math.cos(a), s = Math.sin(a), y = foot + B[0] * c - B[1] * s, z = B[0] * s + B[1] * c; arm.position.set(0, y, z); arm.rotation.x = Math.atan2(A[0] - y, z - A[1]); } };
+}
+
 /** strip along the foot of the door, 45 mm high (measured on 3103), wrapped round its lower edge (3101). w: door width, z: door's front face. The sheet's own thickness is
  * shaded like its face: 1 mm of rounded, mirror-bright edge was narrower than a pixel and drew a dashed line above and below (user) */
 export function footStrip({ w, z }) {
@@ -38,8 +54,9 @@ export function doorInside({ w, h, z }) {
   g.add(new THREE.Mesh(mergeAt([[pan, [0, h / 2, z - 0.001]], [ringG(fw, fh, 0.026, 0.004, 0.022), [0, cy, z - 0.002]], [ringG(fw - 0.052, fh - 0.052, 0.010, 0.001, 0.012), [0, cy, z - 0.002]]]), enamel));
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.070, fh - 0.070).rotateY(Math.PI), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, cy, z - 0.0042); g.add(glass);
   const screws = []; for (const sx of [-1, 1]) for (const y of [0.040, h - 0.022]) screws.push([new THREE.SphereGeometry(0.0062, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, 0.42), [sx * (w / 2 - 0.045), y, z - 0.003]]);
+  for (const s of [-1, 1]) screws.push([boxGeo(0.0056, 0.0440, 0.0006), [s * HINGE_X, 0.0350, z - 0.0034]]);      // the steel channel in either slot that the hinge's arm lies in
   g.add(new THREE.Mesh(mergeAt(screws), mat('stainlessDark')));
-  const slots = []; for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0008, 0.0052, 0.0150, { r: 0.0003 }), [sx * (w / 2 - 0.0002), h - 0.060 - i * 0.0115, z + 0.013]]);
+  const slots = []; for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0008, 0.0052, 0.0150, { r: 0.0003 }), [sx * (w / 2 - 0.0002), h - 0.060 - i * 0.0115, z + 0.013]]); for (const s of [-1, 1]) slots.push([boxGeo(0.0100, 0.0500, 0.0004), [s * HINGE_X, 0.0350, z - 0.0031]]);
   g.add(new THREE.Mesh(mergeAt(slots), mat('plasticBlack')));
   g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); return g;
 }

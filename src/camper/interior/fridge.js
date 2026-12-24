@@ -135,7 +135,7 @@ export function buildFridge(ctx) {
   ctx.onFridgeDoor = (id, open) => { if (id === 'kitchen.fridgeDoor') fl.set(open && has12V()); };
 
   // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
-  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0105); run.add(panelG);
+  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0092); run.add(panelG);
   const strip = plate(0.16, 0.016, 0.004, 0.004, lmat('blackMatte')); strip.position.z = 0.004; panelG.add(strip);
   const leds = ['AUTO', 'LP', 'AC'].map((_, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), new THREE.MeshStandardMaterial({ color: 0x0a1a0a, emissive: 0x30ff60, emissiveIntensity: 0 })); l.position.set(-0.05 + i * 0.025, 0, 0.0045); panelG.add(l); return l; });
   const mode = { m: 'auto' };

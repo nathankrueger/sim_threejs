@@ -98,7 +98,7 @@ export function buildRadio(ctx) {
   txt(st, 'Station', -0.012, -0.019, { w: 0.022, size: 14, z: 0.0006 });
   // small wooden holder box on the counter under the outlet/Station (3085, 4465): open top, 2 dowel heads
   {
-    const hx0 = -rw / 2 + 0.034, hx1 = Math.min(rw / 2 + 0.075, K.zR - 0.004 - RADIO.z), hy0 = K.CT + 0.003 - RADIO.y, hy1 = hy0 + 0.088, hd = 0.085, t = 0.009;
+    const hx0 = -rw / 2 + 0.034, hx1 = Math.min(rw / 2 + 0.075, K.zR - 0.004 - RADIO.z), hy0 = K.CT + 0.0002 - RADIO.y, hy1 = hy0 + 0.088, hd = 0.085, t = 0.009;
     const hb = new THREE.Group(); hb.name = 'radioHolderBox'; hb.userData.static = true; mount.add(hb);
     const wm = wood();
     slab(hb, [hx0, hy0, 0.003], [hx1, hy0 + t, hd], wm);                       // bottom
