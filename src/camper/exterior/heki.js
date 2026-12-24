@@ -67,13 +67,13 @@ export function buildHeki(app, group) {
   lidGeo.rotateX(-Math.PI / 2);
   // dome it
   { const p = lidGeo.attributes.position; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) / ((sx + 0.13) / 2), lz = p.getZ(i) / ((sz + 0.13) / 2); p.setY(i, p.getY(i) + 0.035 * Math.max(0, 1 - lx * lx) * Math.max(0, 1 - lz * lz)); } lidGeo.computeVertexNormals(); }
-  // smoked, double-glazed acrylic: from inside a closed dome reads as a tinted pane, not open sky
-  const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x6d6862, roughness: 0.05, transparent: true, opacity: 0.62, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide });
+  // clear, colourless acrylic, dome and inner sheet (user; 5614, 6251, 8408: sky and trees show in their own colours). A pane adds its mirror image and takes a little light: the blending
+  // is 'picture behind x 0.96 + mirror image', not the usual mix, in which so clear a pane would mirror nothing. Through all three faces 88 % is left
+  const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x000000, roughness: 0.05, transparent: true, opacity: 0.04, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, specularIntensity: 0.6, clearcoat: 0.6, clearcoatRoughness: 0.04, depthWrite: false, side: THREE.DoubleSide });
   const lid = new THREE.Mesh(lidGeo, lidMat); lid.position.set(-(sx / 2 + 0.07), 0, 0); lid.renderOrder = 2;
   hinge.add(lid);
   // inner glazing: a flat acrylic sheet under the dome (lifts with it)
-  const paneMat = new THREE.MeshPhysicalMaterial({ color: 0x9a9690, roughness: 0.04, transparent: true, opacity: 0.28, clearcoat: 1, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(sx + 0.06, sz + 0.06), paneMat);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(sx + 0.06, sz + 0.06), lidMat);
   pane.rotation.x = -Math.PI / 2; pane.position.set(-(sx / 2 + 0.07), -0.006, 0); pane.renderOrder = 2; pane.name = 'hekiInnerPane';
   hinge.add(pane);
   const lidFrame = new THREE.Mesh(frameGeometry(sz + 0.16, sx + 0.16, 0.035, 0.03, { r: 0.075, rIn: 0.045 }), mat('plasticWhite'));
@@ -132,7 +132,7 @@ export function buildHeki(app, group) {
     const N2 = g.attributes.normal; for (let i = 0; i <= NS; i++) { const a2 = i * (NR + 1), b2 = a2 + NR, v = new THREE.Vector3(N2.getX(a2) + N2.getX(b2), N2.getY(a2) + N2.getY(b2), N2.getZ(a2) + N2.getZ(b2)).normalize(); N2.setXYZ(a2, v.x, v.y, v.z); N2.setXYZ(b2, v.x, v.y, v.z); }
     return g;
   })();
-  const grip = new THREE.Mesh(barG, mat('plasticWhite')); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
+  const grip = new THREE.Mesh(barG, inWhite); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
   // side linkages on the lid: slim plate with a dark slot and two screws, where the feet pivot
   const linkMeshes = [];
   for (const sd of [-1, 1]) {
