@@ -102,8 +102,8 @@ class Table {
   place(r, m) { this.data.set(m.elements, r * TEXELS * 4); this.changed = true; }
   paint(r, m) {
     const d = this.data, k = r * TEXELS * 4 + 16, c = m.color, e = m.emissive, i = m.emissiveIntensity, f = Math.fround;
-    if (d[k] === f(c.r) && d[k + 1] === f(c.g) && d[k + 2] === f(c.b) && d[k + 3] === f(m.roughness) && d[k + 4] === f(e.r * i) && d[k + 5] === f(e.g * i) && d[k + 6] === f(e.b * i) && d[k + 7] === f(m.metalness)) return;
-    d[k] = c.r; d[k + 1] = c.g; d[k + 2] = c.b; d[k + 3] = m.roughness; d[k + 4] = e.r * i; d[k + 5] = e.g * i; d[k + 6] = e.b * i; d[k + 7] = m.metalness; this.changed = true;
+    if (d[k] === f(c.r) && d[k + 1] === f(c.g) && d[k + 2] === f(c.b) && d[k + 3] === f(m.roughness) && d[k + 4] === f(e.r * i) && d[k + 5] === f(e.g * i) && d[k + 6] === f(e.b * i) && d[k + 7] === f(m.metalness)) return false;
+    d[k] = c.r; d[k + 1] = c.g; d[k + 2] = c.b; d[k + 3] = m.roughness; d[k + 4] = e.r * i; d[k + 5] = e.g * i; d[k + 6] = e.b * i; d[k + 7] = m.metalness; return (this.changed = true);
   }
 }
 
@@ -119,7 +119,7 @@ export function installBatches(app, { least = 2 } = {}) {
   r.render = function (s, c) { depth++; const e = eyes[depth]; if (e) { e.cam = c; e.known = e.framed = false; e.cone = c.isPerspectiveCamera && !s.overrideMaterial; } for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
   shadows.render = function (...a) { inSun = true; for (const b of batches) b.sun.length = 0; try { return sun.apply(this, a); } finally { inSun = false; send(); } };
   const send = () => { if (table.changed) { table.changed = false; table.tex.needsUpdate = true; } };
-  order.how = app.tiled ? 'place' : 'near';
+  order.how = app.tiled ? 'place' : 'near'; let worn = null, flatParts = null;
   const st = {
     on: true, fine: true, sorted: false, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
@@ -132,6 +132,18 @@ export function installBatches(app, { least = 2 } = {}) {
         if (!q.fresh) q.place(o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); }
         if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; }
       }
+      p.z = z; L.push(p); return true;
+    },
+    /** once a frame, for flatwalk.js: what take() asks of every part. Paint of every material in use; whether a part still wears it is looked up in turns while nothing is touched */
+    tend(all, turn) {
+      if (!worn) { worn = new Map(); for (const b of batches) for (const p of b.parts) { const k = p.m; (worn.get(k) || worn.set(k, []).get(k)).push(p); } worn = [...worn]; flatParts = batches.flatMap((b) => b.parts); }
+      for (const [m, L] of worn) { const gone = m.version !== L[0].ver || m.transparent || !m.visible; for (let i = 0; i < L.length; i++) { const p = L[i]; if (gone) { if (!p.off) { p.off = true; st.left++; } } else if (!table.paint(p.row, m) && !all) break; } }      // (parts of one material change together: if the first row is right, so are the others)
+      for (let i = all ? 0 : turn & 3; i < flatParts.length; i += all ? 1 : 4) { const p = flatParts[i], o = p.o; if (!p.off && (o.material !== p.m || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv)) { p.off = true; st.left++; } }
+    },
+    /** take() after tend(): the part is fine and in the picture */
+    quick(p, z, fr, holes, from) {
+      if (p.off || !st.on || !p.batch.visible) return false; const L = p.batch.lists[depth], q = p.patches, e = eyes[depth];
+      if (q && st.fine) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
       p.z = z; L.push(p); return true;
     },
     /** the eye of the picture being drawn and the edges of what it sees */

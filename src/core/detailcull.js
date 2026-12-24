@@ -42,13 +42,15 @@ function openings() {
     return { name: c.name, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], mid: new THREE.Vector3(...q), n, a, b, half: h, out: new THREE.Vector3(...out) };
   });
 }
+const linedAt = (x, y, z, r) => { x -= cull.cam.x; y -= cull.cam.y; z -= cull.cam.z; for (const c of cull.cones) { let in4 = true; for (let i = 0; i < 4 && in4; i++) { const n = c[i]; if (n.x * x + n.y * y + n.z * z < -r) in4 = false; } if (in4) return true; } return false; };
 const lined = (sp) => { for (const c of cull.cones) { let in4 = true; for (let i = 0; i < 4 && in4; i++) { const n = c[i]; if (n.x * (sp.center.x - cull.cam.x) + n.y * (sp.center.y - cull.cam.y) + n.z * (sp.center.z - cull.cam.z) < -sp.radius) in4 = false; } if (in4) return true; } return false; };
 
 export function installDetailCulling(app, { minPx = 0.75 } = {}) {
-  const orig = THREE.Frustum.prototype.intersectsObject, r = app.renderer, render = r.render;
+  cull.minPx = minPx; cull.linedAt = linedAt; const orig = THREE.Frustum.prototype.intersectsObject, r = app.renderer, render = r.render;
   r.render = function (scene, camera) { // three asks its own frustum about every object first; the shadow map asks another one later
     const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; if (cull.main) cull.shot++; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
+    if (cull.given) return true;                                                                         // flatwalk.js has asked already
     const p = object._part; if (!p) { const s = seen.call(this, object); if (s && cull.main) object._cull.at = cull.shot; return s; }                                         // batch.js: a part that can be seen is drawn with its batch
     if (app.explode?.active) { const c = object._cull || note(object); if (c.dirty) app.batch.moved(p); return !app.batch.take(p, 0); }              // taken apart, everything shows; a hood shut meanwhile still moves (user)
     if (!seen.call(this, object)) return false; if (cull.main) object._cull.at = cull.shot; const c = object._cull, w = c.ball.center, e = cull.cam, on = cull.on && !cull.exact;

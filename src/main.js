@@ -1,6 +1,7 @@
 // Entry point: build the world, then the rig (truck + camper shell + interior).
 // Parts are imported dynamically and isolated so one broken part never takes
 // down the others. ?only=truck,camperExterior limits which parts load.
+import './core/seenswitch.js';                                      // first of all: before any object exists
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
 import { buildScenery } from './core/scenery.js';
@@ -10,6 +11,7 @@ import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
+import { installFlatWalk } from './core/flatwalk.js';
 import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { acceleratePicking } from './truck/merge.js';
@@ -102,6 +104,7 @@ await heat.done;                                                        // the r
 try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); }
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
+if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); }
 try { installStill(app); } catch (e) { console.error('[still] failed', e); }
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
