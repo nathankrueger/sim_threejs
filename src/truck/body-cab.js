@@ -39,7 +39,7 @@ const wsV = (x) => { let v = 0; for (let i = 0; i < 6; i++) v = (WS.bx - x - 0.0
 const polyAt = (P, x) => { for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1][0] < P[i][0] ? [P[i - 1], P[i]] : [P[i], P[i - 1]]; if (x >= a[0] && x <= b[0] && b[0] > a[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return x < Math.min(P[0][0], P[P.length - 1][0]) ? (P[0][0] < P[P.length - 1][0] ? P[0][1] : P[P.length - 1][1]) : (P[0][0] > P[P.length - 1][0] ? P[0][1] : P[P.length - 1][1]); };
 /** Roof panel between the ditches: Ford's side silhouette on the centre line, 5 cm lower at the sides, half that at the windshield, bending down over its last 20 cm. */
 const frontBend = (x) => 0.012 * (x > 2.90 ? 1 - ((Math.min(x, WS.tx) - 2.90) / (WS.tx - 2.90)) ** 2 : ss(2.35, 2.90, x));
-const cy = (x) => roofTopY(Math.min(WS.tx, Math.max(1.55, x))) + frontBend(x) - 0.176 * Math.max(0, x - WS.tx), CF = WSC * (ZE / WS.tw) ** 2, XC = 2.62, E0 = cy(XC) - 0.052, E1 = cy(WS.tx) - CF, S0 = (cy(XC + 0.02) - cy(XC - 0.02)) / 0.04;
+const cy = (x) => roofTopY(Math.min(WS.tx, Math.max(1.55, x))) + frontBend(x) - 0.140 * Math.max(0, x - WS.tx), CF = WSC * (ZE / WS.tw) ** 2, XC = 2.62, E0 = cy(XC) - 0.052, E1 = cy(WS.tx) - CF, S0 = (cy(XC + 0.02) - cy(XC - 0.02)) / 0.04;
 const crownDrop = (x) => { if (x <= XC) return 0.052; if (x >= WS.tx) return CF; const h = WS.tx - XC, t = (x - XC) / h; return cy(x) - ((1 + 2 * t) * (1 - t) ** 2 * E0 + t * (1 - t) ** 2 * h * S0 + t * t * (3 - 2 * t) * E1 - t * t * (1 - t) * h * 2 * (E1 - E0) / h); };   // the edge falls steadily towards the pillar, never rises (6810, 5683)
 const roofBase = (x, z) => cy(x) - crownDrop(x) * (z / ZE) ** 2;
 /**
@@ -189,7 +189,7 @@ export function buildCab(root) {
   };
   // the moulding's section: a flat satin strip, flush with the paint, with sharp edges, falling away to the glass (7811, 6810, 5683); 2 cm high along the belt, 13 mm
   // round the rest. It lies over the paint's rounded edge: a gap there read as a black line under the strip, and a bevel of its own as a dotted light one
-  const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[-0.0042, PO - 0.0030], [-0.0042, PO + 0.0001], [-0.0040, PO + 0.0004], [0.0138, PO + 0.0005], [0.0150, PO + 0.0001], [0.0156, PO - 0.0010], [0.0159, PO - 0.0110], [0.0162, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
+  const PO = (skinY(1.7) - ghZ(1.7)) * ct, PROF = [[-0.0044, PO - 0.0004], [-0.0014, PO + 0.0005], [0.0138, PO + 0.0005], [0.0150, PO + 0.0001], [0.0156, PO - 0.0010], [0.0159, PO - 0.0110], [0.0162, -0.0040]].map(([e, z]) => [M - 0.0006 - e, z]);
   const plane = (hx) => (pts) => pts.map(([X, Y]) => [X - hx, (Y - Yp) / ct]);
   const dip = (Y) => { const y = Yp + Y * ct; return (skinY(y) - ghZ(y) - (skinY(1.7) - ghZ(1.7))) * ct; };   // below the belt the door skin leaves the glass's plane: what lies on it follows (front window's dropped sill)
   const mould = (L, hx, sg, name) => { const P = plane(hx)(L), N = offPath(P, sg); return sweep(P.length, (i) => { const w = lerp(1.20, 0.84, ss(0.015, 0.110, L[i][1] - beltAt(L[i][0]))), a = [N[i][0] - P[i][0], N[i][1] - P[i][1]], o = (M - 0.0006) * (1 - w); return [[P[i][0] + a[0] * o, P[i][1] + a[1] * o, dip(P[i][1])], [a[0] * w, a[1] * w, 0], [0, 0, 1]]; }, PROF, blkSatin, name); };      // w: width, its outer edge staying where it is
@@ -223,7 +223,7 @@ export function buildCab(root) {
     const frameShape = shapeFrom(up(def.inner)); frameShape.holes.push(new THREE.Path(up(def.open).map(([x, y]) => new THREE.Vector2(x, y))));
     const frame = slab(frameShape, 0.028, 0.0003, jambMat, 1); frame.name = 'doorSurround_' + key; frame.position.z = 0.004; upper.add(frame);
     def.mould.forEach((P, i) => upper.add(mould(P, hx, def.out[i], 'windowMoulding_' + key)));
-    const pp = slab(shapeFrom(up(def.panel)), 0.018, 0.0015, blk, 2); pp.name = 'bPillarPanel_' + key; pp.position.z = PO - 0.0004; upper.add(pp);
+    const pp = slab(shapeFrom(up(def.panel)), 0.018, 0.0003, blk, 1); pp.name = 'bPillarPanel_' + key; pp.position.z = PO - 0.0004; upper.add(pp);
     if (kind === 'front') {                                       // matte sail: front edge parallel to the shut line, carries the mirror (2772, 6271)
       const hl = holeF.length - 1, tipI = holeF.findIndex((p) => p[0] > F.tip[0] - 0.004), edge = offPath(holeF, -0.0035).slice(tipI, hl), X1 = F.hole[F.hole.length - 1][0] - 0.0025, yb = (x) => beltAt(x) - M + 0.0025;
       const xb = RIM[0][0], ya = (x) => beltAt(x) + M + 0.0010, sl = [[sailX(1.34), ya(F.foot)], [xb, ya(xb)], [xb, yb(xb)], [X1 - 0.012, yb(X1)], [X1 - 0.004, yb(X1) + 0.003], [X1, yb(X1) + 0.012], ...edge.reverse(), [sailX(1.655), Math.min(1.655, edge[edge.length - 1][1] - 0.004)]];
@@ -325,12 +325,12 @@ export function buildCab(root) {
   const bends = new Map(), bendAt = (q) => {
     const k = Math.round(q * 1e6); let r = bends.get(k); if (r) return r; const u = 0.5 + q / 2, f = 1 - Math.abs(q) ** 8, V = (p) => new THREE.Vector3(...p);
     let lo = 0.80, hi = 1; for (let i = 0; i < 30; i++) { const v = (lo + hi) / 2, p = glassPoint(u, v); if (p[1] > roofTop(p[0], p[2])) hi = v; else lo = v; }
-    const v1 = Math.abs(q) > 0.9999 ? 1 : (lo + hi) / 2, C = V(glassPoint(u, v1)), z0 = (x) => (x < WS.tx - 1e-3 ? q * zSide(x) : C.z), x0 = C.x - 0.130 * f - 0.004, top = (x) => { const z = z0(x); return V([x, roofTop(x, z) + blendY(x, z), z]); }, A = top(x0), a2 = v1 - (0.100 * f + 0.004) / 0.86 - 0.870, v2 = 0.870 + 0.5 * (a2 + Math.sqrt(a2 * a2 + 0.0004)), B = V(glassPoint(u, v2));
-    const tA = top(x0).sub(top(x0 - 0.002)).normalize(), tB = V(glassPoint(u, v2 + 0.002)).sub(B).normalize(); r = { x0, A, B, v2, vJ: jointV(q) + 0.004, u, P: [A, A.clone().addScaledVector(tA, A.distanceTo(C) / 2), C, B.clone().addScaledVector(tB, B.distanceTo(C) / 2), B] }; bends.set(k, r); return r;
+    const v1 = Math.abs(q) > 0.9999 ? 1 : (lo + hi) / 2, C = V(glassPoint(u, v1)), zT = q * zSide(WS.tx - 1e-3), z0 = (x) => (x < WS.tx - 1e-3 ? q * zSide(x) : zT + (C.z - zT) * Math.min(1, (x - WS.tx + 1e-3) / Math.max(0.004, C.x - WS.tx))), x0 = C.x - 0.130 * f - 0.004, top = (x) => { const z = z0(x); return V([x, roofTop(x, z) + blendY(x, z), z]); }, A = top(x0), a2 = v1 - (0.100 * f + 0.004) / 0.86 - 0.870, v2 = 0.870 + 0.5 * (a2 + Math.sqrt(a2 * a2 + 0.0004)), B = V(glassPoint(u, v2));
+    const tA = top(x0 + 0.010).sub(top(x0 - 0.010)).normalize(), tB = V(glassPoint(u, v2 + 0.002)).sub(B).normalize(); r = { x0, z0, A, B, v2, vJ: jointV(q) + 0.004, u, P: [A, A.clone().addScaledVector(tA, A.distanceTo(C) / 2), C, B.clone().addScaledVector(tB, B.distanceTo(C) / 2), B] }; bends.set(k, r); return r;
   };
   const A1 = 0.72, A2 = 0.92, panelAt = (a, b, drop = 0) => {
     const q = 2 * b - 1, F = bendAt(q), x0 = xRear(q);
-    if (a <= A1) { const x = x0 + (F.x0 - x0) * (a / A1) ** 1.35, z = q * zSide(Math.min(WS.tx - 1e-3, x)); return [x, roofTop(x, z) + blendY(x, z) - drop, z]; }
+    if (a <= A1) { const x = x0 + (F.x0 - x0) * (a / A1) ** 1.35, z = F.z0(x); return [x, roofTop(x, z) + blendY(x, z) - drop, z]; }
     if (a <= A2) { const t = (a - A1) / (A2 - A1), u = 1 - t, w = [u ** 4, 4 * u ** 3 * t, 6 * u * u * t * t, 4 * u * t ** 3, t ** 4], p = [0, 0, 0]; F.P.forEach((v, i) => { p[0] += v.x * w[i]; p[1] += v.y * w[i]; p[2] += v.z * w[i]; }); p[1] -= drop; return p; }
     const t = (a - A2) / (1 - A2), p = glassPoint(F.u, F.v2 + (F.vJ - F.v2) * t); p[1] -= drop; return p;
   };

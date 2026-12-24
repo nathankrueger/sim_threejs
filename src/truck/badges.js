@@ -98,9 +98,9 @@ export function fenderVent(P0, flip) {
   const outer = VENT.filter((p) => p[0] > 0.004), rim = (x, y) => { let d = 1; for (let i = 1; i < outer.length; i++) d = Math.min(d, seg([x, y], outer[i - 1], outer[i])); return d; };
   const slot = ([y1, y0]) => { const Y = [0, 1, 2, 3, 4].map((i) => lerp(y0, y1, i / 4)), a = Y.map((y) => [plateX(y) + 0.0092, y]), b = Y.map((y) => [ventX(y) - 0.0125, y]).reverse(); return [...a, ...b]; };
   const round = (L) => fillet(L, L.map((_, i) => (i % 5 === 0 || i % 5 === 4 ? 0.0032 : 0)), 5);
-  add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
+  add(wrapOn(relief(grow(VENT, 0.0022).map(([x, y]) => [Math.max(0.0021, x), y]), [grow(VENT, -0.0040)], () => 0.0012, { cell: 0.02, roll: 0.0006, skirt: -0.010 }), P), TM.blackOut(), 'fenderVentGasket');
   // moulded frame: bevelled rim along the front, flat field (let in 4 mm under the plate), a bridge between the openings
-  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * Math.min(1, rim(x, y) / 0.0085) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8240, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0024, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
+  add(wrapOn(relief(VENT, SLOTS.map((s) => round(slot(s))), (x, y) => 0.0038 + 0.0046 * (1 - (1 - Math.min(1, rim(x, y) / 0.0110)) ** 2) - 0.0045 * ss(0.0025, 0.0070, Math.min(plateX(y) - x, y - 0.8240, 1.3030 - y)), { cell: 0.009, k: 3, roll: 0.0024, skirt: 0, holeSkirt: -0.017, step: 0.010 }), P), TM.charcoal(), 'fenderVent');
   // behind each opening: an upright divider in the middle, 3 mm louvres every 8 mm ahead of it, behind it a smooth floor climbing rearward (0230)
   for (const s of SLOTS) {
     const y0 = s[1] - 0.001, y1 = s[0] + 0.001, X = (a, y) => lerp(plateX(y) + 0.0082, ventX(y) - 0.0115, a), Q = (h) => (a, b) => { const y = lerp(y0, y1, b), x = X(a, y), p = P(x, y), N = frameAt(P, x, y, 0.002)[2], d = h(a, y); return [p[0] + N.x * d, p[1] + N.y * d, p[2] + N.z * d]; };
@@ -113,8 +113,9 @@ export function fenderVent(P0, flip) {
   }
   // chrome plate: flat face, broad bevel round its free edges
   const E = plateEdge.slice(1).reduce((o, p) => (o.push(p), o), [[0.0035, 0.8240]]), L = dense(E, 0.004), inn = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [Math.max(0.0035, p[0] - (b[1] - a[1]) / l * 0.0085), p[1] + (b[0] - a[0]) / l * 0.0085]; });
+  { const far = (p) => Math.min(...L.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))); let last = null; inn.forEach((p, i) => { if (p[0] > 0.0036 && far(p) < 0.0081) inn[i] = last || p; else last = p; }); }      // no folds where the edge turns in less than the bevel's width
   const H0 = 0.0086, H1 = 0.0122;
-  add(film(P, [{ outer: inn }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
+  add(film(P, [{ outer: inn.filter((p, i) => !i || p !== inn[i - 1]) }], H1), TM.badgeChrome(), 'fenderPlate');   // same edge points as the bevel: no seam
   { const pos = [], idx = [], lay = [[L, 0.0040], [L, H0], [L, H0], [inn, H1]]; for (const [Q, h] of lay) for (const p of Q) { const q = P(p[0], p[1]), N = frameAt(P, p[0], p[1], 0.002)[2]; pos.push(q[0] + N.x * h, q[1] + N.y * h, q[2] + N.z * h); } const n = L.length;
     for (const r of [0, 2]) for (let i = 0; i < n - 1; i++) { const a = r * n + i, b = a + n; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, TM.badgeChrome(), 'fenderPlateBevel'); }

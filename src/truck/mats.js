@@ -37,7 +37,7 @@ function glossyCoat(m) {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-{ vec3 pr = clearcoatRadiance * 1.7; clearcoatRadiance = pr / (1.0 + dot(pr, vec3(0.333)) * 0.06); }   // glassy top coat: sky and trunks read on the doors
+{ vec3 pr = clearcoatRadiance * 1.7; float gz = 1.0 - saturate(dot(geometryClearcoatNormal, geometryViewDir)); gz *= gz; gz *= gz; clearcoatRadiance = pr / (1.0 + dot(pr, vec3(0.333)) * (0.06 + 0.9 * gz)); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
 #endif
 #include <lights_fragment_end>
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
@@ -45,7 +45,7 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.9));
   clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));   // sun glint stays under the bloom threshold
 #endif`);
   };
-  m.customProgramCacheKey = () => 'truckPaintCoat';
+  m.customProgramCacheKey = () => 'truckPaintCoat2';
   return m;
 }
 
@@ -58,13 +58,14 @@ function glaze(m, gain = 1.8, back = 1) {      // back: how much of the tint cou
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-{ vec3 wr = clearcoatRadiance * (gl_FrontFacing ? ${gain.toFixed(2)} : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= gl_FrontFacing ? 1.0 : 0.3; }
+{ float gz = 1.0 - saturate(dot(geometryClearcoatNormal, geometryViewDir)); gz *= gz;      // at a glancing angle glass mirrors nearly everything: no more than there is
+  vec3 wr = clearcoatRadiance * (gl_FrontFacing ? mix(${gain.toFixed(2)}, 0.8, gz) : 0.35); clearcoatRadiance = wr / (1.0 + dot(wr, vec3(0.333)) * 0.06); radiance *= gl_FrontFacing ? 1.0 : 0.3; }
 #endif
 #include <lights_fragment_end>
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.9));`)
       .replace('#include <opaque_fragment>', `${back < 1 ? `if ( ! gl_FrontFacing ) diffuseColor.a *= ${back.toFixed(2)};\n` : ''}gl_FragColor = vec4( max( outgoingLight - totalDiffuse, 0.0 ) + totalDiffuse * diffuseColor.a, diffuseColor.a );`);
   };
-  m.customProgramCacheKey = () => 'glaze|' + gain + '|' + back;
+  m.customProgramCacheKey = () => 'glaze2|' + gain + '|' + back;
   return m;
 }
 
