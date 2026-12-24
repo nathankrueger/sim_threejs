@@ -12,6 +12,10 @@ The owner wants `docs/CORRECTIONS.md` and `docs/EFFORT.md` to be up to date in e
 
 Mark a correction as fixed only when the fix has been checked in a render or a test.
 
+## Before anything goes live
+
+Publish only with `scripts/publish.sh`. It runs `node scripts/release-check.mjs DIR` on the exact files that will be served: as a computer, a phone, devices without optional abilities, and Safari's engine; every shader accepted, no error, no missing file, every view compared with the plain way of drawing, doors and Explode used once. If it fails, nothing is published. Never go around it, and do not call work finished on the strength of the development version alone: a build once went live that drew half the truck black on a MacBook, because only the development version had been looked at. When a new shortcut or a new kind of failure appears, add it to the check.
+
 ## Working rules
 
 - Tests: `./run_tests.sh` (docs/ARCHITECTURE.md explains the suites). `node scripts/sundots.mjs` searches for stray bright dots, `node scripts/leaks.mjs` for gaps in the shell.

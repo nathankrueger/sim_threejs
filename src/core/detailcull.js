@@ -50,7 +50,7 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     const was = cull.main, fr = cull.fr; cull.main = scene === app.scene && camera === app.camera; cull.fr = null; try { return render.call(this, scene, camera); } finally { cull.main = was; cull.fr = fr; } };
   THREE.Frustum.prototype.intersectsObject = function (object) {
     const p = object._part; if (!p) return seen.call(this, object);                                         // batch.js: a part that can be seen is drawn with its batch
-    if (app.explode?.active) return !app.batch.take(p, 0);
+    if (app.explode?.active) { const c = object._cull || note(object); if (c.dirty) app.batch.moved(p); return !app.batch.take(p, 0); }              // taken apart, everything shows; a hood shut meanwhile still moves (user)
     if (!seen.call(this, object)) return false; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
   };
   const seen = function (object) {
