@@ -153,7 +153,7 @@ export function clipCell(poly, x0, x1, y0, y1) {
 }
 
 /** Contoured body geometry (indexed, welded by the caller) + its outer outline. */
-export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 18, cell = 0.06, dense } = {}) {
+export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, cell = 0.06, dense } = {}) {
   const outline = outlineBuilder(corners, cornerRadii, { dense, column: { R: edgeRadii.at(-1), r: edgeRadii[0] } });
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
