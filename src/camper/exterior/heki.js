@@ -8,6 +8,7 @@ import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { frameGeometry, roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
+import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { cabinMats } from './fans.js';
@@ -78,9 +79,10 @@ export function buildHeki(app, group) {
   hinge.add(pane);
   const lidFrame = new THREE.Mesh(frameGeometry(sz + 0.16, sx + 0.16, 0.035, 0.03, { r: 0.075, rIn: 0.045 }), mat('plasticWhite'));
   lidFrame.rotation.x = -Math.PI / 2; lidFrame.rotation.z = Math.PI / 2; lidFrame.position.set(-(sx / 2 + 0.07), 0.01, 0); hinge.add(lidFrame);
-  // scissor stays (visible when open)
-  const stays = [];
-  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), mat('plasticGrey')); root.add(st); stays.push({ st, s }); }
+  // two flat stays carry the open lid (inferred: no photo shows the lid from the side). Each is pinned to the side of the lid's frame halfway back and slides with its foot
+  // on the curb; it keeps its length (tests/stays.test.mjs)
+  const SL = sx * 0.55 - 0.050, SZ = sz / 2 + 0.0826, stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0630, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(-sx * 0.55, 0.0060, s * SZ) }); }
 
   // interior frame on the (sloped) ceiling
   const inner = new THREE.Group();
@@ -177,17 +179,13 @@ export function buildHeki(app, group) {
       hinge.rotation.z = -THREE.MathUtils.degToRad(45) * ease.inOut(t);
       handle.rotation.z = Math.min(1, t * 4) * 0.45 + t * 0.55;   // the bow swings down first, then hangs from the rising lid
       for (const s of stays) {
-        const tip = new THREE.Vector3(-sx * 0.55, 0, s.s * (sz / 2 + 0.03)).applyAxisAngle(new THREE.Vector3(0, 0, 1), hinge.rotation.z).add(hinge.position);
-        const base = new THREE.Vector3(sx / 2 + 0.02, 0.05, s.s * (sz / 2 + 0.03));
-        const mid = base.clone().lerp(tip, 0.5);
-        s.st.position.copy(mid);
-        s.st.scale.set(1, 1, 1);
-        s.st.lookAt(tip.clone().applyMatrix4(root.matrixWorld));
-        s.st.scale.z = base.distanceTo(tip) / 0.01;
+        s.b.copy(s.q).applyAxisAngle(AX, hinge.rotation.z).add(hinge.position); const dy = s.b.y - s.a.y; s.a.x = s.b.x + Math.sqrt(SL * SL - dy * dy); s.foot.copy(s.a).y = 0.0570;
+        along.subVectors(s.b, s.a).normalize(); s.st.position.copy(s.a).lerp(s.b, 0.5); s.st.quaternion.setFromRotationMatrix(turn.makeBasis(AX, side.crossVectors(along, AX), along));
         s.st.visible = t > 0.03;
       }
     },
   });
+for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * (sz / 2 + 0.0800)], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
   const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
   const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
   const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };
