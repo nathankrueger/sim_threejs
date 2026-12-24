@@ -56,9 +56,9 @@ export const D = {
   bed: { ...TRUCK.bed, railY: 1.445 },
   bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.205, bedBotY: 0.6,
   flareX: [-0.99, 0.95], flareTopY: 1.29,
-  rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.815, botY: 0.53 }, // Ford: rear overhang 52.0"
+  rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.785, botY: 0.53 }, // Ford: rear overhang 52.0"
   // ---- running boards / frame
-  boardX: [TRUCK.rearDoorX + 0.04, TRUCK.frontDoorX - 0.1],
+  boardX: [1.590, 3.715],                      // caps included (0230, 7811, 6271)
   frameHalfW: 0.475, frameTopY: 0.74, frameBotY: 0.52,
   hx: TRUCK.seats.driver.x,
   eye: TRUCK.seats.driverEye,

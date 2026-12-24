@@ -65,8 +65,8 @@ const sides = (g, name, f) => { for (const s of [1, -1]) { const h = new THREE.G
 
 const CEIL = 0.934, ZI = 0.885;                 // underside of the bed floor; inner face of the double-walled bed side
 const RA = D.rearArch, FX = D.frontAxleX, WY = D.wheelY, ZF = D.frameHalfW + 0.035;
-/** Frame rail: bottom and top edge. Level under the cab, up over the rear axle and on to the bumper. */
-const RAIL = [[-1.24, 0.700, 0.895], [0.72, 0.700, 0.895], [0.86, 0.672, 0.870], [1.04, 0.565, 0.765], [1.16, 0.520, 0.720], [D.frontBumperX - 0.35, 0.520, 0.720]];
+/** Frame rail: bottom and top edge. Level under the cab, up over the rear axle and on to the bumper, whose deck lies over their low ends. */
+const RAIL = [[-1.24, 0.700, 0.762], [-1.131, 0.700, 0.762], [-1.130, 0.700, 0.895], [0.72, 0.700, 0.895], [0.86, 0.672, 0.870], [1.04, 0.565, 0.765], [1.16, 0.520, 0.720], [D.frontBumperX - 0.35, 0.520, 0.720]];
 const railAt = (x) => { for (let i = 1; i < RAIL.length; i++) if (x <= RAIL[i][0]) { const a = RAIL[i - 1], b = RAIL[i], t = Math.max(0, (x - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } return RAIL[RAIL.length - 1].slice(1); };
 
 function wheelHousings(root) {
@@ -91,24 +91,24 @@ function frame(root) {
     beam(w(ZF - 0.010, ZF, (a, b) => ({ y0: a, y1: b })), UM.frame(), 'frameWeb', g);
     beam(w(ZF - 0.070, ZF - 0.010, (a) => ({ y0: a, y1: a + 0.010 })), UM.frame(), 'frameFlange', g);
     beam(w(ZF - 0.070, ZF - 0.010, (a, b) => ({ y0: b - 0.010, y1: b })), UM.frame(), 'frameFlange', g);
-    beam(w(ZF - 0.070, ZF - 0.062, (a, b) => ({ y0: a + 0.010, y1: b - 0.010 })).slice(3), UM.frame(), 'frameBoxed', g);   // boxed from the cab forward
+    beam(w(ZF - 0.070, ZF - 0.062, (a, b) => ({ y0: a + 0.010, y1: b - 0.010 })).slice(5), UM.frame(), 'frameBoxed', g);   // boxed from the cab forward
     // holes and bolt heads along the web (6810 shows pairs of them behind the wheel and ahead of it)
     for (const [x, dy, r] of [[-1.05, 0.05, 0.012], [-0.92, 0.10, 0.010], [-0.86, 0.10, 0.010], [-0.52, 0.06, 0.014], [-0.38, 0.13, 0.010], [0.28, 0.12, 0.010], [0.40, 0.06, 0.014], [0.52, 0.13, 0.010], [0.60, 0.13, 0.010]]) { const y = railAt(x)[0] + dy; rod([x, y, ZF], [x, y, ZF + 0.007], r, UM.cast(), 'frameBolt', g); }
     // bed mounts: a low channel on the rail, tight under the bed floor
     box(-1.10, 0.80, 0.895, CEIL, ZF - 0.060, ZF - 0.012, UM.frame(), 'bedMountRail', g);
     for (const x of [-0.98, -0.30, 0.45]) box(x - 0.045, x + 0.045, 0.800, 0.905, ZF, ZF + 0.030, UM.frame(), 'bedMountBracket', g);
     // plate from the rail down to the rear tie-down's receiver
-    box(-1.091, -0.981, 0.520, 0.760, ZF, ZF + 0.008, UM.frame(), 'tiedownHanger', g);
+    box(-1.203, -1.093, 0.505, 0.760, ZF, ZF + 0.008, UM.frame(), 'tiedownHanger', g);
   });
   for (const x of [5.0, 3.8, 2.95]) box(x - 0.04, x + 0.04, 0.545, 0.655, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
-  for (const [x, y0, y1] of [[0.455, 0.592, 0.830], [-0.30, 0.790, 0.890], [-1.18, 0.730, 0.830]]) box(x - 0.045, x + 0.045, y0, y1, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
+  for (const [x, y0, y1] of [[0.455, 0.592, 0.830], [-0.30, 0.790, 0.890], [-1.075, 0.730, 0.830]]) box(x - 0.045, x + 0.045, y0, y1, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
   box(2.16, 2.24, 0.635, 0.705, -ZF + 0.012, ZF - 0.012, UM.frame(), 'crossMember', root);
   // the one behind the cab arches over the tank and carries the driveshaft's centre bearing
   box(1.42, 1.50, 0.752, 0.790, -ZF, ZF, UM.frame(), 'crossMember', root); for (const z of [-ZF, ZF - 0.012]) box(1.42, 1.50, 0.640, 0.752, z, z + 0.012, UM.frame(), 'crossMemberFoot', root); for (const z of [-0.030, 0.118]) box(1.440, 1.480, 0.545, 0.752, z, z + 0.012, UM.frame(), 'carrierBracket', root);
   for (const x of [-1.02, -0.70, 0.60, 0.92, 1.24]) box(x - 0.035, x + 0.035, 0.900, CEIL, -0.880, 0.880, UM.frame(), 'bedSill', root);       // hat sections under the bed floor
   // hitch: cross tube between two side plates, the receiver welded to its middle (5911)
   box(-1.262, -1.192, 0.462, 0.528, -0.500, 0.500, UM.frame(), 'hitchTube', root);
-  for (const s of [1, -1]) box(-1.262, -1.160, 0.462, 0.780, Math.min(s * 0.430, s * 0.442), Math.max(s * 0.430, s * 0.442), UM.frame(), 'hitchPlate', root);
+  for (const s of [1, -1]) box(-1.262, -1.160, 0.462, 0.760, Math.min(s * 0.430, s * 0.442), Math.max(s * 0.430, s * 0.442), UM.frame(), 'hitchPlate', root);
 }
 
 /** Axle housing seen from every side: cover, ring-gear bulge, long nose to the pinion; axis along x, the cover at -dir. */

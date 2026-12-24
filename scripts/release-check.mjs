@@ -77,5 +77,6 @@ async function check(run) {
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all(process.env.ONE ? [two(0)] : [two(0), two(1)]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async (i) => { if (i) await new Promise((r) => setTimeout(r, 45000)); while (runs.length) { await room(); const n = runs.shift(); if (!n) break; let clock; await Promise.race([check(n), new Promise((r) => { clock = setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT); })]); clearTimeout(clock); } };      // the clock stops when the run is through: once it went off half an hour after a run that had passed
+ await Promise.all(process.env.ONE ? [two(0)] : [two(0), two(1)]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);

@@ -627,8 +627,8 @@ export class App {
     this._pickT = this.time; this._pickKey = key;
     if (this.isTouch && !this.locked && this.mode === 'orbit') { this._mouse = null; }
     let hit = null;
-    if (this.locked) hit = this.picker.pick(0, 0);
-    else if (this._mouse) hit = this.picker.pick(...this._unwarp(this._mouse[0], this._mouse[1]));
+    if (this.locked) hit = this.picker.pick(0, 0, true);
+    else if (this._mouse) hit = this.picker.pick(...this._unwarp(this._mouse[0], this._mouse[1]), true);
     const e = hit ? hit.entry : null;
     if (e !== this._hover) {
       this._hover = e;
