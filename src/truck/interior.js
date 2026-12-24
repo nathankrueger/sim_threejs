@@ -138,7 +138,7 @@ export function buildInterior(app, root, { cab }) {
   const headliner = new THREE.MeshStandardMaterial({ color: 0x262524, roughness: 0.95, side: THREE.DoubleSide });
   // moulded shell following the roof 3 cm below the sheet metal, ending in a slim header at the glass
   const zc = (v) => (v - 0.5) * 2 * (D.roofRailHalfW - 0.015), hlY = (x, z) => roofY(x, z) - 0.03;
-  const xf = (z) => TX + 0.04 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
+  const xf = (z) => TX + 0.09 * Math.max(0, 1 - (z / D.windshield.tw) ** 2);
   const hl = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v), x = 1.514 + u * (xf(z) - 0.092 - 1.514); return [x, hlY(x, z), z]; }, 40, 36), headliner); hl.name = 'headliner'; hl.receiveShadow = true; g.add(hl);
   const headerTrim = new THREE.Mesh(patchQuad((u, v) => { const z = zc(v) * 0.92, x0 = xf(z) - 0.10, x1 = xf(z) - 0.004, y0 = hlY(x0, z) - 0.0025, y1 = D.windshield.ty - 0.016 - WSC * (z / D.windshield.tw) ** 2 - cornerDrop(x1, z / D.windshield.tw), x = x0 + (x1 - x0) * u; return [x, y0 + (y1 - y0) * u - 0.006 * Math.sin(u * Math.PI), z]; }, 8, 36), std('headerTrim', { color: 0x252526, roughness: 0.9, side: THREE.DoubleSide })); headerTrim.name = 'headerTrim'; g.add(headerTrim);
   const backTrim = new THREE.Mesh(patchQuad((u, v) => { const y = floorY + (D.roofRailY - 0.012 - floorY) * v; return [backX(y) + 0.030, y, (1 - 2 * u) * Math.min(0.90, ghZ(y) - 0.045)]; }, 2, 14), new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9, side: THREE.DoubleSide }));   // leans and narrows with the cab
