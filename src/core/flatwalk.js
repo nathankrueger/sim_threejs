@@ -12,7 +12,7 @@ const clear = (m) => m.transparent === true && m.opacity === 0 && !m.depthWrite 
 
 export function installFlatWalk(app) {
   const r = app.renderer, scene = app.scene, cull = app.detailCull, fast = app.fast; if (!cull || !fast?.nodes) return null;
-  const M = new THREE.Matrix4(), frames = Array.from({ length: 4 }, () => new THREE.Frustum()), P = new Float64Array(24), out = []; let depth = -1, away = null, version = -1;
+  const M = new THREE.Matrix4(), crop = new THREE.Matrix4(), frames = Array.from({ length: 4 }, () => new THREE.Frustum()), P = new Float64Array(24), out = []; let depth = -1, away = null, version = -1;
   let list = [], up = null, keep = [], par = null, shown = new Uint8Array(0), draw = [], at = null, own = null, room = null, mask = null, stay = null, part = [], where = null, seenAt = -1, ball = new Float64Array(0), kids = [], fine = false, frame = -1;
   // what can matter for a picture: things to draw, lamps, and what they hang on
   const gather = () => {
@@ -36,7 +36,11 @@ export function installFlatWalk(app) {
   const sync = () => { if (fast.version < 0) return false; if (version !== fast.version) gather(); if (!fine) return false; if (frame !== fast.frame) { frame = fast.frame; refresh(); } if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } } return true; };
   const walk = (cam) => {
     if (!sync()) return;
-    const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, B = app.batch, k2 = (cull.k / cull.minPx) ** 2; F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+    const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, B = app.batch, k2 = (cull.k / cull.minPx) ** 2; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    // a mirror fills only its own part of the picture (scissor, mirrors.js): what lies outside it need not be drawn at all
+    const t = r.getRenderTarget(), v = t?.viewport, c = t?.scissor; if (t?.scissorTest && c.z > 0 && c.w > 0) { const x0 = Math.max(-1, 2 * (c.x - v.x) / v.z - 1), x1 = Math.min(1, 2 * (c.x + c.z - v.x) / v.z - 1), y0 = Math.max(-1, 2 * (c.y - v.y) / v.w - 1), y1 = Math.min(1, 2 * (c.y + c.w - v.y) / v.w - 1);
+      if (x1 > x0 && y1 > y0) M.premultiply(crop.set(2 / (x1 - x0), 0, 0, -(x1 + x0) / (x1 - x0), 0, 2 / (y1 - y0), 0, -(y1 + y0) / (y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1)); }
+    F.setFromProjectionMatrix(M, cam.coordinateSystem, cam.reversedDepth); app.batch?.frame?.(cam, F);
     for (let q = 0; q < 6; q++) { const p = F.planes[q]; P[q * 4] = p.normal.x; P[q * 4 + 1] = p.normal.y; P[q * 4 + 2] = p.normal.z; P[q * 4 + 3] = p.constant; }
     if (main) cull.fr ||= F;
     out.length = 0;

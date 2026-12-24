@@ -603,5 +603,5 @@ function installProbes(app) {
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) { const g = Math.max(1, written / 0.74); app.bloom.strength = 0.2 / Math.pow(g, 0.9); }
   });
-  return { probes, shared, busy: () => probes.some((p) => p.todo > 0 || p.face >= 0), get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
+  return { probes, shared, busy: () => !settled || probes.some((p) => p.todo > 0 || p.face >= 0), get viewK() { return viewK; }, status: () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo })), get adapt() { return adapt; }, get outLum() { return outLum; } };
 }

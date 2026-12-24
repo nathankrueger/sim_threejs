@@ -148,6 +148,8 @@ export function installBatches(app, { least = 2 } = {}) {
       if (q && st.fine) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
       p.z = z; L.push(p); return true;
     },
+    /** flatwalk.js knows the edges already (a mirror's are narrower than its camera's) */
+    frame(cam, F) { const e = eyes[Math.max(0, depth)]; if (e && e.cam === cam) { e.fr.copy(F); e.planes = e.fr.planes; e.framed = true; } },
     /** the eye of the picture being drawn and the edges of what it sees */
     eye(cam) { const e = eyes[Math.max(0, depth)]; if (!e || e.cam !== cam || !e.cone) return null; if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(cam.matrixWorld); }
       if (!e.framed) { e.framed = true; e.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); e.planes = e.fr.planes; } return e; },
