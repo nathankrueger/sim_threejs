@@ -150,7 +150,7 @@ export function buildDoor(app, group) {
     const rail = new THREE.Mesh(new THREE.ExtrudeGeometry(bead, { depth: lw, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -lw / 2).rotateY(Math.PI / 2), blindMat); rail.name = 'doorShadeRail' + key; rail.position.set(0, top, zs - 0.004); rail.castShadow = true; door.add(rail);
     const act = new Actuator({ duration: 1.1, ease: ease.inOut, value: 0, apply: (t) => { rail.position.y = top + sh.set(t) - 0.006; }, onStart: () => playSfx('whoosh', sh.mesh, { zone: 'camper', volume: 0.2 }), onArrive: () => playSfx('click', sh.mesh, { zone: 'camper', volume: 0.25 }) });
     markDynamic(sh.mesh, rail); shadeParts.push(sh.mesh, rail); shadeActs.push(act);
-    registerInteractable([sh.mesh, rail], { id: 'door.shade' + key, label: `Door shade (${nm} window)`, group: 'Entry', action: () => act.toggle(), state: () => (act.target > 0.5 ? 'Up (window open to view)' : 'Down'), verb: () => (act.target > 0.5 ? 'Pull down' : 'Push up') });
+    registerInteractable([sh.mesh, rail, bf, back], { id: 'door.shade' + key, label: `Door shade (${nm} window)`, group: 'Entry', action: () => act.toggle(), state: () => (act.target > 0.5 ? 'Up (window open to view)' : 'Down'), verb: () => (act.target > 0.5 ? 'Pull down' : 'Push up') });
   });
   (app.daylight ||= {}).door = () => 1 - 0.95 * (1 - (shadeActs[0].value + shadeActs[1].value) / 2);          // share of the daylight that gets past the shades
   let locked = false;
