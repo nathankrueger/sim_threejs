@@ -22,8 +22,22 @@ const packed = () => {
   } };
 };
 
+// three.js asks for a program that is ready before it compiles one (src/core/preheat.js)
+const readyPrograms = () => { let done = 0; return { name: 'ready-programs', apply: 'build', transform(code, id) {
+  if (!/three\/build\/three\.module\.js/.test(id)) return null;
+  const swap = (from, to) => { if (code.split(from).length !== 2) this.error(`three.js has changed: "${from.slice(0, 50)}" (vite.config.js, ready-programs)`); code = code.replace(from, () => to); };
+  swap('const program = gl.createProgram();', 'let program;');
+  swap('const glVertexShader = WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );', `const attribute0 = parameters.index0AttributeName !== undefined ? parameters.index0AttributeName : parameters.hasPositionAttribute === true ? 'position' : '';
+	const early = globalThis.__readyProgram ? globalThis.__readyProgram( gl, vertexGlsl, fragmentGlsl, attribute0 ) : undefined;
+	program = early ? early.program : gl.createProgram();
+	const glVertexShader = early ? early.vertexShader : WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );`);
+  swap('const glFragmentShader = WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );', 'const glFragmentShader = early ? early.fragmentShader : WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );\n\tif ( ! early ) {');
+  swap('gl.linkProgram( program );', 'gl.linkProgram( program );\n\t}');
+  done++; return { code, map: null };
+}, buildEnd() { if (!done) this.warn('three.js was not changed: programs will not be ready early'); } }; };
+
 export default defineConfig(({ command }) => ({
-  plugins: [packed()],
+  plugins: [packed(), readyPrograms()],
   define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev') },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
   // (with several servers running, for tests and screenshots, that made page loads fail with 504)

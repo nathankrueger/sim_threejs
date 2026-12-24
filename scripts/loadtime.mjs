@@ -24,6 +24,7 @@ async function visit(kind, rate) {
     let got = 0, files = 0, busy = 0; await c.send('Network.enable');
     await c.send('Network.emulateNetworkConditions', { offline: false, latency: LINKS[rate]?.[0] ?? 40, downloadThroughput: bytes, uploadThroughput: bytes / 4 });
     c.on('Network.dataReceived', (e) => { got += e.encodedDataLength; }); c.on('Network.requestWillBeSent', () => { files++; busy++; }); c.on('Network.loadingFinished', () => busy--); c.on('Network.loadingFailed', () => busy--);
+    await p.goto(`http://localhost:${port}/favicon.svg`); await p.waitForTimeout(300); got = files = 0;             // come from another site, like a visitor: leaving the browser's own blank page holds up the graphics
     const t0 = Date.now(), at = () => (Date.now() - t0) / 1000; await p.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'commit', timeout: limit });
     await p.waitForFunction(() => window.__ready, null, { timeout: limit, polling: 100 }); const open = at(), openMB = got / 1e6;
     const all = p.waitForFunction(() => window.__photoReady && window.__giReady, null, { timeout: limit, polling: 200 }).then(() => ({ t: at(), mb: got / 1e6 }), () => null);

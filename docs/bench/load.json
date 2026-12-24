@@ -3,24 +3,6 @@
  "visits": [
   {
    "kind": "pc",
-   "rate": 1000,
-   "open": 25.1,
-   "openMB": 41.2,
-   "full": 25.2,
-   "fullMB": 41.2,
-   "files": 69
-  },
-  {
-   "kind": "phone",
-   "rate": 1000,
-   "open": 18.4,
-   "openMB": 13.2,
-   "full": 18.5,
-   "fullMB": 13.2,
-   "files": 69
-  },
-  {
-   "kind": "pc",
    "rate": 50,
    "open": 25.3,
    "openMB": 27.5,
@@ -74,6 +56,24 @@
    "full": 34.1,
    "fullMB": 13.2,
    "files": 69
+  },
+  {
+   "kind": "pc",
+   "rate": 1000,
+   "open": 19,
+   "openMB": 41.2,
+   "full": 19.1,
+   "fullMB": 41.2,
+   "files": 70
+  },
+  {
+   "kind": "phone",
+   "rate": 1000,
+   "open": 12.4,
+   "openMB": 13.2,
+   "full": 12.5,
+   "fullMB": 13.2,
+   "files": 70
   }
  ]
 }

@@ -1,0 +1,45 @@
+{
+ "made": "2026-12-24",
+ "views": {
+  "exterior": {
+   "ms": 36,
+   "calls": 1178,
+   "ktris": 3883
+  },
+  "stern": {
+   "ms": 28.3,
+   "calls": 999,
+   "ktris": 3211
+  },
+  "nose": {
+   "ms": 29.1,
+   "calls": 1024,
+   "ktris": 3292
+  },
+  "kitchen": {
+   "ms": 36,
+   "calls": 869,
+   "ktris": 3019
+  },
+  "aisle": {
+   "ms": 37.6,
+   "calls": 1294,
+   "ktris": 3587
+  },
+  "bed": {
+   "ms": 31.5,
+   "calls": 947,
+   "ktris": 2041
+  },
+  "cab": {
+   "ms": 28.6,
+   "calls": 449,
+   "ktris": 2523
+  },
+  "night": {
+   "ms": 34.8,
+   "calls": 987,
+   "ktris": 3553
+  }
+ }
+}
