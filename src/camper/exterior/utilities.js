@@ -111,7 +111,7 @@ export function buildUtilities(app, group) {
   for (const { x: sx, y: sy } of OPENINGS.speakers) {
     const w = onWall('right', sx, sy, 0);
     const grey = new THREE.MeshStandardMaterial({ color: 0xc9cbcc, roughness: 0.55 });
-    const ring = lathe([[0.058, 0], [0.079, 0], [0.079, 0.006], [0.07, 0.014], [0.058, 0.014]], grey, { segments: 40 });
+    const ring = lathe([[0.058, -0.0035], [0.079, -0.0035], [0.079, 0.006], [0.07, 0.014], [0.058, 0.014], [0.058, -0.0035]], grey, { segments: 40 });
     ring.rotation.x = Math.PI / 2; ring.position.z = 0.003; w.add(ring);
     const grill = new THREE.Mesh(new THREE.CircleGeometry(0.06, 36), new THREE.MeshStandardMaterial({ color: 0x77797b, roughness: 0.8 }));
     grill.position.z = 0.006; w.add(grill);
