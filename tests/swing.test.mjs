@@ -47,3 +47,25 @@ test('doors, lids and drawers push or stop each other', { timeout: 100000 }, asy
   });
   console.log(`   ${r.n} fronts, ${r.pairs} pairs in ${r.ms} ms; limited each other:\n   ${r.met.join('\n   ')}`); assert.ok(r.n > 20); assert.deepEqual(r.out, []);
 });
+
+// A closed front lies ON its cabinet, its back 0 to 3 mm in front of the frame and all its thickness proud (3104, 3096, 3103). The drawer under the dinette
+// sat inside the panel (user, 2026-12-24). Rays from just inside the front's edges go straight back: on three sides at least they must meet the frame there
+// (where two doors meet there is no post behind the fourth). Set in on purpose: the lids of the cabover ledges (3079, 3083) and the mirror in its own frame.
+test('doors and drawer fronts lie on their cabinets, not in them', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&only=camperExterior,camperInterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'), ins = app.parts.camperInterior.group, fronts = [], movers = new Set(), fixed = [], out = [], max = []; app.root.updateMatrixWorld(true);
+    ins.traverse((o) => { if (o.isMesh && o.userData.front) { movers.add(o.userData.front.move); if (o.userData.front.id && !/^bed\.ledge|^bath\.medicine/.test(o.userData.front.id)) fronts.push(o); } });
+    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    ins.traverse((o) => { if (!o.isMesh || !shown(o)) return; for (let p = o; p; p = p.parent) if (movers.has(p)) return; for (const m of [o.material].flat()) m.side = THREE.DoubleSide; fixed.push(o); });
+    const ray = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), e = 0.005;
+    for (const f of fronts) {
+      f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi.z - min.z, L = THREE.MathUtils.lerp, side = {}; d.set(0, 0, -1).transformDirection(f.matrixWorld);
+      for (const [n, at] of Object.entries({ left: (k) => [min.x + e, L(min.y, hi.y, k)], right: (k) => [hi.x - e, L(min.y, hi.y, k)], bottom: (k) => [L(min.x, hi.x, k), min.y + e], top: (k) => [L(min.x, hi.x, k), hi.y - e] })) {
+        const g = [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => { ray.set(a.set(...at(k), hi.z).applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(fixed, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }).sort((x, y) => x - y); side[n] = g[2]; }      // the middle one of five
+      const ok = Object.values(side).filter((g) => g > -0.05 && g < 3); if (ok.length < 3) out.push(`${f.userData.front.id}: frame behind the front's back at ${Object.entries(side).map(([k, v]) => `${k} ${v === Infinity ? 'none' : v.toFixed(1) + ' mm'}`).join(', ')}`); else max.push(...ok);
+    }
+    return { out, n: fronts.length, max: Math.max(...max) };
+  });
+  console.log(`   ${r.n} fronts, at most ${r.max.toFixed(1)} mm in front of their frames`); assert.ok(r.n > 20, `only ${r.n} fronts found`); assert.deepEqual(r.out, []);
+});
