@@ -4,7 +4,7 @@
 // windshield: the padded A-pillar trims with the grab handle moulded into them and the tweeter let in below it (5488, 7874), and the
 // soft rails over the doors. Built right-hand side, mirrored for the left. Not in any photo, so inferred: the sill of the rear doors.
 import * as THREE from 'three';
-import { D, beltAt, GHO, ghZ, offPath, skinY } from './dims.js';
+import { D, beltAt, GHO, ghZ, mono, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { PM } from './doorpanel.js';
 import { bead, dense, fillet, lerp, sdf, ss } from './sculpt.js';
@@ -12,6 +12,7 @@ import { headY } from './overhead.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { label, labelMesh } from './dash-kit.js';
 import { FOOT } from './dash-low.js';
+import { carpetAt, wallN } from './footwell.js';
 
 const ribGeo = new THREE.CylinderGeometry(0.0034, 0.0034, 0.0640, 5, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);      // half round, lying across the sill
 const tile = (w, h, r) => shapeFrom(fillet([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, 3));
@@ -124,12 +125,15 @@ export function buildApertures(root, cab, mats) {
 
     // ---- sill: scuff plate with ribs across it, in one piece with the kick panel, a narrow strip below the dash's tan end piece (5491: 9 cm of plate, no paint to be seen from inside)
     {
-      const LOW = s < 0 ? FOOT.L : FOOT.R, rows = [], row = (O, I, t) => {      // from the seal to the footwell; `t`: 0 upright kick panel, 1 level sill
-        const o = (dx, dy, dz) => [O[0] + dx * (1 - t), O[1] - dy * t, O[2] + lerp(dz, dz * 0.65, t)], q = [o(0.0060, 0.0200, 0.0100), o(0.0035, 0.0080, 0.0095), o(0.0010, 0.0030, 0.0060)]; for (const f of [0, 0.06, 0.16, 0.34, 0.5, 0.66, 0.84, 0.94, 1]) q.push([lerp(O[0], I[0], f), lerp(O[1], I[1], f), lerp(O[2], I[2], f)]);
-        q.push([I[0] + 0.004 * (1 - t), I[1] - 0.004 * t, I[2] - 0.0015], [I[0] + 0.012 * (1 - t), I[1] - 0.010 * t, I[2] - 0.0025], [I[0] + 0.090 * (1 - t), I[1] - 0.016 * t, I[2] - 0.0045]); rows.push(q); };
-      for (const f of [0, 0.2, 0.5, 0.8, 1]) { const y = lerp(LOW + 0.010, 0.925, f); row([lerp(3.6605, 3.6525, f), y, lerp(0.8030, 0.8135, f)], [3.6650, y, 0.7680], 0); }
-      for (let i = 1; i <= 9; i++) { const u = (i / 9) * Math.PI / 2, k = Math.sin(u), c = Math.cos(u), x = 3.5525 + 0.100 * c; row([x, floorY + 0.0150 + 0.110 * (1 - k), plateZ(x)], [3.440 + 0.225 * c, floorY + 0.0135 + 0.1115 * (1 - k), lerp(0.7680, 0.7860, k)], k ** 2); }
-      for (const [x, i, z] of [[3.500, 3.410, 0.782], [3.460, 3.385, 0.776], [3.430, 3.365, 0.770], [3.400, 3.350, 0.764], [3.350, 3.330, 0.762], [3.300, 3.300, 0.762], ...[3.10, BP + 0.02, 2.30, X0].map((v) => [v, v, 0.762])]) row([x, floorY + 0.0150, plateZ(x)], [i, floorY + 0.0135, z], 1);
+      const L = s < 0, FO = L ? FOOT.L - 0.012 : FOOT.R, FI = L ? FOOT.L : 0.994, zK = L ? 0.7710 : 0.6970, xF = 3.7150, zF = (L ? wallN.L : wallN.R)(xF) - 0.0020, rows = [], row = (O, I, t) => {      // from the seal to the footwell; `t`: 0 upright kick panel, 1 level sill
+        const o = (dx, dy, dz) => [O[0] + dx * (1 - t), O[1] - dy * t, O[2] + lerp(dz, dz * 0.65, t)], q = [o(0.0060, 0.0200, 0.0100), o(0.0035, 0.0080, 0.0095), o(0.0010, 0.0030, 0.0060)]; for (const f of [0, 0.06, 0.16, 0.34, 0.5, 0.66, 0.84, 0.94, 1]) { const x = lerp(O[0], I[0], f), z = lerp(O[2], I[2], f); q.push([x, Math.max(lerp(O[1], I[1], 1 - (1 - f) ** (1 + 1.2 * Math.min(1, 4 * t * (1 - t)))), x > 3.1 && z < 0.775 ? carpetAt(x, z, L) + 0.0012 : 0), z]); }      // hollow where it turns up out of the sill, so that the liner's corner lies on it
+        const e = (I[2] - zF) * (1 - t); q.push([I[0] + 0.0035 * (1 - t), I[1] - 0.004 * t, I[2] - 0.0010 - e * 0.22], [I[0] + 0.012 * (1 - t), I[1] - 0.010 * t, I[2] - 0.0020 - e * 0.42], [lerp(xF, I[0], t), I[1] - 0.016 * t, lerp(zF, I[2] - 0.0045, t)]); rows.push(q); };      // round the corner and forward along the side wall (footwell.js)
+      // it goes up behind the foot of the dash and joins it there without a gap; the passenger's reaches 12 cm into the footwell (7874), the driver's 5 (5490)
+      for (const [dy, dx] of [[0.048, 0.0085], [0.0065, 0.0085], [-0.0015, 0.0012], [-0.012, 0]]) row([3.6605 + dx, FO + dy, 0.8030], [3.6650 + dx, L ? FI + dy : FI + Math.min(dy, 0.006), zK], 0);
+      for (const f of [0.2, 0.5, 0.8, 1]) { const y = lerp(FO - 0.012, 0.925, f); row([lerp(3.6605, 3.6525, f), y, lerp(0.8030, 0.8135, f)], [3.6650, y, zK], 0); }
+      const foot = mono([[3.500, 0.7620], [3.540, 0.7450], [3.556, 0.7265], [3.567, 0.7160], [3.608, 0.7000], [3.655, 0.6885]]);      // the passenger's inner edge at the floor: just under the liner's
+      for (let i = 1; i <= 9; i++) { const u = (i / 9) * Math.PI / 2, k = Math.sin(u), c = Math.cos(u), x = 3.5525 + 0.100 * c, r = Math.min(1, k / 0.60), q = Math.max(0, k - 0.60) / 0.40, X = lerp(3.655, 3.500, q); row([x, floorY + 0.0150 + 0.110 * (1 - k), plateZ(x)], L ? [3.440 + 0.225 * c, floorY + 0.0135 + 0.1115 * (1 - k), lerp(zK, 0.7630, ss(0, 0.8, k))] : k < 0.60 ? [lerp(3.6650, 3.655, r * r), lerp(0.925, floorY + 0.0140, r), lerp(zK, foot(3.655), r)] : [X, floorY + 0.0135, foot(X)], k ** 2); }
+      for (const [x, i, z] of [[3.500, L ? 3.410 : 3.460, L ? 0.762 : 0.764], [3.460, L ? 3.385 : 3.425, 0.762], [3.430, L ? 3.365 : 3.395, 0.762], [3.400, L ? 3.350 : 3.370, 0.762], [3.350, 3.330, 0.762], [3.300, 3.300, 0.762], ...[3.10, BP + 0.02, 2.30, X0].map((v) => [v, v, 0.762])]) row([x, floorY + 0.0150, plateZ(x)], [i, floorY + 0.0135, z], 1);
       put(webOut(rows, [-0.3, 1, -0.6]), black, 'scuffPlate');
       for (const [a, b] of [[CX + 0.16, BP - 0.10], [2.72, 3.3586]]) for (let x = b; x > a; x -= 0.045) { put(ribGeo, black, 'scuffRib', false).position.set(x, floorY + 0.0142, 0.8230); }
       // the painted step down to the rocker outside the seal; it stays clear of the door's trim
