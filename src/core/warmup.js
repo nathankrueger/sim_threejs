@@ -2,14 +2,14 @@
 // first frame, that came as one long freeze just after the loading screen (5 to 10 seconds on a phone). Here everything is sent beforehand, a few
 // milliseconds at a time, so that the page stays alive and the first real frame has nothing left to do.
 import { mirrorState } from './mirrors.js';
-import { pacer } from './pace.js';
+import { pacer, pause } from './pace.js';
 
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap', 'lightMap'];
 
 /** `sent(texture)`: called when a picture is on the chip (phones let go of their own copy then) */
 export async function warmUp(app, { sent,  slice = 14, batch = 12 } = {}) {
   const r = app.renderer, scene = app.scene, t0 = performance.now(); const pace = pacer(r.getContext(), { ahead: 1 }); let last = t0, worst = 0, sentPx = 0;
-  const rest = async (force) => { const now = performance.now(); if (!force && now - last < slice) return; worst = Math.max(worst, now - last); await new Promise((k) => setTimeout(k, 0)); last = performance.now(); };
+  const rest = async (force) => { const now = performance.now(); if (!force && now - last < slice) return; worst = Math.max(worst, now - last); await pause(); last = performance.now(); };
 
   // pictures
   const seen = new Set();

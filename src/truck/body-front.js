@@ -1,6 +1,7 @@
 // Front clip: fenders, hood (opens), grille, headlights, front bumper, badges.
 import * as THREE from 'three';
 import { lattice } from './sculpt.js';
+import { pause } from '../core/pace.js';
 import { D, sideS, fenderZ, SIDE, HOOD, NOSE, frontBow, noseX, shutZ, topSkin } from './dims.js';
 import { UM } from './underbody.js';
 import { TM } from './mats.js';
@@ -11,7 +12,7 @@ import { buildFrontFace, lampOutline } from './front-face.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function buildFront(root) {
+export async function buildFront(root) {
   const out = { lamps: {} };
   const paint = TM.paintOut();
 
@@ -87,15 +88,15 @@ export function buildFront(root) {
     const low = []; for (let i = 0; i <= 16; i++) { const x = 4.944 + 0.088 * (i / 16), z = fenderZ(x, 0.771, fW(x)); low.push([[x, 0.7705, s * (z - 0.0004)], [x, 0.7725, s * (z - 0.10)]]); }
     const lo = new THREE.Mesh(sheet(low), linerMat); lo.name = 'fenderFrontUnder'; root.add(lo);
     // fender rear return flange (behind the shut line)
-    const ret = new THREE.Mesh(patch((u, v) => { const p = fenderSection(XR)[Math.round(u * (fenderSection(XR).length - 1))]; return [XR, p[0], s * (p[1] - 0.025 * v)]; }, fenderSection(XR).length - 1, 1, { flip: s > 0 }), paint);
+    const sec = fenderSection(XR), ret = new THREE.Mesh(patch((u, v) => { const p = sec[Math.round(u * (sec.length - 1))]; return [XR, p[0], s * (p[1] - 0.025 * v)]; }, sec.length - 1, 1, { flip: s > 0 }), paint);
     ret.name = 'fenderReturn'; root.add(ret);
   }
 
   // ---------------------------------------------------------------------- hood
-  buildHood(root, out, paint);
+  await pause(); buildHood(root, out, paint);
 
   // ------------------------------------------ grille, headlamps, bumper (photo 9575)
-  buildFrontFace(root, out);
+  await pause(); buildFrontFace(root, out); await pause();
   // ----------------------------------------------------------------- badges
   // the moulding is stiff: it bridges the body's crease in one gentle curve instead of folding over it (9458, 6271)
   // the vent sits on the fender as built (its shoulder rounds over above 1.13 m), read off the same section
