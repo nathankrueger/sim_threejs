@@ -40,7 +40,7 @@ export function burnerFlames(burners, { y, r, tube = null }) {
         float u = abs( vF.x ), t = vF.y, w = 1.0 / ( 0.55 + 0.75 * t );
         float cone = smoothstep( 0.0, 0.16, 0.46 * ( 1.0 - t / 0.50 ) * w - u ) * smoothstep( 0.0, 0.05, t );                   // sharp inner cone
         float rim = cone * ( 0.55 + 0.45 * smoothstep( 0.24, 0.02, 0.46 * ( 1.0 - t / 0.50 ) * w - u ) );                       // brightest along its skin
-        float mantle = exp( - pow( u / ( 0.62 * sqrt( max( 1.0 - t, 0.0 ) ) + 0.05 ), 2.0 ) * 1.8 ) * pow( 1.0 - t, 0.9 ) * smoothstep( 0.0, 0.10, t );
+        float mantle = exp( - pow( u / ( 0.62 * sqrt( max( 1.0 - t, 0.0 ) ) + 0.05 ), 2.0 ) * 1.8 ) * pow( max( 1.0 - t, 0.0 ), 0.9 ) * smoothstep( 0.0, 0.10, t );
         vec3 c = vec3( 0.16, 0.46, 1.00 ) * rim * 1.25 + vec3( 0.035, 0.085, 0.62 ) * mantle * 0.95 + vec3( 0.16, 0.05, 0.40 ) * mantle * t * 0.35;
         gl_FragColor = vec4( c * selfGain * ( 0.75 + 0.25 * vL ) * vS, 1.0 );
       }`,

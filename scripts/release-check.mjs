@@ -7,11 +7,13 @@
 //      on a second page, and the two may differ by no more than two loads of the same page do. A shortcut that fails on this build shows here.
 //   4. pointing at things is quick (it happens with every move of the mouse)
 //   5. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
+//   6. with everything running that can run (stove, oven, engine, every lamp), by day and by night, no pixel is an invalid number (scripts/invalid.mjs)
 // "apple" draws in the order used on Apple's chips (app.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { chromium, webkit, devices } from 'playwright-core';
+import { invalidPixels } from './invalid.mjs';
 
 process.chdir(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; })), dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist');
@@ -82,7 +84,8 @@ async function check(run) {
     const stray = await page.evaluate(() => [window.__stray, window.__where()]); if (stray[0] || stray[1]) bad(run, `parts drawn where they are not: ${stray[0] || stray[1]}`);
     if (await page.evaluate(() => window.__app.explode.active)) bad(run, 'Explode does not close'); fs.writeFileSync(after, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64')); const [again] = compare(before, after); if (again > 1.2) bad(run, `after doors and Explode the picture is not the same: ${again} %`);
     const late = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(); return [gl.getError(), a.renderer.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).length]; }); if (late[0] || late[1]) bad(run, `after use: graphics error ${late[0]}, ${late[1]} programs refused`);
-    console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, pointing ${point.ms.toFixed(0)} ms, differences ${seen.join(', ')}, after use ${again}% (${((Date.now() - start) / 1000).toFixed(0)} s)`);
+    const inv = await page.evaluate(invalidPixels, { quick: run !== 'computer' }); if (inv.bad.length) bad(run, `${inv.bad.length} of ${inv.looked} pictures hold invalid pixels: ${inv.bad.slice(0, 3).map(([s, p, d, n, w]) => `${s}, ${p} → ${d}: ${n} (${w})`).join('; ')}`); for (const d of inv.dark) bad(run, d);
+    console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, pointing ${point.ms.toFixed(0)} ms, differences ${seen.join(', ')}, after use ${again}%, invalid pixels in ${inv.bad.length} of ${inv.looked} pictures (${((Date.now() - start) / 1000).toFixed(0)} s)`);
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
