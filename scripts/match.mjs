@@ -4,6 +4,7 @@
 //   node scripts/match.mjs solve PHOTO FILE [--guess=x,y,z@tx,ty,tz] [--save] FILE: [[X,Y,Z,u,v], …] rig point ↔ pixel of the photo (as listed by `points`); prints how far off each is
 //   node scripts/match.mjs shot PHOTO… [--time=0.5] [--ids=a+b] [--crop=u0,v0,u1,v1] [--js='…'] [--only=truck] [--q=high] [--size=1400]
 //                                                                          writes shots/match/PHOTO_{photo,sim,pair}.jpg
+//   node scripts/match.mjs set PHOTO [--ids=a+b] [--time=0.9] [--js=…] [--note=…] [--skip=why]   what has to be open or lit for this photo; --skip: it cannot be matched
 //   node scripts/match.mjs list                                            photos with a saved camera
 //   node scripts/match.mjs serve PORT                                      keeps one simulator open; add --via=PORT to `points` and `shot` and they answer in seconds.
 //                                                                          After a change of the code: node scripts/match.mjs reload --via=PORT. --tag=NAME keeps the files of several users apart
@@ -69,11 +70,13 @@ async function openSim(q = opt.q || 'high') {
   return { page, look, close: async () => { await browser.close(); await server.close(); } };
 }
 
-if (cmd === 'list') { for (const [k, c] of Object.entries(cams)) console.log(k, 'at', c.pos.join(' '), 'off', c.off ? `${[...c.off].sort((a, b) => a - b)[c.off.length >> 1]} ‰` : '?'); process.exit(0); }
+if (cmd === 'list') { for (const [k, c] of Object.entries(cams)) if (!c.pos) console.log(k, 'no camera:', c.skip || '?'); else console.log(k, 'at', c.pos.join(' '), 'off', c.off ? `${[...c.off].sort((a, b) => a - b)[c.off.length >> 1]} ‰` : '?'); process.exit(0); }
+const keep = (key, o) => { const now = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : {}; now[key] = { ...now[key], ...o }; fs.writeFileSync(FILE, '{\n' + Object.keys(now).sort().map((k) => JSON.stringify(k) + ': ' + JSON.stringify(now[k])).join(',\n') + '\n}\n'); };
+if (cmd === 'set') { const o = {}; for (const k of ['ids', 'js', 'note', 'skip']) if (opt[k] !== undefined) o[k] = opt[k]; if (opt.time !== undefined) o.time = +opt.time; keep(photo(rest[0]).key, o); console.log('saved', JSON.stringify(o)); process.exit(0); }
 if (cmd === 'solve') {
   const P = photo(rest[0]), pts = JSON.parse(fs.readFileSync(rest[1])), c = solve(P, pts, opt.guess), mid = [...c.off].sort((a, b) => a - b)[c.off.length >> 1];
   console.log(`camera at ${c.pos.join(', ')}, focal length ${c.f} px${P.f ? ` (the photo says ${Math.round(P.f)})` : ''}; off by (thousandths of the picture's long side): ${c.off.join(' ')}  middle ${mid}`);
-  if (opt.save) { const now = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : {}; now[P.key] = { ...now[P.key], ...c }; fs.writeFileSync(FILE, '{\n' + Object.keys(now).sort().map((k) => JSON.stringify(k) + ': ' + JSON.stringify(now[k])).join(',\n') + '\n}\n'); console.log('saved'); } process.exit(0);
+  if (opt.save) { keep(P.key, c); console.log('saved'); } process.exit(0);
 }
 async function points(S, a, o, say) {
   const P = photo(a[0]), cam = a[1] === '-' ? cams[P.key] : parseView(a[1], P); await S.look(cam, P, 1200); await S.page.waitForTimeout(700);
@@ -84,7 +87,7 @@ async function points(S, a, o, say) {
 async function shot(S, list, o, say) {
   const size = +(o.size || 1400), all = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : {};
   for (const n of list) {
-    const P = photo(n), cam = all[P.key]; if (!cam) { say(`${P.key} has no camera yet (solve … --save)`); continue; }
+    const P = photo(n), cam = all[P.key]; if (!cam?.pos) { say(`${P.key} has no camera yet (solve … --save)`); continue; }
     const ids = String(o.ids ?? cam.ids ?? '').split('+').filter(Boolean);
     await S.look(cam, P, size); await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app, { activate } = await import('/src/core/interact.js'); app.setTimeOfDay(time); for (const id of ids) activate(id); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? cam.time ?? 0.5), ids, js: o.js || cam.js || '' });
     await S.page.waitForTimeout(+(o.settle || 3200)); const out = path.resolve(`${OUT}/${P.key}${o.tag ? '_' + o.tag : ''}`), sim = out + '_sim.png'; await S.page.screenshot({ path: sim });
