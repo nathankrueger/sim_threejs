@@ -165,7 +165,7 @@ export function buildDash(root, screens, out) {
     const line = (a0, a1, b) => surf([a0, a1].map((a) => [[0.00125, -0.0020], [0.00125, 0.0006], [0.0009, 0.0010], [-0.0009, 0.0010], [-0.00125, 0.0006], [-0.00125, -0.0020]].map(([d, c]) => [a, b + d, c])), [0, 0, 1], DM.silver(), 'keyLine', K);
     line(-0.0365, 0.0205, YU + 0.0002);
     // lower cluster: seven climate keys, bright bar, seat keys either side of the silver fan rocker
-    const u = 0.0177, y0 = -0.0078 - 3 * (u + 0.0004); ['maxdef', 'reardef', 'airdir', 'auto', 'recirc', 'ac', 'maxac'].forEach((id, i) => key(K, y0 + i * (u + 0.0004), YL + 0.0092, u, 0.0152, KC, id, ICON[id], { lw: 0.0122, lh: 0.0064, y: -0.0022 }));
+    const u = 0.0177, y0 = -0.0078 - 3 * (u + 0.0004); ['maxdef', 'reardef', 'airdir', 'auto', 'recirc', 'ac', 'maxac'].forEach((id, i) => key(K, y0 + i * (u + 0.0004), YL + 0.0092, u, 0.0152, KC, id, ICON[id], { lw: 0.0128, lh: 0.0064, y: -0.0022 }));
     line(-0.0715, 0.0560, YL);
     [['heatwheel', 0], ['seatheat', 1], ['seatvent', 2], ['seatvent2', 5], ['seatheat2', 6]].forEach(([id, i]) => key(K, y0 + i * (u + 0.0004), YL - 0.0088, u, 0.0142, KC, id, ICON[id], { lw: 0.0088, lh: 0.0072 }));
     const fx = y0 + 3.5 * (u + 0.0004) - 0.0002; surf([[-0.0166, 0.7], [-0.0156, 1], [0.0156, 1], [0.0166, 0.7]].map(([dx, k]) => [[-0.0020, 0.0005], [-0.0024, 0.0020], [-0.0092, 0.0036], [-0.0130, 0.0100], [-0.0146, 0.0118], [-0.0164, 0.0106], [-0.0162, -0.0040]].map(([b, c]) => [fx + dx, YL + b, c * k])), [0, 0, 1], DM.silver(), 'fanRocker', K);

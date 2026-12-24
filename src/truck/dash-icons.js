@@ -8,7 +8,7 @@ const P = (c, ...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i 
 const T = (c, s, x, y, px, w = 600) => { c.font = `${w} ${px}px Arial`; c.fillText(s, x, y); };
 const arc = (c, x, y, r, a = 0, b = 7) => { c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); };
 const col = (c, k) => { c.strokeStyle = c.fillStyle = k; };
-const text = (...lines) => (c, W, H) => { const px = Math.min(H / lines.length * 0.86, W / Math.max(...lines.map((l) => l.length)) * 1.55); lines.forEach((l, i) => T(c, l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * px * 1.04 + 1, px)); };
+const text = (...lines) => (c, W, H) => { let px = Math.min(H / lines.length * 0.86, W / Math.max(...lines.map((l) => l.length)) * 1.55); c.font = `600 ${px}px Arial`; px *= Math.min(1, W * 0.96 / Math.max(...lines.map((l) => c.measureText(l).width || 1))); lines.forEach((l, i) => T(c, l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * px * 1.04 + 1, px)); };
 const beam = (c, x, s) => { c.beginPath(); c.arc(x, 0, 20, -1.45, 1.45); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) L(c, x - 12, i * 14, x - 44, i * 14 + s); };
 const seat = (c) => { c.beginPath(); c.moveTo(-14, -34); c.quadraticCurveTo(-4, -8, -6, 16); c.lineTo(24, 20); c.lineTo(26, 32); c.lineTo(-16, 30); c.quadraticCurveTo(-24, -4, -26, -32); c.closePath(); c.stroke(); };
 const wave = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 7 * s, y - 7, x - 7 * s, y - 15, x, y - 22); c.stroke(); };
