@@ -41,10 +41,11 @@ export function gelGloss(m, { gain = 2.3, ripple = 1.15 } = {}) {
   // The lower body stands between the sides of the truck's bed. Light reaches it only through the gap between wing and bed rail, 9 cm high, which the baked light (a sample every
   // 24 cm) does not know: strip and sink box take the light of the open side at their height, dimmed, darkest right under the wing (9458, 2824). With the truck gone: all of it (8450).
   mat3 gm = transpose( mat3( lzWorldToRig ) ); vec3 gn = geometryNormal * mat3( viewMatrix );
-  if ( giOn > 0.5 && lzFragZone == 0 && ( vGelP.y < ${(CAMPER.wingBottomY - 0.001).toFixed(4)} && vGelP.x > ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} && abs( vGelP.z ) < 0.90 || gelCab < 0.5 && vGelP.y < ${(CAMPER.caboverUndersideY - 0.004).toFixed(3)} && abs( vGelP.x - ${CAMPER.frontWallX.toFixed(3)} ) < 0.03 && dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) > 0.8 ) ) {      // and with it the whole front wall behind the cab float gy = ${CAMPER.wingBottomY.toFixed(4)} - vGelP.y, side = smoothstep( 0.4, 0.8, abs( dot( gn, gm * vec3( 0.0, 0.0, 1.0 ) ) ) );
+  if ( giOn > 0.5 && lzFragZone == 0 && ( vGelP.y < ${(CAMPER.wingBottomY - 0.001).toFixed(4)} && vGelP.x > ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} && abs( vGelP.z ) < 0.90 || gelCab < 0.5 && vGelP.y < ${(CAMPER.caboverUndersideY - 0.004).toFixed(3)} && abs( vGelP.x - ${CAMPER.frontWallX.toFixed(3)} ) < 0.03 && dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) > 0.8 ) ) {      // and with it the whole front wall behind the cab
+    float gy = ${CAMPER.wingBottomY.toFixed(4)} - vGelP.y, side = smoothstep( 0.4, 0.8, abs( dot( gn, gm * vec3( 0.0, 0.0, 1.0 ) ) ) );
     float gz = smoothstep( - 0.60, 0.60, vGelP.z );      // the front face lies between the two sides
     vec3 gl = mix( giIrradiance( lzFragWorld + gm * vec3( 0.0, 0.0, - 1.45 - vGelP.z ), gn, 0 ), giIrradiance( lzFragWorld + gm * vec3( 0.0, 0.0, 1.45 - vGelP.z ), gn, 0 ), gz );
-    iblIrradiance = gl * mix( 1.0, ( 0.16 + 0.20 * smoothstep( 0.0, 0.11, gy ) ) * ( 1.0 - 0.85 * smoothstep( 0.12, 0.30, gy ) ) * mix( 0.65, 1.0, side ), gelCab );
+    iblIrradiance = gl * mix( 1.0, ( 0.32 + 0.10 * smoothstep( 0.0, 0.11, gy ) ) * ( 1.0 - 0.85 * smoothstep( 0.12, 0.30, gy ) ) * mix( 1.35, 1.0, side ), gelCab );
   }
 #endif
   vec3 gr = clearcoatRadiance * mix( ${gain.toFixed(2)}, 1.0, gd ); clearcoatRadiance = gr / ( 1.0 + dot( gr, vec3( 0.333 ) ) * 0.045 ); }   // soft shoulder: sun gaps in the trees shine without sparkling

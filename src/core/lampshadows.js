@@ -52,7 +52,8 @@ float lzLampShadow( int k, vec3 w, vec3 n ) {
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, l = lzLampPos[ k ], q = p - l;
   float room = lzInBath( p ) == lzInBath( l ) ? 1.0 : 0.0;                          // above the lamp's view the bath walls still count
   if ( - q.y < ${F(NEAR)} ) return room;
-  vec3 m = mat3( lzWorldToRig ) * n; q += m * 0.0015; float d = max( - q.y, ${F(NEAR)} );
+  vec3 m = mat3( lzWorldToRig ) * n; if ( noSun < - 0.5 ) { q.x -= sign( q.x ) * 0.032; m = vec3( 1.0, 0.0, 0.0 ); }          // the pleated drape: a lamp sees its folds edge-on, thinner than a pixel, and their shadows on each other came out ragged: it is shaded as one flat sheet
+  q += m * 0.0015; float d = max( - q.y, ${F(NEAR)} );
   vec2 c = vec2( q.x, - q.z ) / ( d * ${F(T)} );
   float e = max( abs( c.x ), abs( c.y ) ); if ( e > 0.985 ) return room;
   vec3 t = lzLampTile[ k * 3 ];

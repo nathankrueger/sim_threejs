@@ -148,7 +148,7 @@ export async function installGI(app, D) {
     vols.forEach((v, i) => {
       const k = JSON.stringify(wts[i]) + (v.zone === 1 && lift ? 'L' : ''); if (k === v.weights) return; v.weights = k; combine(v, wts[i]);
       { let r = 0, g = 0, b = 0; for (let j = 0; j < v.acc.length; j += 12) { const q = 1 / (1e-3 + v.acc[j] + v.acc[j + 4] + v.acc[j + 8]); r += v.acc[j] * q; g += v.acc[j + 4] * q; b += v.acc[j + 8] * q; } v.tint = [r / g, 1, b / g]; }   // typical colour of the light in the room
-      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
+      v.meter = v.typ.reduce((m, t2, b) => (b < 2 || v.bases[b].includes('@') ? m : m + t2 * (wts[i][b][0] + wts[i][b][1] + wts[i][b][2]) / 3 * 45 * (v.zone === 1 ? 1.35 / BOUNCE[1] : 1)), v.day);   // lamps: the bake holds only their bounced light; what the eye meters is mostly the direct part
     });
   };
   update(); giUniforms.giOn.value = 1;
