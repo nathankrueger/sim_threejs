@@ -11,7 +11,7 @@ export function buildTrim(ctx) {
   const { root } = ctx;
   // the pale beads: round the ceiling where the partition and the clock's wall meet it, and along the upper cabinets (5576, 3085, 3109, 2340)
   const DU = ctx.dinetteUppers, bar = (x0, x1, z, dir) => { const y = K.ceil(0, z); slab(root, [x0, y - 0.0022, Math.min(z, z + dir * 0.003)], [x1, y + 0.004, Math.max(z, z + dir * 0.003)], lmat('jointBead'), { cast: false }).name = 'cabinetBead'; };
-  ceilBead(root, K.partX[1], 0.0035, K.KF + 0.022, K.UF); ceilBead(root, K.bathX1, 0.0035, DU.face, K.dinetteAisleZ - 0.012);
+  ceilBead(root, K.partX[1], 0.0035, K.KF + 0.010, K.UF); ceilBead(root, K.bathX1, 0.0035, DU.face, K.dinetteAisleZ - 0.012);
   bar(K.partX[1] + 0.004, K.bulkX - 0.004, K.UF, -1); bar(DU.x[0] + 0.008, DU.x[1] - 0.008, DU.face, 1);
 
   // ---- floor: vinyl planks over the aisle, carpet on top

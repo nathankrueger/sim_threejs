@@ -13,6 +13,7 @@
 // + wall thickness), so carcasses are split: shallow below CAMPER.wingFloorY.
 import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
+import { boxProjectUV } from '../../../core/geom.js';
 import { K, lmat, wood, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
 import { worldUV } from '../soft.js';
 import { RANGE_BOTTOM } from './range-dims.js';
@@ -187,8 +188,11 @@ export function buildKitchenCabinets(ctx) {
   // ================================================================== partition beside the range (5576, 2817, 3091)
   // wallpapered on the counter side, floor to ceiling, wood edge toward the aisle, mosaic strip along the counter
   const wp = matTiled('wallpaper', 1, 1);
-  ceilWall(root, [K.partX[0] + 0.001, K.W, K.KF + 0.02], [K.partX[1], K.zR - 0.003], wp).name = 'partition';
-  slab(root, [K.partX[0] - 0.004, K.CT - 0.034, K.KF - 0.004], [K.partX[1] + 0.003, K.ceil(0, K.KF) + 0.005, K.KF + 0.02], wood(), { grain: 'y' }).name = 'partitionEdge';
+  // It stands 3 cm out in front of the low part: that strip of white paper and the wood on its edge both run down to the floor (5576, 2817, 3103; user).
+  const zp = K.KF + 0.002, foot = new THREE.BoxGeometry(K.partX[1] - K.partX[0] - 0.001, K.W - yFoot, K.basement - 0.004 - zp).translate((K.partX[0] + 0.001 + K.partX[1]) / 2, (K.W + yFoot) / 2, (K.basement - 0.004 + zp) / 2);
+  ceilWall(root, [K.partX[0] + 0.001, K.W, zp], [K.partX[1], K.zR - 0.003], wp).name = 'partition';
+  boxProjectUV(foot, 0.9, { grainAxis: 'y' }); { const m = new THREE.Mesh(foot, wp); m.castShadow = m.receiveShadow = true; m.name = 'partitionFoot'; root.add(m); }      // below the wing floor only as deep as the basement
+  slab(root, [K.partX[0] - 0.0005, yFoot, K.KF - 0.0065], [K.partX[1] + 0.0004, K.ceil(0, K.KF) + 0.005, K.KF + 0.0035], wood(), { grain: 'y' }).name = 'partitionEdge';      // 1 cm deep, as wide as the partition and flush with its paper (3101, 2817): the paper shows from every side but its own
   mosaicStrip(root);
   ctx.radioMount = { z: 1.005, y: K.CT + 0.286 };
 
@@ -228,7 +232,7 @@ function buildCounter(root) {
 
 // mosaic strip: 1" courses of black / grey / brushed tiles along the counter on the partition (2817, 3098)
 function mosaicStrip(root) {
-  const h = 0.128, z0 = K.KF + 0.022, z1 = K.zR - 0.004;
+  const h = 0.128, z0 = K.KF + 0.010, z1 = K.zR - 0.004;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, h), mat('mosaic').clone());
   for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) { m.material[k] = m.material[k].clone(); m.material[k].wrapS = m.material[k].wrapT = THREE.RepeatWrapping; m.material[k].repeat.set((z1 - z0) / 0.4, h / 0.4); m.material[k].needsUpdate = true; }
   m.rotation.y = Math.PI / 2; m.position.set(K.partX[1] + 0.0062, K.CT + h / 2, (z0 + z1) / 2); m.receiveShadow = true; m.name = 'mosaicStrip'; root.add(m);
