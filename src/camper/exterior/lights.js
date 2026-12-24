@@ -12,6 +12,7 @@ import { roofRise } from './contour.js';
 import { markDynamic } from './merge.js';
 import { porchLight } from './porch-light.js';
 import { signalGain } from '../../core/outgain.js';
+import { trick, LENS } from '../../core/tricks.js';
 
 const C = CAMPER;
 
@@ -96,7 +97,7 @@ export function buildLights(app, group) {
   { const P = lensGeo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.150 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.104 + 0.5; } lensGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   for (const z of [-0.7480, 0.7450]) {
     const w = onWall('rear', z, 1.3920, 0), grom = new THREE.Mesh(gromGeo, mat('rubberBlack')); grom.name = 'tailGrommet'; w.add(grom);
-    const lensMat = markDynamic(new THREE.MeshStandardMaterial({ name: 'tailLens', map: maps.map, normalMap: maps.normal, emissiveMap: maps.glow, roughness: 0.24, emissive: 0xffffff, emissiveIntensity: 0 })), lens = new THREE.Mesh(lensGeo, lensMat); lens.name = 'tailLens'; w.add(lens);
+    const lensMat = markDynamic(trick(new THREE.MeshStandardMaterial({ name: 'tailLens', map: maps.map, normalMap: maps.normal, emissiveMap: maps.glow, roughness: 0.24, emissive: 0xffffff, emissiveIntensity: 0 }), LENS, [0.02, 0.12])), lens = new THREE.Mesh(lensGeo, lensMat); lens.name = 'tailLens'; w.add(lens);
     group.add(w); tails.push({ side: Math.sign(z), lensMat });
   }
   let lastRunning = null;

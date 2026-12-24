@@ -3,10 +3,11 @@
 // those without are two kinds anyway, so each kind only carries its own.
 import * as THREE from 'three';
 
-export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7;
+export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7, LENS = 8;      // PAINT and GLASS have a coat of gloss, the others none
 
 /** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; PAINT: gain of the coat, how much blue
- * is taken out of the sky in it; GLASS: gain, how much of the tint counts for someone looking out) */
+ * is taken out of the sky in it; GLASS: gain, how much of the tint counts for someone looking out;
+ * LENS: brightest sun and surroundings it mirrors) */
 export function trick(m, n, a = [0, 0, 0]) {
   const A = new THREE.Vector3(...a, ...[0, 0, 0].slice(a.length)); m.userData.look = `trick ${n} ${a}`;                    // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = function (sh) {
@@ -62,7 +63,7 @@ if ( trick > 3.5 && trick < 4.5 ) { // brightwork
 	if ( trickA.z > 0.0 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryViewDir, 0.75 ), trickA.z );
 	float sl = dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ); vec3 sn = mix( vec3( sl ) * vec3( 0.985, 1.0, 1.03 ), radiance, 0.12 );
 	float sk = max( sl, 1e-4 ) / 0.35; sn *= pow( sk, trickA.x ) * trickA.y; radiance = sn / ( 1.0 + dot( sn, vec3( 0.333 ) ) * 0.52 );   // soft shoulder: sky gaps stay below bloom
-}
+} else if ( trick > 7.5 ) radiance /= 1.0 + dot( radiance, vec3( 0.333 ) ) / trickA.y;      // coloured lens: seen edge-on it mirrors the white sky, but its own colour still shows (5911)
 #endif
 #endif
 #ifdef USE_CLEARCOAT
@@ -81,7 +82,7 @@ if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? mix( trickA.x, 1
 reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( trick < 6.5 ? 0.9 : 1.2 ) );
 clearcoatSpecularDirect = min( clearcoatSpecularDirect, vec3( 1.9 ) );                      // the sun's glint stays under the bloom threshold
 #else
-if ( trick > 3.5 && trick < 4.5 ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 1.7 ) );
+if ( trick > 3.5 && trick < 4.5 || trick > 7.5 ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( trick < 4.5 ? 1.7 : trickA.x ) );
 #endif`,
   opaque_fragment: `
 #ifdef USE_CLEARCOAT
@@ -101,7 +102,7 @@ if ( trick > 3.5 && trick < 4.5 ) { float pk = max( outgoingLight.r, max( outgoi
 // chrome mirrored nothing but black. UNDER: the light that comes in under the truck from both sides (truck/underbody.js)
 const GI = `#ifndef USE_CLEARCOAT
 vec3 trickGI( vec3 w, vec3 n, int zone ) {
-	if ( trick < 4.5 || zone != 0 ) return giIrradiance( trick > 3.5 && trick < 4.5 && zone == 0 ? w + n * 1.0 : w, n, zone );
+	if ( trick < 4.5 || trick > 7.5 || zone != 0 ) return giIrradiance( trick > 3.5 && trick < 4.5 && zone == 0 ? w + n * 1.0 : w, n, zone );
 	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, nr = m * n, add = vec3( 0.0 );
 	for ( int i = 0; i < 2; i ++ ) {
 		float s = i == 0 ? 1.0 : - 1.0; vec3 q = vec3( p.x, 0.45, s * 1.50 ), f = vec3( 0.0, - 0.25, s * 0.97 );
