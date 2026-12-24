@@ -86,6 +86,8 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
 - Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
 - Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).
+- Gas struts: two on the microwave cabinet, one on the viewer's left of every other upper (3091, 3109; rear dinette door inferred). Foot on the cabinet's side just behind the frame, 17.5 cm below the hinge; a black three-cornered lug on the door 5 cm from the hinge.
+- Microwave: 44 x 24 cm in an opening of 51.6 cm, 4 cm of room on either side (3091). Its cabinet's door is 54 cm wide (3091, 6178).
 - Dinette uppers: one open space behind both doors, no partition (user; 3109), dark ply inside.
 
 ## No shelves anywhere (user, 2026-12-23)
