@@ -20,10 +20,6 @@ export const FREE = [
  * bay. The test lets them pass and counts them; whoever repairs one strikes its line out, and then it cannot come back. name · no wider than this · what is wrong
  */
 export const OPEN = [
-  [/^tv\/|^camperInterior\/tv\//, 0.012, 'the TV and its bolts stand off the mount'],
-  [/^bed\/bed\/|^camperInterior\/bed\/bed\/int\.hingeNickel/, 0.005, 'doors, drawer and hinges round the bed stand off their frames'],
-  [/^camperInterior\/twinDome\/lights\//, 0.005, 'the lamps over the bed hang 4 mm under the sloping ceiling'],
-  [/^camperInterior\/duvetButtons/, 0.002, 'the duvet\'s buttons'],
   [/^camperExterior\/awning\./, 0.017, 'the awnings\' arms, links and valance'],
   [/^cab\/rearWindow\/|glassFrit/, 0.005, 'the truck\'s rear window in its opening'],
   [/^camperExterior\/(hatch|jack|coaxPort)|^hatchBox\.|^camperExterior \((brass|hatchPlastic|vinylBlack|stainless)\)/, 0.006, 'outside compartments, their contents, fittings and front jacks'],
