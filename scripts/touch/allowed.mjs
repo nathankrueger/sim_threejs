@@ -22,7 +22,6 @@ export const FREE = [
  */
 export const OPEN = [
   [/^camperExterior\/awning\./, 0.017, 'the awnings\' arms, links and valance'],
-  [/^truck\/engineBay\//, 0.022, 'clips, caps and labels in the engine bay'],
 ];
 
 /** thickness of a group: a sheet has none (its walls enclose no volume) */
