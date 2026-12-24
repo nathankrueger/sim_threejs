@@ -44,6 +44,7 @@ const PARTS = [
 ];
 
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); };
+const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
@@ -51,8 +52,8 @@ const wood = loadSurfaces({ lite: app.lite });
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`));
 const D = startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') });
 say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
-try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
-const t0 = performance.now();
+lap('download'); try { await wood; } catch (e) { console.error('[surfaces] failed', e); }   // wood, linen, counter: needed while building
+const t0 = performance.now(); lap('wood');
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
   if (only && !only.includes(name)) continue;
@@ -61,18 +62,18 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
-    if (app.quality === 'mobile') shrinkTextures(app.root);      // at once: all prints at full size together are too much for a phone
+    lap(name); if (app.quality === 'mobile') shrinkTextures(app.root);      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
-try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); }
-if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }
-try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); }   // hover ray tests: ~10x faster on merged meshes
-if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); }
-if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); }
-if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); }
-try { installExplode(app); } catch (e) { console.error('[explode] failed', e); }
+lap('parts'); try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
+if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); } lap('weld');
+try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); } lap('picking');   // hover ray tests: ~10x faster on merged meshes
+if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); } lap('detailcull');
+if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); } lap('mirrors');
+if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); } lap('lightzones');
+try { installExplode(app); } catch (e) { console.error('[explode] failed', e); } lap('explode');
 
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
@@ -92,21 +93,21 @@ if (params.has('time')) app.setTimeOfDay(parseFloat(params.get('time')));
 if (params.has('view')) app.setView(params.get('view')); else if (!params.has('nohud') && !restorePlace(app)) app.startWalking();
 // Load the photo and the baked light first, then compile every shader in parallel behind the loading
 // screen: compiling them one by one on first sight froze the page for many seconds.
-say('Loading the forest');
+say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
-const phone = app.quality === 'mobile';
+lap('forest and light'); const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
-await new Promise((r) => setTimeout(r, 30));
-if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); }
-if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); }
-try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); }
+await new Promise((r) => setTimeout(r, 30)); lap('slim');
+if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
+if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
+try { app.prepareHeadSpace(); } catch (e) { console.warn('[headspace]', e.message); } lap('headspace');
 await heat.done;                                                        // the rest of the list, if the rig was built faster than the driver compiles
-try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); }
-if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); }
-if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); }
-if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); }
-try { installStill(app); } catch (e) { console.error('[still] failed', e); }
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs');
+if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent: phone ? freeAsSent(app) : null }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
+if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
+if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
+try { installStill(app); } catch (e) { console.error('[still] failed', e); } lap('still');
 app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
