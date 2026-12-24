@@ -1,7 +1,7 @@
 // What can't be seen is not drawn, and the picture stays exactly the same (scripts/lossless.mjs proves it).
 //
 // 1. Too small: a mesh that would cover less than ~1.5 pixels. The rig has ~850 parts under 5 cm (screws, LEDs, switches, labels).
-// 2. Shut away: every mesh belongs to a room. The engine is under its hood, a compartment's contents are behind its door.
+// 2. Shut away: every mesh belongs to a room. The engine is under its hood (and so are the hood's inner sheet and its blanket), a compartment's contents are behind its door.
 // 3. Not in line with an opening: from outside, the camper's 800 pieces of furniture can only be seen through its windows, its door and its roof
 //    openings, and from inside, the truck and everything mounted outside the walls can only be seen through those same holes. From where you stand each
 //    hole is the mouth of a pyramid; what lies outside all of them is hidden by the walls. Only for the main picture: mirrors, light probes and the
@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { CAMPER } from '../layout.js';
 import { cutList } from '../camper/exterior/util.js';
 
-const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5, louvred: 6 };
+const ROOM = { open: 0, camper: 1, cab: 2, engine: 3, truck: 4, outer: 5, louvred: 6, hood: 7 };
 const cull = { on: true, exact: false, spare: -1, k: 1000, cam: new THREE.Vector3(), hidden: new Uint8Array(64), through: new Uint8Array(64), main: false, sun: false, fr: null, shot: 0, cones: [] };
 const LOW = /bayCastDark|bayPlastic|baySatin|bayBattery/;        // parts of the engine that show through the wheel arches and the grille with the hood shut
 const _b = new THREE.Box3(), _m = new THREE.Matrix4();
@@ -31,7 +31,7 @@ function assignRooms(app) {
     const box = up(o, (p) => /^hatchBox\./.test(p.name) && p.userData.hatch);      // box, jamb and back of its door: only to be seen while it is open
     if (box) { if (!inBox.has(box)) { inBox.set(box, 8 + boxes.length); boxes.push(box); } o.userData.room = inBox.get(box); return; }
     if (up(o, (p) => /^hatchBox\./.test(p.name))) { o.userData.room = ROOM.louvred; return; }                    // the water heater behind the wire mesh of its door: always to be seen from outside, from the cabin only through a window
-    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? ROOM.truck : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
+    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? (/^(paintUnder|hoodBlanket)$/.test([o.material].flat()[0]?.name) && up(o, (p) => p.name === 'hoodPivot') ? ROOM.hood : ROOM.truck) : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
   app.root.traverse((o) => { if (o._cull) note(o); });      // rooms are known now
   return boxes;
 }
@@ -77,7 +77,7 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     cull.k = (h / 2) / Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
     c.updateMatrixWorld(); cull.cam.setFromMatrixPosition(c.matrixWorld);                                 // where the camera is now, not where it was in the last picture
     if (!boxes) { app.root.updateMatrixWorld(true); boxes = assignRooms(app); holes = openings(); } H.fill(0); T.fill(0); if (app.explode?.active) return;                         // taken apart, everything shows
-    if (!ajar(app.parts.truck?.controls?.hoodAct)) H[ROOM.engine] = 1;
+    if (!ajar(app.parts.truck?.controls?.hoodAct)) { H[ROOM.engine] = 1; if (app.root.worldToLocal(p.copy(cull.cam)).y > 1.5) H[ROOM.hood] = 1; }      // the hood's inside looks down: from above it nobody sees it; from below, through a wheel arch, one does
     boxes.forEach((b, i) => { const a = b.userData.hatch; if (a && !ajar(a)) H[8 + i] = 1; });
     const inside = (app.zoneOf ? app.zoneOf(c.position) : 0) === 1; app.root.worldToLocal(p.copy(cull.cam)); cull.cones.length = 0;
     for (const o of holes) { // pyramids from the eye through every hole that faces it
@@ -87,7 +87,7 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
       e.copy(o.mid).applyMatrix4(app.root.matrixWorld).sub(cull.cam); const first = cone[0].clone(); for (let i = 0; i < 4; i++) { cone[i].cross(i < 3 ? cone[i + 1] : first).normalize(); if (cone[i].dot(e) < 0) cone[i].negate(); }
       cull.cones.push(cone);
     }
-    if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.outer] = T[ROOM.louvred] = 1; else T[ROOM.camper] = 1;
+    if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.hood] = T[ROOM.outer] = T[ROOM.louvred] = 1; else T[ROOM.camper] = 1;
   });
   /** the openings through which this can be seen in the main picture, or null: from anywhere (patches.js) */
   cull.holesFor = (o, cam) => (cull.on && !cull.exact && cull.main && cam === app.camera && o._cull && !o._cull.keep && o._cull.room !== cull.spare && cull.through[o._cull.room] ? cull.cones : null);
