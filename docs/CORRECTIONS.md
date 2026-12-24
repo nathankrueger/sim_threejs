@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 394** · screenshots sent: **229** · videos sent: **4** · as of message 608, 2026-12-24 08:25
+**Fixes suggested by human: 396** · screenshots sent: **234** · videos sent: **4** · as of message 619, 2026-12-24 09:08
 
-That is 394 corrections in 608 messages over 4 days (19, 20, 22 and 23 December 2026). 348 of the 608 messages, or 57%, contain at least one.
+That is 396 corrections in 619 messages over 4 days (19, 20, 22 and 23 December 2026). 350 of the 619 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -16,9 +16,9 @@ How things are counted:
 |---|---:|
 | fixed: the code, the notes or a commit shows it | 319 |
 | fixed?: probably, but nothing on record proves it | 61 |
-| in progress: being worked on, or not yet committed | 12 |
+| in progress: being worked on, or not yet committed | 14 |
 | open: not started | 2 |
-| **Total** | **394** |
+| **Total** | **396** |
 
 ## By day
 
@@ -28,8 +28,8 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 08:25) | 21 | 10 | 11 |
-| **Total** | **608** | **229** | **394** |
+| Thu 24 Dec (until 09:08) | 32 | 15 | 13 |
+| **Total** | **619** | **234** | **396** |
 
 ## By area
 
@@ -37,7 +37,7 @@ How things are counted:
 |---|---:|---:|
 | Cabinets and drawers | 46 | – |
 | Camper shell, roof and trim | 43 | 2 |
-| Truck body | 40 | – |
+| Truck body | 42 | 2 |
 | Lights and lighting | 35 | – |
 | Camera, walking, performance | 34 | 4 |
 | Kitchen | 23 | 2 |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Steps | 5 | – |
 | Scenery | 4 | – |
-| **Total** | **394** | **14** |
+| **Total** | **396** | **16** |
 
 ## Repeat offenders
 
@@ -79,7 +79,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 394 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 396 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -505,9 +505,11 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 392 | 12-24 08:22 | 603 | the oven flame is blue not red, and this is way to dreamatic | Kitchen | in progress |
 | 393 | 12-24 08:25 | 605 | there may be a seam on the two left lines, but shouldn't be a gap | Kitchen | in progress |
 | 394 | 12-24 08:25 | 608 | i was hoping thats what you'd be doing last night ;) | Camera, walking, performance | in progress |
+| 395 | 12-24 08:49 | 609 | this would be better sunken down in and black | Truck body | in progress |
+| 396 | 12-24 08:49 | 610 | also the back to the truck like the lights and the frame go into the back of the camper | Truck body | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=608` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=619` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **608** (2026-12-24 08:25).
+Last message covered: **619** (2026-12-24 09:08).
