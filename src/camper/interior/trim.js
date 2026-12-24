@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { matTiled } from '../../core/materials.js';
 import { carpet, chenille, BOBBLE } from '../../core/textures.js';
 import { K, lmat, slab, walkable, layTiles, ceilBead } from './kit.js';
+import { chenilleCells } from '../../core/recipes.js';
 import { carpetGeo, chenilleGeo } from './soft.js';
 import { DINETTE } from './dinette.js';
 
@@ -21,10 +22,14 @@ export function buildTrim(ctx) {
   // Beige cut-pile carpet, one piece cut to the aisle: 4 cm of plank show along the benches (3104), 1 cm along the kitchen's low part (3101, 2817), and it
   // touches the partition's edge and the panels behind it (2817, 3122),
   // and the grey chenille mat at the door (3122, 3069, 3108).
-  const xm = K.xR + 0.50, xs = DINETTE.front.x0 + 0.012, zk = K.KF - 0.001, zl = K.KB - 0.011, zb = K.bathZ + 0.080, zd = K.dinetteAisleZ + 0.040, xp = K.bathX1 - 0.232;
+  const xs = DINETTE.front.x0 + 0.012, zk = K.KF - 0.001, zl = K.KB - 0.011, zb = K.bathZ + 0.080, zd = K.dinetteAisleZ + 0.040, xp = K.bathX1 - 0.232, xr = K.xR + 0.002;
+  // the mat, 51 cm by 67: from the screen door's foot to the pantry (3122 and 3069: x -2.02 to -1.54), from the bath's sill to the cabinet (3092, 3108)
+  const xa = K.xR + 0.036, xm = K.xR + 0.528, za = K.bathZ + 0.0665;
   const pile = (name, tex, geo) => {
     const m = new THREE.MeshStandardMaterial({ name, map: tex.map, normalMap: tex.normalMap, vertexColors: true, roughness: 1 }), q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; root.add(q); return q;
   };
-  pile('carpetRunner', carpet(), carpetGeo([[xm - 0.02, zb], [xp, zb], [xp, zd], [xs, zd], [xs, zl], [K.partX[1] + 0.005, zl], [K.partX[1] + 0.005, zk], [xm - 0.02, zk]], { base: K.F + 0.0062, top: K.F + 0.016 }));
-  pile('carpetMat', chenille(), chenilleGeo([K.xR + 0.004, xm], [zb, K.KF - 0.002], { base: K.F + 0.0065, top: K.F + 0.026, pitch: BOBBLE.pitch, tile: BOBBLE.tile }));      // from the sill of the door to the panel on its right, no floor shows between
+  // it lies on the carpet, which runs on to the door beneath it (5603). Next to the mat the carpet lies in its shade
+  const shade = (x) => (x < xm + 0.040 ? 0.62 + 0.38 * Math.max(0, (x - xm) / 0.040) : 1);
+  pile('carpetRunner', carpet(), carpetGeo([[xr, zb], [xp, zb], [xp, zd], [xs, zd], [xs, zl], [K.partX[1] + 0.005, zl], [K.partX[1] + 0.005, zk], [xr, zk]], { base: K.F + 0.0062, top: K.F + 0.016, under: shade }));
+  pile('carpetMat', chenille(), chenilleGeo([xa, xm], [za, K.KF - 0.0006], { base: K.F + 0.0145, top: K.F + 0.034, pitch: BOBBLE.pitch, tile: BOBBLE.tile, cells: chenilleCells(BOBBLE.n) }));
 }

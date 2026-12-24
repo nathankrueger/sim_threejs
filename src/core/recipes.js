@@ -5,6 +5,9 @@ import { bakePizza } from '../camper/interior/kitchen/pizza-bake.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 - t) * x + t * y;      // three's
 
+/** where the door mat's fingers stand, C to a side: x, y = middle (0 to 1 in its own cell), a = lean, t = shade, h = height, l, w = half length and width. The mat's edge is cut round the same ones (soft.js). */
+export function chenilleCells(C) { const R = rng(73), tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb); return Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() })); }
+
 export const RECIPES = {
   /** pebble grain; `long`: letters in its name, the seed; `fine`: upholstery vinyl */
   leatherette(long, hex, perforated, fine) {
@@ -44,8 +47,7 @@ export const RECIPES = {
   },
   /** the door mat's fingers, C to a side */
   chenille(C) {
-    const S = 512, R = rng(73), n = makeNoise(74), px = S / C, tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb);
-    const cell = Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() }));
+    const S = 512, n = makeNoise(74), px = S / C, cell = chenilleCells(C);
     return pixels(S, S, (u, v, x, y) => {
       const fx = (x + 0.5) / px, fy = (y + 0.5) / px, ix = Math.floor(fx), iy = Math.floor(fy); let top = 0, at = cell[0];
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
