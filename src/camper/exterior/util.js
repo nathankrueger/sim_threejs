@@ -325,18 +325,20 @@ export function keyLatch(chrome, black) {
   return g;
 }
 
-/** Text drawn onto a transparent plane (stickers, labels). */
-export function labelPlane(w, h, draw, { pxPerM = 1600, emissive = false } = {}) {
+/** Text drawn onto a transparent plane (stickers, labels). `pad`: clear margin in metres round the drawing that belongs to the picture but not to the plane:
+ * lettering without a ground needs it, or its neighbours in the shared atlas show as a faint outline from far away. */
+export function labelPlane(w, h, draw, { pxPerM = 1600, emissive = false, pad = 0 } = {}) {
   const c = document.createElement('canvas');
-  c.width = Math.max(16, Math.round(w * pxPerM)); c.height = Math.max(16, Math.round(h * pxPerM));
-  const g = c.getContext('2d');
-  draw(g, c.width, c.height);
+  const m0 = Math.round(pad * pxPerM); c.width = Math.max(16, Math.round(w * pxPerM)) + 2 * m0; c.height = Math.max(16, Math.round(h * pxPerM)) + 2 * m0;
+  const g = c.getContext('2d'); g.translate(m0, m0);
+  draw(g, c.width - 2 * m0, c.height - 2 * m0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (emissive) { m.emissiveMap = t; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0; }
   m.userData.labelCanvas = c; // static labels get packed into a shared atlas (merge.js)
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  if (m0) { const uv = mesh.geometry.attributes.uv, a = m0 / c.width, b = m0 / c.height; for (let i = 0; i < uv.count; i++) uv.setXY(i, a + uv.getX(i) * (1 - 2 * a), b + uv.getY(i) * (1 - 2 * b)); mesh.userData.uvPad = [a, b]; }
   mesh.receiveShadow = true;
   return mesh;
 }
