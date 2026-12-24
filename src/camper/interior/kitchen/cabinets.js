@@ -102,8 +102,8 @@ export function buildKitchenCabinets(ctx) {
   // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
   // doors meet (measured on 3103 from the doors' corners: 12.9 cm wide, middle 24.5 cm behind the left door's front edge)
   for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
-  // thin pale bead where the panels meet the carpet (3101, 3104)
-  const bead = (run, a, b) => slab(run, [a, K.F + 0.004, 0.0004], [b, K.F + 0.0135, 0.0050], lmat('birchEdge'), { grain: 'x', r: 0.002, cast: false }); bead(base, st[1] < bx0 ? bx0 : bx0, bx1); bead(base, rx0 + 0.001, st[1] - 0.002);
+  // the panels' lower edge shows as a thin brown line: over the strip of floor in front of the low part (3101), over the carpet's pile along the column (3122, 3070)
+  const footLine = (run, a, b, y) => { slab(run, [a, K.F + 0.004, -0.004], [b, y, 0.0008], wood(), { grain: 'x', cast: false }).name = 'footLine'; }; footLine(base, bx0, bx1, K.F + 0.0092); footLine(base, rx0, st[1], K.F + 0.0092);
 
   // ================================================================== tall column: rear unit · pantry · fridge
   const col = makeRun(root, '-z', K.KF);
@@ -127,7 +127,7 @@ export function buildKitchenCabinets(ctx) {
     [qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1]],
     [cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1]],
   ]);
-  bead(col, cx0 + 0.001, -(K.xR + 0.497));                        // it ends where the door mat begins (3122, 3069)
+  footLine(col, cx0 + 0.001, -(K.xR + 0.497), K.F + 0.0145);      // it ends where the door mat begins (3122, 3069)
   // the band under the ceiling is three sheets: their joints stand over the rear edges of the fridge and of the pantry (5576, 3108)
   for (const x of [KITCHEN.fridgeX[0], KITCHEN.pantryX[0]]) slab(col, [-x - 0.0011, doorTop + 0.004, -0.002], [-x + 0.0011, colTop - 0.004, 0.0005], lmat('edgeDark'), { grain: 'y', cast: false }).name = 'bandJoint';
   // black trim above the fridge so the black glass reads floor-to-ceiling (3108)

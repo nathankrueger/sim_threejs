@@ -239,7 +239,7 @@ export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz
  * Carpet laid on y = base with the pile up to y = top. `outline` = [x, z] corners, counter-clockwise from above
  * (+x right, +z down), axis-aligned; the pile lies this way and that (vertex shades) and the cut edge is fuzzy.
  */
-export function carpetGeo(outline, { base, top, tile = 0.42, fuzz = 0.0018, wave = 0.0010, shade = 0.16, seed = 1, cell = 0.025 }) {
+export function carpetGeo(outline, { base, top, tile = 0.42, wave = 0.0010, shade = 0.16, seed = 1, cell = 0.025 }) {
   const xsO = outline.map((p) => p[0]), zsO = outline.map((p) => p[1]), inset = 0.009, pos = [], uv = [], col = [], idx = [];
   const inside = (x, z) => { let c = false; for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) { const [xa, za] = outline[i], [xb, zb] = outline[j]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) c = !c; } return c; };
   const lay = (x, z) => 1 + shade * (0.62 * (vnoise(x * 7.5 + seed, z * 8.5) - 0.5) + 0.5 * (vnoise(x * 19, z * 21 + seed) - 0.5) + 0.36 * (vnoise(x * 46 + seed, z * 43) - 0.5)) * 2;
@@ -251,19 +251,21 @@ export function carpetGeo(outline, { base, top, tile = 0.42, fuzz = 0.0018, wave
   const pt = (i, j) => { const k = i * 4096 + j; if (!id.has(k)) id.set(k, put(X[i], top + wave * 2 * (vnoise(X[i] * 14, Z[j] * 14 + seed) - 0.5), Z[j])); return id.get(k); };
   const inIn = (x, z) => { const s = outline.slice(); outline.splice(0, n, ...inner); const r = inside(x, z); outline.splice(0, n, ...s); return r; };
   for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Z.length; j++) if (inIn((X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2)) { const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j), d = pt(i + 1, j + 1); idx.push(a, b, c, b, d, c); }
-  // cut edge: tufts of uneven length lean out over the backing
+  // cut edge: a straight line whose pile bends down over the pale backing (3101, 3103, 3104). It is divided where the field's grid lines meet it, so that the two share every
+  // point: with single tufts at places of their own the edge drew black teeth and slivers of the floor below (user)
   for (let e = 0; e < n; e++) {
-    const A = inner[e], B = inner[(e + 1) % n], Ao = outline[e], Bo = outline[(e + 1) % n], L = Math.hypot(B[0] - A[0], B[1] - A[1]), m = Math.max(2, Math.round(L / 0.0045)), ox = (Bo[1] - Ao[1]) / Math.hypot(Bo[0] - Ao[0], Bo[1] - Ao[1]), oz = -(Bo[0] - Ao[0]) / Math.hypot(Bo[0] - Ao[0], Bo[1] - Ao[1]);
-    let prev = null;
-    for (let i = 0; i <= m; i++) {
-      const t = i / m, r = (k) => hash(e * 31 + i * 7.3 + k, seed + k * 3.1) - 0.5, end = i === 0 || i === m ? 0 : 1, H = top - base;
-      const at = (f, y, k) => { const x = lerp(lerp(A[0], B[0], t), lerp(Ao[0], Bo[0], t), f), z = lerp(lerp(A[1], B[1], t), lerp(Ao[1], Bo[1], t), f); return put(x + ox * fuzz * r(k) * 2 * end, y + fuzz * 0.6 * r(k + 9) * end, z + oz * fuzz * r(k) * 2 * end, [1, 0.97, 0.8, 0.5][k]); };
-      const row = [put(lerp(A[0], B[0], t), top + wave * 2 * (vnoise(lerp(A[0], B[0], t) * 14, lerp(A[1], B[1], t) * 14 + seed) - 0.5), lerp(A[1], B[1], t)), at(0.62, top - H * 0.10, 1), at(1, top - H * 0.48, 2), at(0.86, base, 3)];
-      if (prev) for (let k = 0; k < 3; k++) idx.push(prev[k], row[k], prev[k + 1], row[k], row[k + 1], prev[k + 1]);
+    const A = inner[e], B = inner[(e + 1) % n], Ao = outline[e], Bo = outline[(e + 1) % n], k = Math.abs(B[0] - A[0]) > Math.abs(B[1] - A[1]) ? 0 : 1, H = top - base;
+    const T = [X, Z][k].map((v) => (v - A[k]) / (B[k] - A[k])).filter((t) => t > -1e-9 && t < 1 + 1e-9).sort((a, b) => a - b); let prev = null;
+    for (const t of T) {
+      const x = lerp(A[0], B[0], t), z = lerp(A[1], B[1], t), xo = lerp(Ao[0], Bo[0], t), zo = lerp(Ao[1], Bo[1], t), at = (f, y, c) => put(lerp(x, xo, f), y, lerp(z, zo, f), c);
+      const row = [put(x, top + wave * 2 * (vnoise(x * 14, z * 14 + seed) - 0.5), z), at(0.62, top - H * 0.10, 1), at(1, top - H * 0.48, 1.03), at(0.94, base, 0.92)];
+      if (prev) for (let j = 0; j < 3; j++) idx.push(prev[j], row[j], prev[j + 1], row[j], row[j + 1], prev[j + 1]);
       prev = row;
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // light sinks into tufts from above and comes out at their sides: the cut edge is as light as the field, not a black line (2817, 3103)
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) { const l = Math.hypot(N.getX(i), N.getY(i) + 1.6, N.getZ(i)); N.setXYZ(i, N.getX(i) / l, (N.getY(i) + 1.6) / l, N.getZ(i) / l); }
   return g;
 }
 
