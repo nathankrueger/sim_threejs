@@ -4,11 +4,25 @@ import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
+import { labelPlane } from './util.js';
 import { pipe, boltGeo } from './rear-fittings.js';
 import { bead } from './rear-steps.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y), V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const REAR_TUBE = 0.053;
+
+/** The cast head, the same on all four: a square block with one low side, its top sweeping up in a quarter round to the high side (2824, 5683, 5813); out of the hollow stands the round motor can.
+ *  y: underside. turn: 0 = high side toward +x (rear), a quarter turn either way = toward the camper's outside (front). */
+export function jackHead(g, x, y, z, turn = 0) {
+  const white = mat('powderWhite'), H = new THREE.Group(), add = (o, h = 0) => { o.position.y = h; o.castShadow = o.receiveShadow = true; H.add(o); return o; }; H.position.set(x, y, z); H.rotation.y = turn; g.add(H);
+  const S = new THREE.Shape(); S.moveTo(-0.0385, 0.009); S.lineTo(-0.0385, 0.0555); S.bezierCurveTo(-0.0310, 0.0760, -0.0140, 0.0960, 0.0120, 0.1000); S.lineTo(0.0340, 0.1000); S.quadraticCurveTo(0.0385, 0.1000, 0.0385, 0.0950); S.lineTo(0.0385, 0.009); S.closePath();
+  const head = add(new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: 0.077, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.0385), white));
+  add(rbox(0.0785, 0.0085, 0.0785, white, { r: 0.002, seg: 1 }), 0.0043);
+  add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.1905], [0.0305, 0.1905], [0.0325, 0.1895], [0.0342, 0.1860], [0.0342, 0.0300]].map(([r, h]) => V2(r, h)).reverse(), 28), white));
+  return head;
+}
+/** Grey label on the tube under the crank's stub: a small white field, an orange-red dot, a white line (2824, 8489, 1370, 9458); no word of it can be read. */
+export const jackLabel = () => labelPlane(0.050, 0.074, (c, W, H) => { c.fillStyle = '#93979d'; c.fillRect(0, 0, W, H); c.fillStyle = '#e4e5e4'; c.fillRect(W * 0.32, H * 0.13, W * 0.36, H * 0.16); c.fillRect(W * 0.04, H * 0.55, W * 0.92, H * 0.12); c.fillStyle = '#b9502c'; c.beginPath(); c.arc(W / 2, H * 0.38, W * 0.13, 0, 7); c.fill(); }, { pxPerM: 2000 });
 
 /** d: { x, z: middle of the tube, bottom, head: underside of the head, post: [z, top] }. Returns the parts that answer to a click. */
 export function rearJack(g, d) {
@@ -16,11 +30,7 @@ export function rearJack(g, d) {
   const add = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }, M = (geo, m = white) => new THREE.Mesh(geo, m), box = (w, H, t, r = 0.002) => rbox(w, H, t, white, { r, seg: 1 }), bolt = (x, y, z, r = 0.0092) => add(M(boltGeo(r, 0.0085).rotateY(Math.PI), dark), x, y, z);
   const outer = add(rbox(REAR_TUBE, d.head - d.bottom + 0.01, REAR_TUBE, white, { r: 0.005 }), d.x, (d.head + 0.01 + d.bottom) / 2, d.z);
   add(rbox(0.059, 0.036, 0.059, white, { r: 0.003, seg: 1 }), d.x, d.bottom + 0.0175, d.z);                                           // sleeve round its lower end
-  // head: a square block low in front, its top sweeping up in a quarter round to a high back (2824, 5683); out of the hollow stands the round motor can
-  const S = new THREE.Shape(); S.moveTo(-0.0385, 0.009); S.lineTo(-0.0385, 0.0555); S.bezierCurveTo(-0.0310, 0.0760, -0.0140, 0.0960, 0.0120, 0.1000); S.lineTo(0.0340, 0.1000); S.quadraticCurveTo(0.0385, 0.1000, 0.0385, 0.0950); S.lineTo(0.0385, 0.009); S.closePath();
-  const head = add(M(new THREE.ExtrudeGeometry(S, { depth: 0.077, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.0385)), d.x, d.head, d.z);
-  add(rbox(0.0785, 0.0085, 0.0785, white, { r: 0.002, seg: 1 }), d.x, d.head + 0.0043, d.z);
-  add(M(new THREE.LatheGeometry([[0, 0.1905], [0.0305, 0.1905], [0.0325, 0.1895], [0.0342, 0.1860], [0.0342, 0.0300]].map(([r, y]) => V2(r, y)).reverse(), 28)), d.x, d.head, d.z);
+  const head = jackHead(g, d.x, d.head, d.z);
   // crank stub on the outer side, one bolt under the head, the pin of the crank under it; on the driver side its lever
   add(M(new THREE.CylinderGeometry(0.0163, 0.0163, 0.036, 18).rotateX(Math.PI / 2)), d.x, d.head - 0.053, d.z + s * (h + 0.017));
   bolt(d.x - h, d.head - 0.016, d.z); add(M(new THREE.SphereGeometry(0.0068, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).rotateZ(Math.PI / 2)), d.x - h, d.head - 0.047, d.z);

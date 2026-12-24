@@ -2,16 +2,15 @@
 // folded chin that drops between the lamps to the grille's top bar (9575, 2772). Its rear edge bows forward round the cowl panel; hinged near the rear corners; lined underside.
 import * as THREE from 'three';
 import { mergeGeometries } from '../core/geomfast.js';
-import { D, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
+import { D, EDGE_R, GAP, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
 import { TM } from './mats.js';
 import { patch } from './loft.js';
 import { subdivide } from './sculpt.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const GAP = 0.0045;                                        // shut line
+export { GAP, EDGE_R };
 /** Lower edge of the nose: level with the lamps' tops all the way across; between the lamps the gloss black strip follows below it (front-face.js; 9575). */
 export const noseEdge = () => NOSE.lampTop;
-export const EDGE_R = 0.0045;                                    // both sheets round over into the shut line with this radius: the gap lies in a soft dark band, not in a line thinner than a pixel that breaks up into dashes
 
 /** Grid of points rows[i][j] → indexed geometry facing (row direction × column direction), or the other way with flip. */
 export function sheet(rows, flip = false) {

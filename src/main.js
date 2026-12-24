@@ -102,7 +102,8 @@ if (params.has('view')) app.setView(params.get('view')); else if (!params.has('n
 // screen: compiling them one by one on first sight froze the page for many seconds.
 say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
-await arrived(); lap('forest and light'); const phone = app.quality === 'mobile';
+await arrived(); try { app.gi?.update(); } catch (e) { console.warn('[gi]', e.message); } lap('forest and light');      // (which of the two came first must not show: the mix of the baked light asks whether the photo's day is on)
+ const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30)); lap('slim');
