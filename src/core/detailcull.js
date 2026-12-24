@@ -51,13 +51,14 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
   THREE.Frustum.prototype.intersectsObject = function (object) {
     const p = object._part; if (!p) { const s = seen.call(this, object); if (s && cull.main) object._cull.at = cull.shot; return s; }                                         // batch.js: a part that can be seen is drawn with its batch
     if (app.explode?.active) { const c = object._cull || note(object); if (c.dirty) app.batch.moved(p); return !app.batch.take(p, 0); }              // taken apart, everything shows; a hood shut meanwhile still moves (user)
-    if (!seen.call(this, object)) return false; if (cull.main) object._cull.at = cull.shot; const w = object._cull.ball.center, e = cull.cam; return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2);
+    if (!seen.call(this, object)) return false; if (cull.main) object._cull.at = cull.shot; const c = object._cull, w = c.ball.center, e = cull.cam, on = cull.on && !cull.exact;
+    return !app.batch.take(p, (w.x - e.x) ** 2 + (w.y - e.y) ** 2 + (w.z - e.z) ** 2, on ? this : null, on && !c.keep && cull.main && this === cull.fr && c.room !== cull.spare && cull.through[c.room] ? cull.cones : null, e);
   };
   const seen = function (object) {
     const c = object._cull || note(object), room = c.room, on = cull.on && !cull.exact && room !== cull.spare; if (cull.main) cull.fr ||= this; if (on && cull.hidden[room]) return false;
     if (c.own) return orig.call(this, object);
     const g = object.geometry, l = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere), m = l.center, w = c.ball;
-    if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); if (object._part) app.batch.moved(object._part); }
+    if (c.dirty || c.x !== m.x || c.y !== m.y || c.z !== m.z || c.r !== l.radius || !app.fast || app.fast.off) { c.dirty = false; c.x = m.x; c.y = m.y; c.z = m.z; c.r = l.radius; w.copy(l).applyMatrix4(object.matrixWorld); if (object._part) app.batch.moved(object._part); else if (object._patches) object._patches.fresh = false; }
     if (!this.intersectsSphere(w)) return false;
     if (!cull.on || c.keep) return true;
     if (cull.sun) return w.radius > 0.003;                                                                 // the sun does not care where you stand: its shadows are drawn once and stay while you walk up to things
@@ -84,6 +85,8 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     }
     if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.outer] = 1; else T[ROOM.camper] = 1;
   });
+  /** the openings through which this can be seen in the main picture, or null: from anywhere (patches.js) */
+  cull.holesFor = (o, cam) => (cull.on && !cull.exact && cull.main && cam === app.camera && o._cull && !o._cull.keep && o._cull.room !== cull.spare && cull.through[o._cull.room] ? cull.cones : null);
   /** was this on the last main picture, or would it be on the next one? (still.js) */
   const eye = new THREE.Frustum(), M = new THREE.Matrix4(); cull.watch = () => eye.setFromProjectionMatrix(M.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse));
   cull.inView = (o) => { const c = o._cull; if (!c || !o.geometry || c.at === cull.shot) return true; for (let q = o; q; q = q.parent) if (!q.visible) return false; const m = cull.main, f = cull.fr; cull.main = true; cull.fr = eye; try { return !o.frustumCulled || seen.call(eye, o); } finally { cull.main = m; cull.fr = f; } };

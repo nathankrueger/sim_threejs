@@ -66,8 +66,14 @@ export class App {
     // the rig is static most of the time: re-render the sun shadow map only when something moves
     // (actuators, time of day) or every 0.5 s, instead of every frame (it draws ~1,400 casters)
     r.shadowMap.autoUpdate = false;
-    // nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last
-    r.setOpaqueSort(this.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0) || a.z - b.z || a.id - b.id);
+    // Nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last.
+    // Apple's chips find out by themselves what is covered before they paint; what costs there is every change of shader and every piece handed over
+    // (their browsers send the pieces of a batch one by one). So: grouped by shader, and batches in the order of their buffer. ?tiled / ?tiled=0 to try it.
+    const gpu = r.getContext().getExtension('WEBGL_debug_renderer_info'), chip = gpu ? String(r.getContext().getParameter(gpu.UNMASKED_RENDERER_WEBGL)) : '', wish = new URLSearchParams(location.search).get('tiled');
+    this.tiled = wish != null ? wish !== '0' : /apple/i.test(chip); const prog = (m) => r.properties.get(m).currentProgram?.id ?? 0;
+    this.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0) || a.z - b.z || a.id - b.id;
+    this.shaderFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material === b.material ? 0 : prog(a.material) - prog(b.material) || a.material.id - b.material.id) || a.z - b.z || a.id - b.id;
+    r.setOpaqueSort(this.tiled ? this.shaderFirst : this.nearFirst);
     r.shadowMap.needsUpdate = true;
     this._shadowClock = 0;
     container.appendChild(r.domElement);

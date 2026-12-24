@@ -19,6 +19,7 @@ import { weldAll } from './core/weld.js';
 import { splitTwoSided } from './core/twosided.js';
 import { installStill } from './core/still.js';
 import { installBatches } from './core/batch.js';
+import { patchUp } from './core/patches.js';
 import { loadSurfaces } from './core/textures.js';
 import { startDownloads, whileArriving } from './core/download.js';
 import { preheat, preheatDone, heat } from './core/preheat.js';
@@ -106,7 +107,7 @@ app.start();
 if (phone) try { releaseCopies(app); } catch (e) { console.error('[slim] failed', e); }
 document.getElementById('loading').classList.add('done'); window.__loadDone?.();
 window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.info(`[load] ready in ${window.__loadSeconds.toFixed(1)} s`);
-window.__ready = true; stage('first pictures'); setTimeout(() => stage('open'), 8000);
+window.__ready = true; stage('first pictures'); if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); setTimeout(() => stage('open'), 8000);
 if (attempt.died && !params.has('nohud')) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); }
