@@ -485,7 +485,7 @@ function installProbes(app) {
     mirrorState.frozen = true;
     try {
       if (p.face < 6) {
-        if (p.face === 0) {
+        if (p.face === 0) { p.gain = signalGain.value;
           p.cam.position.copy(p.pos); p.cam.updateMatrixWorld(true);
           if (p.cam.coordinateSystem !== r.coordinateSystem) { p.cam.coordinateSystem = r.coordinateSystem; p.cam.updateCoordinateSystem(); }
         }
@@ -541,6 +541,9 @@ function installProbes(app) {
     const zone = app._listenerZone?.() ?? 'outside';
     const zp = zone === 'camper' ? probes[0] : zone === 'cab' ? probes[1] : null;
     if (zp && !lite && zp.todo === 0 && zp.face < 0) { zp.idle = (zp.idle || 0) + dt; if (zp.idle > 4 && (app._stirred || zp.idle > 60)) { zp.idle = 0; zp.todo = 1; app._stirred = false; } }      // only after something moved: six extra pictures of the room every four seconds were felt
+    // Lit screens and lamp glass are captured as bright as they look to the eye at that moment. Taken while you stood in the sun, the picture would show the
+    // dash's screen too bright in the windshield once you sit in the cab: arrived and used to the light, the room's picture is taken once more
+    if (zp && settled && zp.todo === 0 && zp.face < 0 && Math.abs(Math.log(signalGain.value / (zp.gain || signalGain.value))) > 0.14) zp.todo = 1;
     // at most one capture step per frame, camera's zone first
     const order = zp ? [zp, ...probes.filter((p) => p !== zp)] : probes;
     const p = order.find((x) => x.todo > 0 || x.face >= 0);
