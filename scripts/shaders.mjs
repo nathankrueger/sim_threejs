@@ -17,7 +17,7 @@ await Promise.all([['high', { viewport: { width: 1280, height: 720 } }], ['mobil
   try {
     const p = await (await b.newContext(o)).newPage();
     await p.addInitScript(() => { window.__asked = []; let main; globalThis.__readyProgram = (gl, v, f, a) => { if ((main ||= gl) === gl) window.__asked.push([v, f, a]); return undefined; }; });
-    await p.goto(`http://127.0.0.1:${port}/`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 110000 }); await p.waitForTimeout(500);
+    await p.goto(`http://127.0.0.1:${port}/`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: +(process.env.PATIENCE || 110000) }); await p.waitForTimeout(500);
     const { asked, build } = await p.evaluate(() => ({ asked: window.__asked, build: window.__build })); if (!asked.length) throw new Error('three.js did not ask (vite.config.js: is the hook still there?)');
     // text as runs of lines in one long list: programs share nearly all of it
     let before = 0, after = 0; const lines = [], at = new Map(), pack = (s) => { const out = [], L = s.split('\n'); for (let i = 0; i < L.length;) { let best = -1, len = 0; for (const j of at.get(L[i]) || []) { let k = 0; while (i + k < L.length && lines[j + k] === L[i + k]) k++; if (k > len) { len = k; best = j; } }

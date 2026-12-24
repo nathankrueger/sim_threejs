@@ -53,7 +53,7 @@ async function check(run) {
       const seen = []; for (const n of ['outside', 'kitchen', 'cab']) { const f = `${out}/${run}_${n}.png`; fs.writeFileSync(f, Buffer.from((await look(page, VIEWS[n])).split(',')[1], 'base64')); const [, , mean] = compare(f, f); seen.push(`${n} ${mean.toFixed(0)}`); if (mean < 12) bad(run, `${n}: the picture is black (${f})`); }
       console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, brightness ${seen.join(', ')} (${((Date.now() - start) / 1000).toFixed(0)} s)`); return;
     }
-    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill'), seen = [];
+    const plain = await open(browser, run + ' (plain)', [ctxOpts, without], '?noheat&nobatch&nocull&nofast&nostill&nosplit'), seen = [];
     for (const [n, v] of Object.entries(VIEWS)) {
       const [a, b] = await Promise.all([look(page, v), look(plain, v)]), fa = `${out}/${run}_${n}.png`, fb = `${out}/${run}_${n}_plain.png`; fs.writeFileSync(fa, Buffer.from(a.split(',')[1], 'base64')); fs.writeFileSync(fb, Buffer.from(b.split(',')[1], 'base64'));
       const [share, light, mean] = compare(fa, fb); seen.push(`${n} ${share}%`); if (mean < 4) bad(run, `${n}: the picture is black`); if (share > 1.2) bad(run, `${n}: ${share} % of the picture differs from the plain drawing (${fa}, ${fb})`); if (Math.abs(light) > 12) bad(run, `${n}: brightness differs by ${light} %`);
@@ -70,5 +70,5 @@ async function check(run) {
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }
 await new Promise((r) => setTimeout(r, 700)); console.log('release check of', dir);
-const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = 9 * 60e3, two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes longer than nine minutes'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
+const runs = opt.only ? String(opt.only).split(',') : Object.keys(RUNS), LIMIT = Math.max(9 * 60e3, wait * 2.5), two = async () => { while (runs.length) { const n = runs.shift(); await Promise.race([check(n), new Promise((r) => setTimeout(() => { bad(n, 'takes too long'); r(); }, LIMIT).unref())]); } }; await Promise.all([two(), two()]);
 server.kill(); console.log(problems.length ? `NOT FIT TO PUBLISH: ${problems.length} problem(s)` : 'fit to publish'); process.exit(problems.length ? 1 : 0);

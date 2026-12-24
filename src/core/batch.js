@@ -27,7 +27,7 @@ THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
 `;
 
 // materials with a shader of their own whose changes depend on nothing but the name of the change (no values of their own), and that leave the corners where they are
-const SAFE = /^(exteriorUber|truckSilver\|[\d.|]+|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver\|[\d.|]+)\|(out|in)doors)$/;
+const SAFE = /^(exteriorUber|truckSilver|truckPaintFlake2|underbody|glaze\|[\d.]+|(onBeforeCompile\(\) \{\}|truckPaintFlake2|truckSilver)\|(out|in)doors)$/;
 const LIVE = new Set(['uuid', 'name', 'version', 'userData', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'onBeforeCompile', 'customProgramCacheKey', '_listeners']);
 const text = (v) => (v == null || typeof v !== 'object' ? String(v) : v.isTexture ? v.uuid : v.toArray ? v.toArray().join() : JSON.stringify(v));
 const look = (m) => Object.keys(m).filter((k) => !LIVE.has(k)).sort().map((k) => k + '=' + text(m[k])).join('|');      // everything but the values in the table
@@ -42,7 +42,7 @@ function kind(o) {
   for (const a of Object.values(A)) if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage) return null;
   const maps = Object.keys(m).some((k) => /map$/i.test(k) && m[k]?.isTexture && k !== 'envMap'), use = ['position', 'normal']; if (maps && !A.uv) return null; if (maps) { use.push('uv'); if (A.uv1) use.push('uv1'); }
   if (own && A.rm) use.push('rm'); if (m.vertexColors) { if (!A.color) return null; use.push('color' + A.color.itemSize); } if (A.tangent && (m.normalMap || m.anisotropy)) use.push('tangent');
-  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
+  return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() + (m.userData.look || '') : '', m.userData.noSun ? 'no sun' : '', o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
 }
 
 class Batch extends THREE.Mesh {
