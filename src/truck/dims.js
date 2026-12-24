@@ -34,7 +34,7 @@ export const D = {
   wheelY: TRUCK.tire.radius,
   frontArch: { a: TRUCK.frontArch.radius, top: TRUCK.frontArch.topY },
   // with the camper on, the lip sits 59 cm above the wheel's middle (5683, 9458, 2824, 5546, 8489: 0.580 to 0.597); 1.06 was the empty truck of drawing 5419
-  rearArch: { a: 0.53, top: 0.993, base: 0.560 },
+  rearArch: { a: 0.53, top: 0.993, base: 0.570 },
   // ---- front clip
   bumperFrontX: 5.44, bumperBackX: 5.27, bumperTopY: TRUCK.frontBumper.topY, bumperChromeBotY: 0.55, bumperBotY: 0.46,
   grilleX: TRUCK.grille.x - 0.004, grilleHalfW: 0.615, grilleTop: TRUCK.grille.topY, grilleBot: TRUCK.grille.bottomY,
@@ -127,7 +127,7 @@ export function bodyS(y, x = 2) {
  * The same lines on the bed side, offset from bedOuterHalfW. Facet height: 5 cm on the plain side, deeper over the step's sloping frame, where it meets the
  * doors' (6810, 9458); on the fender's side face it closes up to little more than a hairline, as on the front fender (7811, 6810, 6070).
  */
-const bedFacet = (x) => 0.054 + 0.043 * Math.min(1, Math.max(0, (x - 1.250) / 0.125)) - 0.043 * (1 - ssd(0.60, 0.80, x)) * ssd(D.flareX[0], D.flareX[0] + 0.10, x);
+const bedFacet = (x) => 0.054 + 0.043 * Math.min(1, Math.max(0, (x - 1.250) / 0.125)) - 0.043 * (1 - ssd(0.72, 0.93, x)) * ssd(D.flareX[0], D.flareX[0] + 0.10, x);
 export const BED_LINE = SIDE.yL + BAND.h(2), bedRidge = (x) => BED_LINE - bedFacet(x);
 export function bedS(y, x) {
   const { m, w } = BAND, k = Math.min(1, bedFacet(x) / 0.054), V = bodyS(BED_LINE) * k; if (y >= YW) return 0; if (y >= BED_LINE) return bodyS(y) * k;

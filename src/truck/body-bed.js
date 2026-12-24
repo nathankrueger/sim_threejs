@@ -104,8 +104,8 @@ export function buildBed(root, cab) {
   const fpanel = new THREE.Mesh(wrapOn(relief(fRect(0), [], () => 0.0034, { cell: 0.016, k: 2, roll: 0.0012, skirt: -0.0040, step: 0.012 }), fSkin), paint); fpanel.name = 'fuelDoor'; fpanel.castShadow = fpanel.receiveShadow = true; fdoor.add(fpanel);
   const pocket = new THREE.Mesh(wrapOn(relief(fRect(0.005), [], () => 0.0008, { cell: 0.016, k: 2, roll: 0.0002, skirt: -0.0010, step: 0.012 }), fSkin), TM.satinBlack());   // a dark line round the closed door
   pocket.name = 'fuelPocket'; pocket.scale.z = -1; pocket.position.copy(fd.position); root.add(pocket);
-  const capless = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.005, 24), TM.gloss());
-  capless.name = 'caplessFiller'; capless.rotation.x = Math.PI / 2; capless.position.set(FH[0] - 0.128, FH[1], -fz + 0.0009); root.add(capless);
+  const capless = new THREE.Mesh(wrapOn(relief(Array.from({ length: 28 }, (_, i) => [-0.128 + 0.035 * Math.cos(i / 14 * Math.PI), 0.035 * Math.sin(i / 14 * Math.PI)]), [], () => 0.0018, { cell: 0.016, k: 2, roll: 0.0005, skirt: 0.0006, step: 0.012 }), fSkin), TM.gloss());      // lies on the same curve: a flat disc came through the closed door
+  capless.name = 'caplessFiller'; capless.scale.z = -1; capless.position.copy(fd.position); root.add(capless);
   out.fuelDoor = fd; out.fuelPanel = fpanel;
 
   buildRearBumper(root, out);                            // chrome wings, step pockets, plate, hitch: rear-bumper.js

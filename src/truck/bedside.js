@@ -1,9 +1,10 @@
 // The DRW bed side as ONE sculpted skin (6810, 9458, 7811, 9575, 6070, 0232). The plain side carries the doors' lines at the same height: a
 // hairline crease, a facet under it, a second crease near the bottom (dims.bedS). On it sits the dually fender, a folded sheet made of flat
-// faces: an upright side, a ramp in front and a steeper one behind, a sloping ledge on top and a three-cornered facet over the front ramp.
+// faces: an upright side, a ramp in front and a steeper one behind, a sloping ledge on top and a three-cornered facet over the front ramp. Its two
+// upright edges are crisp; where the ramps turn into the side the sheet bends softly.
 // Round the wheel a lip of two tiers. All of it is one height field z(x, y); the mesh has a row of points on every line.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, BAND, CR, BED_LINE as YV, bedS, bedRidge } from './dims.js';
 import { dense, fillet, frameAt, relief, wrapOn } from './sculpt.js';
 import { ribbon } from './rear-bumper.js';
@@ -14,7 +15,7 @@ const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 
 export const BS = {
   shoulder: YR - 0.145, slope: 0.032,                             // shoulder height; the ledge climbs from it to the bed side (6810: 1.30 and 1.33)
   front: D.flareX[1], rear: D.flareX[0], ramp: 0.250, rampR: 0.120, step: 0.014,     // the ramps' lengths, and the small step they start with (0232, 7811)
-  nose: 0.038,                                                     // so far the shoulder drops along the front ramp (6810: 1.301 to 1.262)
+  nose: 0.026,                                                     // so far the shoulder drops along the front ramp (corner triangulated from 6810, 7811, 9458 and 9575: y 1.276)
   lip: { a: D.rearArch.a, top: D.rearArch.top, da: 0.105, dt: 0.165, n: 2.35, tier: 0.42 },
   bulge: D.flareHalfW - Z0 - 0.060, lip1: 0.050, lip2: 0.010,
 };
@@ -31,9 +32,9 @@ function qAt(x, y) {
 const smin = (a, b, e) => 0.5 * (a + b - Math.sqrt((a - b) * (a - b) + e * e)), rolled = (d, r) => (d >= r ? 1 : Math.sqrt(Math.max(0, 1 - (1 - d / r) ** 2)));
 /** Fender without its top: side face and the two ramps. */
 const KF = (BS.bulge - BS.step) / BS.ramp, KR = (BS.bulge - BS.step) / BS.rampR;
-const wall = (x) => { const df = BS.front - x, dr = x - BS.rear; return df <= 0 || dr <= 0 ? 0 : smin(smin(BS.bulge, BS.step * rolled(df, 0.010) + KF * df, 0.0055), BS.step * rolled(dr, 0.010) + KR * dr, 0.022); };
+const wall = (x) => { const df = BS.front - x, dr = x - BS.rear; return df <= 0 || dr <= 0 ? 0 : smin(smin(BS.bulge, BS.step * rolled(df, 0.010) + KF * df, 0.019), BS.step * rolled(dr, 0.010) + KR * dr, 0.030); };
 /** Where the ledge (and the facet over the front ramp) meet the bed side, and how steeply they come out from there (dz/dy). */
-const TOP = BS.shoulder + BS.slope, KL = BS.bulge / BS.slope, KN = 4.16, RT = 0.045;
+const TOP = BS.shoulder + BS.slope, KL = BS.bulge / BS.slope, KN = 2.75, RT = 0.050;
 const ledgeY = (x) => { const d = x - BS.rear; return TOP - (d < RT ? RT - Math.sqrt(Math.max(0, RT * RT - (RT - Math.max(0, d)) ** 2)) : 0); };
 const noseY = (X) => { const x = Math.min(X, BS.front), ye = BS.shoulder - BS.nose, a = ye + BS.step / KN, b = BS.shoulder + BS.bulge / KN; return b + (a - b) * (x - (BS.front - BS.ramp)) / BS.ramp; };   // through the shoulder at both ends of the ramp
 const topY = (x) => Math.min(ledgeY(x), noseY(x));
@@ -43,11 +44,11 @@ const shoulderY = (x) => { const w = wall(x); return Math.min(ledgeY(x) - w / KL
 export function bedZ(x, y) {
   let z = Z0; const q = qAt(x, y);
   z += bedS(y, x) * sm(-1.046, -1.026, x) * (1 - 0.5 * (1 - q));                                                       // plain again behind the tail lamp; half as deep on the wheel lip
-  if (y > YR - 0.105) { const d = y - YR + 0.105; z -= 0.045 * d + 0.34 * d * d; }                                      // lean-in below the rail
+  { const h = 0.105 - 0.083 * sm(-0.945, -1.035, x), d = y - YR + h; if (d > 0) z -= 0.0047 * d / h + 0.00375 * (d / h) ** 2; }        // lean-in below the rail; beside the lamp the sheet stands upright almost up to the rail (5683, 6810)
   { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab
-  const w = wall(x); if (w > 0) z += Math.max(0, smin(w, smin((ledgeY(x) - y) * KL, (noseY(x) - y) * KN, 0.006), 0.006));
+  const w = wall(x); if (w > 0) { const e = 0.014 + 0.060 * sm(-0.62, -0.80, x), v = smin(w, smin((ledgeY(x) - y) * KL, (noseY(x) - y) * KN, 0.016), e), f = (0.016 - 0.0085 * sm(0.70, 0.80, x)) * Math.min(1, w / 0.06); z += 0.5 * (v + Math.sqrt(v * v + f * f)); }      // the rear upper corner is a ball (6810, 9458)
   if (q < 1) { // lip: the outer tier leans out and catches the sky, the inner one stands upright. On top the outer one melts into the fender, on the legs it starts with an edge; it runs out below the markers
-    const t1 = clamp((1 - q) / (1 - L.tier)), t2 = clamp((L.tier - q) / L.tier), e = 0.06 + 0.14 * sm(0.95, 1.12, y);
+    const t1 = clamp((1 - q) / (1 - L.tier)), t2 = clamp((L.tier - q) / L.tier), e = 0.06 + 0.44 * sm(0.93, 1.12, y);
     z += (BS.lip1 * (Math.sqrt(t1 * t1 + e * e) - e) / (Math.sqrt(1 + e * e) - e) + BS.lip2 * t2) * (0.40 + 0.60 * sm(0.60, 0.79, y));
   }
   return z;
@@ -58,19 +59,20 @@ const frameTop = (x) => STEP.y[1] - (STEP.slope[0][1] - STEP.slope[1][1]) * clam
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
 export const NOTCH = { x: -1.003, y: 0.902 };
 /** Lower edge of the bed side: down at the flare's feet, rising to the step in front and to the bumper behind. */
-export const bodyBottom = (x) => (x > 0 ? AB + (YB - AB) * sm(0.66, 1.00, x) : AB + 0.052 * sm(-0.62, -0.88, x));
+export const bodyBottom = (x) => (x > 0 ? AB + (YB - AB) * sm(0.62, 0.86, x) : AB + 0.043 * sm(-0.62, -0.80, x));
 /** Paint's lower edge: behind the fender it ends higher, over the black end piece. */
-const TAILY = 0.675, bottomY = (x) => (x < NOTCH.x - 1e-4 ? NOTCH.y : x < BS.rear + 1e-5 ? TAILY : bodyBottom(x));
+const tailY = (x) => 0.653 + 0.012 * clamp((x - NOTCH.x) / (BS.rear - NOTCH.x)), bottomY = (x) => (x < NOTCH.x - 1e-4 ? NOTCH.y : x < BS.rear + 1e-5 ? tailY(x) : bodyBottom(x));
 const uniq = (a) => [...new Set(a.map((v) => +v.toFixed(5)))].sort((p, r) => p - r);
 const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
 /** The lip's own grid: rows across the band (q), lines along it. Up the legs the lines run level, one on each crease, then they turn with the arch. */
 const YL = bedRidge(0), LEG = [...span(AB, CR.y0 - 0.014, 5), ...span(CR.y0 - 0.007, CR.y0 + 0.014, 3), ...span(0.70, YL - BAND.w, 8), YL, YL + BAND.w, YV - 0.004, ...span(YV, YV + BAND.cove, 3), YV + BAND.cove + 0.010];
-const QS = [...span(0, L.tier - 0.05, 3), L.tier - 0.018, L.tier - 0.006, L.tier, L.tier + 0.006, L.tier + 0.018, ...span(L.tier + 0.06, 1, 9)];
+const FOOT = 0.028, QS = [0, 0.05, 0.13, 0.24, L.tier - 0.05, L.tier - 0.018, L.tier - 0.006, L.tier, L.tier + 0.006, L.tier + 0.018, ...span(L.tier + 0.06, 1, 9)];
 const lipPoint = (k, q) => {                                       // k = 0 at the foot … N at the top
   const a = L.a + L.da * q, h = L.top + L.dt * q - AB, yt = LEG[LEG.length - 1]; let s;
   if (k < LEG.length) s = ((LEG[k] - AB) / h) ** (L.n / 2); else { const f = Math.asin(((yt - AB) / h) ** (L.n / 2)); s = Math.sin(f + (Math.PI / 2 - f) * (k - LEG.length + 1) / CROWN); }
-  return [k === LEG.length - 1 + CROWN ? 0 : a * Math.max(0, 1 - s * s) ** (1 / L.n), k < LEG.length ? LEG[k] : AB + h * s ** (2 / L.n)];
+  const d = q * L.da, up = d < FOOT ? FOOT - Math.sqrt(FOOT * FOOT - (FOOT - d) ** 2) : 0;                      // the foot's corner at the wheel is round (6810, 7811, 9458)
+  return [k === LEG.length - 1 + CROWN ? 0 : a * Math.max(0, 1 - s * s) ** (1 / L.n), k < 5 ? LEG[k] + up * (1 - k / 5) : k < LEG.length ? LEG[k] : AB + h * s ** (2 / L.n)];
 };
 const CROWN = 26, NLIP = LEG.length + CROWN;
 
@@ -110,10 +112,10 @@ export function bedSideGeometry() {
   for (let i = 0; i < lip.length - 1; i++) for (let j = 0; j < QS.length - 1; j++) { const a = lip[i][j], b = lip[i + 1][j], c = lip[i][j + 1], d = lip[i + 1][j + 1]; if (i < NLIP - 1) idx.push(a, b, d, a, d, c); else idx.push(a, b, c, c, b, d); }
   // ---- everything round it: upright columns; those over the arch start on the lip's outer edge
   const edgeOf = new Map(lip.map((r) => { const e = r[r.length - 1]; return [pos[e * 3], e]; })), roll = (e, d) => [0, 0.0002, 0.0008, 0.002, 0.004, 0.007, 0.0102].map((q) => e + d * q);
-  const xs = [...new Set([...edgeOf.keys(), ...uniq([...span(XR, -1.048, 2), ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, BS.rear - 0.0004, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.17, 9), -0.67,
-    0.655, 0.67, ...span(0.68, 0.72, 10), ...span(0.728, 0.78, 6), ...span(0.80, BS.front - 0.02, 5), ...roll(BS.front, -1), BS.front + 0.0004, 1.0, ...span(1.24, 1.26, 3), ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
+  const xs = [...new Set([...edgeOf.keys(), ...uniq([...span(XR, -1.048, 2), ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
+    0.645, ...span(0.655, 0.775, 16), ...span(0.79, BS.front - 0.02, 7), ...roll(BS.front, -1), BS.front + 0.0002, BS.front + 0.0014, 1.0, ...span(1.24, 1.26, 3), ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
   const cols = xs.map((x) => {
-    const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [1.05, 5], [ys - 0.020, 2], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 1], [YR - 0.105, 1], [YR, 6]];
+    const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [1.05, 5], [ys - 0.020, 2], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 2], [Math.max(yt + 0.012, YR - 0.105), 1], [YR, 6]];
     const c = [y0]; for (let k = 1, p = y0; k < K.length; k++) { const q = Math.max(p, K[k][0]); for (let i = 1; i <= K[k][1]; i++) c.push(p + (q - p) * i / K[k][1]); p = q; }
     return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x, y)));
   });
@@ -134,13 +136,18 @@ export function bedSideGeometry() {
 
 /** Black end piece under the paint behind the fender (0232, 6070, 6810): its upper part slopes outward to a soft ridge, the lower one stands upright. */
 export function tailPiece() {
-  const x0 = BS.rear + 0.004, x1 = NOTCH.x + 0.002, yb = 0.610, ridge = (x) => 0.663 - 0.016 * (x - x1) / (x0 - x1), pos = [], idx = [];
-  const nose = (x) => 0.020 * (1 - rolled(x - x1, 0.022)), rows = (x) => { const z = bedZ(BS.rear - 0.02, TAILY) - nose(x), r = ridge(x), k = rolled(x - x1, 0.022); return [[TAILY + 0.004, z - 0.030], [TAILY + 0.002, z - 0.005], [r + 0.003, z + 0.0075 * k], [r - 0.003, z + 0.0080 * k], [yb + 0.006, z + 0.002 * k], [yb + 0.0015, z - 0.001 * k], [yb, z - 0.003], [yb, z - 0.060]]; };
+  const x0 = BS.rear + 0.004, x1 = NOTCH.x + 0.002, yb = 0.598, ridge = (x) => 0.642 - 0.006 * (x - x1) / (x0 - x1), pos = [], idx = [];
+  const nose = (x) => 0.020 * (1 - rolled(x - x1, 0.022)), rows = (x) => { const T = tailY(x), z = bedZ(BS.rear - 0.02, T) - nose(x), r = ridge(x), k = rolled(x - x1, 0.022); return [[T + 0.004, z - 0.030], [T + 0.002, z - 0.005], [r + 0.003, z + 0.0075 * k], [r - 0.003, z + 0.0080 * k], [yb + 0.006, z + 0.002 * k], [yb + 0.0015, z - 0.001 * k], [yb, z - 0.003], [yb, z - 0.060]]; };
   const X = [x1, x1 + 0.0008, x1 + 0.003, x1 + 0.007, x1 + 0.013, x1 + 0.022, x0], P = X.map((x) => rows(x).map(([y, z]) => [x, y, z])), m = P[0].length;
   P.unshift(P[0].map(([x, y, z]) => [x, y, Math.min(z, P[0][0][2]) - 0.03])); P.push(P[P.length - 1].map(([x, y, z]) => [x, y, Math.min(z, P[1][0][2]) - 0.03]));
   for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < m - 1; j++) { const [a, b, c, d] = [P[i][j], P[i][j + 1], P[i + 1][j], P[i + 1][j + 1]], k = pos.length / 3; pos.push(...a, ...b, ...c, ...d); idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); }
-  const M = [(x0 + x1) / 2, (TAILY + yb) / 2, P[1][0][2] - 0.012]; wind({ pos, nor: pos.map((v, i) => v - M[i % 3]), idx });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return toCreasedNormals(g, 0.45);
+  const M = [(x0 + x1) / 2, (0.659 + yb) / 2, P[1][0][2] - 0.012]; wind({ pos, nor: pos.map((v, i) => v - M[i % 3]), idx });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
+  // the dark seam in front of the fender's two upright edges, where it meets the bed side (9458, 7811, 6070)
+  const sp = [], sn = [], strip = (xa, xb, y0, y1) => { const Y = [y0, ...CR.rows, YL - BAND.w, YL, YL + BAND.w, YV - 0.004, YV, YV + BAND.cove / 2, YV + BAND.cove, ...span(0.93, y1, 14)].filter((y, i, a) => y >= y0 && (!i || y > a[i - 1])); for (let i = 1; i < Y.length; i++) for (const [x, y] of [[xa, Y[i - 1]], [xb, Y[i - 1]], [xb, Y[i]], [xa, Y[i - 1]], [xb, Y[i]], [xa, Y[i]]]) { sp.push(x, y, bedZ(x, y) + 0.0007); sn.push(0, 0, 1); } };
+  strip(BS.front + 0.0001, BS.front + 0.0055, bodyBottom(BS.front) + 0.001, noseY(BS.front)); strip(BS.rear - 0.0050, BS.rear - 0.0001, tailY(BS.rear) + 0.001, ledgeY(BS.rear));
+  const o = toCreasedNormals(g, 0.45), q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(sp.length / 3 * 2), 2));
+  return mergeGeometries([o.index ? o.toNonIndexed() : o, q]);
 }
 
 // ---------------------------------------------------------------- tail lamp (6810 square on; 5683, 2824, 9458, 6070)
