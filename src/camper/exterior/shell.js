@@ -12,6 +12,8 @@ import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from
 
 const C = CAMPER, I = CAMPER.interior;
 export const R_EDGE = 0.07;
+/** the sink cabinet's box below the wing floor: x, underside, outer side (kitchen/cabinets.js) */
+const SINK_WELL = { x: [0.2045, 0.7525], y0: C.floorY + 0.007, z: 0.872 };
 const prepMerge = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
 
 /** Remove triangles that collapsed when vertices were welded (they would yield NaN normals). */
@@ -92,7 +94,11 @@ export function buildShell(app, group) {
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
   const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
-  const baseGeo = mergeGeometries(slabs.flatMap((b) => [b.band, b.capR, b.capL]).map(prepMerge));
+  // the sink cabinet's bottom stands out of the basement under the passenger wing (sinkWell below): a white skin 4 mm round it, so that from outside the
+  // strip between wing and bed rail is one pale panel (9458) and nobody looks into the cabinet's box
+  const w = SINK_WELL, e = 0.004, X0 = w.x[0] - e, X1 = w.x[1] + e, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.004, Z0 = C.basementHalfWidth - 0.006, Z1 = w.z + e, face = (...p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => p[i]), 3)); g.computeVertexNormals(); return g; };
+  const skin = [face([X0, Y0, Z0], [X1, Y0, Z0], [X1, Y0, Z1], [X0, Y0, Z1]), face([X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1]), face([X0, Y0, Z0], [X0, Y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0]), face([X1, Y0, Z1], [X1, Y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1])];
+  const baseGeo = mergeGeometries([...slabs.flatMap((b) => [b.band, b.capR, b.capL]), ...skin].map(prepMerge));
   boxProjectUV(baseGeo, 0.5);
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
@@ -117,7 +123,7 @@ export function buildShell(app, group) {
     addCut('aisleClear', [(I.xRear + I.xFront) / 2, (y0 + y1) / 2, 0], [(I.xFront - I.xRear) / 2 - 0.006, (y1 - y0) / 2, I.basementInnerHalf - 0.002], 0.001, 1);
   }
   // the sink cabinet goes down to the camper's own floor (kitchen/cabinets.js): its box replaces the wing floor and the basement wall there
-  addCut('sinkWell', [0.4785, (C.floorY + 0.007 + C.wingFloorY + 0.030) / 2, 0.6885], [0.2740, (C.wingFloorY + 0.023 - C.floorY) / 2, 0.1835], 0.001, 1);
+  { const w = SINK_WELL, y1 = C.wingFloorY + 0.030, z0 = 0.505; addCut('sinkWell', [(w.x[0] + w.x[1]) / 2, (w.y0 + y1) / 2, (z0 + w.z) / 2], [(w.x[1] - w.x[0]) / 2, (y1 - w.y0) / 2, (w.z - z0) / 2], 0.001, 1); }
   app.pointInCut = pointInCut;                 // for the head-room map (core/headspace.js)
   buildInnerSkin(app, group);
   buildSeam(group);

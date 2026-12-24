@@ -356,7 +356,7 @@ export function installLightZones(app, { probes = true } = {}) {
   shared.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; shared.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
   shared.lzWallOut.value.set(C.rearWallX + 0.006, C.halfWidth - 0.014);
-  shared.lzWellMin.value.set(0.195, C.floorY - 0.05, 0.50); shared.lzWellMax.value.set(0.775, C.wingBottomY + 0.05, 0.885);
+  shared.lzWellMin.value.set(0.2030, C.floorY + 0.0050, 0.50); shared.lzWellMax.value.set(0.7540, C.wingBottomY + 0.05, 0.8740);      // the white skin round it is outdoors
   shared.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); shared.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; shared.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); shared.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
