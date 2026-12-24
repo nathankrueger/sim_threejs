@@ -39,7 +39,8 @@ export function frontJack(g, d) {
   // plate on the wall and ribs: the wall leans back toward its foot, the pin stands upright
   const zp = s * (hw - 0.052), xF = frontXAt(Y1 + 0.030, zp), wallX = (y, z = zp) => frontXAt(Math.max(y, C.wingBottomY), z) - xF, ym = (Y0 + 0.04 + Y1) / 2;
   for (const y of [1.5690, 1.6755, 1.8030]) block(xF + wallX(y) + 0.001, xF + wallX(y) + 0.0160, y - 0.0060, y + 0.0060, s * 1.1420, s * 1.1960, white, 0.0045);      // welded stubs: only their rounded ends look out beside the wall's edge (3061)
-  { const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = Y1 + 0.030, xO = xF + 0.0015, back = 0.105, arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
+  { // it ends under the camper with the side plate, ahead of the tie-down's tab
+    const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = Y1 + 0.030, xO = xF + 0.0015, back = xO + wallX(0) - 1.2400, arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
     const lean = (q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + wallX(p.getY(i))); q.computeVertexNormals(); return q; };
     const sh = new THREE.Shape([V(xO, yT), V(xO, ym), ...arc(R), V(xO - back, yB), V(xO - back, yB - T), ...arc(R + T).reverse(), V(xO + T, yT)]);
     put(lean(new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 })), white, 0, 0, s * (1.1380 - 0.0550) - 0.054).name = 'jackPlate'; }

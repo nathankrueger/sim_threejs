@@ -56,12 +56,12 @@ export function buildTiedowns(root) {
     { const lab = geo(new THREE.PlaneGeometry(0.062, 0.053), label(a.name.toUpperCase()), 'torkliftLabel'); lab.position.set(px, py - 0.022, pz + 0.0006); if (s < 0) lab.scale.x = -1; lab.castShadow = false; }
 
     // ---- camper: tab under the wing, screwed on through its flange
-    const [tx, tz] = a.top, yH = yW - 0.024;
-    { const r = 0.0115, sh = new THREE.Shape([[-0.040, 0.004], [-0.040, -0.026], [-0.024, -0.046], [0.024, -0.046], [0.040, -0.026], [0.040, 0.004]].map(([x, y]) => new THREE.Vector2(x, y))), h = new THREE.Path(); h.absarc(0, yH - yW, r, 0, Math.PI * 2, true); sh.holes.push(h);
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, galv, 'tiedownTab').position.set(tx, yW, tz);
-      const fl = rbox(0.080, 0.005, 0.050, galv, { r: 0.0015 }); fl.position.set(tx, yW - 0.0022, tz - 0.026); put(fl, 'tiedownTabFlange');
-      for (const dx of [-0.026, 0.026]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt').position.set(tx + dx, yW - 0.0076, tz - 0.030);
-      geo(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6).rotateX(Math.PI / 2), steel, 'tiedownBolt').position.set(tx + 0.027, yW - 0.016, tz + 0.004); }
+    const [tx, tz] = a.top, yT = a.end < 0 ? yW - 0.0030 : yW, edge = a.end < 0 ? -0.0002 : 0.004, yH = yT - 0.024;      // at the rear a white backing plate lies between wing and tab (6070)
+    { const r = 0.0115, sh = new THREE.Shape([[-0.040, edge], [-0.040, -0.026], [-0.024, -0.046], [0.024, -0.046], [0.040, -0.026], [0.040, edge]].map(([x, y]) => new THREE.Vector2(x, y))), h = new THREE.Path(); h.absarc(0, yH - yT, r, 0, Math.PI * 2, true); sh.holes.push(h);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, galv, 'tiedownTab').position.set(tx, yT, tz);
+      const fl = rbox(0.080, 0.005, 0.050, galv, { r: 0.0015 }); fl.position.set(tx, yT - 0.0026, tz - 0.026); put(fl, 'tiedownTabFlange');
+      for (const dx of [-0.026, 0.026]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt').position.set(tx + dx, yT - 0.0076, tz - 0.030);
+      geo(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6).rotateX(Math.PI / 2), steel, 'tiedownBolt').position.set(tx + 0.027, yT - 0.016, tz + 0.004); }
 
     // ---- FastGun, in its own frame: origin where the hook bears in the tab, y up along the rod, z outboard, x along the truck
     const top = V(tx, yH - 0.0055, tz), foot = V(px + a.end * SLOT, py + 0.020, pz + 0.004), up = top.clone().sub(foot), L = up.length(); up.normalize();

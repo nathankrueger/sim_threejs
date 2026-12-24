@@ -140,7 +140,7 @@ export function buildUtilities(app, group) {
     white.push(rboxGeo(0.186, 0.0030, 0.150, 0.0012).translate(-1.057, Y - 0.0013, 1.070)); for (const [x, z] of [[-0.980, 1.1130], [-0.986, 1.0180]]) bolts.push(down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
     const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
     const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
-    tag.rotation.set(Math.PI / 2, 0, Math.PI); tag.position.set(-1.060, Y - 0.0031, 1.118); group.add(tag);
+    tag.rotation.set(Math.PI / 2, 0, Math.PI); tag.position.set(-1.060, Y - 0.0031, 1.1285); group.add(tag);
   }
   // ---- moulded end pieces where the seam's moulding runs into the frame of the fridge hatch: they flare from its height to 6 cm (3129, 2824)
   {
