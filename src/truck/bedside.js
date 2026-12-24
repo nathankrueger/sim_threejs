@@ -49,14 +49,19 @@ const leanIn = (x, y) => {
 };
 /** From that same edge the sheet turns 5° in toward the lamp, all the way down: one straight crease 5 to 6 cm ahead of the lamp (5683, 2824, 6070, 6810; the angle is inferred). */
 const TURN = 0.085, turnIn = (x, y) => { const d = FIELD.x - x, w = 0.004; return d <= -w ? 0 : TURN * (d >= 0.050 ? 0.050 : d >= w ? d : (d + w) ** 2 / (4 * w)) * (1 - sm(FIELD.y - 0.10, FIELD.y - 0.02, y)); };
-/** The rear end above the lamp: seen from above the rail and its cap turn the corner in a quarter ellipse, a along the bed, b across; seen from the side the end bulges a little (6810, 9458, 5683). */
-export const TAIL = { a: 0.125, b: 0.085, x: XR + 0.002 };
-const tailX = (y) => TAIL.x + 0.007 * clamp((y - 1.400) / 0.045, -1, 1) ** 2, tailIn = (x, y) => { const d = x - tailX(y); return y < 1.348 || d >= TAIL.a ? 0 : TAIL.b * (1 - Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / TAIL.a) ** 2))); };      // it begins behind the lamp's upper edge
+/**
+ * The rear end above the lamp (user, 2026-12-24: "end of truck bed is rounded here"). Seen from above, sheet and cap turn the corner in a quarter ellipse, a along the bed, b across, a little
+ * fuller than a plain one (n), so that it sets in and ends without a jump in the reflections, and run on over the back to the tailgate's opening `zi`, where the lamp ends too. Seen from the side the end is one soft bulge, furthest back at height y, tucked in 1.5 cm down to the lamp and rounded off
+ * over the cap. Outline of the end: 5683; how much the curve takes off the corner: 9458, from 45 degrees (both with the tailgate off). Where it begins: the glint in 6810, 8 cm ahead of the end.
+ */
+export const TAIL = { a: 0.175, b: 0.122, n: 2.4, x: -1.2066, y: 1.430, k: 2.7, zi: 0.824, xi: -1.012 };
+export const tailX = (y) => TAIL.x + TAIL.k * (y - TAIL.y) ** 2;
+const LT = 1.348, TX0 = TAIL.x + TAIL.a, tailU = (x, y) => clamp((x - tailX(y)) / (TX0 - tailX(y))), bend = (u) => Math.max(0, 1 - u ** TAIL.n) ** (1 / TAIL.n), tailIn = (x, y) => (y < LT ? 0 : TAIL.b * (1 - bend(1 - tailU(x, y))));      // it begins behind the lamp's upper edge
 /** Outward position of the skin at (x, y). */
-export function bedZ(x, y) {
+export function bedZ(x, y, flat = false) {
   let z = Z0; const q = qAt(x, y);
   z += bedS(y, x) * sm(-1.046, -1.026, x) * (1 - 0.5 * (1 - q));                                                       // plain again behind the tail lamp; half as deep on the wheel lip
-  z -= leanIn(x, y) + turnIn(x, y) + tailIn(x, y);
+  z -= leanIn(x, y) + turnIn(x, y) + (flat ? 0 : tailIn(x, y));
   { const d = XF - x; if (d < 0.014) z -= 0.014 - Math.sqrt(Math.max(0, 0.014 ** 2 - (0.014 - Math.max(0, d)) ** 2)); }   // front edge rolls in at the gap to the cab
   if (x < -0.60 && x > BS.rear && y < 0.655) z -= 3.6 * (0.655 - y) ** 2 * sm(-0.60, -0.78, x);                            // the fender's lower rear end turns under (0232, 6070)
   const w = wall(x); if (w > 0) { const e = 0.014 + 0.060 * sm(-0.62, -0.80, x), v = smin(w, smin((ledgeY(x) - y) * KL, (noseY(x) - y) * KN, 0.016), e), f = (0.016 - 0.0085 * sm(0.70, 0.80, x)) * Math.min(1, w / 0.06); z += 0.5 * (v + Math.sqrt(v * v + f * f)); }      // the rear upper corner is a ball (6810, 9458)
@@ -116,21 +121,25 @@ export function geometryOf(o) {
   wind(o); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv || new Float32Array(o.pos.length / 3 * 2), 2)); g.setIndex(o.idx); return g;
 }
 
+/** Steps round the rear corner above the lamp, from its rear end (1) to where the curve begins (0). */
+const TURNS = Array.from({ length: 13 }, (_, i) => Math.cos(i / 12 * Math.PI / 2) ** (2 / TAIL.n));
 /** Skin plus its return flanges. `under` holds what faces the ground: the turned edge and flanges along the bottom and in the wheel opening. */
 export function bedSideGeometry() {
   const pos = [], nor = [], uv = [], idx = [], v = new THREE.Vector3(), h = 0.0010;
-  const put = (x, y) => { pos.push(x, y, bedZ(x, y)); v.set(-(bedZ(x + h, y) - bedZ(x - h, y)) / (2 * h), -(bedZ(x, y + h) - bedZ(x, y - h)) / (2 * h), 1).normalize(); nor.push(v.x, v.y, v.z); uv.push(x, y); return pos.length / 3 - 1; };
+  const put = (x, y) => { const f = y >= LT && x < TX0; pos.push(x, y, bedZ(x, y)); v.set(-(bedZ(x + h, y, f) - bedZ(x - h, y, f)) / (2 * h), -(bedZ(x, y + h, f) - bedZ(x, y - h, f)) / (2 * h), 1);
+    if (f) { const u = 1 - tailU(x, y), A = TX0 - tailX(y), g = TAIL.b * u ** (TAIL.n - 1) / A; v.multiplyScalar(bend(u) ** (TAIL.n - 1)); v.x -= g; v.y += g * u * 2 * TAIL.k * (y - TAIL.y); }      // round the corner worked out: at the very end the slope has no measure
+    v.normalize(); nor.push(v.x, v.y, v.z); uv.push(x, y); return pos.length / 3 - 1; };
   // ---- wheel lip: one closed strip from the rear foot over the top to the front foot
   const lip = []; for (let i = -NLIP + 1; i < NLIP; i++) { const k = NLIP - 1 - Math.abs(i); lip.push(QS.map((q) => { const [x, y] = lipPoint(k, q); return put(Math.sign(i) * x, y); })); }
   for (let i = 0; i < lip.length - 1; i++) for (let j = 0; j < QS.length - 1; j++) { const a = lip[i][j], b = lip[i + 1][j], c = lip[i][j + 1], d = lip[i + 1][j + 1]; if (i < NLIP - 1) idx.push(a, b, d, a, d, c); else idx.push(a, b, c, c, b, d); }
   // ---- everything round it: upright columns; those over the arch start on the lip's outer edge
   const edgeOf = new Map(lip.map((r) => { const e = r[r.length - 1]; return [pos[e * 3], e]; })), roll = (e, d) => [0, 0.0002, 0.0008, 0.002, 0.004, 0.007, 0.0102].map((q) => e + d * q);
-  const xs = [...new Set([...edgeOf.keys(), ...uniq([XR, ...[0.0003, 0.0012, 0.003, 0.006, 0.011, 0.018, 0.028, 0.042, 0.062, 0.088].map((d) => TAIL.x + d), -1.075, -1.048, ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, -1.0145, ...span(-0.993, -0.917, 9), FIELD.x - 0.004, FIELD.x + 0.004, BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
+  const xs = [...new Set([...edgeOf.keys(), ...uniq([...TURNS.map((u) => TX0 - TAIL.a * u), ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, -1.0145, ...span(-0.993, -0.917, 9), FIELD.x - 0.004, FIELD.x + 0.004, BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
     0.645, ...span(0.655, 0.775, 16), ...span(0.79, BS.front - 0.02, 7), ...roll(BS.front, -1), BS.front + 0.0002, BS.front + 0.0014, 1.0, ...span(1.24, 1.26, 3), ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
   const cols = xs.map((x) => {
     const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [1.05, 5], [ys - 0.020, 2], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 2], [Math.max(yt + 0.012, YR - 0.105), 1], [YR, 10]];
     const c = [y0]; for (let k = 1, p = y0; k < K.length; k++) { const q = Math.max(p, K[k][0]); for (let i = 1; i <= K[k][1]; i++) c.push(p + (q - p) * i / K[k][1]); p = q; }
-    return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x === XR ? endX(y) : x < TAIL.x + 0.09 ? endX(y) + x - TAIL.x : x, y)));      // the last columns follow the end's own line
+    return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x < TX0 - 1e-4 ? endX(y) + (x - TAIL.x) * (TX0 - endX(y)) / TAIL.a : x, y)));      // the last columns follow the end's own line
   });
   const nr = cols[0].length, Y = (i) => pos[i * 3 + 1], hole = (x, y) => x > CUT[0] && x < CUT[1] && y < frameTop(x) - STEP.w * 0.5;
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nr - 1; j++) {
@@ -143,8 +152,13 @@ export function bedSideGeometry() {
   const path = [...rise.slice(0, front).filter(([x]) => x < -L.a - L.da - 1e-6), ...lip[0].slice().reverse().map((i) => [pos[i * 3], Y(i)]), ...lip.slice(1).map((r) => [pos[r[0] * 3], Y(r[0])]), ...lip[lip.length - 1].slice(1).map((i) => [pos[i * 3], Y(i)]), ...rise.slice(front)];
   const under = { pos: [], nor: [], idx: [] }; turnedEdge(path, bedZ, { pos, nor, uv, idx }, under, 0.008, 0.078, (x0, x1) => x0 > CUT[0] - 1e-6 && x1 < CUT[1] + 1e-6);
   // ---- end returns
-  for (const [c, s] of [[cols[0], -1], [cols[xs.length - 1], 1]]) { const b0 = pos.length / 3; c.forEach((i) => { const y = Y(i), X = pos[i * 3]; for (const d of [0, 0.05]) { pos.push(X, y, bedZ(X, y) - d); nor.push(s, 0, 0); uv.push(d, y); } });
-    for (let j = 0; j < nr - 1; j++) { const a = b0 + j * 2; if (s < 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  { // above the lamp the painted sheet runs on over the back, turns in at the tailgate's opening and goes back to the bed's wall ahead of the lamp (the way back is inferred)
+    const R = 0.010, zi = TAIL.zi, rows = cols[0].filter((i) => Y(i) >= LT), b0 = pos.length / 3, m = 9;
+    for (const i of rows) { const y = Y(i), X = tailX(y), e = 2 * TAIL.k * (y - TAIL.y), l = Math.hypot(1, e), add = (x, z, nx, ny, nz) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(z, y); };
+      add(X, bedZ(X, y), -1 / l, e / l, 0); for (let k = 0; k <= 4; k++) { const q = k / 4 * Math.PI / 2; add(X + R * (1 - Math.cos(q)), zi + R * (1 - Math.sin(q)), -Math.cos(q) / l, e * Math.cos(q) / l, -Math.sin(q)); } add(TAIL.xi, zi, 0, 0, -1); add(TAIL.xi, zi, 1, 0, 0); add(TAIL.xi, D.bed.innerHalfWidth + 0.004, 1, 0, 0); }
+    for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < m - 1; k++) { if (k === 6) continue; const a = b0 + j * m + k; idx.push(a, a + 1, a + m, a + 1, a + m + 1, a + m); } }
+  for (const [c, s] of [[cols[0].filter((i) => Y(i) < LT), -1], [cols[xs.length - 1], 1]]) { const b0 = pos.length / 3; c.forEach((i) => { const y = Y(i), X = pos[i * 3]; for (const d of [0, 0.05]) { pos.push(X, y, bedZ(X, y) - d); nor.push(s, 0, 0); uv.push(d, y); } });
+    for (let j = 0; j < c.length - 1; j++) { const a = b0 + j * 2; if (s < 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   return { skin: geometryOf({ pos, nor, uv, idx }), under: geometryOf(under) };
 }
 
@@ -168,6 +182,28 @@ export function tailPiece() {
   return mergeGeometries([o.index ? o.toNonIndexed() : o, q]);
 }
 
+/**
+ * Black moulded cap on the bed's rail (9458, 5683, 2824): one even line from the cab to the end, 1.9 cm high, 3 mm proud of the paint. Behind, it follows the sheet round the corner and rounds
+ * off over the end, 1.6 cm. (The raised piece above it in 6810 is the shut tailgate and the far rail behind.) Its inner side is inferred: the camper hides it.
+ */
+export function railCap() {
+  const y0 = 1.4385, YT = 1.4570, y1 = 1.4430, out = 0.003, zo = (x) => bedZ(x, YR, true) + out, W0 = zo(0) - 0.873, P = [], I = [];
+  const x0 = TX0, E = (y) => tailX(y) - out, xs = [XF, 1.0, -0.40, -0.985, -0.998, TAIL.xi, ...TURNS.slice().reverse().map((u) => x0 - (x0 - E(y1)) * u)], z1 = zo(x0), b = z1 - (bedZ(tailX(YR), YR) - 0.001);
+  const outer = (x) => { const u = clamp((x0 - x) / (x0 - E(y1))); return x >= x0 ? zo(x) : z1 - b * (1 - bend(u)); };
+  const inner = (x) => { const r = 0.0125, u = clamp((E(y1) + r - x) / r); return 0.873 - (0.873 - TAIL.zi + 0.003) * sm(-0.985, TAIL.xi, x) + r * (1 - Math.sqrt(1 - u * u)); };      // behind it is wider: it covers the lamp's pillar too
+  const edge = (x, z) => { const dx = Math.max(0, x0 - x), dz = Math.max(0, z - (z1 - b)), A = x0 - E(y1); if (!dx) return outer(x) - z; if (!dz) return x - E(y1); const n = TAIL.n, q = ((dx / A) ** n + (dz / b) ** n) ** (1 / n); return Math.max(0, (1 - q) * q ** (n - 1) / Math.hypot((dx / A) ** (n - 1) / A, (dz / b) ** (n - 1) / b)); };
+  const roll = (d, r) => r * (1 - rolled(Math.max(0, d), r)), high = (x, z) => Math.max(y0 + 0.0025, YT - Math.max(roll(edge(x, z), 0.004 + 0.0124 * sm(0.35, 0.95, (x0 - x) / (x0 - E(y1)))), roll(z - inner(x), 0.004)) - 0.006 * sm(0.876, 0.845, z));      // its edge is tight along the bed, wide round the end; over the lamp's pillar it falls away inward, so that its top stays one even line from outside (9458)
+  const F = [0, 0.0004, 0.0015, 0.0036, 0.007, 0.011, 0.016, 0.024, 0.060, W0 - 0.014, W0 - 0.0036, W0 - 0.0015, W0 - 0.0004, W0].map((d) => d / W0), m = F.length, at = (i, j) => { const x = xs[i], z = outer(x) - (outer(x) - inner(x)) * F[j]; return [x, high(x, z), z]; };
+  xs.forEach((_, i) => F.forEach((_, j) => { const p = at(i, j); P.push(...p); })); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, c = a + m; I.push(a, a + 1, c, a + 1, c + 1, c); }
+  const top = new THREE.BufferGeometry(); top.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); top.setIndex(I); top.computeVertexNormals();
+  // the upright band: along the outside, round the end, back along the inside and across the front end. Lower down the end stands a little further back, like the sheet it covers
+  const path = [...xs.map((_, i) => at(i, 0)), ...F.slice(1).map((_, j) => at(xs.length - 1, j + 1)), ...xs.slice(0, -1).map((_, i) => at(xs.length - 2 - i, m - 1)), ...F.slice(1).map((_, j) => at(0, m - 2 - j))], B = [], J = [], n = path.length;
+  path.forEach(([x, y, z], i) => { const u = clamp((x0 - x) / (x0 - E(y1))); for (const h of [y, y0 + 0.0015, y0]) { const g = h === y0 ? 0.0012 : 0, back = i >= xs.length + m - 2; B.push(x + (h === y ? 0 : E(h) - E(y1)) * u + g * (u > 0.7 ? 1 : 0), h, z + (back ? g : u > 0.7 ? 0 : -g)); } });
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, c = a + 3; J.push(a, c, a + 1, a + 1, c, c + 1); }
+  const band = new THREE.BufferGeometry(); band.setAttribute('position', new THREE.Float32BufferAttribute(B, 3)); band.setIndex(J); band.computeVertexNormals();
+  const g = mergeGeometries([top, band]); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g;
+}
+
 // ---------------------------------------------------------------- tail lamp (6810 square on; 5683, 2824, 9458, 6070)
 // Drawn on one surface: s = distance from x = -1.000 along the bed side (negative: rearward), round the corner and on across the rear face; y = height.
 const LX = -1.000, LZ = 0.820, LR = 0.034, LY0 = 0.900, LY1 = 1.357;
@@ -187,7 +223,8 @@ export function lampParts() {
     for (let k = 0; k + 1 < S.length; k++) for (let j = 0; j + 1 < m; j++) { const a = k * m + j, b = a + m; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; });
   const outline = (g) => [[SE + g, LY0 - g], [-0.017 + g, LY0 - g], [-0.017 + g, 1.116], [-0.003 + g, 1.196], [-0.003 + g, 1.306 + g * 0.4], [-0.062 + g * 0.4, LY1 + g], [SE + g, LY1 + g]], R = [0.012, 0.012, 0.05, 0.05, 0.030, 0.030, 0.012];
-  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052, rows: [[...JOG, 1.210, 1.215]], holes: [fillet([[e + 0.012, 1.125], [-0.074, 1.125], [-0.060, 1.199], [e + 0.012, 1.199]].reverse(), 0.004, 3)] }), 'body'], [ribbon(dense(fillet(outline(0.005), R, 6), 0.014, true), () => [[0, -0.030], [0, -0.0115], [0.001, -0.0105], [0.012, -0.0105]], lampP, true), 'seal']];      // the seal: a dark line round the lamp
+  const sealPath = dense(fillet(outline(0.005), R, 6), 0.014, true);
+  const out = [[lay(outline(0), R, 0, { roll: 0.0095, skirt: -0.052, rows: [[...JOG, 1.210, 1.215]], holes: [fillet([[e + 0.012, 1.125], [-0.074, 1.125], [-0.060, 1.199], [e + 0.012, 1.199]].reverse(), 0.004, 3)] }), 'body'], [ribbon(sealPath, (i) => { const [s, y] = sealPath[i], w = y > 1.350 ? 0.0025 + 0.0095 * clamp((s + 0.095) / 0.045) : 0.012; return [[0, -0.030], [0, -0.0115], [0.001, -0.0105], [w, -0.0105]]; }, lampP, true), 'seal']];      // the seal: a dark line round the lamp; along the upper edge, where the sheet turns away behind it, only a lip
   out.push([lay([[e, 1.221], [-0.043, 1.221], [-0.043, 1.297], [-0.082, 1.334], [e, 1.334]], [0.006, 0.006, 0.010, 0.012, 0.006], dome(e, -0.043, 1.221, 1.334, 0.0030, 0.0030), { domed: true }), 'tail']);
   for (const g of ribs(-0.134, -0.080, 1.232, 6, 0.0135, 0.0078)) out.push([g, 'tail']);
   out.push([lay([[e, 1.113], [-0.064, 1.113], [-0.046, 1.211], [e, 1.211]], [0.004, 0.008, 0.008, 0.004], 0.0024, { roll: 0.0020, k: 4, rows: [JOG] }), 'reverse']);      // the body is open behind it: a fifth of a millimetre apart was less than the two grids differ on the curves, and red broke through
@@ -196,6 +233,9 @@ export function lampParts() {
   for (const g of ribs(-0.128, -0.094, 1.056, 4, 0.0108, 0.0078)) out.push([g, 'brake']);
   { // black housing behind the lenses: closes the lamp toward the bed (seen when the camper is off)
     const Y = [LY0 + 0.004, 0.96, 1.02, 1.08, 1.196, 1.216, LY1 - 0.006], B = Y.map((y) => lampP(SE, y)[0] + 0.003), sh = new THREE.ShapeGeometry(new THREE.Shape([...Y.map((y, i) => new THREE.Vector2(B[i], y)), new THREE.Vector2(LX - 0.012, LY1 - 0.006), new THREE.Vector2(LX - 0.012, LY0 + 0.004)])); sh.translate(0, 0, LZ + 0.008); out.push([sh, 'inner']); }
+  { // and a dark shelf just under its upper edge: above it the sheet turns the corner more widely than the lamp, and one would look down into it
+    const O = [[-1.012, 0.829], [-1.012, 0.980], [-1.052, 0.980], ...span(-0.066, SE + 0.004, 14).map((s) => { const p = lampP(s, 1.345), q = frameAt(lampP, s, 1.345, 0.0015)[2]; return [p[0] - q.x * 0.011, p[2] - q.z * 0.011]; }), [lampP(SE, 1.345)[0] + 0.010, 0.829]];
+    out.push([new THREE.ShapeGeometry(new THREE.Shape(O.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 1.3588, 0), 'shelf']); }
   out.push([lay([[-0.128, 0.926], [-0.094, 0.926], [-0.094, 1.050], [-0.128, 1.050]], 0.004, 0.0066, { roll: 0.0012, skirt: 0.002 }), 'body']);
   return out;
 }
