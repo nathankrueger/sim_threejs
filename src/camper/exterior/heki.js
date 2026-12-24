@@ -4,17 +4,17 @@
 // blackout blind and pleated flyscreen that slide LEFT↔RIGHT (along Z) from
 // opposite sides and clip together anywhere (e.g. half & half).
 import * as THREE from 'three';
-import { CAMPER, OPENINGS } from '../../layout.js';
+import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape, rbox } from '../../core/geom.js';
+import { frameGeometry, roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
+import { cabinMats } from './fans.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { markDynamic } from './merge.js';
 
-const C = CAMPER;
 
 /** Accordion pleat panel spanning width (along local Z) w, height (along X) h. */
 class ZPleat {
@@ -50,13 +50,14 @@ export function buildHeki(app, group) {
   const x = H.x, z = H.z;
   const sx = H.sizeX, sz = H.sizeZ; // 0.5 (x) × 0.7 (z) cut-out
   const yR = roofYAt(x), slope = roofSlopeAt(x);
-  addCut('heki', [x, (yR + C.ceilingY) / 2 - 0.02, z], [sx / 2, (yR - C.ceilingY) / 2 + 0.14, sz / 2], 0.04, 1);
+  const ceilAt = ceilingYAt(x, 0);
+  addCut('heki', [x, (yR + ceilAt) / 2 - 0.02, z], [sx / 2, (yR - ceilAt) / 2 + 0.14, sz / 2], 0.04, 1);
   const root = new THREE.Group(); root.name = 'heki';
   root.position.set(x, yR, z);
   root.rotation.z = slope;
   group.add(root);
   // exterior frame (raised curb)
-  const curb = new THREE.Mesh(frameGeometry(sz + 0.18, sx + 0.18, 0.11, 0.06, { r: 0.07, rIn: 0.03 }), mat('plasticWhite'));
+  const curb = new THREE.Mesh(frameGeometry(sz + 0.18, sx + 0.18, 0.095, 0.06, { r: 0.07, rIn: 0.03 }), mat('plasticWhite'));
   curb.rotation.x = -Math.PI / 2; curb.rotation.z = Math.PI / 2; curb.position.y = 0.027; curb.castShadow = true; curb.name = 'hekiCurb'; root.add(curb);
   // lid: domed acrylic, hinged at the FRONT edge (+x, toward the cab); lifts at the rear (photos 8408, 3078)
   const hinge = new THREE.Group(); hinge.position.set(sx / 2 + 0.07, 0.065, 0); root.add(hinge);
@@ -82,35 +83,34 @@ export function buildHeki(app, group) {
 
   // interior frame on the (sloped) ceiling
   const inner = new THREE.Group();
-  const N = C.noseProfile, cx0 = N.roofMeet.x, cx1 = N.upperFront.x - 0.05, cy1 = N.upperFront.y - 0.076;
-  const ceilAt = x <= cx0 ? C.ceilingY : C.ceilingY + (cy1 - C.ceilingY) * ((x - cx0) / (cx1 - cx0));
   inner.position.y = ceilAt - yR - 0.004;
   root.add(inner);
   const HR = 0.036;                                                        // corner radius of the opening before its rounded lip (3078)
   const ifs = roundedRectShape(sx + 0.136, sz + 0.136, 0.058); ifs.holes.push(roundedRectShape(sx + 0.006, sz + 0.006, HR, { path: true }));
   const ifg = new THREE.ExtrudeGeometry(ifs, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: 0, bevelSegments: 6, curveSegments: 12 });
   ifg.rotateX(Math.PI / 2); ifg.translate(0, -0.012, 0);                  // rounded lip toward the bed, back against the ceiling
-  const iframe = new THREE.Mesh(ifg, mat('plasticWhite')); iframe.castShadow = iframe.receiveShadow = true;
+  const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite);      // frame and shaft belong to the cabin's light, whole: the ceiling's line runs across them (8408) iframe.castShadow = iframe.receiveShadow = true;
   iframe.name = 'hekiInnerFrame'; inner.add(iframe);
   // perforated vent inserts: a long one in the rear member, a short one in each side (3078, 8408)
-  const vent = (len, w, vx, vz, turn) => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * w / len); const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#6f6d68';
-    const px = 1024 / len, step = 0.0042 * px; for (let yy = step; yy < c.height - step / 2; yy += step) for (let xx = step; xx < 1024 - step / 2; xx += step) { g.beginPath(); g.arc(xx, yy, 0.0011 * px, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.rotation.set(Math.PI / 2, 0, turn); m.position.set(vx, -0.0462, vz); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return m;
-  };
-  const vents = [vent(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), vent(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), vent(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)];
+  // one tile holds one hole: 2.2 mm wide, every 4.2 mm; the rows end half a step before the edge
+  const vents = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#6f6d68'; g.beginPath(); g.arc(32, 32, 0.0011 / 0.0042 * 64, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const strip = (len, w, vx, vz, turn) => { const q = new THREE.PlaneGeometry(len, w), uv = q.attributes.uv, nu = Math.round(len / 0.0042), nv = Math.round(w / 0.0042); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv); return q.rotateZ(turn).rotateX(Math.PI / 2).translate(vx, -0.0462, vz); };
+    const m = new THREE.Mesh(mergeGeometries([strip(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), strip(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), strip(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return [m];
+  })();
   // light-shaft lining: closes the cut through the roof sandwich between the inner frame and the
   // outer curb (without it you looked sideways out through the roof edge and the dome seemed open)
-  // one continuous wall with rounded corners, flush with the opening of the inner frame (3078)
+  // one continuous wall with rounded corners, flush with the opening of the inner frame (3078). It stands in front of the curb up to the glass: the curb's own
+  // inside is lit as outdoors and showed as a dark blue band (8408)
   {
-    const y0 = inner.position.y - 0.013, y1 = 0.045, P = roundedRectShape(sx - 0.0184, sz - 0.0184, HR - 0.012).getPoints(8), Q = P.filter((p, i) => p.distanceTo(P[(i + 1) % P.length]) > 1e-5);
+    const y0 = inner.position.y - 0.013, y1 = 0.0565, P = roundedRectShape(sx - 0.0184, sz - 0.0184, HR - 0.012).getPoints(8), Q = P.filter((p, i) => p.distanceTo(P[(i + 1) % P.length]) > 1e-5);
     const pos = [], nor = [], idx = [], n = Q.length, c = HR - 0.012, hx = sx / 2 - 0.0092 - c, hz = sz / 2 - 0.0092 - c;
     for (const p of Q) { const dx = Math.sign(p.x) * Math.max(0, Math.abs(p.x) - hx), dz = Math.sign(p.y) * Math.max(0, Math.abs(p.y) - hz), l = Math.hypot(dx, dz) || 1; for (const y of [y0, y1]) { pos.push(p.x, y, p.y); nor.push(-dx / l, 0, -dz / l); } }
     const area = Q.reduce((s2, p, i) => { const q = Q[(i + 1) % n]; return s2 + p.x * q.y - q.x * p.y; }, 0);
     for (let i = 0; i < n; i++) { const a = i * 2, d = ((i + 1) % n) * 2; idx.push(...(area > 0 ? [a, d, a + 1, d, d + 1, a + 1] : [a, a + 1, d, d, a + 1, d + 1])); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 2)); g.setIndex(idx);
-    const wall = new THREE.Mesh(g, mat('plasticWhite')); wall.name = 'hekiShaft'; wall.castShadow = wall.receiveShadow = true; root.add(wall);
+    iframe.geometry = mergeGeometries([ifg, g.toNonIndexed().translate(0, -inner.position.y, 0)]);      // one piece with the frame
   }
   // bow handle, pivoted on the lid's sides halfway back; it lies flat under the glass when the lid is shut
   const handle = new THREE.Group(); handle.name = 'hekiHandle';

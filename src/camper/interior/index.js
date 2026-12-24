@@ -83,9 +83,9 @@ function checkBounds(root) {
     box.setFromObject(o);
     if (box.isEmpty()) return;
     const why = [];
-    const sinkWell = box.min.x > 0.03 && box.max.x < 0.66 && box.min.z > 0.45 && box.max.z < 0.90;      // kitchen/cabinets.js: this one goes down to the camper's floor
+    const sinkWell = box.min.x > 0.195 && box.max.x < 0.775 && box.min.z > 0.45 && box.max.z < 0.90;      // kitchen/cabinets.js: this one goes down to the camper's floor
     if (!sinkWell && box.min.y < W - 0.022 && (box.max.z > BZ || box.min.z < -BZ)) why.push('below wing floor outside basement');
-    if (box.max.y > CAMPER.ceilingY + 0.045 && o.name !== 'cabCeilingRib') why.push('above ceiling');
+    if (box.max.y > CAMPER.ceilingY + 0.045) why.push('above ceiling');
     if (box.min.y < CAMPER.floorY - 0.01) why.push('below floor');
     if (box.max.z > I.zRight + 0.012 || box.min.z < I.zLeft - 0.012) why.push('outside side walls');
     if (box.min.x < I.xRear - 0.012 || box.max.x > CAMPER.noseTipX) why.push('outside rear/nose');

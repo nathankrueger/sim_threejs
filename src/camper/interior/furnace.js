@@ -18,8 +18,8 @@ export function buildFurnace(ctx) {
   let grille = ctx.furnaceGrille;
   if (!grille) { grille = new THREE.Group(); grille.position.set(0.58, K.F + 0.17, z); grille.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.01), lmat('black'))); root.add(grille); }
   const register = (x, y, r) => { const v = roundVent(r); v.name = 'furnaceVent'; v.position.set(x, y, z - 0.002); root.add(v); return [v, v.children[0]]; };
-  const [vent, vf] = register(DINETTE.front.x1 - 0.078, K.W + 0.13, 0.062);
-  register(DINETTE.rear.x1 - 0.12, K.F + 0.12, 0.056);
+  const [vent, vf] = register(DINETTE.front.x1 - 0.078, K.dinPlat + 0.237, 0.062);
+  register(DINETTE.rear.x1 - 0.12, K.F + 0.145, 0.056);
   const regs = [grille, vent];
   // shimmer planes in front of each register
   const shimmerMat = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

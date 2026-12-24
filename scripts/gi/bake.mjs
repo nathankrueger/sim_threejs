@@ -58,7 +58,7 @@ const meta = await page.evaluate(async () => {
   let cap = 1 << 20, nt = 0, tm = new Int32Array(cap), pos = new Float32Array(cap * 9); const V = app.camera.position.constructor, a = new V();
   const M4 = app.root.matrixWorld.constructor, im = new M4(), wm = new M4();
   // cabinet doors are left out, so the light inside a cabinet is the light it gets when you open it (shut, nobody sees it)
-  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible || p.userData.bakeOpen) return false; return true; };
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible && !p.userData.bakeShow || p.userData.bakeOpen) return false; return true; };
   app.root.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position || !shown(o)) return;
     const G = o.geometry, P = G.attributes.position, I = G.index, n = I ? I.count : P.count;

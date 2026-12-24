@@ -7,6 +7,10 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - Meters. **+X = forward, +Y = up, +Z = passenger (right) side.** Origin = ground under the rear-axle center.
 - **`src/layout.js` is the contract.** Every dimension, zone, opening and compartment position lives there. Build against it, and never hard-code a position that layout.js already defines.
   - `xr(inches)` = x measured forward from the camper's rear inner wall, in inches.
+  - Where each number comes from and how sure it is: `docs/MEASURES.md`. Check it there, and in several photos, before moving anything.
+  - The ceiling is not flat: ask `ceilingYAt(x, z)` (`K.ceil` inside), and build walls that reach it with `ceilWall()` (`kit.js`). `K.CEIL` is only its highest line.
+  - The outside is not flat either: `camper/exterior/contour.js` knows the surface (`bodyHalfWidth`, `frontXAt`, `roofRise`; `roofYAt`, `roofTiltAt` in `shell.js`). `onWall()` puts parts on it.
+  - The light border between room and outdoors (`lzShell` in `core/lightzones.js`) follows both. After changing either shape, check that no outer surface counts as indoors, or it turns black.
 - Everything that belongs to the rig is parented under `app.root`. Phase 2 physics will move that group, so attach rig objects there, never to `app.scene`.
 
 ## Module ownership
@@ -92,6 +96,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - The camper's lower body stands in the truck's bed, where the baked light (a sample every 24 cm) is dark. `core/gloss.js` gives its faces the light of the open side at the same height: dimmed while the truck stands there (only a gap under the wing lets light in), all of it when the truck is away or the rig is taken apart.
 - Cabinet doors (`userData.bakeOpen`) are left out of the bake, so an opened cabinet is lit by the room. `app.giLift` swaps the light under the table for the light above it once the dinette is a bed.
 - A box let into the wall but lit from outside (the outdoor shower) is excepted from the camper's light zone with `lzNicheMin/Max`.
+- The sink cabinet reaches out of the basement under the wing (`lzWellMin/Max` counts it as indoors). From outside the basement's wall is whole: `basementSkin` in `shell.js` closes the hole in the wall's own plane and shows only its outer side, and the cabinet's box is drawn from outside only while one of its fronts is open. The bake sees the box anyway (`userData.bakeShow`).
 - The bath box (`ZONES.wetBath`, `lzBathMin/Max`) must reach the moulded front wall: whatever it leaves out mirrors the brown kitchen.
 - Rebake after moving walls, windows, or anything large. Stale light shows up as blown-out or dark patches. The bake opens `bath.door`.
 - Every probe shoots the same set of rays, so leftover noise varies smoothly instead of staining flat ceilings. Rooms get four times the rays of the outside.

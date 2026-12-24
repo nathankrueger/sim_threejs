@@ -11,7 +11,7 @@ import { arcs, rrect, inset, moulded } from '../../core/moulded.js';
 import { mergeGeometries } from '../../core/geom.js';
 import { markDynamic } from './merge.js';
 
-export const PLACE = { x: 0.322, z: 0.008 };                      // centre of the unit in the room
+export const PLACE = { x: 0.349, z: 0.0 };                      // centre of the unit in the room
 const mm = 0.001, DEEP = 72, DOOR = 82, VENT = [-94, 77], SHARE = THREE.MathUtils.smoothstep;
 // the wall between ceiling and underside: [share of the way in, depth]; ends stand up steeply, sides bulge out, dip and climb to the underside
 const END = [[0, -1], [0, 4], [0.01, 8], [0.04, 14], [0.09, 20], [0.13, 28], [0.19, 38], [0.27, 48], [0.36, 56], [0.47, 62], [0.59, 66.5], [0.72, 69.6], [0.85, 71.3], [0.94, 71.9], [1, DEEP]];

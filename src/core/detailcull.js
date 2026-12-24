@@ -24,7 +24,8 @@ export const note = (o) => (o._cull = { room: o.userData.room | 0, own: o.boundi
 function assignRooms(app) {
   const boxes = [], inBox = new Map(), up = (o, f) => { for (let p = o; p && p !== app.root; p = p.parent) if (f(p)) return p; return null; }, inv = app.root.matrixWorld.clone().invert(), C = CAMPER;
   // mounted wholly outside the camper's walls: jacks, ladder, awnings, roof gear
-  const outside = (o) => { const g = o.geometry; if (!g?.attributes.position || o.isInstancedMesh) return false; g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
+  const outside = (o) => { const g = o.geometry; if (!g?.attributes.position || o.isInstancedMesh) return false; if (/^camperShell$|^camperBasement$|^basementSkin$/.test(o.name)) return true;      // the fiberglass shows only its outer side: from the cabin it can be seen through an opening or not at all
+    g.boundingBox || g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return false; _b.copy(g.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));
     return _b.min.y > C.roofY + 0.005 || _b.min.z > C.halfWidth + 0.005 || _b.max.z < -C.halfWidth - 0.005 || _b.max.x < C.rearWallX - 0.002; };
   app.root.traverse((o) => { if (!o.isMesh) return;
     const box = up(o, (p) => /^hatchBox\./.test(p.name) && !/propane|fridgeAccess|waterHeater|shower|underStairs/.test(p.name));      // louvred or open to view: always drawn
@@ -34,11 +35,11 @@ function assignRooms(app) {
   return boxes;
 }
 
-/** The holes in the camper's walls and roof, as four corners each (rig axes), a little larger than cut. */
+/** The holes in the camper's walls and roof, as four corners each (rig axes), 15 mm larger than cut: whatever is seen through one crosses the wall's middle inside it. */
 function openings() {
   return cutList.filter((c) => /^(win\.|door$|heki$|fan\.)/.test(c.name)).map((c) => {
     const q = [...c.center], h = [...c.half], out = /heki|fan/.test(c.name) ? [0, 1, 0] : c.name === 'door' ? [-1, 0, 0] : c.name === 'win.cabThru' ? [1, 0, 0] : [0, 0, Math.sign(q[2])], n = out.findIndex((v) => v), [a, b] = [0, 1, 2].filter((k) => k !== n);
-    const corner = (u, v) => { const p = q.slice(); p[a] += u * (h[a] + 0.05); p[b] += v * (h[b] + 0.05); return new THREE.Vector3(...p); };
+    const corner = (u, v) => { const p = q.slice(); p[a] += u * (h[a] + 0.015); p[b] += v * (h[b] + 0.015); return new THREE.Vector3(...p); };
     return { name: c.name, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], mid: new THREE.Vector3(...q), n, a, b, half: h, out: new THREE.Vector3(...out) };
   });
 }

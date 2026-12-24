@@ -1,5 +1,5 @@
 // Soft goods and moulded parts that a box can't stand in for: channel-stitched cushions,
-// arched padded valances, felt-wrapped soffit bolsters, the rumpled duvet, pillows, carpet and the
+// arched padded valances, the rumpled duvet, pillows, carpet and the
 // twin-lens dome light. Geometry (plus UVs / grain direction) and the fabrics only used here.
 import * as THREE from 'three';
 import { generateSet, leatherette } from '../../core/textures.js';
@@ -118,24 +118,24 @@ export function cushionVinyl(tone, seam) {
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)
 /**
  * Upholstered board across the top of a window. Local frame: x along the wall, y up (0 = top),
- * z out of the wall (0 = wall). Returns { board, liner, piping }.
+ * z out of the wall (0 = wall). `top`: height of the top edge at x, for one that ends under a bent ceiling. Returns { board, liner, piping }.
  */
-export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false } = {}) {
-  const hw = w / 2, arc = (end, mid, s, inset) => {
-    s.moveTo(-hw + inset, 0); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
+export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false, top = null } = {}) {
+  const hw = w / 2, crest = (a) => (top ? Array.from({ length: 29 }, (_, i) => a - 2 * a * i / 28) : [a, -a]).map((x) => [x, top ? top(x) : 0]), arc = (end, mid, s, inset) => {      // crest: the top edge, from the right to the left
+    const [r, ...rest] = crest(hw - inset), l = rest.pop(); s.moveTo(...l); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
     s.bezierCurveTo(-hw * 0.62, -mid - (end - mid) * 0.12, -hw * 0.34, -mid, 0, -mid);
     s.bezierCurveTo(hw * 0.34, -mid, hw * 0.62, -mid - (end - mid) * 0.12, hw - flat, -end);
-    s.lineTo(hw - inset, -end); s.lineTo(hw - inset, 0); s.closePath(); return s;
+    s.lineTo(hw - inset, -end); s.lineTo(...r); rest.forEach((q) => s.lineTo(...q)); s.closePath(); return s;
   };
   const ext = (s, d, bev, z) => { const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 28 }); g.translate(0, 0, z + bev); return worldUV(g, 0.5); };
+  const up = top ? top(hw) : 0, end = (x) => [boxGeo(0.024, hEnd + up, depth - 0.010, { tile: 0.5 }), [x, (up - hEnd) / 2 - 0.0002, (depth - 0.010) / 2]];
   const board = mergeAt([
     [ext(arc(hEnd, hMid, new THREE.Shape(), 0), 0.026, 0.008, depth - 0.026)],
     // the ends and the top reach into the front board, so its back edge shows no groove: the leather is wrapped round in one piece (3079)
-    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [-hw + 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
-    [boxGeo(0.024, hEnd, depth - 0.010, { tile: 0.5 }), [hw - 0.01205, -hEnd / 2 - 0.0002, (depth - 0.010) / 2]],
-    [boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]],
+    end(-hw + 0.01205), end(hw - 0.01205),
+    ...(top ? [] : [[boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]]]),
   ]);
-  const plain = () => { const s = new THREE.Shape(), a = hw - 0.026; s.moveTo(-a, 0); s.lineTo(-a, 0.003 - hEnd); s.lineTo(a, 0.003 - hEnd); s.lineTo(a, 0); s.closePath(); return s; };
+  const plain = () => { const a = hw - 0.026; return new THREE.Shape([[-a, 0.003 - hEnd], [a, 0.003 - hEnd], ...crest(a)].map(([x, y]) => new THREE.Vector2(x, y))); };
   const liner = ext(straight ? plain() : arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
   // piping follows the arch along the front lower edge
   const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
@@ -152,36 +152,6 @@ export function worldUV(g, tile = 0.6) {
     uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
-}
-
-// ---------------------------------------------------------------- felt-wrapped soffit bolster (5576, 3085, 3103)
-/**
- * Half-round padded soffit running along x between x0 and x1, filling the corner between the cabinet
- * tops (yBot) and the ceiling (yTop), bulging `bulge` past the cabinet face at z = face toward the
- * aisle (dir = -1 for the passenger side, +1 for the driver side). Both ends are domed.
- */
-export function bolster(x0, x1, { yBot, yTop, face, dir, bulge = 0.12, endR = 0.07, tile = 0.5 }) {
-  const na = 22, xs = [];
-  for (let i = 0; i <= 8; i++) xs.push(x0 + endR * (1 - Math.cos((i / 8) * Math.PI / 2)));
-  for (let i = 1; i < 10; i++) xs.push(lerp(x0 + endR, x1 - endR, i / 10));
-  for (let i = 8; i >= 0; i--) xs.push(x1 - endR * (1 - Math.cos((i / 8) * Math.PI / 2)));
-  const ym = (yBot + yTop) / 2, hb = (yTop - yBot) / 2, pos = [], uv = [], idx = [];
-  xs.forEach((x, i) => {
-    const d = Math.min(x - x0, x1 - x), s = d >= endR ? 1 : Math.sqrt(Math.max(0, 1 - (1 - d / endR) ** 2));
-    let arc = 0, py = 0, pz = 0;
-    for (let j = 0; j <= na; j++) {
-      const t = (j / na) * Math.PI, cs = Math.cos(t), sn = Math.sin(t);
-      // superellipse: fuller than a half circle, like foam pulled tight under fabric
-      const y = ym - hb * Math.sign(cs) * Math.pow(Math.abs(cs), 0.86) * (0.35 + 0.65 * s) + (1 - s) * hb * 0.25;
-      const z = face + dir * (bulge * Math.pow(sn, 0.72) * s - 0.03 * (1 - sn));
-      if (j) arc += Math.hypot(y - py, z - pz); py = y; pz = z;
-      pos.push(x, y, z); uv.push(x / tile, arc / tile);
-      if (i && j) { const a = (i - 1) * (na + 1) + j - 1, b = a + 1, c = i * (na + 1) + j - 1, e = c + 1; if (dir > 0) idx.push(a, c, b, b, c, e); else idx.push(a, b, c, b, e, c); }
-    }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  return g;
 }
 
 // ---------------------------------------------------------------- duvet cover (3085, 3088, 3083)

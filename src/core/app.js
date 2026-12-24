@@ -21,7 +21,7 @@ import { tickActuators } from './anim.js';
 import { Picker, activate, changed, flash, getInteractable } from './interact.js';
 import { tickSystems } from './systems.js';
 import { updateAudio, setListenerZone, resumeAudio } from './audio.js';
-import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS } from '../layout.js';
+import { CAMPER, TRUCK, VIEWS, ZONES, OPENINGS, ceilingYAt } from '../layout.js';
 import { HeadSpace } from './headspace.js';
 import { stepWalker, WALK } from './walker.js';
 
@@ -462,17 +462,11 @@ export class App {
     }
   }
 
-  /** ceiling height above (x) inside the camper: flat, sloping down toward the cabover nose */
-  _ceilingAt(x) {
-    const C = CAMPER, N = C.noseProfile, x0 = N.roofMeet.x, x1 = N.upperFront.x - 0.05, y1 = N.upperFront.y - 0.076;
-    return x <= x0 ? C.ceilingY : C.ceilingY + (y1 - C.ceilingY) * Math.min(1, (x - x0) / (x1 - x0));
-  }
-
-  /** Highest the camera may be at x inside the camper: clear of the ceiling, the valance across the nose and the sloping wall at the head of the bed. */
-  _headTopAt(x) {
-    let y = this._ceilingAt(x) - 0.12;
-    if (x > 2.45 && x < 2.95) y = Math.min(y, 3.02);                     // valance at x 2.65–2.80 hangs to 3.04 (bed.js)
-    return Math.min(y, 2.5 + (3.262 - x) / 0.8435 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
+  /** Highest the camera may be at (x, z) inside the camper: clear of the ceiling, the valance across the nose and the sloping wall at the head of the bed. */
+  _headTopAt(x, z = 0) {
+    let y = ceilingYAt(x, z) - 0.12;
+    if (x > 2.50 && x < 3.00) y = Math.min(y, 3.02);                     // valance across the nose (bed.js)
+    return Math.min(y, 2.5 + (3.315 - x) / 0.92 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
   }
 
   /** The head-room map of the camper (headspace.js); main.js builds it behind the loading screen. */
@@ -528,9 +522,9 @@ export class App {
     const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside }, move.x, move.z, {
       boxes, head: this._headSpace(cam.position, inv, cabinNow || w.feet > C.wingFloorY),
       floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
-      topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x) : Infinity; },
+      topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? this._headTopAt(p.x, p.z) : Infinity; },
       // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
-      eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
+      eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(this._headTopAt(p.x, p.z) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },
     }, dt, k.Space);
     w.aside = s.aside; w.feet = s.y; w.vy = s.vy; w.eyeNow = s.eyeNow; w.lag = s.lag;
     cam.position.set(s.x, s.y + s.eyeNow - s.lag, s.z);

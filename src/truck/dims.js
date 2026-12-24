@@ -54,7 +54,7 @@ export const D = {
   tumble: Math.atan(0.405),
   // ---- bed. The rail runs level with the side windows' lower edge (drawing 5419, 6810, 9458: 1.41 to 1.44 m; the layout had it 9 cm higher)
   bed: { ...TRUCK.bed, railY: 1.445 },
-  bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.155, bedBotY: 0.6,
+  bedOuterHalfW: 0.997, flareHalfW: 1.238, bedFrontOuterX: 1.405, bedRearOuterX: -1.205, bedBotY: 0.6,
   flareX: [-0.99, 0.95], flareTopY: 1.29,
   rearBumper: { frontX: -1.165, backX: TRUCK.rearBumperX, topY: 0.785, botY: 0.53 }, // Ford: rear overhang 52.0"
   // ---- running boards / frame

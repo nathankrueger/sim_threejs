@@ -5,6 +5,7 @@
 //   node scripts/match.mjs shot PHOTO… [--time=0.5] [--ids=a+b] [--crop=u0,v0,u1,v1] [--js='…'] [--only=truck] [--q=high] [--size=1400]
 //                                                                          writes shots/match/PHOTO_{photo,sim,pair}.jpg
 //   node scripts/match.mjs set PHOTO [--ids=a+b] [--time=0.9] [--js=…] [--note=…] [--skip=why]   what has to be open or lit for this photo; --skip: it cannot be matched
+//   node scripts/match.mjs eval "return app.renderer.info.render"            runs JavaScript in the simulator and prints the result
 //   node scripts/match.mjs list                                            photos with a saved camera
 //   node scripts/match.mjs js 'return app.renderer.info.render' --via=PORT  runs a line in the simulator that is open there
 //   node scripts/match.mjs view "x,y,z@tx,ty,tz[/fov]" FILE.png …          any other camera, with --ids, --time, --js, --size=1200x900
@@ -118,7 +119,7 @@ async function view(S, list, o, say) {
   }
   if (ids.length && S.stays) { await S.page.evaluate((ids) => { for (const id of ids.reverse()) window.__app.press(id, false); }, ids); await S.page.waitForTimeout(900); }
 }
-const JOBS = { points, shot, js, view };
+const JOBS = { points, shot, js, eval: js, view };
 if (cmd === 'serve') {                                                    // one simulator that stays open: the other commands use it with --via=PORT
   const http = await import('node:http'); let S = await openSim(), queue = Promise.resolve(); S.stays = true; await S.page.evaluate(() => window.__hold(true));
   http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { queue = queue.then(async () => { const { cmd, rest, opt } = JSON.parse(b), out = []; try { if (cmd === 'reload') { await S.close(); S = await openSim(); S.stays = true; out.push('reloaded'); } else { await S.page.evaluate(() => window.__hold(false)); await JOBS[cmd](S, rest, opt, (t) => out.push(t)); } } catch (e) { out.push('FAILED ' + e.message.split('\n')[0]); } await S.page.evaluate(() => window.__hold(true)).catch(() => {}); r.end(out.join('\n') + '\n'); }); }); }).listen(+rest[0], '127.0.0.1', () => console.log(`simulator open on ${rest[0]}`));
