@@ -1,10 +1,11 @@
 // Is the rig still the same, bit for bit? For changes that may only make the building of it faster. Opens builds that are being served, takes a fingerprint of every object
-// (order, matrix, shape with every attribute and its index, material, every picture's pixels) just before the first picture would be drawn, and prints what differs.
+// (order, matrix, shape with every attribute and its index, material, every picture's pixels, the forest's and the baked light) just before the first picture would be drawn, and prints what differs.
 //   node scripts/geohash.mjs [--kind=pc|phone] [--qs=…] URL_BEFORE URL_AFTER       or one URL and --save=file.json / --with=file.json
 import { chromium, devices } from 'playwright-core'; import fs from 'node:fs';
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, kind = opt('kind', 'pc'), urls = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-// a phone never pulls letters onto the grid of pixels; Chrome on this computer, playing a phone, does so in one build and not in the next (its own doing: the drawing calls are the same)
-const hint = kind === 'phone' ? ['--font-render-hinting=none'] : [];
+// Chrome playing a phone paints letters now and then in this computer's own scale, not the phone's (edges of letters on the grid of pixels: another picture). A real phone has only one
+// scale, so here the browser gets the phone's for good.
+const hint = kind === 'phone' ? [`--force-device-scale-factor=${devices['Pixel 7'].deviceScaleFactor}`] : [];
 const take = async (url) => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', ...hint] });
   try {
@@ -34,7 +35,11 @@ const take = async (url) => {
       for (const o of O) { let path = o.name || o.type; for (let q = o.parent; q; q = q.parent) path = `${q.name || q.type}/${path}`;
         const e = { path, obj: [o.type, `vis=${o.visible}`, `order=${o.renderOrder}`, `layers=${o.layers.mask}`, `cast=${o.castShadow}${o.receiveShadow}`, `cull=${o.frustumCulled}`, `matrix=${mix(new Float64Array(o.matrixWorld.elements))}`, `rank=${ro.get(o.id)}/${mats(o).map((m) => rm.get(m.id))}/${o.geometry ? rg.get(o.geometry.id) : ''}`] };
         if (o.isInstancedMesh) e.obj.push(`n=${o.count}`, `inst=${arr(o.instanceMatrix)}`, `col=${o.instanceColor ? arr(o.instanceColor) : '-'}`); if (o.geometry) e.geo = geo(o.geometry); if (o.material) e.mat = mats(o).map(mat); list.push(e); }
-      const t = app.scene.environment, hs = app._heads; return { list, scene: [`head room=${hs ? mix(hs.grid) + '/' + hs.movers.length : '-'}`, `qa=${JSON.stringify([app.qa?.hidden, app.qa?.partial, app.qa?.nan, app.qa?.normals])}`, `env=${t ? tex(t) : '-'}`, `bg=${app.scene.background?.isTexture ? tex(app.scene.background) : '-'}`], tris: O.reduce((s, o) => s + (o.geometry?.index ? o.geometry.index.count / 3 : (o.geometry?.attributes.position?.count || 0) / 3), 0), shapes: rg.size, mats: rm.size, pictures: [...seen.keys()].filter((k) => k.isTexture).length };
+      // the forest's light as it lies on the graphics chip, every side and level of it, and the baked light the page has mixed
+      const lit = () => { const t = app.photoEnv?.envTex, r = app.renderer, gl = r.getContext(), tx = t && r.properties.get(t).__webglTexture; if (!tx) return '-'; const fb = gl.createFramebuffer(), w = [].concat(t.image)[0]?.width || t.source.data.width, out = []; gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        for (let l = 0; w >> l; l++) for (let f = 0; f < 6; f++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, tx, l); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) continue; const n = w >> l, px = new Float32Array(n * n * 4); gl.readPixels(0, 0, n, n, gl.RGBA, gl.FLOAT, px); out.push(mix(px)); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); r.state.reset(); return `${w}: ${out.length} sides ${mix(new TextEncoder().encode(out.join() + '   '))}`; }, gi = app.gi;
+      const t = app.scene.environment, hs = app._heads; return { list, scene: [`forest light=${lit()}`, `baked light=${gi ? mix(gi.tex.image.data) + gi.vols.map((v) => Object.entries(v.basesF || {}).map(([k, f]) => k + mix(f) + v.typ[k])).join() : '-'}`,`head room=${hs ? mix(hs.grid) + '/' + hs.movers.length : '-'}`, `qa=${JSON.stringify([app.qa?.hidden, app.qa?.partial, app.qa?.nan, app.qa?.normals])}`, `env=${t ? tex(t) : '-'}`, `bg=${app.scene.background?.isTexture ? tex(app.scene.background) : '-'}`], tris: O.reduce((s, o) => s + (o.geometry?.index ? o.geometry.index.count / 3 : (o.geometry?.attributes.position?.count || 0) / 3), 0), shapes: rg.size, mats: rm.size, pictures: [...seen.keys()].filter((k) => k.isTexture).length };
     });
   } finally { await b.close(); }
 };
@@ -43,4 +48,4 @@ const first = await take(urls[0]); if (opt('save')) fs.writeFileSync(opt('save')
 console.log('second:', sum(second)); let bad = 0; const [A, B] = [first.list, second.list], say = (t) => { if (bad++ < +opt('show', 40)) console.log('  ', t.slice(0, 400)); };
 if (A.length !== B.length) say(`objects: ${A.length} and ${B.length}`); const n = Math.min(A.length, B.length), cmp = (p, x, y) => { x = [x ?? []].flat(2); y = [y ?? []].flat(2); for (let i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) say(`${p}: ${x[i]}  |  ${y[i]}`); };
 for (let i = 0; i < n; i++) { cmp(`#${i}`, A[i].path, B[i].path); for (const k of ['obj', 'geo', 'mat']) cmp(`#${i} ${A[i].path} ${k}`, A[i][k], B[i][k]); } cmp('scene', first.scene, second.scene);
-console.log(bad ? `${bad} differences` : 'identical: every object, shape, matrix, material and picture'); process.exit(bad ? 1 : 0);
+console.log(bad ? `${bad} differences` : 'identical: every object, shape, matrix, material and picture, the light, the head room'); process.exit(bad ? 1 : 0);
