@@ -45,12 +45,12 @@ export const K = {
   // left over the dinette bench, the post standing right at the bench's aisle end (3105; user)
   bedNotch: { z: 0.465, zl: -0.198, y: 0.180 },
   bathX1: -0.636,                   // bath front wall plane
-  bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 5 cm further out (bath/index.js)
+  bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 4 cm further out (bath/index.js)
   bathFloor: 1.600,
   seatTop: 2.095,                   // cushion tops / bench decks / table: the table runs just under the window's trim and 2 cm above the counter (3077, 2340, 5576)
   seatBase: 2.003,
   tableTop: 2.355,
-  dinetteAisleZ: -0.164,
+  dinetteAisleZ: -0.188,            // aisle face of the benches and of the spice cabinet (3104, 3105, 3095, 3072)
 };
 
 // ---------------------------------------------------------------------------

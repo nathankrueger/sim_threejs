@@ -54,8 +54,8 @@ export function buildDinette(ctx) {
   const aisle = makeRun(root, '+z', zA);
   const rDrawer = [R.x0 + 0.055, R.x1 - 0.082, 1.693, 1.932];
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
-  faceFrame(aisle, Fr.x0, X1, K.stepTop, base, []).name = 'frontBenchFace';
-  slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
+  faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base, []).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
+  slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
     slab(root, [tx, deckY, zW], [tx + 0.019, base, zA - 0.019], ply(), { grain: 'z' });

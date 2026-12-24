@@ -62,6 +62,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
 | Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
 | Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305 | 3077, 3095, 3104 | A |
+| Aisle face of benches and spice cabinet | z -0.188 | 3104, 3105, 3095, 3072, 3103 | A |
+| Aisle face of the kitchen | z 0.500 (solved: 0.484) | 3096, 3108, 3092 | A |
 | Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
 
 ## Openings
@@ -92,7 +94,7 @@ The rear edge of the taillight stands at x -1.20 to -1.21, its front edge at -1.
 ## Where the photos do not agree
 
 - Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.
-- The room side of the cab wall and of the tall cabinets comes out 1.5 cm nearer to the aisle than modelled; left alone, within the error.
+- The kitchen's aisle face comes out 1.5 cm nearer to the wall than modelled; left alone, the low drawers need the depth.
 - The rear wall's inside comes out at x -2.02 instead of -2.065, by one lock and one switch plate (C); left alone.
 - 3073 and 3074 (bath) are the least certain cameras inside.
 
@@ -102,3 +104,6 @@ For whoever builds the single parts:
 
 - Valance across the nose: on the plane x 2.76 its upper edge is at y 3.15, falling to 3.10 at the walls; black lower edge 3.08 in the middle; lower edge of the grey band 3.00 (3085, 3079, 8408). The ceiling's cloth goes on behind it down the slope.
 - Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
+- The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
+- Rear awning: its end caps cover part of the red corner lamps, which stand free beside them in 8489 (lamp: middle at z 1.055, y 3.145, 7 x 11 cm with its base).
+- Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.

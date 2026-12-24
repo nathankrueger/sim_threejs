@@ -25,7 +25,7 @@ const BZ = -K.basement;
 export function buildBath(ctx) {
   const { app, root } = ctx;
   const G = 'Bath';
-  const B = BATH, FY = M.pan, SILL = 1.434, zF = K.bathZ + 0.055;      // zF: the strip and post in front of the door, almost flush with the spice cabinet (3094)
+  const B = BATH, FY = M.pan, SILL = 1.434, zF = K.dinetteAisleZ - 0.012;      // zF: the strip and post in front of the door, a centimetre behind the spice cabinet's frame (3094)
   const wp = matTiled('wallpaper', 1, 1);
 
   // ---------------------------------------------------------------- walls (low parts stay inside the basement)

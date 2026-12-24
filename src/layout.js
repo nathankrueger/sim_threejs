@@ -160,9 +160,9 @@ const I = CAMPER.interior;
 // ---------------------------------------------------------------------------
 export const ZONES = {
   wetBath:   { x: [xr(0),  -0.862],  z: [I.zLeft, -0.270] },     // to the moulded front wall (bath/mold.js M.xR)
-  rearBench: { x: [-0.636, -0.040],  z: [I.zLeft, -0.164] },
+  rearBench: { x: [-0.636, -0.040],  z: [I.zLeft, -0.188] },
   table:     { x: [-0.040, 0.731],  z: [I.zLeft, -0.200], topY: 2.355 },       // 7 cm under the window's trim, 2 cm above the counter
-  frontBench:{ x: [0.731, 1.305], z: [I.zLeft, -0.164] },
+  frontBench:{ x: [0.731, 1.305], z: [I.zLeft, -0.188] },
   dinetteSeatY: 2.095,                          // cushion tops
   kitchenDepth: 22 * IN,                        // counter depth from passenger wall
   kitchenFaceZ: 0.50,                           // aisle face of kitchen cabinets (as built: lets low drawers fit inside the basement)
