@@ -38,6 +38,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - **Lights (`lights.js`):** `createLight({id, label, group, parent, position, kind: 'point'|'spot'|'none', intensity, distance, lenses, lensColor, lensGlow, clickTargets, register, on})` returns `{set(on), toggle(), on, setDim(d)}`.
   - Lights are created once and switched by intensity, so toggling never triggers a shader recompile.
   - **Real-light budget:** truck ≤ 10, camper exterior ≤ 10, camper interior ≤ 20. Use `kind:'none'` (emissive only) for markers and indicator LEDs.
+  - **LED strips (awnings):** one lamp per awning stands for all its strips. Its row in the lamp table (`shaderdata.js`, 3.w = 1) points at the strips' own rows (ends, light per metre, where they face), and `lzStrips()` in `lightzones.js` adds up exactly what a surface gets from them: cloth, walls and ground are lit as by a 3 m strip and the light follows the arms. No extra lamp and no extra kind of shader; while they are off it costs nothing. The `Strips` class in `camper/exterior/awnings.js` keeps the bands and the table in step.
 - **Audio (`audio.js`):**
   - `noiseLoop({type, filters, gain, object, zone})` and `toneLoop(...)` return `{setLevel}`.
   - `playSfx('click'|'switch'|'latch'|'thunk'|'drawer'|'igniter'|'whoosh'|'flush'|'beep'|'chime', object, {zone})`.

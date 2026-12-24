@@ -10,7 +10,7 @@ import { signalGain } from './outgain.js';
 const fixtures = new Map();
 /** Lamps indoors, as the picture sees them: by day the eye is set for daylight, and the same lamp adds far less to the room (user). 1 at night. */
 let lampDay = 1;
-const INDOORS = /^(int\.|truck\.(dome|map))/;
+const INDOORS = /^(int\.|truck\.(dome|map)|ext\.awningLed)/;                    // the awnings' strips count as well: by day one hardly sees that they are on
 export const lampDaylight = () => lampDay;
 export function setLampDaylight(k) { if (Math.abs(k - lampDay) < 0.004) return; lampDay = k; for (const f of fixtures.values()) if (INDOORS.test(f.id)) f.set(f.on); }
 let realLightCount = 0;
@@ -32,6 +32,7 @@ const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
  *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightzones.js, tracer.c)
  *  signal                    signal lamp outside: lensGlow is how bright the lens looks on the picture, whatever the exposure (tickSignals)
  *  halves                    two lenses, one push button: off, one lens, both, off … (user). [x, y, z]: middle of the first lens, where the light sits then
+ *  stowed                    () => true while the lamp is packed away and dark although it is switched on (awnings: setDim)
  *  castShadow                (spot only, use sparingly)
  */
 export function createLight(o) {
@@ -39,7 +40,7 @@ export function createLight(o) {
     id, label = id, group = 'Lights', parent, position = [0, 0, 0], kind = 'point',
     color = 0xfff1dc, intensity = 3, distance = 6, decay = 2, angle = Math.PI / 3, penumbra = 0.6,
     target = null, lenses = [], lensColor = color, lensGlow = 2.5, clickTargets = null,
-    register = true, on = false, castShadow = false, lensBase = null, soft = false, signal = false, halves = null,
+    register = true, on = false, castShadow = false, lensBase = null, soft = false, signal = false, halves = null, stowed = null,
   } = o;
   let light = null;
   if (kind !== 'none') {
@@ -93,7 +94,7 @@ export function createLight(o) {
     registerInteractable(targets, {
       id, label, group,
       action: () => fx.toggle(),
-      state: () => (!fx.on ? 'Off' : !halves ? 'On' : fx.level === 1 ? 'One light on' : 'Both lights on'),
+      state: () => (!fx.on ? 'Off' : stowed?.() ? 'On, dark while the awning is in' : !halves ? 'On' : fx.level === 1 ? 'One light on' : 'Both lights on'),
       verb: () => (!halves ? (fx.on ? 'Turn off' : 'Turn on') : ['One light on', 'Both lights on', 'Turn off'][fx.level]),
     });
   }

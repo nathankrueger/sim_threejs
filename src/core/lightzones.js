@@ -154,6 +154,22 @@ vec3 lzHeld( vec3 e ) {
   float x = dot( e, vec3( 0.2126, 0.7152, 0.0722 ) ) * ${(1.4 / Math.PI).toFixed(5)} / lzReflCap, o = x - 1.1;
   return o > 0.0 ? e * ( ( 1.1 + o / ( 1.0 + o / 0.6 ) ) / x ) : e;
 }
+// The LED strips of an awning: what arrives from all of them together, as one direction whose length is the light (for a row of even points the sum along it can be written down
+// exactly, so a wall, the cloth and the ground beside a strip of 3 m are lit as by a strip and not as by a lamp). s: first row, how many, the side of the rig they hang on.
+vec3 lzStrips( vec3 s, vec3 w ) {
+  vec3 e = vec3( 0.0 ), c = vec3( 0.0 ), p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz; if ( p.y > 3.25 && p.x > - 2.10 && abs( p.z ) < 1.19 ) return e;      // the roof lies above the cloth: its steps and edges faced the strips and shone
+  for ( int i = int( s.x ); i < int( s.x + s.y ); i ++ ) {
+    vec4 a = lzRow( i, 0 ), b = lzRow( i, 1 ); if ( a.w <= 0.0 ) continue;
+    vec3 o = a.xyz - w, q = b.xyz - w, u = normalize( b.xyz - a.xyz ); float s0 = dot( o, u ), s1 = dot( q, u ); vec3 h = o - u * s0;
+    float d = dot( h, h ) + 0.0006, r0 = inversesqrt( d + s0 * s0 ), r1 = inversesqrt( d + s1 * s1 ); vec3 v = h / d * ( s1 * r1 - s0 * r0 ) + u * ( r0 - r1 );
+    e += v * a.w * mix( b.w, 1.0, smoothstep( - 0.25, 0.75, - dot( v, lzRow( i, 2 ).xyz ) / max( length( v ), 1e-6 ) ) ); if ( i == int( s.x ) ) c = 0.5 * ( a.xyz + b.xyz );
+  }
+  if ( p.y > 0.9 ) return e;
+  vec3 l = ( lzWorldToRig * vec4( c, 1.0 ) ).xyz; bool side = s.z < 1.5; float in0 = side ? 1.0 - p.z : p.x + 2.1; if ( in0 <= 0.0 ) return e;      // under the rig its body stands in the light's way: how high does the line to the first strip pass the body's edge, and is there body at that place?
+  vec3 m = mix( p, l, in0 / ( side ? l.z - p.z : p.x - l.x ) ); float there = side ? smoothstep( - 2.3, - 1.9, m.x ) * ( 1.0 - smoothstep( 4.9, 5.3, m.x ) ) : 1.0 - smoothstep( 0.9, 1.2, abs( m.z ) );
+  e *= 1.0 - smoothstep( 0.0, 0.2, in0 ) * smoothstep( 0.30, 0.75, m.y ) * there;
+  return e;
+}
 //LAMPS
 #ifdef USE_ENVMAP
 uniform samplerCube lzEnvA;
@@ -244,8 +260,11 @@ function patchChunks(lampShadows) {
 			vec4 lzT = lzRow( i, 3 ); if ( int( lzT.x ) != lzFragZone ) continue;
 			vec4 lzP = lzRow( i, 0 ), lzQ = lzRow( i, 1 ); bool lzSpot = i >= int( lzLampN.x );
 			lzTo = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz - geometryPosition; directLight.direction = normalize( lzTo ); directLight.color = lzQ.rgb;
+			if ( lzT.w > 0.5 ) { // rows of LEDs along an awning (lzStrips)
+				vec3 lzV = lzStrips( lzRow( i, 4 ).xyz, lzFragWorld ); float lzM = length( lzV ); directLight.direction = ( viewMatrix * vec4( lzV / max( lzM, 1e-6 ), 0.0 ) ).xyz; directLight.color *= lzM * ( 1.0 - smoothstep( 0.5, 1.0, length( lzTo ) / lzP.w ) );
+			} else {
 			if ( lzSpot ) { vec4 lzK = lzRow( i, 5 ); directLight.color *= getSpotAttenuation( lzK.x, lzK.y, dot( directLight.direction, normalize( ( viewMatrix * vec4( lzRow( i, 4 ).xyz, 0.0 ) ).xyz ) ) ); }
-			directLight.color *= getDistanceAttenuation( length( lzTo ), lzP.w, lzQ.w );
+			directLight.color *= getDistanceAttenuation( length( lzTo ), lzP.w, lzQ.w ); }
 			if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
 			lzL = lzRow( i, 2 ); lzTop = lzQ.rgb / max( max( lzQ.r, lzQ.g ), max( lzQ.b, 1e-6 ) ) * abs( lzL.w );
 			if ( ! lzSpot ) {

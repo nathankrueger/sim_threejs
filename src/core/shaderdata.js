@@ -5,11 +5,13 @@
 // One row per thing, 8 texels of 4 numbers wide:
 //   lamps, rows 0 … (first the points, then the spots)    0 place (world), reach · 1 colour × brightness, decay · 2 half size of the lens (rig axes), its look
 //                                                          (negative: dome lamp) · 3 zone, shadow tile, 1 = the lamp in the fridge · 4 direction (world) · 5 cos of cone and of its soft edge
+//                                                          3.w = 1: rows of LEDs instead of a point; 4 first row, how many, the side of the rig they hang on (1 passenger, 2 rear)
 //   compartments, rows BOX …                               0–2 rig → opening frame · 3 min · 4 max · 5 half width, half height, bounce · 6 where its light is read · 7 its own lamp
+//   LED strips, rows STRIP …                               0 one end (world), how much light each metre gives · 1 other end, the share that goes backwards · 2 where it faces
 import * as THREE from 'three';
 
-export const COLS = 8, LAMPS = 56, BOX = LAMPS, BOXES = 10;
-const ROWS = LAMPS + BOXES, data = new Float32Array(COLS * ROWS * 4), tex = new THREE.DataTexture(data, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType);
+export const COLS = 8, LAMPS = 56, BOX = LAMPS, BOXES = 10, STRIP = BOX + BOXES, STRIPS = 7;
+const ROWS = STRIP + STRIPS, data = new Float32Array(COLS * ROWS * 4), tex = new THREE.DataTexture(data, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType);
 tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
 export const dataUniforms = { lzData: { value: tex }, lzLampN: { value: new THREE.Vector2(0, 0) } };
 export const DATA_GLSL = /* glsl */`
@@ -32,8 +34,8 @@ export function writeLamps(points, spots, zoneOf) {
   const lamp = (o, dir) => {
     const c = o.color, i = o.intensity, u = o.userData, h = u.lensHalf; if (!(i > 0) || n >= LAMPS || !shown(o) || (c.r + c.g + c.b) * i <= 0) return;
     P.setFromMatrixPosition(o.matrixWorld); put(n, 0, P.x, P.y, P.z, o.distance); put(n, 1, c.r * i, c.g * i, c.b * i, o.decay);
-    const glow = u.lenses?.length ? u.lensGlow : 0; put(n, 2, h?.x ?? 0, h?.y ?? 0, h?.z ?? 0, u.soft ? -Math.max(glow, 0.01) : glow); put(n, 3, zoneOf(P), u.shadowTile ?? -1, u.cell ? 1 : 0);
-    if (dir) { T.setFromMatrixPosition(o.target.matrixWorld); P.sub(T).normalize(); put(n, 4, P.x, P.y, P.z); put(n, 5, Math.cos(o.angle), Math.cos(o.angle * (1 - o.penumbra))); }
+    const glow = u.lenses?.length ? u.lensGlow : 0; put(n, 2, h?.x ?? 0, h?.y ?? 0, h?.z ?? 0, u.soft ? -Math.max(glow, 0.01) : glow); put(n, 3, zoneOf(P), u.shadowTile ?? -1, u.cell ? 1 : 0, u.strips ? 1 : 0);
+    if (u.strips) put(n, 4, ...u.strips); else if (dir) { T.setFromMatrixPosition(o.target.matrixWorld); P.sub(T).normalize(); put(n, 4, P.x, P.y, P.z); put(n, 5, Math.cos(o.angle), Math.cos(o.angle * (1 - o.penumbra))); }
     n++;
   };
   for (const o of points) lamp(o, false); const a = n; for (const o of spots) lamp(o, true);

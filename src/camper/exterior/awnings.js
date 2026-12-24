@@ -2,13 +2,14 @@
 //  SIDE (passenger, 10'5"; stowed 2824, 1370, 9458; out: the owner's night photo of 2026-12-24): a Carefree
 //    Latitude. The roller rides out in front, between two cream heads, and the cloth unrolls behind it from a
 //    rail on the wall (Northern Lite's manual for it, 070005-301). Two arms hinge on plates under that rail,
-//    fold flat along the wall below the roller and hold the heads from below: never above the cloth.
+//    fold flat along the wall below the roller and hold the heads from below: never above the cloth. Light strips
+//    lie under the arms and along the roll.
 //  REAR (7'; 5813, 5683, 2824 stowed, 8330 out): white-wrapped roller between two
 //    cream arm heads. Each side is a scissor in a wall channel: a pair of slide bars
 //    runs in the channel, the brace that hangs from the channel's top passes between
 //    them, a second brace carries on from their upper ends, and the wide outer arm, a
 //    U-shaped profile that swallows all of them when folded, holds the roller. A gas
-//    strut runs from the wall to the elbow.
+//    strut runs from the wall to the elbow. Light strips: along the roll and under the cloth's rail on the wall.
 // Motion is staged: motor spin-up + unlatch → eased travel → lock → fabric settle.
 import * as THREE from 'three';
 import { far } from '../../core/far.js';
@@ -19,6 +20,8 @@ import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
 import { createLight } from '../../core/lights.js';
+import { put as write, STRIP } from '../../core/shaderdata.js';
+import { signalGain } from '../../core/outgain.js';
 import { markDynamic } from './merge.js';
 import { bodyHalfWidth, rearOut } from './contour.js';
 import { roundQuad, ringLoft } from './util.js';
@@ -134,6 +137,49 @@ class Bars {
   }
 }
 
+/**
+ * LED strips (night photo): a flat band of milky silicone, 14 mm wide (inferred), cool white, with a hint of its single LEDs, 30 to the metre. The pieces [end, end, where the light goes, light
+ * per metre against the others, where the band faces] move with the arms; the same table tells every surface outdoors how much light arrives from them (lzStrips in core/lightzones.js). One lamp per awning.
+ */
+const COOL = 0xaab0ff;                                                       // so that the white wall comes out as in the photo, 177 : 180 : 226
+class Strips {
+  constructor(n, row, side) {
+    this.n = n; this.row = STRIP + row; this.side = side; this.pieces = []; const idx = [], G = this.geo = new THREE.BufferGeometry();
+    for (const [k, m] of [['position', 3], ['normal', 3], ['uv', 2]]) G.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 8 * m), m).setUsage(THREE.DynamicDrawUsage));
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const o = i * 8 + k; idx.push(o, o + 1, o + 5, o, o + 5, o + 4); } G.setIndex(idx);
+    this.mesh = markDynamic(new THREE.Mesh(G, mat('powderWhite'))); this.mesh.name = 'awningStrips'; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
+    const g = new THREE.BufferGeometry(), uv = [], id = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 24), 3).setUsage(THREE.DynamicDrawUsage));
+    for (let i = 0; i < n; i++) { for (const x of [0, 0.5, 0.5, 1]) uv.push(x, 0, x, 1); for (let k = 0; k < 3; k++) { const o = i * 8 + k * 2; id.push(o, o + 2, o + 3, o, o + 3, o + 1); } } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 24).fill(1), 3)); g.setIndex(id);      // (normals only so that it shares the shader of the markers' glow, lights.js)
+    this.halo = markDynamic(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, map: softDot(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }))); Object.assign(this.halo, { name: 'awningGlare', frustumCulled: false, visible: false, raycast: () => {} }); this.halo.userData.noPick = true; this.mesh.add(this.halo);
+  }
+  set(pieces) {
+    this.pieces = pieces; this.moved = (this.moved ?? 0) + 1; const { position: P, normal: N, uv: U } = this.geo.attributes, t = new THREE.Vector3(), w = new THREE.Vector3(), f = new THREE.Vector3(), q = new THREE.Vector3();
+    pieces.forEach(([a, b, light, , face = light], i) => { t.subVectors(b, a); const L = t.length(); t.divideScalar(L); w.crossVectors(t, face).normalize(); f.crossVectors(w, t);
+      for (const e of [0, 1]) [[-0.0070, 0, -1.4], [-0.0048, 0.0062, -0.4], [0.0048, 0.0062, 0.4], [0.0070, 0, 1.4]].forEach(([x, y, n], k) => { const o = i * 8 + e * 4 + k; q.copy(e ? b : a).addScaledVector(w, x).addScaledVector(f, y); P.setXYZ(o, q.x, q.y, q.z); q.copy(f).addScaledVector(w, n).normalize(); N.setXYZ(o, q.x, q.y, q.z); U.setXY(o, k / 3, e * L * 30); }); });
+    P.needsUpdate = N.needsUpdate = U.needsUpdate = true;
+  }
+  /** Glare: a lit strip looks much wider than it is, and from far away a band 14 mm wide would break up into dashes. A soft ribbon 8 cm wide lies on each, always turned to the eye, its
+      brightness that of the exposure: a broad white band by night (photo), next to nothing by day. */
+  glare(app) {
+    const lit = this.halo.visible = this.fx.on && this.fx.dim > 0 && !app.explode?.active; if (!lit) return; this.halo.material.color.set(0xe6e9ff).multiplyScalar(Math.min(0.30, signalGain.value) * this.fx.dim);
+    const eye = this.mesh.worldToLocal(app.camera.getWorldPosition(new THREE.Vector3())), key = eye.toArray().join() + this.moved; if (key === this.key) return; this.key = key;
+    const P = this.halo.geometry.attributes.position, t = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), R = 0.040;
+    this.pieces.forEach(([a, b], i) => { t.subVectors(b, a).normalize(); n.copy(eye).sub(a).addScaledVector(t, -q.copy(eye).sub(a).dot(t)).normalize(); w.crossVectors(n, t);      // t along it, n toward the eye
+      [[a, -R], [a, 0], [b, 0], [b, R]].forEach(([e, d], k) => { for (const j of [0, 1]) { q.copy(e).addScaledVector(t, d).addScaledVector(n, 0.020).addScaledVector(w, j ? R : -R); P.setXYZ(i * 8 + k * 2 + j, q.x, q.y, q.z); } }); });
+    P.needsUpdate = true;
+  }
+  /** into the table the shaders read; before every picture, for the rig may have moved */
+  tell() { if (!this.fx?.on || !this.fx.dim) return; const M = this.mesh.matrixWorld, v = new THREE.Vector3(); this.pieces.forEach(([a, b, f, k = 1], i) => { v.copy(a).applyMatrix4(M); write(this.row + i, 0, v.x, v.y, v.z, k); v.copy(b).applyMatrix4(M); write(this.row + i, 1, v.x, v.y, v.z, 0.10); v.copy(f).transformDirection(M); write(this.row + i, 2, v.x, v.y, v.z); }); }
+  lamp(app, o, stowed) {
+    const fx = createLight({ group: 'Lights', kind: 'spot', color: COOL, lensColor: 0xeef0ff, distance: 14, lenses: [this.mesh], lensGlow: GLOW, stowed, ...o }), u = fx.light.userData; this.fx = fx;
+    fx.lensMat.emissiveMap = ledRow(); u.strips = [this.row, this.n, this.side]; u.bounce = BOUNCE; app.onUpdate(() => { this.tell(); this.glare(app); }); return fx;
+  }
+}
+const GLOW = 5, BOUNCE = [5, 6, 14];                                  // what cloth, walls and ground throw back is in the baked light, made with a warm lamp above the shut awning (after a new bake: 5, 5, 5)
+function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.14, 235], [0.28, 128], [0.5, 42], [0.75, 10], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function ledRow() { if (ledRow.t) return ledRow.t; const n = 64, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) d.fill(255 * (0.62 + 0.38 * Math.exp(-((((i + 0.5) / n - 0.5) / 0.16) ** 2))), i * 4, i * 4 + 4);
+  const t = ledRow.t = new THREE.DataTexture(d, 1, n); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
+
 /** `at(t)`: puts the awning there at once, 0 in, 1 out (tests/awning.test.mjs). */
 function awningApi(app, id, act, motor, posed) {
   const api = {
@@ -188,8 +234,11 @@ function sideAwning(app, group) {
   const arms = [[x0 + 0.100, x0 + 0.040, -0.44], [x1 - 0.100, x1 - 0.045, -0.36]].map(([xa, xb, xe]) => ({ xa, xb, dir: Math.sign(xe - xa), la: Math.abs(xe - xa), lb: Math.abs(xe - xb) }));
   const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), joint = (i, p, r) => elbows.setMatrixAt(i, _m.makeScale(r, 1, r).setPosition(p.x, p.y, p.z));
 
+  // lit strips under all four arm pieces, a short gap at each elbow, and along the camper's side of the roll from arm to arm; none on the wall (night photo)
+  const strips = new Strips(5, 0, 1); root.add(strips.mesh); const S = new THREE.Vector3(), under = (a, b, da, db, h) => { const t = b.clone().sub(a).normalize(), f = t.clone().multiplyScalar(t.y).sub(UP).normalize(); S.copy(f).multiplyScalar(h - 0.0003); return [a.clone().addScaledVector(t, da).add(S), b.clone().addScaledVector(t, -db).add(S), f, 0.8]; };
+
   const settle = new Settle();
-  let ext = 0, turned = 0, last = 0;
+  let ext = 0, turned = 0, last = 0, light = null;
   const pose = (d, wob = 0) => {
     const k = Math.min(1, d / 0.25), tilt = PITCH * k, r = THREE.MathUtils.lerp(R0, R1, Math.min(1, d / P * 1.1));
     const ry = yRoll - Math.sin(PITCH) * d + wob * 0.025 * Math.min(1, d), rz = zRoll + Math.cos(PITCH) * d;
@@ -202,22 +251,19 @@ function sideAwning(app, group) {
       THREE.MathUtils.lerp(zW + 0.014, rz, v)]);
     flap.mesh.visible = d > 0.26; const drop = 0.235 * seg(d, 0.26, 0.85);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (L - 0.07), wv = Math.sin(a * 17) * 0.6 + Math.sin(a * 39 + 1) * 0.4; return [xm + a * (1 - 0.016 * q * q), ry + 0.004 - drop * q + 0.004 * q * wv, rz + r + 0.003 + 0.010 * q * q * wv]; });
+    const fa = -0.50 - tilt, fy = -Math.cos(fa), fz = Math.sin(fa), lit = [[x0 + 0.036, x1 - 0.036].map((x) => new THREE.Vector3(x, ry + fy * (r - 0.0003), rz + fz * (r - 0.0003))).concat([new THREE.Vector3(0, fy, fz)])];
     const by = yArm - yRoll, bz = 0.019;                                          // the arms' joints on the heads, under the roll
     arms.forEach((a, i) => {
       const A = new THREE.Vector3(a.xa, yArm, zArm), B = new THREE.Vector3(a.xb, ry + by * Math.cos(tilt) - bz * Math.sin(tilt), rz + by * Math.sin(tilt) + bz * Math.cos(tilt));
       const dx = B.x - A.x, dz = B.z - A.z, h = Math.hypot(dx, dz), m = (a.la * a.la - a.lb * a.lb + h * h) / (2 * h), s = a.dir * Math.sqrt(Math.max(0, a.la * a.la - m * m));      // two circles round the hinges meet in the elbow
       const E = new THREE.Vector3(A.x + (dx * m + dz * s) / h, 0, A.z + (dz * m - dx * s) / h); E.y = THREE.MathUtils.lerp(A.y, B.y, THREE.MathUtils.clamp((E.z - A.z) / (B.z - A.z), 0, 1)) - HANG * d / P + wob * 0.02;
-      inner.set(i, A, E, UP); outer.set(i, E, B, UP);
+      inner.set(i, A, E, UP); outer.set(i, E, B, UP); lit.push(under(A, E, 0.055, 0.042, 0.032), under(E, B, 0.042, 0.026, 0.033));
       joint(i, E, 0.026); joint(2 + i, A, 0.022); joint(4 + i, B, 0.0148);
     });
-    elbows.instanceMatrix.needsUpdate = true;
+    elbows.instanceMatrix.needsUpdate = true; strips.set(lit); light?.setDim(seg(d, 0.03, 0.30)); strips.tell();
   };
   const motor = motorSound(roll);
-  const ledLens = new THREE.Mesh(new THREE.BoxGeometry(L - 0.3, 0.004, 0.012), white); ledLens.position.set(0, -0.034, -0.020); front.add(ledLens);
-  const light = createLight({
-    id: 'ext.awningLed.side', label: 'Side awning LED light', group: 'Lights', parent: front, position: [0, -0.115, 0.05],
-    kind: 'spot', color: 0xfff1d8, intensity: 6, distance: 9, angle: 1.15, penumbra: 0.9, target: [0, -3, 1.4], lenses: [ledLens], lensGlow: 3,
-  });
+  light = strips.lamp(app, { id: 'ext.awningLed.side', label: 'Side awning LED lights', parent: front, position: [0, -0.036, -0.022], intensity: 1.25 }, () => ext < 0.02); light.light.userData.lensHalf = new THREE.Vector3(L / 2 - 0.04, 0.005, 0.005);
   const act = new Actuator({
     duration: 11, ease: ease.linear,
     apply: (t) => { ext = seg(t, 0, 0.05) * 0.02 + ease.inOutCubic(seg(t, 0.05, 1)) * (P - 0.02); },
@@ -269,8 +315,8 @@ function rearAwning(app, group) {
   const yRail = 3.262, steel = mat('steelGalv'), dark = new THREE.MeshStandardMaterial({ color: 0x6c6d67, metalness: 0.4, roughness: 0.5 });
   const railFixed = rbox(0.036, 0.026, W + 0.16, vinyl, { r: 0.006 });      // the wall already rounds off into the roof at this height: rail and straps reach back to it
   railFixed.position.set(xw - 0.001, yRail, zc); root.add(railFixed);
-  const ledLens = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, W - 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-  ledLens.position.set(xw - 0.012, yRail - 0.016, zc); root.add(ledLens);
+  // lit strips: one under that rail, one along the camper's side of the roll, both nearly as long as the cloth is wide; the arms carry none (night photo)
+  const strips = new Strips(2, 5, 2); root.add(strips.mesh);
   const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
   zA.forEach((z, k) => {
     const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
@@ -304,26 +350,28 @@ function rearAwning(app, group) {
   const headGeo = ringLoft([ring(-0.158, 0.0140, 0.0550, 0.0510, 0.010), ring(-0.128, 0.0040, 0.0555, 0.0535, 0.015), ring(-0.094, -0.0120, 0.0555, 0.0580), ring(-0.060, -0.0290, 0.0555, 0.0625), ring(-0.030, -0.0450, 0.0555, 0.0660), ring(0, -0.0545, 0.0550, 0.0670, 0.026), ring(0.026, -0.0510, 0.0505, 0.0665, 0.028), ring(0.044, -0.0400, 0.0400, 0.0630, 0.030), ring(0.056, -0.0250, 0.0250, 0.0560, 0.024)], { crown: 0.006, capSteps: 2 });
   const fabric = twoSided(new Sheet(18, 16), W, 0.42);
   root.add(markDynamic(fabric.mesh));
+  // (SHARP: extruded bars without a rounding of a few millimetres: seen from below by night it was a lit hairline along a dark bar and broke up into dots)
+  const SHARP = { r: 0 };
   // The scissor on each side: rigid pieces, each a group with its joint at the origin, y along the bar, x toward the wall when folded. A pair of slide bars flanks everything;
   // the braces run between them; the U-shaped outer arm covers the braces and lies between the slide bars, its face just proud of theirs (5911, 8330)
   const TOP = LA + 0.052, arms = zA.map((z, k) => { const s = k ? 1 : -1, piece = (name, list) => { const g = markDynamic(new THREE.Group()); g.name = 'rearAwning' + name; for (const [o, x, y, zz] of list) { o.position.set(x, y, zz); o.castShadow = o.receiveShadow = true; g.add(o); } root.add(g); return g; };
-    const prof = new THREE.ExtrudeGeometry(new THREE.Shape([[0.031, -0.0305], [0.031, -0.0275], [-0.0195, -0.0275], [-0.0195, 0.0275], [0.031, 0.0275], [0.031, 0.0305], [-0.0205, 0.0305], [-0.0225, 0.0298], [-0.0240, 0.0275], [-0.0240, -0.0275], [-0.0225, -0.0298], [-0.0205, -0.0305]].reverse().map(([a, b]) => new THREE.Vector2(a, -b))), { depth: LC - 0.131, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    const prof = new THREE.ExtrudeGeometry(new THREE.Shape([[0.031, -0.0305], [0.031, -0.0275], [-0.0195, -0.0275], [-0.0195, 0.0275], [0.031, 0.0275], [0.031, 0.0305], [-0.0240, 0.0305], [-0.0240, -0.0305]].reverse().map(([a, b]) => new THREE.Vector2(a, -b))), { depth: LC - 0.131, bevelEnabled: false }).rotateX(-Math.PI / 2);
     const slot = [box(0.0030, 0.0140, 0.0028, mat('plasticBlack')), -OFF - 0.0540, LC + 0.012, -s * 0.0490 + (k ? 0 : 0.008)];
-    const slides = [-1, 1].flatMap((q) => [[rbox(0.041, TOP + 0.0395, 0.0155, white, { r: 0.0045, seg: 2 }), 0.0065, (TOP - 0.0395) / 2, q * 0.0403], [box(0.031, 0.0010, 0.0095, dark), 0.0065, TOP + 0.0001, q * 0.0403]]);      // rectangular tube, dark where it is open at the top
+    const slides = [-1, 1].flatMap((q) => [[rbox(0.041, TOP + 0.0395, 0.0155, white, SHARP), 0.0065, (TOP - 0.0395) / 2, q * 0.0403], [box(0.031, 0.0010, 0.0095, dark), 0.0065, TOP + 0.0001, q * 0.0403]]);      // rectangular tube, dark where it is open at the top
     for (let i = 0; i < 6; i++) slides.push([M(new THREE.CylinderGeometry(0.0022, 0.0022, 0.001, 7).rotateX(Math.PI / 2), dark), 0.008, 0.503 - i * 0.0385, -s * 0.0482]);      // row of holes in the inner one
     for (const y of [0.0, 0.700, LA]) slides.push([M(boltGeo(0.0062, 0.0040, 9).rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2), steel), 0.0065, y, -s * 0.0480]);
     slides.push([box(0.034, 0.0045, 0.066), 0.0065, -0.0365, 0], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, 0.0403], [box(0.0010, 0.0012, 0.0150, dark), -0.0143, 0.243, -0.0403]);
-    const bar = (L) => rbox(0.028, L, 0.044, white, { r: 0.0035, seg: 1 }), red = new THREE.MeshStandardMaterial({ color: 0xb0201c, roughness: 0.5 }), pale = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.5 });
+    const bar = (L) => rbox(0.028, L, 0.044, white, SHARP), red = new THREE.MeshStandardMaterial({ color: 0xb0201c, roughness: 0.5 }), pale = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.5 });
     return { z,
       outer: piece('Arm', [[M(prof), 0, -0.015, 0], [M(headGeo, creamMat()), -OFF, LC, k ? 0 : 0.008], slot, [M(boltGeo(0.0088, 0.0050, 10).rotateY(Math.PI), steel), -0.0238, LC - 0.200, 0], [box(0.0040, 0.0100, 0.0040, dark), 0.0300, 0.330, 0.0290]]),
       slides: piece('Slides', slides),
       brace: piece('Brace', [[bar(LB + 0.026), 0, LB / 2 - 0.001, 0], [box(0.0170, 0.0900, 0.0008, red), 0.001, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), 0.004, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), -0.003, LB - 0.090, -0.0222]]),      // a red warning label by the elbow, on the side the photo shows
-      link: piece('Link', [[rbox(0.025, 0.480, 0.038, white, { r: 0.0035, seg: 1 }), 0, 0.221, 0]]),
+      link: piece('Link', [[rbox(0.025, 0.480, 0.038, white, SHARP), 0, 0.221, 0]]),
       strut: piece('Strut', [[M(new THREE.CylinderGeometry(0.0088, 0.0088, 0.640, 12), mat('plasticBlack')), 0, 0.320, 0], [M(new THREE.CylinderGeometry(0.0104, 0.0104, 0.030, 12), mat('plasticBlack')), 0, 0.628, 0]]),
       rod: piece('StrutRod', [[M(new THREE.CylinderGeometry(0.0040, 0.0040, 0.420, 10), dark), 0, 0.210, 0]]) }; });
 
   const settle = new Settle();
-  let ext = 0, rollAngle = 0, lastLen = 0;
+  let ext = 0, rollAngle = 0, lastLen = 0, light = null;
   const pose = (e, wob = 0) => {
     const k = link(Math.max(0, e + wob * 0.012));
     const hx = xw - U0 - k.H[0], hy = k.H[1];
@@ -339,19 +387,19 @@ function rearAwning(app, group) {
     const len = Math.hypot(hx - xw, hy - yRail);
     rollAngle += (len - lastLen) / r; lastLen = len; rollMesh.rotation.y = rollAngle;
     const sag = 0.05 * e + wob * 0.04;
-    fabric.mesh.visible = e > 0.02; flap.mesh.visible = e > 0.12;
-    if (fabric.mesh.visible) { fabric.shown(len); fabric.update((u, v) => [
+    flap.mesh.visible = e > 0.12;
+    fabric.shown(len); fabric.update((u, v) => [
       THREE.MathUtils.lerp(xw - 0.02, hx, v),
       THREE.MathUtils.lerp(yRail, hy + r, v) - sag * Math.sin(Math.PI * v) * (0.5 + 0.5 * Math.sin(Math.PI * u)),
-      zc + (u - 0.5) * W]); }
-    const drop = 0.265 * seg(e, 0.12, 0.4);
-    if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [hx + r + 0.003 + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, hy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
+      zc + (u - 0.5) * W]);
+    // the roll carries the valance and the light strip round with it: a quarter out the valance hangs on the camper's side (5603), all the way out beyond the strip (night photo)
+    const turn = ease.smooth(seg(e, 0.72, 1)), va = -2.45 * turn, sa = THREE.MathUtils.lerp(0.28, -0.64, turn); { const z = [zc - W / 2 + 0.02, zc + W / 2 - 0.02], n = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0), f = new THREE.Vector3(1 - 0.8 * turn, -0.3 - 0.68 * turn, 0).normalize(), m = new THREE.Vector3(-0.50, -0.866, 0);
+      strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.010, yRail - 0.0128, q)), m, 1.15]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
+    const vx = hx + Math.cos(va) * (r + 0.003), vy = hy + Math.sin(va) * r, drop = 0.265 * seg(e, 0.12, 0.4);
+    if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [vx + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, vy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
   };
   const motor = motorSound(railFixed);
-  const light = createLight({
-    id: 'ext.awningLed.rear', label: 'Rear awning LED light', group: 'Lights', parent: root, position: [xw - 0.1, yRail - 0.06, zc],
-    kind: 'spot', color: 0xfff1d8, intensity: 5, distance: 8, angle: 1.1, penumbra: 0.9, target: [xw - 1.6, 0, zc], lenses: [ledLens], lensGlow: 3,
-  });
+  light = strips.lamp(app, { id: 'ext.awningLed.rear', label: 'Rear awning LED lights', parent: roller, position: [0.04, 0, zc], intensity: 1.25 }, () => ext < 0.02); light.light.userData.lensHalf = new THREE.Vector3(0.005, 0.005, W / 2 - 0.03);
   const act = new Actuator({
     duration: 9, ease: ease.linear,
     apply: (t) => { ext = ease.inOutCubic(seg(t, 0.04, 1)) * 0.995 + seg(t, 0, 0.04) * 0.005; },
