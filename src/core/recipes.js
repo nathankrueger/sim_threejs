@@ -6,6 +6,27 @@ import { bakePizza } from '../camper/interior/kitchen/pizza-bake.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 - t) * x + t * y;      // three's
 
 export const RECIPES = {
+  /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awnings.js); `long`: metres of the longer side */
+  awningCloth(long) {
+    const W = 1024, H = 2048, px8 = new Uint8ClampedArray(W * H * 4), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103];
+    const bands = [[0.266, T], [0.325, C], [0.395, D], [0.459, C], [0.562, D], [0.608, C], [0.80, T], [0.90, D], [0.93, C], [1.03, D], [1.06, C], [1.36, D], [1.69, T], [9, D]];
+    const wave = Float32Array.from({ length: W }, (_, x) => { const a = x / W * Math.PI * 2; return 0.0036 * Math.sin(a * 10) + 0.0009 * Math.sin(a * 7 + 1) + 0.0006 * Math.sin(a * 20 + 2); }), px = long / H;
+    let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, slub = Float32Array.from({ length: W }, () => (rnd() - 0.5) * 0.05);
+    for (let y = 0; y < H; y++) { const pick = 1 + (y % 2 ? 0.035 : -0.035) + (rnd() - 0.5) * 0.05; for (let x = 0; x < W; x++) {
+      const d = (H - y - 0.5) * px + wave[x]; let k = 0; while (d > bands[k][0]) k++; const e = k ? Math.min(1, (d - bands[k - 1][0]) / px) : 1, a = bands[k][1], b = k ? bands[k - 1][1] : a, w = pick * (1 + slub[x] + (x % 2 ? 0.025 : -0.025)), q = (y * W + x) * 4;
+      for (let m = 0; m < 3; m++) px8[q + m] = (a[m] * e + b[m] * (1 - e)) * w; px8[q + 3] = 255; } }
+    return px8;
+  },
+  /** the tail lens: colour, surface slopes and what shines when it is on (camper/exterior/lights.js) */
+  tailLens() {
+    const W = 480, H = 332, SX = 0.150, SY = 0.104, col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4), glow = new Uint8Array(W * H * 4), ss = (x, a, b) => { if (x <= a) return 0; if (x >= b) return 1; x = (x - a) / (b - a); return x * x * (3 - 2 * x); }, near = (x) => Math.max(-1.5, Math.min(1.5, Math.round(x / 0.0188 - 0.5) + 0.5)) * 0.0188;
+    const inner = (x, y) => Math.hypot(x / 0.0545, y / 0.0330), opt = (x, y) => Math.hypot(x - near(x), y) / 0.0098, high = (x, y) => { const o = opt(x, y); if (o < 1) return 0.00042 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2) + 0.0006 * (1 - o * o); return inner(x, y) < 1 ? 0.00006 * (Math.cos(x / 0.0012 * Math.PI * 2) + Math.cos(y / 0.0012 * Math.PI * 2)) : 0; };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W - 0.5) * SX, y = ((j + 0.5) / H - 0.5) * SY, o = opt(x, y), n = inner(x, y), q = (j * W + i) * 4, e = 0.0002, a = 1 - ss(o, 0.93, 1.0), b = 1 - ss(n, 0.985, 1.0);
+      const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [124 - 34 * b, 14 - 10 * b, 18 - 10 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
+      const sx = (high(x + e, y) - high(x - e, y)) / (2 * e), sy = (high(x, y + e) - high(x, y - e)) / (2 * e), l = 1 / Math.hypot(sx, sy, 1); nor.set([127.5 - 127.5 * sx * l, 127.5 - 127.5 * sy * l, 127.5 + 127.5 * l, 255], q);
+      const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 5 + 9 * halo + 74 * a * (1 - 0.5 * o), 5 + 6 * halo + 58 * a * (1 - 0.6 * o), 255], q); }
+    return { col, nor, glow };
+  },
   /** pebble grain; `long`: letters in its name, the seed; `fine`: upholstery vinyl */
   leatherette(long, hex, perforated, fine) {
     const n = makeNoise(51 + long), n2 = makeNoise(57);
