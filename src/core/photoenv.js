@@ -34,7 +34,8 @@ function lightFrom(app, map, hi, width) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(); quad.frustumCulled = false; scene.add(quad);
   r.setRenderTarget(rt); r.render(scene, new THREE.Camera()); r.setRenderTarget(prev);
   rt.texture.mapping = THREE.EquirectangularReflectionMapping;
-  const out = app.pmrem.fromEquirectangular(rt.texture); rt.dispose();                      // the app's own generator: its shaders stay, the rooms' reflections need them a second later mat.dispose(); quad.geometry.dispose(); hi.dispose(); return out;
+  // the app's own generator, not a passing one: its shaders stay, and the rooms' reflections need them a second later
+  const out = app.pmrem.fromEquirectangular(rt.texture); rt.dispose(); mat.dispose(); quad.geometry.dispose(); hi.dispose(); return out;
 }
 
 /** Opens with the small copies; `state.full` is done when the full-quality ones have taken their place (phones: at once). D: download.js */
