@@ -118,6 +118,8 @@ await arrived(); try { app.gi?.update(); } catch (e) { console.warn('[gi]', e.me
  const phone = app.quality === 'mobile';
 if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); paintedAll(); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
+// An old computer translates shaders for a minute or two at its first visit: it has to see that it goes on (the owner's mother gave up on a loading screen that said the same all the time)
+let count = 0; const counting = setTimeout(() => { count = setInterval(() => { if (heat.listed && heat.through < heat.listed) loading.querySelector('.what').textContent = `Preparing materials, ${heat.through} of ${heat.listed}`; else if (heat.listed) loading.querySelector('.what').textContent = 'Preparing materials'; }, 300); }, 2500), counted = () => { clearTimeout(counting); clearInterval(count); };
 await new Promise((r) => setTimeout(r, 30)); lap('slim');
 if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
@@ -126,7 +128,7 @@ const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.m
 const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
 allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
-heat.compiling = true; try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); if (heat.drawn) await within(heat.drawn, 40000); lap('first drawings'); await heads; lap('headspace'); dismiss();
+heat.compiling = true; try { const all = app.precompile(); let was = -1; while (await within(all.then(() => ''), 60000) === 'late' && was !== heat.through) was = heat.through; } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); if (heat.drawn) await within(heat.drawn, 40000); lap('first drawings'); await heads; lap('headspace'); dismiss(); counted();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');

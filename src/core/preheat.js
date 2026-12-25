@@ -8,7 +8,7 @@ import { attempt } from './attempt.js';
 import { fingerprint } from './fingerprint.js';
 
 const ready = new Map(), early = new WeakSet(); export const heat = { compiling: false,      // early: three took them to draw with at once; from `compiling` on it takes all the others, and draws with none before the warm-up
-  asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null, drawn: null };
+  asked: 0, had: 0, listed: 0, through: 0, used: new WeakSet(), done: null, drawn: null };
 const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
 // Apple's chips (and others) compile on the processor's own threads and call a program handed over long before it is finished: the eleven were followed by the next
 // eleven at once, a hundred and sixty compilers ran on every core, and nothing was left for the desktop (user: "nearly crashed the laptop (spinning beachball)").
@@ -65,8 +65,8 @@ export async function preheat(app) {
   // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too. And a program is only drawn when
   // the chip has nothing else to do: then the two questions that have to be asked about it are answered at once
   (async () => { try { while (queue.length || (drawing && (busy.length || linked.length || way.length) && performance.now() - clock < 40000)) {
-    while (out.length && passed(gl, out[0])) out.shift(); while (way.length && passed(gl, way[0][0])) { const [, t, p] = way.shift(), now = performance.now(), ms = Math.round(now - Math.max(t, free)); free = now; worst = Math.max(worst, ms); took.push([ms, p.__at, p.__states.length]); }
-    if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { if (drawing) linked.push(busy[i]); busy.splice(i, 1); }
+    while (out.length && passed(gl, out[0])) { out.shift(); if (!par) heat.through++; } while (way.length && passed(gl, way[0][0])) { const [, t, p] = way.shift(), now = performance.now(), ms = Math.round(now - Math.max(t, free)); free = now; worst = Math.max(worst, ms); took.push([ms, p.__at, p.__states.length]); }
+    if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { heat.through++; if (drawing) linked.push(busy[i]); busy.splice(i, 1); }
     if (linked.length && !out.length && !way.length) for (let k = 0; k < 2 && linked.length;) { const p = linked.shift(); if (!p.__states?.length || early.has(p) || !gl.getProgramParameter(p, gl.LINK_STATUS)) continue; first.draw(p); way.push([marker(gl), performance.now(), p]); n++; k++; }
     while (queue.length && linked.length < 4 && !way.length && out.length < AHEAD && busy.length < atWork) {
       const [k, v, f, a, states] = queue.shift(), program = gl.createProgram(), V = text(v), F = text(f), vertexShader = make(gl.VERTEX_SHADER, V), fragmentShader = make(gl.FRAGMENT_SHADER, F);
