@@ -47,12 +47,12 @@ const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShad
 
 export function buildWallDevices(ctx) {
   const { root } = ctx, x = K.bathX1 + 0.0002, top = K.CEIL - 0.079;   // the clock hangs 79 mm under the ceiling, 57 mm in from the wall's aisle edge (5576, 3065)
-  const mount = (name, y, z) => { const g = new THREE.Group(); g.name = name; g.userData.static = true; g.position.set(x, y, z); g.rotation.y = Math.PI / 2; root.add(g); return g; };
+  const mount = (name, y, z, k) => { const g = new THREE.Group(); g.name = name; g.userData.static = true; g.position.set(x, y, z); g.rotation.y = Math.PI / 2; g.scale.setScalar(k); root.add(g); return g; };      // k: they were drawn from 3066 at a slightly too large scale; sizes and middles here from 3065 (docs/MEASURES.md)
   const cy = top - 0.0755, cz = -0.350;
-  clock(ctx, mount('wallClock', cy, cz));
-  fanRemote(ctx, mount('fanRemote', cy - 0.242, cz + 0.072));
-  microMonitor(ctx, mount('microMonitor', cy - 0.224, cz - 0.0625));
-  thermostat(ctx, mount('thermostat', cy - 0.262, cz - 0.298));
+  clock(ctx, mount('wallClock', cy - 0.0078, cz - 0.002, 0.915));
+  fanRemote(ctx, mount('fanRemote', cy - 0.2365, cz + 0.061, 0.890));
+  microMonitor(ctx, mount('microMonitor', cy - 0.2182, cz - 0.0635, 0.960));
+  thermostat(ctx, mount('thermostat', cy - 0.2534, cz - 0.292, 0.950));
 }
 
 // =====================================================================================
