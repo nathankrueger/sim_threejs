@@ -5,12 +5,15 @@
 //   picture   everything, as always (the very picture that is on the screen)         scene    the scene alone, four samples a pixel
 //   half      the same on a quarter of the area: what is saved is the price of pixels      dot    on 16 × 9 pixels: what is left is the price of shapes, and of moving the four samples about
 //   one       the scene with one sample a pixel                                       oneDot   and on 16 × 9 pixels: the price of the shapes alone       empty    nothing drawn at all: the buffers' own price
+//   whole     the scene without patches (patches.js): more triangles in fewer pieces
 import * as THREE from 'three';
 import { tell, heard } from './report.js';
+import { attempt } from './attempt.js';
+import { allLights } from './lights.js';
 
 const DRAWS = 6, KEY = 'measured';
 export function quietly(app, { now = false } = {}) {
-  const st = app.still, r = app.renderer, gl = r.getContext(), c = app.composer; if (!st || app.quality !== 'high' || (navigator.webdriver && !now)) return; let calm = 0, busy = false, stop = false;
+  const st = app.still, r = app.renderer, gl = r.getContext(), c = app.composer; if (!st || !(app.quality === 'high' || (app.quality === 'mobile' && !attempt.level)) || (navigator.webdriver && !now)) return; const phone = app.quality === 'mobile'; let calm = 0, busy = false, stop = false;
   for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { stop = true; calm = 0; }, { passive: true, capture: true });
   const room = () => app.zoneOf?.(app.camera.getWorldPosition(new THREE.Vector3())) ?? 0, done = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }, name = () => `${window.__build} ${room()}`;
   /** ms per drawing: until the chip has finished all of them, without holding up the page */
@@ -19,13 +22,13 @@ export function quietly(app, { now = false } = {}) {
   // nothing else may take notice: the light meter does not look, the governor does not judge, also not the first pictures afterwards
   const begin = () => { busy = true; stop = false; st.hold = true; app.measuring = true; if (app.viewMeter) app.viewMeter.paused = true; }, end = () => { if (app.viewMeter) app.viewMeter.paused = false; st.hold = false; st.again?.(); busy = false; setTimeout(() => { if (!busy) app.measuring = false; }, 2000); };
   const measure = async () => {
-    begin(); const pass = c.passes[0], four = c.readBuffer, W = four.width, H = four.height, one = new THREE.WebGLRenderTarget(W, H, { format: four.texture.format, type: four.texture.type, internalFormat: four.texture.internalFormat, samples: 0, depthTexture: new THREE.DepthTexture(W, H) }), none = new THREE.Scene(), ms = {};
+    begin(); const pass = c.passes[0], four = c.readBuffer, W = four.width, H = four.height, one = phone ? null : new THREE.WebGLRenderTarget(W, H, { format: four.texture.format, type: four.texture.type, internalFormat: four.texture.internalFormat, samples: 0, depthTexture: new THREE.DepthTexture(W, H) }), none = new THREE.Scene(), ms = {};
     const into = (t, k) => () => { t.viewport.set(0, 0, k ? Math.round(k > 1 ? k : W * k) : W, k ? Math.round(k > 1 ? k * 9 / 16 : H * k) : H); pass.render(r, c.writeBuffer, t, 0, false); t.viewport.set(0, 0, W, H); };
     const picture = () => { app.mainDepth = c.readBuffer.depthTexture; if (app.gtao && app.gtao.depthTexture !== app.mainDepth) app.gtao.depth = app.mainDepth; c.render(0); };      // as in app.js
-    const ways = { picture, scene: into(four), half: into(four, 0.5), dot: into(four, 16), one: into(one), oneDot: into(one, 16), empty: () => { r.setRenderTarget(four); r.clear(); r.render(none, app.camera); }, scene2: into(four) };
-    const target = r.getRenderTarget(); try { for (const [w, draw] of Object.entries(ways)) { if (stop || !st.hold) break; ms[w] = +(await time(draw)).toFixed(2); await new Promise((k) => setTimeout(k, 30)); } } finally { r.setRenderTarget(target); one.depthTexture.dispose(); one.dispose(); end(); }
+    const ways = { picture, scene: into(four), half: into(four, 0.5), dot: into(four, 16), ...(one ? { one: into(one), oneDot: into(one, 16) } : {}), whole: () => { const B = app.batch, f = B.fine; B.fine = false; try { into(four)(); } finally { B.fine = f; } }, empty: () => { r.setRenderTarget(four); r.clear(); r.render(none, app.camera); }, scene2: into(four) };
+    const target = r.getRenderTarget(); try { for (const [w, draw] of Object.entries(ways)) { if (stop || !st.hold) break; ms[w] = +(await time(draw)).toFixed(2); await new Promise((k) => setTimeout(k, 30)); } } finally { r.setRenderTarget(target); one?.depthTexture.dispose(); one?.dispose(); end(); }
     if (Object.keys(ms).length < Object.keys(ways).length) return null;
-    const I = r.info, mine = I.autoReset; I.autoReset = false; const a = [I.render.calls, I.render.triangles]; picture(); I.autoReset = mine; return { ms, room: room(), hour: +app.timeOfDay.toFixed(2), pixels: [W, H, four.samples], calls: I.render.calls - a[0], ktris: Math.round((I.render.triangles - a[1]) / 1e3), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
+    const I = r.info, mine = I.autoReset; I.autoReset = false; const a = [I.render.calls, I.render.triangles], sent = app.batch?.order.sent; picture(); I.autoReset = mine; return { ms, lamps: allLights().filter((l) => l.on).length, pieces: app.batch?.order.sent - sent, room: room(), hour: +app.timeOfDay.toFixed(2), pixels: [W, H, four.samples], calls: I.render.calls - a[0], ktris: Math.round((I.render.triangles - a[1]) / 1e3), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
   };
   /** Do fewer triangles (lod.js) help this chip? Both ways in random order, a dozen times each: in turns, the one that comes after the lighter picture finds a chip that has slowed its clock down.
    *  Seven percent quicker: kept, and from the next visit on made right away (localStorage.thin) */

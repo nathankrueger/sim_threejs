@@ -4,6 +4,8 @@
 // graphics chip's names, the size of the window, the pictures per second just after and what one costs; later on the same numbers every five seconds (diary). Nothing about who or where.
 import { heat } from './preheat.js';
 import { arrivals } from './download.js';
+import { allLights } from './lights.js';
+const lit = () => { try { return allLights().filter((l) => l.on); } catch { return []; } };
 
 const id = Math.random().toString(36).slice(2, 10), steps = [], still = []; let last = performance.now(), frames = 0, over = false;
 const now = () => Math.round(performance.now());
@@ -39,13 +41,13 @@ function cost(app) {
     return { drawn: own.length, page: [at(own, 0.5), at(own, 0.95)], chip: [at(chip, 0.5), at(chip, 0.95)], steps: Object.fromEntries(Object.entries(steps).map(([k, l]) => [k, at(l, 0.5)])), calls: I.calls, triangles: I.triangles, pixels: [gl.drawingBufferWidth, gl.drawingBufferHeight], room: app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())), hour: app.timeOfDay }; };
 }
 /** While you go round: every five seconds in which something was drawn all the time, one line of numbers: seconds since opening, how long a picture took (middle, slow ones), the page's own part of it,
- *  draw calls, thousand triangles, size of the picture, outdoors / camper / cab. Sent every two minutes and when the page is left: which places are slow on a real device, and what they have in common */
+ *  draw calls, thousand triangles, size of the picture, outdoors / camper / cab, separate pieces in those calls, lamps lit, pictures in which something moved. Sent every two minutes and when the page is left: which places are slow on a real device, and what they have in common */
 function diary(app) {
-  const c = app.composer, draw = c.render, info = app.renderer.info, I = info.render, gl = app.renderer.getContext(), L = []; let gaps = [], own = [], before = 0, start = performance.now(), sent = 0, calls = [], tris = [];
+  const c = app.composer, draw = c.render, info = app.renderer.info, I = info.render, gl = app.renderer.getContext(), L = []; let gaps = [], own = [], before = 0, start = performance.now(), sent = 0, calls = [], tris = [], parts = [], P = app.batch?.order || { sent: 0 }, alive = 0;
   const at = (a, k) => +a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))].toFixed(1), post = () => { if (L.length > sent) { send(app, 'diary', { diary: L.slice(sent) }); sent = L.length; } };
   c.render = function (dt) {
-    const t = performance.now(); if (before && t - before < 250) gaps.push(t - before); before = t; const mine = info.autoReset; info.autoReset = false; if (mine) info.reset(); const c0 = I.calls, t0 = I.triangles; try { return draw.call(this, dt); } finally { info.autoReset = mine; own.push(performance.now() - t); calls.push(I.calls - c0); tris.push((I.triangles - t0) / 1e3);
-      if (t - start > 5000) { if (gaps.reduce((p, q) => p + q, 0) > 4000 && L.length < 400) L.push([Math.round(t / 1000), at(gaps, 0.5), at(gaps, 0.95), at(own, 0.5), at(calls, 0.5), Math.round(at(tris, 0.5)), gl.drawingBufferWidth, gl.drawingBufferHeight, app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())) ?? 0]); gaps = []; own = []; start = t; calls = []; tris = []; } }
+    const t = performance.now(); if (before && t - before < 250) gaps.push(t - before); before = t; const mine = info.autoReset; info.autoReset = false; if (mine) info.reset(); const c0 = I.calls, t0 = I.triangles, p0 = P.sent; if (app.moving) alive++; try { return draw.call(this, dt); } finally { info.autoReset = mine; own.push(performance.now() - t); calls.push(I.calls - c0); tris.push((I.triangles - t0) / 1e3); parts.push(P.sent - p0);
+      if (t - start > 5000) { if (gaps.reduce((p, q) => p + q, 0) > 4000 && L.length < 400) L.push([Math.round(t / 1000), at(gaps, 0.5), at(gaps, 0.95), at(own, 0.5), at(calls, 0.5), Math.round(at(tris, 0.5)), gl.drawingBufferWidth, gl.drawingBufferHeight, app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())) ?? 0, at(parts, 0.5), [...lit()].length, alive]); gaps = []; own = []; start = t; calls = []; tris = []; parts = []; alive = 0; } }
   };
   setInterval(post, 120000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') post(); });
 }

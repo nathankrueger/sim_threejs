@@ -102,12 +102,12 @@ class Batch extends THREE.Mesh {
       const H = this.heads; H.length = 0; let h = null; for (const p of list) { if (h && h.start + h.run === p.start) { h.run += p.count; if (p.z < h.near) h.near = p.z; } else { h = p; p.run = p.count; p.near = p.z; H.push(p); } }
       if (H.length > 1) H.sort((a, b) => a.near - b.near); for (const p of H) { S[n] = p.start * u; C[n++] = p.run; }
     } else for (const p of list) { if (n && S[n - 1] + C[n - 1] * u === p.start * u) C[n - 1] += p.count; else { S[n] = p.start * u; C[n++] = p.count; } }
-    this._multiDrawCount = n;
+    this._multiDrawCount = n; order.sent += n;
   }
   onBeforeRender() { this.pieces(this.warm || this.lists[Math.max(0, depth)], order.how); }                 // `warm`: one part, whatever can be seen (warmup.js)
   onBeforeShadow() { this.pieces(this.sun, 'place'); this.sun.length = 0; }                  // nothing is painted there
 }
-let depth = -1; const order = { how: 'join' };
+let depth = -1; const order = { how: 'join', sent: 0 };      // sent: pieces handed to the chip so far (report.js)
 
 // not `flat`, though all corners of a part have the same values: on Apple's chips every draw with a flat value has its triangle list rewritten first (user: "a bit slower")
 function inject(sh, own) {

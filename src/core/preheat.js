@@ -9,6 +9,10 @@ import { fingerprint } from './fingerprint.js';
 
 const ready = new Map(), early = new WeakSet(); export const heat = { compiling: false,      // early: three took them to draw with at once; from `compiling` on it takes all the others, and draws with none before the warm-up
   asked: 0, had: 0, listed: 0, through: 0, used: new WeakSet(), done: null, drawn: null };
+// An iPhone and Safari on an iPad: the loading screen is drawn by another program there and does not stand still while shaders are made, so the turns are not needed: programs are translated and
+// finished at the same time, and enough is handed over to fill the seconds in which the page builds a part and cannot hand over anything (iPhone, 2026-12-25: 8 of 16 s were spent waiting for
+// shaders after the rig stood there, and while it was built next to nothing had been done).
+const POCKET = /Apple/.test(navigator.vendor || '') && navigator.maxTouchPoints > 1 && !new URLSearchParams(location.search).has('turns');
 const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
 // Apple's chips (and others) compile on the processor's own threads and call a program handed over long before it is finished: the eleven were followed by the next
 // eleven at once, a hundred and sixty compilers ran on every core, and nothing was left for the desktop (user: "nearly crashed the laptop (spinning beachball)").
@@ -67,15 +71,15 @@ export async function preheat(app) {
   (async () => { try { while (queue.length || (drawing && (busy.length || linked.length || way.length) && performance.now() - clock < 40000)) {
     while (out.length && passed(gl, out[0])) { out.shift(); if (!par) heat.through++; } while (way.length && passed(gl, way[0][0])) { const [, t, p] = way.shift(), now = performance.now(), ms = Math.round(now - Math.max(t, free)); free = now; worst = Math.max(worst, ms); took.push([ms, p.__at, p.__states.length]); }
     if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { heat.through++; if (drawing) linked.push(busy[i]); busy.splice(i, 1); }
-    if (linked.length && !out.length && !way.length) for (let k = 0; k < 2 && linked.length;) { const p = linked.shift(); if (!p.__states?.length || early.has(p) || !gl.getProgramParameter(p, gl.LINK_STATUS)) continue; first.draw(p); way.push([marker(gl), performance.now(), p]); n++; k++; }
-    while (queue.length && linked.length < 4 && !way.length && out.length < AHEAD && busy.length < atWork) {
+    if (linked.length && (POCKET ? way.length < 8 : !out.length && !way.length)) for (let k = 0; k < (POCKET ? 6 : 2) && linked.length;) { const p = linked.shift(); if (!p.__states?.length || early.has(p) || !gl.getProgramParameter(p, gl.LINK_STATUS)) continue; first.draw(p); way.push([marker(gl), performance.now(), p]); n++; k++; }
+    while (queue.length && (POCKET ? linked.length < 16 && busy.length < 10 : linked.length < 4 && !way.length && out.length < AHEAD && busy.length < atWork)) {
       const [k, v, f, a, states] = queue.shift(), program = gl.createProgram(), V = text(v), F = text(f), vertexShader = make(gl.VERTEX_SHADER, V), fragmentShader = make(gl.FRAGMENT_SHADER, F);
       gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); if (drawing) { program.__states = states; program.__at = list.programs.length - queue.length - 1; program.__pictures = picturesIn(V + '\n' + F); } if (par) busy.push(program); out.push(marker(gl));
     }
     if (!queue.length && handed) { handed(); handed = null; console.info(`[preheat] ${list.programs.length} programs handed over in ${((performance.now() - clock) / 1000).toFixed(1)} s`); }
     await new Promise((r) => setTimeout(r, 4)); }
   } catch (e) { console.warn('[preheat]', e.message); } finally {
-    handed?.(); if (drawing) { first.end(); app.renderer.resetState(); (app.loadNotes ||= {}).firstDrawings = [n, Math.round(performance.now() - clock), Math.round(worst)]; app.loadNotes.finishing = [took.reduce((q, [ms]) => q + ms, 0), ...took.sort((a, b) => b[0] - a[0]).slice(0, 24)];      // [all together, then the longest: ms, place in the build's list, ways it is drawn]
+    handed?.(); if (drawing) { first.end(); app.renderer.resetState(); (app.loadNotes ||= {}).together = POCKET; app.loadNotes.firstDrawings = [n, Math.round(performance.now() - clock), Math.round(worst)]; app.loadNotes.finishing = [took.reduce((q, [ms]) => q + ms, 0), ...took.sort((a, b) => b[0] - a[0]).slice(0, 24)];      // [all together, then the longest: ms, place in the build's list, ways it is drawn]
     console.info(`[preheat] ${n} programs drawn once after ${((performance.now() - clock) / 1000).toFixed(1)} s, the longest took ${worst.toFixed(0)} ms`); drawn(); } } })();
 }
 

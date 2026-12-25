@@ -49,7 +49,7 @@ class Singles {
   constructor(app) {
     const r = app.renderer, gl = r.getContext(), many = gl.getExtension('WEBGL_multi_draw'), draw = gl.drawElements, info = r.info.render; this.app = app; this.known = new Set(); let S = new Int32Array(64), C = new Int32Array(64), n = 0, armed = false, other = null;      // other: a buffer with simpler lists (lod.js)
     gl.drawElements = function (mode, count, type, offset) {
-      if (!armed) return draw.call(gl, mode, count, type, offset); armed = false; let sum = 0; for (let i = 0; i < n; i++) sum += C[i]; info.triangles -= (count - sum) / 3; if (!n) return;
+      if (!armed) return draw.call(gl, mode, count, type, offset); armed = false; let sum = 0; for (let i = 0; i < n; i++) sum += C[i]; info.triangles -= (count - sum) / 3; if (!n) return; app.batch.order.sent += n;
       let mine = null; if (other) { mine = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, other); type = gl.UNSIGNED_INT; }
       const u = type === gl.UNSIGNED_INT ? 4 : 2; if (many && n > 1) { for (let i = 0; i < n; i++) S[i] *= u; many.multiDrawElementsWEBGL(mode, C, 0, type, S, 0, n); } else for (let i = 0; i < n; i++) draw.call(gl, mode, C[i], type, S[i] * u); if (mine) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mine); other = null; }
     };
