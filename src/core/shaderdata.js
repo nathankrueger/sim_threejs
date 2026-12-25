@@ -4,8 +4,9 @@
 // it now). In a picture they cost nothing, and only the lamps that are on have to be looped over.
 // One row per thing, 8 texels of 4 numbers wide:
 //   lamps, rows 0 … (first the points, then the spots)    0 place (world), reach · 1 colour × brightness, decay · 2 half size of the lens (rig axes), its look
-//                                                          (negative: dome lamp) · 3 zone, shadow tile, 1 = the lamp in the fridge · 4 direction (world) · 5 cos of cone and of its soft edge
+//                                                          (negative: dome lamp) · 3 zone, shadow tile, 1 = a lamp in a box with a door (fridge, freezer) · 4 direction (world) · 5 cos of cone and of its soft edge
 //                                                          3.w = 1: rows of LEDs instead of a point; 4 first row, how many, the side of the rig they hang on (1 passenger, 2 rear)
+//                                                          3.z = 1 (points only): 4 and 5 the box's corners (rig), their w the door's hinge x and z · 6 width and angle of the door
 //   compartments, rows BOX …                               0–2 rig → opening frame · 3 min · 4 max · 5 half width, half height, bounce · 6 where its light is read · 7 its own lamp
 //   LED strips, rows STRIP …                               0 one end (world), how much light each metre gives · 1 other end, how much of its light goes away from the wall rather than down (-1 … 1)
 import * as THREE from 'three';
@@ -35,6 +36,7 @@ export function writeLamps(points, spots, zoneOf) {
     const c = o.color, i = o.intensity, u = o.userData, h = u.lensHalf; if (!(i > 0) || n >= LAMPS || !shown(o) || (c.r + c.g + c.b) * i <= 0) return;
     P.setFromMatrixPosition(o.matrixWorld); put(n, 0, P.x, P.y, P.z, o.distance); put(n, 1, c.r * i, c.g * i, c.b * i, o.decay);
     const glow = u.lenses?.length ? u.lensGlow : 0; put(n, 2, h?.x ?? 0, h?.y ?? 0, h?.z ?? 0, u.soft ? -Math.max(glow, 0.01) : glow); put(n, 3, zoneOf(P), u.shadowTile ?? -1, u.cell ? 1 : 0, u.strips ? 1 : 0);
+    if (u.cell) { const c = u.cell, [hx, hz, width] = c.hinge; put(n, 4, ...c.min, hx); put(n, 5, ...c.max, hz); put(n, 6, width, c.angle()); }
     if (u.strips) put(n, 4, ...u.strips); else if (dir) { T.setFromMatrixPosition(o.target.matrixWorld); P.sub(T).normalize(); put(n, 4, P.x, P.y, P.z); put(n, 5, Math.cos(o.angle), Math.cos(o.angle * (1 - o.penumbra))); }
     n++;
   };

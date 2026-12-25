@@ -108,8 +108,8 @@ export function buildFridge(ctx) {
       duration: 0.75, ease: ease.inOutCubic,
       // it turns on the pin at its outer corner, 4 cm in front of the gasket: on an axis at the gasket its thick edge swung into the pantry's fronts beside it
       apply: (e) => { const a = e * THREE.MathUtils.degToRad(110), x = HX - 0.040 * Math.sin(a), z = 0.004 + 0.040 * (1 - Math.cos(a)); pivot.rotation.y = a; pivot.position.x = x; pivot.position.z = z; if (withBins) { lightHinge[0] = -x; lightHinge[1] = K.KF - z; } },
-      onStart: (tg) => { playSfx(tg > 0 ? 'click' : 'whoosh', pivot, { zone: 'camper', volume: 0.4 }); if (tg > 0 && ctx.onFridgeDoor) ctx.onFridgeDoor(id, true); },
-      onArrive: (tg) => { if (tg === 0) { playSfx('thunk', pivot, { zone: 'camper', volume: 0.55 }); ctx.onFridgeDoor?.(id, false); } },
+      onStart: (tg) => { playSfx(tg > 0 ? 'click' : 'whoosh', pivot, { zone: 'camper', volume: 0.4 }); },
+      onArrive: (tg) => { if (tg === 0) { playSfx('thunk', pivot, { zone: 'camper', volume: 0.55 }); } },
     });
     pivot.userData.entry = registerInteractable([panel, grip], {
       id, label, group: G, action: () => act.toggle(),
@@ -131,8 +131,12 @@ export function buildFridge(ctx) {
   const lens = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, fZ - 0.1, -0.16], { cast: false });
   run.add(lens);
   const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.24, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
-  if (fl.light) fl.light.userData.cell = { min: [-(x1 - T), fA, K.KF], max: [-(x0 + T), fZ, K.KF + D], out: [0, 0, -1], hinge: lightHinge, angle: () => fridge.pivot.rotation.y };      // rig axes (the run is turned round): its light leaves only through its own doorway
-  ctx.onFridgeDoor = (id, open) => { if (id === 'kitchen.fridgeDoor') fl.set(open && has12V()); };
+  const boxOf = (fx, ya, yz, door) => { if (fx.light) fx.light.userData.cell = { min: [-(x1 - T), ya, K.KF], max: [-(x0 + T), yz, K.KF + D], hinge: lightHinge, angle: () => door.pivot.rotation.y }; };      // rig axes (the run is turned round): its light leaves only through its own doorway
+  boxOf(fl, fA, fZ, fridge);
+  // the freezer has a lamp of its own (user; no photo shows it open): the same lens on the same wall, in the upper half
+  const lensZ = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, zZ - 0.13, -0.16], { cast: false }); run.add(lensZ);
+  const fz = createLight({ id: 'int.freezerLight', label: 'Freezer light', group: 'Lights', parent: run, position: [cx + 0.06, zZ - 0.15, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.12, distance: 1.3, lenses: [lensZ], lensGlow: 1.2, register: false });
+  boxOf(fz, zA, zZ, freezer);
 
   // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
   const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0092); run.add(panelG);
@@ -158,7 +162,7 @@ export function buildFridge(ctx) {
     leds[2].material.emissiveIntensity = src === '120V' ? 2 : 0;
     setPropaneDraw('fridge', src === 'propane' ? 1200 : 0);
     setLoad('fridgeBoard', src ? 0.4 : 0);
-    if (!has12V() && fl.on) fl.set(false);
+    for (const [lamp, door] of [[fl, fridge], [fz, freezer]]) { const on = door.raw > 0.004 && has12V(); if (lamp.on !== on) lamp.set(on); }      // each lamp burns while its own door is open and there is power
   });
   app.onUpdate(() => { food.visible = fridge.raw > 0.001; frozen.visible = freezer.raw > 0.001; });   // nothing to draw behind shut doors
   return { freezer, fridge };

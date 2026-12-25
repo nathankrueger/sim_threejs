@@ -1,6 +1,6 @@
 // Pull-out spice rack behind the narrow door beside the bath (3072 + user: "the door swings open,
 // then a metal rack with 3 levels pulls out"). Chrome wire baskets on two slotted steel uprights,
-// riding a bottom glide. Spice jars and oils on top, mugs in the middle, glasses / grinder below.
+// tied by a rail at the top, riding a glide below and in a guide above. Spice jars and oils on top, mugs in the middle, glasses / grinder below.
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { Actuator, ease } from '../../../core/anim.js';
@@ -19,9 +19,9 @@ function labelAtlas() {
 
 /**
  * run: pantry run frame (+z = into the aisle); x0..x1 clear width, zf = front of the rack when shut,
- * depth, y: floor heights of the three baskets, yTop: top of the uprights, doorOpen: () => boolean.
+ * depth, y: floor heights of the three baskets, yTop: top of the rack, yLid: underside of the cabinet's top, doorOpen: () => boolean.
  */
-export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, doorOpen }) {
+export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, yLid, doorOpen }) {
   const w = x1 - x0, cx = (x0 + x1) / 2, rack = new THREE.Group(); rack.name = 'spiceRack'; rack.position.set(cx, 0, zf); rack.userData.mergeKids = true; run.add(rack);
   const hw = w / 2, chrome = mat('chrome'), steel = mat('steelGalv'), add = (g, m, name) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = q.receiveShadow = true; rack.add(q); return q; };
 
@@ -36,14 +36,17 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, d
     for (let i = 1; i < 10; i++) rod(V(-hw, yb - 0.002, -(depth * i) / 10), V(hw, yb - 0.002, -(depth * i) / 10), 0.0015);
   }
   // J hook on the front upright, a hand above the top basket (3072)
-  const yHook = y[2] + 0.19;
-  const hk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + 0.0035, yHook, 0.0012), V(-hw + 0.016, yHook - 0.004, 0.012), V(-hw + 0.025, yHook + 0.008, 0.016), V(-hw + 0.027, yHook + 0.034, 0.017)]), 16, 0.0024, 8); wires.push(hk);
+  const yHook = y[2] + 0.19, yCut = yHook + 0.036; for (const [z, k] of [[0, 1], [-depth + 0.006, 0]]) wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + 0.0035, yHook, z + 0.0012 * k), V(-hw + 0.016, yHook - 0.004, z + 0.012 * k), V(-hw + 0.025, yHook + 0.008, z + 0.016 * k), V(-hw + 0.027, yHook + 0.034, z + 0.017 * k)]), 16, 0.0024, 8));      // the rear one lies flat behind the bottles
   add(join(wires), chrome, 'spiceRackWire');
-  // slotted steel uprights at the hinge side, front and back, tied by the glide carriage
-  const up = []; for (const z of [-0.012, -depth + 0.012]) { up.push([boxGeo(0.0025, yTop - yFloor, 0.022), [-hw - 0.0045, (yTop + yFloor) / 2, z]], [boxGeo(0.011, yTop - yFloor, 0.002), [-hw - 0.0005, (yTop + yFloor) / 2, z + 0.011]], [boxGeo(0.011, yTop - yFloor, 0.002), [-hw - 0.0005, (yTop + yFloor) / 2, z - 0.011]]); }
+  // steel uprights at the hinge side, front and back: a channel up to the hook, out of which a narrower one runs on to the top (3072: its cut end shows beside the hook, 13 cm over the
+  // spices). The top itself is outside the picture: there a rail joins the two posts and runs in a guide under the cabinet's top (the owner's red line in 651, and how such frames are made)
+  const up = [], channel = (z, ya, yb, d, t) => up.push([boxGeo(0.0025, yb - ya, d), [-hw - 0.0045 + t, (ya + yb) / 2, z]], [boxGeo(0.011 - 2 * t, yb - ya, 0.002), [-hw - 0.0005, (ya + yb) / 2, z + d / 2]], [boxGeo(0.011 - 2 * t, yb - ya, 0.002), [-hw - 0.0005, (ya + yb) / 2, z - d / 2]]);
+  for (const z of [-0.012, -depth + 0.012]) { channel(z, yFloor, yCut, 0.022, 0); channel(z, yCut - 0.03, yTop, 0.0165, 0.0022); }
+  up.push([boxGeo(0.0095, 0.022, depth - 0.0075), [-hw - 0.0005, yTop - 0.011, -depth / 2]]);
   up.push([boxGeo(0.012, 0.018, depth), [0, yFloor + 0.016, -depth / 2]], [boxGeo(w + 0.006, 0.003, 0.03), [0, yFloor + 0.027, -0.03]], [boxGeo(w + 0.006, 0.003, 0.03), [0, yFloor + 0.027, -depth + 0.03]]);
   add(mergeAt(up), steel, 'spiceRackPosts');
   run.add(meshBox(0.02, 0.012, depth + 0.01, mat('stainlessDark'), [cx, yFloor + 0.0062, zf - depth / 2], { cast: false }));          // fixed glide on the cabinet floor
+  run.add(meshBox(0.024, yLid - yTop - 0.0015, depth + 0.01, mat('stainlessDark'), [cx - hw - 0.0005, (yLid + yTop + 0.0015) / 2, zf - depth / 2], { cast: false })); run.children.at(-1).name = 'spiceRackGuide';
 
   // ---- contents
   const solidM = new THREE.MeshStandardMaterial({ name: 'rackGoods', vertexColors: true, roughness: 0.5 }), glazed = new THREE.MeshPhysicalMaterial({ name: 'rackGlazed', vertexColors: true, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.15 });
