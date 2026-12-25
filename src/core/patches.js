@@ -90,10 +90,9 @@ export function patchUp(app) {
   w.onmessage = ({ data }) => { back++; job ||= jobs.shift(); got.push(data); if (got.length < job.big.length) return;
     const { b, big, list } = job; for (const x of big) tris += x.count / 3;
     if (list) { const sorted = { ix: got[0].ix }; for (const o of list) if (o.geometry === big[0].g) patches += single.use(o, big[0].g, sorted, got[0].list); }
-    else { // the whole batch at once: its list of triangles is on the chip already, only the sorted stretches are written again, right before it is drawn next
-      const I = b.geometry.index, sent = !I.array.length, all = sent ? new I.array.constructor(b.indices) : I.array; let more = 0;
-      big.forEach(({ p }, q) => { const { ix, list: L } = got[q]; for (let i = 0; i < ix.length; i++) all[p.start + i] = ix[i] + p.v0; if (sent) I.addUpdateRange(p.start, p.count); p.patches = new Patches(L, p.start, p.flip); more += p.patches.n; });
-      if (sent) { I.array = all; I.needsUpdate = true; } patches += more; b.room(more);
+    else { // the whole batch at once: its list of triangles is on the chip already, only the sorted stretches are written again
+      let more = 0; const List = b.unit === 4 ? Uint32Array : Uint16Array; big.forEach(({ p }, q) => { const { ix, list: L } = got[q], all = new List(ix.length); for (let i = 0; i < ix.length; i++) all[i] = ix[i] + p.v0; b.write(p.start, all); p.patches = new Patches(L, p.start, p.flip); more += p.patches.n; });
+      patches += more; b.room(more);
     } job = null; got = []; if (back === tasks.length) end(); };
   idle(next);
 }

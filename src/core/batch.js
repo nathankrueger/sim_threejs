@@ -45,34 +45,36 @@ function kind(o) {
   return { use, own, key: [g.index ? 'i' : 'v', own ? own.key() + (m.userData.look || '') : '', (m.userData.noSun ? 'no sun' : '') + 'room' + (m.userData.room ?? ''), o.castShadow, o.receiveShadow, m.type, JSON.stringify(m.defines), use.join(), look(m)].join('|') };
 }
 
-// What lives as long as a batch must not be made where the big lists are made: a function keeps everything its surroundings name, and the batch's material held on to all the lists of corners that had long
-// gone to the chip, 92 MB of them on a phone (scripts/heldarrays.mjs)
-const nobody = () => {}, sent = function () { this.array = new this.array.constructor(0); };
-/** one buffer with the shapes of all parts, each corner with the number of its part; batch.parts says where each lies */
-function joinShapes(batch, parts, use, table) {
+/**
+ * One buffer with the shapes of all parts, each corner with the number of its part; batch.parts says where each lies. The parts' lists go to the chip one by one, straight into their place there:
+ * collected in the page first, all batches together took 105 MB for a moment on a phone, and an older one closed the page right then. So nobody can read these buffers here
+ * (`array` is missing); `batch.write()` puts in new triangles (patches.js).
+ */
+const nobody = () => {};
+function joinShapes(batch, parts, use, table, gl) {
   const indexed = !!parts[0].geometry.index, geo = batch.geometry; let nv = 0, ni = 0; for (const o of parts) { nv += o.geometry.attributes.position.count; ni += o.geometry.index?.count || 0; }
-  const id = new Float32Array(nv),                       // a float although it counts: Apple's chips have no other number for a shader's corners without converting the buffer first
-    ix = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null, arrays = use.map((k) => { const name = k.startsWith('color') ? 'color' : k; return { name, size: parts[0].geometry.attributes[name].itemSize, a: new Float32Array(nv * parts[0].geometry.attributes[name].itemSize) }; });
-  let v = 0, i = 0; batch.parts = parts.map((o, k) => {
+  const long = nv > 65535, W = gl.COPY_WRITE_BUFFER, room = (bytes) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW); return b; }, put = (b, at, a) => { gl.bindBuffer(W, b); gl.bufferSubData(W, at, a); };
+  const lists = use.map((k) => { const name = k.startsWith('color') ? 'color' : k, size = parts[0].geometry.attributes[name].itemSize; return { name, size, b: room(nv * size * 4) }; }), id = room(nv * 4);      // the part's number is a float although it counts: Apple's chips have no other number for a shader's corners without converting the buffer first
+  const ix = indexed ? gl.createBuffer() : null; if (ix) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ix); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ni * (long ? 4 : 2), gl.STATIC_DRAW); }
+  let v = 0, i = 0; batch.parts = parts.map((o) => {
     const g = o.geometry, n = g.attributes.position.count, flip = o.matrixWorld.determinant() < 0, part = { o, m: o.material, g, ver: o.material.version, pos: g.attributes.position, pv: g.attributes.position.version, batch, row: table.add(o), v0: v, n, flip, start: 0, count: 0, off: false, z: 0, run: 0, near: 0, patches: null };
-    for (const { name, size, a } of arrays) { const s = g.attributes[name].array; a.set(s.length === n * size ? s : s.subarray(0, n * size), v * size); if (flip && !indexed) for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (v + t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } }
-    id.fill(part.row, v, v + n);
-    if (indexed) { const s = g.index.array, c = g.index.count; for (let t = 0; t < c; t++) ix[i + t] = s[t] + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = ix[i + t + 1]; ix[i + t + 1] = ix[i + t + 2]; ix[i + t + 2] = x; } part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
+    for (const { name, size, b } of lists) { let a = g.attributes[name].array; if (a.length !== n * size) a = a.subarray(0, n * size); if (flip && !indexed) { a = a.slice(); for (let t = 0; t + 2 < n; t += 3) for (let c = 0; c < size; c++) { const p = (t + 1) * size + c, x = a[p]; a[p] = a[p + size]; a[p + size] = x; } } put(b, v * size * 4, a); }
+    put(id, v * 4, new Float32Array(n).fill(part.row));
+    if (indexed) { const s = g.index.array, c = g.index.count, q = new (long ? Uint32Array : Uint16Array)(c); for (let t = 0; t < c; t++) q[t] = s[t] + v; if (flip) for (let t = 0; t + 2 < c; t += 3) { const x = q[t + 1]; q[t + 1] = q[t + 2]; q[t + 2] = x; } put(ix, i * (long ? 4 : 2), q); part.start = i; part.count = c; i += c; } else { part.start = v; part.count = n; }
     v += n; return part;
   });
-  for (const { name, size, a } of arrays) geo.setAttribute(name, new THREE.BufferAttribute(a, size)); geo.setAttribute('partId', new THREE.BufferAttribute(id, 1)); if (ix) geo.setIndex(new THREE.BufferAttribute(ix, 1));
-  for (const a of [...Object.values(geo.attributes), ...(ix ? [geo.index] : [])]) a.onUpload(sent);                       // on the chip now; the parts still have their own
+  for (const { name, size, b } of lists) geo.setAttribute(name, new THREE.GLBufferAttribute(b, gl.FLOAT, size, 4, nv)); geo.setAttribute('partId', new THREE.GLBufferAttribute(id, gl.FLOAT, 1, 4, nv)); if (ix) geo.setIndex(new THREE.GLBufferAttribute(ix, long ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 1, long ? 4 : 2, ni));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-20, -20, -20), new THREE.Vector3(20, 20, 20));
-  batch.unit = ix ? ix.BYTES_PER_ELEMENT : 1; batch.indices = ni;
+  batch.unit = ix ? (long ? 4 : 2) : 1; batch.indices = ni; batch.write = (at, triangles) => put(ix, at * batch.unit, triangles);
 }
 class Batch extends THREE.Mesh {
-  constructor(parts, use, table, own) {
+  constructor(parts, use, table, own, gl) {
     const first = parts[0].material, notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun, room: first.userData.room };
     mat.color.setRGB(1, 1, 1); mat.onBeforeCompile = own ? (sh, r) => { own.compile.call(first, sh, r); inject(sh, true); } : (sh) => inject(sh); const id0 = 'batch2|' + (own ? own.key() : ''); mat.customProgramCacheKey = () => id0;
     super(new THREE.BufferGeometry(), mat); this.isBatchedMesh = true; this._colorsTexture = null; this._matricesTexture = table.tex; this._multiDrawInstances = null; this.name = mat.name; this.frustumCulled = false; this.matrixAutoUpdate = false;
     this.castShadow = parts[0].castShadow; this.receiveShadow = parts[0].receiveShadow; this.raycast = nobody;      // the mouse asks the parts
     this.layers.enableAll();                                                                  // so do mirrors and lamp shadows; the batch draws the parts that said yes
-    joinShapes(this, parts, use, table); this.most = 0; this.room(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = []; this.heads = [];
+    joinShapes(this, parts, use, table, gl); this.most = 0; this.room(parts.length); this._multiDrawCount = 0; this.lists = [[], [], [], []]; this.sun = []; this.heads = [];
   }
   /** place for so many more pieces */
   room(n) { this.most += n; this._multiDrawStarts = new Int32Array(this.most); this._multiDrawCounts = new Int32Array(this.most); }
@@ -122,7 +124,8 @@ export function installBatches(app, { least = 2 } = {}) {
   app.root.traverse((o) => { const k = kind(o); if (!k) return; const g = groups.get(k.key); if (g) g.parts.push(o); else groups.set(k.key, { use: k.use, own: k.own, parts: [o] }); });
   const list = [...groups.values()].filter((g) => g.parts.length >= (/^gelGloss/.test(g.own?.key()) ? 1 : least)), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;      // glossy gelcoat even when there is only one part: drawn by itself it would need a shader of its own
   const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
-  const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
+  app.renderer.getContext().bindVertexArray(null);
+  const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own, app.renderer.getContext()); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); app.renderer.resetState(); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
   const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
   const r = app.renderer, render = r.render, shadows = r.shadowMap, sun = shadows.render; let inSun = false;
   r.render = function (s, c) { depth++; const e = eyes[depth]; if (e) { e.cam = c; e.known = e.framed = false; e.cone = c.isPerspectiveCamera && !s.overrideMaterial; } for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };

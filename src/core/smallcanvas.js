@@ -9,6 +9,7 @@ const small = new WeakMap(), own = (k) => Object.getOwnPropertyDescriptor(C, k),
 /** true size in pixels */
 export const trueSize = (c) => (small.has(c) ? [own('width').get.call(c), own('height').get.call(c)] : [c.width, c.height]);
 export const paintSmall = (px) => { limit = P && C ? px : 0; if (limit) hook(); };
+export function painted(c) { if (open.delete(c)) { delete c.width; delete c.height; } }      // this one is finished
 export function paintedAll() { limit = 0; for (const c of open) { delete c.width; delete c.height; } open.clear(); }
 
 let hooked = false;

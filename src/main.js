@@ -15,7 +15,7 @@ import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
 import { paintSmall, paintedAll } from './core/smallcanvas.js';
-import { PICTURE, shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
+import { PICTURE, sendPictures, shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
@@ -75,7 +75,7 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
-    lap(name); if (app.quality === 'mobile') { await arrived(); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`)); say('Building the rig'); shrinkTextures(app.root); }      // at once: all prints at full size together are too much for a phone
+    lap(name); if (app.quality === 'mobile') { await arrived(); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`)); say('Building the rig'); shrinkTextures(app.root); sendPictures(app); }      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }

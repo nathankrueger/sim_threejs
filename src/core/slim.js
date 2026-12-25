@@ -6,7 +6,7 @@
 //   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
 import * as THREE from 'three';
 import { attempt, stage } from './attempt.js';
-import { trueSize } from './smallcanvas.js';
+import { trueSize, painted } from './smallcanvas.js';
 
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap'];
 const eachTexture = (root, f) => { const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && !seen.has(t)) { seen.add(t); f(t, k); } } }); };
@@ -26,6 +26,18 @@ export function shrinkTextures(root, { picture = PICTURE(), surface = 256 * 1024
   }
   console.info(`[slim] pictures ${(before * 5.33 / 1e6).toFixed(0)} -> ${(after * 5.33 / 1e6).toFixed(0)} MB`);
 }
+
+/** A part of the rig stands: its painted pictures go to the graphics chip at once and the page lets go of them, instead of keeping all of them until the end (200 MB at the very moment
+ *  when the shapes need the most, where older phones closed the page). In the place of each stays a thumbnail: should somebody later make a texture of another kind of it after all, it
+ *  would be blurred, not black (`window.__late` counts them; scripts/release-check.mjs wants none). */
+const gone = new WeakSet();
+export function sendPictures(app) {
+  const by = new Map(), live = new Set(); eachTexture(app.root, (t) => { const s = t.source; if (t.userData.live) live.add(s); if (isCanvas(s.data) && !gone.has(s)) (by.get(s) || by.set(s, []).get(s)).push(t); }); let n = 0;
+  for (const [s, list] of by) { const c = s.data, [w, h] = trueSize(c); if (live.has(s) || w * h < 16384) continue; painted(c); try { for (const t of list) app.renderer.initTexture(t); } catch { continue; }
+    const q = document.createElement('canvas'), k = 64 / Math.max(w, h); q.full = true; q.width = Math.max(1, Math.round(w * k)); q.height = Math.max(1, Math.round(h * k)); q.getContext('2d').drawImage(c, 0, 0, q.width, q.height); s.data = q; c.width = c.height = 0; gone.add(s); n++; }
+  return n;
+}
+if (typeof window !== 'undefined') window.__late = () => { let n = 0; const seen = new Set(); eachTexture(window.__app.scene, (t) => { if (seen.has(t)) return; seen.add(t); if (gone.has(t.source) && t.version > 0 && window.__app.renderer.properties.get(t).__version !== t.version) n++; }); return n; };
 
 // Surfaces whose relief you see from where you stand; on everything else a phone gets the plain version. Each combination of features is a shader of
 // its own, and compiling a hundred and fifty of them was most of the wait (and of the memory) on a phone.
