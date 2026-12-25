@@ -133,7 +133,7 @@ heat.compiling = true; try { const all = app.precompile(); let was = -1; while (
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
-try { installStill(app); } catch (e) { console.error('[still] failed', e); } try { installSharp(app, false, tell); app.sharpen = () => installSharp(app, true); } catch (e) { console.error('[sharp] failed', e); } lap('still');
+try { installStill(app); } catch (e) { console.error('[still] failed', e); } try { installSharp(app, false, tell); app.sharpen = () => installSharp(app, true); app.shaderCost = () => import('./core/shadercost.js').then((m) => m.shaderCost(app)); } catch (e) { console.error('[sharp] failed', e); } lap('still');
 // one whole picture, with shadows and everything that is done to it afterwards, while the loading screen still stands in front of it
 try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await new Promise((r) => setTimeout(r)); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
 app.start();
