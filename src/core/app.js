@@ -14,6 +14,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { HoverPass } from './outline.js';
 import { AmbientPass, CLEAN } from './ao.js';
+import { sceneFormat } from './sceneformat.js';
 import { ViewMeterPass } from './viewmeter.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -220,7 +221,7 @@ export class App {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     // the main pass keeps its depth buffer as a texture so GTAO can reuse it instead of
     // drawing the whole scene a second time for its own depth/normal buffer
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? (attempt.level ? 0 : 2) : 4, depthTexture: new THREE.DepthTexture(w, h) });
+    const rt = new THREE.WebGLRenderTarget(w, h, { ...sceneFormat(renderer), samples: this.quality === 'low' ? 0 : this.quality === 'mobile' ? (attempt.level ? 0 : 2) : 4, depthTexture: new THREE.DepthTexture(w, h) });
     const comp = (this.composer = new EffectComposer(renderer, rt)); thinBuffers(comp);
     comp.setPixelRatio(this._pr);
     comp.addPass(new RenderPass(scene, camera));

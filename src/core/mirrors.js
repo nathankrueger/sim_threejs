@@ -5,6 +5,7 @@
 // slide. Each mirror re-renders the scene from the reflected camera at most
 // once per frame, only when it is on screen and the camera is close.
 import * as THREE from 'three';
+import { likeScene } from './sceneformat.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export const mirrorState = { frozen: false, depth: 0, list: [] };
@@ -18,7 +19,7 @@ export const mirrorState = { frozen: false, depth: 0, list: [] };
 export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
-  const render = m.onBeforeRender, rt = m.getRenderTarget(), wp = new THREE.Vector3(), c = new THREE.Vector3();
+  const render = m.onBeforeRender, rt = likeScene(app.renderer, m.getRenderTarget()), wp = new THREE.Vector3(), c = new THREE.Vector3();
   let lastFrame = -1, drawn = -1e9, onTruck = null; const seen = new Float64Array(33);
   // A mirror that is not drawn for this view must not show the picture of an earlier one (the fridge kept showing the forest after the shades were
   // closed: user). Seen in another mirror or in a light probe, or from too far away, it is a plain dark surface.
