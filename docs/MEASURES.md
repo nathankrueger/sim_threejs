@@ -52,7 +52,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Ceiling at the ridge | 3.426 = floor + 6 ft 8 (brochure) | 3076, 3085, 3092 | A |
 | Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, the padded roll from \|z\| 0.612 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
 | Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed it ends at x 2.64 | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
-| Nose valance | front at x 2.78, right under the ceiling's cloth (y 3.15 in the middle, 3.08 at the walls); black down to 3.08, the grey board behind it ends level at 3.00 | 3085, 3079, 8408 | A |
+| Nose valance | from wall to wall, its upper edge straight along the ceiling: y 3.152 to 3.160 measured, 3.156 built up to 1.07 m from the middle, then down to 3.10 at the wall, because the roof's rounded edge outside (3.12 there) leaves no more room. Upper edge at x 2.776, leaning forward toward its lower edge. Black down to 3.078, arched from 0.62 m outward to 2.985 at the walls; the grey board behind it ends level at 3.00 | 3085 (upper and lower edges point by point), 8408 (buttons, arch), 3079 and 3083 (how it leans, its ends on the walls) | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
 | Counter top | 2.335 | 3101, 5576, 6178 | A |

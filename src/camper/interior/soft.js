@@ -132,6 +132,24 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
   return { board, liner, piping };
 }
 
+/**
+ * The black band under the ceiling at the nose (3079, 3083, 3085, 8408): one padded board from wall to wall that leans forward toward its lower edge and rests on the sloping nose there. Its upper
+ * edge runs straight along the ceiling; its lower edge is level in the middle and comes down in a bow to a flat tip at either wall. Along the bow a rolled edge, behind it a grey board that ends level.
+ * Leather buttons: three along the middle, two at each end. hw: half the cabin's width; top(z): the ceiling; x(y): the band's front. Made in place: x forward, y up, z across.
+ */
+export function noseBand({ hw, top, x, mid = 3.078, tip = 2.984, grey = 2.998, bow = 0.62, flat = 0.030, T = 0.016 }) {
+  const low = (z) => { const t = clamp((Math.abs(z) - bow) / (hw - flat - bow), 0, 1); return mid - (mid - tip) * t ** 2.4; }, zs = Array.from({ length: 81 }, (_, i) => -hw + 2 * hw * i / 80);
+  const place = (g, back) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getX(i), y = p.getY(i), d = p.getZ(i); p.setXYZ(i, x(y) + back - d, y, z); } g.computeVertexNormals(); return g; };      // drawn across the cabin (x), up (y) and toward the room (z)
+  // front, rounded lower and upper edge and underside in strips from wall to wall (no back, and at the top only a lip: the roof's skin is a centimetre behind it)
+  const board = (bottom, a, t, bev, up = top) => { const pos = [], uv = [], idx = [], S = [[1, 0, t - bev - 0.003], [1, 0, t - bev], [1, 0.4 * bev, t - 0.35 * bev], [1, bev, t], [1, bev + 0.006, t], [0, bev + 0.006, t], [0, bev, t], [0, 0.4 * bev, t - 0.35 * bev], [0, 0, t - bev], [0, 0, 0]], m = S.length;      // [from the upper edge or the lower, how far in from it, depth]
+    zs.forEach((z, i) => { const y0 = bottom(z), y1 = up(z); for (const [k, e, d] of S) { const y = k ? y1 - e : y0 + e; pos.push(z, y, d); uv.push(z / 0.5, y / 0.5); } if (i) for (let j = 0; j + 1 < m; j++) { const p = (i - 1) * m + j, q = i * m + j; idx.push(p, p + 1, q, q, p + 1, q + 1); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return place(g, a); };
+  const btn = new THREE.LatheGeometry([[0, 0.0042], [0.0040, 0.0039], [0.0078, 0.0027], [0.0102, 0.0010], [0.0110, -0.0012]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 18).rotateX(Math.PI / 2), crown = (z) => top(Math.min(1.0, Math.abs(z)));
+  const at = [[0, 0.036], [-0.55, 0.036], [0.55, 0.036], ...[-1, 1].flatMap((s) => [[s * (hw - 0.115), 0.036], [s * (hw - 0.140), 0.098]])].map(([z, d]) => { const y = crown(z) - d, g = btn.clone(); g.translate(z, y, T); return place(g, T); });
+  const roll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z) => new THREE.Vector3(x(low(z)) + T * 0.62, low(z) + 0.0020, z))), 110, 0.0080, 12, false);
+  return { board: mergeAt([[board(low, T, T, 0.004), [0, 0, 0]], ...at.map((g) => [g, [0, 0, 0]])]), liner: board(() => grey, T + 0.012, 0.0125, 0.002, (z) => low(z) + 0.030), piping: roll };
+}
+
 /** planar UVs by dominant normal axis, in metres / tile */
 export function worldUV(g, tile = 0.6) {
   const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);

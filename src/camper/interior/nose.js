@@ -50,7 +50,7 @@ export function fitToNose(root) {
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3(), w = new THREE.Vector3(), inv = new THREE.Matrix4(), box = new THREE.Box3(); let parts = 0;
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position || Array.isArray(o.material) || o.geometry.morphAttributes?.position) return;
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position || Array.isArray(o.material) || o.geometry.morphAttributes?.position || o.userData.fitted) return;
     o.geometry.computeBoundingBox(); if (box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).max.x < 2.62) return;
     const P0 = o.geometry.attributes.position; let out = false; for (let i = 0; i < P0.count && !out; i++) out = clamp(w.fromBufferAttribute(P0, i).applyMatrix4(o.matrixWorld)); if (!out) return;
     if (o.userData.dynamicGeometry) return;
