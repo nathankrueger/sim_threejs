@@ -715,7 +715,7 @@ export class App {
 
   /** Slow pictures: governor.js decides, here it is carried out. The canvas keeps its size, only the pictures under it change. A device that needed `light` starts with it for the next week */
   _governRes(rawDt) {
-    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || this.still?.resting || this.still?.hold) return; // tests, tab switches; at rest nothing is drawn, and measure.js draws much more than usual: neither says how quick this device is
+    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || this.still?.resting || this.measuring) return; // tests, tab switches; at rest nothing is drawn, and measure.js draws much more than usual: neither says how quick this device is
     this._governor ||= new Governor({ max: this._prMax, light: !!this._light, set: ({ pr, light }) => { this._pr = pr; if (pr < this._prMax) this.batch?.slim();      // first of all what nobody sees: fewer triangles where they are smaller than a pixel (lod.js)
       if (light !== !!this._light) this.setLight(light); else this.composer.setPixelRatio(pr * (this._boost || 1)); } });
     this._governor.max = this._prMax; this._governor.step(rawDt);

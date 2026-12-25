@@ -25,7 +25,7 @@ export class ViewMeterPass extends Pass {
     });
     this.quad = new FullScreenQuad(this.mat);
   }
-  render(renderer, writeBuffer, readBuffer) {
+  render(renderer, writeBuffer, readBuffer) { if (this.paused) return;      // measure.js
     const meter = this.meter ||= new AsyncNumber(renderer, `uniform sampler2D small; uniform float part;
       float over(float t) { float s = 0.0, k = 0.0; for ( int y = 0; y < ${H}; y ++ ) for ( int x = 0; x < ${W}; x ++ ) { k += 1.0; s += step( t, texelFetch( small, ivec2( x, y ), 0 ).r ); } return s / k; }
       float value() { if ( part > 0.0 ) { float a = 0.0, b = 1.0; for ( int i = 0; i < 9; i ++ ) { float m = ( a + b ) * 0.5; if ( over( m ) > part ) a = m; else b = m; } return a; }
