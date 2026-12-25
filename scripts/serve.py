@@ -4,7 +4,7 @@
 python's http.server sends no Cache-Control, so browsers (iOS Safari especially)
 heuristically cache index.html and keep showing an old build. Here:
   - index.html and anything not content-hashed: `no-cache` (always revalidate)
-  - Vite's hashed files under /assets/: cached for a year (their names change per build)
+  - files with a stamp in their name (code, pictures, baked light, shapes): kept by the browser for a year, a changed file has another name
   - FILE.gz next to FILE (written by the build, vite.config.js) is sent compressed to browsers that take it;
     X-Full-Length tells the page how big it will be, for the loading screen
   - connections stay open for the next file (HTTP/1.1), which saves a round trip per file on a slow line
@@ -32,7 +32,7 @@ import time
 import sys
 import urllib.parse
 
-HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|svg|woff2?)$|^/shapes/[a-z]+-[0-9a-f]{10}\.bin$")
+HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|webp|svg|woff2?|bin|hi|json)$|^/shapes/[a-z]+-[0-9a-f]{10}\.bin$")
 COOKIE = "rig_key"
 COOKIE_DAYS = 30
 REPORT_MAX, REPORTS_MAX = 32 * 1024, 8 * 1024 * 1024  # one message, the whole file

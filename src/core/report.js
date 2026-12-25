@@ -1,7 +1,7 @@
 // The page times its own opening and tells the server it came from, which writes one line per visit into a file on its own disk (scripts/serve.py --reports FILE; a
 // server without that keeps nothing). Every device compiles shaders and moves pictures at its own pace: this is the only way to know why a
 // MacBook or an iPhone takes long. What is sent: when each step began, every moment the screen stood still, how long the shaders took, the browser's and the
-// graphics chip's names, the size of the window, the pictures per second just after and what one costs. Nothing about who, where, or what was looked at.
+// graphics chip's names, the size of the window, the pictures per second just after and what one costs; later on the same numbers every five seconds (diary). Nothing about who or where.
 import { heat } from './preheat.js';
 import { arrivals } from './download.js';
 
@@ -36,5 +36,16 @@ function cost(app) {
   return () => { c.render = draw; for (const [q] of asked) gl.deleteQuery(q); const at = (a, k) => (a.length ? +a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))].toFixed(1) : null), I = app.renderer.info.render;
     return { drawn: own.length, page: [at(own, 0.5), at(own, 0.95)], chip: [at(chip, 0.5), at(chip, 0.95)], steps: Object.fromEntries(Object.entries(steps).map(([k, l]) => [k, at(l, 0.5)])), calls: I.calls, triangles: I.triangles, pixels: [gl.drawingBufferWidth, gl.drawingBufferHeight], room: app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())), hour: app.timeOfDay }; };
 }
+/** While you go round: every five seconds in which something was drawn all the time, one line of numbers: seconds since opening, how long a picture took (middle, slow ones), the page's own part of it,
+ *  draw calls, thousand triangles, size of the picture, outdoors / camper / cab. Sent every two minutes and when the page is left: which places are slow on a real device, and what they have in common */
+function diary(app) {
+  const c = app.composer, draw = c.render, info = app.renderer.info, I = info.render, gl = app.renderer.getContext(), L = []; let gaps = [], own = [], before = 0, start = performance.now(), sent = 0, calls = [], tris = [];
+  const at = (a, k) => +a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))].toFixed(1), post = () => { if (L.length > sent) { send(app, 'diary', { diary: L.slice(sent) }); sent = L.length; } };
+  c.render = function (dt) {
+    const t = performance.now(); if (before && t - before < 250) gaps.push(t - before); before = t; info.autoReset = false; info.reset(); try { return draw.call(this, dt); } finally { info.autoReset = true; own.push(performance.now() - t); calls.push(I.calls); tris.push(I.triangles / 1e3);
+      if (t - start > 5000) { if (gaps.reduce((p, q) => p + q, 0) > 4000 && L.length < 400) L.push([Math.round(t / 1000), at(gaps, 0.5), at(gaps, 0.95), at(own, 0.5), at(calls, 0.5), Math.round(at(tris, 0.5)), gl.drawingBufferWidth, gl.drawingBufferHeight, app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())) ?? 0]); gaps = []; own = []; start = t; calls = []; tris = []; } }
+  };
+  setInterval(post, 120000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') post(); });
+}
 /** the page is open: once now, once after the first quarter of a minute (freezes right after opening belong to it) */
-export function report(app) { send(app, 'open'); const f0 = frames, t0 = performance.now(), end = cost(app); setTimeout(() => { over = true; try { (app.loadNotes ||= {}).cost = end(); } catch (e) { console.warn('[report]', e.message); } app.fps = +((frames - f0) / (performance.now() - t0) * 1000).toFixed(1); (app.loadNotes ||= {}).fps = app.fps; send(app, 'after 15 s'); }, 15000); }
+export function report(app) { send(app, 'open'); const f0 = frames, t0 = performance.now(), end = cost(app); setTimeout(() => { over = true; try { (app.loadNotes ||= {}).cost = end(); } catch (e) { console.warn('[report]', e.message); } app.fps = +((frames - f0) / (performance.now() - t0) * 1000).toFixed(1); (app.loadNotes ||= {}).fps = app.fps; send(app, 'after 15 s'); try { diary(app); } catch (e) { console.warn('[report]', e.message); } }, 15000); }

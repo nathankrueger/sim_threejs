@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { defineConfig } from 'vite';
 
 const useHttps = process.env.VITE_HTTPS === '1' && fs.existsSync('.cert/key.pem');
@@ -14,9 +15,15 @@ const stamp = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric
 // Files the page never loads stay out of the build (scripts/pack.mjs and the bake need them), and what gets smaller is stored compressed
 // next to the original: scripts/serve.py sends the .gz to every browser that takes it.
 const RAW = ['env/forest_slope_2k.hdr', 'env/forest_slope_4k.hdr', 'gi/gi.bin', ...['forest_ground_04', 'forrest_ground_03'].flatMap((t) => ['AO', 'Rough'].flatMap((m) => [`tex/${t}_${m}_1k.webp`, `tex/${t}_${m}_2k.jpg`]))];
+// Pictures, forest and baked light get a second name with a stamp made of their content, under /assets/, where the server lets browsers keep a file for good. Under their plain names they
+// had to be asked for at every visit, and as every build gives them a new date, each new version made everybody load 50 MB again that had not changed (owner's MacBook: 4 to 10 s).
+const NAMED = Object.fromEntries(['env', 'gi', 'mat', 'mat/lite', 'tex'].flatMap((d) => (fs.existsSync(`public/${d}`) ? fs.readdirSync(`public/${d}`, { withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => `${d}/${e.name}`) : [])).filter((f) => !RAW.includes(f))
+  .map((f) => [f, crypto.createHash('sha1').update(fs.readFileSync(`public/${f}`)).digest('hex').slice(0, 8)]));
+const named = (f) => f.replace(/(\.\w+)$/, `-${NAMED[f]}$1`);
 const packed = () => {
   let out; return { name: 'packed', apply: 'build', configResolved(c) { out = path.resolve(c.root, c.build.outDir); }, closeBundle() {
     for (const f of RAW) fs.rmSync(path.join(out, f), { force: true });
+    for (const f of Object.keys(NAMED)) { const to = path.join(out, 'assets', named(f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(`public/${f}`, to); }
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
     for (const f of walk(out)) if (/\.(js|css|html|json|svg|bin|hi)$/.test(f)) { const b = fs.readFileSync(f), z = zlib.gzipSync(b, { level: 9 }); if (z.length < b.length * 0.95) fs.writeFileSync(f + '.gz', z); }
   } };
@@ -45,7 +52,7 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
 export default defineConfig(({ command }) => ({
   plugins: [packed(), readyPrograms()],
   cacheDir: '.vite-cache',                                      // every working copy its own: copies that share node_modules spoiled each other's (504 Outdated Optimize Dep)
-  define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev') },
+  define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev'), __FILES__: JSON.stringify(command === 'build' ? Object.fromEntries(Object.keys(NAMED).map((f) => [f, named(f)])) : {}) },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
   // (with several servers running, for tests and screenshots, that made page loads fail with 504)
   optimizeDeps: { include: ['three', 'three/addons/controls/OrbitControls.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/loaders/HDRLoader.js', 'three/addons/math/OBB.js', 'three/addons/modifiers/TessellateModifier.js', 'three/addons/objects/Reflector.js', 'three/addons/postprocessing/EffectComposer.js', 'three/addons/postprocessing/GTAOPass.js', 'three/addons/postprocessing/OutlinePass.js', 'three/addons/postprocessing/OutputPass.js', 'three/addons/postprocessing/Pass.js', 'three/addons/postprocessing/RenderPass.js', 'three/addons/postprocessing/ShaderPass.js', 'three/addons/postprocessing/UnrealBloomPass.js', 'three/addons/utils/BufferGeometryUtils.js'] },
