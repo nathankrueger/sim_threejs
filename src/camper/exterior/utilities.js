@@ -114,12 +114,15 @@ export function buildUtilities(app, group) {
   for (const { x: sx, y: sy } of OPENINGS.speakers) {
     const w = onWall('right', sx, sy, 0);
     const grey = new THREE.MeshStandardMaterial({ color: 0xc9cbcc, roughness: 0.55 });
-    const ring = lathe([[0.058, -0.0035], [0.079, -0.0035], [0.079, 0.006], [0.07, 0.014], [0.058, 0.014], [0.058, -0.0035]], grey, { segments: 40 });
+    // a slim rounded rim, 15.4 cm across; in it a flat plate with thirteen slots, a round pattern in the middle and four screws: one picture, for bars this thin break up into dots from a few metres (2824, 9458)
+    const ring = lathe([[0.0660, 0.002], [0.0660, 0.0122], [0.0675, 0.0140], [0.0715, 0.0140], [0.0755, 0.0105], [0.0770, 0.005], [0.0770, -0.0035]], grey, { segments: 40 });
     ring.rotation.x = Math.PI / 2; ring.position.z = 0.003; w.add(ring);
-    const grill = new THREE.Mesh(new THREE.CircleGeometry(0.06, 36), new THREE.MeshStandardMaterial({ color: 0x77797b, roughness: 0.8 }));
-    grill.position.z = 0.006; w.add(grill);
-    for (let i = -7; i <= 7; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(Math.sqrt(0.059 ** 2 - (i * 0.0078) ** 2) * 2, 0.0042, 0.005), grey); s.position.set(0, i * 0.0078, 0.0125); w.add(s); }
-    for (const a of [0.785, 2.356, 3.927, 5.498]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 5), mat('plasticGrey')); s.position.set(Math.cos(a) * 0.069, Math.sin(a) * 0.069, 0.0155); w.add(s); }
+    const plate = labelPlane(0.134, 0.134, (g, W, H) => {
+      const k = W / 0.134, disc = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(W / 2, H / 2, r * k, 0, 7); g.fill(); }; disc(0.0668, '#d3d5d6'); g.fillStyle = '#2b2f3c'; g.lineCap = 'round';
+      for (let i = -6; i <= 6; i++) { const y = i * 0.0092, L = Math.sqrt(0.0590 ** 2 - y * y); g.fillRect((0.067 - L) * k, (0.067 + y - 0.0025) * k, 2 * L * k, 0.0050 * k); }
+      g.strokeStyle = '#d3d5d6'; g.lineWidth = 0.0020 * k; for (const r of [0.0235, 0.0110]) { g.beginPath(); g.arc(W / 2, H / 2, r * k, 0, 7); g.stroke(); }
+      for (const q of [0.785, 2.356, 3.927, 5.498]) { g.fillStyle = '#d3d5d6'; g.beginPath(); g.arc(W / 2 + Math.cos(q) * 0.0600 * k, H / 2 + Math.sin(q) * 0.0600 * k, 0.0056 * k, 0, 7); g.fill(); g.fillStyle = '#555a62'; g.beginPath(); g.arc(W / 2 + Math.cos(q) * 0.0605 * k, H / 2 + Math.sin(q) * 0.0605 * k, 0.0028 * k, 0, 7); g.fill(); } }, { pxPerM: 2400, pad: 0.010 });
+    plate.position.z = 0.0150; w.add(plate);
     group.add(w);
   }
   // ---- low on the passenger wall a small white box with a flip lid (3128, 9458, 2824, 5546); what it covers cannot be seen in any photo, so it is only a shape
@@ -151,14 +154,16 @@ export function buildUtilities(app, group) {
       for (let i = 0; i < NU; i++) for (let j = 0; j + 1 < n; j++) { const a = i * n + j, b = a + n; s > 0 ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, a + 1, b, a + 1, b + 1, b); } const c = pos.length / 3; pos.push(x + s * 0.0305, y, 1.2330); for (let j = 0; j + 1 < n; j++) { const a = NU * n + j; s > 0 ? idx.push(a, c, a + 1) : idx.push(a, a + 1, c); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, cream); m.castShadow = m.receiveShadow = true; m.name = 'seamEnd'; m.userData.exPart = 'seam'; group.add(m); }
   }
-  // ---- range-hood exhaust: white box vent above the kitchen window (photos 2824, 1370) ----
+  // ---- range hood's outlet above the kitchen window: a smooth wedge, almost flush at the top, 4.5 cm deep at its lower edge, and under it the box it covers, set back (9458, 5546, 2824 agree within 1 cm)
   {
-    const K = OPENINGS.windows.kitchen, w = onWall('right', K.x[0] + 0.142, 3.012, 0); w.name = 'rangeHoodVent';
-    const body = rbox(0.35, 0.14, 0.056, mat('hatchPlastic'), { r: 0.012 }); body.position.z = 0.026; w.add(body);
-    const flap = rbox(0.33, 0.012, 0.05, mat('hatchPlastic'), { r: 0.004 }); flap.position.set(0, -0.075, 0.031); w.add(flap);
-    const seal = rbox(0.374, 0.164, 0.006, mat('gelcoat'), { r: 0.002 }); seal.position.z = 0.002; w.add(seal);
+    const w = onWall('right', -0.110, 3.008, 0), X = 0.1625, Y = 0.0755; w.name = 'rangeHoodVent'; group.add(w);
+    const xs = [-X, -0.1615, -0.1590, -0.1550, -0.1500, -0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12, 0.1500, 0.1550, 0.1590, 0.1615, X], ys = [-Y, -0.04, 0, 0.030, 0.046, 0.056, 0.063, 0.0685, 0.0725, 0.0745, Y], pos = [], idx = [], n = xs.length;
+    const deep = (x, y) => { const r = 0.017 + 0.013 * (x / X) ** 2, q = Math.min(1, (Y - y) / r), e = Math.min(1, (X - Math.abs(x)) / 0.012); return -0.002 + (0.020 + 0.027 * (0.5 - y / (2 * Y))) * Math.sqrt(1 - (1 - q) ** 2) * Math.sqrt(1 - (1 - e) ** 2); };
+    for (const y of ys) for (const x of xs) pos.push(x, y, deep(x, y)); for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+    const c = pos.length / 3; for (const x of xs) pos.push(x, -Y, deep(x, -Y), x, -Y, -0.002); for (let i = 0; i + 1 < n; i++) { const a = c + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // its underside
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); w.add(new THREE.Mesh(g, mat('hatchPlastic')));
+    const back = rbox(0.316, 0.024, 0.022, mat('hatchPlastic'), { r: 0.003 }); back.position.set(-0.004, -Y - 0.0115, 0.010); w.add(back);
     w.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    group.add(w);
   }
   return {};
 }
