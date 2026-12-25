@@ -57,6 +57,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
 | Counter top | 2.335 | 3101, 5576, 6178 | A |
 | Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
+| Dinette uppers, doors from the walls and between them | 13.3 cm from the rear wall, 13.7 from the front one, 11.2 between the doors; both doors 78.5 wide, 12 mm larger than their openings on every side | 2340, 3103, 3077 (rear 12.5 to 13.5); 1488, 3077, 3109 (front 13.8); 3103, 1488, 3077 (between them 10.6 to 11.2) | A |
 | Water-heater panel | 8.5 x 7 cm, middle at x 0.710, y 2.258 | 3096, 2338, 6178 | A |
 | Baskets of the spice rack | 0.165, 0.470 and 0.870 above the cabinet's floor | 3072 | C |
 | Fridge | 1.850 to 3.280 | 6518, 5576, 3108 | A |
