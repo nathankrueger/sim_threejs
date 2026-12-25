@@ -54,13 +54,15 @@ function pebble() {
   const S = 512, C = 72, P = Array.from({ length: C * C }, () => [0.2 + rnd() * 0.6, 0.2 + rnd() * 0.6, 0.75 + rnd() * 0.25]);
   return tiled(S, S, [1 / 0.064, 1 / 0.064], (g) => far('pebble', [S, C, P], (px) => g.putImageData(new ImageData(px, S, S), 0, 0)), false);
 }
-/** alpha of the threads: eight stitches of a plain row (lower half), four crossings of a lacing (upper half) per tile */
+/** alpha of the threads: eight stitches of a plain row (lower half), four meshes of a lacing (upper half) per tile */
 function threads() {
   return tiled(512, 128, [1, 1], (g) => {
     g.fillStyle = '#000'; g.fillRect(0, 0, 512, 128); g.lineCap = 'round';
-    const line = (f) => { for (const [w, a] of [[13, 60], [9, 170], [5.5, 255]]) { g.lineWidth = w; g.strokeStyle = `rgb(${a},${a},${a})`; f(); } };
+    const line = (f, W = [[13, 60], [9, 170], [5.5, 255]]) => { for (const [w, a] of W) { g.lineWidth = w; g.strokeStyle = `rgb(${a},${a},${a})`; f(); } };
     line(() => { for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(i * 64 + 11, 97); g.lineTo(i * 64 + 55, 95); g.stroke(); } });
-    line(() => { for (const s of [-1, 1]) { g.beginPath(); for (let i = -1; i <= 9; i++) { const x = i * 64, y = 32 + s * (i % 2 ? 23 : -23); if (i < 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); } });
+    // the lacing as 5490 shows it close up: one thread wanders along the joint, on either side of it a row of open six-sided meshes, the two rows half a mesh apart
+    const mesh = (x0, s) => { for (let k = -1; k < 5; k++) { const x = x0 + k * 128; g.lineTo(x, 32 + s * 4); g.lineTo(x + 33 + (k & 1) * 4, 32 + s * 25); g.lineTo(x + 92 - (k & 1) * 3, 32 + s * 25); } };
+    line(() => { for (const s of [-1, 1]) { g.beginPath(); mesh(s > 0 ? 64 : 0, s); g.stroke(); } g.beginPath(); for (let i = -1; i <= 9; i++) g.lineTo(i * 64, 32 + (i & 1 ? 4 : -4)); g.stroke(); }, [[8.5, 60], [6, 170], [3.8, 255]]);
   }, false);
 }
 /** uv in metres, laid flat onto each part of the surface from its nearest axis; k < 1 makes a coarser grain */
