@@ -30,8 +30,8 @@ export function buildDashEnds(g) {
     const U = seq([[0, 0.022, 3], [0.022, 0.09, 1], [0.09, 0.32, 6], [0.32, 0.54, 2], [0.54, 0.70, 3], [0.70, 1, 3]]), V = RUNGS(LOW).reverse().map((y) => (y - LOW) / (1.4725 - LOW));
     // (the hem on the door's side is 46 mm wide, but never the whole piece: at the foot, where it is narrower, its near edge used to jump out with the hem and left a hole beside the flank)
     const piece = add(skin([U.map((u) => { const p = at(u, 0); return [p[0] + 0.0070, p[1] + 0.0020, p[2] - s * 0.0010]; }), ...V.map((v) => U.map((u) => at(u, v)))], () => [-0.2, 0, s]), tan, 'dashEndPiece').geometry;
-    // dark behind the joint between it and the flank
-    add(skin(RUNGS(s < 0 ? 1.0645 : LOW).map((y) => { const x = nearEdge(y), z = nearZ(y); return [[x - 0.011, y, s * (z - 0.0050)], [x + 0.016, y, s * (z - 0.0044)]]; }), () => [0, 0, s]), DM.seam(), 'dashEndJoint').castShadow = false;
+    // dark behind the joint between it and the flank; it begins right under the flank's edge, for beside the vent's ring there is only a narrow strip of flank, and what stood out ahead of that was a black wedge (691); it ends under the piece's raised rim, before the recessed field
+    add(skin(RUNGS(s < 0 ? 1.0645 : LOW).map((y) => { const x = nearEdge(y), z = nearZ(y); return [[x - 0.0011, y, s * (z - 0.0036)], [x + 0.0100, y, s * (z - 0.0036)]]; }), () => [0, 0, s]), DM.seam(), 'dashEndJoint').castShadow = false;
     // black rubber from its far edge out to the opening's seal; its lower end tapers off beside the kick panel
     add(skin(Array.from({ length: 16 }, (_, i) => { const y = lerp(LOW - 0.030, 1.4880, i / 15), x = farX(y), z = lerp(farZ(y), 0.8190, ss(LOW + 0.004, LOW - 0.028, y)), k = sealX(y) - 3.6545; return [[x + 0.003, z - 0.0020], [x - 0.0012, z - 0.0004], [x - 0.0040 + k * 0.4, z + 0.0030], [x - 0.0052 + k * 0.7, z + 0.0100], [3.6545 + k, 0.8120], [3.6540 + k, 0.8240]].map(([a, b]) => [a, y, s * b]); }), () => [-1, 0, s * 0.6]), DM.dull(), 'dashEndRubber');
     // the grille: a flush parallelogram with eight slanted openings on its near side and a plain slope beside them
@@ -46,7 +46,7 @@ export function buildDashEnds(g) {
     const rear = (k) => { const c = lerp(-0.0040, -0.0090, k * k) + lerp(-0.0600, -0.1180, ss(0.10, 0.95, k)), b = 0.1395 + k * (0.026 + 0.0345); return 3.457 + b * Math.sin(0.12) - c * Math.cos(0.12); };
     const at2 = (i, r) => (i < 4 ? lerp(3.5000, r - 0.0015, [0, 0.4, 0.75, 0.95][i]) : i < 8 ? r + [-0.0015, 0.0003, 0.0022, 0.0070][i - 4] : i < 13 ? lerp(r + 0.0070, 3.6420, (i - 7) / 5) : [3.6550, 3.6660, 3.6760, 3.6950, 3.7200, 3.7600, 3.8050, 3.8500][i - 13]);
     const rows = Array.from({ length: 21 }, (_, i) => Array.from({ length: 13 }, (_, j) => {
-      const t = j / 12 * Math.PI / 2, x = at2(i, rear(Math.cos(t))), y0 = outerY(x, s) - 0.0004, k = ss(3.660, 3.700, x), yE = x < TA ? lerp(1.4550, 1.4722, ss(3.500, TA, x)) : topY(x) - 0.0008, zE = x < TA ? 0.7668 : x < TB ? lerp(0.7668, 0.7866, (x - TA) / (TB - TA)) : lerp(0.7866, 0.7960, Math.min(1, (x - TB) / 0.030)), zI = padEdge(x) - 0.004;
+      const t = j / 12 * Math.PI / 2, x = at2(i, rear(Math.cos(t))), y0 = outerY(x, s) - 0.0004, k = ss(3.660, 3.700, x), yE = x < TA ? lerp(1.4550, 1.4722, ss(3.500, TA, x)) : topY(x) - 0.0008, zE = x < TA ? 0.7655 : x < TB ? lerp(0.7655, 0.7866, (x - TA) / (TB - TA)) : lerp(0.7866, 0.7960, Math.min(1, (x - TB) / 0.030)), zI = padEdge(x) - 0.004;
       return [x, lerp(y0, lerp(yE, y0 - 0.012, k), 1 - Math.cos(t)), s * lerp(zI, i < 5 ? 0.7510 : zE - (i === 5 ? 0.0022 : i === 6 ? 0.0004 : 0), lerp(Math.sin(t), j / 12, k * 0.6))]; }));
     add(grainUV(skin(rows, () => [0, 0.6, s])), pad, 'dashEndUpper');
   }

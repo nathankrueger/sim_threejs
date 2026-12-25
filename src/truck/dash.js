@@ -256,7 +256,7 @@ function buildBand({ F, surf, add, plate }) {
   const ring = (a0) => {
     const A = 0.7305, r1 = 0.026, r2 = 0.044, bT = 0.1655, bB = 0.0290, o = [];
     for (let i = 0; i <= 6; i++) { const a = lerp(a0, A - r1, i / 6); o.push([a, bT, lerp(-0.0225, -0.0090, ss(0.62, 0.72, a)), 0, 1, TOP]); }
-    for (const [x, y, nx, ny] of arc(A - r1, bT - r1, r1, H, 0, 14).slice(1)) o.push([x, y, lerp(-0.0040, -0.0090, ny * ny), nx, ny, mix(SIDE, TOP, ss(0.1, 0.95, ny))]);
+    for (const [x, y, nx, ny] of arc(A - r1, bT - r1, r1, H, 0, 14).slice(1)) o.push([x, y, lerp(-0.0040, -0.0090, ny * ny), nx, ny, mix(SIDE, TOP, ss(0.1, 0.95, ny)).map(([d, c], j) => [d, c - (j === 9) * 0.012 * (1 - ss(0.6, 0.95, ny))])]);      // at the pad's corner its side runs on under the narrow strip of tan beside it: it used to stop short, and one saw in (691)
     for (const b of [0.125, 0.110, 0.095, 0.082]) o.push([A, b, -0.0040, 1, 0, SIDE]);
     for (const [x, y, nx, ny] of arc(A - r2, bB + r2, r2, 0, -H, 16)) o.push([x, y, lerp(-0.0040, 0, ny * ny), nx, ny, mix(SIDE, SILL, ss(0.15, 1, -ny))]);
     return o;
