@@ -3,7 +3,7 @@
 // Hidden in the photos and inferred: where pipes, ducts and cables go once they leave the picture. Everything is one shape (plus foil and labels) and is drawn only while the bench is open.
 import * as THREE from 'three';
 import { rng } from '../../core/noise.js';
-import { K, lmat, boxGeo, slab, mergeAt } from './kit.js';
+import { K, boxGeo, mergeAt } from './kit.js';
 import { tint, join, at } from './bath/parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), W = K.zL, FL = K.F + 0.006, WING = 1.5975;                   // WING: top of the plywood on the wing's floor

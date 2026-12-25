@@ -1,9 +1,8 @@
 // Face-to-face dinette, driver side (2340, 2818, 3077, 3095, 3102–3106, 3109–3117, 5576):
 // all-wood bench boxes standing on the wing-height vinyl platform, black / grey channel-stitched
 // cushions, a round-cornered table that slides up and down a cream frame on the wall, one leg under it, rear-bench aisle face = drawer front lying on it +
-// round register, front-bench aisle face = one black converter faceplate (furnace grille left,
-// breakers behind a side-hinged door right) + round vent, two round speakers on the front bench's
-// table side, front seat lifts to the water-heater bay, Greystokes panel around the EXIT window,
+// round register, front-bench aisle face = the converter's one-piece panel (converter.js) + round vent, two speakers on the front bench's table side, one opposite;
+// the front bench's cushions come off and its loose birch panel slides back over the water heater (frontbay.js), Greystokes panel around the EXIT window,
 // arched black valance, two identical thin lift-up uppers wall to wall, and the animated
 // conversion to the 40×75 bed (the table slides down level with the benches, cushions crosswise, 3103).
 import * as THREE from 'three';
@@ -12,7 +11,7 @@ import { Actuator, ease, seg, lerp } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
-import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate, layTiles } from './kit.js';
+import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, boxGeo, mergeAt, plate, layTiles } from './kit.js';
 import { dinetteUpperGoods } from './kitchen/cabinet-goods.js';
 import { channelCushion, cushionVinyl, valance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
