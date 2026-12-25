@@ -14,6 +14,7 @@ import { addFront } from '../../core/clash.js';
 import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
+import { birch, birchPly } from '../../core/textures.js';
 
 export { xr, IN };
 const I = CAMPER.interior;
@@ -63,7 +64,8 @@ export function lmat(name) {
   if (M.has(name)) return M.get(name);
   let m;
   switch (name) {
-    case 'birch': m = new THREE.MeshStandardMaterial({ color: 0xd9c3a0, roughness: 0.7 }); break;
+    case 'birch': m = new THREE.MeshStandardMaterial({ map: birch().map, roughness: 0.7 }); break;
+    case 'birchPly': m = new THREE.MeshStandardMaterial({ map: birchPly().map, roughness: 0.75 }); break;
     case 'birchEdge': m = new THREE.MeshStandardMaterial({ color: 0xbd9763, roughness: 0.6 }); break;
     case 'cabInterior': m = new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 }); break;
     case 'pull': m = new THREE.MeshStandardMaterial({ color: 0x6b645d, metalness: 0.9, roughness: 0.42 }); break;   // satin gunmetal
@@ -592,11 +594,14 @@ export function drawer(o) {
   const boxMesh = new THREE.Mesh(mergeAt(bp), lmat('birch'));
   boxMesh.position.set(0, bcy, 0.003);              // box front panel tucked 3 mm into the drawer front
   boxMesh.receiveShadow = true;
+  // the sawn upper edges with their sheets (2818): front and back board from side to side, the two sides between them
+  const edge = (len, x, z, turn) => { const g = new THREE.PlaneGeometry(len, bt), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 0.25 + (x * 7.3 + z * 3.1) % 1); g.rotateX(-Math.PI / 2); if (turn) g.rotateY(Math.PI / 2); return [g, [x, bh / 2 + 0.00015, z]]; };
+  const edges = new THREE.Mesh(mergeAt([edge(bw, 0, -bt / 2), edge(bw, 0, -depth + bt / 2), edge(depth - 2 * bt, -bw / 2 + bt / 2, -depth / 2, 1), edge(depth - 2 * bt, bw / 2 - bt / 2, -depth / 2, 1)]), lmat('birchPly')); edges.position.copy(boxMesh.position); edges.receiveShadow = true;
   // `room`: how much box fits behind the face while shut. The low drawers have the basement wall right behind them,
   // so their full-depth box (3108) grows out of the cabinet as it slides instead of poking through that wall.
   const boxG = new THREE.Group(); boxG.name = 'drawerBox'; boxG.userData.mergeKids = true; boxG.position.x = bcx; if (o.room) boxG.userData.dynamic = true;
   const grow = (out) => { if (o.room) boxG.scale.z = Math.min(1, (o.room + out) / depth); };
-  slide.add(boxG); boxG.add(boxMesh);
+  slide.add(boxG); boxG.add(boxMesh, edges);
   // slim zinc slides along the lower edge of the box: an angle on the drawer, a middle piece with a stop at its end that comes half the way out (3108), and the rail on the
   // cabinet's side, 13 mm from the box, that carries both (hidden in the photo)
   const zinc = mat('steelGalv'), SL = depth * 0.95, sy = bcy - bh / 2, part = (g, x, y, z) => [g, [x, y, z]], metal = (w2, h2, d2) => new THREE.BoxGeometry(w2, h2, d2);

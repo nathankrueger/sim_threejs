@@ -82,6 +82,10 @@ export const carpet = () => farSet('carpet', 1024, 1024, 'carpet', [], { roughne
 export const BOBBLE = { pitch: 0.0085, n: 30, tile: 0.0085 * 30 };
 export const chenille = () => farSet('chenille', 512, 512, 'chenille', [BOBBLE.n], { roughness: false });
 
+/** Baltic birch, 0.6 m a tile, and its sawn edge (recipes.js) */
+export const birch = () => farSet('birch', 512, 512, 'birch', [], { roughness: false });
+export const birchPly = () => farSet('birchPly', 256, 128, 'birchPly', [], { roughness: false });
+
 /** Brushed stainless: streaks along U. Used as roughness/normal; color near-white. */
 export const brushedSteel = () => farSet('brushed', 512, 512, 'brushedSteel');
 

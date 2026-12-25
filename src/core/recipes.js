@@ -51,6 +51,22 @@ export const RECIPES = {
       return [base[0] * t, base[1] * t, base[2] * t, hgt, rough];
     }, { normalStrength: 0.9 });
   },
+  /** Baltic birch, the drawers' boxes and the raw boards: pale yellow, a soft cloudy figure along the grain (u), fine fibres, here and there a short dark pore (3108, 2818, 3115) */
+  birch() {
+    const a = makeNoise(311), b = makeNoise(312), c = makeNoise(313);
+    return pixels(512, 512, (u, v) => {
+      const cloud = fbm(a, u, v, { freqX: 2, freqY: 5, octaves: 3 }), fibre = fbm(b, u, v, { freqX: 5, freqY: 88, octaves: 2 }), pore = Math.max(0, fbm(c, u, v, { freqX: 26, freqY: 170, octaves: 1 }) - 0.42) * 2.2, t = 1 + cloud * 0.085 + fibre * 0.040 - pore * 0.16;
+      return [218 * t, 196 * t * (1 + cloud * 0.012), 147 * t * (1 + cloud * 0.045), 0, 0.7];
+    }, { roughness: false });
+  },
+  /** its sawn edge, 12 mm across (v), nine sheets: every other one shows its end and is darker, the glue between them is a brown line (2818) */
+  birchPly() {
+    const a = makeNoise(317), b = makeNoise(318);
+    return pixels(256, 128, (u, v) => {
+      const q = v * 9, k = Math.floor(q), f = q - k, d = Math.min(f, 1 - f), end = k % 2, w = fbm(a, u, v, { freqX: 3, freqY: 9, octaves: 2 }), s = fbm(b, u, v, { freqX: end ? 60 : 10, freqY: 40, octaves: 2 }), t = 1 + w * 0.05 + s * (end ? 0.10 : 0.04), glue = k && k < 9 && d < 0.16 && (f < 0.5 ? k : k < 8) ? 1 - d / 0.16 : 0;
+      const C = end ? [192, 160, 110] : [221, 200, 153]; return [0, 1, 2].map((m) => (C[m] * t) * (1 - glue * 0.6) + [122, 88, 54][m] * glue * 0.6).concat(0, 0.75);
+    }, { roughness: false });
+  },
   /** cut pile: every twisted tuft its own little dome */
   carpet() {
     const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
