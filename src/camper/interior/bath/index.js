@@ -11,7 +11,7 @@ import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../../core/systems.js';
 import { K, lmat, wood, ply, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
 import { valance } from '../soft.js';
-import { hangValance } from '../bed.js';
+import { hangValance } from '../soft.js';
 import { buildToilet } from './toilet.js';
 import { buildSpiceRack } from './spicerack.js';
 import { buildMold, M, ceilAt } from './mold.js';

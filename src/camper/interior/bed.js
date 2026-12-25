@@ -14,7 +14,7 @@ import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
 import { toCreasedNormals } from '../../core/geomfast.js';
 import { K, lmat, woodDark, ply, makeRun, faceFrame, flamePanel, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, wallBead, ceilStops } from './kit.js';
-import { valance, noseBand, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
+import { valance, noseBand, duvet, pillow, clothMat, worldUV, vnoise, hangValance } from './soft.js';
 import { ZONES, OPENINGS, CEIL, IN, NOSE_END, noseLean } from '../../layout.js';
 import { DINETTE } from './dinette.js';
 
@@ -22,14 +22,6 @@ export const STEP_X = DINETTE.front.x0 + 0.028;      // the step before the bed 
 
 /** inner face of the sloped nose at height y (exterior noseUpper, measured), minus a hair */
 const NX0 = 3.315, NXS = 0.92, noseX = (y) => (y <= 2.5 ? NX0 : NX0 - NXS * (y - 2.5));
-
-/** upholstered valance group: black board, grey liner behind the arch, grey piping */
-export function hangValance(root, v, pos, ry, name, soft = false) {      // soft: true: roll and board behind it in the same grey leather (3079, 3080); or the leather for both
-  const back = soft === true ? 'valanceGrey' : 'valanceLining', edge = soft === true ? 'valanceGrey' : 'valancePiping';
-  const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
-  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, soft.isMaterial ? soft : mat(back)], [v.piping, soft.isMaterial ? soft : mat(edge)]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
-  return vg;
-}
 
 export function buildBed(ctx) {
   const { app, root } = ctx;

@@ -13,7 +13,7 @@ import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
 import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, boxGeo, mergeAt, plate, layTiles } from './kit.js';
 import { dinetteUpperGoods } from './kitchen/cabinet-goods.js';
-import { channelCushion, cushionVinyl, valance } from './soft.js';
+import { channelCushion, cushionVinyl, valance, hangValance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 import { converterPanel, CONVERTER } from './converter.js';
 import { buildFrontBay } from './frontbay.js';
@@ -263,10 +263,9 @@ export function buildDinette(ctx) {
   const wallPanel = new THREE.Mesh(pg, ply()); wallPanel.name = 'dinetteWallPanel'; wallPanel.receiveShadow = true; root.add(wallPanel);
 
   // ---------------------------------------------------------------- arched black valance between the cabinet and the window (2340, 3077, 3112)
-  // 3077, 3112: black leather board 14 cm high at the ends and 5 cm in the middle, one piped arch, and behind it a grey board with a straight lower edge
-  const v = valance(win.x[1] - win.x[0] + 0.205, { depth: 0.122, hEnd: 0.122, hMid: 0.050, straight: true, roll: 0.0082 });      // the roll as over the bed (3065)
-  const vg = new THREE.Group(); vg.name = 'dinetteValance'; vg.userData.static = true; vg.position.set((win.x[0] + win.x[1]) / 2, UB - 0.0255, zW + 0.0105); root.add(vg);
-  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, mat('valanceLining')], [v.piping, mat('valancePiping')]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  // 3077, 3112: black leather board 14 cm high at the ends and 5 cm in the middle; sewn under its arched edge a roll 2 cm thick, behind it a board with a straight lower edge, both in the same
+  // grey leather as over the bed (3065, 3112)
+  hangValance(root, valance(win.x[1] - win.x[0] + 0.205, { depth: 0.122, hEnd: 0.122, hMid: 0.050, straight: true, roll: 0.0095 }), [(win.x[0] + win.x[1]) / 2, UB - 0.0255, zW + 0.0105], 0, 'dinetteValance', true);
 
   return { conv, table, seatAct };
 }

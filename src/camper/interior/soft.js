@@ -4,6 +4,7 @@
 import { made } from '../../core/made.js';
 import * as THREE from 'three';
 import { farSet, leatherette } from '../../core/textures.js';
+import { mat } from '../../core/materials.js';
 import { makeNoise, fbm, hexToRgb, rng } from '../../core/noise.js';
 import { mergeAt, boxGeo } from './kit.js';
 import { NU, NV, DATA as DUVET } from './duvet.data.js';
@@ -142,6 +143,14 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
   const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
   const piping = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.0052, 12, false);
   return { board, liner, piping };
+}
+
+/** upholstered valance group: black board, grey liner behind the arch, grey piping */
+export function hangValance(root, v, pos, ry, name, soft = false) {      // soft: true: roll and board behind it in the same grey leather (3079, 3080); or the leather for both
+  const back = soft === true ? 'valanceGrey' : 'valanceLining', edge = soft === true ? 'valanceGrey' : 'valancePiping';
+  const vg = new THREE.Group(); vg.name = name; vg.userData.static = true; vg.position.set(...pos); vg.rotation.y = ry; root.add(vg);
+  for (const [g, m] of [[v.board, mat('valanceLeather')], [v.liner, soft.isMaterial ? soft : mat(back)], [v.piping, soft.isMaterial ? soft : mat(edge)]]) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; vg.add(q); }
+  return vg;
 }
 
 /**
