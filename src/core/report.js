@@ -12,10 +12,12 @@ export function step(name) { const n = name.replace(/ [\d.]+ of.*/, ''); if (ste
 const watch = (t) => { if (document.visibilityState === 'visible' && t - last > 200) still.push([Math.round(last), Math.round(t - last)]); last = t; frames++; if (!over) requestAnimationFrame(watch); };
 requestAnimationFrame(watch); document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-function send(app, when) {
+/** something else for the log (bench.js) */
+export const tell = (app, when, more) => send(app, when, more);
+function send(app, when, more = {}) {
   const n = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource'), gl = app?.renderer.getContext(), info = gl?.getExtension('WEBGL_debug_renderer_info');
   const o = { id, when, at: now(), build: typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '', kind: n?.type, steps, still, files: res.length, came: arrivals(), mb: +(res.reduce((s, r) => s + (r.transferSize || 0), 0) / 1e6).toFixed(1), lastFile: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))), cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory,
-    window: [innerWidth, innerHeight, devicePixelRatio], browser: navigator.userAgent, search: location.search.replace(/key=[^&]*/, '') };
+    window: [innerWidth, innerHeight, devicePixelRatio], browser: navigator.userAgent, search: location.search.replace(/key=[^&]*/, ''), ...more };
   if (app) Object.assign(o, { chip: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '', quality: app.quality, scale: app.renderer.getPixelRatio(), programs: app.renderer.info.programs.length, ready: heat.had, asked: heat.asked, opened: window.__loadSeconds, frames, timing: app.loadNotes });
   try { fetch('/report', { method: 'POST', body: JSON.stringify(o), keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {}); } catch { /* not worth a word */ }
 }

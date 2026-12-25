@@ -1,0 +1,23 @@
+// In which drawing states is each shader program used? Apple's chips (Metal) finish a program once more for every kind of picture it draws into (formats, samples), every blending, colour
+// mask and layout of the corners, 20 to 200 ms each, at its first drawing. Followed here through the page's calls, no Mac needed. scripts/shaders.mjs writes the states into the list of
+// programs, and src/core/preheat.js draws each once while the rig is still being built.
+/** runs in the page before anything else; window.__states: text of a program → its states as JSON:
+ *  [pictures [[where, format, samples] …] or 0 for the screen, blending [4 factors, 2 equations] or 0, colour mask, alpha to coverage, corners [[place, size, type, normalised, stride, offset, divisor, whole numbers] …], 4 = triangles] */
+export const recorder = () => {
+  const P = WebGL2RenderingContext.prototype, S = { prog: null, fb: null, blend: 0, a2c: 0, bf: [1, 0, 1, 0], be: [0x8006, 0x8006], mask: 15, vao: null, rb: null, unit: 0x84C0, tex: new Map() }, text = new WeakMap(), of = new WeakMap(), fbs = new Map(), rbs = new WeakMap(), tx = new WeakMap(), vaos = new Map(), states = (window.__states = new Map()); let main = null;
+  const w = (n, f) => { const o = P[n]; if (o) P[n] = function (...a) { if ((main ||= this) === this) f(a); return o.apply(this, a); }; }, at = (m, k, v) => m.get(k) || (m.set(k, v()), m.get(k)), cube = (t) => (t >= 0x8515 && t <= 0x851A ? 0x8513 : t), V = () => at(vaos, S.vao, () => new Map()), F = () => at(fbs, S.fb, () => ({}));
+  w('shaderSource', (a) => text.set(a[0], a[1])); w('attachShader', (a) => at(of, a[0], () => []).push(a[1])); w('useProgram', (a) => { S.prog = a[0]; });
+  w('bindFramebuffer', (a) => { if (a[0] !== 0x8CA8) S.fb = a[1]; }); for (const [n, v] of [['enable', 1], ['disable', 0]]) w(n, (a) => { if (a[0] === 0x0BE2) S.blend = v; if (a[0] === 0x809E) S.a2c = v; });
+  w('blendFunc', (a) => { S.bf = [...a, ...a]; }); w('blendFuncSeparate', (a) => { S.bf = a; }); w('blendEquation', (a) => { S.be = [a[0], a[0]]; }); w('blendEquationSeparate', (a) => { S.be = a; }); w('colorMask', (a) => { S.mask = a.reduce((m, x, i) => m | (x ? 1 << i : 0), 0); });
+  w('bindVertexArray', (a) => { S.vao = a[0]; }); const q = (i) => at(V(), i, () => ({ on: 0, p: null, d: 0 })); w('enableVertexAttribArray', (a) => { q(a[0]).on = 1; }); w('disableVertexAttribArray', (a) => { q(a[0]).on = 0; });
+  w('vertexAttribPointer', (a) => { q(a[0]).p = [a[1], a[2], a[3] ? 1 : 0, a[4], a[5], 0]; }); w('vertexAttribIPointer', (a) => { q(a[0]).p = [a[1], a[2], 0, a[3], a[4], 1]; }); w('vertexAttribDivisor', (a) => { q(a[0]).d = a[1]; });
+  w('activeTexture', (a) => { S.unit = a[0]; }); w('bindTexture', (a) => { S.tex.set(S.unit + ':' + a[0], a[1]); }); const mine = (t) => S.tex.get(S.unit + ':' + cube(t)); w('texStorage2D', (a) => { const t = mine(a[0]); if (t) tx.set(t, a[2]); }); w('texImage2D', (a) => { const t = mine(a[0]); if (t && a.length >= 9) tx.set(t, a[2]); });
+  w('bindRenderbuffer', (a) => { S.rb = a[1]; }); w('renderbufferStorage', (a) => rbs.set(S.rb, [a[1], 0])); w('renderbufferStorageMultisample', (a) => rbs.set(S.rb, [a[2], a[1]]));
+  w('framebufferTexture2D', (a) => { if (a[0] !== 0x8CA8) F()[a[1]] = a[3] && { t: a[3] }; }); w('framebufferTextureLayer', (a) => { if (a[0] !== 0x8CA8) F()[a[1]] = a[2] && { t: a[2] }; }); w('framebufferRenderbuffer', (a) => { if (a[0] !== 0x8CA8) F()[a[1]] = a[3] && { r: a[3] }; });
+  const draw = (mode) => {
+    const T = S.fb ? Object.entries(F()).filter(([, o]) => o).map(([k, o]) => (o.t ? [+k, tx.get(o.t), 0] : [+k, ...(rbs.get(o.r) || [])])).sort((a, b) => a[0] - b[0]) : 0; if (T && T.some((x) => !x[1])) return;
+    const C = [...V()].filter(([, o]) => o.on && o.p).sort((a, b) => a[0] - b[0]).map(([i, { p, d }]) => [i, ...p.slice(0, 5), d, p[5]]), sh = (of.get(S.prog) || []).map((s) => text.get(s)); if (sh.length < 2) return;
+    at(states, sh.join('\u0000'), () => new Set()).add(JSON.stringify([T, S.blend ? [...S.bf, ...S.be] : 0, S.mask, S.a2c, C, mode < 1 ? 0 : mode < 4 ? 1 : 4])); };
+  for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) w(n, (a) => draw(a[0]));
+  const ge = P.getExtension; P.getExtension = function (n) { const e = ge.call(this, n), mine2 = (main ||= this) === this; if (mine2 && n === 'WEBGL_multi_draw' && e && !e.__kept) { e.__kept = 1; for (const k of ['multiDrawArraysWEBGL', 'multiDrawElementsWEBGL', 'multiDrawArraysInstancedWEBGL', 'multiDrawElementsInstancedWEBGL']) { const o = e[k]; e[k] = function (...a) { draw(a[0]); return o.apply(e, a); }; } } return e; };
+};

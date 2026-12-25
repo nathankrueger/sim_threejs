@@ -114,7 +114,7 @@ const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.m
 const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
 allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
-try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); await heads; lap('headspace'); dismiss();
+try { await within(app.precompile(), 120000); } catch (e) { console.warn('[precompile]', e.message); } lap('programs'); if (heat.drawn) await within(heat.drawn, 40000); lap('first drawings'); await heads; lap('headspace'); dismiss();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
