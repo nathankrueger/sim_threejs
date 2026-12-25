@@ -19,6 +19,8 @@ export const R_EDGE = 0.07;
 const SINK_WELL = { x: [0.2045, 0.7525], y0: C.floorY + 0.007, z: 0.872 };
 /** the bath's front wall seen from the aisle (K.bathX1 in interior/kit.js) */
 const BATH_FRONT = -0.636;
+/** rounding of the upright edge where the basement gets 9 cm wider (2824, 9458) */
+const STEP_R = 0.012;
 const prepMerge = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
 
 /** Remove triangles that collapsed when vertices were welded (they would yield NaN normals). */
@@ -101,7 +103,7 @@ export function buildShell(app, group) {
   // shows at the junction, but never above the cabin's wing floor (it showed as a curb under the dinette). Behind the wheel well it is 9 cm wider
   // on both sides, with an upright end face toward the front (5546, 9458, 5421)
   const bx0 = C.rearLower.frontX - 0.06, bTop = Math.min(C.wingBottomY + R_EDGE + 0.012, C.wingFloorY - 0.003);
-  const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, 0.02]].map(([f0, f1, hw, r]) =>
+  const slabs = [[[C.basementFrontX - 0.002, C.yB], [frontXAt(bTop) - 0.002, bTop], C.basementHalfWidth, 0.045], [[-0.545, C.yB], [-0.545, bTop], C.basementHalfWidth + 0.09, STEP_R]].map(([f0, f1, hw, r]) =>
     roundedSlab([[bx0, C.yB], f0, f1, [bx0, bTop]], [0.02, 0.05, 0.0, 0.0], hw, r, { arcSeg: 6, edgeSeg: 5, bandSeg: 10 }));
   // Their rear end stands inside the lower body, across the hold under the stairs: through the open hatch it was a pale wall with the tub going through it (3058: dark and empty). Nobody sees it from anywhere else
   for (const { band } of slabs) { const P = band.attributes.position, I = band.index, n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i), keep = []; for (let i = 0; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)]; if (t.some((k) => P.getX(k) > bx0 + 0.001)) keep.push(...t); } band.setIndex(keep); }
@@ -111,9 +113,13 @@ export function buildShell(app, group) {
   // apart, misses much of what falls into a slot 8 cm high: `slot` gives it back. Taken apart, the strip stands in the open and needs none
   const hs = C.basementHalfWidth + 0.001, w = SINK_WELL, e = 0.012, Y0 = w.y0 - e, Y1 = C.wingBottomY + 0.021, xS = -0.545, slot = gel.clone(), parts = [];
   slot.name = 'gelcoatSlot'; slot.onBeforeCompile = gel.onBeforeCompile; slot.customProgramCacheKey = gel.customProgramCacheKey; slot.userData = { noSun: true };
+  // Behind x -0.545 the basement is 9 cm wider. Its outer edge there is rounded like every edge that comes out of a mould, by 12 mm (2824: the light falls off within 6 px of
+  // 1.8 mm; 9458 with its bright rim agrees), the inner corner a soft hollow. The strip is drawn in one piece round both, its normals worked out: no line where the bend begins
+  const rO = STEP_R, rI = 0.008, plan = [[1.270, hs, 0, 1]], bend = (cx, cz, r, k, a0, a1) => { for (let i = 0; i <= 7; i++) { const a = a0 + (a1 - a0) * i / 7, c = Math.cos(a), n = Math.sin(a); plan.push([cx + r * c, cz + r * n, k * c, k * n]); } };
+  bend(xS + 0.001 + rI, hs + rI, rI, -1, Math.PI * 1.5, Math.PI); bend(xS + 0.001 - rO, hs + 0.09 - rO, rO, 1, 0, Math.PI / 2); plan.push([C.rearLower.frontX - 0.010, hs + 0.09, 0, 1]);
   for (const s of [1, -1]) {
-    const wall = (x0, x1, z) => { const g = new THREE.PlaneGeometry(x1 - x0, Y1 - Y0); if (s < 0) g.rotateY(Math.PI); parts.push(g.translate((x0 + x1) / 2, (Y0 + Y1) / 2, s * z)); };
-    wall(xS, 1.270, hs); wall(C.rearLower.frontX - 0.010, xS + 0.001, hs + 0.09); parts.push(new THREE.PlaneGeometry(0.09, Y1 - Y0).rotateY(Math.PI / 2).translate(xS + 0.001, (Y0 + Y1) / 2, s * (hs + 0.045)));
+    const v = [], n = [], ix = []; plan.forEach(([x, z, nx, nz], i) => { for (const y of [Y0, Y1]) { v.push(x, y, s * z); n.push(nx, 0, s * nz); } if (i) { const a = 2 * i - 2, q = s > 0 ? [a, a + 1, a + 2, a + 2, a + 1, a + 3] : [a, a + 2, a + 1, a + 2, a + 3, a + 1]; ix.push(...q); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); parts.push(g);
   }
   { const Zi = hs - 0.033, Z1 = w.z + e, wing = new THREE.Mesh(new THREE.PlaneGeometry(w.x[1] - w.x[0] + 2 * e, Z1 - Zi).rotateX(Math.PI / 2).translate((w.x[0] + w.x[1]) / 2, C.wingBottomY - 0.001, (Zi + Z1) / 2), gel); boxProjectUV(wing.geometry, 0.5); wing.name = 'wingSkin'; wing.userData.exPart = 'shellLower'; wing.receiveShadow = true; wing.castShadow = false; wing.userData.noCast = true; group.add(wing); }      // the wing over the cabinet; it reaches in over the wall's rounded upper edge. Plain gelcoat: core/gloss.js lights the whole underside
   const sg = mergeGeometries(parts); boxProjectUV(sg, 0.5);
