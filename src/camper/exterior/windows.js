@@ -10,6 +10,7 @@ import { addStay } from '../../core/stays.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
+import { darkGlass } from '../../core/mirrors.js';
 import { addCut, onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
 
@@ -301,9 +302,7 @@ function buildCabThru(app, group) {
   group.add(root);
   addCut('win.cabThru', [CAMPER.frontWallX - WALL_T / 2, yc, zc], [0.07, h / 2 + 0.003, w / 2 + 0.003], 0.05, 0);      // its corners no rounder than the frame's: the white wall looked out in them as a bright sickle
   const rubber = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.85 });
-  // inner trim ring (inside the camper) + outer flange
-  const fi = new THREE.Mesh(frameGeometry(w + 0.08, h + 0.08, 0.05, 0.022, { r: 0.08, rIn: 0.05 }), rubber);
-  fi.position.z = -WALL_T - 0.013; root.add(fi);
+  // outer flange; the frame in the room is built with the step (interior/bed.js)
   const fo = new THREE.Mesh(frameGeometry(w + 0.08, h + 0.08, 0.05, 0.02, { r: 0.08, rIn: 0.05 }), rubber);
   fo.position.z = 0.008; root.add(fo);
   const pane = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(w + 0.03, h + 0.03, 0.055), 10), new THREE.MeshPhysicalMaterial({ name: 'frontWindowGlass', color: 0x20262a, roughness: 0.03, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide }));
@@ -320,6 +319,8 @@ export function buildWindows(app, group) {
     dinetteExit: buildS4(app, group, 'dinetteExit', 'Dinette (emergency exit)', W.dinetteExit),
     caboverRight: buildS4(app, group, 'caboverRight', 'Cabover passenger', W.caboverRight),
     caboverLeft: buildS4(app, group, 'caboverLeft', 'Cabover driver', W.caboverLeft),
+  // at night the pane is a dark mirror from the room: the step's floor and the curtains stand in it (3105, 3107). The same glass as the fridge's doors, drawn only close by; by day one looks out
+  if (!app.lite) { const glass = darkGlass(app, w + 0.004, h + 0.004, { maxDist: 1.7 }); glass.rotation.y = Math.PI; glass.position.z = -0.0090; glass.visible = false; markDynamic(glass); root.add(glass); app.onUpdate(() => { glass.visible = app.isNight; }); }
     cabThru: buildCabThru(app, group),
   };
   return out;
