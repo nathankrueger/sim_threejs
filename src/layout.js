@@ -147,7 +147,7 @@ export const CEIL = { slope: 0.07, fold: [0.612, 0.70], drop: 0.105, side: 0.19,
 /** The side ceiling lies higher over the bed than the slope from the ridge would have it (joints of wall and ceiling in 3079 and 3088), and level across the cabin, y 3.156, where the
  * nose valance hangs (its straight upper edge in 3085, 8408). The valance's ends are cut square and reach into the corner of wall and ceiling (owner, 662; 3079); the roof's rounded edge right
  * above leaves 2 cm less there than in the middle, so the line falls by that much over the whole width, and up there the wall leans in by 1.4 cm (shell.js). Behind the valance this ends. */
-export const NOSE_END = { z: 1.160 };                  // where the valance's upper edge ends, at either wall
+export const NOSE_END = { z: 1.156 };                  // where the valance's upper edge ends, at either wall. The outer skin is at 1.1585 there: 4 mm more and the leather showed through it (scripts/leaks.mjs)
 const noseLine = (a) => 3.160 - 0.032 * (Math.min(a, NOSE_END.z) / NOSE_END.z) ** 2 - 1.8 * Math.max(0, a - NOSE_END.z);
 const S01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const nearLift = (x, a) => { const w = S01(2.64, 2.77, x) * (1 - S01(2.785, 2.86, x)), y = w && noseLine(a);

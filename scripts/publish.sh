@@ -12,6 +12,8 @@ git -C "$WT" checkout -q --detach "$BRANCH" -f
 ( cd "$WT" && npx vite build --outDir "$NEW" --emptyOutDir ) > "$NEW.log" 2>&1 || { tail -5 "$NEW.log"; echo "NOT PUBLISHED: the build fails"; exit 1; }
 ( cd "$WT" && node scripts/shapes.mjs "$NEW" ) || { echo "NOT PUBLISHED: the ready-made shapes could not be written"; exit 1; }
 ( cd "$WT" && node scripts/shaders.mjs "$NEW" ) || { echo "NOT PUBLISHED: the shader list could not be written"; exit 1; }
+# nothing of the inside may show through the closed shell (a valance's corner did for six hours, 1.5 mm: the check was there, but nobody ran it)
+( cd "$WT" && node scripts/leaks.mjs | tail -4 | cut -c1-400 ) || { echo "NOT PUBLISHED: gaps in the shell"; exit 1; }
 ( cd "$WT" && node scripts/release-check.mjs "$NEW" ) || { echo "NOT PUBLISHED: see above"; exit 1; }
 
 # no slower than before (docs/bench/frames.json); when more triangles are worth it, save the new numbers on purpose: node scripts/frametime.mjs DIR --save

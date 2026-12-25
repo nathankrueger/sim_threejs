@@ -53,3 +53,4 @@ await rig.close();
 console.log(res.perDir.join('  '));
 for (const e of res.list.slice(0, opt.all ? 1e9 : 45)) console.log(`${e.cells} spots, ${e.n} px  ${e.k}\n     at ${JSON.stringify(e.at)}  from ${e.dirs.join(', ')}`);
 console.log(`${res.px} pixels of the inside visible through the shell, ${res.list.length} different places`);
+process.exit(res.px ? 1 : 0);      // scripts/publish.sh lets nothing through that shows

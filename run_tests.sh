@@ -13,7 +13,7 @@ set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 
 # suites in one group run one after another, so at most three browsers are open at once
-GROUPS_OF_SUITES=("walker walk-rig picking intrusions" "black-frames exposure openings-out" "lamps evening openings-in openings-push")
+GROUPS_OF_SUITES=("walker walk-rig picking intrusions swing" "black-frames exposure openings-out joints touch keys" "lamps evening openings-in openings-push rest")
 
 for f in tests/*.test.mjs; do                       # a suite nobody put in a group still runs
   n="$(basename "$f" .test.mjs)"
