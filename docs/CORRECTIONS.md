@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 350 |
+| fixed: the code, the notes or a commit shows it | 354 |
 | fixed?: probably, but nothing on record proves it | 63 |
-| in progress: being worked on, or not yet committed | 12 |
+| in progress: being worked on, or not yet committed | 8 |
 | open: not started | 2 |
 | **Total** | **427** |
 
@@ -40,8 +40,8 @@ How things are counted:
 | Truck body | 43 | – |
 | Lights and lighting | 37 | – |
 | Camera, walking, performance | 36 | 3 |
-| Kitchen | 27 | 3 |
-| Bed and cabover | 23 | 3 |
+| Kitchen | 27 | – |
+| Bed and cabover | 23 | 2 |
 | Entry and screen door | 23 | – |
 | Buttons and controls (UI) | 21 | – |
 | Windows and skylight | 19 | – |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **427** | **14** |
+| **Total** | **427** | **10** |
 
 ## Repeat offenders
 
@@ -532,13 +532,13 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 418 | 12-24 15:21 | 645 | this is glued to the inside of the windshield, not on the outside of it | Truck cab | fixed |
 | 419 | 12-24 17:09 | 649 | some corrections: | Bed and cabover | in progress |
 | 420 | 12-24 17:09 | 650 | (picture only: rear end of the dinette's upper cabinet, a gap with pale bits in it behind the door) | Dinette | in progress |
-| 421 | 12-24 17:09 | 651 | (picture only: pulled-out spice rack, a line across its top from post to post) | Kitchen | in progress |
-| 422 | 12-24 17:09 | 652 | why is the freezer black. it has a light | Kitchen | in progress |
-| 423 | 12-24 17:10 | 653 | the buttons on the range hood are both the same size, and both silver -- they're more the size of the smaller of the two | Kitchen | in progress |
+| 421 | 12-24 17:09 | 651 | (picture only: pulled-out spice rack, a line across its top from post to post) | Kitchen | fixed |
+| 422 | 12-24 17:09 | 652 | why is the freezer black. it has a light | Kitchen | fixed |
+| 423 | 12-24 17:10 | 653 | the buttons on the range hood are both the same size, and both silver -- they're more the size of the smaller of the two | Kitchen | fixed |
 | 424 | 12-24 17:10 | 654 | the support slides down the part on the wall not folds up like oyu have it | Dinette | in progress |
 | 425 | 12-24 17:13 | 655 | this does not look right! | Bed and cabover | in progress |
 | 426 | 12-24 17:16 | 657 | port 5174 is in use | Build and hosting | fixed |
-| 427 | 12-24 17:17 | 658 | the pillow texture is gone, it should have some | Bed and cabover | in progress |
+| 427 | 12-24 17:17 | 658 | the pillow texture is gone, it should have some | Bed and cabover | fixed |
 
 ## For later sessions
 
