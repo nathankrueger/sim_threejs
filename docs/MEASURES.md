@@ -52,11 +52,12 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Ceiling at the ridge | 3.426 = floor + 6 ft 8 (brochure) | 3076, 3085, 3092 | A |
 | Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, the padded roll from \|z\| 0.612 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
 | Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed it ends at x 2.64 | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
-| Nose valance | front at x 2.78, right under the ceiling's cloth (y 3.15 in the middle, 3.08 at the walls); black down to 3.08, the grey board behind it ends level at 3.00 | 3085, 3079, 8408 | A |
+| Nose valance | from wall to wall, its upper edge straight along the ceiling: y 3.152 to 3.160 measured, 3.156 built up to 1.07 m from the middle, then down to 3.10 at the wall, because the roof's rounded edge outside (3.12 there) leaves no more room. Upper edge at x 2.776, leaning forward toward its lower edge. Black down to 3.078, arched from 0.62 m outward to 2.985 at the walls; the grey board behind it ends level at 3.00 | 3085 (upper and lower edges point by point), 8408 (buttons, arch), 3079 and 3083 (how it leans, its ends on the walls) | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
 | Counter top | 2.335 | 3101, 5576, 6178 | A |
 | Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
+| Dinette uppers, doors from the walls and between them | 13.3 cm from the rear wall, 13.7 from the front one, 11.2 between the doors; both doors 78.5 wide, 12 mm larger than their openings on every side | 2340, 3103, 3077 (rear 12.5 to 13.5); 1488, 3077, 3109 (front 13.8); 3103, 1488, 3077 (between them 10.6 to 11.2) | A |
 | Water-heater panel | 8.5 x 7 cm, middle at x 0.710, y 2.258 | 3096, 2338, 6178 | A |
 | Baskets of the spice rack | 0.165, 0.470 and 0.870 above the cabinet's floor | 3072 | C |
 | Fridge | 1.850 to 3.280 | 6518, 5576, 3108 | A |
@@ -74,7 +75,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
 | Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
-| Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305 | 3077, 3095, 3104 | A |
+| Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305; the table's front edge stands 3 cm over the benches | 3077, 3095, 3104 | A |
+| Table's support (Cass Hudson "Dream Dinette", sticker) | wooden box on the wall 50.5 cm wide, 4.4 deep, its cap 2.199 to 2.2195; cream frame 39.5 cm wide, deck to 2.1625, 2.2 deep, window 1.680 to 2.088; the plate that slides in it 37 cm wide, 2.31 to 1.977 with the table up, 35 cm lower as a bed; leg 84 cm, slide under the table 52 cm in front of its foot (up) and 78 cm (down) | 3095, 3102, 3104 (they agree within 5 mm), 3110 | A |
 | Aisle face of benches and spice cabinet | z -0.188 | 3104, 3105, 3095, 3072, 3103 | A |
 | Aisle face of the fridge column and of what stands behind it | z 0.500 (solved: 0.484) | 3108, 3092, 3101 | A |
 | Aisle face of the kitchen's low part: range, sink, forward drawer | z 0.530: fronts at 0.503 to 0.518 (read twice), 21 mm in front of it; the step beside the fridge 0.527 to 0.536 | 2338 with 6178, 2817, 5576 | A |

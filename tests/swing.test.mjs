@@ -64,10 +64,14 @@ test('doors, drawer fronts and lids lie on their cabinets, not in them', { timeo
     for (const [f, id, [X, Y, Z]] of fronts) {
       f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi[Z] - min[Z], far = /medicine/.test(id) ? 7 : 3, back = {}, rim = {}; d.set(0, 0, 0); d[Z] = -1; d.transformDirection(f.matrixWorld);
       const sides = (e2) => ({ left: (k) => [min[X] + e2, L(min[Y], hi[Y], k)], right: (k) => [hi[X] - e2, L(min[Y], hi[Y], k)], bottom: (k) => [L(min[X], hi[X], k), min[Y] + e2], top: (k) => [L(min[X], hi[X], k), hi[Y] - e2] });
-      const cast = (at, k) => { const [u, v] = at(k); a[X] = u; a[Y] = v; a[Z] = hi[Z]; ray.set(a.applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(fixed, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }, mid = (at) => [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => cast(at, k)).sort((x, y) => x - y)[2];      // the middle one of five
+      const cast = (at, k, on = fixed) => { const [u, v] = at(k); a[X] = u; a[Y] = v; a[Z] = hi[Z]; ray.set(a.applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(on, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }, mid = (at) => [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => cast(at, k)).sort((x, y) => x - y)[2];      // the middle one of five
       for (const [n, at] of Object.entries(sides(e))) back[n] = mid(at); for (const [n, at] of Object.entries(sides(-0.004))) rim[n] = mid(at);
       const say = (q) => Object.entries(q).map(([k, v]) => `${k} ${v === Infinity ? 'none' : v.toFixed(1) + ' mm'}`).join(', '), ok = Object.values(back).filter((g) => g > -0.05 && g < far);
       if (ok.length < 3) out.push(`${id}: frame behind the front's back at ${say(back)}`); else max.push([Math.max(...ok), id]); if (Object.values(rim).filter((g) => g < -1).length > 2) out.push(`${id}: sunk into its frame, which stands beside it at ${say(rim)} behind its back`);
+      // the opening behind it may not reach past its edge on any side: one saw past the front dinette door into the cupboard (user, message 650). Where two doors meet, the gap between them has no post
+      const others = fronts.filter(([g]) => g !== f).map(([g]) => g);
+      for (const n of Object.keys(back)) for (const o of [0.0015, 0.004, 0.007]) { const at = sides(-o)[n], next = sides(-0.010)[n], hole = [0.15, 0.32, 0.5, 0.68, 0.85].filter((k) => cast(at, k) > 30 && cast(sides(e)[n], k) > 30 && !(cast(next, k, others) < 30));
+        if (hole.length) { out.push(`${id}: ${n} edge, ${o * 1000} mm outside it one looks into the cabinet`); break; } }
     }
     max.sort((p, q) => q[0] - p[0]); return { out, n: fronts.length, known, lids: fronts.map((f) => f[1]).filter((i) => /ledge|Lid/.test(i)), max: max.slice(0, 2) };
   });

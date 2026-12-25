@@ -194,7 +194,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `picking` | visible controls that cannot be clicked, open or closed |
 | `black-frames` | black flashes while moving, resizing or changing quality |
 | `exposure` | a dark step when walking in through the door |
-| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front or lid set into its cabinet instead of lying on it |
+| `swing` | doors, lids and drawers going through walls, furniture or each other (every neighbouring pair is opened in both orders); a front or lid set into its cabinet instead of lying on it; an opening that reaches past the edge of its door |
 | `engine` | the engine Explode shows: stroke, rod length, firing order, valves clear of the pistons, gears in mesh; nothing built or drawn while Explode is shut, no new shader when it opens, no trace after it closes |
 | `intrusions` | outside parts poking into the cabin and the reverse; the cabin's own ceiling and walls coming out through the skin: from outside they are not drawn, but their shadow stands on it as a dark slit |
 | `roof` | parts on the roof that hover over it or sink into it: a part set on a slope or near the edge must be bent to it (`lieOnRoof` in `camper/exterior/roof-bed.js`); outer skin that counts as indoors |

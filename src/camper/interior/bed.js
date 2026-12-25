@@ -14,7 +14,7 @@ import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
 import { toCreasedNormals } from '../../core/geomfast.js';
 import { K, lmat, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
-import { valance, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
+import { valance, noseBand, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
 import { ZONES, OPENINGS, CEIL, IN } from '../../layout.js';
 import { DINETTE } from './dinette.js';
 
@@ -123,11 +123,13 @@ export function buildBed(ctx) {
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
   slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], ply(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, P + 0.303, zW - 0.003], ply(), { grain: 'z', cast: false });
   { const y1 = 3.022, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }
-  // its front stands at x 2.78 right under the ceiling's cloth, which goes on behind it down the slope; black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3085, 8408)
-  { const yV = 3.150; hangValance(root, valance(2 * zW - 0.012, { depth: 0.15, hEnd: 0.150, hMid: 0.070, flat: 0.10, straight: true, top: (z) => K.ceil(2.782, z) + 0.004 - yV }), [2.93, yV, 0], -Math.PI / 2, 'noseValance'); }
+  // its upper edge lies straight along the ceiling at x 2.776 from wall to wall; from there it leans forward, 36 cm to the metre, until its tips rest on the nose's slope (in the photos up to 70:
+  // the slope as built, taken from outside, leaves no more room). Black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3083, 3085, 8408)
+  { const x = (y) => 2.776 + 0.36 * (3.157 - y), top = (z) => { let y = 3.157; for (let i = 0; i < 8; i++) y = K.ceil(x(y), z) + 0.003 - 0.1 * Math.max(0, Math.abs(z) - 1.15); return y; };
+    hangValance(root, noseBand({ hw: zW - 0.0015, top, x }), [0, 0, 0], 0, 'noseValance').traverse((o) => { o.userData.fitted = true; }); }      // it already keeps inside the shell: nose.js would bend its ends into the room
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];
-    const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.78 - 0.030);        // stops 3 cm short of the nose valance (its front board stands at x 2.78), wallpaper shows between them (3079)
+    const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.716);        // its front corner meets the nose valance's upper edge for the eye; lower down a wedge of wallpaper shows between the two (3079, 3083)
     hangValance(root, valance(vb - va, { depth: 0.125, hEnd: 0.113, hMid: 0.050 }), [(va + vb) / 2, w.y[1] + 0.077, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance');
   }
   // ================================================================== side ledges under the windows, 2 lift lids each (3079, 3083, 3088, 3089)

@@ -79,7 +79,7 @@ export function buildLights(ctx) {
   L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [DU.x[0] + 0.091, duY, K.DUF - 0.046], [DU.x[0] + 0.40, K.tableTop, -0.70]);
   L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.110, duY, K.DUF - 0.046], [DU.x[1] - 0.42, K.tableTop, -0.70]);
   // two in the cabover, one over each side window, long axis across, on the flat strip between the padded rib and the side wall (3079, 3085, 3089)
-  for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.355, K.ceil(2.355, 0.914) + 0.0032, side * 0.914], { rotY: Math.PI / 2, tilt: -0.101, roll: side * Math.atan(CEIL.side), group: 'Bed', intensity: 0.7, distance: 3.2 });
+  for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.355, K.ceil(2.355, 0.914) + 0.0032, side * 0.914], { rotY: Math.PI / 2, tilt: -0.101, roll: side * Math.atan((K.ceil(2.355, 0.864) - K.ceil(2.355, 0.964)) / 0.1), group: 'Bed', intensity: 0.7, distance: 3.2 });
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {      // in the corner under the two valances, clear of both
     const w = OPENINGS.windows[key];
     L['gooseneck' + side] = bedReader(side < 0 ? 'int.readerBedLeft' : 'int.readerBedRight', `Bed reading light (${side < 0 ? 'driver' : 'passenger'})`, side, [w.x[1] + 0.071, w.y[1] - 0.089], [w.x[1] - 0.10, K.PLAT + 0.25, side * 0.50]);
