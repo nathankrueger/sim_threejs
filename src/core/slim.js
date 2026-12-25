@@ -6,17 +6,19 @@
 //   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
 import * as THREE from 'three';
 import { attempt, stage } from './attempt.js';
+import { trueSize } from './smallcanvas.js';
 
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularIntensityMap', 'sheenColorMap'];
 const eachTexture = (root, f) => { const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of SLOTS) { const t = m[k]; if (t?.isTexture && !seen.has(t)) { seen.add(t); f(t, k); } } }); };
 const isCanvas = (i) => typeof HTMLCanvasElement !== 'undefined' && i instanceof HTMLCanvasElement, isImage = (i) => isCanvas(i) || (typeof HTMLImageElement !== 'undefined' && i instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap);
 
+export const PICTURE = () => 640 * 1024 >> attempt.level;
 /** Pictures that show something (colour, print, light) keep more pixels than those that only shape a surface. Screens that are redrawn stay as they are. */
-export function shrinkTextures(root, { picture = 640 * 1024 >> attempt.level, surface = 256 * 1024 >> attempt.level } = {}) {
+export function shrinkTextures(root, { picture = PICTURE(), surface = 256 * 1024 >> attempt.level } = {}) {
   const live = new Set(), role = new Map(); let before = 0, after = 0;
   eachTexture(root, (t, k) => { const s = t.source; if (t.userData.live || t.userData.whole) live.add(s); if (!isImage(s.data)) return; const pic = k === 'map' || k === 'emissiveMap' || k === 'alphaMap'; role.set(s, { pic: pic || role.get(s)?.pic, list: [...(role.get(s)?.list || []), t] }); });
   for (const [s, { pic, list }] of role) {
-    const i = s.data, w = i.width, h = i.height, cap = pic ? picture : surface; before += w * h; if (live.has(s) || w * h <= cap) { after += w * h; continue; }
+    const i = s.data, [w, h] = trueSize(i), cap = pic ? picture : surface; before += w * h; if (live.has(s) || w * h <= cap) { after += w * h; continue; }
     const k = Math.sqrt(cap / (w * h)), pot = (n) => (THREE.MathUtils.isPowerOfTwo(n) ? THREE.MathUtils.floorPowerOfTwo(Math.max(4, n * k * 1.2)) : Math.max(4, Math.round(n * k)));
     const c = document.createElement('canvas'); c.width = pot(w); c.height = pot(h); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height);
     for (const t of list) t.dispose();                    // the chip may hold it already, at its old size: a smaller copy written into that place covers only a corner of it (user, iPhone: "white band", the forest's sky lying on the ground)

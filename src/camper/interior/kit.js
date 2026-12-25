@@ -624,7 +624,7 @@ export function worldBox(obj) { obj.updateWorldMatrix(true, true); return new TH
 // Small dynamic canvas helper for LCDs (emissive screens)
 // ---------------------------------------------------------------------------
 export function lcd(w, h, pxW, pxH, { glow = 1.6 } = {}) {
-  const c = document.createElement('canvas'); c.width = pxW; c.height = pxH;
+  const c = document.createElement('canvas'); c.width = pxW; c.height = pxH; c.full = true;
   const ctx = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.userData.live = true;

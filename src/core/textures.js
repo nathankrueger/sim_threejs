@@ -133,7 +133,7 @@ export function decalTexture(key, w, h, draw) {
 /** Dynamic canvas screen (TV, cluster, monitor panel). Call .update() after drawing. */
 export function screenCanvas(w, h) {
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
+  c.width = w; c.height = h; c.full = true;
   const g = c.getContext('2d');
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

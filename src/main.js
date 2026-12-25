@@ -14,7 +14,8 @@ import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
 import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
-import { shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
+import { paintSmall, paintedAll } from './core/smallcanvas.js';
+import { PICTURE, shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
@@ -65,7 +66,7 @@ const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', pho
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
 lap('download'); if (ready) await within(ready, 300); lap('shelf'); say('Building the rig');      // a third of a second at most: they save a whole one
  await new Promise((r) => setTimeout(r, 20));
-const t0 = performance.now(); lap('wood');
+const t0 = performance.now(); lap('wood'); if (app.quality === 'mobile') paintSmall(PICTURE());
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
   if (only && !only.includes(name)) continue;
@@ -109,7 +110,7 @@ say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
 await arrived(); try { app.gi?.update(); } catch (e) { console.warn('[gi]', e.message); } lap('forest and light');      // (which of the two came first must not show: the mix of the baked light asks whether the photo's day is on)
  const phone = app.quality === 'mobile';
-if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
+if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); paintedAll(); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 await new Promise((r) => setTimeout(r, 30)); lap('slim');
 if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
