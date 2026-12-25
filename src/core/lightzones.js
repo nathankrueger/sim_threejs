@@ -358,7 +358,7 @@ vec3 lzLensSpecular( vec3 to, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, floa
 
 /** what a material's own shader changes were before the light was added: batch.js needs them again for its copy */
 export const ownCompile = new WeakMap();
-// `userData.room`: a material that knows better than the light zones' boxes where it is. 0 outdoors, 1 camper, 2 cab; OUTSIDE: a skin of the cab, its front face outdoors, its
+// `userData.room`: a material that knows better than the light zones' boxes where it is. 0 outdoors, 1 camper (but not in Explode), 2 cab; OUTSIDE: a skin of the cab, its front face outdoors, its
 // back in the cab; INSIDE: cab, however far it reaches (but not in Explode). A number, not a line of its own in the shader, so that all of them share one program.
 export const OUTSIDE = 3, INSIDE = 4;
 // The far side of a pane (twosided.js, `farSide`) is a number too (`ownSide` -1). three writes a program of its own for it (FLIP_SIDED); the finished build leaves that out
@@ -370,7 +370,7 @@ function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
   const noSun = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
-  const room = { value: m.userData.room ?? -1 };
+  const own = m.userData.room ?? -1, room = own === 1 ? { get value() { return lzExplode.value > 0.5 ? -1 : 1; } } : { value: own };      // in Explode everything stands outdoors
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = function (shader, renderer) {                          // `this` is m or its twin for the far side (twosided.js), which differs in nothing but the side
     if (prev) prev.call(m, shader, renderer); shader.uniforms.noSun = noSun; shader.uniforms.ownRoom = room; shader.uniforms.ownSide = { value: this?.farSide ? -1 : 1 };

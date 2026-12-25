@@ -13,9 +13,9 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
 import { toCreasedNormals } from '../../core/geomfast.js';
-import { K, lmat, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, ceilStops } from './kit.js';
+import { K, lmat, woodDark, ply, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, walkable, solid, meshBox, boxGeo, mergeAt, layTiles, ceilWall, ceilBead, wallBead, ceilStops } from './kit.js';
 import { valance, noseBand, duvet, pillow, clothMat, worldUV, vnoise } from './soft.js';
-import { ZONES, OPENINGS, CEIL, IN } from '../../layout.js';
+import { ZONES, OPENINGS, CEIL, IN, NOSE_END, noseLean } from '../../layout.js';
 import { DINETTE } from './dinette.js';
 
 export const STEP_X = DINETTE.front.x0 + 0.028;      // the step before the bed ends 3 cm in front of the bench's corner (3095)
@@ -122,11 +122,11 @@ export function buildBed(ctx) {
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
   slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], ply(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, P + 0.303, zW - 0.003], ply(), { grain: 'z', cast: false });
-  { const y1 = 3.022, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }
+  { const y1 = 2.9995, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }      // ends behind the grey board: higher up it cut through the valance's rolled edge (owner, 662)
   // its upper edge lies straight along the ceiling at x 2.776 from wall to wall; from there it leans forward, 36 cm to the metre, until its tips rest on the nose's slope (in the photos up to 70:
   // the slope as built, taken from outside, leaves no more room). Black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3083, 3085, 8408)
-  { const x = (y) => 2.776 + 0.36 * (3.157 - y), top = (z) => { let y = 3.157; for (let i = 0; i < 8; i++) y = K.ceil(x(y), z) + 0.003 - 0.1 * Math.max(0, Math.abs(z) - 1.15); return y; };
-    hangValance(root, noseBand({ hw: zW - 0.0015, top, x }), [0, 0, 0], 0, 'noseValance').traverse((o) => { o.userData.fitted = true; }); }      // it already keeps inside the shell: nose.js would bend its ends into the room
+  { const x = (y) => 2.776 + 0.36 * (3.157 - y), top = (z) => { const a = Math.min(Math.abs(z), NOSE_END.z); let y = 3.157; for (let i = 0; i < 8; i++) y = K.ceil(x(y), a) + 0.003; return y; };
+    hangValance(root, noseBand({ hw: zW - 0.0015, end: NOSE_END.z, top, x }), [0, 0, 0], 0, 'noseValance').traverse((o) => { o.userData.fitted = true; }); }      // it already keeps inside the shell: nose.js would bend its ends into the room
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];
     const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.716);        // its front corner meets the nose valance's upper edge for the eye; lower down a wedge of wallpaper shows between the two (3079, 3083)
@@ -218,6 +218,9 @@ export function buildBed(ctx) {
     const hole = new THREE.CircleGeometry(0.0043, 20).rotateY(Math.PI / 2), head = new THREE.SphereGeometry(0.0028, 14, 8).scale(0.42, 1, 1), hz = [-0.700, -0.354, -0.006, 0.349, 0.696], sz = [0.040, 0.274, 0.475];
     root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0194, yR + 0.016, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', map: ht, roughness: 0.9 })));
     root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0004, yT + 0.006, z]])), new THREE.MeshStandardMaterial({ name: 'wallScrew', color: 0x8a857b, roughness: 0.5, metalness: 0.4 }))); }
+  // and along both side walls: under the ceiling as far as the nose valance, and down the joint with the nose's slope to the ledge (3079, 3083; owner, 662)
+  for (const side of [1, -1]) { const x0 = side > 0 ? E + 0.004 : cxc, zc = (x) => zW - noseLean(x, 3.12) - 0.002, up = Array.from({ length: 25 }, (_, i) => x0 + (2.768 - x0) * i / 24);
+    wallBead(root, side, up.map((x) => [x, K.ceil(x, zc(x)) + 0.003]), noseLean); wallBead(root, side, [2.985, 2.503].map((y) => [noseX(y) - 0.0095, y])); }
   ceilBead(root, E, 0.004, -zW + 0.004, zW - 0.004); ceilBead(root, WX - 0.0005, -0.0035, K.DUF - 0.010, K.UF + 0.010);
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.0015, yBot: P + 0.185, zStow: oz0 - 0.078, zFull: oz1 + 0.056 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });

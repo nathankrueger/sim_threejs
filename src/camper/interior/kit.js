@@ -181,6 +181,15 @@ export function ceilBead(parent, x, d, z0, z1) {
   const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'ceilingBead'; m.receiveShadow = true; parent.add(m); return m;
 }
 
+/** The same bead along a joint of the side wall (side 1: passenger, -1: driver): a strip 8.5 mm wide and 3 mm thick on the wall, below a path [[x, y], ...] that runs forward. `lean(x, y)`: how far the wall stands in. */
+export function wallBead(parent, side, path, lean = () => 0) {
+  const v = [], ix = [], n = path.length, W = 0.0085, at = path.map(([x, y], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [[x - dy / l * 0.004, y + dx / l * 0.004], [x + dy / l * W, y - dx / l * W]]; });      // [a little beyond the joint, the free edge]
+  const P = ([x, y], d) => [x, y, side * (K.zR - lean(x, y) - d)], quad = (A, B, C, D) => { const o = v.length / 3; v.push(...A, ...B, ...C, ...D); ix.push(...(side > 0 ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2])); };
+  for (let i = 0; i + 1 < n; i++) { const [a, b] = at[i], [c, d] = at[i + 1]; quad(P(a, 0.003), P(c, 0.003), P(d, 0.003), P(b, 0.003)); quad(P(b, 0.003), P(d, 0.003), P(d, -0.002), P(b, -0.002)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'wallBead'; m.receiveShadow = true; parent.add(m); return m;
+}
+
 /** Lay the wood-look floor tiles on a slab: rows along `run` ('x' or 'z'), the first row's edge and the tiles' origin at `at` = [x, z] (world). */
 export function layTiles(mesh, run, at) {
   const P = mesh.geometry.attributes.position, N = mesh.geometry.attributes.normal, U = mesh.geometry.attributes.uv, T = 2.4;   // materials.js DENSITY counts in 2.4 m
