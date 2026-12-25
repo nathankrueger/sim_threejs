@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openRig } from './rig.mjs';
 
-const CUT = { demisterLeaf: 'a pattern that fills its grille and runs under the frame' };
+const CUT = { demisterLeaf: 'a pattern that fills its grille and runs under the frame', dashParting: 'no lettering: the fine line over the joint between dash and end piece, which runs on to both ends' };
 
 test('no lettering in the cab is cut off or buried', { timeout: 200000 }, async (t) => {
   const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&only=truck&nomerge&nobatch&nolz&nowarm&noheat&nofast&nosplit'); t.after(() => rig.close());
