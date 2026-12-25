@@ -1,5 +1,5 @@
 // Inside the little cubby by the entry door (3070): a mitred edging of solid oak round the opening, a brown roller catch under its top, and on the papered floor
-// the HappiJac's cream remote with its dark key pad: two rows of six round keys, blue up and red down, the last pair diamonds. Drawn only while the door is open.
+// the HappiJac's cream remote with its dark key pad: two rows of six round keys, blue up and red down, the last pair diamonds. Catch and remote are drawn only while the door is open.
 import * as THREE from 'three';
 import { lmat, wood, mergeAt, boxGeo } from './kit.js';
 
@@ -19,7 +19,7 @@ function edging([x0, x1], [y0, y1], w, d) {
 export function buildRemoteCubby(ctx) {
   const { run, x, y, door } = ctx.cubby, g = new THREE.Group(); g.name = 'remoteCubby'; g.visible = false; g.userData.mergeKids = true; run.add(g);
   const add = (geo, m, name, to = g) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = q.receiveShadow = true; to.add(q); return q; };
-  add(edging(x, y, 0.0088, 0.0340), wood(), 'cubbyEdging');
+  add(edging(x, y, 0.0088, 0.0340), wood(), 'cubbyEdging', run);      // always there: the door's hinges are screwed to it
   const brown = new THREE.MeshStandardMaterial({ name: 'catchBrown', color: 0x4a2a1c, roughness: 0.5 }), top = y[1] - 0.0012;
   add(mergeAt([[boxGeo(0.0290, 0.0030, 0.0150, { r: 0.0008, tile: 1 }), [1.6000, top - 0.0015, -0.0440]], ...[-1, 1].map((s) => [boxGeo(0.0112, 0.0150, 0.0120, { r: 0.0026, tile: 1 }), [1.6000 + s * 0.0072, top - 0.0100, -0.0440]])]), brown, 'cubbyCatch');
   { const s = add(mergeAt([[boxGeo(0.0300, 0.0100, 0.0012, { tile: 1 }), [0, 0, -0.0006]], [boxGeo(0.0036, 0.0060, 0.0110, { r: 0.0010, tile: 1 }), [0, 0, -0.0062]]]), lmat('hingeNickel'), 'cubbyStrike', door.pivot); s.position.set(1.6000 - 1.4007, 1.9235 - 1.78675, 0); }
