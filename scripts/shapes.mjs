@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import { unpack } from '../src/core/unpack.js';
 
 const zig = (d) => ((d << 1) ^ (d >> 31)) >>> 0;
-/** results (key, check, r) → { head, body }: see unpack.js */
+/** results (key, check, r) → { head, body }: see unpack.js. An item: name and number, check, the result, how many arrays there are up to and with it */
 export function pack(list) {
   const T = [], R = [], X = [], W = [], arrays = [];
   const add = (a, s, index) => { const n = a.length, kind = a.constructor.name;
@@ -14,7 +14,7 @@ export function pack(list) {
     return arrays.length - 1; };
   const walk = (r) => { if (r === null || typeof r !== 'object') return r === undefined ? null : r; if (ArrayBuffer.isView(r)) return { $: 'a', a: add(r, 1) }; if (Array.isArray(r)) return r.map(walk); if (r.$ === 'things') return { ...r, of: r.of.map(([k, v]) => [k, walk(v)]) };
     return { ...r, at: r.at.map(([k, a, s, norm]) => [k, add(a, s), s, norm]), ix: r.ix ? add(r.ix, 1, true) : null }; };
-  const items = list.map(({ key, check, r }) => [key, check, walk(r)]);
+  const items = list.map(({ key, check, r }) => [key, check, walk(r), arrays.length]);
   const planes = (u) => { const n = u.length, o = Buffer.alloc(n * 4); for (let i = 0; i < n; i++) { const z = u[i]; o[i] = z; o[n + i] = z >>> 8; o[2 * n + i] = z >>> 16; o[3 * n + i] = z >>> 24; } return o; };
   const t = Buffer.from(Uint8Array.from(T).buffer), r = planes(R), x = planes(X), w = Buffer.concat(W); return { head: { items, arrays, T: [0, T.length], R: [t.length, R.length], X: [t.length + r.length, X.length], W: [t.length + r.length + x.length, w.length] }, body: Buffer.concat([t, r, x, w]) };
 }

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 const here = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, OFF = !here || here.has('nomade'), SOME = here?.get('made')?.split(',');      // ?made=a,b: only these, to find out which one is not what it should be
-const turn = new Map(), kept = new Map(); let deep = 0, tape = null, arrays = null; export const shelf = { had: 0, computed: 0, wrong: 0, late: 0, open: false };
+const turn = new Map(), kept = new Map(); let deep = 0, tape = null, shut = false; const arrays = new Map(); export const shelf = { had: 0, computed: 0, wrong: 0, late: 0, open: false };
 /** scripts/shapes.mjs and scripts/madecost.mjs: write everything down */
 export const record = (list) => { tape = list; };
 if (typeof window !== 'undefined' && window.__tape) record(window.__tape);
@@ -31,16 +31,16 @@ export function flat(r) {
 const ODD = { undefined, NaN, Infinity, '-Infinity': -Infinity, '-0': -0 };
 /** and back; `A`: the arrays that have arrived */
 function full(q, A) {
-  if (q === null || typeof q !== 'object') return q; if (Array.isArray(q)) return q.map((v) => full(v, A)); if (q.$ === 'a') return A[q.a]; if (q.$ === 'odd') return ODD[q.v]; if (q.$ === 'things') return Object.fromEntries(q.of.map(([k, v]) => [k, full(v, A)]));
-  const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of q.at) g.setAttribute(k, new THREE.BufferAttribute(A[a], n, !!norm)); if (q.ix !== null) g.setIndex(new THREE.BufferAttribute(A[q.ix], 1)); for (const [a, b, c] of q.groups) g.addGroup(a, b, c); if (q.name) g.name = q.name; if (q.more !== '{}') g.userData = JSON.parse(q.more);
+  if (q === null || typeof q !== 'object') return q; if (Array.isArray(q)) return q.map((v) => full(v, A)); if (q.$ === 'a') return A.get(q.a); if (q.$ === 'odd') return ODD[q.v]; if (q.$ === 'things') return Object.fromEntries(q.of.map(([k, v]) => [k, full(v, A)]));
+  const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of q.at) g.setAttribute(k, new THREE.BufferAttribute(A.get(a), n, !!norm)); if (q.ix !== null) g.setIndex(new THREE.BufferAttribute(A.get(q.ix), 1)); for (const [a, b, c] of q.groups) g.addGroup(a, b, c); if (q.name) g.name = q.name; if (q.more !== '{}') g.userData = JSON.parse(q.more);
   if (q.box) g.computeBoundingBox(); if (q.ball) g.computeBoundingSphere(); return g;
 }
 
 /** core/shelf.js: they have arrived. (What has been asked for already is no longer needed) */
-export function fill({ items, arrays: A }) { arrays = A; for (const [key, check, q] of items) { const [name, n] = key.split(' '); if (+n >= (turn.get(name) || 0)) kept.set(key, [check, q]); } shelf.open = true; shelf.here = Math.round(performance.now()); }
+export function fill({ items, arrays: A, more }) { if (shut) return; for (const [i, a] of A) arrays.set(i, a); for (const [key, check, q] of items) { const [name, n] = key.split(' '); if (+n >= (turn.get(name) || 0)) kept.set(key, [check, q]); } shelf.open = true; if (!shelf.here) shelf.here = Math.round(performance.now()); if (!more) shelf.all = Math.round(performance.now()); }
 export const wanted = () => !OFF && !tape;
 /** the rig stands: what nobody asked for goes */
-export function closeShelf() { shelf.open = false; shelf.left = kept.size; kept.clear(); arrays = null; }
+export function closeShelf() { shelf.open = false; shelf.left = kept.size; kept.clear(); arrays.clear(); shut = true; }
 
 /** ?made=check: compute everything all the same, and say what is not equal */
 function apart(a, b, at = '') {
