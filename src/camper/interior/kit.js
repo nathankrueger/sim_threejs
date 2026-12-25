@@ -244,19 +244,20 @@ export function lx(run, worldAlong) {
 // Shaker door / drawer front geometry (merged: 4 frame pieces + recessed panel)
 // Centered at origin, face toward +z, back at z = -t/2.
 // ---------------------------------------------------------------------------
+const PANEL_IN = 0.0095;
 export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null } = {}) {   // not cached: every door gets its own boards
   const r = rail ?? Math.min(0.058, Math.min(w, h) * 0.2);
   let geo;
   if (flat || w < 0.12 || h < 0.09) {
     geo = boxGeo(w, h, t, { grain: w > h ? 'x' : 'y', r: 0.0025 });
   } else {
-    const inset = 0.006;
+    const inset = PANEL_IN, back = 0.0045;      // the panel, 5 mm thick, sits deep in its frame (3122, 3068: 1 cm of the lower rail's upper edge shows) and lies a little back on the inside too (3070, 3083)
     const parts = [
       [boxGeo(r, h, t, { grain: 'y', r: 0.002 }), [-w / 2 + r / 2, 0, 0]],
       [boxGeo(r, h, t, { grain: 'y', r: 0.002 }), [w / 2 - r / 2, 0, 0]],
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, h / 2 - r / 2, 0]],
       [boxGeo(w - 2 * r, r, t, { grain: 'x', r: 0.002 }), [0, -h / 2 + r / 2, 0]],
-      [boxGeo(w - 2 * r + 0.004, h - 2 * r + 0.004, t - inset, { grain: w > h ? 'x' : 'y' }), [0, 0, -inset / 2]],   // wide lift-up doors: the figure lies down (3085, 3103, 2340)
+      [boxGeo(w - 2 * r + 0.004, h - 2 * r + 0.004, t - inset - back, { grain: w > h ? 'x' : 'y' }), [0, 0, (back - inset) / 2]],   // wide lift-up doors: the figure lies down (3085, 3103, 2340)
       ...(mid == null ? [] : [[boxGeo(w - 2 * r, r, t - 0.0004, { grain: 'x', r: 0.002 }), [0, mid, 0]]]),   // mid rail (tall two-panel doors)
     ];
     geo = mergeAt(parts);
@@ -412,6 +413,11 @@ export function hollowBox(parent, x0, x1, y0, y1, depth, { t = 0.012, mat: m = n
   return g;
 }
 
+/** A big upright board of the solid oak (its darker stain round the bed): laid on one of the wide flame-figured panels of the board picture, clear of the narrow boards and the sawn ends beside them. */
+export function flamePanel(mesh) {
+  const P = mesh.geometry.attributes.position, U = mesh.geometry.attributes.uv, b = new THREE.Box3().setFromBufferAttribute(P), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), wide = s.x > s.z ? 'getX' : 'getZ', mid = s.x > s.z ? c.x : c.z, fit = Math.min(1, 1.19 / s.y);
+  for (let i = 0; i < P.count; i++) U.setXY(i, 1 + (P.getY(i) - c.y) * fit / 0.6, 0.5 + (P[wide](i) - mid) / 0.6); return mesh;
+}
 /** Face frame slab (local) covering rect with rectangular holes. Front at z=0. */
 export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material = null, step = null } = {}) {   // step = [x, y]: left of x the board ends at height y
   const s = new THREE.Shape();
@@ -485,7 +491,7 @@ export function hingedDoor(o) {
     pivot.add(p); targets.push(p);
   }
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
-  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP, over: o.over, box: o.box });
+  const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP, over: o.over, deep: o.deep, box: o.box });
   if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
   if (o.catches && hinges) for (const s of [-1, 1]) { const ends = o.catches === 'ends', dx = sgn * (w - (ends ? 0.036 : 0.030)), dy = s * (h / 2 - (ends ? 0.030 : 0.060)); rollerCatch(o.run, pivot, { x: hingeX + dx, y: (o.y0 + o.y1) / 2 + dy, at: [dx, dy, 0], wall: ends ? [0, s * 0.018] : [sgn * 0.019, 0], upright: !ends }); }      // 'side': on the cabinet's side; 'ends': under the top and on the floor, where two doors meet
   // concealed hinges carry the door sideways as it swings: open, it stands in front of its own cabinet, not beside the edge where a neighbour hangs
@@ -543,9 +549,10 @@ export function tipDoor(o) {
   const targets = [door];
   if (o.pull !== false) {
     const p = makePull(o.pull?.len ?? PULL, false);
-    p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, o.pull?.centered && !o.flat ? t - 0.006 : t);      // in the middle it stands on the recessed panel
+    p.position.set(0, o.pull?.centered ? h / 2 : h - 0.035, o.pull?.centered && !o.flat ? t - PANEL_IN : t);      // in the middle it stands on the recessed panel
     pivot.add(p); targets.push(p);
   }
+  if (o.catches) for (const s of [-1, 1]) rollerCatch(o.run, pivot, { x: (o.x0 + o.x1) / 2 + s * (w / 2 - 0.030), y: o.y1 - 0.034, at: [s * (w / 2 - 0.030), h - 0.034, 0], wall: [s * (0.030 - o.over), 0] });
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(30);
   // the same nickel hinges as on the other doors, along the lower edge: a lift-up door's, turned upside down. Their plates sit on the edge of the face frame
   let hinges = null; if (o.over) { const T = new THREE.Group(), K2 = new THREE.Group(); T.rotation.z = K2.rotation.z = Math.PI; T.userData.static = true; o.run.add(T); pivot.add(K2);
