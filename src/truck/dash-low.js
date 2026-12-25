@@ -21,7 +21,7 @@ const yCrease = (z) => CREASE - 0.122 * (z + 0.753);
 /** half width where the panel turns the corner, and the line at the door where the end piece begins (dash-end.js); both measured in 7874 and 5490 */
 const zCorner = (y) => lerp(0.7720, 0.7580, ss(1.3100, 1.3950, y)) - 0.0045 * ss(1.4500, 1.4660, y);      // at the very top it draws in with the vent's ring, or its corner looks out between ring and pad (691)
 export const nearEdge = (() => { const c = new THREE.CatmullRomCurve3([[3.5525, 1.490], [3.5465, 1.4725], [3.5265, 1.420], [3.5030, 1.355], [3.4895, 1.325], [3.4825, 1.295], [3.4890, 1.262], [3.5140, 1.220], [3.5410, 1.176], [3.5900, 1.100], [3.6600, 1.003], [3.6690, 0.990]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(240); return (y) => { let i = 1; while (i < 240 && c[i].y > y) i++; const a = c[i - 1], b = c[i], t = Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y || 1))); return lerp(a.x, b.x, t); }; })();
-export const nearZ = (y) => lerp(0.7700, 0.7650, ss(1.320, 1.400, y)), FOOT = { L: 1.0500, R: 1.0020 };
+export const nearZ = (y) => lerp(0.7700, 0.7630, ss(1.320, 1.400, y)), FOOT = { L: 1.0500, R: 1.0020 };
 /** heights at which flank and end piece both have their points, so that the joint between them stays even */
 export const RUNGS = (low) => [1.4725, 1.4705, 1.462, 1.450, 1.438, 1.424, 1.405, 1.384, 1.370, 1.357, 1.346, 1.338, 1.331, 1.325, 1.319, 1.313, 1.306, 1.297, 1.287, 1.274, 1.262, 1.249, 1.236, 1.222, 1.205, 1.1865, 1.1745, 1.150, 1.120, 1.090, 1.070, 1.060].filter((y) => y > low + 0.009).concat(low > 1.03 ? [] : [1.036, 1.020], [low + 0.006, low + 0.003, low]);
 
