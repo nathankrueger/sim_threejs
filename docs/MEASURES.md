@@ -28,9 +28,10 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | … its outer 18 cm | sweep back from \|z\| 1.05 to x 1.290 / 1.360 at the corner | 8450, 9458, 2824 | B |
 | Lower rear box, front edge | x -1.240 at the top, -1.275 at the bottom, both sides alike | 2824, 9458, 1370, 5546, 5683, 8489 | A |
 | Lower rear box, underside | y 0.970 | 2824, 9458, 5683; drawing: 23.25 in below the wing | A |
-| Basement behind x -0.545 | 9 cm wider on both sides, upright end face | 9458, 2824, 5683, 5421 | B |
+| Basement behind x -0.545 | 9 cm wider on both sides, upright end face; its outer edge rounded by 12 mm (the light falls off within 6 px of 1.8 mm in 2824, 10 px of 2 mm across both faces in 9458), the inner corner no more than 1 cm, built 8 mm (inferred) | 9458, 2824, 5683, 5421 | B |
 | Half width at the seam | 1.236; leans in 3.8 cm per metre above, 4.2 below | 5813, 5597 | A |
 | Seam moulding | y 2.035 at the rear, 2.482 in front; step from x 0.480 to 0.672 | eight photos | A |
+| Its profile | 35 mm high: a flange of 9 mm above and below, a half-round bead of 16 mm between two grooves of 1 mm; every outer edge rolls over (radius about 5 mm), no flat face with a crease. How far it stands out is not measured: 12 mm at the flanges, 16 at the bead, as before | 5813 (light and dark line by line, 1.2 mm per pixel), 8489, 3060 | B |
 | Side edge of the roof | y 3.287 at the rear, 3.312 at x 1.45, crisp corner x 2.765, y 3.175 | 5546, 9458, 1370, 2824 | A |
 | Middle of the roof | low gable, 3.44 at the rear, 3.46 at most; step at \|z\| 0.64 to 0.68; shoulders fall 19 cm per metre | 5597, 5813, 8489, 5614 | B |
 | Cabover underside | y 2.143 | drawing: 46 in | A |
@@ -152,3 +153,5 @@ Behind the bumper one looks into a dark recess: the sill under the end of the be
 For whoever builds the single parts:
 
 - Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.
+- A low step in the upper mould along the front part, about 3 cm above the seam moulding, on both sides, along the slanting piece and round the nose: below it the fiberglass stands a little proud. It is a soft slope 2 cm high, y 2.515 to 2.535 at x 1.2, 1.8 and 2.4 alike; it catches the sky (240 beside 215 in 9458) and is darker than the wall in low sun (5683). On the nose it shows as a dark band between two soft edges (8450, 6271, 2772, 1957). Photos 9458, 2824, 1370, 8489, 5683, 5965. How far it stands out could not be read, a few millimetres. Nothing like it along the rear part (5813, 8489).
+- The step in the rear wall is a flat slope 3.5 to 5 cm wide between two soft edges, each a fine bright line about 8 mm wide (5911); built as one even curve.
