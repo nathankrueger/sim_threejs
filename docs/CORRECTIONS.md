@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 429** · screenshots sent: **266** · videos sent: **4** · as of message 667, 2026-12-24 20:44
+**Fixes suggested by human: 438** · screenshots sent: **273** · videos sent: **4** · as of message 687, 2026-12-24 21:53
 
-That is 429 corrections in 667 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 382 of the 667 messages, or 57%, contain at least one.
+That is 438 corrections in 687 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 390 of the 687 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 360 |
-| fixed?: probably, but nothing on record proves it | 63 |
-| in progress: being worked on, or not yet committed | 4 |
+| fixed: the code, the notes or a commit shows it | 369 |
+| fixed?: probably, but nothing on record proves it | 65 |
+| in progress: being worked on, or not yet committed | 2 |
 | open: not started | 2 |
-| **Total** | **429** |
+| **Total** | **438** |
 
 ## By day
 
@@ -28,8 +28,8 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 20:44) | 80 | 47 | 46 |
-| **Total** | **667** | **266** | **429** |
+| Thu 24 Dec (until 21:53) | 100 | 54 | 55 |
+| **Total** | **687** | **273** | **438** |
 
 ## By area
 
@@ -37,24 +37,24 @@ How things are counted:
 |---|---:|---:|
 | Cabinets and drawers | 47 | – |
 | Camper shell, roof and trim | 45 | – |
-| Truck body | 44 | – |
+| Truck body | 45 | – |
+| Camera, walking, performance | 38 | 1 |
 | Lights and lighting | 37 | – |
-| Camera, walking, performance | 36 | 3 |
 | Kitchen | 27 | – |
 | Bed and cabover | 24 | – |
-| Entry and screen door | 23 | – |
+| Entry and screen door | 24 | – |
 | Buttons and controls (UI) | 21 | – |
+| Truck cab | 21 | – |
 | Windows and skylight | 19 | – |
-| Truck cab | 17 | – |
 | Dinette | 16 | 1 |
 | Bath | 15 | – |
 | Dots, dashes and shimmer | 14 | 1 |
 | Build and hosting | 13 | 1 |
-| Propane and outside hatches | 12 | – |
+| Propane and outside hatches | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **429** | **6** |
+| **Total** | **438** | **4** |
 
 ## Repeat offenders
 
@@ -79,13 +79,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 429 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 438 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 35 times, in 35 messages. 23 of those messages contain a correction.
+"lol" was used 36 times, in 36 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -495,8 +495,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 381 | 12-23 20:11 | 584 | this got messed up | Propane and outside hatches | fixed |
 | 382 | 12-23 22:23 | 585 | the white lights in the cab can be in 3 positions: off, 1 light on, 2 lights on. please add this. | Lights and lighting | fixed |
 | 383 | 12-23 22:30 | 587 | i think the thread here is black -- it shouldn't be translucent either | Bed and cabover | fixed |
-| 384 | 12-24 08:02 | 589 | i notice it takes longer than before to load :( | Camera, walking, performance | in progress |
-| 385 | 12-24 08:02 | 590 | and nearly crashed the laptop (spinning beachball) | Camera, walking, performance | in progress |
+| 384 | 12-24 08:02 | 589 | i notice it takes longer than before to load :( | Camera, walking, performance | fixed |
+| 385 | 12-24 08:02 | 590 | and nearly crashed the laptop (spinning beachball) | Camera, walking, performance | fixed |
 | 386 | 12-24 08:02 | 591 | this needs to be fixed | Bath | fixed |
 | 387 | 12-24 08:07 | 597 | (picture only: roof vents hover over the bent edge of the roof) | Camper shell, roof and trim | fixed |
 | 388 | 12-24 08:07 | 598 | took 60s to load on phone | Camera, walking, performance | fixed? |
@@ -541,9 +541,18 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 427 | 12-24 17:17 | 658 | the pillow texture is gone, it should have some | Bed and cabover | fixed |
 | 428 | 12-24 18:31 | 659 | is the blue sparkle gone in the paint on the truk? | Truck body | fixed |
 | 429 | 12-24 19:51 | 662 | pretty sure these have square corners | Bed and cabover | fixed |
+| 430 | 12-24 20:57 | 669 | make the truck steering wheel look better | Truck cab | fixed |
+| 431 | 12-24 20:57 | 669 | All ford logos on the truck should look like this | Truck body | fixed |
+| 432 | 12-24 21:03 | 670 | engine switch is cut off | Truck cab | fixed |
+| 433 | 12-24 21:10 | 671 | what's this, plz fix | Truck cab | fixed |
+| 434 | 12-24 21:11 | 672 | add mirrors to the visors so they're more real | Truck cab | fixed |
+| 435 | 12-24 21:12 | 675 | it kept crahsing | Camera, walking, performance | fixed? |
+| 436 | 12-24 21:12 | 676 | my mom's older desktop got stuck loading and couldn't even render it | Camera, walking, performance | fixed? |
+| 437 | 12-24 21:50 | 686 | sticks out too far. its a white 120V AC outlet on its side, the lid should flip up | Propane and outside hatches | fixed |
+| 438 | 12-24 21:53 | 687 | the happijack remote in the cupboard looks like this | Entry and screen door | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=667` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=687` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **667** (2026-12-24 20:44).
+Last message covered: **687** (2026-12-24 21:53).
