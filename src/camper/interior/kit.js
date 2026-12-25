@@ -633,10 +633,9 @@ export function plate(w, h, d, r, material) {
 }
 
 /** Simple rocker switch (local frame, facing +z). Returns {group, rocker, set(on)}. */
-export function rocker({ w = 0.016, h = 0.028, color = 0x151515, ledColor = null } = {}) {
+export function rocker({ w = 0.016, h = 0.028, color = 0x151515, ledColor = null, bezel: frame = true } = {}) {
   const g = new THREE.Group();
-  const bezel = plate(w + 0.008, h + 0.008, 0.004, 0.002, lmat('black'));
-  g.add(bezel);
+  if (frame) g.add(plate(w + 0.008, h + 0.008, 0.004, 0.002, lmat('black')));
   const rk = new THREE.Mesh(boxGeo(w, h, 0.008, { r: 0.002 }), new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
   rk.position.z = 0.003;
   g.add(rk);
