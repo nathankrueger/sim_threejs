@@ -338,9 +338,10 @@ function buildSeam(group) {
     if (cur) runs.push(cur);
   }
   // 35 mm high cream profile: two flanges whose outer edges roll over onto the wall, between them a half-round bead behind two fine grooves (5813, 8489, 3060: a soft shine along the top of
-  // each roll, dull below, no crease anywhere). Points [out, up, direction], worked out, so that round is round and the short flats stay flat; only at the bottom of a groove two surfaces meet
+  // each roll, dull below, no crease anywhere). Points [out, up, direction], worked out, so that round is round and the short flats stay flat. The grooves' walls have
+  // one direction each, that of a shallow hollow: where it changes within half a millimetre, a pixel 3 mm wide reads it far beyond the edge, and the groove came out as a row of black dashes
   const arc = (u, v, ru, rv, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180, c = Math.cos(a), k = Math.sin(a), l = Math.hypot(c / ru, k / rv); return [u + ru * c, v + rv * k, c / ru / l, k / rv / l]; });
-  const up = [[-0.006, 0.0175, 0, 1], ...arc(0.0062, 0.0121, 0.0056, 0.0054, 90, 8, 5), ...arc(0.0115, 0.0094, 0.0006, 0.0006, 8, -90, 2), [0.0076, 0.0081, 0, -1], [0.0076, 0.0081, 0.05, 1], ...arc(0.0090, 0, 0.0070, 0.0077, 84, 0, 6)];
+  const lip = [0.88, -0.48], bead = [0.16, 0.99], up = [[-0.006, 0.0175, 0, 1], ...arc(0.0062, 0.0121, 0.0056, 0.0054, 90, 8, 5), [0.0121, 0.0092, 0.99, 0.12], [0.0121, 0.0092, ...lip], [0.0076, 0.0080, ...lip], [0.0076, 0.0080, ...bead], ...arc(0.0090, 0, 0.0070, 0.0077, 80, 0, 6)];
   const cross = [...up, ...up.slice(0, -1).reverse().map(([u, v, x, y]) => [u, -v, x, -y])];
   const cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
   const geos = runs.filter((r) => r.length >= 3).map((r) => rail(r.map((f) => f.p), cross));
