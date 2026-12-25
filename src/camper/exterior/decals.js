@@ -151,8 +151,8 @@ export function buildDecals(app, group) {
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
     // carbon-look film: ribs 3.6 mm apart that rise to the right at 36 degrees (3129, 3128); the picture has them 5 mm apart at 45
     const weave = (a, y) => { const u = R ? a : -a, k = 4.985 / 3.6, c = Math.cos(9 * Math.PI / 180) * k, q = Math.sin(9 * Math.PI / 180) * k; return [u * c - y * q, u * q + y * c]; }, film = carbonMat();
-    // the wall has a soft crease at x 0.48, where the seam begins to climb: the pieces end there, or the wall comes through the film
-    group.add(drape(wall, PATHS.swoosh, film, { cell: [0.16, 0.14], uv: weave, f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, film, { uv: weave, f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, film, { cell: 0.5, uv: weave, f: (x, y) => [x + 0.015, y - 0.013] }));
+    // round x 0.48, where the seam begins to climb, the wall bends: pieces of 8 cm, or it comes through the film
+    group.add(drape(wall, PATHS.swoosh, film, { cell: [0.08, 0.14], uv: weave, f: (x, y) => [0.498 + (x - 0.414) * 0.9924 + (R ? 0 : 0.020), y - 0.008] }), drape(wall, PATHS.cabSwoosh, film, { uv: weave, f: (x, y) => [x + 0.045, y + 0.003] }), drape(wall, PATHS.goose, film, { cell: 0.5, uv: weave, f: (x, y) => [x + 0.015, y - 0.013] }));
   }
 
   // ----- rear wall: swoosh either side of the door, vertical letters, model text -----

@@ -46,11 +46,15 @@ const LEDGE = (() => { const { from, to } = BODY.belt, steep = 0.053 / (to - fro
 /** 1 on the belt, 0 on the wall above the ledge */
 const onBelt = (c) => 1 - ss(c, BODY.belt.from, BODY.belt.to);
 
+/** Seam height the wall at (x, y) leans from. Away from the seam its two corners are drawn out over 24 cm: the wall below and above turned there by 5 degrees, an upright line in the shine that no photo has. */
+const drawn = (v) => (v <= -0.12 ? 0 : v >= 0.12 ? v : (v + 0.12) ** 2 / 0.48);
+function softSeam(x, y) { const S = C.seam, s = seamYAt(x); if (x < S.stepRearX - 0.12 || x > S.stepFrontX + 0.12) return s; return s + (S.rearY + RISE * (drawn(x - S.stepRearX) - drawn(x - S.stepFrontX)) - s) * ss(Math.abs(y - s), 0, 0.055); }
+
 /** Half width of the body at side-profile point (x, y). */
 export function bodyHalfWidth(x, y) {
-  const s = seamYAt(x), S = C.seam, up = (from) => { const t = Math.min(1, (y - from) / (C.roofY - from)); return BODY.seamHalf - BODY.tumble * (y - from) + BODY.crown * 4 * t * (1 - t); };
-  if (y < s) return BODY.seamHalf - BODY.draft * (s - y);
-  const top = up(s); if (x <= S.stepRearX - 0.06) return top;
+  const s = softSeam(x, y), S = C.seam, up = (from) => { const t = Math.min(1, (y - from) / (C.roofY - from)); return BODY.seamHalf - BODY.tumble * (y - from) + BODY.crown * 4 * t * (1 - t); };
+  if (y < seamYAt(x)) return BODY.seamHalf - BODY.draft * (s - y);
+  const top = up(s); if (x <= S.stepRearX - 0.12) return top;
   const c = aboveSeam(x, y), y0 = S.frontY + BODY.belt.to, u = (BODY.belt.flush - y) / (BODY.belt.flush - y0), e = 0.12, d = u <= 0 ? 0 : (u < 2 * e ? u * u / (4 * e) : u - e) / (1 - e);      // d: 1 at the ledge, 0 where the wall is back; a soft bend there
   const wall = top - Math.min(1, d) * BODY.belt.deep * (top - up(S.rearY)); return wall + Math.max(0, BODY.seamHalf - BODY.tumble * c - wall) * onBelt(c);
 }
@@ -238,7 +242,7 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   const lines = (v, fix) => { const K = [Math.min(...v), ...fix, Math.max(...v)], o = [K[0]]; for (let i = 1; i < K.length; i++) { const k = Math.ceil((K[i] - K[i - 1]) / cell); for (let j = 1; j <= k; j++) o.push(j === k ? K[i] : K[i - 1] + (K[i] - K[i - 1]) * j / k); } return o; };
   const S = C.seam, cR = S.stepRearX, cF = S.stepFrontX, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   // Along the slanting piece of the seam the grid's level lines go down with it, and behind its lower end, where the wall is even, back up again: so the ledge has whole rows of corners there too
-  const LX = lines(xs, [0.12, ...span(cR - 0.040, cR, 4), ...span(cR, cF - 0.040, 7).slice(1), ...span(cF - 0.040, cF, 8).slice(1)]), LY = lines(ys, [1.80, C.seam.rearY, S.frontY, S.frontY + 0.0205, ...LEDGE.map((c) => S.frontY + c), S.frontY + 0.080, 3.0]), node = new Map();
+  const LX = lines(xs, [0.12, ...span(cR - 0.120, cR - 0.040, 3), ...span(cR - 0.040, cR, 4).slice(1), ...span(cR, cF - 0.040, 7).slice(1), ...span(cF - 0.040, cF, 8).slice(1), ...span(cF, cF + 0.120, 4).slice(1)]), LY = lines(ys, [1.80, C.seam.rearY, S.frontY, S.frontY + 0.0205, ...LEDGE.map((c) => S.frontY + c), S.frontY + 0.080, 3.0]), node = new Map();
   const sink = (x, y) => { if (x <= 0.12 || x >= cF || y <= 1.80 || y >= 3.0) return y; const c = Math.min(0.080, Math.max(0, y - S.frontY)), at = S.frontY + c, back = Math.max(0, (cR - 0.040 - x) / (cR - 0.160)), to = seamLineAt(x, c) * (1 - back) + at * back;
     return y < S.frontY ? 1.80 + (y - 1.80) * (to - 1.80) / (S.frontY - 1.80) : y > S.frontY + 0.080 ? to + (y - at) * (3.0 - to) / (3.0 - at) : to; };
   const onRing = ([x, y]) => { let best = 1e-6, at = 0; for (let i = 0; i < N; i++) { const a = poly[i], b = poly[(i + 1) % N], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; if (l < 1e-16) continue; const t = THREE.MathUtils.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1), d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (d < best) { best = d; at = t < 0.5 + 1e-6 ? i : (i + 1) % N; } } return at; };
