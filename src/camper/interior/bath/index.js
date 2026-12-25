@@ -96,7 +96,8 @@ export function buildBath(ctx) {
   // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
   let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.17 - (pTop + po[2] - 0.018) / 2;
   const spDoor = hingedDoor({ run: pr, x0: po[0] - 0.013, x1: po[1] + 0.013, y0: po[2] - 0.018, y1: pTop, hinge: 'left', rail: 0.048, mid: pMid, maxAngle: THREE.MathUtils.degToRad(100), id: 'bath.spicePantry', label: 'Spice cabinet door (by the bath)', group: 'Kitchen', pull: { len: 0.128, vertical: true, x: pw - 0.024, y: pMid }, enabled: () => (rack && (rack.act.target > 0.5 || rack.act.value > 0.02) ? 'Push the spice rack back in first' : true) });
-  rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [0.165, 0.470, 0.870].map((k) => po[2] + k), yFloor: po[2] + 0.0003, yTop: po[3] - 0.03, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
+  { const h = pTop - po[2] + 0.018, m = (pTop + po[2] - 0.018) / 2, d = h / 2 - Math.min(0.085, h * 0.22); for (const y of [m - d, m + d]) slab(pr, [po[0] - 0.0098, y - 0.017, -0.0680], [po[0] + 0.0002, y + 0.017, -0.0188], ply(), { grain: 'y', cast: false }).name = 'spiceHingeBlock'; }      // the box is a centimetre wider than the opening: the hinges' plates sit on blocks (until now they touched nothing but the rack's post)
+  rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [0.165, 0.470, 0.870].map((k) => po[2] + k), yFloor: po[2] + 0.0003, yTop: po[3] - 0.006, yLid: po[3] + 0.0096, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
 
   // ---------------------------------------------------------------- toilet on the platform's rear leg, facing forward (3073, 3074)
   buildToilet(ctx, { x: -1.580, z: -0.525, floorY: M.ledge });

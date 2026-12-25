@@ -94,7 +94,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 No cabinet has shelves: wardrobe, pantry, uppers, cubbies and closet are each one open space. The only shelves in the camper are inside the mirrored medicine cabinet (3075) and the fridge (6518); the spice cabinet has its pull-out rack. The wardrobe has a slotted black hanging rail across the top (3071).
 
 ## Spice pantry mechanism (user, 2026-12-22)
-Two steps: (1) the door swings open; (2) a metal rack with 3 levels slides out, like the propane tray. It holds spices, cups and cooking oil. The rack can't slide while the door is shut; the door can't shut while the rack is out.
+Two steps: (1) the door swings open; (2) a metal rack with 3 levels slides out, like the propane tray. It holds spices, cups and cooking oil. The rack can't slide while the door is shut; the door can't shut while the rack is out. Its two posts are channels up to the hook (13 cm over the spices), out of which narrower ones run on to the top (3072); a rail joins their tops and runs in a guide under the cabinet's top (the owner's line, 2026-12-24; the top is on no photo).
 
 ## Cabover closet, driver side (user, 2026-12-22)
 No shelves: one open space whose floor is down at the bed base, deeper than the bottom of the opening.
