@@ -126,6 +126,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - The duvet is a cloth simulation (`scripts/cloth/duvet.mjs` → `interior/duvet.data.js`).
 - The black shams are plush (`shamPlush` in `core/recipes.js`, `pillow(… plush)` in `interior/soft.js`): the pile's short streaks and the five quilting seams, 10.3 cm apart, are a picture of two panels computed on the device, the cloudy patches lie in the shades of the corners. The loose border takes its picture from the middle of a panel, so no seam runs into it. The seams stay thin lines, never pleats or ribs (user).
 - What stands in a kitchen cabinet is drawn only while its door is open (`goodsIn` in `kitchen/cabinets.js`); the cooktop cover's `pose()` also sets the order in which its clear parts are drawn.
+- The TV's cables (`Cable` in `tv-back.js`, `WAYS` in `tv.js`) have a drawn shape for every position of its arm and go over from one to the next while it swings; a new position needs its own `WAYS`. The sockets, screws and signs on its back are drawn only while it is swung out, or from behind it close by.
 - The cooktop grate is one signed-distance outline (`kitchen/grate.js`).
 
 ## Baked light (`core/gi.js`, `scripts/gi/`)

@@ -60,7 +60,7 @@ export function buildBed(ctx) {
   solid(app, [WX, P, -zW], [E, K.CEIL, oz0]); solid(app, [WX, P, oz1], [E, K.CEIL, zW]);
   // passenger side of the opening: first a strip of wallpaper, then a wood box from the bed base to the ceiling that stands 9 cm proud of the wall.
   // The TV's plate bolts to its front, so the arm folds in FRONT of the drape (3086, 3087, 3089, 3090). One screw cap in its side.
-  const tvBox = ctx.tvBox = { x: E + 0.093, z: 0.803 };
+  const tvBox = ctx.tvBox = { x: E + 0.093, z: 0.780 };      // z: 3086 and 3087 agree; flush with the cubby's face
   { const xb = tvBox.x, zb = tvBox.z, top = K.ceil(E, zb) + 0.004;
     slab(root, [E + 0.0005, P, zb], [xb, top, zb + 0.012], woodDark(), { grain: 'y', r: 0.0012 }).name = 'tvBoxSide'; panel(ceilWall(root, [xb - 0.012, P, zb + 0.0006], [xb + 0.0004, zW - 0.003], woodDark(), { tile: 0.6 }), 'tvBoxFront');
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0062, 0.0014, 22).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'screwCap', color: 0xb5ac9c, roughness: 0.6 })); cap.position.set(E + 0.030, P + 0.808, zb - 0.0006); cap.scale.x = 1.25; cap.receiveShadow = true; root.add(cap);
@@ -228,6 +228,7 @@ export function buildBed(ctx) {
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
   registerInteractable([drape.mesh, drape.stack, drape.stile, ...drape.straps], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
+  ctx.drapeAct = drapeAct;                                                 // tv.js keeps the TV out of its way
   return { drapeAct, cabAct };
 }
 

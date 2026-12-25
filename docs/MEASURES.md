@@ -98,6 +98,12 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
 | Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
 | Cubby under the TV | top board y 2.712 to 2.743, lip at the nose end 2.5 cm higher | 3090 | B |
+| Wood box beside the bed opening | front x 1.428, its corner toward the aisle z 0.780 (was 0.803), flush with the cubby's face | 3086, 3087 | A |
+| TV arm's wall plate | 21.6 x 12.5 cm, middle z 0.869 y 2.982, 1.7 cm past the box's corner; six screws at z 0.950 / 0.886 / 0.792 (upper row y 3.022, lower 2.946); rod with a ball 5.6 cm long at z 0.964 y 2.986 | 3086, 3087 | A |
+| TV arm | first joint x 1.472 z 0.834, first tube's middle y 2.990; 1" square tubes, 13.3 cm and 20.1 cm from bolt to bolt, 2.4 mm apart, ends 14.5 mm past the bolts; barrels 18 mm thick; pin 2.8 cm from the elbow | one fit over 3084 to 3090, 1.3 times 6 px on average | A |
+| TV | 54.5 x 33.0 cm, 41 mm deep, its front 8.6 cm in front of the last joint, its middle 7 cm below the second tube; hangs 2 degrees out of level; bracket 100 x 100 and 200 x 100 mm holes, its middle 3.6 cm above the set's | 3084 to 3090 | A, depth B |
+| TV's places (first tube, second tube, screen; 0 = nose, 90 = driver) | in the opening 66.5, 100.6, 129.5; at the bed -10.5, 10.5, 45 | 3086; 3088, 3089 | A |
+| Streaming stick | 99 x 30 x 14 mm, middle 28.5 cm to the right of the set's middle seen from behind, lower end 19 cm below it, turned 22 degrees | 3085, 3086, 3088 | B |
 | Second round black speaker, in the passenger ledge's face | middle x 2.003, y 2.380 | 3090 (top edge and both sides) | C |
 
 ## Openings
