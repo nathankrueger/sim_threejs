@@ -63,18 +63,20 @@ else material.clearcoatRoughness = mix( material.clearcoatRoughness, 0.45, smoot
   // 216 to 178). With the light of the ground below it, it had a brown band. At a flat angle it does not shine: there a polished surface gives all its
   // light to what it mirrors, here the dark forest floor, and that was a broken black line along the edge
   float gdn = dot( geometryNormal, normalize( ( viewMatrix * vec4( 0.0, -1.0, 0.0, 0.0 ) ).xyz ) ), ge = smoothstep( 1.15, 1.19, abs( vGelP.z ) ), gw = mix( gd, smoothstep( 0.0, 0.5, gdn ), ge ), gz0 = abs( dot( gn, gm * vec3( 0.0, 0.0, 1.0 ) ) );
-  // The lower box's front face stands across the same gap, open to the side: a neutral grey, two fifths of the wall's light at its edge and a sixth in the corner by the bed (9458, 2824). Its light came from
+  // The lower box's front face stands across the same gap, open to the side: a neutral grey, 143 at its edge and 113 near the bed, with 215 on the side wall (9458). Its light came from
   // straight ahead, where there is only the bed: brown, and black in the corner
-  float gb = step( vGelP.x, ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} ) * step( ${(CAMPER.rearLower.frontX - 0.055).toFixed(3)}, vGelP.x ) * smoothstep( 0.2, 0.7, dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) ) * gelCab;
-  if ( giOn > 0.5 && lzFragZone == 0 && ( vGelP.y < ${(CAMPER.wingBottomY - 0.001).toFixed(4)} && vGelP.x > ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} && abs( vGelP.z ) < 0.90 || gb > 0.0 && vGelP.y < ${(CAMPER.wingBottomY + 0.02).toFixed(3)} || gelCab < 0.5 && vGelP.y < ${(CAMPER.caboverUndersideY - 0.004).toFixed(3)} && abs( vGelP.x - ${CAMPER.frontWallX.toFixed(3)} ) < 0.03 && dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) > 0.8 ) ) {      // and with it the whole front wall behind the cab
+// The lower front wall's outer 18 cm the same way, behind the cab: 136 at the corner, 119 in the middle and 96 at the crease, with 215 on the side wall (9458); it was a brown band, near black
+  float gzz = abs( vGelP.z ), gb = ( vGelP.x < 0.0 ? step( vGelP.x, ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} ) * step( ${(CAMPER.rearLower.frontX - 0.055).toFixed(3)}, vGelP.x ) * step( vGelP.y, ${(CAMPER.wingBottomY + 0.02).toFixed(3)} )
+    : step( 1.24, vGelP.x ) * step( vGelP.x, 1.42 ) * step( ${(CAMPER.wingBottomY - 0.002).toFixed(3)}, vGelP.y ) * step( vGelP.y, ${(CAMPER.caboverUndersideY + 0.03).toFixed(3)} ) * smoothstep( 0.72, 1.04, gzz ) ) * smoothstep( 0.2, 0.7, dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) ) * gelCab;
+  if ( giOn > 0.5 && lzFragZone == 0 && ( vGelP.y < ${(CAMPER.wingBottomY - 0.001).toFixed(4)} && vGelP.x > ${(CAMPER.rearLower.frontX + 0.01).toFixed(3)} && abs( vGelP.z ) < 0.90 || gb > 0.0 || gelCab < 0.5 && vGelP.y < ${(CAMPER.caboverUndersideY - 0.004).toFixed(3)} && abs( vGelP.x - ${CAMPER.frontWallX.toFixed(3)} ) < 0.03 && dot( gn, gm * vec3( 1.0, 0.0, 0.0 ) ) > 0.8 ) ) {      // and with it the whole front wall behind the cab
     float gy = ${CAMPER.wingBottomY.toFixed(4)} - vGelP.y, side = smoothstep( 0.4, 0.8, abs( dot( gn, gm * vec3( 0.0, 0.0, 1.0 ) ) ) );
     float gz = smoothstep( - 0.60, 0.60, vGelP.z );      // the front face lies between the two sides
     // Behind the bed rail light comes from the open side only. So the end face of the 9 cm step (x -0.545), which looks forward, gets it askance, as much as the wall in front of it, which stands
     // 9 cm further in than the one behind it and is darker for that (9458: 62, 64 and 130; 2824: 72 against 96); asked for the light from straight ahead, the end face was nearly black
-    float gf = smoothstep( 1.10, 1.20, vGelP.x ); vec3 gq = normalize( gn + gm * vec3( 0.0, 0.0, ( 1.0 - gf ) * sign( vGelP.z ) ) );
+    float gf = gb > 0.0 ? 0.0 : smoothstep( 1.10, 1.20, vGelP.x ); vec3 gq = normalize( gn + gm * vec3( 0.0, 0.0, ( 1.0 - gf ) * sign( vGelP.z ) ) );
     vec3 gl = mix( giIrradiance( lzFragWorld + gm * vec3( 0.0, 0.0, - 1.45 - vGelP.z ), gq, 0 ), giIrradiance( lzFragWorld + gm * vec3( 0.0, 0.0, 1.45 - vGelP.z ), gq, 0 ), gz );
     gl *= ( 1.0 + 0.6 * ( 1.0 - gz0 ) * ( 1.0 - gf ) ) * mix( mix( 0.62, 1.0, smoothstep( 0.665, 0.700, abs( vGelP.z ) ) * gz0 ), 1.0, max( gf, 1.0 - gelCab ) ); side = max( side, 1.0 - gf );
-    vec3 gk3 = gb > 0.0 ? gl * mix( 0.22, 0.62, smoothstep( 0.68, 1.18, abs( vGelP.z ) ) ) : gl * mix( 1.0, ( 0.32 + 0.10 * smoothstep( 0.0, 0.11, gy ) ) * ( 1.0 - 0.85 * smoothstep( 0.12, 0.30, gy ) ) * mix( 1.35, 1.0, side ), gelCab );
+    vec3 gk3 = gb > 0.0 ? gl * ( vGelP.x < 0.0 ? 0.9 : 1.1 ) : gl * mix( 1.0, ( 0.32 + 0.10 * smoothstep( 0.0, 0.11, gy ) ) * ( 1.0 - 0.85 * smoothstep( 0.12, 0.30, gy ) ) * mix( 1.35, 1.0, side ), gelCab );
     if ( gb > 0.0 ) gk3 = mix( gk3, vec3( dot( gk3, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.7 ); iblIrradiance = mix( iblIrradiance, gk3, gb > 0.0 ? gb : 1.0 );
   }
   if ( giOn > 0.5 && lzFragZone == 0 && gw > 0.0 && abs( vGelP.y - ${(CAMPER.wingBottomY - 0.006).toFixed(4)} ) < 0.026 && vGelP.x > ${(CAMPER.rearLower.frontX - 0.04).toFixed(3)} && vGelP.x < 1.36 && abs( vGelP.z ) > 0.55 ) {
