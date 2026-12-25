@@ -44,24 +44,28 @@ export function buildHood(ctx) {
   const x2 = c.getContext('2d'); x2.fillStyle = '#3a3c3e'; x2.font = 'bold 26px sans-serif'; x2.textAlign = 'center'; x2.fillText('FURRION', 128, 30);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  { const lean = 0.0063 / (h - 0.008), ly = h * 0.55; logo.rotation.set(Math.atan(lean), Math.PI, 0); logo.position.set((x0 + x1) / 2, y0 + ly, z0 + 0.0012 + (ly - 0.008) * lean - 0.0003); logo.userData.noPick = true; }      // printed on the band, which leans back
+  const lean = 0.0063 / (h - 0.008), onLip = (o, x, y, off) => { o.rotation.set(Math.atan(lean), Math.PI, 0); o.position.set(x, y0 + y, z0 + 0.0012 + (y - 0.008) * lean - off); return o; };      // the band leans back
+  onLip(logo, cx, h * 0.55, 0.0003).userData.noPick = true;
   g.add(logo);
-  // two buttons at the front right (viewer's right = -x)
-  const btnMat = () => new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, emissive: 0x3b7bff, emissiveIntensity: 0 });
-  const round = (r, x, y) => { const b0 = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.006, 28).rotateX(-Math.PI / 2), btnMat()); b0.position.set(x, y, z0 + 0.0035 * (y - y0) / h); return b0; };      // two round push buttons, one above the other (6178)
-  const fanBtn = round(0.0088, x0 + 0.034, y0 + h * 0.66), lightBtn = round(0.0052, x0 + 0.034, y0 + h * 0.34);
-  g.add(fanBtn, lightBtn);
+  // two push buttons at the front right (viewer's right = -x), side by side, alike and silver, 1.2 cm across; under each a small sign: fan, lamp (3091, 6178; user). The clear
+  // field that carries the sign belongs to its button: 2 x 3.8 cm to aim at
+  const by = h * 0.52, signs = (() => { const c2 = document.createElement('canvas'); c2.width = 256; c2.height = 256; const q = c2.getContext('2d'); q.fillStyle = q.strokeStyle = '#1b1d1f'; q.lineWidth = 4; q.save(); q.translate(64, 206); for (let i = 0; i < 3; i++) { q.rotate(Math.PI * 2 / 3); q.beginPath(); q.ellipse(0, -9, 5.5, 9, 0.5, 0, 7); q.fill(); } q.restore(); q.translate(192, 206); q.beginPath(); q.arc(0, -4, 10, 0.7 * Math.PI, 0.3 * Math.PI); q.stroke(); q.fillRect(-5, 9, 10, 6);
+    const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace; t2.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t2, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); })();
+  const button = (x, half) => {
+    const b0 = new THREE.Mesh(new THREE.LatheGeometry([[0.0061, 0], [0.0061, 0.0012], [0.0056, 0.0018], [0.0053, 0.0014], [0.0051, 0.0036], [0.0045, 0.0043], [0, 0.0046]].map((q) => new THREE.Vector2(...q)), 30).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8cacc, metalness: 0.9, roughness: 0.28, emissive: 0x3b7bff, emissiveIntensity: 0 })); onLip(b0, x, by, 0);
+    const pg = new THREE.PlaneGeometry(0.0200, 0.0380), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (half + uv.getX(i)) / 2); const sign = new THREE.Mesh(pg, signs); sign.name = 'hoodButtonSign'; g.add(b0, onLip(sign, x, by, 0.0003)); return [b0, sign]; };
+  const [fanBtn, fanSign] = button(x0 + 0.122, 0), [lightBtn, lightSign] = button(x0 + 0.102, 1);
 
   const light = createLight({
     id: 'int.hoodLight', label: 'Range hood light', group: 'Lights', parent: g, position: [cx, y0 - 0.012, inner + 0.018],
     kind: 'spot', target: [cx, K.CT, inner + 0.030], angle: 1.12, penumbra: 0.9, color: 0xffd9a3, intensity: 0.55, distance: 2.2,      // warm-white fluorescent, yellower than the ceiling LEDs (user)
-    lenses: [lens], lensGlow: 1.4, clickTargets: [lens, lightBtn],
+    lenses: [lens], lensGlow: 1.4, clickTargets: [lens, lightBtn, lightSign],
   });
   const st = { fan: 0 };
   const rpm = new Smoother(0, 2.5);
   const whoosh = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1400 }, { type: 'peaking', frequency: 380, Q: 2, gain: 5 }], gain: 0.5, object: g, zone: 'camper', refDistance: 0.8 });
   const motor = toneLoop({ type: 'triangle', frequency: 118, gain: 0.04, object: g, zone: 'camper', filter: { type: 'lowpass', frequency: 500 } });
-  registerInteractable([fanBtn, shell], {
+  registerInteractable([fanBtn, fanSign, shell], {
     id: 'kitchen.hoodFan', label: 'Range hood fan', group: G,
     action: () => { st.fan = st.fan ? 0 : 2; playSfx('click', g, { zone: 'camper' }); },
     state: () => (st.fan === 0 ? 'Off' : st.fan === 1 ? 'Low' : 'High'),
