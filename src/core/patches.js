@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { F } from './patchsplit.js';
+import { attempt } from './attempt.js';
 import { simplest, simplify } from './lod.js';
 
 const WORTH = 2500, GAP = 350;                                              // triangles: parts below WORTH stay whole; a hidden stretch shorter than GAP between two shown ones is drawn along, which costs less than another piece
@@ -84,7 +85,7 @@ export function patchUp(app) {
   const tasks = jobs.flatMap((j) => j.big.map((x) => x)), idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 200 }) : (f) => setTimeout(f, 20); let sent = 0, back = 0;
   const end = (say) => { w.terminate(); B.sorted = true; if (!B.thin) { B.slimming = true; simplify(app); } console.info(`[patches] ${say || `${(tris / 1e6).toFixed(2)} million triangles in ${patches} patches`} after ${((performance.now() - t0) / 1000).toFixed(1)} s`); };
   const next = () => {
-    const until = performance.now() + 4; while (sent < tasks.length && sent - back < 24 && performance.now() < until) {
+    const until = performance.now() + 4; while (sent < tasks.length && sent - back < (attempt.level ? 3 : 24) && performance.now() < until) {
       const { g, flip, count } = tasks[sent++], P = g.attributes.position, ix = new Uint32Array(g.index.array.subarray(0, count)); if (flip) for (let t = 0; t + 2 < count; t += 3) { const x = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = x; }
       const pos = new Float32Array(P.count * 3); if (P.array instanceof Float32Array && P.itemSize === 3) pos.set(P.array.subarray(0, P.count * 3)); else for (let i = 0; i < P.count; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); } w.postMessage({ pos, ix }, [pos.buffer, ix.buffer]);
     } if (sent < tasks.length) idle(next);

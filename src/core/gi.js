@@ -4,6 +4,7 @@
 // At runtime the active bases are summed on the CPU whenever a lamp or the time of day changes,
 // uploaded as one 3D texture, and sampled per pixel by the patch in lightzones.js in place of the
 // un-occluded environment light. Without public/gi/gi.json the app falls back to the old look.
+import { halves } from './fetcher.js';
 import * as THREE from 'three';
 import { CAMPER, TRUCK, ZONES } from '../layout.js';
 import { getLight } from './lights.js';
@@ -100,7 +101,7 @@ function doorLight(v, acc, out, d) {
 /** `D`: what core/download.js is fetching. The daylight comes first and is all the first picture needs; the lamps' bounced light is added when it is there (app.gi.full). */
 export async function installGI(app, D) {
   const [meta, open] = await Promise.all([D.giMeta, D.giOpen]);
-  const { toHalfFloat } = THREE.DataUtils;
+  const { toHalfFloat } = THREE.DataUtils, T = halves();
   const W = Math.max(...meta.volumes.map((v) => v.dims[0])), H = Math.max(...meta.volumes.map((v) => v.dims[1])), depth = meta.volumes.reduce((s, v) => s + v.dims[2] * 3, 0);
   const data = new Uint16Array(W * H * depth * 4), tex = new THREE.Data3DTexture(data, W, H, depth);
   tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.unpackAlignment = 1;
@@ -117,7 +118,7 @@ export async function installGI(app, D) {
   let lift = null, doors = [];
   const combine = (v, wt) => { // wt: per basis [r,g,b]
     const acc = new Float32Array(v.np * 12), logMean = () => { let m = 0; for (let i = 0; i < acc.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * acc[i] + 0.7152 * acc[i + 4] + 0.0722 * acc[i + 8])); return Math.exp(m / v.np); };
-    const put = (f, [r, g, bl]) => { if (!f || Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += f[i + k] * r; acc[i + 4 + k] += f[i + 4 + k] * g; acc[i + 8 + k] += f[i + 8 + k] * bl; } } };
+    const put = (f, [r, g, bl]) => { if (!f || Math.abs(r) + Math.abs(g) + Math.abs(bl) < 1e-5) return; for (let i = 0; i < acc.length; i += 12) { for (let k = 0; k < 4; k++) { acc[i + k] += T[f[i + k]] * r; acc[i + 4 + k] += T[f[i + 4 + k]] * g; acc[i + 8 + k] += T[f[i + 8 + k]] * bl; } } };
     put(v.basesF[0], wt[0]); put(v.basesF[1], wt[1]); const open = logMean();
     v.bases.forEach((id, b) => { if (id.includes('@')) put(v.basesF[b], wt[b]); });                    // daylight held back by closed shades (weights below zero)
     if (v.zone === 2) for (const d of doors) doorLight(v, acc, vols[0], d);

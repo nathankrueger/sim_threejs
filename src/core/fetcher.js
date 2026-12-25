@@ -18,13 +18,13 @@ async function bring(url, { tries = 4, init } = {}, tell) {
   } catch (e) { if (e.final || n >= tries) throw e; await new Promise((w) => setTimeout(w, 700 * n)); }
 }
 
+/** every half float there is, as a number: the baked light stays in halves in the page's memory (14 MB instead of 28), and is looked up here while it is added up */
+let table = null; export const halves = () => { if (table) return table; const real = (h) => { const e = (h >> 10) & 31, m = h & 1023, s = h & 0x8000 ? -1 : 1; return e === 31 ? (m ? NaN : s * Infinity) : e ? s * (1 + m / 1024) * 2 ** (e - 15) : s * m * 2 ** -24; }; table = new Float32Array(65536); for (let h = 0; h < 65536; h++) table[h] = real(h); return table; };
 /** the baked light as the page adds it up (gi.js): per lamp its numbers, and how bright a typical spot is by it */
 function light(meta, part, bytes) {
-  const out = [], real = (h) => { const e = (h >> 10) & 31, m = h & 1023, s = h & 0x8000 ? -1 : 1; return e === 31 ? (m ? NaN : s * Infinity) : e ? s * (1 + m / 1024) * 2 ** (e - 15) : s * m * 2 ** -24; };      // a half float
-  const T = new Float32Array(65536); for (let h = 0; h < 65536; h++) T[h] = real(h);
+  const out = [], T = halves();
   for (const { volume, basis, half } of giUnpack(meta, part, bytes)) {
-    const f = new Float32Array(half.length); for (let i = 0; i < f.length; i++) f[i] = T[half[i]];
-    let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * f[i] + 0.7152 * f[i + 4] + 0.0722 * f[i + 8]));
+    const f = half.byteLength === half.buffer.byteLength ? half : half.slice(); let m = 0; for (let i = 0; i < f.length; i += 12) m += Math.log(1e-4 + Math.max(0, 0.2126 * T[f[i]] + 0.7152 * T[f[i + 4]] + 0.0722 * T[f[i + 8]]));
     out.push({ volume, basis, f, typ: Math.exp(m / (f.length / 12)) });      // typ: typical (geometric-mean) level, for metering
   }
   return out;
