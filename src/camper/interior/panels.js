@@ -82,11 +82,11 @@ function doorWall(ctx) {
   });
   // HappiJac jack remote lying in the cubby (3070)
   if (ctx.cubby) {
-    const remote = buildRemoteCubby(ctx);
-    const jcall = (fn) => { playSfx('beep', remote[0], { zone: 'camper', volume: 0.3 }); const d = app.devices.jacks; if (!d) { flash('Jacks not available yet'); return; } d[fn]?.(); };
+    const remote = buildRemoteCubby(ctx).shell;
+    const jcall = (fn) => { playSfx('beep', remote, { zone: 'camper', volume: 0.3 }); const d = app.devices.jacks; if (!d) { flash('Jacks not available yet'); return; } d[fn]?.(); };
     registerInteractable(remote, {
       id: 'jacks.remote', label: 'HappiJac jack remote (in cubby)', group: 'Jacks',
-      action: () => jcall('extendAll'), state: () => devState(app, 'jacks'), verb: () => 'Extend all jacks',
+      action: () => { if (app.devices.jacks?.state() === 'Moving') jcall('stop'); else flash('Press one of its keys: UP and DOWN are the way the camper goes'); }, state: () => devState(app, 'jacks'), verb: () => (app.devices.jacks?.state() === 'Moving' ? 'Stop the jacks' : 'Look at its keys'),
       extra: [{ label: 'Extend', action: () => jcall('extendAll') }, { label: 'Retract', action: () => jcall('retractAll') }, { label: 'Stop', action: () => jcall('stop') }],
     });
   }

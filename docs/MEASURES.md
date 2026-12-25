@@ -88,6 +88,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Fire extinguisher | axis x -1.917, 4.4 cm in front of the wall; foot y 1.456, neck ring 1.773; 7.6 cm thick; lever's tip 1.813 | 3122, 3069, 3070 | A |
 | Devices on the clock's wall | clock 18.9 x 15.3 cm, middle y 3.264 z -0.352; fan remote y 3.035 z -0.289; tank monitor y 3.053 z -0.414; thermostat y 3.018 z -0.642 | 3065 | A |
 | Cubby in the control wall | door x -1.642 to -1.401, y 1.632 to 1.941; hole in the panel x -1.632 to -1.415, y 1.652 to 1.936 | 3122, 3070 | A |
+| Jack remote | 11.2 x 5.25 x 2.55 cm; on the cubby's floor, head to the rear, x -1.470 to -1.582, its front edge 9 cm behind the wood | 3070 for length, height and place, the owner's picture for its shape | B |
 | Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
 | Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
 | Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |

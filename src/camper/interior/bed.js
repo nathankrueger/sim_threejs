@@ -188,8 +188,8 @@ export function buildBed(ctx) {
   ctx.tvCubbyTop = topY + 0.031;
   // the round speaker in the cubby's end (3079, 3083, 3088), and the same black round a second time in the ledge's face just ahead of the cubby, half behind the bedding
   // (3083, 3080, 3090; what it is cannot be seen, only that it looks alike, and only this side of the bed is on a photo)
-  { const sp = new THREE.Group(), g = speakerGeo(), black = new THREE.MeshStandardMaterial({ name: 'speakerBlack', color: 0x0c0c0d, roughness: 0.36 }), mesh = speakerMesh(), at = [[[cx1 + 0.0006, 2.597, 0.9585], Math.PI / 2], [[2.003, 2.380, zLedge - 0.0006], Math.PI]]; sp.position.set(...at[0][0]); sp.userData.static = true; root.add(sp); ctx.bedSpeaker = sp;
-    for (const [q, m, name] of [[g.ring, black, 'speakerRing'], [g.cone, mesh, 'speakerMesh'], [g.screws, lmat('pull'), 'speakerScrews']]) add(mergeAt(at.map(([p, ry]) => [q, p, [0, ry, 0]])), m, name); }
+  { const sp = new THREE.Group(), g = speakerGeo(), mesh = speakerMesh(), at = [[[cx1 + 0.0006, 2.597, 0.9585], Math.PI / 2], [[2.003, 2.380, zLedge - 0.0006], Math.PI]]; sp.position.set(...at[0][0]); sp.userData.static = true; root.add(sp); ctx.bedSpeaker = sp;
+    for (const [q, m, name] of [[mergeAt([[g.ring, [0, 0, 0]], [g.cone, [0, 0, 0]]]), mesh, 'speaker'], [g.screws, lmat('pull'), 'speakerScrews']]) add(mergeAt(at.map(([p, ry]) => [q, p, [0, ry, 0]])), m, name).castShadow = false; }
 
   // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
   // it stands 8 cm off the wall: in that slot the drape parks, its whole side in sight from the pillows (3081)
@@ -260,12 +260,13 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
   stile.add(put(toCreasedNormals(mergeAt([[prof(mirror(half(-0.0250, -0.0010, 0.0250, 0.0040, 0.0070)), yBot - 0.004, top), [0, 0, 0]], [prof(mirror(half(0.0010, 0.0250, 0.0280, 0.0070, 0.0110)), yBot - 0.018, top), [0, 0, 0]], [new THREE.BoxGeometry(0.0150, H, 0.0060), [0, (yTop + yBot) / 2, 0]]]), 0.6), ivory, 'drapePostBody'));
   // holes: one near the top, three in a row 20 cm lower, seen from either side as flat dark rounds
   { const disc = (r) => new THREE.CircleGeometry(r, 16), at = [[0.0030, top - 0.014], [0.0021, 3.0775], [0.0030, 3.0635], [0.0021, 3.0495]];
-    stile.add(put(mergeAt(at.flatMap(([r, y]) => [-1, 1].map((s) => [disc(r), [s * 0.01415, y, 0.0125], [0, s * Math.PI / 2, 0]]))), new THREE.MeshStandardMaterial({ name: 'drapeHoles', color: 0x55504a, roughness: 0.8 }), 'drapePostHoles'));
+    const holes = mergeAt(at.flatMap(([r, y]) => [-1, 1].map((s) => [disc(r), [s * 0.01415, y, 0.0125], [0, s * Math.PI / 2, 0]])));
     // the sticker goes round the front edge: grey print too small to read, a flag
     const c = document.createElement('canvas'); c.width = 128; c.height = 192; const q = c.getContext('2d'); q.fillStyle = '#e4e1da'; q.fillRect(0, 0, 128, 192); q.fillStyle = '#8f9194'; for (let i = 0; i < 9; i++) q.fillRect(26, 12 + i * 8, 60 + (i * 37) % 26, 3.4);
-    for (let i = 0; i < 9; i++) { q.fillStyle = i % 2 ? '#e9e6e2' : '#b5474b'; q.fillRect(22, 100 + i * 8, 84, 8); } q.fillStyle = '#34487e'; q.fillRect(70, 100, 36, 36);
+    for (let i = 0; i < 9; i++) { q.fillStyle = i % 2 ? '#e9e6e2' : '#b5474b'; q.fillRect(22, 100 + i * 8, 84, 8); } q.fillStyle = '#34487e'; q.fillRect(70, 100, 36, 36); q.fillStyle = '#55504a'; q.fillRect(118, 180, 10, 12);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const curve = [0, 0.25, 0.5, 0.75, 1].map((q) => [0.0146 - 0.0112 * q * q, 0.0140 + 0.0116 * (1 - (1 - q) ** 2)]), line = [[-0.0146, 0.0060], ...curve.map(([a, b]) => [-a, b]), ...curve.reverse(), [0.0146, 0.0060]], pg2 = new THREE.PlaneGeometry(1, 0.062, line.length - 1, 1), P = pg2.attributes.position;
-    for (let i = 0; i < P.count; i++) { const [a, b] = line[i % line.length]; P.setXYZ(i, a, top - 0.058 + P.getY(i), b); } pg2.computeVertexNormals(); const st = put(pg2, new THREE.MeshStandardMaterial({ name: 'drapeSticker', map: t, roughness: 0.5 }), 'drapeSticker'); st.castShadow = false; stile.add(st); }
+    for (let i = 0; i < P.count; i++) { const [a, b] = line[i % line.length]; P.setXYZ(i, a, top - 0.058 + P.getY(i), b); } pg2.computeVertexNormals(); { const u = holes.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.98, 0.02); }      // the holes take a dark dot in the picture's corner
+    const st = put(mergeAt([[pg2, [0, 0, 0]], [holes, [0, 0, 0]]]), new THREE.MeshStandardMaterial({ name: 'drapeSticker', map: t, roughness: 0.5 }), 'drapeSticker'); st.castShadow = false; stile.add(st); }
   // eyelets: one shape, its rings go along with the folds
   const E1 = new THREE.TorusGeometry(0.0030, 0.0008, 5, 12).rotateY(Math.PI / 2).toNonIndexed(), EN = [3, 11, 19, 27, 35, 43, 51, 59], eg = mergeAt(EN.map(() => [E1, [0, 0, 0]])), eb = E1.attributes.position; eg.attributes.position.setUsage(THREE.DynamicDrawUsage);
   const eyes = put(eg, mat('brass'), 'drapeEyelets'); eyes.castShadow = false; eyes.userData.noPick = eyes.userData.noMerge = true;
@@ -297,14 +298,14 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
 /** The round black speaker: a glossy flange 2 cm wide with four sunk screws (three can be counted in 3079) round a domed grille of perforated metal. Faces +z. */
 function speakerGeo() {
   const V = (r, y) => new THREE.Vector2(r, y), turn = (p, n) => new THREE.LatheGeometry(p.map(([r, y]) => V(r, y)), n).rotateX(Math.PI / 2);
-  const ring = turn([[0.0530, 0.0006], [0.0532, 0.0030], [0.0545, 0.0042], [0.0700, 0.0046], [0.0728, 0.0036], [0.0740, 0.0014], [0.0740, 0]].reverse(), 56), cone = turn([[0, 0.0104], [0.0170, 0.0099], [0.0330, 0.0080], [0.0450, 0.0052], [0.0533, 0.0022]].reverse(), 40), uv = cone.attributes.uv, P = cone.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, P.getX(i) / 0.0168, P.getY(i) / 0.0168);
+  const ring = turn([[0.0530, 0.0006], [0.0532, 0.0030], [0.0545, 0.0042], [0.0700, 0.0046], [0.0728, 0.0036], [0.0740, 0.0014], [0.0740, 0]].reverse(), 44), cone = turn([[0, 0.0104], [0.0170, 0.0099], [0.0330, 0.0080], [0.0450, 0.0052], [0.0533, 0.0022]].reverse(), 32), uv = cone.attributes.uv, P = cone.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, P.getX(i) / 0.0168, P.getY(i) / 0.0168); { const u = ring.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.5, 0.5); }      // the flange takes one dark dot of the sheet's picture
   const head = turn([[0, 0.0012], [0.0010, 0.0003], [0.0024, 0.0010], [0.0036, 0.0006], [0.0038, 0]].reverse(), 12); return { ring, cone, screws: mergeAt([0.18, 0.68, 1.18, 1.68].map((a) => [head, [Math.cos(a * Math.PI) * 0.0630, Math.sin(a * Math.PI) * 0.0630, 0.0043]])) };
 }
 /** its perforated sheet: staggered round holes 2.1 mm apart, a picture that turns even grey-black with distance */
 function speakerMesh() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#151617'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#040404'; for (let j = 0; j < 9; j++) for (let i = -1; i < 9; i++) { g.beginPath(); g.arc((i + (j % 2 ? 0.5 : 0)) * 16, j * 16, 5.2, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ name: 'speakerMesh', map: t, roughness: 0.5 });
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ name: 'speakerMesh', map: t, roughness: 0.40 });
 }
 
 /** One black curtain: hangs from the track (its top goes back into it) at zEdge, gathered at the tie when open, drawn to zMeet when closed. */
