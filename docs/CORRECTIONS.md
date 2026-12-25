@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 446** · screenshots sent: **279** · videos sent: **4** · as of message 696, 2026-12-25 08:05
+**Fixes suggested by human: 447** · screenshots sent: **280** · videos sent: **4** · as of message 698, 2026-12-25 15:05
 
-That is 446 corrections in 696 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 397 of the 696 messages, or 57%, contain at least one.
+That is 447 corrections in 698 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 398 of the 698 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -15,10 +15,10 @@ How things are counted:
 | Status | Corrections |
 |---|---:|
 | fixed: the code, the notes or a commit shows it | 377 |
-| fixed?: probably, but nothing on record proves it | 65 |
-| in progress: being worked on, or not yet committed | 2 |
-| open: not started | 2 |
-| **Total** | **446** |
+| fixed?: probably, but nothing on record proves it | 69 |
+| in progress: being worked on, or not yet committed | 1 |
+| open: not started | 0 |
+| **Total** | **447** |
 
 ## By day
 
@@ -29,8 +29,8 @@ How things are counted:
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
 | Thu 24 Dec | 100 | 54 | 55 |
-| Fri 25 Dec (until 08:05) | 9 | 6 | 8 |
-| **Total** | **696** | **279** | **446** |
+| Fri 25 Dec (until 15:05) | 11 | 7 | 9 |
+| **Total** | **698** | **280** | **447** |
 
 ## By area
 
@@ -41,21 +41,21 @@ How things are counted:
 | Truck body | 46 | – |
 | Camera, walking, performance | 39 | 1 |
 | Lights and lighting | 37 | – |
-| Kitchen | 29 | – |
+| Kitchen | 30 | – |
 | Bed and cabover | 24 | – |
 | Entry and screen door | 24 | – |
 | Truck cab | 23 | – |
 | Buttons and controls (UI) | 22 | – |
 | Windows and skylight | 19 | – |
-| Dinette | 16 | 1 |
+| Dinette | 16 | – |
 | Bath | 15 | – |
-| Dots, dashes and shimmer | 14 | 1 |
-| Build and hosting | 13 | 1 |
+| Dots, dashes and shimmer | 14 | – |
+| Build and hosting | 13 | – |
 | Propane and outside hatches | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **446** | **4** |
+| **Total** | **447** | **1** |
 
 ## Repeat offenders
 
@@ -80,7 +80,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 446 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 447 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -377,8 +377,8 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 262 | 12-23 11:03 | 363 | lighting from stove isn't near which burner is actually on, lol. | Lights and lighting | fixed |
 | 263 | 12-23 11:03 | 363 | it's way too strong for daytime | Lights and lighting | fixed |
 | 264 | 12-23 11:04 | 365 | they are smooth leather. a tiny grain is fine, you made them too grainy | Camper shell, roof and trim | fixed |
-| 265 | 12-23 11:17 | 368 | not top to bottom tho, plz fix. | Dinette | open |
-| 266 | 12-23 11:17 | 368 | put it back, but don't make it the wrong size. | Kitchen | fixed |
+| 265 | 12-23 11:17 | 368 | not top to bottom tho, plz fix. | Dinette | fixed? |
+| 266 | 12-23 11:17 | 368 | put it back, but don't make it the wrong size. | Kitchen | fixed? |
 | 267 | 12-23 11:18 | 369 | oven has not handle, pleae add it and some towels. | Kitchen | fixed |
 | 268 | 12-23 11:18 | 369 | not the stainless trim on the bottom fo the oven face. | Kitchen | fixed |
 | 269 | 12-23 11:20 | 370 | when i open the oven there's some light that happens around the oven, very goofy | Lights and lighting | fixed |
@@ -393,7 +393,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 278 | 12-23 11:27 | 381 | also weird open thing | Truck cab | fixed |
 | 279 | 12-23 11:28 | 382 | right now it looks like a 2023 image model's nightmare hallucinaation. | Truck cab | fixed |
 | 280 | 12-23 11:29 | 383 | looks too basic, add all the missing detail | Camper shell, roof and trim | fixed |
-| 281 | 12-23 11:30 | 384 | revenge of the weird dots | Dots, dashes and shimmer | in progress |
+| 281 | 12-23 11:30 | 384 | revenge of the weird dots | Dots, dashes and shimmer | fixed? |
 | 282 | 12-23 11:31 | 385 | dot soup | Dots, dashes and shimmer | fixed |
 | 283 | 12-23 11:32 | 386 | black door outline looking a little FATTTTT | Entry and screen door | fixed |
 | 284 | 12-23 11:33 | 387 | invivslbe truck claoking device -- apparently it wasn't just the wheels lol | Scenery | fixed |
@@ -477,7 +477,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 362 | 12-23 15:01 | 515 | there should be a small gap here | Camper shell, roof and trim | fixed |
 | 363 | 12-23 15:55 | 518 | fix | Truck cab | fixed |
 | 364 | 12-23 16:35 | 524 | systems should be collapsed by defualt | Buttons and controls (UI) | fixed |
-| 365 | 12-23 16:40 | 529 | then went back to 0 | Build and hosting | open |
+| 365 | 12-23 16:40 | 529 | then went back to 0 | Build and hosting | fixed? |
 | 366 | 12-23 16:52 | 540 | doors range should limit eachother | Cabinets and drawers | fixed |
 | 367 | 12-23 16:56 | 545 | i want the engine to look less fake | Truck body | fixed |
 | 368 | 12-23 16:58 | 552 | when i do explode i want to see the crank, the piston, the cams, etc | Engine and sound | fixed |
@@ -559,9 +559,10 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 444 | 12-25 07:59 | 692 | the phone is low res now | Camera, walking, performance | fixed |
 | 445 | 12-25 08:01 | 694 | x key should cause explode to happen | Buttons and controls (UI) | fixed |
 | 446 | 12-25 08:04 | 695 | lighting on ford badge is wrong and too dark | Truck body | fixed |
+| 447 | 12-25 15:02 | 697 | plz fix | Kitchen | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=696` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=698` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **696** (2026-12-25 08:05).
+Last message covered: **698** (2026-12-25 15:05).
