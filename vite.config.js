@@ -33,6 +33,7 @@ const packed = () => {
 const partsEarly = () => ({ name: 'parts-early', apply: 'build', transformIndexHtml: { order: 'post', handler(html, { bundle, path: p }) {
   if (/about/.test(p) || !bundle) return html; const parts = ['truck', 'camper/exterior', 'camper/interior'].map((d) => Object.values(bundle).find((c) => c.type === 'chunk' && (c.facadeModuleId || '').endsWith(`/src/${d}/index.js`))); if (parts.some((c) => !c)) this.error('a part has no file of its own any more (vite.config.js, parts-early)');
   const all = new Set(); const add = (f) => { if (all.has(f)) return; all.add(f); for (const i of bundle[f]?.imports || []) add(i); }; for (const c of parts) add(c.fileName);
+  const shelf = Object.keys(bundle).find((f) => /shelfworker-[\w-]+\.js$/.test(f)); if (!shelf || !html.includes('%SHELFWORKER%')) this.error('the shelf\'s worker has no file (vite.config.js, parts-early)'); html = html.replace('%SHELFWORKER%', '/' + shelf);
   return html.replace('</head>', [...all].filter((f) => !html.includes(f)).map((f) => `    <link rel="modulepreload" crossorigin href="/${f}">\n`).join('') + '  </head>');
 } } });
 

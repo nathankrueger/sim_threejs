@@ -10,11 +10,12 @@
     <meta name="theme-color" content="#1d4433" />
     <link rel="stylesheet" href="/src/ui/hud.css" />
     <script>
-      // The finished shapes (src/core/shelf.js) start on their way before the program does: they have to be there when the rig is built, or half of it is computed again. Which list: as in app.js.
+      // The finished shapes (src/core/shelf.js) are fetched and unpacked by a thread of their own that starts here, before the program has arrived: they have to be there when the rig is built, or
+      // half of it is computed again. (The page's own thread is busy starting up.) Which list: as in app.js. The worker's name is filled in by the build (vite.config.js, parts-early)
       performance.mark('lap page');
       (function () {
-        var q = location.search, kind = (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) ? 'mobile' : 'high'; if (!window.fetch || !window.Worker || /[?&](q|only|nomade)\b/.test(q)) return;
-        window.__shelf = { kind: kind, here: fetch('/shapes/' + kind + '.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) { return list && fetch('/shapes/' + list.file).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (b) { return b && [list, b]; }); }).catch(function () { return null; }) };
+        var file = '%SHELFWORKER%', kind = (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) ? 'mobile' : 'high'; if (file[0] !== '/' || !window.Worker || /[?&](q|only|nomade)\b/.test(location.search)) return;
+        try { var w = new Worker(file), s = window.__shelf = { kind: kind, worker: w, got: [] }; w.onerror = function () { s.got.push(null); }; w.onmessage = function (e) { s.got.push(e.data); }; w.postMessage(location.origin + '/shapes/' + kind + '.json'); } catch (e) { window.__shelf = null; }
       })();
     </script>
   </head>
