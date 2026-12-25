@@ -59,7 +59,6 @@ const shared = {
   lzWellMin: { value: new THREE.Vector3(9, 9, 9) }, lzWellMax: { value: new THREE.Vector3(9, 9, 9) },
   ...dataUniforms,
   lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
-  lzCellMin: { value: new THREE.Vector3(9, 9, 9) }, lzCellMax: { value: new THREE.Vector3(9, 9, 9) }, lzCellOut: { value: new THREE.Vector4(0, 0, 0, -1) }, lzCellDoor: { value: new THREE.Vector4() },
   lzOutGain,
   lzExplode,
   lzReflCap: { value: 1e6 },
@@ -89,7 +88,7 @@ uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and, at the seam, of the side walls (|z|), which lean in above it
 uniform vec4 lzWin[ 4 ];                    // side windows with their frames (x0, x1, y0, y1): two in the passenger side, two in the driver side
 uniform vec2 lzWing;                       // below height x, only |z| < y is indoors (truck bed sides, lower bays)
-${DATA_GLSL}uniform vec3 lzCellMin; uniform vec3 lzCellMax; uniform vec4 lzCellOut; uniform vec4 lzCellDoor;      // a lamp inside a cupboard: the cupboard, which way its door faces, and the lamp's number; the door: hinge x and z, width, angle
+${DATA_GLSL}
 int lzFragZone = 0;
 bool lzWallSide = false;                   // room side of something let into a wall
 vec3 lzFragWorld = vec3( 0.0 );
@@ -136,16 +135,17 @@ float lzLampLobe( float look, vec3 w, vec3 l ) {
   vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
   return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) + ${LOBE.side} * ( 1.0 - smoothstep( 0.0, ${LOBE.reach}, abs( c - ${LOBE.mid} ) ) ) ) * r2 / ( r2 + ${LOBE.near} );
 }
-// The lamp in the fridge lights the fridge and what can be seen from it through its doorway. Without this it shone through the shelf and the closed
-// freezer door, whose rounded edges then glittered in dots (user, 2026-12-23).
-float lzCellPass( vec3 w, vec3 l ) {
-  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, c = ( lzWorldToRig * vec4( l, 1.0 ) ).xyz, o = lzCellOut.xyz;
-  if ( all( greaterThan( p, lzCellMin - 0.004 ) ) && all( lessThan( p, lzCellMax + 0.004 ) ) ) return 1.0;
-  { vec2 d = vec2( cos( lzCellDoor.w ), - sin( lzCellDoor.w ) ), n = vec2( d.y, - d.x ), P = p.xz - lzCellDoor.xy, C = c.xz - lzCellDoor.xy; float u = dot( n, C ) - 0.034, v = dot( n, P ) - 0.034;      // behind the open door
-    if ( v > 0.0 && u < 0.0 ) { float k = dot( d, mix( C, P, u / ( u - v ) ) ); if ( k > - 0.012 && k < lzCellDoor.z + 0.004 ) return 0.0; } }
-  float face = dot( o, o.x + o.y + o.z > 0.0 ? lzCellMax : lzCellMin ), a = dot( o, c ) - face, b = dot( o, p ) - face;
+// The lamps in the fridge and in the freezer light their own box and what can be seen from them through its doorway (toward -z). Without this they shone through the shelf and
+// the closed freezer door, whose rounded edges then glittered in dots (user, 2026-12-23). Each lamp brings its box and its door along (shaderdata.js).
+float lzCellPass( int i, vec3 w, vec3 l ) {
+  vec4 m = lzRow( i, 4 ), M = lzRow( i, 5 ), D = lzRow( i, 6 );      // two corners of the box, the hinge in their last places; then width and angle of the door
+  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, c = ( lzWorldToRig * vec4( l, 1.0 ) ).xyz;
+  if ( all( greaterThan( p, m.xyz - 0.004 ) ) && all( lessThan( p, M.xyz + 0.004 ) ) ) return 1.0;
+  { vec2 d = vec2( cos( D.y ), - sin( D.y ) ), n = vec2( d.y, - d.x ), h = vec2( m.w, M.w ), P = p.xz - h, C = c.xz - h; float u = dot( n, C ) - 0.034, v = dot( n, P ) - 0.034;      // behind the open door
+    if ( v > 0.0 && u < 0.0 ) { float k = dot( d, mix( C, P, u / ( u - v ) ) ); if ( k > - 0.012 && k < D.x + 0.004 ) return 0.0; } }
+  float a = m.z - c.z, b = m.z - p.z;
   if ( b <= 0.0 ) return 0.0;
-  vec3 h = mix( c, p, a / ( a - b ) ), e = min( h - lzCellMin, lzCellMax - h ) + abs( o );
+  vec3 h = mix( c, p, a / ( a - b ) ), e = min( h - m.xyz, M.xyz - h ) + vec3( 0.0, 0.0, 1.0 );
   return smoothstep( - 0.004, 0.012, min( e.x, min( e.y, e.z ) ) );
 }
 ${GI_GLSL}
@@ -273,7 +273,7 @@ function patchChunks(lampShadows) {
 			lzL = lzRow( i, 2 ); lzTop = lzQ.rgb / max( max( lzQ.r, lzQ.g ), max( lzQ.b, 1e-6 ) ) * abs( lzL.w );
 			if ( ! lzSpot ) {
 				if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzFragWorld, lzP.xyz );
-				if ( lzT.z > 0.5 ) directLight.color *= lzCellPass( lzFragWorld, lzP.xyz );
+				if ( lzT.z > 0.5 ) directLight.color *= lzCellPass( i, lzFragWorld, lzP.xyz );
 				${lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
 			}
 		}
@@ -444,18 +444,16 @@ export function installLightZones(app, { probes = true } = {}) {
     return (u.lensHalf = lensBox.isEmpty() ? new THREE.Vector3() : lensBox.getSize(new THREE.Vector3()).multiplyScalar(0.5));
   };
   // the lamps, looked up again now and then (some are built late); which of them are on is written for every picture
-  let cell = null; const points = [], spots = [], zv = new THREE.Vector3(), nicheIn = (w) => { zv.copy(w); app.root.worldToLocal(zv); const a = shared.lzNicheMin.value, b = shared.lzNicheMax.value; return zv.x > a.x && zv.y > a.y && zv.z > a.z && zv.x < b.x && zv.y < b.y && zv.z < b.z; };
+  const points = [], spots = [], zv = new THREE.Vector3(), nicheIn = (w) => { zv.copy(w); app.root.worldToLocal(zv); const a = shared.lzNicheMin.value, b = shared.lzNicheMax.value; return zv.x > a.x && zv.y > a.y && zv.z > a.z && zv.x < b.x && zv.y < b.y && zv.z < b.z; };
   const lampZone = (w) => (shared.lzExplode.value > 0.5 || nicheIn(w) ? 0 : app.zoneOf(w));
   const softLamps = () => {
     points.length = spots.length = 0;
-    app.scene.traverse((o) => { if (o.isPointLight) points.push(o); else if (o.isSpotLight) spots.push(o); else return; lensSize(o);
-      const c = o.userData.cell; if (c) { cell = c; shared.lzCellMin.value.fromArray(c.min); shared.lzCellMax.value.fromArray(c.max); shared.lzCellOut.value.set(...c.out, 0); } });
+    app.scene.traverse((o) => { if (o.isPointLight) points.push(o); else if (o.isSpotLight) spots.push(o); else return; lensSize(o); });
   };
   const before = app.scene.onBeforeRender; app.scene.onBeforeRender = function (...a) { before.apply(this, a); writeLamps(points, spots, lampZone); };
   softLamps();
   let frame = 0; const truck = app.root.getObjectByName('truck');
   app.onUpdate(() => {
-    if (cell) shared.lzCellDoor.value.set(...cell.hinge, cell.angle());
     // the rig hangs directly off the scene, so its local matrix is its world matrix
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
     app.root.updateMatrix(); gelCab.value = shared.lzExplode.value > 0.5 || !truck?.visible ? 0 : 1;
