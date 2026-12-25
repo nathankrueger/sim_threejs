@@ -13,6 +13,7 @@ import { playSfx } from '../../core/audio.js';
 import { darkGlass } from '../../core/mirrors.js';
 import { addCut, onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
+import { ringSweep } from './hatch-parts.js';
 
 const WALL_T = CAMPER.wallThickness;
 const cream = () => mat('windowFrameCream');
@@ -89,14 +90,14 @@ function buildS4(app, group, id, label, spec) {
   addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [W / 2 + 0.005, H / 2 + 0.005, 0.07], 0.07, 2);
 
   const gel = mat('gelcoat');
-  // --- exterior surround: smooth white molded flange, opening nearly square-cornered (photos 2824, 5683) ---
-  const flange = new THREE.Mesh(frameGeometry(W + 0.07, H + 0.07, 0.035, 0.018, { r: 0.045, rIn: 0.02 }), mat('hatchPlastic'));
-  flange.position.z = 0.006; flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
+  // --- exterior surround: smooth white moulded trim 3.8 cm wide, nearly square inside, rounded off all the way down to the wall outside (2824, 5683, 9458): a sharp outer edge drew a dashed line under the window ---
+  const flange = new THREE.Mesh(ringSweep(W, H, 0.012, [[0, -0.0120], [0, 0.0062], [0.0014, 0.0086], [0.0045, 0.0100], [0.0290, 0.0090], [0.0335, 0.0070], [0.0365, 0.0036], [0.0380, -0.0030]], 8, 0.8), mat('hatchPlastic')); flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
   root.add(flange);
   // reveal (hole jamb) so the wall thickness is closed
   const depthIn = Math.abs(root.position.z) - CAMPER.interior.zRight; // outer surface → inner wall face here
   const dark = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.55, side: THREE.DoubleSide });      // seen from the room, too: through the slot beside the blinds
-  const reveal = new THREE.Mesh(frameGeometry(W + 0.012, H + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), dark);
+  const greyFrame = new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.6 });      // the grey frame behind the pane's rounded corners (9458, 2824)
+  const reveal = new THREE.Mesh(frameGeometry(W + 0.012, H + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), greyFrame);
   reveal.position.z = -0.0062; root.add(reveal);
   // the step from the pane's size down to the smaller opening inside: a dark plate behind the sash; beside the opening it shows as the narrow black slot the blinds run in (3112, 3110)
   const off = [((IN.x[0] + IN.x[1]) / 2 - a) * sideZ, (IN.y[0] + IN.y[1]) / 2 - yc];

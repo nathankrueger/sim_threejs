@@ -8,6 +8,7 @@ import { openRig } from './rig.mjs';
 const OVERHANG = {          // hang over the roof on purpose, and what carries them
   acShroud: 'the cover ends 1 to 3 cm above the roof all round (6251); the base under it closes the gap',
   rayzarBase: 'the bowl stands on its four feet (6251)',
+  solarFrame: 'a panel stands on its Z-brackets, 1 to 8 cm over the roof; the long ones hang down over the shoulder (5614, 5683, 9458). The brackets themselves are looked at',
 };
 
 let rig; test.before(async () => { rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior'); }, { timeout: 100000 }); test.after(() => rig?.close());

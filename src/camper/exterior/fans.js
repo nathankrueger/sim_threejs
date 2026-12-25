@@ -101,19 +101,19 @@ function buildFan(app, group, spec, { id, label, manualLid = false }) {
 
 /** Roof flange under its lap sealant, and the raised lip with the rubber seal the lid closes on (5614). */
 function roofFlange(put, id, s, H, white, inner, { lip }) {
-  bedded(put(frameGeometry(s + 0.15, s + 0.15, 0.072, 0.010, { r: 0.08, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, 0.002, 0), white, 'fanFlange.' + id), H);
+  bedded(put(frameGeometry(s + 0.13, s + 0.13, 0.062, 0.010, { r: 0.05, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, 0.002, 0), white, 'fanFlange.' + id), H);
   put(skin([rrect(0.193, 0.193, 0.022, H), rrect(0.193, 0.193, 0.022, H + lip), rrect(0.1845, 0.1845, 0.0145, H + lip)], [0, 1, 0], { at: 1 }), white, 'fanLip.' + id);
   put(skin([rrect(0.1845, 0.1845, 0.0145, H + lip), rrect(0.1845, 0.1845, 0.0145, H - 0.004), rrect(0.1835, 0.1835, 0.0135, H - 0.004)], [0, 1, 0], { at: 1 }), inner, 'fanLip.' + id);        // its inside lies in the shade of the lid
 }
 
 /** Lid on its hinge at the front edge, rings from the rim up, plus the two passes for the light coming down through it. */
-function lidOn(root, s, y, rings, glassMat, tint, uni, { crown = 0.010, light } = {}) {
+function lidOn(root, s, y, rings, glassMat, tint, uni, { crown = 0.010, light, wedge = null } = {}) {      // wedge: share of the height left at the hinge
   const hinge = new THREE.Group(); hinge.position.set(s / 2 + 0.03, y, 0); root.add(hinge);
-  const hl = s / 2 + 0.045, geo = ringLoft(rings.map(([i, h]) => roundQuad(-hl + i, hl - i, hl - i * 0.8, hl - i * 0.8, 0.045, 0.045, { arc: 6, side: 8, end: 8 }).map(([a, c]) => [a, h - 0.009, c])), { crown, capSteps: 4 });
+  const hl = s / 2 + 0.045, geo = ringLoft(rings.map(([i, h]) => roundQuad(-hl + i, hl - i, hl - i * 0.8, hl - i * 0.8, 0.045, 0.045, { arc: 6, side: 8, end: 8 }).map(([a, c]) => [a, (wedge === null || h < 0.012 ? h : 0.012 + (h - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1))) - 0.009, c])), { crown, capSteps: 4, capY: wedge === null ? null : (a) => 0.003 + (rings[rings.length - 1][1] - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1)) });
   const add = (g, m, name, ro) => { const q = new THREE.Mesh(g, m); q.name = name; q.position.set(-(s / 2 + 0.03), 0.013, 0); q.renderOrder = ro; hinge.add(q); return q; };
   glassMat.shadowSide = THREE.DoubleSide; const lid = add(geo, glassMat, 'fanLid', 2); lid.castShadow = true;      // an open shell: without this its top would let the sun through
   const L = lidMats(uni, tint, light); add(geo, L.filter, 'fanLidInside', 0.5); add(geo, L.glow, 'fanLidInside', 0.6);
-  const rim = new THREE.Mesh(frameGeometry(s + 0.086, s + 0.086, 0.012, 0.012, { r: 0.045, rIn: 0.036 }).rotateX(-Math.PI / 2), mat('plasticBlack')); rim.position.set(-(s / 2 + 0.03), -0.0026, 0); rim.name = 'fanLidRim'; hinge.add(rim);
+  const rim = new THREE.Mesh(frameGeometry(s + 0.086, s + 0.086, 0.012, 0.012, { r: 0.045, rIn: 0.036 }).rotateX(-Math.PI / 2), mat('plasticBlack')); rim.position.set(-(s / 2 + 0.03), -0.0006, 0); rim.name = 'fanLidRim'; hinge.add(rim);      // reaches 1.5 mm up into the lid: light through the gap was a row of dots
   return { hinge, lid, rim };
 }
 
@@ -200,7 +200,7 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   putter(rotor.group)(turn([[0.0120, 0.036], [0.0122, 0.0060], [0.0108, 0.002], [0.0098, -0.003], [0.0088, -0.0085], [0.0072, -0.0106], [0.0004, -0.0110]], { seg: 28, out: -1, crease: 0.9 }), insideMat('fanShaftCap', { color: 0x131211, roughness: 0.55 }), 'fanShaftCap', { cast: false });
 
   // ---- roof side (5614)
-  roofFlange(put, 'main', s, H, white, inWhite, { lip: 0.0290 }); roofSeal(root, s, H, 2, 0.075, 0.066);
+  roofFlange(put, 'main', s, H, white, inWhite, { lip: 0.0290 }); roofSeal(root, s, H, 2, 0.070, 0.050, { r: 0.022, wave: 0.009 });
   put(skin([[0.1880, 0.0285], [0.1915, 0.0300], [0.1918, 0.0325], [0.1895, 0.0342], [0.1862, 0.0342], [0.1842, 0.0325], [0.1845, 0.0300], [0.1880, 0.0285]].map(([h, y]) => rrect(h, h, 0.022 + h - 0.192, H + y)), [0, 1, 0], { at: 3, crease: 3 }), mat('rubberBlack'), 'fanGasket');
   for (const [a, c] of [[-0.115, -1], [0.10, -1], [-0.115, 1], [0.10, 1]]) put(join([rbox(0.019, 0.012, 0.010, white, { r: 0.002 }).geometry.translate(a, H + 0.0125, c * 0.238), rbox(0.010, 0.016, 0.004, white, { r: 0.0015 }).geometry.translate(a, H + 0.0175, c * 0.2435)]), white, 'fanClip');
   { // motor lead along the rear passenger-side arm, two zip ties, white cover over its end
@@ -243,7 +243,7 @@ const hingeBlocks = (put, x, y, z) => put(join([-z, z].map((c) => new THREE.BoxG
 /** a part whose y = 0 is the roof's skin, H above the ceiling: put there and bent to the roof */
 const bedded = (q, H) => { q.position.y = H; return lieOnRoof(q); };
 /** Lap sealant over the flange and down onto the roof; beside the lid's frame a narrow strip of the flange stays white (5614). */
-const roofSeal = (root, s, H, seed, grow, band) => { const q = openRing(sealant(s + grow, s + grow, 0.04, band, { seed, screws: 16, h: 0.0085, wave: 0.007 / band })); root.add(q); bedded(q, H); };
+const roofSeal = (root, s, H, seed, grow, band, { z = 0, r = 0.04, wave = 0.007 } = {}) => { const q = openRing(sealant(s + grow, s + grow + z, r, band, { seed, screws: 16, h: 0.0075, wave: wave / band, corner: 0.35 })); root.add(q); bedded(q, H); };
 
 // =====================================================================================
 // Bath vent (3073–3075): white trim, the white plate 15 mm up inside it with a big round mouth and a shallow raised band,
@@ -262,8 +262,8 @@ function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   const cloth = put(new THREE.CircleGeometry(0.1455, 96).rotateX(Math.PI / 2), screenMat({ pitch: 0.0016, wire: 0.00022, color: 0x0c0d0e }), 'fanScreen.bath', { cast: false, ro: 7 }); cloth.position.set(cx, yp + 0.0085, 0); cloth.rotation.y = -0.05;
   // throat, arms and motor behind the wheel: dark, hardly lit
   const throat = insideMat('fanBathThroat', { color: 0x2c2f33, roughness: 0.55, side: THREE.DoubleSide }), can = insideMat('fanBathMotor', { color: 0x1b1a19, metalness: 0.35, roughness: 0.55 });
-  put(turn([[0.1478, yp + 0.012], [0.1478, yp + 0.050], [0.1500, yp + 0.058], [0.1660, H + 0.072]], { seg: 72, out: -1 }).translate(cx, 0, 0), throat, 'fanThroat.bath', { cast: false });
-  put(join([0.35, 0.35 + TAU / 3, 0.35 - TAU / 3].map((a) => rbox(0.118, 0.010, 0.020, throat, { r: 0.003 }).geometry.translate(0.093, yp + 0.0660, 0).rotateY(-a)).concat(turn([[0.0004, yp + 0.074], [0.0360, yp + 0.074], [0.0370, yp + 0.071], [0.0370, yp + 0.054], [0.0350, yp + 0.0515], [0.0150, yp + 0.0510], [0.0140, yp + 0.0205], [0.0004, yp + 0.0200]], { seg: 40, out: -1 }))).translate(cx, 0, 0), can, 'fanMotor.bath');
+  put(turn([[0.1478, yp + 0.012], [0.1478, yp + 0.050], [0.1500, yp + 0.058], [0.1660, H + 0.029]], { seg: 72, out: -1 }).translate(cx, 0, 0), throat, 'fanThroat.bath', { cast: false });
+  put(join([0.35, 0.35 + TAU / 3, 0.35 - TAU / 3].map((a) => rbox(0.123, 0.010, 0.020, throat, { r: 0.003 }).geometry.translate(0.0955, yp + 0.0660, 0).rotateY(-a)).concat(turn([[0.0004, yp + 0.074], [0.0360, yp + 0.074], [0.0370, yp + 0.071], [0.0370, yp + 0.054], [0.0350, yp + 0.0515], [0.0150, yp + 0.0510], [0.0140, yp + 0.0205], [0.0004, yp + 0.0200]], { seg: 40, out: -1 }))).translate(cx, 0, 0), can, 'fanMotor.bath');
   const smoke = { transparent: true, depthWrite: false, side: THREE.DoubleSide }, body = insideMat('fanBathBlade', { ...smoke, color: 0x65686c, roughness: 0.32, opacity: 0.62 }), edge = insideMat('fanBathBladeLight', { ...smoke, color: 0x9da1a5, roughness: 0.35, opacity: 0.55 }), dark = insideMat('fanBathBladeDark', { ...smoke, color: 0x1c1d1f, roughness: 0.4, opacity: 0.55 }), blurMat = insideMat('fanBathBlur', { ...smoke, color: 0x585b5f, roughness: 0.7, opacity: 0.42 });
   const rotor = buildRotor({ R: 0.1405, hub: 0.0465, y: yp + 0.031, ring: [yp + 0.014, yp + 0.043], bowl: [yp + 0.020, yp + 0.048], body, edge, dark, blurMat }); rotor.group.position.x = cx; root.add(rotor.group);
   // speed knob
@@ -273,14 +273,15 @@ function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   const knob = markDynamic(new THREE.Group()); knob.position.set(0.118, yp, 0.1545); knob.userData.a0 = -0.58; root.add(knob);
   { const k = putter(knob); k(turn([[0.0120, 0], [0.0112, -0.0010], [0.0100, -0.0180]], { seg: 28, out: -1 }), B, 'fanCrank.bath'); k(wingKnob({ bar: 0.0142, R: 0.0385, tip: 0.0080, h: 0.0130, cham: 0.0045 }).translate(0, -0.0170, 0), B, 'fanCrank.bath'); screw(k, 'fanCrank.bath', [0, -0.0300, 0], 0.0052); }
   // roof side: black lid 35 cm square on a white curb; all of it lies on the shoulder, its sealant ends at the foot of the roof's step (5614)
-  put(frameGeometry(s - 0.018, s - 0.018, 0.012, 0.0745, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, H + 0.03725, 0), white, 'fanCurb.bath');
-  bedded(put(frameGeometry(s + 0.045, s + 0.045, 0.034, 0.010, { r: 0.03, rIn: 0.01 }).rotateX(-Math.PI / 2).translate(0, 0.002, 0), white, 'fanFlange.bath'), H); roofSeal(root, s, H, 6, 0.020, 0.034);
-  const L = lidOn(root, s, H + 0.084, [[0, 0], [0, 0.012], [0.004, 0.022], [0.016, 0.040], [0.030, 0.050], [0.046, 0.055]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.3 }), [0.50, 0.55, 0.66], uni); L.hinge.scale.set(0.86, 1, 0.86); L.hinge.position.x *= 0.86; hingeBlocks(put, 0.1760, H + 0.0680, 0.10);
+  // a low curb under a wedge of a lid, 7 cm high toward the rear and thin at its hinge in front; round it a straight bed of sealant that ends at the roof's step (5614, 5683, 8489)
+  put(frameGeometry(s - 0.018, s - 0.018, 0.012, 0.031, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, H + 0.0155, 0), white, 'fanCurb.bath');
+  bedded(put(frameGeometry(s + 0.036, s + 0.020, 0.028, 0.008, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, 0.001, 0), white, 'fanFlange.bath'), H); roofSeal(root, s, H, 6, 0.012, 0.027, { z: -0.018, r: 0.012, wave: 0.004 });
+  const L = lidOn(root, s, H + 0.039, [[0, 0], [0, 0.012], [0.0025, 0.0175], [0.0060, 0.0215], [0.0570, 0.0655], [0.0640, 0.0700], [0.0760, 0.0722]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.16 }), [0.50, 0.55, 0.66], uni, { crown: 0.0015, wedge: 0.20 }); L.hinge.scale.set(0.86, 1, 0.86); L.hinge.position.x *= 0.86; hingeBlocks(put, 0.1760, H + 0.0230, 0.10);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), mat('plasticGrey')); markDynamic(arm); arm.name = 'fanLidArm.bath'; root.add(arm);
   const pose = (t) => {
     L.hinge.rotation.z = -t * 0.95;
     // the arm: from the curb's edge up to the inside of the lid
-    const back = new THREE.Vector3(-0.180, 0.0555, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), L.hinge.rotation.z).add(L.hinge.position), base = new THREE.Vector3(-0.060, H + 0.0725, 0.165), d = back.clone().sub(base).setZ(0);
+    const back = new THREE.Vector3(-0.180, 0.0480, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), L.hinge.rotation.z).add(L.hinge.position), base = new THREE.Vector3(-0.060, H + 0.0290, 0.165), d = back.clone().sub(base).setZ(0);
     arm.position.set((base.x + back.x) / 2, (base.y + back.y) / 2, base.z); arm.scale.y = Math.max(0.05, d.length() / 0.2); arm.rotation.z = -Math.atan2(d.x, d.y); arm.visible = t > 0.02;
   };
   return { rotor, hinge: L.hinge, garn, pose, knob, dial, kBase: 0.020, glowK: 0.05 };
