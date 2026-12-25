@@ -228,14 +228,13 @@ function buildCounter(root) {
   for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0004], [b, K.CT + 0.0003, front + 0.0014], line, { cast: false });
 }
 
-// mosaic strip: 1" courses of black / grey / brushed tiles along the counter on the partition (2817, 3098)
+// mosaic strip on the partition: 26 tiles of an inch from the wood trim to the wall, six courses, no profile on top, only a thin line of white caulk all round (5576, 7879)
 function mosaicStrip(root) {
-  const h = 0.128, z0 = K.KF + 0.010, z1 = K.zR - 0.004;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, h), mat('mosaic').clone());
-  for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) { m.material[k] = m.material[k].clone(); m.material[k].wrapS = m.material[k].wrapT = THREE.RepeatWrapping; m.material[k].repeat.set((z1 - z0) / 0.4, h / 0.4); m.material[k].needsUpdate = true; }
-  m.rotation.y = Math.PI / 2; m.position.set(K.partX[1] + 0.0062, K.CT + h / 2, (z0 + z1) / 2); m.receiveShadow = true; m.name = 'mosaicStrip'; root.add(m);
-  slab(root, [K.partX[1] - 0.001, K.CT, z0], [K.partX[1] + 0.005, K.CT + h, z1], lmat('blackMatte'), { cast: false });
-  slab(root, [K.partX[1] - 0.001, K.CT + h, z0], [K.partX[1] + 0.0075, K.CT + h + 0.004, z1], mat('stainless'), { cast: false });
+  const U = 0.0259, h = 0.1530, z0 = K.KF + 0.0050, z1 = Math.min(K.zR - 0.001, z0 + 26 * U), y = K.CT + 0.0028, x = K.partX[1], m = mat('mosaic').clone();
+  for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = m[k] = m[k].clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; const n = (z1 - z0) / U / 9; t.repeat.set(n, 1); t.offset.set(1 - n % 1, 0); t.needsUpdate = true; }      // counted from the aisle's end
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, h), m); s.rotation.y = Math.PI / 2; s.position.set(x + 0.0032, y + h / 2, (z0 + z1) / 2); s.receiveShadow = true; s.name = 'mosaicStrip'; root.add(s);
+  slab(root, [x - 0.001, K.CT, z0], [x + 0.0030, y + h, z1], lmat('blackMatte'), { cast: false });
+  const caulk = lmat('jointBead'), bead = (a, b) => slab(root, a, b, caulk, { cast: false, tile: 0.5 }); bead([x - 0.001, y + h, z0 - 0.0026], [x + 0.0036, y + h + 0.0030, z1]); bead([x - 0.001, K.CT - 0.001, z0 - 0.0026], [x + 0.0044, y, z1]); bead([x - 0.001, y - 0.001, z0 - 0.0026], [x + 0.0036, y + h + 0.001, z0]);
 }
 
 // -------------------------------------------------------------------- sink tilt-out: white tray + sponge + scissor hinges (3107)

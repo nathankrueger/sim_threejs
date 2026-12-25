@@ -85,8 +85,8 @@ export const chenille = () => farSet('chenille', 512, 512, 'chenille', [BOBBLE.n
 /** Brushed stainless: streaks along U. Used as roughness/normal; color near-white. */
 export const brushedSteel = () => farSet('brushed', 512, 512, 'brushedSteel');
 
-/** Kitchen backsplash: black / brushed-silver / grey 1"x2" offset mosaic (2817). */
-export const mosaic = () => farSet('mosaic', 512, 512, 'mosaic');
+/** Kitchen backsplash: metal mosaic, matt black, taupe and brushed aluminium; one repeat of 9 by 6 tiles of an inch (5576, 7879, 2817). */
+export const mosaic = () => farSet('mosaic', 864, 576, 'mosaic');
 
 /** Gravel / forest-road ground with pine needles. */
 export function ground() {

@@ -89,26 +89,23 @@ export const RECIPES = {
       return [c, c, c + 4, s, 0.28 + s * 0.16];
     }, { normalStrength: 0.4 });
   },
-  /** the backsplash: black, brushed silver and grey tiles, 1 by 2 inches */
+  /**
+   * the backsplash: metal tiles one inch high, one or two wide, matt black, taupe and brushed aluminium, edge to edge. One repeat is 9 by 6 tiles; the order was read off
+   * 5576 course by course: the third and fourth course are the first two moved three tiles toward the wall, the fifth and sixth three more
+   */
   mosaic() {
-    const R = rng(91);
-    const cols = 16, rows = 16; // tiles per texture
-    const kinds = Array.from({ length: cols * rows }, () => { const r = R(); return r < 0.38 ? 0 : r < 0.72 ? 1 : 2; });
-    const n = makeNoise(92);
-    return pixels(512, 512, (u, v, x, y) => {
-      const tw = 512 / cols, th = 512 / rows;
-      const row = Math.floor(y / th);
-      const xo = (x + (row % 2) * tw * 0.5) % 512;
-      const col = Math.floor(xo / tw);
-      const gx = xo % tw, gy = y % th;
-      const grout = gx < 2 || gy < 2;
-      const k = kinds[row * cols + col];
-      if (grout) return [70, 70, 70, 0.1, 0.9];
-      const b = fbm(n, u, v, { freqX: 64, freqY: 4, octaves: 2 });
-      if (k === 0) return [22, 22, 24, 0.8, 0.25];
-      if (k === 1) { const c = 170 + b * 40; return [c, c, c + 3, 0.8, 0.3 + b * 0.1]; }
-      const c = 95 + b * 20; return [c, c, c, 0.8, 0.35];
-    }, { normalStrength: 2 });
+    const P = 96, W = 9 * P, H = 6 * P, R = rng(91), n = makeNoise(92), A = ['TBBATTBAA', 'BBTAABTTA'], kind = (row, k) => A[row % 2][(k + 3 * (row >> 1)) % 9];                 // k counts from the aisle's end
+    const tile = Array.from({ length: 6 }, (_, row) => { const out = []; for (let k = 0; k < 9;) { const t = kind(row, k), l = k + 1 < 9 && kind(row, k + 1) === t ? 2 : 1, o = { t, a: 9 - k - l, b: 9 - k, c: 1 + (R() - 0.5) * 0.10, s: Array.from({ length: 3 }, () => ({ x: (R() - 0.5) * 7, y: (R() < 0.5 ? -1 : 1) * (1.2 + R() * 2.6), f: 26 + R() * 30, p: R() * 90 })), d: R() * 6.283 }; for (let i = 0; i < l; i++) out[8 - k - i] = o; k += l; } return out; });
+    return pixels(W, H, (u, v, x, y) => {
+      const c = x / P, r = y / P, row = Math.floor(r), q = tile[row][Math.floor(c)], ex = Math.min(x + 0.5 - q.a * P, q.b * P - x - 0.5), ey = Math.min(y + 0.5 - row * P, (row + 1) * P - y - 0.5), e = Math.min(ex, ey);
+      if (e < 1) return [34, 34, 34, 0.55, 0.7];                                       // tight joints: a hairline, then the cut edge's faint glint
+      const lip = e < 2 ? 1 : 0, base = q.t === 'B' ? [22, 22, 23] : q.t === 'T' ? [103, 101, 97] : [142, 143, 144]; let k = q.c, h = 0.8, ro = q.t === 'B' ? 0.55 : 0.42;
+      if (q.t === 'A') { // swirls of a round brush: arcs about points outside the tile, brighter where they run square to the light
+        let s = 0; for (const m of q.s) { const dx = c - (q.a + q.b) / 2 - m.x, dy = r - row - 0.5 - m.y, L = Math.hypot(dx, dy), g = fbm(n, (L * m.f + m.p) / 90 % 1, 0.37, { freqX: 90, freqY: 1, octaves: 2 }); s += g; }
+        const m = q.s[0], th = Math.atan2(r - row - 0.5 - m.y, c - (q.a + q.b) / 2 - m.x); k *= 1 + 0.10 * s + 0.16 * Math.sin(th * 5 + q.d) ** 3; h += 0.03 * s; ro = 0.31 - 0.05 * s; }
+      else if (q.t === 'T') k *= 1 + 0.03 * fbm(n, u, v, { freqX: 9, freqY: 60, octaves: 2 });
+      const l = lip ? 1.25 : 1; return [base[0] * k * l + lip * 14, base[1] * k * l + lip * 14, base[2] * k * l + lip * 14, h, ro];
+    }, { normalStrength: 0.8 });
   },
   /** cushion vinyl with its seam and stitches in the middle of the tile (interior/soft.js) */
   cushionSheet(base, thread) {
