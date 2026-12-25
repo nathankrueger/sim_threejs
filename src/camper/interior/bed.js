@@ -169,7 +169,7 @@ export function buildBed(ctx) {
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     lids.forEach(([a, b], i) => {
       const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: LZ[0] - LZ[1], y1: 0, t: 0.02, drop: 0.009, hingeDeep: 0.016, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: G, maxAngle: THREE.MathUtils.degToRad(95), pull: { len: 0.140, fromBottom: 0.023 } });      // handle 15.6 cm over its feet, 2.3 cm behind the lid's edge (3079, 3088)
-      solid(app, ...at(a, P, zLedge, b, nsTop + 0.022, zW - 0.003), { enabled: () => lid.act.value < 0.05 });
+      solid(app, ...at(a, P, zLedge, b, nsTop + 0.022, zW - 0.003), { enabled: () => lid.act.value < 0.05 }); (ctx.ledgeLids ||= {})[side * (i + 1)] = lid;
     });
   }
 
@@ -192,16 +192,18 @@ export function buildBed(ctx) {
     for (const [q, m, name] of [[g.ring, black, 'speakerRing'], [g.cone, mesh, 'speakerMesh'], [g.screws, lmat('pull'), 'speakerScrews']]) add(mergeAt(at.map(([p, ry]) => [q, p, [0, ry, 0]])), m, name); }
 
   // ---------------------------------------------------------------- closet on the driver side inside the bed opening (3081, 3085)
-  const clRun = makeRun(root, '+z', -zIn), clTop = 3.250;
+  // it stands 8 cm off the wall: in that slot the drape parks, its whole side in sight from the pillows (3081)
+  const clRun = makeRun(root, '+z', -zIn), clTop = 3.250, clx0 = E + 0.078;
+  ceilWall(root, [clx0, P, -zW + 0.003], [clx0 + 0.012, -zIn - 0.0195], woodDark(), { tile: 0.6 }).name = 'closetBack';
   const clx = [1.482, cxc - 0.026], cl0 = 2.655, cl1 = 3.222, clDepth = zW - zIn - 0.004;
-  const face = panel(faceFrame(clRun, cx0, cxc, P, clTop, [[clx[0], clx[1], cl0, cl1]], { material: woodDark() }), 'closetFace');
+  const face = panel(faceFrame(clRun, clx0, cxc, P, clTop, [[clx[0], clx[1], cl0, cl1]], { material: woodDark() }), 'closetFace');
   // it runs right up to the ceiling and follows its slope, with the pale bead along the joint (3081, 3085; user)
   const upTo = (m, wx) => { const p = m.geometry.attributes.position, u = m.geometry.attributes.uv, y = m.position.y; for (let i = 0; i < p.count; i++) if (p.getY(i) + y > clTop - 0.004) { const d = K.ceil(wx(p.getX(i)), zIn) + 0.003 - clTop; p.setY(i, p.getY(i) + d); } p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); };
   upTo(face, (x) => x);
   hollowBox(clRun, clx[0], clx[1], P + 0.004, cl1, clDepth, { mat: wp, cap: (z) => K.ceil(clx[1], zIn - z) - 0.006 });   // one open space, no shelves; its floor is the bed base, well below the opening (user)
   ceilWall(root, [cxc - 0.014, P, -zW + 0.003], [cxc, -zIn - 0.0195], wp).name = 'closetSide';      // papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   { const b = lmat('jointBead'), h = 0.0075, bar = (len, x, z, along, tilt) => { const m = slab(root, [x - (along ? len / 2 : h / 2), 0, z - (along ? h / 2 : len / 2)], [x + (along ? len / 2 : h / 2), h, z + (along ? h / 2 : len / 2)], b, { r: 0.002, cast: false }); m.position.y = K.ceil(x, z) - h / 2 + 0.001; if (along) m.rotation.z = tilt; else m.rotation.x = tilt; m.name = 'ceilingBead'; };
-    bar(cxc - cx0, (cx0 + cxc) / 2, -zIn + h / 2, true, Math.atan((K.ceil(cxc, zIn) - K.ceil(cx0, zIn)) / (cxc - cx0))); bar(zW - zIn + h, cxc + h / 2, -(zW + zIn - h) / 2, false, -Math.atan(CEIL.side)); }
+    bar(cxc - clx0, (clx0 + cxc) / 2, -zIn + h / 2, true, Math.atan((K.ceil(cxc, zIn) - K.ceil(clx0, zIn)) / (cxc - clx0))); bar(zW - zIn + h, cxc + h / 2, -(zW + zIn - h) / 2, false, -Math.atan(CEIL.side)); }
   hingedDoor({ run: clRun, x0: clx[0] - 0.010, x1: clx[1] + 0.010, y0: cl0 - 0.010, y1: cl1 + 0.010, hinge: 'right', over: 0.010, catches: 'side', id: 'bed.closet', label: 'Cabover closet (driver side)', group: G, pull: { vertical: true } });
 
   // ---------------------------------------------------------------- ONE accordion drape across the opening (3119, 3081)
@@ -209,7 +211,7 @@ export function buildBed(ctx) {
   // bed side of the wall above the opening (2802): a wood rail with its screw holes, the drape's ivory track along its lower edge, one short
   // post from the rail up to the ceiling, three screws in the wallpaper, and the pale bead where wall and ceiling meet. All placed by working out
   // where 2802 was taken from: post 48 mm wide on the driver side of the middle, holes every 35 cm, rail 30 mm above a 25 mm track
-  { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.080, zb = tvBox.z - 0.002, yR = oT + 0.0185, yT = yR + 0.030;
+  { const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.138, zb = tvBox.z - 0.002, yR = oT + 0.0185, yT = yR + 0.030;
     slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], woodDark(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
     slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.ceil(E, 0.135) + 0.004, -0.111], woodDark(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
     const tr = new THREE.Shape([[0, 0.0185], [0.021, 0.0185], [0.021, 0.0155], [0.0245, 0.0142], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -225,7 +227,7 @@ export function buildBed(ctx) {
   for (const side of [1, -1]) { const x0 = side > 0 ? E + 0.004 : cxc, zc = (x) => zW - noseLean(x, 3.12) - 0.002, up = Array.from({ length: 25 }, (_, i) => x0 + (2.768 - x0) * i / 24);
     wallBead(root, side, up.map((x) => [x, K.ceil(x, zc(x)) + 0.003]), noseLean); wallBead(root, side, [2.985, 2.503].map((y) => [noseX(y) - 0.0095, y])); }
   ceilBead(root, E, 0.004, -zW + 0.004, zW - 0.004); ceilBead(root, WX - 0.0005, -0.0035, K.DUF - 0.010, K.UF + 0.010);
-  const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.0015, yBot: 2.614, zStow: oz0 - 0.078, zFull: oz1 + 0.056, trim: oz0 });   // closes past the trim, onto the strip of wall; parks behind the left trim, only its white stile shows (3085)
+  const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.0015, yBot: 2.614, zStow: oz0 - 0.1305, zFull: oz1 + 0.056, trim: oz0 });      // closes past the trim, onto the strip of wall; parks in the slot behind the left trim, only the edge of its post shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
   registerInteractable([drape.mesh, drape.stack, drape.stile, ...drape.straps], { id: 'bed.drape', label: 'Bedroom privacy drape', group: G, action: () => { drapeAct.toggle(); }, state: () => (drapeAct.target > 0.5 ? 'Closed' : 'Open (stowed left)'), verb: () => (drapeAct.target > 0.5 ? 'Open' : 'Pull closed') });
 
@@ -273,7 +275,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
   const snap = new THREE.LatheGeometry([[0, 0.0044], [0.0030, 0.0043], [0.0052, 0.0036], [0.0064, 0.0022], [0.0064, 0.0012], [0.0050, 0.0006], [0.0050, 0]].reverse().map(([r, y]) => V2(r, y)), 20);
   const strap = (pts, drop, at, rot) => { const q = new THREE.Group(); q.userData.mergeKids = true; const f = put(ribbon(pts, drop), film, 'drapeStrap'); f.castShadow = false; f.renderOrder = 3; q.add(f, put(mergeAt([[snap, at, rot]]), mat('brass'), 'drapeSnap')); root.add(q); return q; };
   const xr = x - 0.0175, strapOpen = strap(Array.from({ length: 24 }, (_, i) => [xr + 0.0022 * Math.sin(i * 1.9), trim + 0.137 * i / 23]), 0.016, [xr - 0.0004, sy - 0.0150, trim + 0.131], [0, 0, Math.PI / 2]);
-  const z0 = zStow - 0.0015, z1 = zStow + PW + POST + 0.0012, a0 = x - 0.0160, a1 = x + 0.0160, strapParked = strap([[a0, trim - 0.004], [a0, z1 - 0.011], [a0 + 0.004, z1 - 0.003], [a0 + 0.011, z1], [a1 - 0.011, z1], [a1 - 0.004, z1 - 0.003], [a1, z1 - 0.011], [a1, z0 + 0.028]], 0.014, [a1 + 0.0002, sy - 0.0140, z0 + 0.034], [0, 0, -Math.PI / 2]);
+  const z0 = zStow - 0.0015, z1 = zStow + PW + POST + 0.0012, a0 = x - 0.0160, a1 = x + 0.0160, strapParked = strap([[a0, z1 - 0.045], [a0, z1 - 0.011], [a0 + 0.004, z1 - 0.003], [a0 + 0.011, z1], [a1 - 0.011, z1], [a1 - 0.004, z1 - 0.003], [a1, z1 - 0.011], [a1, z0 + 0.028]], 0.014, [a1 + 0.0002, sy - 0.0140, z0 + 0.034], [0, 0, -Math.PI / 2]);
   root.add(mesh, stack, stile, eyes);
   const full = zFull - zStow - POST, pleat = full / N;
   function pose(t) {

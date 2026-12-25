@@ -80,7 +80,10 @@ export function buildLights(ctx) {
     put(new THREE.BoxGeometry(0.0085, 0.0170, 0.0065), black, W(0, -0.0440, 0.0075));
     // the cord: free fall in a slack curve to the nose, across the front lid, over its corner (on the driver's side taken for the same: no photo)
     const lid = K.PLAT + 0.2962 + 0.0021, w = (x, y, z) => new THREE.Vector3(x, y, side * z), P = [W(0, -0.0500, 0.0075), W(0.002, -0.0900, 0.0110), W(0.006, -0.1700, 0.0220), w(cx + 0.030, 2.640, 1.135), w(cx + 0.062, 2.555, 1.105), w(cx + 0.096, lid + 0.006, 1.062), w(2.885, lid, 1.044), w(2.906, lid - 0.0080, 1.018), w(2.932, lid - 0.0080, 0.985), w(2.957, lid, 0.952), w(2.990, lid - 0.0002, 0.890), w(3.004, lid + 0.0004, 0.846), w(3.016, lid - 0.0100, 0.8255), w(3.024, lid - 0.0500, 0.8000), w(3.030, K.PLAT + 0.170, 0.775)];
-    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, false, 'centripetal'), 110, 0.0020, 6), black).name = 'readerCord';
+    // it lies on the lid: with the lid up it has been laid aside, along the wall into the corner
+    const ly = K.PLAT + 0.2775 - cy, Q = [W(0, -0.0500, 0.0075), W(0.004, -0.110, 0.010), W(-0.010, -0.220, 0.016), W(0.006, -0.330, 0.020), W(0.030, ly + 0.035, 0.024), W(0.075, ly, 0.030), W(0.180, ly, 0.026), W(Math.min(3.247 - cx, 0.34), ly, 0.014)];
+    const cords = [P, Q].map((p, i) => { const o = put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), 100, 0.0020, 6), black); o.name = 'readerCord'; o.userData.noMerge = o.userData.noPick = true; o.visible = !i; return o; }), lid2 = ctx.ledgeLids?.[side * 2];
+    if (lid2) app.onUpdate(() => { const up = lid2.act.raw > 0 || lid2.act.moving; cords[0].visible = !up; cords[1].visible = up; });
     const l = createLight({ id, label, group: 'Bed', parent: g, position: at(0.0660).toArray(), kind: 'spot', target: at(1).add(new THREE.Vector3(0, 0, side * 0.10)).toArray(), angle: 0.62, penumbra: 0.75, color: 0xfff0dc, intensity: 0.6, distance: 2.5, lenses: [face], lensGlow: GLOW, clickTargets: [face, lens, body, collar, puck] });
     const t = facets(); Object.assign(l.lensMat, { name: 'readerLens', map: t, emissiveMap: t, roughness: 0.22, needsUpdate: true }); lens.material = l.lensMat; return l;
   };
