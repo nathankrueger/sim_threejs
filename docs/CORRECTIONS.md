@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 438** · screenshots sent: **273** · videos sent: **4** · as of message 687, 2026-12-24 21:53
+**Fixes suggested by human: 446** · screenshots sent: **279** · videos sent: **4** · as of message 696, 2026-12-25 08:05
 
-That is 438 corrections in 687 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 390 of the 687 messages, or 57%, contain at least one.
+That is 446 corrections in 696 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 397 of the 696 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 369 |
-| fixed?: probably, but nothing on record proves it | 65 |
+| fixed: the code, the notes or a commit shows it | 375 |
+| fixed?: probably, but nothing on record proves it | 67 |
 | in progress: being worked on, or not yet committed | 2 |
 | open: not started | 2 |
-| **Total** | **438** |
+| **Total** | **446** |
 
 ## By day
 
@@ -28,23 +28,24 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 21:53) | 100 | 54 | 55 |
-| **Total** | **687** | **273** | **438** |
+| Thu 24 Dec | 100 | 54 | 55 |
+| Fri 25 Dec (until 08:05) | 9 | 6 | 8 |
+| **Total** | **696** | **279** | **446** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
 | Cabinets and drawers | 47 | – |
-| Camper shell, roof and trim | 45 | – |
-| Truck body | 45 | – |
-| Camera, walking, performance | 38 | 1 |
+| Camper shell, roof and trim | 46 | – |
+| Truck body | 46 | – |
+| Camera, walking, performance | 39 | 1 |
 | Lights and lighting | 37 | – |
-| Kitchen | 27 | – |
+| Kitchen | 29 | – |
 | Bed and cabover | 24 | – |
 | Entry and screen door | 24 | – |
-| Buttons and controls (UI) | 21 | – |
-| Truck cab | 21 | – |
+| Truck cab | 23 | – |
+| Buttons and controls (UI) | 22 | – |
 | Windows and skylight | 19 | – |
 | Dinette | 16 | 1 |
 | Bath | 15 | – |
@@ -54,7 +55,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **438** | **4** |
+| **Total** | **446** | **4** |
 
 ## Repeat offenders
 
@@ -79,7 +80,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 438 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 446 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -550,9 +551,17 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 436 | 12-24 21:12 | 676 | my mom's older desktop got stuck loading and couldn't even render it | Camera, walking, performance | fixed? |
 | 437 | 12-24 21:50 | 686 | sticks out too far. its a white 120V AC outlet on its side, the lid should flip up | Propane and outside hatches | fixed |
 | 438 | 12-24 21:53 | 687 | the happijack remote in the cupboard looks like this | Entry and screen door | fixed |
+| 439 | 12-25 07:51 | 688 | shape of the wheel looks really off | Truck cab | fixed |
+| 440 | 12-25 07:53 | 689 | that little edge on the camper is real, but you have it as a hard clean 90 degree whihch isn't real | Camper shell, roof and trim | fixed? |
+| 441 | 12-25 07:56 | 690 | you have it as a little thing hanging down | Kitchen | fixed |
+| 442 | 12-25 07:56 | 690 | Please also add a white cubby on the freezer door | Kitchen | fixed |
+| 443 | 12-25 07:58 | 691 | plz fix | Truck cab | fixed |
+| 444 | 12-25 07:59 | 692 | the phone is low res now | Camera, walking, performance | fixed? |
+| 445 | 12-25 08:01 | 694 | x key should cause explode to happen | Buttons and controls (UI) | fixed |
+| 446 | 12-25 08:04 | 695 | lighting on ford badge is wrong and too dark | Truck body | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=687` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=696` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **687** (2026-12-24 21:53).
+Last message covered: **696** (2026-12-25 08:05).
