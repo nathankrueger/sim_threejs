@@ -74,7 +74,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
 | Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
-| Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305 | 3077, 3095, 3104 | A |
+| Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305; the table's front edge stands 3 cm over the benches | 3077, 3095, 3104 | A |
+| Table's support (Cass Hudson "Dream Dinette", sticker) | wooden box on the wall 50.5 cm wide, 4.4 deep, its cap 2.199 to 2.2195; cream frame 39.5 cm wide, deck to 2.1625, 2.2 deep, window 1.680 to 2.088; the plate that slides in it 37 cm wide, 2.31 to 1.977 with the table up, 35 cm lower as a bed; leg 84 cm, slide under the table 52 cm in front of its foot (up) and 78 cm (down) | 3095, 3102, 3104 (they agree within 5 mm), 3110 | A |
 | Aisle face of benches and spice cabinet | z -0.188 | 3104, 3105, 3095, 3072, 3103 | A |
 | Aisle face of the fridge column and of what stands behind it | z 0.500 (solved: 0.484) | 3108, 3092, 3101 | A |
 | Aisle face of the kitchen's low part: range, sink, forward drawer | z 0.530: fronts at 0.503 to 0.518 (read twice), 21 mm in front of it; the step beside the fridge 0.527 to 0.536 | 2338 with 6178, 2817, 5576 | A |

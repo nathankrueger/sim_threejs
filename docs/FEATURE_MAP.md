@@ -25,7 +25,7 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
     - Awning Lights SIDE/REAR
     - Cubby door
     - Battery disconnect
-- **Dinette:** the table rides a wall rail with a folding leg; bed conversion is shown in 3102–3104.
+- **Dinette:** the table hangs on a plate that slides up and down a steel frame on the wall; one leg under it, linked in its middle, slides outward as the table sinks (3095; user); bed conversion is shown in 3102–3104.
 - **Front bench:**
   - aisle face: furnace grille + breaker/converter panel (3104–3106);
   - inside: water heater tank + plumbing (3115–3117).

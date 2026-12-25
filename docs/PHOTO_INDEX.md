@@ -56,7 +56,7 @@ Files are in `_assets/`. Numbers drop the `IMG_` prefix.
 | **4465** | radio | **Furrion stereo**: CD slot, SEL/MENU, AUX, BT, AM/FM, DISC/USB, round pad with **ZONE 1/2/3**, play/skip, power button; AUX/headphone/HDMI/USB jacks; black 120 V outlet + USB/12 V "Station" below |
 | 6518, **3108**, 3072 | fridge + pantry | black-glass 2-door fridge with silver frame; pantry upper door + Baltic-birch drawer; tall pantry with wire spice baskets |
 | 3071 | rear closet | 2 doors, slotted hanging rail, no shelf; black cooler bag, two grey bins (orange cord, rope), drill |
-| 2340, 1488, 2818, **3077, 3095** | dinette | 2 swivel reading spots flank the EXIT window; black padded valance; **table on a wall rail with a folding leg** (3095); bench drawer; speakers in the rear bench face |
+| 2340, 1488, 2818, **3077, 3095** | dinette | 2 swivel reading spots flank the EXIT window; black padded valance; **table on a plate that slides in a frame on the wall, one leg with a link under it** (3095; the maker's sticker: 3110); bench drawer; speakers in the rear bench face |
 | **3102–3104** | dinette as bed | table dropped to bench height; 4 two-tone channel cushions laid crosswise |
 | **3104, 3105, 3106** | front bench (aisle face) | **furnace louvered grille** + round vent; **Progressive-style breaker/converter panel** behind a hinged black cover (30A main, converter, kitchen/microwave, fridge, water heater, A/C circuits) |
 | **3115–3117** | inside front bench (seat lifted) | 6 gal water heater tank (HOT/COLD), bypass valves, PEX manifold, furnace flex duct, wiring, tank sender box |
