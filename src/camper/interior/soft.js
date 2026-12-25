@@ -167,7 +167,9 @@ export function duvet({ x0, top }) {
 }
 
 const _cloth = new Map();
-/** 'stripe': grey-on-white ticking at 7.5 mm (3085); 'sheet': light mauve-grey fitted sheet; 'black': quilted sham cotton */
+/** The black shams (3079, 3083, 3085): 61.6 cm of plush between the borders, five thin quilting seams, 10.3 cm from one to the next (measured in all three photos): six panels. The picture spans two. */
+const PANEL = 0.616 / 6;
+/** 'stripe': grey-on-white ticking at 7.5 mm (3085); 'sheet': light mauve-grey fitted sheet; 'black': plush of the shams */
 export function clothMat(kind) {
   if (_cloth.has(kind)) return _cloth.get(kind);
   const crumple = farSet('clothCrumple', 256, 256, 'clothCrumple', [], { roughness: false }).normalMap;      // soft creases, 0.45 m per tile
@@ -175,42 +177,54 @@ export function clothMat(kind) {
   if (kind === 'stripe') {
     map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // 60 mm tile: 8 stripes, yarn-dyed with white flecks
     map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
-  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x262627; rough = 1; k = 0.45; }
+  } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x2d2d2d; rough = 0.7; k = 1; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
   const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);
+  if (kind === 'black') {
+    const s = farSet('shamPlush', 512, 512, 'shamPlush', [PANEL * 2000], { roughness: false }); m.map = s.map; m.normalMap = s.normalMap; for (const t of [m.map, m.normalMap]) t.repeat.set(0.5 / PANEL, 0.5 / PANEL);
+    m.specularColor.set(0); m.specularIntensity = 0.7;                                       // pile mirrors nothing head-on and catches the light on its tips where one looks along it
+  }
   _cloth.set(kind, m); return m;
 }
 
 /**
  * A stuffed pillow, w (x, short side) × d (z) lying flat, t thick in the middle: full almost to its edges, rounded sides, a seam all the way
  * round with a few puckers, corners pulled in. Closed all round. `flange` = loose flat border sewn outside the seam (the black shams, 3083, 3085).
- * `rest` flattens the underside where it lies on something (0…1).
+ * `rest` flattens the underside where it lies on something (0…1). `plush`: the pile lies this way and that in patches, and the filling swells 2 mm between the quilting seams that the
+ * cloth's picture brings along (clothMat 'black'): lines in the cloth, no pleats (user).
  */
-export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz = 48 } = {}) {
+export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz = 48, plush = false } = {}) {
   const a = w / 2 - flange, b = d / 2 - flange, pos = [], uv = [], col = [], idx = [], sm = (x) => x * x * (3 - 2 * x);
   const line = (n) => Array.from({ length: n + 1 }, (_, i) => Math.sin((i / n - 0.5) * Math.PI) * 0.62 + (i / n * 2 - 1) * 0.38), us = line(nx), vs = line(nz), W = nz + 1;                    // denser toward the seams
   // the seam outline: long sides bow in a little, corners stay out and are rounded
   const place = (u, v) => { const k = 0.045; let x = a * u * (1 - k * (1 - v * v) * u * u), z = b * v * (1 - k * 0.8 * (1 - u * u) * v * v); const R = 0.055, cx = Math.abs(x) - (a - R), cz = Math.abs(z) - (b - R); if (cx > 0 && cz > 0) { const s = Math.min(1, cx / R), t = Math.min(1, cz / R); x = Math.sign(x) * (a - R + R * s * Math.sqrt(1 - t * t / 2)); z = Math.sign(z) * (b - R + R * t * Math.sqrt(1 - s * s / 2)); } return [x, z]; };
+  const nap = (x, z, sg) => 1 + 0.36 * (vnoise(x * 15 + z * 6 + seed * 5, z * 13 + sg + seed) - 0.5) + 0.26 * (vnoise(x * 34 + seed, z * 27 - x * 9 + sg * 7) - 0.5);                                    // cloudy patches 3 to 8 cm across, ±10 % (3085)
   const loft = (u, v) => Math.pow(Math.max(0, 1 - Math.abs(u) ** 3.4), 0.52) * Math.pow(Math.max(0, 1 - Math.abs(v) ** 4.2), 0.50);
   for (const sg of [1, -1]) for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     const u = us[i], v = vs[j], [x, z] = place(u, v), f = loft(u, v), e = 1 - Math.max(Math.abs(u), Math.abs(v)), side = Math.abs(u) > Math.abs(v) ? v * b : u * a;
     const soft = 1 + 0.10 * (vnoise(x * 5 + seed * 7, z * 4 + seed * 3 + sg) - 0.5) + 0.05 * (vnoise(x * 13 + seed, z * 11 - sg * 4) - 0.5) + 0.05 * (1 - u) * 0.5;       // filling is never even; a bit fuller at the lower side
     const pucker = 0.0042 * Math.exp(-e / 0.10) * Math.min(1, e * 26) * (Math.sin(side * 105 + 5 * vnoise(side * 9 + seed, sg + 2)) + 0.5 * Math.sin(side * 61 + seed));                                          // gathers running in from the seam
     let y = sg * (t / 2 * f * soft) + pucker * sg; if (sg < 0) { const flat = -t / 2 * (1 - 0.30 * rest); if (y < flat) y = flat + (y - flat) * (1 - rest); }
-    pos.push(x, y, z); uv.push(z, x); const q = 1 - 0.30 * Math.exp(-e / 0.035); col.push(q, q, q);
+    if (plush) y -= sg * f * 0.001 * (1 + Math.cos(v * b / PANEL * Math.PI * 2));
+    pos.push(x, y, z); if (plush) uv.push(v * b, u * a); else uv.push(z, x); const q = (1 - 0.30 * Math.exp(-e / 0.035)) * (plush ? nap(x, z, sg) : 1); col.push(q, q, q);
     if (i && j) { const o = sg > 0 ? 0 : (nx + 1) * W, A = o + (i - 1) * W + j - 1, B = A + 1, C = A + W, D = C + 1; if (sg > 0) idx.push(A, B, C, B, D, C); else idx.push(A, C, B, B, C, D); }
   }
   // sew the two faces together: the bottom's rim uses the top's rim points
   const o2 = (nx + 1) * W, rim = new Map(); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (!i || !j || i === nx || j === nz) rim.set(o2 + i * W + j, i * W + j); for (let k = 0; k < idx.length; k++) if (rim.has(idx[k])) idx[k] = rim.get(idx[k]);
-  if (flange) { // border: two layers of cloth, 3 mm apart, sagging and waving a little outside the seam
+  let base, twin = null; if (flange) { // border: two layers of cloth, 3 mm apart, sagging and waving a little outside the seam
     const loop = []; for (let j = 0; j < nz; j++) loop.push([us[0], vs[j]]); for (let i = 0; i < nx; i++) loop.push([us[i], vs[nz]]); for (let j = nz; j > 0; j--) loop.push([us[nx], vs[j]]); for (let i = nx; i > 0; i--) loop.push([us[i], vs[0]]);
-    const n = loop.length, rows = 5, base = pos.length / 3, ring = 2 * (rows + 1);
-    loop.forEach(([u, v]) => { const [x, z] = place(u, v), [xi, zi] = place(u * 0.965, v * 0.965), U = Math.abs(u) > 0.9999 ? Math.sign(u) : u * (1 + 0), V = Math.abs(v) > 0.9999 ? Math.sign(v) : v, ex = (w / 2) * U * (1 - 0.02 * (1 - V * V)), ez = (d / 2) * V * (1 - 0.015 * (1 - U * U)), al = u * a * 1.3 + v * b;
-      for (const sg of [1, -1]) for (let r = 0; r <= rows; r++) { if (!r) { pos.push(xi, sg * 0.0004, zi); uv.push(zi, xi); col.push(0.70, 0.70, 0.70); continue; }                     // sewn in: it starts inside the pillow, or light shows through the seam (user)
-        const k = r / rows, wave = 0.0075 * sm(k) * (Math.sin(al * 21 + seed * 2) + 0.6 * Math.sin(al * 37 + seed)) - 0.010 * k * k * (rest > 0.5 ? 1 : 0.4); pos.push(x + (ex - x) * k, wave + sg * 0.0016 * (r === rows ? 0 : 1), z + (ez - z) * k); uv.push(z + (ez - z) * k, x + (ex - x) * k); const q = r ? 0.98 : 0.70; col.push(q, q, q); } });
-    for (let i = 0; i < n; i++) { const p = base + i * ring, q = base + ((i + 1) % n) * ring; for (let r = 0; r < rows; r++) { idx.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1); const m = rows + 1; idx.push(p + m + r, q + m + r, p + m + r + 1, q + m + r, q + m + r + 1, p + m + r + 1); } }
+    if (plush) loop.push(loop[0]);                                                            // the picture runs once round the border and closes there
+    const n = loop.length, rows = 5, ring = 2 * (rows + 1), len = [0]; base = pos.length / 3; loop.forEach((q, i) => { if (i) { const A = place(...loop[i - 1]), B = place(...q); len.push(len[i - 1] + Math.hypot(B[0] - A[0], B[1] - A[1])); } });
+    const T = PANEL * 2, turn = Math.round(len[n - 1] / T) * T / len[n - 1];
+    loop.forEach(([u, v], i) => { const [x, z] = place(u, v), [xi, zi] = place(u * 0.965, v * 0.965), U = Math.abs(u) > 0.9999 ? Math.sign(u) : u, V = Math.abs(v) > 0.9999 ? Math.sign(v) : v, ex = (w / 2) * U * (1 - 0.02 * (1 - V * V)), ez = (d / 2) * V * (1 - 0.015 * (1 - U * U)), al = u * a * 1.3 + v * b;
+      for (const sg of [1, -1]) for (let r = 0; r <= rows; r++) { const put = (X, Z, k) => { if (plush) uv.push(PANEL / 2 + (k - 0.5) * flange, len[i] * turn); else uv.push(Z, X); };                 // plush: a strip out of the middle of a panel, no seam runs into the border (3083)
+        if (!r) { pos.push(xi, sg * 0.0004, zi); put(xi, zi, 0); col.push(0.70, 0.70, 0.70); continue; }                     // sewn in: it starts inside the pillow, or light shows through the seam (user)
+        const k = r / rows, X = x + (ex - x) * k, Z = z + (ez - z) * k, wave = 0.0075 * sm(k) * (Math.sin(al * 21 + seed * 2) + 0.6 * Math.sin(al * 37 + seed)) - 0.010 * k * k * (rest > 0.5 ? 1 : 0.4); pos.push(X, wave + sg * 0.0016 * (r === rows ? 0 : 1), Z); put(X, Z, k); const q = 0.98 * (plush ? nap(X, Z, sg) : 1); col.push(q, q, q); } });
+    for (let i = 0; i < (plush ? n - 1 : n); i++) { const p = base + i * ring, q = base + ((i + 1) % n) * ring; for (let r = 0; r < rows; r++) { idx.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1); const m = rows + 1; idx.push(p + m + r, q + m + r, p + m + r + 1, q + m + r, q + m + r + 1, p + m + r + 1); } }
+    twin = plush ? [base, base + (n - 1) * ring, ring] : null;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (twin) { const n = g.attributes.normal, q = new THREE.Vector3(), r = new THREE.Vector3(), [A, B, m] = twin; for (let k = 0; k < m; k++) { q.fromBufferAttribute(n, A + k).add(r.fromBufferAttribute(n, B + k)).normalize(); n.setXYZ(A + k, q.x, q.y, q.z); n.setXYZ(B + k, q.x, q.y, q.z); } }     // no crease where it closes
   return g;
 }
 
