@@ -2,44 +2,44 @@
  "made": "2026-12-25",
  "views": {
   "exterior": {
-   "ms": 23.5,
-   "calls": 417,
-   "ktris": 3074
+   "ms": 17.8,
+   "calls": 383,
+   "ktris": 2565
   },
   "stern": {
-   "ms": 17.9,
-   "calls": 372,
+   "ms": 17.2,
+   "calls": 369,
    "ktris": 2589
   },
   "nose": {
-   "ms": 17.9,
-   "calls": 395,
+   "ms": 17.7,
+   "calls": 392,
    "ktris": 2676
   },
   "kitchen": {
-   "ms": 16.4,
-   "calls": 297,
-   "ktris": 1771
+   "ms": 17.7,
+   "calls": 291,
+   "ktris": 1759
   },
   "aisle": {
-   "ms": 19.6,
-   "calls": 415,
-   "ktris": 2784
+   "ms": 18.9,
+   "calls": 399,
+   "ktris": 2743
   },
   "bed": {
-   "ms": 18.5,
-   "calls": 328,
-   "ktris": 1305
+   "ms": 18.6,
+   "calls": 319,
+   "ktris": 1284
   },
   "cab": {
-   "ms": 15.2,
-   "calls": 184,
-   "ktris": 1358
+   "ms": 15.3,
+   "calls": 174,
+   "ktris": 1323
   },
   "night": {
-   "ms": 16.3,
-   "calls": 299,
-   "ktris": 1774
+   "ms": 16.1,
+   "calls": 293,
+   "ktris": 1762
   }
  }
 }

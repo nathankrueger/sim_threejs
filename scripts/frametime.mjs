@@ -1,6 +1,7 @@
 // What does a frame cost? Guards against getting slower.
 //   node scripts/frametime.mjs [DIR] [--views=kitchen,bed] [--save]      DIR: a finished build (default dist/)
-// Per view: milliseconds per frame with the graphics chip run to the end (median of 3 rounds), draw calls and triangles per frame. Calls and
+// Per view: milliseconds per frame with the graphics chip run to the end (median of 3 rounds), draw calls and triangles of the usual frame (now and then one also draws a mirror anew: in an
+// average that moved the numbers by 5 %, depending on what was measured before). Calls and
 // triangles are exact and do not depend on the machine's load, milliseconds do: a first load-independent sign and a second honest one.
 // --save writes docs/bench/frames.json; without it the numbers are compared with it, and more than 3 % more calls or triangles, or 15 % more time
 // (measured again once before it counts), gives exit code 1.
@@ -16,7 +17,7 @@ const VIEWS = { exterior: '6.5,1.7,6@1.5,1.6,0', stern: '-6,1.7,-3@-2,1.8,0', no
 const want = opt.views ? String(opt.views).split(',') : Object.keys(VIEWS), old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : null;
 const server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 600));
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
-const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 400000 });
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && (window.__app.batch?.sorted ?? true), null, { timeout: 400000 });
 const load = () => +fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0];
 async function measure(v) {
   const [cam, time = '0.5'] = VIEWS[v].split(':');
@@ -24,9 +25,9 @@ async function measure(v) {
     const a = window.__app, r = a.renderer, gl = r.getContext(), px = new Uint8Array(4), [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), raf = () => new Promise((k) => requestAnimationFrame(k));
     a._governRes = () => {}; if (a.still) a.still.on = false; r.setPixelRatio(1);                                                                      // the resolution stays put, and every frame is drawn (still.js)
     a.setTimeOfDay(+time); a.setMode('orbit', { pos: e, target: t }); a.orbit.update(); const end = performance.now() + 1500; while (performance.now() < end) await raf();
-    r.info.autoReset = false; const c0 = { ...r.info.render }, rounds = []; let n = 0;
-    for (let k = 0; k < 3; k++) { const N = 24; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < N; i++, n++) await raf(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); rounds.push((performance.now() - t0) / N); }
-    const out = { ms: +rounds.sort((x, y) => x - y)[1].toFixed(1), calls: Math.round((r.info.render.calls - c0.calls) / n), ktris: Math.round((r.info.render.triangles - c0.triangles) / n / 1000) }; r.info.autoReset = true; return out;
+    r.info.autoReset = false; const I = r.info.render, rounds = [], calls = [], tris = [], mid = (l) => l.sort((x, y) => x - y)[l.length >> 1];
+    for (let k = 0; k < 3; k++) { const N = 24; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < N; i++) { const c = I.calls, t = I.triangles; await raf(); calls.push(I.calls - c); tris.push(I.triangles - t); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); rounds.push((performance.now() - t0) / N); }
+    const out = { ms: +rounds.sort((x, y) => x - y)[1].toFixed(1), calls: mid(calls), ktris: Math.round(mid(tris) / 1000) }; r.info.autoReset = true; return out;
   }, { cam, time });
 }
 const out = {}; let bad = 0; console.log(`load of the machine ${load()}\n${'view'.padEnd(10)}   ms/frame   calls   thousand triangles`);
