@@ -54,6 +54,18 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
   // the far side of a pane is a number (`ownSide` in core/lightzones.js) and needs no program of its own
   swap('flipSided: material.side === BackSide,', 'flipSided: material.side === BackSide && material.farSide !== true,');
   swap('opaque: material.transparent === false && material.blending === NormalBlending && material.alphaToCoverage === false,', 'opaque: false,');
+  // The same lamps seen by another camera. Every nested drawing (a mirror) keeps a list of the lamps of its own with a number of its own, and a material that is seen in both had its program looked up
+  // anew each time it went from one to the other, 263 times a picture in the kitchen, a fifth of the page's work. When the lamps are the same in number and kind the program is the same:
+  // only the lists it reads from are exchanged.
+  const wires = code.match(/uniforms\.ambientLightColor\.value = lights\.state\.ambient;[\s\S]*?uniforms\.pointShadowMatrix\.value = lights\.state\.pointShadowMatrix;/)?.[0]; if (!wires || (wires.match(/lights\.state\./g) || []).length !== 20) this.error('three.js has changed: the lists of lamps (vite.config.js, ready-programs)');
+  swap('state.version = nextVersion ++;', 'state.version = nextVersion ++;\n\t\t\tstate.key = [ sunLength, directionalLength, pointLength, spotLength, rectAreaLength, hemiLength, numSunShadows, numDirectionalShadows, numPointShadows, numSpotShadows, numSpotMaps, numSpotShadowsWithMaps, numLightProbes ].join();');
+  swap('materialProperties.lightsStateVersion = lightsStateVersion;', 'materialProperties.lightsStateVersion = lightsStateVersion;\n\t\t\tmaterialProperties.lightsKey = lights.state.key;');
+  swap('if ( materialProperties.needsLights && ( materialProperties.lightsStateVersion !== lights.state.version ) ) {', `if ( materialProperties.needsLights && materialProperties.lightsStateVersion !== lights.state.version && materialProperties.lightsKey === lights.state.key && materialProperties.uniforms ) {
+					relightMaterial( materialProperties.uniforms, lights );
+					materialProperties.lightsStateVersion = lights.state.version;
+				}
+				if ( materialProperties.needsLights && ( materialProperties.lightsStateVersion !== lights.state.version ) ) {`);
+  code += `\nfunction relightMaterial( uniforms, lights ) {\n${wires}\n}\n`;
   done++; return { code, map: null };
 }, buildEnd() { if (!done) this.warn('three.js was not changed: programs will not be ready early'); } }; };
 
