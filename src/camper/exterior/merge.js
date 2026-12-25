@@ -61,6 +61,8 @@ function uberMaterial(side, envI) {
   m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side, envMapIntensity: envI });
   m.name = 'exteriorUber';
   m.onBeforeCompile = (sh) => {
+    // directions are read inside the part of the pixel a triangle covers: beyond the edge of one narrower than a pixel they pointed anywhere, and fine rolls and grooves came out as dashes
+    for (const [k, q] of [['vertexShader', 'normal_pars_vertex'], ['fragmentShader', 'normal_pars_fragment']]) sh[k] = sh[k].replace(`#include <${q}>`, THREE.ShaderChunk[q].replace('varying vec3 vNormal', 'centroid varying vec3 vNormal'));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm;\nvarying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;')
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n#define noSun ( vRM.x > 5.0 ? 1.0 : 0.0 )')      // parts that want no direct sun (core/lightzones.js) carry a mark on their roughness
