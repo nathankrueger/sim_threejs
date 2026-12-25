@@ -49,7 +49,8 @@ export function outerProfile() {
       [N.roofMeet.x, N.roofMeet.y],   // the roof's side edge; the middle rises above it (roofRise)
       [N.rearTop.x, N.rearTop.y],
     ],
-    radii: [0.032, 0.022, 0.030, 0.028, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
+    radii: [0.032, 0.022, 0.016, 0.028, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
+    // (the third, between the lower box's front and the wing: 1.5 to 1.8 cm in 2824, 1370, 5683, 9458)
     // rounding of the edge between each profile face and the side panels
     // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
     edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rSlope, BODY.rRoof, BODY.rRoof, BODY.rRear],

@@ -27,6 +27,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Lower front wall, middle | x 1.326 at y 1.56, 1.367 at y 2.14 (leans) | 8450, 3061, 2824 | A |
 | … its outer 18 cm | sweep back from \|z\| 1.05 to x 1.290 / 1.360 at the corner | 8450, 9458, 2824 | B |
 | Lower rear box, front edge | x -1.240 at the top, -1.275 at the bottom, both sides alike | 2824, 9458, 1370, 5546, 5683, 8489 | A |
+| Corner between its front and the wing's underside | rounded by 1.5 to 1.8 cm, built 1.6 | 2824, 1370, 5683, 9458 | A |
 | Lower rear box, underside | y 0.970 | 2824, 9458, 5683; drawing: 23.25 in below the wing | A |
 | Basement behind x -0.545 | 9 cm wider on both sides, upright end face; its outer edge rounded by 12 mm (the light falls off within 6 px of 1.8 mm in 2824, 10 px of 2 mm across both faces in 9458), the inner corner no more than 1 cm, built 8 mm (inferred) | 9458, 2824, 5683, 5421 | B |
 | Half width at the seam | 1.236; leans in 3.8 cm per metre above, 4.2 below | 5813, 5597 | A |
