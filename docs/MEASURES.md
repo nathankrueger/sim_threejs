@@ -97,12 +97,17 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Plumbing door | x -1.915 to -1.563, y 1.020 to 1.465, frame 2.2 cm | 5683, 3060 | A |
 | Battery, propane, fridge, water heater, shower, under the stairs | `OPENINGS.compartments` | 2824, 5546, 1370, 5683, 8489, 5813 | A |
 | Side awning, stowed | cover y 3.15 to 3.23, folded arms 3.08 to 3.15, front at z 1.36, gap between the arms x -0.44 to -0.36 | 9458, 5546, 2824 | A |
+| … its wall brackets | tips x -1.875 and 1.31 at y 3.225, slanting down to x -1.74 at y 3.07 | 5546, 1370; 9458 | B |
 | Side awning, out | the roll itself travels (Carefree Latitude, maker's manual 070005-301): 2.15 m, 5.25° down, roll at y 2.99, z 3.46; arms hinge at x -1.625 and 1.050 on the wall (y 3.11), elbows 16 cm under the straight line, valance 24 cm | owner's night photo of 2026-12-24, camera solved from 11 points; the strips' ends met within 2.4 px of 497 | C |
 | Rear awning, stowed | arms at z -0.956 and 0.961, their ends y 1.846, foot 1.566; roller y 3.27, 11 cm off the wall; housings y 3.112 to 3.335 | 5813, 5597, 5683, 2824 | A |
 | Rear awning, out | roller 2.23 m from the wall at y 3.17, elbow 1.04 m at 2.41, joint on the wall y 3.022 | 8330 | C |
 | Skylight | x 2.180, z 0 | 3085, 3121, 8408, 5614 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
-| Bath fan | x -1.470, z -0.875; cover 35 x 35 cm, all of it on the shoulder | 3073, 3075, 5614 | B |
+| Bath fan | x -1.470, z -0.875; its lid a wedge, 38 cm long, 7 cm high toward the rear, 2.5 cm at the hinge in front, on a curb 3 cm high; bed of sealant straight, its inner edge at the roof's step | 3073, 3075; 5614, 5683, 8489 | B |
+| Cover of the air conditioner on the roof | x -0.36 to 0.71 (middle 0.175), 74 cm wide; top level at y 3.72 from x -0.27 to 0.37, 3.70 at 0.47, 3.65 at 0.55, 3.57 at 0.63; rear face leans 9 cm over the last 10 cm of height; three rows of holes at y 3.605, 3.63, 3.655; DOMETIC on both sides, middle x 0.34, y 3.63 | 5546, 9458, 5683 within 3 cm; footprint 5614 | A |
+| Solar panels, top of the frame | across: x -1.10 to -0.43, y 3.502; the long ones x -0.35 to 1.13, inner edge (z 0.46) y 3.505 at the rear and 3.530 in front, outer edge (z 1.105) 3.348 and 3.373 | 5546, 9458, 5683 within 2 cm | A |
+| Range hood's outlet | x -0.272 to 0.053, y 2.933 to 3.084, 4.5 cm deep at its lower edge, under it a box down to 2.910 | 9458, 5546, 2824 within 1 cm | A |
+| Badge "Limited Edition" | 30.4 x 10.1 cm, middle x -1.257, y 2.593 | 2824 | A |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |
 | Ledges beside the bed | top y 2.495, front edge at z 0.812; lids 44.5 x 27 cm and 2 cm thick, lying on it: x 2.067 to 2.512 and 2.564 to 3.009, z 0.834 to 1.104 | 3079, 3083, 3088, 3089 within 1 cm | A |
 
@@ -134,6 +139,5 @@ Behind the bumper one looks into a dark recess: the sill under the end of the be
 
 For whoever builds the single parts:
 
-- Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
 - The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
 - Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.

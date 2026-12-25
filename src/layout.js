@@ -224,11 +224,11 @@ export const OPENINGS = {
     heki:     { x: 2.180, z: 0.0, sizeX: 0.500, sizeZ: 0.700 },   // Midi Heki over bed; blinds slide along z
     mainFan:  { x: -1.330, z: 0.245, size: 14 * IN },                // rain-sensor fan, smoked lid
     bathFan:  { x: -1.470, z: -0.875, size: 14 * IN },               // black square vent over wet bath
-    ac:       { x: 0.277,    z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56 },
+    ac:       { x: 0.277,    z: 0.0, ceilingSizeX: 0.62, ceilingSizeZ: 0.56, shroudX: 0.175 },      // shroudX: middle of the cover on the roof (5546, 9458, 5683 agree within 3 cm)
     antenna:  { x: 1.590, z: 0.0 },
     fridgeVent: { x: -0.835, z: 0.95 },
     vents: [[1.370, 1.075], [-0.870, -1.105], [-2.000, -1.090]],   // plumbing vent caps [x, z] on the sloping shoulders
-    panels: { cross: { x: -0.753, y: 3.510 }, side: { x: 0.405, inner: [0.460, 3.525], outer: [1.105, 3.362] } },      // solar panels; the two long ones hang down to the outside [z, y]
+    panels: { cross: { x: -0.763, y: 3.484 }, side: { x: 0.390, inner: [0.460, 3.501], outer: [1.105, 3.343], pitch: 0.017 } },      // solar panels; the two long ones hang down to the outside [z, y] and rise 2.5 cm toward the front (corners read in 5546, 9458, 5683: they agree within 2 cm)
   },
   // Exterior compartments: wall + door rectangle (x along body, y absolute)
   compartments: {
@@ -252,8 +252,8 @@ export const OPENINGS = {
     sewerOutlet:  { x: -1.672, z: -0.982, y: CAMPER.rearLowerBottomY },   // on the underside, straight under the drain in the plumbing bay (5911: 21 cm in from the side)
   },
   speakers: [ // passenger side exterior speakers
-    { wall: 'right', x: -1.265, y: 2.246 },
-    { wall: 'right', x: 0.359, y: 2.248 },
+    { wall: 'right', x: -1.262, y: 2.245 },
+    { wall: 'right', x: 0.348, y: 2.248 },
   ],
 };
 
