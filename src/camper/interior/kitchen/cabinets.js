@@ -158,7 +158,7 @@ export function buildKitchenCabinets(ctx) {
   const U = KITCHEN.uppers;
   const [ux0, ux1] = L(U.U3[0] - 0.004, U.U1[1] + 0.005);
   const uDepth = K.zR - K.UF - 0.01, cap = (z) => K.ceil(0, K.UF - z) - 0.006;      // the ceiling falls behind the doors
-  const hoodTop = K.upperBot + 0.095;
+  const hoodTop = K.upperBot + 0.142;                              // lower edge of the small door; 1.7 cm under it the hood's steel begins (6178, 3091)
   ctx.hoodTop = hoodTop;
   const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.055), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, U.U3[1] - 0.005);
   const xh = u2[1] + 0.0125;                                       // where the frame steps up: over the hood it ends above the hood's steel
@@ -167,7 +167,7 @@ export function buildKitchenCabinets(ctx) {
     [u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
     [u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
   ]);
-  faceFrame(up, xh, ux1, hoodTop - 0.010, ut, [[u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02]]);
+  faceFrame(up, xh, ux1, hoodTop - 0.018, ut, [[u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02]]);
   hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
@@ -175,7 +175,7 @@ export function buildKitchenCabinets(ctx) {
   hoodUpperGoods(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02);
   ctx.microwaveBay = { run: up, x: [u1[0] + 0.012, u1[1] - 0.012], y0: K.upperBot + 0.02, depth: uDepth };
   slab(up, [ux0, K.upperBot - 0.012, -uDepth + 0.003], [u2[1] + 0.005, K.upperBot, 0], wood());
-  slab(up, [u2[1] + 0.005, hoodTop - 0.012, -uDepth + 0.003], [ux1, hoodTop, 0], wood());
+  slab(up, [u2[1] + 0.005, hoodTop - 0.012, -uDepth + 0.003], [ux1, hoodTop, -0.0195], wood());
   // papered underside behind the wood front edge; the twin dome light hangs on it (2338)
   slab(up, [ux0 + 0.002, K.upperBot - 0.0145, -uDepth + 0.004], [u2[1] + 0.003, K.upperBot - 0.0122, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   slab(up, [u2[1] + 0.003, K.upperBot, -uDepth + 0.003], [u2[1] + 0.012, hoodTop - 0.012, -0.0195], wood(), { grain: 'y' });   // exposed end beside the hood

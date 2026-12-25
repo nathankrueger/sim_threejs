@@ -84,6 +84,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Two boards at the foot: the sink's, and one from there to the partition that carries the drawer under the oven. Between them a fine seam (3103).
 - Inside the sink cabinet the floor is flat and just above the camper's floor (user).
 - Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
+- Over the hood: the small door ends at y 3.082, the hood's steel lip runs from 3.024 to 3.065 and its underside falls 7.3 cm from there to the wall (6178, 3091).
 - Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
 - Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).
 - Gas struts: two on the microwave cabinet, one on the viewer's left of every other upper (3091, 3109; rear dinette door inferred). Foot on the cabinet's side just behind the frame, 17.5 cm below the hinge; a black three-cornered lug on the door 5 cm from the hinge.
