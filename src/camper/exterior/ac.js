@@ -46,8 +46,9 @@ export function buildAC(app, group) {
   }
   const grille = new THREE.Mesh(mergeGeometries(holes), new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.85 }));
   shroud.add(grille); grille.name = 'acHoles';
-  const logo = labelPlane(0.175, 0.030, (g, Wd, Hh) => { g.fillStyle = '#0f1012'; g.beginPath(); g.moveTo(Hh * 0.1, Hh * 0.82); g.lineTo(Hh * 0.55, Hh * 0.18); g.lineTo(Hh * 0.9, Hh * 0.18); g.lineTo(Hh * 0.5, Hh * 0.82); g.closePath(); g.fill(); g.font = `900 ${Hh * 0.84}px "Arial Black", Arial`; g.textBaseline = 'middle'; g.fillText('DOMETIC', Hh * 1.10, Hh * 0.53, Wd - Hh * 1.14); g.strokeStyle = '#0f1012'; g.lineWidth = Hh * 0.055; g.strokeText('DOMETIC', Hh * 1.10, Hh * 0.53, Wd - Hh * 1.14); }, { pxPerM: 2600, pad: 0.010 });
+  const logo = labelPlane(0.175, 0.030, (g, Wd, Hh) => { g.fillStyle = '#0f1012'; g.beginPath(); g.moveTo(Hh * 0.1, Hh * 0.82); g.lineTo(Hh * 0.55, Hh * 0.18); g.lineTo(Hh * 0.9, Hh * 0.18); g.lineTo(Hh * 0.5, Hh * 0.82); g.closePath(); g.fill(); g.font = `900 ${Hh * 0.84}px "Arial Black", Arial`; g.textBaseline = 'middle'; g.fillText('DOMETIC', Hh * 1.10, Hh * 0.53, Wd - Hh * 1.14); g.strokeStyle = '#0f1012'; g.lineWidth = Hh * 0.055; g.strokeText('DOMETIC', Hh * 1.10, Hh * 0.53, Wd - Hh * 1.14); }, { pxPerM: 1800, pad: 0.018 });
   { // on both sides (5546, 5683), bent to the skin: a flat plate stood 2 mm off it, enough for a row of dark dots under the letters
+    logo.material.depthWrite = false;      // from afar its polygonOffset is worth a centimetre: the corner shadows drew a dashed line along its lower edge
     const lx = 0.340 - xS, c = logo.geometry.attributes.uv, U = [c.getX(0), c.getX(1)], V = [c.getY(2), c.getY(0)];
     for (const sd of [1, -1]) { const g = new THREE.PlaneGeometry(0.175, 0.030, 10, 6), P = g.attributes.position, q = g.attributes.uv;
       for (let i = 0; i < P.count; i++) { const px = lx + sd * P.getX(i), y = 0.160 + P.getY(i); P.setXYZ(i, px, y, sd * (sideAt(y, px)[0] + 0.0006)); q.setXY(i, U[0] + (U[1] - U[0]) * q.getX(i), V[0] + (V[1] - V[0]) * q.getY(i)); }

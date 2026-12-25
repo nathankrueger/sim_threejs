@@ -145,7 +145,7 @@ export function buildDecals(app, group) {
       el(0.1518, 0.0503); g.fillStyle = '#2c2d2f'; g.fill(); el(0.1498, 0.0483); g.fillStyle = '#b6b9bc'; g.fill(); g.save(); el(0.1478, 0.0463); g.clip(); g.translate(W / 2, H * 0.52); g.scale(0.2956 * k, 0.0926 * k); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
       const pen = (col, wide) => { g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; for (const [w, ...q] of PATHS.limitedEdition) { const n = q.length / 2, P = (i) => { i = Math.max(0, Math.min(n - 1, i)); return [W / 2 + q[i * 2] * k, H / 2 - q[i * 2 + 1] * k]; };
         g.lineWidth = (w + wide) * k; g.beginPath(); g.moveTo(...P(0)); for (let i = 0; i + 1 < n; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, ...c); } g.stroke(); } };
-      pen('rgba(200,203,206,0.30)', 0.0016); pen('#17181a', 0); }, { pxPerM: 3000, pad: 0.008 });
+      pen('rgba(200,203,206,0.18)', 0.0024); pen('#121315', 0.0008); }, { pxPerM: 2400, pad: 0.014 });
     face.position.z = 0.0032; b.add(face);
     group.add(b);
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
