@@ -91,7 +91,7 @@ export function buildBath(ctx) {
   // plain face to the floor; proud two-panel overlay door from 0.25 m up, the opening's sill just above that (3094, 3072)
   const po = [px0 + 0.041, px1 - 0.033, K.F + 0.27, pTop - 0.018];
   hollowBox(pr, po[0] - 0.010, po[1] + 0.010, po[2] - 0.010, po[3] + 0.010, pDepth, { mat: wp });
-  faceFrame(pr, px0, px1 + 0.0030, K.F + 0.006, K.ceil(0, zP) + 0.005, [po]).name = 'spicePantryFace';
+  faceFrame(pr, px0, px1 + 0.0010, K.F + 0.006, K.ceil(0, zP) + 0.005, [po]).name = 'spicePantryFace';
   slab(root, [px1 - 0.004, K.F + 0.006, zP - 0.0125], [px1 + 0.0042, K.ceil(0, zP) + 0.004, zP + 0.0006], wood(), { grain: 'y', r: 0.002 }).name = 'clockWallEdge';      // a dark strip of solid oak, 1.2 cm wide, covers the paper's edge toward the aisle, from the ceiling down (3065, 3066)
   slab(root, [K.bathX1 - 0.001, 2.040, -1.1762], [K.bathX1 + 0.0032, 2.930, -1.1645], lmat('jointBead'), { r: 0.0012, cast: false }).name = 'clockWallBead';      // and a slim white bead the outer corner, up to the cabinet (3065, 3077)
   ceilWall(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, zP - 0.0195], ply()).name = 'spicePantrySide';      // its top follows the ceiling, or its back corner comes through the roof
