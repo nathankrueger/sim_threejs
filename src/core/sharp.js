@@ -20,7 +20,7 @@ export function tiles(W, H, w, h, edge = EDGE) {
 export function installSharp(app, now = false, tell = null) {
   const P = new URLSearchParams(location.search), st = app.still, r = app.renderer, el = r.domElement, gl = r.getContext(), comp = app.composer; if (!st || P.has('nosharp') || attempt.level || (navigator.webdriver && !P.has('sharp') && !now)) return null;
   const top = document.createElement('canvas'), g = top.getContext('2d', { alpha: false }); if (!g) return null; top.className = 'sharp'; top.setAttribute('aria-hidden', 'true'); top.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden;opacity:0'; el.after(top);
-  let plan = null, k = 0, on = false, turn = 0, began = 0, size = '', kept = null, keptAt = null;
+  let plan = null, k = 0, on = false, turn = 0, began = 0, ticked = -1e9, plays = 0, size = '', kept = null, keptAt = null;
   const S = { done: false, busy: false, tiles: 0, shown: 0, on: () => on, scale: 1 };
   const hide = () => { if (on) { on = false; top.style.transition = 'none'; top.style.opacity = '0'; top.style.visibility = 'hidden'; } k = 0; S.done = S.busy = false; };
   const show = () => { if (on) return; on = true; S.shown++; top.style.visibility = 'visible'; top.style.transition = 'opacity .14s linear'; top.style.opacity = '1'; if (S.shown === 1) tell?.(app, 'sharp', { sharp: { ms: Math.round(performance.now() - began), tiles: S.tiles, from: [plan.w, plan.h], to: [plan.W, plan.H] } }); };      // (how long it takes on a real device: for the log of visits)
@@ -50,7 +50,8 @@ export function installSharp(app, now = false, tell = null) {
     /** once a frame, after still.js has looked: true if this frame went into a tile and needs no other picture. rests: the last picture may stay */
     step(rests) {
       const why = st.now, clock = /^picture/.test(why); if ((why && !clock) || document.hidden) { hide(); return false; } if (app.measuring || st.hold) return false;      // measure.js draws beside the screen: what is there stays
-      if (clock) { k = 0; S.done = false; return false; }                          // something on a screen went on: the sharp picture stays, its tiles are drawn again
+      // a clock's next minute: the sharp picture stays, its tiles are drawn again. Pictures that follow each other quickly are a television: while it plays there is no sharp picture, only the usual one whenever it changes
+      const t = performance.now(); if (clock) { if (t - ticked < 1600) { plays = t + 2500; hide(); } ticked = t; k = 0; S.done = S.busy = false; return false; } if (t < plays) return false;
       if (st.calm < CALM) return false; layout(); if (!plan) return false;
       if (S.done) { if (rests) return false; k = turn++ % plan.length; draw(plan[k]); return true; }      // the one picture a second that is drawn at rest in any case: one of the tiles, in turn
       S.busy = true; if (!k) began = performance.now(); draw(plan[k++]); if (k >= plan.length) { S.done = true; S.busy = false; show(); } return true;

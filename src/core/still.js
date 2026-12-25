@@ -49,7 +49,7 @@ export function installStill(app) {
     /** may this frame keep the last picture? */
     rest() {
       const now = performance.now(), why = st.now = st.on ? look(st.resting && turn++ & 3) : 'off'; if (st.hold) { if (!why || /^picture/.test(why)) return true; st.hold = false; }      // measure.js draws beside the screen: this picture stays until something moves
-      if (why) { st.why = why; if (/^picture/.test(why) && calm > enough()) { last = now; st.drawn++; st.resting = false; return false; } calm = 0; } else calm++;      // only a clock's next second or the like: this one picture, and on with the rest
+      if (why) { st.why = why; if (/^picture/.test(why)) { calm++; last = now; st.drawn++; st.resting = false; return false; } calm = 0; } else calm++;      // only a clock's next second or the television's next picture: this one picture, and on with the rest. (It used to begin the count of 40 anew: with the television on nothing ever rested, and a phone got hot)
       st.resting = calm > enough() && now - last < 1000; if (!st.resting) { last = now; st.drawn++; return false; } st.rested++;
       if (check && st.rested % 7 === 0) { before = grab(); return false; } return true;
     },

@@ -69,8 +69,8 @@ export class App {
     // asked now, while the driver is idle: the first question after the shader programs are handed over (preheat.js) waits until all of them are compiled, a second and more
     for (const e of ['EXT_texture_filter_anisotropic', 'WEBGL_multi_draw', 'KHR_parallel_shader_compile']) r.extensions.has(e); r.capabilities.getMaxAnisotropy();
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
-    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : attempt.level ? 1.5 : 2 }[this.quality] ?? 1.5);
-    this._pr = this._prBase = Math.min(this._prMax, this.quality === 'mobile' ? 1.5 : 9);      // a phone starts at one and a half; a quick one goes up from there by itself (governor.js)
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : 1.5 }[this.quality] ?? 1.5);
+    this._pr = this._prBase = this._prMax;                             // (a phone could start lower and go up while it is quick, governor.js `base`: tried on 2026-12-25, but on an iPhone more pixels in motion only make heat, and a hot one is three times slower. At rest it gets every pixel of its screen: sharp.js)
     r.setPixelRatio(this._prMax);                                      // the canvas always has room for the most pixels, only the buffers under it change
     r.setSize(container.clientWidth, container.clientHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -765,7 +765,11 @@ export class App {
 
   start() {
     this._homeDist ||= this.camera.position.distanceTo(this.orbit.target);
-    const loop = () => {
+    // A phone's screen may ask for 120 pictures a second. Drawing them all makes heat, and after a few seconds the chip is slowed down to a third (owner's iPhone, 2026-12-25: 14 ms a picture, then 40 to 60).
+    // Sixty are enough; what a screen of 60 or 90 asks for is drawn as before
+    const calm = this.quality === 'mobile' ? 0.010 : 0; let before = -1;
+    const loop = (now = 0) => {
+      if (calm && now / 1000 - before < calm) { requestAnimationFrame(loop); return; } before = now / 1000;
       this.timer.update();
       const rawDt = this.timer.getDelta(), dt = Math.min(0.05, rawDt);
       this.time += dt;

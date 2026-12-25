@@ -643,7 +643,7 @@ function installProbes(app) {
     } else if (zp && zp.captures) target = THREE.MathUtils.clamp(Math.pow((outLum + 1e-4) / (zp.lum + 1e-4), 0.55), 0.6, 3.5);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
     // arrived: stays put until the light really changes (a quarter of one step of 255), so a still picture can rest (still.js)
-    if (Math.abs(target - adapt) > adapt * (settled ? 0.002 : 0.0004)) { settled = false; adapt += (target - adapt) * (1 - Math.exp(-dt / 0.4)); } else settled = true;
+    if (Math.abs(target - adapt) > adapt * (settled ? 0.002 : 0.0004)) { settled = false; adapt += (target - adapt) * (1 - Math.exp(-dt / (Math.abs(target - adapt) < adapt * 0.008 ? 0.08 : 0.4))); } else settled = true;      // (the last percent, which nobody sees, goes quickly: until it is done the page cannot rest)
     lzOutGain.value = Math.min(1, HOLD / adapt);
     if (app.gi && app.whiteBalance) { // auto white balance: take out most of the tint the room's own surfaces give the light
       const z = app.zoneOf(app.camera.position), [tr, , tb] = z ? app.gi.tint(z) : [1, 1, 1], k = z === 1 ? (app.photoEnv?.active === false ? 0.45 : 0.8) : z === 2 ? 0.15 : 0;      // by lamplight whites stay white and the paper keeps its cream (3085, 3096)
