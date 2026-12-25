@@ -32,7 +32,7 @@ def read(files):
 main = glob.glob(base + '/*.jsonl'); helpers = glob.glob(base + '/*/subagents/**/*.jsonl', recursive=True)
 a, ta, ma, times, ba = read(main); b, tb, mb, _, bb = read(helpers); s = a + b; tools = ta + tb; models = ma + mb
 sh = lambda c: subprocess.run(c, shell=True, capture_output=True, text=True).stdout.strip()
-ts = sorted(datetime.fromisoformat(t.replace('Z', '+00:00')) for t in times); active = sum(d for d in ((y - x).total_seconds() for x, y in zip(ts, ts[1:])) if d < 900) / 3600        # pauses over 15 minutes are breaks
+ts = sorted(datetime.fromisoformat(t.replace('Z', '+00:00')).astimezone() for t in times); active = sum(d for d in ((y - x).total_seconds() for x, y in zip(ts, ts[1:])) if d < 900) / 3600        # pauses over 15 minutes are breaks
 commits = sh('git rev-list --count HEAD ^main') or sh('git rev-list --count HEAD'); code = sh("git ls-files 'src/*.js' 'scripts/*' 'tests/*' '*.css' '*.html' | xargs cat | wc -l")
 files = sh("git ls-files 'src/*.js' | wc -l"); chars = sh("git ls-files 'src/*.js' | xargs cat | wc -c"); corrections = int((re.search(r'human: (\d+)', open('docs/CORRECTIONS.md').read()) or [0, 0])[1]); stat = sh("git log --numstat --format= HEAD -- src scripts tests '*.css' '*.html'"); add = dele = 0
 for l in stat.splitlines():
