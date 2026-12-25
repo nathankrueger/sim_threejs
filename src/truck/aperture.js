@@ -3,6 +3,7 @@
 // the headliner to the sill, and a rubber seal running unbroken round each opening: it hides where the paint begins. Along the
 // windshield: the padded A-pillar trims with the grab handle moulded into them and the tweeter let in below it (5488, 7874), and the
 // soft rails over the doors. Built right-hand side, mirrored for the left. Not in any photo, so inferred: the sill of the rear doors.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { D, beltAt, GHO, ghZ, mono, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
@@ -37,7 +38,8 @@ function web(rows, m, name, out) {
 }
 
 /** Skin of the solid f(x, y, z) < 0 inside a box, about `h` between its points (surface nets); `keep(p)`: which of it is wanted, `face`: field the light sees, if it is another. For shapes that flow into each other. */
-function blob(f, lo, hi, h, keep, face = f) {
+function blob(...a) { return made('aperture.blob', blobNow, a); }
+function blobNow(f, lo, hi, h, keep, face = f) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1), id = (i, j, k) => i + n[0] * (j + n[1] * k), F = new Float32Array(n[0] * n[1] * n[2]); for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[id(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
   const V = new Map(), pos = [], idx = [], C = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [q & 1, (q >> 1) & 1, q >> 2]), E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) { const v = C.map(([a, b, c]) => F[id(i + a, j + b, k + c)]); let m = 0, x = 0, y = 0, z = 0; for (const [a, b] of E) if ((v[a] < 0) !== (v[b] < 0)) { const t = v[a] / (v[a] - v[b]); x += lerp(C[a][0], C[b][0], t); y += lerp(C[a][1], C[b][1], t); z += lerp(C[a][2], C[b][2], t); m++; } if (m) { V.set(id(i, j, k), pos.length / 3); pos.push(lo[0] + (i + x / m) * h, lo[1] + (j + y / m) * h, lo[2] + (k + z / m) * h); } }

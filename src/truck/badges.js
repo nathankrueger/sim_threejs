@@ -2,6 +2,7 @@
 // 0230, 2772, 1957, 6271), 6.7L POWER STROKE TURBO DIESEL on the front doors (5484 rectified, 9458), FX4 OFF ROAD on the
 // bed side (5683, 9458, 6810). Every part returns [geometry, material, name] laid onto a body surface P(x, y) → [x, y, z]
 // in right-side convention; `flip` = left side, where lettering has to run the other way along x.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../core/geomfast.js';
 import { TM } from './mats.js';
@@ -59,7 +60,8 @@ function finer(pts, tris, max) {
   return tris;
 }
 /** Paper-thin piece (printed film, small lettering, flat faces): triangulated outline, no edges. */
-function film(P, polys, h) {
+function film(...a) { return made('badges.film', filmNow, a); }
+function filmNow(P, polys, h) {
   const pos = [], nor = [], idx = [];
   for (const { outer, holes = [] } of polys) {
     const v2 = (L) => dense(L, 0.010, true).map(([x, y]) => new THREE.Vector2(x, y)),   // short edges: the film follows the body's curve

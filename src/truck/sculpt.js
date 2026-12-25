@@ -1,6 +1,7 @@
 // Sculpting tools for moulded interior parts. Everything is authored as (x, y, n): x forward, y up,
 // n = how far the surface stands off its base plane toward the cabin. Output is right-side convention
 // (n becomes -z), so left-hand parts reuse the same geometry through their group's negative z scale.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 
 export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,7 +82,8 @@ function build(pos, nor, idx, uvScale = 2.5) {
  * `rows`: groups of y values that must fall on neighbouring rows of the fine grid (creases; `fine` has to cover them).
  * `rollOuter`: another radius for the outer contour (0: the field simply ends there). `skip(x, y)`: no rolled edge there (a hole that runs out over the contour).
  */
-export function relief(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012, rows = null, rollOuter = roll, skip = null } = {}) {
+export function relief(...a) { return made('sculpt.relief', reliefNow, a); }
+function reliefNow(outer, holes, nf, { cell = 0.016, roll = 0.008, skirt = 0, holeSkirt = null, fine = null, k = 3, step = 0.022, tuck = 0.00012, rows = null, rollOuter = roll, skip = null } = {}) {
   const loops = [outer, ...holes], sd = sdf(loops), sdO = rollOuter === roll ? null : sdf([outer]), sdH = sdO && sdf(holes), inside = sdO ? (x, y) => Math.min(sdO(x, y) - rollOuter, -sdH(x, y) - roll) : (x, y) => sd(x, y) - roll;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of outer) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), hx = (x1 - x0) / (nx * k), hy = (y1 - y0) / (ny * k), W = nx * k + 1;
@@ -198,7 +200,8 @@ export function wrapOn(g, P, h = 0.0015) {
   return g;
 }
 /** Regular grid over P(a, b), a and b in 0..1, with the surface's own normals; faces along Pa × Pb. */
-export function gridOn(P, na, nb) {
+export function gridOn(...a) { return made('sculpt.gridOn', gridOnNow, a); }
+function gridOnNow(P, na, nb) {
   const pos = [], nor = [], idx = [], e = 1e-3, c01 = (v) => Math.min(1, Math.max(0, v));
   for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
     const a = i / na, b = j / nb, q = P(a, b), A0 = P(c01(a - e), b), A1 = P(c01(a + e), b), B0 = P(a, c01(b - e)), B1 = P(a, c01(b + e));

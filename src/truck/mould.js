@@ -3,6 +3,7 @@
 // panels; user, 2026-12-24). Here the outline comes first: rolled edge and wall are rings of points along it, and the surface inside is triangulated from the
 // last ring inward (Delaunay), its points dense where it bends and sparse where it is flat. Edge and surface share their points and normals, so nothing overlaps.
 // Frame as in sculpt.js: (x, y, n), n toward the viewer, output z = -n.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 
 /** Round the corners of a polygon or path with as many points as the eye needs: no chord is further than `tol` from its arc. */
@@ -59,7 +60,8 @@ export function triangulate(X, Y, E) {
  *   cove      instead of edge and wall: the surface turns up at its outline in a hollow of radius `roll` and runs as a wall to n = cove(x, y): a tub
  *   cell, min largest and smallest spacing of the points; tol: how far the surface may lie off its triangles; turn: how much its normal may turn within one of them
  */
-export function mould(outer, holes, nf, { roll = 0.003, skirt = 0, rollHole = roll, holeSkirt = null, cove = null, cell = 0.024, min = 0.003, tol = 0.00006, turn = 0.16, uvScale = 2.5 } = {}) {
+export function mould(...a) { return made('mould.mould', mouldNow, a); }
+function mouldNow(outer, holes, nf, { roll = 0.003, skirt = 0, rollHole = roll, holeSkirt = null, cove = null, cell = 0.024, min = 0.003, tol = 0.00006, turn = 0.16, uvScale = 2.5 } = {}) {
   const pos = [], nor = [], idx = [], fn = (v) => (typeof v === 'function' ? v : () => v), grad = (x, y) => { const e = 0.0004; return [-(nf(x + e, y) - nf(x - e, y)) / (2 * e), -(nf(x, y + e) - nf(x, y - e)) / (2 * e)]; };
   const LX = [], LY = [], LE = [], LI = [];      // the inner loops: places, edges, and which corner of the skin each is
   [outer, ...holes].forEach((L, li) => {

@@ -1,6 +1,7 @@
 // The one-piece cast grate of the Furrion cooktop, laid out from close-ups 3100 and 3099 rectified to plan (both camera poses solved
 // together, 0.4 mm rms): 478 × 370 mm, seven rows by nine columns of openings, eight fingers over every burner. Millimetres: x from the
 // centre line, d from the back edge. The two halves are mirror images.
+import { made } from '../../../core/made.js';
 import * as THREE from 'three';
 import { outline, Solid, rolled, rect, normalTexture, grain } from './outline.js';
 
@@ -38,7 +39,8 @@ function openings() {
 }
 
 /** Lies flat: top at y = 0, x across, z from the back edge (−D/2) to the front. */
-export function grateGeometry() {
+export function grateGeometry(...a) { return made('grate.grateGeometry', grateGeometryNow, a); }
+function grateGeometryNow() {
   const S = new Solid((x, y, z) => [(x + y * 0.8) / W + 0.5, (z + y * 0.8) / D + 0.5]), at = (p) => outline(p.map(([x, d, r]) => [x, d - D / 2, r]));
   const O = at(rect(-W / 2, 0, W / 2, D, 5)), H = openings().map(at);
   S.wall(O, rolled(-DEEP, 0, EDGE), false); for (const h of H) S.wall(h, rolled(-DEEP, 0, EDGE, 0.5), true);

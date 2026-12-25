@@ -1,4 +1,5 @@
 // Front clip: fenders, hood (opens), grille, headlights, front bumper, badges.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { lattice } from './sculpt.js';
 import { pause } from '../core/pace.js';
@@ -91,9 +92,10 @@ export async function buildFront(root) {
  * Front end of the right fender: rows of points ahead of the last plain station XE. Each point k of the section travels forward
  * along its own line to where that meets the nose (noseX), rounds over, and runs down or in to the lamp's outline 5 mm away.
  */
-function fenderFront(section, XE, NE) {
+function fenderFront(...a) { return made('body-front.fenderFront', fenderFrontNow, a); }
+function fenderFrontNow(section, XE, NE) {
   const N0 = section(XE).length, TOP = 3, limX = (y, z) => noseX(Math.max(1.208, y)) - frontBow(z);
-  const cache = new Map(), sec = (x) => { const k = Math.round(x * 1e5); if (!cache.has(k)) cache.set(k, section(x)); return cache.get(k); };
+  const cache = new Map(), sec = (x) => { if (!cache.has(x)) cache.set(x, section(x)); return cache.get(x); };
   const meet = Array.from({ length: N0 }, (_, k) => { let x = 5.05; for (let i = 0; i < 24; i++) { const [y, z] = sec(x)[k]; x = 0.4 * x + 0.6 * limX(y, z); } const [y, z] = sec(x)[k]; return [x, y, z]; });
   // where each line ends on the lamp's outline: the side at its own height, the top and the corner in proportion
   const L = lampOutline(0.005), yC = 1.165, iC = L.findIndex((p, i) => i > 4 && p[1] < yC), len = (P) => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return s; };

@@ -32,7 +32,7 @@ import time
 import sys
 import urllib.parse
 
-HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|svg|woff2?)$")
+HASHED = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|wasm|png|jpg|svg|woff2?)$|^/shapes/[a-z]+-[0-9a-f]{10}\.bin$")
 COOKIE = "rig_key"
 COOKIE_DAYS = 30
 REPORT_MAX, REPORTS_MAX = 32 * 1024, 8 * 1024 * 1024  # one message, the whole file

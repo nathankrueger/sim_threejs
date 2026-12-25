@@ -1,5 +1,6 @@
 // Tools for the engine bay (engine-bay*.js): placing parts by the owner's reference photo, shapes with soft edges, castings grown from distance
 // fields, and the darkness between the parts.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { hoodRear, hoodSkin, unbowX } from './dims.js';
 import { rng } from '../core/noise.js';
@@ -183,7 +184,8 @@ export const hit = (f, u, v) => { const d = ray(u, v).normalize(), p = EYE.clone
  * Skin of the melted pieces L between corners lo and hi, in cells of h (surface nets). The space is searched in blocks of 4 cells: blocks far from the skin
  * are skipped, and inside a block only the pieces that can reach it are asked.
  */
-export function cast(L, lo, hi, h) {
+export function cast(...a) { return made('engine-bay-kit.cast', castNow, a); }
+function castNow(L, lo, hi, h) {
   const all = mix(L), F = L.map((l) => l[0]), K = L.map((l) => l[1] ?? 0.012), X = L.map((l) => l[2] === 'cut'), near = new Float64Array(L.length); let f = all;
   const B = 4, n = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / h / B) * B), sx = n[0] + 1, sy = n[1] + 1, D = new Float32Array(sx * sy * (n[2] + 1)).fill(NaN), id = new Int32Array(sx * sy * (n[2] + 1)).fill(-1), pos = [], nor = [], quads = [], o = (i, j, k) => (k * sy + j) * sx + i;
   const blocks = [], half = B / 2 * h, far = half * 1.75 + h * 0.6;

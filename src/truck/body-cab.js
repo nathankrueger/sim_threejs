@@ -2,6 +2,7 @@
 // clearance lights, cab back wall + sliding rear window, tow mirrors.
 // Left-side parts are built in right-side convention and mirrored with a
 // negative Z scale on their group (three.js flips culling automatically).
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from '../core/geomfast.js';
 import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, BAND, CR, bandY, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
@@ -112,14 +113,14 @@ const CORNER = GHO.rear.cut.filter((p) => p[0] < 1.80 && p[1] > 1.88).reverse();
 const section = (() => {
   const memo = new Map();
   return (s) => {
-    const key = Math.round(s * 1e5); let r = memo.get(key); if (r) return r;
+    let r = memo.get(s); if (r) return r;      // (by the exact number: rounded, the answer depended on who had asked first)
     const b = ss(2.85, 3.20, s), k = ss(1.74, 1.575, s), cut = s > 1.79 ? (s <= RL[0] ? polyAt(RAIL, s) : RL[1] - 0.65 * (s - RL[0])) : polyAt(CORNER, Math.max(1.576, s));
     const ys = cut + 0.004 + 0.010 * b + 0.002 * k, yk = ys + lerp(0.015, 0.030, b) + 0.045 * k; let zE = 0, ye = 0, w;
     if (s > 1.76) { [ye, zE] = upperEnd(s); w = skinY(yk, s) - zE; }
     else { // round the corner the shoulder follows the door's round and rolls in further
       w = lerp(skinY(yk) - ZE, WB, k); zE = skinY(yk) - w; const R = RC - w, a = Math.max(0, backX(yk) + RC - s), z = a < R * HB ? zE - R * (1 - Math.cos(a / R)) : zE - R - (a - R * HB); ye = roofTop(s, Math.max(0, z));
     }
-    memo.set(key, r = { ys, yk, ye, zE, w }); return r;
+    memo.set(s, r = { ys, yk, ye, zE, w }); return r;
   };
 })();
 const wallAt = (s, t) => {                                     // height, side plane, back plane and corner radius at (s, t)
@@ -136,7 +137,8 @@ const backS = (z, t) => { let s = 1.40; for (let i = 0; i < 4; i++) { const [, z
 export const topT = (s) => section(s).ys + LS;
 
 /** Sheet metal cut out of the surface P along a flat outline in (s, t), every edge rolled in and flanged (relief, wrapped onto P). */
-function sheet(outline, P, { holes = [], skirt = 0.022, h = 0.0015, ...o } = {}) {
+function sheet(...a) { return made('body-cab.sheet', sheetNow, a); }
+function sheetNow(outline, P, { holes = [], skirt = 0.022, h = 0.0015, ...o } = {}) {
   const g = relief(outline, holes, () => 0, { cell: 0.018, roll: 0.0050, step: 0.018, ...o, skirt: typeof skirt === 'function' ? (x, y) => -skirt(x, y) : -skirt });
   return wrapOn(g, P, h);
 }
@@ -364,10 +366,10 @@ export function buildCab(root) {
   // In front the panel bends over and runs on in the glass's own surface down to the black joint: on every column q a stretch of roof, a soft bend (L1 behind
   // the corner where roof and glass plane would meet, L2 below it, ending above the joint's highest place so that its S-shaped steps leave no ripple in the bend; none at the pillars, whose edge already is an arc) and the painted front of the glass plane.
   const bends = new Map(), bendAt = (q) => {
-    const k = Math.round(q * 1e6); let r = bends.get(k); if (r) return r; const u = 0.5 + q / 2, f = 1 - Math.abs(q) ** 8, V = (p) => new THREE.Vector3(...p);
+    let r = bends.get(q); if (r) return r; const u = 0.5 + q / 2, f = 1 - Math.abs(q) ** 8, V = (p) => new THREE.Vector3(...p);
     let lo = 0.80, hi = 1; for (let i = 0; i < 30; i++) { const v = (lo + hi) / 2, p = glassPoint(u, v); if (p[1] > roofTop(p[0], p[2])) hi = v; else lo = v; }
     const v1 = Math.abs(q) > 0.9999 ? 1 : (lo + hi) / 2, C = V(glassPoint(u, v1)), zT = q * zSide(WS.tx - 1e-3), z0 = (x) => (x < WS.tx - 1e-3 ? q * zSide(x) : zT + (C.z - zT) * Math.min(1, (x - WS.tx + 1e-3) / Math.max(0.004, C.x - WS.tx))), x0 = C.x - 0.130 * f - 0.004, top = (x) => { const z = z0(x); return V([x, roofTop(x, z) + blendY(x, z), z]); }, A = top(x0), a2 = v1 - (0.100 * f + 0.004) / 0.86 - 0.870, v2 = 0.870 + 0.5 * (a2 + Math.sqrt(a2 * a2 + 0.0004)), B = V(glassPoint(u, v2));
-    const tA = top(x0 + 0.010).sub(top(x0 - 0.010)).normalize(), tB = V(glassPoint(u, v2 + 0.002)).sub(B).normalize(); r = { x0, z0, A, B, v2, vJ: jointV(q) + 0.004, u, P: [A, A.clone().addScaledVector(tA, A.distanceTo(C) / 2), C, B.clone().addScaledVector(tB, B.distanceTo(C) / 2), B] }; bends.set(k, r); return r;
+    const tA = top(x0 + 0.010).sub(top(x0 - 0.010)).normalize(), tB = V(glassPoint(u, v2 + 0.002)).sub(B).normalize(); r = { x0, z0, A, B, v2, vJ: jointV(q) + 0.004, u, P: [A, A.clone().addScaledVector(tA, A.distanceTo(C) / 2), C, B.clone().addScaledVector(tB, B.distanceTo(C) / 2), B] }; bends.set(q, r); return r;
   };
   const A1 = 0.72, A2 = 0.92, panelAt = (a, b, drop = 0) => {
     const q = 2 * b - 1, F = bendAt(q), x0 = xRear(q);

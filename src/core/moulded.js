@@ -1,5 +1,6 @@
 // Small moulded plastic parts: closed outlines, inset rings and rounded edges, made into one smooth-shaded shell with
 // flat-projected UVs (wall devices, porch lamps, backup camera).
+import { made } from './made.js';
 import * as THREE from 'three';
 import { toCreasedNormals } from './geomfast.js';
 
@@ -25,7 +26,8 @@ export const poly = (pts, r, n = 4) => { // rounded polygon from corner points, 
  * fronts, tapers) before the normals are made; where it folds the face along a level line, `bend` is that height (the
  * outline needs points on it, and the hole lies below it). UVs lie flat over the face of `size` = [w, h] metres.
  */
-export function moulded(outline, prof, size, { hole = null, well = [], at = [0, 0, 0], crease = 0.5, floor = false, warp = null, bend = null } = {}) {
+export function moulded(...a) { return made('moulded.moulded', mouldedNow, a); }
+function mouldedNow(outline, prof, size, { hole = null, well = [], at = [0, 0, 0], crease = 0.5, floor = false, warp = null, bend = null } = {}) {
   const pos = [], skin = (o, rows, flip) => { const R = rows.map(([z, i]) => o(i).map(([x, y]) => [x, y, z])); for (let j = 0; j < R.length - 1; j++) for (let k = 0, n = R[0].length; k < n; k++) { const a = R[j][k], b = R[j][(k + 1) % n], c = R[j + 1][(k + 1) % n], d = R[j + 1][k]; pos.push(...(flip ? [a, d, b, b, d, c] : [a, b, d, b, c, d]).flat()); } };
   const cap = (o, z, h) => { const c = o.map(([x, y]) => new THREE.Vector2(x, y)), H = h ? [h.map(([x, y]) => new THREE.Vector2(x, y)).reverse()] : [], all = [c, ...H].flat(); for (const f of THREE.ShapeUtils.triangulateShape(c, H)) { const [a, b, d] = f.map((q) => all[q]), up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) > 0; pos.push(...(up ? [a, b, d] : [a, d, b]).flatMap((v) => [v.x, v.y, z])); } };
   const [zf, inf] = prof[prof.length - 1], face = outline(inf); skin(outline, prof);

@@ -3,6 +3,7 @@
 // faces: an upright side, a ramp in front and a steeper one behind, a sloping ledge on top and a three-cornered facet over the front ramp. Its two
 // upright edges are crisp; where the ramps turn into the side the sheet bends softly.
 // Round the wheel a lip of two tiers. All of it is one height field z(x, y); the mesh has a row of points on every line.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from '../core/geomfast.js';
 import { D, BAND, CR, BED_LINE as YV, bedS, bedRidge } from './dims.js';
@@ -124,7 +125,8 @@ export function geometryOf(o) {
 /** Steps round the rear corner above the lamp, from its rear end (1) to where the curve begins (0). */
 const TURNS = Array.from({ length: 13 }, (_, i) => Math.cos(i / 12 * Math.PI / 2) ** (2 / TAIL.n));
 /** Skin plus its return flanges. `under` holds what faces the ground: the turned edge and flanges along the bottom and in the wheel opening. */
-export function bedSideGeometry() {
+export function bedSideGeometry(...a) { return made('bedside.bedSideGeometry', bedSideGeometryNow, a); }
+function bedSideGeometryNow() {
   const pos = [], nor = [], uv = [], idx = [], v = new THREE.Vector3(), h = 0.0010;
   const put = (x, y) => { const f = y >= LT && x < TX0; pos.push(x, y, bedZ(x, y)); v.set(-(bedZ(x + h, y, f) - bedZ(x - h, y, f)) / (2 * h), -(bedZ(x, y + h, f) - bedZ(x, y - h, f)) / (2 * h), 1);
     if (f) { const u = 1 - tailU(x, y), A = TX0 - tailX(y), g = TAIL.b * u ** (TAIL.n - 1) / A; v.multiplyScalar(bend(u) ** (TAIL.n - 1)); v.x -= g; v.y += g * u * 2 * TAIL.k * (y - TAIL.y); }      // round the corner worked out: at the very end the slope has no measure

@@ -1,6 +1,7 @@
 // Soft goods and moulded parts that a box can't stand in for: channel-stitched cushions,
 // arched padded valances, the rumpled duvet, pillows, carpet and the
 // twin-lens dome light. Geometry (plus UVs / grain direction) and the fabrics only used here.
+import { made } from '../../core/made.js';
 import * as THREE from 'three';
 import { farSet, leatherette } from '../../core/textures.js';
 import { makeNoise, fbm, hexToRgb, rng } from '../../core/noise.js';
@@ -25,7 +26,8 @@ export function vnoise(x, y) {
  * back: 3104, 3085); a light band across the middle third. `flip` puts the narrowest panel at +x.
  * Returns { sheet: [aisle, middle, wall], side: [..] }: sheets carry the seam texture, sides plain vinyl.
  */
-export function channelCushion(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.042, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
+export function channelCushion(...a) { return made('soft.channelCushion', channelCushionNow, a); }
+function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.042, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
   const hw = w / 2, hh = h / 2, hl = len / 2, Rz = Math.min(rEnd, h * 0.42), Rb = 0.02, Re = rEdge;
   const pitch = w / (channels - 2 + 0.6 + 0.8), s0 = (flip ? 0.8 : 0.6) * pitch - hw, seams = Array.from({ length: channels - 1 }, (_, i) => s0 + i * pitch);
   // ---- stations across: packed at the seams and around the edge radius

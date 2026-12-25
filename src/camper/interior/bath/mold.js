@@ -5,6 +5,7 @@
 //   sits and sweeping back in an S to a narrow soap ledge · tub walls to an aluminium strip just above
 //   the counter · plain liner sheets with chamfered corners above it, coved into a white ceiling.
 // The tub is modelled as a solid (distances, exact fillet radii) and its surface is meshed once.
+import { made } from '../../../core/made.js';
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { K } from '../kit.js';
@@ -60,7 +61,8 @@ export function tubDistance(x, y, z, door) {
 }
 
 /** Mesh the zero surface of f: naive surface nets, only near the surface, vertices snapped onto it, exact normals. */
-function meshSurface(f, lo, hi, h) {
+function meshSurface(...a) { return made('mold.meshSurface', meshSurfaceNow, a); }
+function meshSurfaceNow(f, lo, hi, h) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h)), [nx, ny, nz] = n, sx = nx + 1, sy = ny + 1, sz = nz + 1, V = new Float32Array(sx * sy * sz).fill(NaN);
   const id = (i, j, k) => i + sx * (j + sy * k), B = 4, cells = [];
   const val = (i, j, k) => { const q = id(i, j, k); if (V[q] !== V[q]) V[q] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); return V[q]; };

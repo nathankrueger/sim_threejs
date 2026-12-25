@@ -11,6 +11,7 @@
 //    turn the corner and run 10 cm back beside the fender; tall black air dam.
 // Lamp and grille are authored flat (h = forward depth from the ribbon's face, y, z) and bent by frontBow(z).
 // World frame: +X forward, +Y up, +Z passenger side.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { frontBow, bowSlope, noseX, NOSE } from './dims.js';
 import { TM, fordOvalMat, plateMat } from './mats.js';
@@ -122,7 +123,8 @@ function sweep(path, section, X0, { closed = false, capEnds = true, cut = 0 } = 
 }
 
 /** Flat plate (shape in z/y with optional holes) at depth h(z,y), bent; interior is grid-tessellated and trimmed. */
-function trimmed(outer, holes, X0, hf, { cell = 0.008, roll = 0 } = {}) {
+function trimmed(...a) { return made('front-face.trimmed', trimmedNow, a); }
+function trimmedNow(outer, holes, X0, hf, { cell = 0.008, roll = 0 } = {}) {
   const loops = [outer, ...holes];
   const segs = []; loops.forEach((L) => L.forEach((p, i) => { const q = L[(i + 1) % L.length]; segs.push([p[0], p[1], q[0], q[1]]); }));
   const inside = (z, y) => { let c = false; for (const [az, ay, bz, by] of segs) if ((ay > y) !== (by > y) && z < ((bz - az) * (y - ay)) / (by - ay) + az) c = !c; return c; };

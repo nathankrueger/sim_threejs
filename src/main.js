@@ -33,6 +33,8 @@ import { flash, activate } from './core/interact.js';
 import { getLight } from './core/lights.js';
 import { prepareAudio } from './core/audio.js';
 import { arrived, dismiss } from './core/far.js';
+import { openShelf } from './core/shelf.js';
+import { closeShelf, shelf } from './core/made.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
@@ -42,6 +44,8 @@ app.press = (id, on) => { const l = on === undefined ? null : getLight(id); retu
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
 if (!params.has('noheat')) preheat(app).catch((e) => console.warn('[preheat]', e.message));
 
+const ready = app.quality === 'mobile' || app.quality === 'high' ? openShelf(app.quality, window.__build) : null;
+
 const PARTS = [
   ['truck', () => import('./truck/index.js'), 'buildTruck'],
   ['camperExterior', () => import('./camper/exterior/index.js'), 'buildCamperExterior'],
@@ -50,6 +54,7 @@ const PARTS = [
 
 letGoOnLeave(app);
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
 const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of ${(p.total / 1e6).toFixed(1)} MB` : '');
 // The parts' code is fetched while the wood arrives, in the order they are built.
@@ -58,7 +63,8 @@ const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of $
 const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null;
 const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') }); }, begun = wood.then(begin);
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
-lap('download'); say('Building the rig'); await new Promise((r) => setTimeout(r, 20));
+lap('download'); if (ready) await within(ready, 300); lap('shelf'); say('Building the rig');      // a third of a second at most: they save a whole one
+ await new Promise((r) => setTimeout(r, 20));
 const t0 = performance.now(); lap('wood');
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
@@ -72,7 +78,7 @@ for (const [name, load, fn] of PARTS) {
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
-console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`);
+console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`); closeShelf(); (app.loadNotes ||= {}).shelf = shelf; console.info(`[made] ${shelf.had} shapes were ready, ${shelf.computed} computed`);
 lap('parts'); if (!D) { await whileArriving(begun, 60000, (p) => say(`Loading${mb(p)}`)); begin(); } lap('wood late');
 try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
 if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); } lap('weld');
@@ -82,7 +88,6 @@ if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(ap
 if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); } lap('lightzones');
 try { installExplode(app); } catch (e) { console.error('[explode] failed', e); } lap('explode');
 
-const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
 // The drawn meadow and trees are only made when the photo is not there (half a second of building, and memory a phone needs).

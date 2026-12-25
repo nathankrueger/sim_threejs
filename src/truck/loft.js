@@ -2,6 +2,7 @@
 // plane) along X, producing a smooth skinned surface with optional per-face
 // material groups. Sections are sampled finely so curvature reads cleanly in
 // reflections on the dark metallic paint.
+import { made } from '../core/made.js';
 import * as THREE from 'three';
 
 /** Monotone-ish smooth keyframe interpolation: keys = [[x, v], ...] sorted by x. */
@@ -67,7 +68,8 @@ export function uSection({ yb, yt, w, wt, r, crown = 0, pSide = 8, pCorner = 9, 
  * for every x). materialFn(x, i, y, z) → material index (optional).
  * Returns BufferGeometry with smooth normals and physical UVs (meters/uvScale).
  */
-export function loft(xs, section, { materialFn = null, uvScale = 1, flip = false } = {}) {
+export function loft(...a) { return made('loft.loft', loftNow, a); }
+function loftNow(xs, section, { materialFn = null, uvScale = 1, flip = false } = {}) {
   const secs = xs.map((x) => section(x));
   const n = secs[0].length;
   const pos = new Float32Array(xs.length * n * 3);

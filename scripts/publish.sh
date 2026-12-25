@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The only way a build goes live. Builds the committed state of a branch in a clean copy, writes the list of shader programs, and lets
+# The only way a build goes live. Builds the committed state of a branch in a clean copy, writes the ready-made shapes and the list of shader programs, and lets
 # scripts/release-check.mjs look at exactly those files, as a computer, a phone and weaker devices, before a visitor can see them.
 # Anything wrong: nothing is published and the old build stays.
 #
@@ -10,6 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"; WT="$1"; LIVE="$2"; BRANCH="${3:-truck
 
 git -C "$WT" checkout -q --detach "$BRANCH" -f
 ( cd "$WT" && npx vite build --outDir "$NEW" --emptyOutDir ) > "$NEW.log" 2>&1 || { tail -5 "$NEW.log"; echo "NOT PUBLISHED: the build fails"; exit 1; }
+( cd "$WT" && node scripts/shapes.mjs "$NEW" ) || { echo "NOT PUBLISHED: the ready-made shapes could not be written"; exit 1; }
 ( cd "$WT" && node scripts/shaders.mjs "$NEW" ) || { echo "NOT PUBLISHED: the shader list could not be written"; exit 1; }
 ( cd "$WT" && node scripts/release-check.mjs "$NEW" ) || { echo "NOT PUBLISHED: see above"; exit 1; }
 
