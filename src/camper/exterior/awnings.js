@@ -235,7 +235,7 @@ function sideAwning(app, group) {
   const ringAt = (t, d) => egg.map((q, i) => [q.x - edge[i][0] * d * side, t, q.y - edge[i][1] * d * side]), turn = (g) => g.rotateX(-Math.PI / 2).rotateY(Math.PI / 2);
   const headGeo = turn(ringLoft([ringAt(0, 0), ringAt(0.098, 0), ...[0, 0.25, 0.5, 0.75, 1].map((f) => ringAt(0.105 + 0.020 * Math.sin(f * Math.PI / 2), 0.020 * (1 - Math.cos(f * Math.PI / 2))))], { crown: 0.003, capSteps: 2 })),
     // its upper half reaches 6 cm further over the roll, as a sleeve (9458, 5546, 1370)
-    sleeve = new THREE.LatheGeometry([[0.0485, -0.004], [0.0485, 0.0565], [0.0470, 0.058], [0.0415, 0.058]].map(([a, y]) => new THREE.Vector2(a, y)), 40).rotateZ(-Math.PI / 2).translate(0, yRoll - 3.155, zRoll - zW), endGeo = turn(new THREE.ShapeGeometry(new THREE.Shape(egg)).rotateX(Math.PI / 2));
+    sleeve = new THREE.LatheGeometry([[0.0485, -0.004], [0.0485, 0.0565], [0.0470, 0.058], [0.0415, 0.058]].map(([a, y]) => new THREE.Vector2(a, y)), 28).rotateZ(-Math.PI / 2).translate(0, yRoll - 3.155, zRoll - zW), endGeo = turn(new THREE.ShapeGeometry(new THREE.Shape(egg)).rotateX(Math.PI / 2));
   for (const s of [-1, 1]) for (const g of [headGeo, sleeve, endGeo]) { const o = new THREE.Mesh(g, creamMat()); o.scale.x = -s; o.position.set((s < 0 ? x0 : x1) - xm - s * 0.025, 3.155 - yRoll, zW - zRoll); o.castShadow = o.receiveShadow = true; front.add(o); }
   const sheet = twoSided(new Sheet(24, 14), L - 0.06, 0.37); root.add(markDynamic(sheet.mesh));
   // valance: hangs in front of the roll, 24 cm (night photo: its lit inside shows beyond the roll)

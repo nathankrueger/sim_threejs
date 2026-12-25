@@ -30,7 +30,7 @@ export function buildAC(app, group) {
     [0.172, 0.060, 0.054, 0.070, 0.122], [0.200, 0.080, 0.068, 0.092, 0.165], [0.224, 0.099, 0.082, 0.116, 0.212], [0.240, 0.115, 0.094, 0.138, 0.258], [0.250, 0.131, 0.108, 0.158, 0.302], [0.256, 0.154, 0.128, 0.182, 0.345], [0.2585, 0.180, 0.152, 0.206, 0.380],
   ];
   const at = (y, i) => { let k = 4; while (k < lvl.length - 2 && lvl[k + 1][0] < y) k++; const [p, q] = [lvl[k], lvl[k + 1]], f = (y - p[0]) / (q[0] - p[0]); return [p[i] + (q[i] - p[i]) * f, (q[i] - p[i]) / (q[0] - p[0])]; };      // inset at a height, and how fast it grows
-  const rings = lvl.map(([y, ir, sr, sf, jf]) => { const x0 = xB + ir, x1 = -xB - jf; return roundQuad(x0, x1, W(x0) - sr, W(x1) - sf, 0.055 + ir * 0.25, Math.min(0.085 + jf * 0.36, (W(x1) - sf) * 0.88), { arc: 7, side: 16, end: 10 }).map(([px, pz]) => [px, y, pz]); });
+  const rings = lvl.map(([y, ir, sr, sf, jf]) => { const x0 = xB + ir, x1 = -xB - jf; return roundQuad(x0, x1, W(x0) - sr, W(x1) - sf, 0.055 + ir * 0.25, Math.min(0.085 + jf * 0.36, (W(x1) - sf) * 0.88), { arc: 7, side: 3, end: 2 }).map(([px, pz]) => [px, y, pz]); });
   const shroud = new THREE.Mesh(ringLoft(rings, { crown: 0.012, capSteps: 5 }), mat('plasticWhite'));
   shroud.position.set(xS, yR + 0.014, z);
   shroud.castShadow = shroud.receiveShadow = true; shroud.name = 'acShroud';
