@@ -65,8 +65,8 @@ const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of $
 // The parts' code is fetched while the wood arrives, in the order they are built.
 { let q = Promise.resolve(); for (const [name, load] of PARTS) if (!only || only.includes(name)) q = q.then(load).catch(() => {}); }
 // The wood comes first (its speed says which copies of the rest to fetch), but nobody waits for it: the rig is built meanwhile, and the pictures take their place when they are here.
-const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null;
-const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz') }); }, begun = wood.then(begin);
+const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null, built = () => {};
+const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz'), hold: attempt.level ? new Promise((r) => { built = r; }) : undefined }); }, begun = wood.then(begin);
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
 lap('download'); if (ready) await within(ready, 300); lap('shelf'); say('Building the rig');      // a third of a second at most: they save a whole one
  await new Promise((r) => setTimeout(r, 20));
@@ -92,7 +92,7 @@ try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); } lap('detailcull');
 if (!params.has('nomirror') && app.quality !== 'mobile') try { installMirrors(app); } catch (e) { console.error('[mirrors] failed', e); } lap('mirrors');
 if (!params.has('nolz')) try { installLightZones(app, { probes: !params.has('noprobe') }); } catch (e) { console.error('[lightzones] failed', e); } lap('lightzones');
-try { installExplode(app); } catch (e) { console.error('[explode] failed', e); } lap('explode');
+try { installExplode(app); } catch (e) { console.error('[explode] failed', e); } lap('explode'); built();
 
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.

@@ -41,7 +41,7 @@ test('nothing of the cab comes through the pane: everything lies behind its inne
 });
 test('black border, Ford oval and camera window are printed on the inside of the pane, and the oval is whole', () => {
   const R = depths(body); for (const n of ['glassFrit', 'glassFordOval', 'glassCameraWindow']) { const r = find(R, n); assert.ok(r && r.min > 0.0038 && r.min < PANE, `${n}: ${r && mm(r.min)} mm deep`); } assert.ok(find(R, 'glassFordOval').max < 0.0047 && find(R, 'glassFordOval').max < find(R, 'glassFrit').min, 'the oval has to lie on the black, not in it');
-  let mark; body.traverse((o) => { if (o.name === 'glassFordOval') mark = o; }); const c = mark.material.map.image, [W, H] = [c.width / 2, c.height / 2], ring = c.ink.slice(0, 24), script = c.ink.slice(24), rx = Math.max(...ring.map(([x]) => x)) - W - ring[0][2], ry = Math.max(...ring.map(([, y]) => y)) - H - ring[0][2];
+  let mark; body.traverse((o) => { if (o.name === 'glassFordOval') mark = o; }); const c = mark.material.map.image, [W, H] = [c.width / 2, c.height / 2], ring = c.ink.slice(0, 24), script = c.filled, rx = Math.max(...ring.map(([x]) => x)) - W - ring[0][2], ry = Math.max(...ring.map(([, y]) => y)) - H - ring[0][2];
   assert.ok(ring.every(([x, y, k]) => x - k > 1 && y - k > 1 && x + k < 2 * W - 1 && y + k < 2 * H - 1), 'the ring runs off its picture'); assert.ok(script.length > 60, 'no lettering');
-  for (const [x, y, k] of script) { const r = Math.hypot((x - W) / (rx - k), (y - H) / (ry - k)); assert.ok(r < 1, `the lettering touches the ring at ${x.toFixed(0)}, ${y.toFixed(0)}`); }
+  for (const [x, y] of script) { const r = Math.hypot((x - W) / rx, (y - H) / ry); assert.ok(r < 1, `the lettering touches the ring at ${x.toFixed(0)}, ${y.toFixed(0)}`); }
 });

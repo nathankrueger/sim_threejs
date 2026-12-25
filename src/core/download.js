@@ -29,12 +29,13 @@ const BIG = ['env/forest_slope_8k.webp', 'env/forest_4k.hi', 'gi/gi_rest.bin', .
 const mine = (() => { try { return new Set(JSON.parse(localStorage.getItem('files') || '[]')); } catch { return new Set(); } })(), have = (list) => list.length > 0 && list.every((f) => FILES[f] && mine.has(FILES[f]));
 const noted = () => { try { localStorage.setItem('files', JSON.stringify(files.filter((f) => f.done && !f.failed).map((f) => FILES[plain(f.url)]).filter(Boolean).concat([...mine].filter((n) => Object.values(FILES).includes(n))))); } catch { /* private window */ } };
 
-/** one file, as `as` (fetcher.js: blob, json, bytes, bitmap, light); tries again when the line drops */
-function get(url, as, { opening = false, ...o } = {}) {
+/** one file, as `as` (fetcher.js: blob, json, bytes, bitmap, light); tries again when the line drops. `hold`: a promise; the file arrives, but stays packed until then */
+function get(url, as, { opening = false, hold, ...o } = {}) {
   const kept = FILES[plain(url)], rec = { url, opening, got: 0, total: 0, done: false, t0: clock(), t1: 0 }; files.push(rec); if (helper === null && typeof Worker === 'function') hire();
   const ask = (from, more) => new Promise((ok, no) => { const q = { what: { url: new URL(from, location.href).href, as, ...o, ...more }, rec, ok, no }; if (!helper) own(q); else { asked.set(++count, q); try { helper.postMessage({ id: count, what: q.what }); } catch (e) { alone(e.message); } } });
+  const whole = hold && as !== 'json' ? as : ''; if (whole) as = 'blob';
   return (kept ? ask('/assets/' + kept, { init: undefined }).catch(() => ask(url)) : ask(url))                      // (a page of an older build may ask for a name that has gone)
-    .then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = rec.failed = true; rec.total = rec.got; throw e; });
+    .then(async (r) => { if (!whole) return r; await hold; lastByte = clock(); as = whole; return ask(url, { file: r }); }).then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = rec.failed = true; rec.total = rec.got; throw e; });
 }
 export const getJSON = (url, o) => get(url, 'json', o);
 export const getBytes = (url, o) => get(url, 'bytes', o);
@@ -52,17 +53,19 @@ export const isTurned = (i) => typeof ImageBitmap !== 'undefined' && i instanceo
 export function turnOver(i) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.width; c.height = i.height; g.translate(0, c.height); g.scale(1, -1); g.drawImage(i, 0, 0); return c; }
 
 /** a picture, unpacked and ready to upload; `chip`: only for the graphics chip, never drawn on a canvas (computers; phones shrink theirs on canvases) */
-export async function getImage(url, { chip = false, ...o } = {}) {
+export async function getImage(url, { chip = false, hold, ...o } = {}) {
   const file = await get(url, chip && await turns ? 'bitmap' : 'blob', o); if (isTurned(file)) return file;
+  await hold;
   const src = URL.createObjectURL(file), im = new Image();
   try { await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error(`${url}: cannot be read`)); im.src = src; }); await im.decode?.().catch(() => {}); } finally { URL.revokeObjectURL(src); }
   return im;
 }
 const watch = (p) => { const r = { promise: p, here: false }; p.then(() => { r.here = true; }, () => {}); return r; };
 
-/** Starts everything but the wood (core/textures.js needs that first, for building). `full`: a computer, `photo`/`gi`: wanted at all */
-export function startDownloads({ full, photo = true, gi = true }) {
-  const D = {}, first = { opening: true }, ground = ['forrest_ground_03', 'forest_ground_04'].flatMap((b) => ['Diffuse', 'nor_gl'].map((m) => `${b}_${m}`));
+/** Starts everything but the wood (core/textures.js needs that first, for building). `full`: a computer, `photo`/`gi`: wanted at all. `hold`: a device with little memory; what arrives stays packed until the
+ *  rig is built (unpacked, forest, ground and light are 150 MB on top of the most the building needs) */
+export function startDownloads({ full, photo = true, gi = true, hold }) {
+  const D = {}, first = { opening: true, hold }, ground = ['forrest_ground_03', 'forest_ground_04'].flatMap((b) => ['Diffuse', 'nor_gl'].map((m) => `${b}_${m}`));
   const all = (o) => Promise.all(Object.values(o)).then((v) => Object.fromEntries(Object.keys(o).map((k, i) => [k, v[i]])));
   // a quick line (measured on the wood): skip the small copies, the full ones are here before the rig is built
   const t = files.filter((f) => f.done && f.opening), rate = t.reduce((m, f) => m + f.got, 0) / Math.max(1, Math.max(...t.map((f) => f.t1)) - Math.min(...t.map((f) => f.t0))) * 1000, quick = full && (have(BIG) || (!have(WOOD) && rate > 6e6));
@@ -72,7 +75,7 @@ export function startDownloads({ full, photo = true, gi = true }) {
   else if (photo) { D.photo = watch(forest('2k', 'forest_2k.webp', first)); D.ground = watch(Promise.all(ground.map((n) => getImage(`/tex/${n}_1k.webp`, { ...first, chip: full }).catch(() => getImage(`/tex/${n}_2k.jpg`, first)))).then((v) => Object.fromEntries(ground.map((n, i) => [n, v[i]])))); }
   if (gi) { D.giMeta = getJSON('/gi/gi.json', { opening: true, init: { cache: 'no-cache' } }); D.giOpen = D.giMeta.then((m) => get(`/gi/gi_open.bin?${m.stamp}`, 'light', { ...first, meta: m, part: 'open' })); D.giOpen.catch(() => {}); }
   const opening = Promise.allSettled([D.photo?.promise, D.ground?.promise, D.giOpen]);
-  if (gi) { D.giRest = opening.then(() => D.giMeta).then((m) => get(`/gi/gi_rest.bin?${m.stamp}`, 'light', { meta: m, part: 'rest' })); D.giRest.catch(() => {}); }
+  if (gi) { D.giRest = opening.then(() => D.giMeta).then((m) => get(`/gi/gi_rest.bin?${m.stamp}`, 'light', { hold, meta: m, part: 'rest' })); D.giRest.catch(() => {}); }
   if (photo && full && !quick) {
     const big = opening.then(() => forest('4k', 'forest_slope_8k.webp')); D.photoFull = watch(big);
     D.groundFull = watch(Promise.allSettled([big, D.giRest]).then(() => fine()));

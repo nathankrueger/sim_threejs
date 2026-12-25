@@ -30,9 +30,9 @@ function light(meta, part, bytes) {
   return out;
 }
 
-/** `as`: 'blob', 'json', 'bytes', 'bitmap' (or the file itself if it cannot be unpacked here), 'light' with { meta, part } */
-export async function fetched({ url, as, meta, part, ...o }, tell) {
-  const file = await bring(url, o, tell); if (as === 'blob') return file; if (as === 'json') return JSON.parse(await file.text());
+/** `file`: it has arrived already and only needs unpacking (download.js: hold). `as`: 'blob', 'json', 'bytes', 'bitmap' (or the file itself if it cannot be unpacked here), 'light' with { meta, part } */
+export async function fetched({ url, as, meta, part, file: here, ...o }, tell) {
+  const file = here || await bring(url, o, tell); if (as === 'blob') return file; if (as === 'json') return JSON.parse(await file.text());
   if (as === 'bitmap') return createImageBitmap(file, UPLOAD).catch(() => file);
   const bytes = new Uint8Array(await file.arrayBuffer()); return as === 'light' ? light(meta, part, bytes) : bytes;
 }

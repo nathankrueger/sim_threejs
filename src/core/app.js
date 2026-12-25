@@ -723,7 +723,8 @@ export class App {
   setLight(on) {
     this._light = on; if (this.gtao) this.gtao.off = on; if (this.bloom) this.bloom.enabled = !on; const c = this.composer; this._samples ??= c.renderTarget1.samples;
     for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = on ? 0 : this._samples; t.dispose(); } c.setPixelRatio(this._pr * (this._boost || 1)); console.info(`[govern] ${on ? 'light' : 'full'} pictures`);
-    try { if (on) localStorage.setItem('light', JSON.stringify([Date.now(), this.quality])); else localStorage.removeItem('light'); } catch { /* private window */ }
+    clearTimeout(this._lightNote); const note = () => { try { if (on) localStorage.setItem('light', JSON.stringify([Date.now(), this.quality])); else localStorage.removeItem('light'); } catch { /* private window */ } };
+    if (on) this._lightNote = setTimeout(note, 60000); else note();                          // (only what lasted a minute counts for the next visit)
   }
 
   /** the room you are in, for sounds and reflections. The light's own test knows the camper's shape: a plain box took the driver's seat, under the cabover, for the kitchen */

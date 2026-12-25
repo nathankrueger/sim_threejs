@@ -13,9 +13,10 @@ test('no black frames', { timeout: 100000 }, async (t) => {
     window.watch = (frames, each) => new Promise((done) => { const dark = []; let n = 0; const f = () => { g.drawImage(app.renderer.domElement, 0, 0, 24, 15); const d = g.getImageData(0, 0, 24, 15).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]); if (m < 12) dark.push(n); if (++n >= frames) return done(dark); each?.(n); requestAnimationFrame(f); }; requestAnimationFrame(f); });
     app.setView('exterior');
   });
-  await t.test('while the resolution scales down and back up', async () => {
-    const r = await rig.page.evaluate(async () => { const a = window.__app, seen = new Set(); a._governInTests = true; const dark = await window.watch(150, (n) => { a._resClock = 9; a._noDropUntil = a._noRaiseUntil = 0; a._trial = null; a._ft = n % 40 < 20 ? 0.09 : 0.012; seen.add(a._pr.toFixed(2)); }); a._governInTests = false; return { dark, sizes: seen.size }; });
-    assert.ok(r.sizes > 2, 'the resolution never changed, so this proved nothing'); assert.deepEqual(r.dark, []);
+  await t.test('while the resolution scales down and back up, and the light pictures come and go', async () => {
+    const r = await rig.page.evaluate(async () => { const a = window.__app, seen = new Set(), light = new Set(); a._governInTests = true; a._governRes(0.01); a._governInTests = false; const G = a._governor;      // the real one, fed with made-up times: 40 pictures' worth at each picture
+      const dark = await window.watch(150, (n) => { light.add(!!a._light); const slow = n % 50 < 25; for (let i = 0; i < 40; i++) G.step(slow ? 0.004 + 0.24 * (a._pr / a._prMax) ** 2 * (a._light ? 0.5 : 1) : 0.012); seen.add(a._pr.toFixed(2)); light.add(!!a._light); }); a.setLight(false); G.light = false; G.go(a._prMax, false); return { dark, sizes: seen.size, light: light.size }; });
+    assert.ok(r.sizes > 2 && r.light === 2, `the pictures never changed, so this proved nothing: ${JSON.stringify(r)}`); assert.deepEqual(r.dark, []);
   });
   await t.test('while the window resizes', async () => {
     const p = rig.page.evaluate(() => window.watch(60)); for (const w of [470, 500, 460]) await rig.page.setViewportSize({ width: w, height: 300 }); assert.deepEqual(await p, []);
