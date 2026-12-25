@@ -35,7 +35,8 @@ for (const v of want) {
   if (o && !opt.save) {
     if (q.ms > o.ms * 1.15 + 0.5) { const again = await measure(v); if (again.ms < q.ms) q = again; }
     if (q.ms > o.ms * 1.15 + 0.5) note += `  SLOWER than ${o.ms} ms`; if (q.calls > o.calls * 1.03 + 2) note += `  MORE CALLS than ${o.calls}`; if (q.ktris > o.ktris * 1.03 + 5) note += `  MORE TRIANGLES than ${o.ktris}`;
-    if (/MORE/.test(note) || (note && load() < 6)) bad++;                               // on a busy computer the milliseconds say nothing: only calls and triangles count then
+    if (q.calls < o.calls / 3 || q.ktris < o.ktris / 3) note += '  NOT COUNTED: something else uses the counter (report.js did)';       // once every view after the fourth said 0 calls, and nobody was warned
+    if (/MORE|NOT/.test(note) || (note && load() < 6)) bad++;                               // on a busy computer the milliseconds say nothing: only calls and triangles count then
     if (!note) note = `  (was ${o.ms} ms, ${o.calls}, ${o.ktris})`;
   }
   out[v] = q; console.log(`${v.padEnd(10)} ${String(q.ms).padStart(10)} ${String(q.calls).padStart(7)} ${String(q.ktris).padStart(9)}${note}`);

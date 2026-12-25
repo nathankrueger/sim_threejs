@@ -42,7 +42,7 @@ function diary(app) {
   const c = app.composer, draw = c.render, info = app.renderer.info, I = info.render, gl = app.renderer.getContext(), L = []; let gaps = [], own = [], before = 0, start = performance.now(), sent = 0, calls = [], tris = [];
   const at = (a, k) => +a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))].toFixed(1), post = () => { if (L.length > sent) { send(app, 'diary', { diary: L.slice(sent) }); sent = L.length; } };
   c.render = function (dt) {
-    const t = performance.now(); if (before && t - before < 250) gaps.push(t - before); before = t; info.autoReset = false; info.reset(); try { return draw.call(this, dt); } finally { info.autoReset = true; own.push(performance.now() - t); calls.push(I.calls); tris.push(I.triangles / 1e3);
+    const t = performance.now(); if (before && t - before < 250) gaps.push(t - before); before = t; const mine = info.autoReset; info.autoReset = false; if (mine) info.reset(); const c0 = I.calls, t0 = I.triangles; try { return draw.call(this, dt); } finally { info.autoReset = mine; own.push(performance.now() - t); calls.push(I.calls - c0); tris.push((I.triangles - t0) / 1e3);
       if (t - start > 5000) { if (gaps.reduce((p, q) => p + q, 0) > 4000 && L.length < 400) L.push([Math.round(t / 1000), at(gaps, 0.5), at(gaps, 0.95), at(own, 0.5), at(calls, 0.5), Math.round(at(tris, 0.5)), gl.drawingBufferWidth, gl.drawingBufferHeight, app.zoneOf?.(app.camera.getWorldPosition(new app.camera.position.constructor())) ?? 0]); gaps = []; own = []; start = t; calls = []; tris = []; } }
   };
   setInterval(post, 120000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') post(); });
