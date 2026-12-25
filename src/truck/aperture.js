@@ -100,7 +100,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   const E = [0.8818, 0, -0.4715], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], RT = 0.0370, inMesh = (p) => { const d = p.map((v, k) => v - TW[k]), h = dot(d, TN), e = dot(d, E); return { h, e, v: Math.hypot(...d.map((x, k) => x - h * TN[k] - e * E[k])) * Math.sign(d[1] - h * TN[1]) }; };
   const house = (r) => { const s0 = inMesh(r[0]); return r.map((p, j) => { if (j < 1 || j > 5) return p; const q = inMesh(p), k = ss(RT + 0.034, RT, Math.abs(q.v)), u = j / 5, e = Math.min(q.e, lerp(s0.e, -Math.sqrt(Math.max(0, RT * RT - q.v * q.v)), u * u)), h = Math.max(q.h, lerp(s0.h, -0.0040, u)); return p.map((x, m) => x + k * ((e - q.e) * E[m] + (h - q.h) * TN[m])); }); };
   // (twice as many rows round the mesh, a sixth of them where the trim runs straight down behind the end of the dash)
-  const trimRows = rows.slice(0, seam + 1).flatMap((r, i) => { const y = line[i][1]; return y < 1.40 && i % 6 ? [] : y > 1.55 && y < 1.60 ? [house(r), house(r.map((p, j) => mix3(p, rows[i + 1][j], 0.5)))] : [house(r)]; });
+  const trimRows = rows.slice(0, seam + 1).flatMap((r, i) => { const y = line[i][1]; return y < 1.40 && i % 6 ? [] : y > 1.555 && y < 1.60 ? [house(r), house(r.map((p, j) => mix3(p, rows[i + 1][j], 0.5)))] : [house(r)]; });
   const inside = () => [-0.6, -0.2, -0.7];
   root.add(web(trimRows, pillarTrim, 'aPillarTrim', inside));
   // the headliner's own edge over the doors laps over the pillar trim; its last columns take the headliner's direction, so that light runs across from one to the other
