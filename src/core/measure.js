@@ -1,0 +1,33 @@
+// What is this very device's graphics chip busy with? Apple's chips do not tell how long a step takes, and they work in another way than the computer the simulator is made on, so what helps here may
+// not help there. The page finds out by itself, at a moment when nobody notices: when the picture has stood still for eight seconds (still.js: nothing is drawn then) the same scene is drawn a few
+// times in several ways, not on the screen but into the buffers beside it, two seconds in all. The first touch ends it. Once per version and room, and only for a server that keeps the log
+// (report.js; scripts/serve.py --reports): never on a page shared with others.
+//   picture   everything, as always (the very picture that is on the screen)         scene    the scene alone, four samples a pixel
+//   half      the same on a quarter of the area: what is saved is the price of pixels      dot    on 16 × 9 pixels: what is left is the price of shapes, and of moving the four samples about
+//   one       the scene with one sample a pixel                                       oneDot   and on 16 × 9 pixels: the price of the shapes alone       empty    nothing drawn at all: the buffers' own price
+import * as THREE from 'three';
+import { tell, heard } from './report.js';
+
+const DRAWS = 6, KEY = 'measured';
+export function quietly(app, { now = false } = {}) {
+  const st = app.still, r = app.renderer, gl = r.getContext(), c = app.composer; if (!st || app.quality !== 'high' || (navigator.webdriver && !now)) return; let calm = 0, busy = false, stop = false;
+  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { stop = true; calm = 0; }, { passive: true, capture: true });
+  const room = () => app.zoneOf?.(app.camera.getWorldPosition(new THREE.Vector3())) ?? 0, done = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }, name = () => `${window.__build} ${room()}`;
+  /** ms per drawing: until the chip has finished all of them, without holding up the page */
+  const time = async (draw) => { draw(); await settled(); const t = performance.now(); for (let i = 0; i < DRAWS; i++) draw(); await settled(); return (performance.now() - t) / DRAWS; };
+  const settled = async () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 2000 && gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((k) => setTimeout(k, 0)); gl.deleteSync(s); };
+  const measure = async () => {
+    busy = true; stop = false; st.hold = true; const pass = c.passes[0], four = c.readBuffer, W = four.width, H = four.height, one = new THREE.WebGLRenderTarget(W, H, { format: four.texture.format, type: four.texture.type, internalFormat: four.texture.internalFormat, samples: 0, depthTexture: new THREE.DepthTexture(W, H) }), none = new THREE.Scene(), ms = {};
+    const into = (t, k) => () => { t.viewport.set(0, 0, k ? Math.round(k > 1 ? k : W * k) : W, k ? Math.round(k > 1 ? k * 9 / 16 : H * k) : H); pass.render(r, c.writeBuffer, t, 0, false); t.viewport.set(0, 0, W, H); };
+    const picture = () => { app.mainDepth = c.readBuffer.depthTexture; if (app.gtao && app.gtao.depthTexture !== app.mainDepth) app.gtao.depth = app.mainDepth; c.render(0); };      // as in app.js
+    const ways = { picture, scene: into(four), half: into(four, 0.5), dot: into(four, 16), one: into(one), oneDot: into(one, 16), empty: () => { r.setRenderTarget(four); r.clear(); r.render(none, app.camera); }, scene2: into(four) };
+    const target = r.getRenderTarget(); try { for (const [w, draw] of Object.entries(ways)) { if (stop || !st.hold) break; ms[w] = +(await time(draw)).toFixed(2); await new Promise((k) => setTimeout(k, 30)); } } finally { r.setRenderTarget(target); one.depthTexture.dispose(); one.dispose(); st.hold = false; st.again?.(); busy = false; }
+    if (Object.keys(ms).length < Object.keys(ways).length) return null;
+    const I = r.info, mine = I.autoReset; I.autoReset = false; const a = [I.render.calls, I.render.triangles]; picture(); I.autoReset = mine; return { ms, room: room(), hour: +app.timeOfDay.toFixed(2), pixels: [W, H, four.samples], calls: I.render.calls - a[0], ktris: Math.round((I.render.triangles - a[1]) / 1e3), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
+  };
+  if (now) return measure();
+  const clock = setInterval(async () => {
+    calm = st.resting && document.visibilityState === 'visible' && heard() ? calm + 1 : 0; if (busy || calm < 4 || done().includes(name())) return; calm = 0;
+    try { const m = await measure(); if (m) { localStorage.setItem(KEY, JSON.stringify(done().filter((n) => n.startsWith(window.__build)).concat(name()))); tell(app, 'measure', { measure: m }); } } catch (e) { clearInterval(clock); console.warn('[measure]', e.message); }
+  }, 2000);
+}

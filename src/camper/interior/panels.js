@@ -99,14 +99,12 @@ function doorWall(ctx) {
   });
   app.onUpdate(() => { const off = sys.batteryDisconnect; dp.key.rotation.z = off ? Math.PI / 2 : 0; dp.cords[0].visible = !off; dp.cords[1].visible = off; });
   buildExtinguisher(root);
-  let acc = 0;
+  let acc = 0, shown = null;
   app.onUpdate((dt) => {
     acc += dt; if (acc < 0.3) return; acc = 0;
-    const c = scl.ctx, on = has12V();
+    const c = scl.ctx, on = has12V(), S = SCREENS[scr], big = S === 'battery' ? sys.battery.volts.toFixed(1) : S === 'solar' ? String(Math.round(sys.solarWatts)) : S === 'charge' ? (sys.solarWatts / 13.6).toFixed(1) : String(Math.round(sys.battery.soc * 100)), shows = on ? S + big : ''; if (shows === shown) return; shown = shows;      // a new picture only when it shows something else (still.js)
     c.fillStyle = '#8b8d80'; c.fillRect(0, 0, 248, 136);
     if (on) {
-      const S = SCREENS[scr];
-      const big = S === 'battery' ? sys.battery.volts.toFixed(1) : S === 'solar' ? String(Math.round(sys.solarWatts)) : S === 'charge' ? (sys.solarWatts / 13.6).toFixed(1) : String(Math.round(sys.battery.soc * 100));
       c.fillStyle = c.strokeStyle = '#1b2019'; digits(c, big, 200, 60, 46); c.textAlign = 'left'; c.font = '700 21px Arial'; c.fillText({ battery: 'V', solar: 'W', charge: 'A', soc: '%' }[S], 212, 78);
       c.font = '700 15px Arial'; c.fillText({ battery: 'BATT', solar: 'PV', charge: 'CHG', soc: 'SOC' }[S], 52, 82); c.fillRect(8, 118, 232, 1.5);
       c.fillStyle = '#22264a'; c.fillRect(12, 86, 34, 24); c.fillRect(17, 80, 8, 6); c.fillRect(33, 80, 8, 6);      // the battery sign, lower left

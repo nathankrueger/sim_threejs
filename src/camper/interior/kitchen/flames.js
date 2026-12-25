@@ -46,5 +46,5 @@ export function burnerFlames(burners, { y, r, tube = null }) {
       }`,
   });
   const mesh = new THREE.Mesh(strip, mat); mesh.name = 'burnerFlames'; mesh.frustumCulled = false; mesh.userData.noPick = true; mesh.renderOrder = 4; mesh.visible = false;
-  return { mesh, set(i, v) { uni.level.value[i] = v; mesh.visible = uni.level.value.some((q) => q > 0.02); }, tick(t) { uni.time.value = t; } };
+  return { mesh, set(i, v) { uni.level.value[i] = v; mesh.visible = uni.level.value.some((q) => q > 0.02); }, tick(t) { if (mesh.visible) uni.time.value = t; } };
 }

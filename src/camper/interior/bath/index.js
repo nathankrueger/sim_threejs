@@ -137,6 +137,7 @@ export function buildBath(ctx) {
   // ---------------------------------------------------------------- per-frame water
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), up = new THREE.Vector3(0, 1, 0);
   const headPos = fx.shower.face, spoutPos = fx.faucet.tip, tmp = new THREE.Vector3(), knobTurn = fx.faucet.knobs.map(() => new Smoother(0, 10));
+  let wasWet = false;
   app.onUpdate((dt) => {
     let a = 0;
     if (sinkSt.on) a = requestWater('bath.sink', 1.0, { hotFrac: sinkSt.hot, drain: 'grey' });
@@ -151,7 +152,8 @@ export function buildBath(ctx) {
     if (sh.on) { av = requestWater('bath.shower', 2.0, { hotFrac: sh.hot, drain: 'grey' }); if (!av && !sh.warned) { sh.warned = true; flash(sys.fresh <= 0.05 ? 'Fresh tank is empty' : 'No water pressure — turn on the water pump'); } }
     sh.flow.target = av; sh.flow.tick(dt);
     const f = sh.flow.value;
-    for (let i = 0; i < NP; i++) {
+    const wet = f > 0.1 || Pp.some((d) => d.alive), spray = wet || wasWet; wasWet = wet;      // shut and dry: nothing is written, the picture may rest (still.js)
+    if (spray) for (let i = 0; i < NP; i++) {
       const d = Pp[i];
       if (!d.alive && f > 0.1 && Math.random() < f * 0.5) {
         d.alive = true; d.p.copy(headPos);
@@ -165,9 +167,10 @@ export function buildBath(ctx) {
       } else m4.compose(zero, q.identity(), zero);
       drops.setMatrixAt(i, m4);
     }
-    drops.instanceMatrix.needsUpdate = true;
+    if (spray) drops.instanceMatrix.needsUpdate = true;
     const hot = waterTempF(sh.hot) > 100 && f > 0.2;
     for (const s of steam) {
+      if (!hot && !s.s.material.opacity) continue;      // nothing to be seen: it stands still (still.js)
       s.life += dt * 0.25;
       if (s.life > 1) { s.life = 0; s.s.position.set(-1.24 + (Math.random() - 0.5) * 0.5, M.ledge + 0.2, -0.65 + (Math.random() - 0.5) * 0.4); }
       s.s.position.y = Math.min(M.ceil - 0.20, s.s.position.y + dt * 0.18);

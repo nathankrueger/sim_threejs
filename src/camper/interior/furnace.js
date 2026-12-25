@@ -28,7 +28,7 @@ export function buildFurnace(ctx) {
   const blower = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 900 }, { type: 'peaking', frequency: 160, Q: 1, gain: 6 }], gain: 0.55, object: regs[0], zone: 'camper', refDistance: 0.9 });
   const burner = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 300 }], gain: 0.7, object: regs[1], zone: 'camper', refDistance: 0.9 });
   const fan = new Smoother(0, 1.4), flame = new Smoother(0, 2);
-  let phase = 'off', tPhase = 0;
+  let phase = 'off', tPhase = 0, cold = true;
   registerInteractable([grille.children[0], vf], {
     id: 'climate.furnace', label: 'Furnace registers', group: 'Climate',
     action: () => { sys.thermostat.mode = sys.thermostat.mode === 'heat' ? 'off' : 'heat'; if (sys.thermostat.mode === 'heat' && sys.thermostat.setF <= sys.cabinF) sys.thermostat.setF = Math.round(sys.cabinF + 4); },
@@ -47,10 +47,10 @@ export function buildFurnace(ctx) {
     flame.target = phase === 'heating' ? 1 : 0; flame.tick(dt);
     blower.setLevel(fan.value);
     burner.setLevel(flame.value * 0.6);
-    shimmerMat.opacity = flame.value * 0.05;
+    const hot = flame.value > 0.0005 ? flame.value : 0; shimmerMat.opacity = hot * 0.05; if (!hot && cold) return; cold = !hot;      // out: once more to where they belong, then nothing moves (still.js)
     for (const m of shimmer) {
       const p = m.geometry.attributes.position, b = m.userData.base;
-      for (let i = 0; i < p.count; i++) p.setX(i, b[i * 3] + Math.sin(t * 9 + b[i * 3 + 1] * 40) * 0.01 * flame.value);
+      for (let i = 0; i < p.count; i++) p.setX(i, b[i * 3] + Math.sin(t * 9 + b[i * 3 + 1] * 40) * 0.01 * hot);
       p.needsUpdate = true;
     }
   });

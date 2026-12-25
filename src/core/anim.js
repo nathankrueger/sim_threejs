@@ -73,10 +73,13 @@ export class Actuator {
 /** Every actuator there is (headspace.js poses them once to learn which parts can move). */
 export const allActuators = () => actuators;
 
+/** a step of the way from x to `to`, and at the end really there: what only comes ever closer keeps the page drawing for a minute, for a movement nobody can see (still.js) */
+export const near = (x, to, part, end = 1e-4) => (Math.abs(to - x) < end ? to : x + (to - x) * Math.min(1, part));
+
 /** Smoothly-approaching scalar (first-order lag) for things like fan RPM, flame size. */
 export class Smoother {
   constructor(value = 0, rate = 4) { this.value = value; this.target = value; this.rate = rate; }
-  tick(dt) { this.value += (this.target - this.value) * (1 - Math.exp(-this.rate * dt)); return this.value; }
+  tick(dt) { this.value = near(this.value, this.target, 1 - Math.exp(-this.rate * dt)); return this.value; }
 }
 
 /** Piecewise helper: map t∈[a,b] → 0..1 (clamped). Great for multi-stage sequences. */

@@ -1,5 +1,6 @@
 // Utilities outside: the furnace vent's shimmer and roar, the shore-power cord and pedestal (the fittings themselves are in
 // driver-fittings.js), exterior speakers and the range-hood vent on the passenger side.
+import { near } from '../../core/anim.js';
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
@@ -39,8 +40,8 @@ export function buildUtilities(app, group) {
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 600 }], gain: 0.35, object: fv, zone: 'outside', refDistance: 1 });
   app.onUpdate((dt, t) => {
     const on = sys.furnaceRunning;
-    shimmer.material.uniforms.uTime.value = t;
-    shimmer.material.uniforms.uAmp.value += ((on ? 1 : 0) - shimmer.material.uniforms.uAmp.value) * Math.min(1, dt * 1.5);
+    if (shimmer.material.uniforms.uAmp.value > 0.001) shimmer.material.uniforms.uTime.value = t;      // cold: it stands still (still.js)
+    shimmer.material.uniforms.uAmp.value = near(shimmer.material.uniforms.uAmp.value, on ? 1 : 0, dt * 1.5);
     shimmer.visible = shimmer.material.uniforms.uAmp.value > 0.01;
     roar.setLevel(on ? 1 : 0, 0.5);
   });

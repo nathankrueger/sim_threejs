@@ -100,6 +100,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.no_store = True
         self.send_response(204)
         self.send_header("Content-Length", "0")
+        if self.reports:
+            self.send_header("X-Kept", "1")  # src/core/measure.js measures only for a server that keeps the log
         self.end_headers()
 
     def send_packed(self, plain):

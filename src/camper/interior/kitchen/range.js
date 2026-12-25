@@ -9,7 +9,7 @@
 import { RANGE_BOTTOM } from './range-dims.js';
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
-import { Actuator, ease, seg, Smoother } from '../../../core/anim.js';
+import { Actuator, ease, seg, Smoother, near } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { createLight, lampDaylight } from '../../../core/lights.js';
 import { selfGain } from '../../../core/outgain.js';
@@ -274,7 +274,7 @@ export function buildRange(ctx) {
       if (b.lit) lit += b.level; else if (b.gas && lp) unlitGas++;
       setPropaneDraw('burner.' + b.key, b.gas && lp ? b.btu * Math.max(0.3, b.level) : 0);
       // knob rotation + LED ring
-      b.knob.knob.rotation.y += (knobAngle(b.level) - b.knob.knob.rotation.y) * Math.min(1, dt * 12);
+      b.knob.knob.rotation.y = near(b.knob.knob.rotation.y, knobAngle(b.level), dt * 12);
       ringLight(b.knob, b.gas);
       fire.set(i, f);
       i++;
@@ -293,7 +293,7 @@ export function buildRange(ctx) {
       // alight it shows no red at all, only a faint blue from the small flames under the baffle (user)
       fire.set(state.burners.length, f * 0.3); blue.visible = f > 0.02; if (blue.visible) blue.material.color.setRGB(0.045, 0.13, 0.60).multiplyScalar(1.1 * f * (1 + 0.04 * Math.sin(t * 21) + 0.03 * Math.sin(t * 34)) * selfGain.value); }
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
-    ovenKnob.knob.rotation.y += ((oven.gas ? THREE.MathUtils.degToRad(DIAL.oven(oven.setF)) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
+    ovenKnob.knob.rotation.y = near(ovenKnob.knob.rotation.y, oven.gas ? THREE.MathUtils.degToRad(DIAL.oven(oven.setF)) : 0, dt * 10);
     ringLight(ovenKnob, oven.gas); ringLight(igniter, false);
     // unlit-gas timer (seconds)
     state.leakTime = unlitGas > 0 ? state.leakTime + dt : 0;

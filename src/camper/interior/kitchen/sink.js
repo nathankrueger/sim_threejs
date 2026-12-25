@@ -4,7 +4,7 @@
 // ON) with its warning sticker (photos 2338, 6178).
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
-import { Actuator, ease, Smoother } from '../../../core/anim.js';
+import { Actuator, ease, Smoother, near } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF, hasPropane, has12V, has120V } from '../../../core/systems.js';
@@ -170,6 +170,7 @@ export function buildSink(ctx) {
   });
 
   const outlet = new THREE.Vector3();
+  let wasWet = false;
   app.onUpdate((dt, t) => {
     let avail = 0;
     if (st.on) {
@@ -179,8 +180,8 @@ export function buildSink(ctx) {
     st.flow.target = avail; st.flow.tick(dt);
     const f = st.flow.value;
     // lever pose: lifted when on, rotated toward hot (back) / cold (front)
-    leverPivot.rotation.z += ((st.on ? -0.26 : 0) - leverPivot.rotation.z) * Math.min(1, dt * 10);
-    leverPivot.rotation.x += (((st.hot - 0.5) * 0.9) - leverPivot.rotation.x) * Math.min(1, dt * 10);
+    leverPivot.rotation.z = near(leverPivot.rotation.z, st.on ? -0.26 : 0, dt * 10);
+    leverPivot.rotation.x = near(leverPivot.rotation.x, (st.hot - 0.5) * 0.9, dt * 10);
     // stream geometry
     head.getWorldPosition(outlet); outlet.y -= HEAD / 2;
     const coverOn = cover.value < 0.5;
@@ -193,8 +194,9 @@ export function buildSink(ctx) {
       streamTex.offset.y = (t * 3.2) % 1;
       streamMat.opacity = 0.25 + f * 0.35;
     }
-    // splashes
-    for (let i = 0; i < drops.length; i++) {
+    // splashes; with the tap shut and the last drop gone nothing is written any more, so that the picture may rest (still.js)
+    const wet = f > 0.2 || drops.some((d) => d.life > 0), spray = wet || wasWet; wasWet = wet;
+    if (spray) for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
       d.life -= dt;
       if (d.life <= 0 && f > 0.2) { d.life = 0.2 + Math.random() * 0.25; d.p.set(outlet.x, bottomY + 0.004, outlet.z); const a = Math.random() * 6.28, s = 0.2 + Math.random() * 0.35; d.v.set(Math.cos(a) * s, 0.5 + Math.random() * 0.6, Math.sin(a) * s); }
@@ -203,13 +205,14 @@ export function buildSink(ctx) {
       if (d.life <= 0) m.makeScale(0, 0, 0);
       splash.setMatrixAt(i, m);
     }
-    splash.instanceMatrix.needsUpdate = true;
+    if (spray) splash.instanceMatrix.needsUpdate = true;
     pool.material.opacity = coverOn ? 0 : THREE.MathUtils.clamp(pool.material.opacity + (f > 0.2 ? dt * 0.3 : -dt * 0.15), 0, 0.5);   // never below 0: negative opacity paints black
     pool.visible = pool.material.opacity > 0.004;
     // steam when hot
     const temp = waterTempF(st.hot);
     const steamy = f > 0.2 && temp > 104;
     for (const s of steam) {
+      if (!steamy && !s.s.material.opacity) continue;      // nothing to be seen: it stands still (still.js)
       s.life += dt * 0.6;
       if (s.life > 1) { s.life = 0; s.s.position.set(outlet.x + (Math.random() - 0.5) * 0.06, bottomY + 0.02, outlet.z + (Math.random() - 0.5) * 0.06); }
       s.s.position.y += dt * 0.12;

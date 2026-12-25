@@ -90,7 +90,7 @@ export function buildMicrowave(ctx) {
     enabled: () => (!ctx.microwaveLid || (ctx.microwaveLid.act.target > 0.5 && ctx.microwaveLid.act.value > 0.8) ? true : 'Open the microwave cabinet first'),
   });
   ctx.microwaveDoorOut = () => door.target > 0.5 || door.value > 0.02;
-  let acc = 0;
+  let acc = 0, shown = null;
   app.onUpdate((dt) => {
     const power = has120V();
     if (!power && st.running) st.running = false;
@@ -102,10 +102,10 @@ export function buildMicrowave(ctx) {
     const lit = power && (st.running || door.value > 0.05);
     cavM.emissiveIntensity = lit ? 0.6 : 0;
     hum.setLevel(st.running ? 1 : 0); fan.setLevel(st.running ? 1 : 0);
-    acc += dt; if (acc < 0.25) return; acc = 0;
+    acc += dt; if (acc < 0.25) return; acc = 0; const shows = power ? fmt(st.remaining) : ''; if (shows === shown) return; shown = shows;      // a new picture only when it shows something else (still.js)
     const c = disp.ctx; c.fillStyle = '#000'; c.fillRect(0, 0, 150, 64);
     disp.mat.emissiveIntensity = power ? 0.9 : 0;
-    if (power) { c.fillStyle = '#39ff6a'; c.font = 'italic bold 52px monospace'; c.textAlign = 'center'; c.fillText(fmt(st.remaining), 75, 50); }                 // 0:00 when idle, as in 3091
+    if (power) { c.fillStyle = '#39ff6a'; c.font = 'italic bold 52px monospace'; c.textAlign = 'center'; c.fillText(shows, 75, 50); }                 // 0:00 when idle, as in 3091
     disp.update();
   });
   return { start, stop };

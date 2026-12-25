@@ -93,7 +93,7 @@ export function buildAC(app, group) {
     for (const f of moving) f();
     const k = sys.thermostat.mode === 'cool' ? 1 : 0; if (k !== turned) { turned = k; unit.knob(0, Math.PI / 2 + (k ? 0.9 : 0)); unit.knob(1, Math.PI / 2 - 0.35); }
     setLoad('ac', 0); // 120V appliance (runs off shore/generator)
-    mist.material.opacity = r * 0.16;
+    const wet = r > 0.002; mist.material.opacity = wet ? r * 0.16 : 0; if (!wet) return;                  // off: nothing moves, so the picture may rest (still.js)
     for (let i = 0; i < N; i++) {
       life[i] += dt * (0.35 + (i % 7) * 0.04);
       if (life[i] > 1) life[i] -= 1;

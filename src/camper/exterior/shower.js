@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe, tube, roundedRectShape } from '../../core/geom.js';
-import { Actuator, ease } from '../../core/anim.js';
+import { Actuator, ease, near } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../core/systems.js';
@@ -86,8 +86,8 @@ export function exteriorShower(app, group) {
   const hiss = noiseLoop({ type: 'pink', filters: [{ type: 'bandpass', frequency: 2600, Q: 0.5 }], gain: 0.4, object: wand, zone: 'outside', refDistance: 0.9 });
   app.onUpdate((dt) => {
     if (st.on && H.act.target < 0.5) { st.on = false; stopWater('ext.shower'); reach.close(); }
-    const got = st.on ? requestWater('ext.shower', 1.6, { hotFrac: st.hot, drain: 'ground' }) : 0; st.flow += (got - st.flow) * Math.min(1, dt * 6); hiss.setLevel(st.flow);
-    taps[0].rotation.z += ((st.on ? -st.hot * 2.4 : 0) - taps[0].rotation.z) * Math.min(1, dt * 9); taps[1].rotation.z += ((st.on ? -(1 - st.hot) * 2.4 : 0) - taps[1].rotation.z) * Math.min(1, dt * 9);
+    const got = st.on ? requestWater('ext.shower', 1.6, { hotFrac: st.hot, drain: 'ground' }) : 0; st.flow = near(st.flow, got, dt * 6); hiss.setLevel(st.flow);
+    taps[0].rotation.z = near(taps[0].rotation.z, st.on ? -st.hot * 2.4 : 0, dt * 9); taps[1].rotation.z = near(taps[1].rotation.z, st.on ? -(1 - st.hot) * 2.4 : 0, dt * 9);
     drops.visible = st.flow > 0.02 || P.some((d) => d.live); if (!drops.visible) return;
     wand.updateWorldMatrix(true, false); a.set(0, 0.066, 0.014); wand.localToWorld(a); app.root.worldToLocal(a); b.set(0, 0.066, 0.5); wand.localToWorld(b); app.root.worldToLocal(b); b.sub(a).normalize();
     for (let i = 0; i < N; i++) { const d = P[i]; if (!d.live && Math.random() < st.flow * 0.5) { d.live = true; d.p.copy(a); d.v.copy(b).multiplyScalar(1.7 + Math.random() * 0.5).add(new THREE.Vector3((Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.45)); } if (d.live) { d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < 0.01) d.live = false; m4.compose(d.p, q4.setFromUnitVectors(up, none.copy(d.v).normalize()), one); } else m4.makeScale(0, 0, 0); drops.setMatrixAt(i, m4); }

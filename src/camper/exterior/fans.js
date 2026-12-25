@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, frameGeometry, tube } from '../../core/geom.js';
-import { Actuator, Smoother, ease } from '../../core/anim.js';
+import { Actuator, Smoother, ease, near } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { setLoad, has12V } from '../../core/systems.js';
@@ -53,7 +53,7 @@ function buildFan(app, group, spec, { id, label, manualLid = false }) {
   app.onUpdate((dt) => {
     const powered = has12V();
     rpm.target = on && powered && (manualLid || lidAct.raw > 0.6) ? [0, 0.45, 0.75, 1][speed] : 0;
-    if (dial) dial.rotation.y += ((on ? -speed * 0.7 : 0) - dial.rotation.y) * Math.min(1, dt * 12);
+    if (dial) dial.rotation.y = near(dial.rotation.y, on ? -speed * 0.7 : 0, dt * 12);
     const r = rpm.tick(dt);
     if (r < 0.03) dir = reverse ? -1 : 1; else if (dir !== (reverse ? -1 : 1)) dir += Math.sign((reverse ? -1 : 1) - dir) * Math.min(dt * 1.5, 2);
     obj.rotation.y += THREE.MathUtils.clamp(dir, -1, 1) * r * dt * 31;

@@ -5,6 +5,7 @@
 //   inferred: the wording (nothing can be read), the button's outline (only its near edge shows) and the status LED in the small dark
 //   marks beside it.
 // Local frame: origin on the ceiling, +z down into the room, +x to the passenger side, +y toward the rear: the face as 3085 sees it.
+import { near } from '../../core/anim.js';
 import * as THREE from 'three';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -62,7 +63,7 @@ export function buildSmokeAlarm({ app, root }) {
   app.onUpdate((dt, t) => {
     let on = (t % 40) < 0.15;
     if (press > 0) press -= dt;
-    button.position.z += ((press > 0 ? -0.0011 : 0) - button.position.z) * Math.min(1, dt * 25);                          // -z = into the housing
+    button.position.z = near(button.position.z, press > 0 ? -0.0011 : 0, dt * 25, 1e-6);                          // -z = into the housing
     if (test > 0) { test -= dt; if (Math.floor(test * 4) % 2 === 0) { on = true; if ((test * 4) % 1 < dt * 4) playSfx('beep', g, { zone: 'camper', volume: 1 }); } }
     led.material.emissiveIntensity = on ? 1.2 / Math.max(0.05, app.renderer.toneMappingExposure) : 0;
   });
