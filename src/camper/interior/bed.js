@@ -113,11 +113,11 @@ export function buildBed(ctx) {
     for (let k = 0; k < 6; k++) { const { p, n } = dv.at(3, 14 + k * 14); if (n.x > 0.3) n.negate(); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n)); p.addScaledVector(n, 0.0002); geos.push([btn, p.toArray(), [e.x, e.y, e.z]]); }
     add(mergeAt(geos), new THREE.MeshStandardMaterial({ name: 'duvetButton', color: 0x8f8a8a, roughness: 0.35 }), 'duvetButtons');
   }
-  // two plump black shams, plain cloth inside a loose flat border (user: a seam round the edge, no pleats), leaning back on two cream
+  // two plump black shams, plush with thin quilting seams inside a loose flat border (user: a seam round the edge, no pleats, but texture), leaning back on two cream
   // sleeping pillows that lie flat against the nose (3083, 3085: cream shows in the gap between them)
   const black = clothMat('black'), cream = clothMat('cream');
   [[-0.350, 4, 0.03], [0.345, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.44, 0.66, 0.165, { seed, rest: 0.8 }), cream, 'pillowBack'); q.rotation.set(0, yaw, 0.05); q.position.set(3.058, mTop + 0.072, z); });
-  [[-0.366, 3, 0.03], [0.372, 8, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.50, 0.70, 0.185, { seed, flange: 0.042, rest: 0.2 }), black, 'pillow'); q.rotation.set(0, yaw, 0.74); q.position.set(2.868, mTop + 0.232, z); });
+  [[-0.366, 3, 0.03], [0.372, 8, -0.04]].forEach(([z, seed, yaw]) => { const q = add(pillow(0.50, 0.70, 0.185, { seed, flange: 0.042, rest: 0.2, plush: true }), black, 'pillow'); q.rotation.set(0, yaw, 0.74); q.position.set(2.868, mTop + 0.232, z); });
 
   // ---------------------------------------------------------------- nose: felt wall under the slope, base strip, arched black valance across the top (3083, 3085)
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';

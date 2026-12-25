@@ -134,6 +134,19 @@ export const RECIPES = {
       return [255, 255, 255, h, 0.9];
     }, { normalStrength: 1 / (2 * 450 / 256), roughness: false });
   },
+  /**
+   * The black shams' plush (3079, 3083, 3085): short streaks of pile across the panels, and the quilting seams as thin lines in a hollow with soft shoulders. `mm` = what the picture spans, two
+   * panels. Across a seam 3085 shows a quarter less light within 2 mm of it, the shoulder 7 mm away an eighth lighter or darker, as it faces the lamp or not, and nothing beyond 13 mm.
+   */
+  shamPlush(mm) {
+    const n = makeNoise(171), n2 = makeNoise(172), n3 = makeNoise(173), S = 512, px = mm / S;
+    return pixels(S, S, (u, v) => {
+      const f = (u * 2) % 1, d = Math.min(f, 1 - f) * mm / 2, w = v + 0.016 * fbm(n3, u, v, { freqX: 13, freqY: 9, octaves: 2 });              // mm from the seam; streaks are not ruled
+      const pile = fbm(n, u, w, { freqX: 36, freqY: 88, octaves: 2 }), grain = fbm(n2, u, w, { freqX: 150, freqY: 190, octaves: 1 }), lie = fbm(n3, u, w, { freqX: 13, freqY: 17, octaves: 2 });
+      const c = 214 * (1 - 0.03 * Math.exp(-((d / 1.8) ** 2)) - 0.08 * Math.exp(-((d / 6) ** 2))) * (1 + 0.14 * pile + 0.07 * grain + 0.08 * lie);
+      return [c, c, c, 0.24 * pile + 0.07 * grain - 1.2 * Math.exp(-((d / 9) ** 2)) - 0.15 * Math.exp(-((d / 2) ** 2)), 1];                            // height in mm
+    }, { normalStrength: 1 / (2 * px), roughness: false });
+  },
   /** ticking of the duvet */
   duvetStripe() {
     const w = hexToRgb('#cac4ba'), g = hexToRgb('#4d4c50'), R = rng(77), weft = Array.from({ length: 512 }, () => R());
