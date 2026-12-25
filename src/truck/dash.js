@@ -13,7 +13,7 @@ import { fillet, relief } from './sculpt.js';
 import { buildDashTop } from './dash-top.js';
 import { buildDashEnds } from './dash-end.js';
 import { buildKnee } from './dash-low.js';
-import { DM, ss, lerp, label, labelMat, labelMesh, fold, skin, sweepRows, knob, vent, std, toFront, threadRibbon } from './dash-kit.js';
+import { DM, INK, ss, lerp, label, labelMat, labelMesh, fold, skin, sweepRows, knob, vent, std, toFront, threadRibbon } from './dash-kit.js';
 import { ICON, superDuty } from './dash-icons.js';
 export { label, labelMesh } from './dash-kit.js';
 export { buildWheel, buildColumn } from './dash-wheel.js';
@@ -24,6 +24,8 @@ const rr = (w, h, r, cx = 0, cy = 0, n = 8) => fillet([[cx - w / 2, cy - h / 2],
 /** piecewise linear through [x, v] points */
 const lin = (P) => Object.assign((x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; }, { P });
 // The faces are not flat across: between cluster and screen they fall back into a shallow valley, and the stack's outlets turn toward the passenger.
+// Left of the stack its face goes on as a narrow panel turned 18 degrees toward the driver, up to the tan block (corners, legends, levers and knob triangulated from 7875, 5806, 5490 and 0119, 1 to 3 mm).
+const SIDE_A = -0.1450, SIDE_K = 0.32, sideFall = (a) => { const d = SIDE_A - a; return SIDE_K * (d + Math.hypot(d, 0.0018)) / 2; };
 const VALLEY = lin([[-0.600, 0], [-0.300, -0.021], [-0.240, -0.026], [-0.232, -0.026], [-0.140, 0]]), TURN = lin([[0.120, 0], [0.210, -0.0170]]);
 
 export function buildDash(root, screens, out) {
@@ -71,7 +73,7 @@ export function buildDash(root, screens, out) {
   const OPEN = fillet([[-0.619, 0.093], [-0.281, 0.093], [-0.281, 0.180], [-0.316, 0.221], [-0.596, 0.221], [-0.619, 0.200]], [0.032, 0.028, 0.030, 0.030, 0.024, 0.024], 7), CF = -0.0085;
   {
     // the cluster's face, cut away round the column below the opening (7664)
-    const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.0395], [-0.338, 0.0395], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
+    const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.0468], [-0.338, 0.0468], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
     put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
     // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
     const BACK = fillet([[-0.5975, 0.0810], [-0.3045, 0.0810], [-0.3045, 0.1920], [-0.3200, 0.2150], [-0.5835, 0.2150], [-0.5975, 0.2020]], [0.006, 0.006, 0.016, 0.012, 0.012, 0.012], 7);      // where it meets the display's glass, point for point like OPEN: straight walls between the two, closed in the corners
@@ -113,7 +115,7 @@ export function buildDash(root, screens, out) {
   // trailer backup knob below the narrow vent (5806, 7875)
   { const k = knob(0.0205, 0.0230, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.16 }); k.position.set(-0.1735, 0.0745, -0.0110); k.name = 'backupKnob'; F.add(k); decal(label('ptba', 120, 120, ICON.trailerKnob, false), 0.0260, 0.0260, -0.1735, 0.0745, 0.0123, 'backupKnobIcon'); }
   bend(valley, VALLEY);
-  { const a = std('podApron', { color: 0x46484d, roughness: 0.34, metalness: 0.35 }), P = [[-0.232, 0.052, -0.030, 0.0290, -0.0270], [-0.205, 0.0400, -0.020, 0.0262, -0.0130], [-0.175, 0.0325, -0.010, 0.0235, 0.0000], [-0.146, 0.0315, -0.001, 0.0212, 0.0060], [-0.110, 0.0315, 0.0006, 0.0200, 0.0115], [0, 0.0315, 0.0006, 0.0205, 0.0140], [0.090, 0.0315, 0.0006, 0.0218, 0.0145], [0.126, 0.0315, 0.0002, 0.0240, 0.0110], [0.150, 0.0315, -0.0010, 0.0262, 0.0040], [0.175, 0.0312, -0.0020, 0.0285, -0.0010], [0.192, 0.0308, -0.0024, 0.0300, -0.0030]];
+  { const a = std('podApron', { color: 0x46484d, roughness: 0.34, metalness: 0.35 }), P = [[-0.232, 0.0560, -0.0290, 0.0398, -0.0122], [-0.205, 0.0480, -0.0215, 0.0346, -0.0046], [-0.175, 0.0385, -0.0110, 0.0274, 0.0024], [-0.146, 0.0315, -0.001, 0.0217, 0.0072], [-0.110, 0.0315, 0.0006, 0.0200, 0.0115], [0, 0.0315, 0.0006, 0.0205, 0.0140], [0.090, 0.0315, 0.0006, 0.0218, 0.0145], [0.126, 0.0315, 0.0002, 0.0240, 0.0110], [0.150, 0.0315, -0.0010, 0.0262, 0.0040], [0.175, 0.0312, -0.0020, 0.0285, -0.0010], [0.192, 0.0308, -0.0024, 0.0300, -0.0030]];
     const Q = Array.from({ length: 57 }, (_, i) => { const x = lerp(-0.232, 0.192, i / 56); return [x, ...[1, 2, 3, 4].map((k) => lin(P.map((p) => [p[0], p[k]]))(x))]; });
     surf(Q.map(([x, b1, c1, b0, c0]) => Array.from({ length: 7 }, (_, j) => { if (j > 5) return [x, b0 - 0.0120, c0 - 0.0010]; const t = j / 5, u = t * t; return [x, lerp(b0, b1, u * 0.75 + t * 0.25), lerp(c0, c1, 1 - (1 - t) * (1 - t))]; })), [0, 0.3, 1], a, 'podApron'); }       // the satin sill that swings from the foot of the screen down to the band (5488)
 
@@ -152,9 +154,9 @@ export function buildDash(root, screens, out) {
   const YU = -0.0270, YL = -0.0740, KV = [-0.0540, 0.0380], KD = [-0.0940, 0.0785];
   {
     const seg = (a, b, x0, x1, y) => Math.hypot(a - Math.max(x0, Math.min(x1, a)), b - y), trough = (d, r, w) => ss(r + w, r, d);
-    const nf = (a, b) => { const u = trough(seg(a, b, KV[0] - 0.003, KV[1] + 0.003, YU + 0.001), 0.0175, 0.0075), l = trough(seg(a, b, KD[0], KD[1], YL + 0.001), 0.0210, 0.0065), f = ss(0.0535, 0.0600, a) * ss(0.0930, 0.0860, a) * Math.max(0, 1 - Math.abs(b - (YU - 0.0035)) / 0.0052) ** 0.8 * ss(0.095, 0.062, a) * 1.6, field = ss(-0.1440, -0.1330, a + (b < -0.045 ? (b + 0.045) * -0.55 : 0)) * ss(0.1260, 0.1160, a - (b < -0.050 ? (b + 0.050) * 0.55 : 0)) * ss(-0.098, -0.092, b); return -0.0045 * Math.max(u, l) - 0.0016 * field - 0.0045 * Math.min(1, f) * (1 - u); };
-    const o = fillet([[-0.1500, -0.1060], [0.0900, -0.1060], [0.1260, -0.1340], [0.2060, -0.1340], [0.2060, 0.0060], [-0.1500, 0.0060]], [0.014, 0.012, 0.012, 0.010, 0.002, 0.002], 6);
-    tk(add(new THREE.Mesh(toFront(relief(o, [], nf, { cell: 0.0105, k: 3, roll: 0.0030, skirt: -0.030, fine: (a, b) => a < 0.125 && b > -0.106 })), DM.satin()), K, 0, 0, 0, 'stackPanel'));
+    const nf = (a, b) => { const u = trough(seg(a, b, KV[0] - 0.003, KV[1] + 0.003, YU + 0.001), 0.0175, 0.0075), l = trough(seg(a, b, KD[0], KD[1], YL + 0.001), 0.0210, 0.0065), f = ss(0.0535, 0.0600, a) * ss(0.0930, 0.0860, a) * Math.max(0, 1 - Math.abs(b - (YU - 0.0035)) / 0.0052) ** 0.8 * ss(0.095, 0.062, a) * 1.6, field = ss(-0.1440, -0.1330, a + (b < -0.045 ? (b + 0.045) * -0.55 : 0)) * ss(0.1260, 0.1160, a - (b < -0.050 ? (b + 0.050) * 0.55 : 0)) * ss(-0.098, -0.092, b); return -0.0045 * Math.max(u, l) - 0.0016 * field - 0.0045 * Math.min(1, f) * (1 - u) - sideFall(a); };
+    const o = fillet([[-0.2012, -0.1355], [-0.1470, -0.1375], [-0.1190, -0.1060], [0.0900, -0.1060], [0.1260, -0.1340], [0.2060, -0.1340], [0.2060, -0.0050], [0.1200, -0.0062], [-0.1420, -0.0050], [-0.2012, 0.0010]], [0.010, 0.006, 0.012, 0.012, 0.012, 0.010, 0.002, 0, 0.010, 0.002], 6);      // the side panel reaches lower than the stack: a slanting edge joins the two (7875, 668). Its top tucks under the band's lower edge, whose whole front shows (7874, 7875)
+    tk(add(new THREE.Mesh(toFront(relief(o, [], nf, { cell: 0.0105, k: 3, roll: 0.0030, skirt: (a) => (a < -0.152 ? -0.078 : -0.030), fine: (a, b) => (a < 0.125 && a > -0.135 && b > -0.106) || Math.abs(a - SIDE_A) < 0.006 })), DM.satin()), K, 0, 0, 0, 'stackPanel'));
   }
   const KC = 0.0002;                                              // key faces
   const kn = (a, b, r, id, draw) => { const k = knob(r, 0.0240, { bevel: 0.13 }); k.position.set(a, b, -0.0040); k.name = 'hvacKnob'; K.add(k); decal(label(id, 160, 160, draw), r * 1.66, r * 1.66, a, b, 0.0199, 'knobCap', K); return k; };
@@ -173,34 +175,47 @@ export function buildDash(root, screens, out) {
   }
   // two outlets behind hinged covers in one recessed surround (5806, 7875)
   {
-    const s = box(0.1340, 0.2010, -0.1260, -0.0015, 0.008); tk(plate(s, 0.0006, 0.004, 0.0003, DM.seam(), 'outletSurround', K)); tk(plate(box(0.1346, 0.2004, -0.1254, -0.0021, 0.0074), 0.0009, 0.004, 0.0003, DM.satin(), 'outletField', K));
-    for (const [b0, b1, id, t] of [[-0.0470, -0.0085, 'o12', ['12 V']], [-0.1180, -0.0620, 'o110', ['AC 120V', '400W MAX']]]) {
+    const s = box(0.1340, 0.2010, -0.1260, -0.0072, 0.007); tk(plate(s, 0.0006, 0.004, 0.0003, DM.seam(), 'outletSurround', K)); tk(plate(box(0.1346, 0.2004, -0.1254, -0.0078, 0.0064), 0.0009, 0.004, 0.0003, DM.satin(), 'outletField', K));
+    for (const [b0, b1, id, t] of [[-0.0470, -0.0132, 'o12', ['12 V']], [-0.1180, -0.0620, 'o110', ['AC 120V', '400W MAX']]]) {
       tk(plate(box(0.1400, 0.1955, b0, b1, 0.0040), 0.0046, 0.010, 0.0030, DM.key(), 'outletCover', K, 3)); tk(decal(label(id, 230, 100, (c, W, H) => { c.fillStyle = '#c6c9cd'; c.font = '600 32px Arial'; t.forEach((q, i) => c.fillText(q, W / 2, H / 2 + (i - (t.length - 1) / 2) * 38)); }, false), 0.0330, 0.0143, 0.1678, (b0 + b1) / 2 - 0.001, 0.0049, 'outletLabel', K));
     }
   }
   bend(turn, TURN);
   // sides of the stack, running back under the band to the panel's lower edge; below that one foot goes all round it, drawn in by 2 cm, and down into the console (7874, 5806)
   {
-    surf([[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]].map(([a, c]) => [0.0060, -0.0600, -0.1200, -0.1345].map((b) => [a, b, c])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
-    surf([[-0.1500, -0.0035], [-0.1530, -0.0070], [-0.1650, -0.0350], [-0.1780, -0.0600], [-0.1850, -0.1100]].map(([a, c]) => [0.0060, -0.0500, -0.1060].map((b) => [a, b, c])), [-1, 0, 0.4], DM.satin(), 'stackSide', K);
-    const P = [[-0.1850, -0.1100, -0.1060], [-0.1780, -0.0600, -0.1060], [-0.1650, -0.0350, -0.1060], [-0.1500, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], Q = [[-0.1600, -0.1100], [-0.1550, -0.0680], [-0.1450, -0.0520], [-0.1360, -0.0490], [0.0900, -0.0490], [0.1260, -0.0490], [0.1840, -0.0490], [0.1935, -0.0530], [0.1995, -0.0640], [0.2060, -0.0960], [0.2110, -0.1500]];      // its outline at the top and further down
+    const R = [[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]], top = -0.0058; surf(R.map(([a, c]) => [top, -0.0600, -0.1200, -0.1345].map((b) => [a, b, c])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
+    surf(R.map(([a, c]) => [[a, top, c], [0.1980, top, c]]), [0, 1, 0], DM.satin(), 'stackSide', K);      // the ledge between the stack's upper corner and the band's underside
+    const P = [[-0.1720, -0.1100, -0.1345], [-0.1660, -0.0600, -0.1345], [-0.1580, -0.0350, -0.1345], [-0.1460, -0.0285, -0.1345], [-0.1180, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], Q = [[-0.1600, -0.1100], [-0.1550, -0.0680], [-0.1450, -0.0520], [-0.1360, -0.0490], [-0.1100, -0.0490], [0.0900, -0.0490], [0.1260, -0.0490], [0.1840, -0.0490], [0.1935, -0.0530], [0.1995, -0.0640], [0.2060, -0.0960], [0.2110, -0.1500]];      // its outline at the top and further down
     surf(P.map(([a, c, b0], i) => [[0.0020, 0], [0, 0.02], [-0.0060, 0.22], [-0.0200, 0.86], [-0.0260, 1], [-0.2000 - b0, 1.08]].map(([db, k]) => [lerp(a, Q[i][0], k), b0 + db, lerp(c, Q[i][1], k)])), (p) => [p[0] - 0.03, 0, p[2] + 0.12], DM.satin(), 'stackFoot', K);
     // behind it the dark front of the tunnel: nothing shows between stack, console and glovebox
     const w = new THREE.Mesh(skin([1.19, 0.985].map((y) => [[3.632, y, -0.2300], [3.632, y, 0.2300]]), [-1, 0, 0]), DM.dull()); w.name = 'stackBack'; w.receiveShadow = true; g.add(w);
   }
-  // switches on the flank that faces the driver: brake-gain squeeze tabs, 4x4, exhaust brake, drive mode (7875, 0119)
+  // on that panel: the trailer brake's controller, a frame with two levers standing out of it over its - and + keys, and below it a square plate of four keys round the drive mode knob, a legend in each corner
+  // (5490, 0119, 7875, 5806; both seen square on in 668). Read in the photos: +, 2H, 4H with its amber lamp, 4L, DRIVE MODE. Inferred: the - and the exhaust brake's key, hidden behind wheel and knob
   {
-    const S = new THREE.Group(), e = new THREE.Vector3(0.46, 0, 0.89).normalize(); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(-0.1655, 0, -0.0335); K.add(S);
-    plate(box(-0.0240, 0.0240, -0.1190, -0.0030, 0.004), 0.0022, 0.004, 0.0010, DM.piano(), 'sideSwitchPlate', S);
-    for (const [x, y, c] of [[-0.0060, -0.0110, 0.020], [0.0050, -0.0205, 0.024]]) plate(roundedRectShape(0.0230, 0.0105, 0.0026, { cx: x, cy: y }), c, 0.022, 0.0026, DM.frame(), 'brakeGainTab', S, 3);
-    const W = 0.0218, X = 0.0114, o = { lw: 0.0110, lh: 0.0072 }; key(S, -X, -0.0385, W, 0.0125, 0.0046, 'k2h', ICON.h2, o); key(S, X, -0.0385, W, 0.0125, 0.0046, 'k4h', ICON.h4, o); key(S, X, -0.0525, W, 0.0125, 0.0046, 'k4l', ICON.l4, o);
-    const eb = key(S, -X, -0.0525, W, 0.0125, 0.0046, 'exh', ICON.exh, { lw: 0.0122, lh: 0.0075 }); out.controls.exhaustBrake = eb;
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.0070, 0.0010, 0.0006), new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x33ff55, emissiveIntensity: 0 })); add(led, S, -X, -0.0577, 0.0048, 'exhaustBrakeLed'); out.ebLed = led;
-    const k = knob(0.0170, 0.0240, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.14 }); k.position.set(-0.0020, -0.0860, 0.002); k.name = 'driveModeKnob'; S.add(k); decal(label('dmode', 120, 120, ICON.driveMode), 0.0220, 0.0220, -0.0020, -0.0860, 0.0258, 'driveModeLabel', S);
+    const S = new THREE.Group(), e = new THREE.Vector3(1, 0, SIDE_K).normalize(), A0 = -0.157, mid = -0.0176, loop = (x0, x1, y0, y1, r, n) => rr(x1 - x0, y1 - y0, r, (x0 + x1) / 2, (y0 + y1) / 2, n), frameOf = (x0, x1, y0, y1, r, n = 2) => shapeFrom(loop(x0, x1, y0, y1, r, n)); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(A0, 0, -sideFall(A0)); K.add(S);
+    plate(frameOf(-0.0437, 0.0085, -0.1275, -0.0050, 0.0045, 4), 0.0008, 0.003, 0.0007, DM.satin(), 'sideSwitchPlate', S);
+    const ring = frameOf(-0.0437, 0.0085, -0.0487, -0.0050, 0.0045, 5); ring.holes.push(poly(loop(-0.0393, 0.0041, -0.0443, -0.0094, 0.0036, 4))); plate(ring, 0.0034, 0.005, 0.0013, DM.frame(), 'brakeGainFrame', S, 2);
+    plate(frameOf(-0.0400, 0.0048, -0.0450, -0.0087, 0.0036), 0.0010, 0.002, 0.0002, DM.seam(), 'brakeGainWell', S);
+    for (const x of [-0.0332, -0.0048]) { const t = plate(shapeFrom(fillet([[0.0002, -0.0278], [0.0126, -0.0242], [0.0100, -0.0150], [0.0002, -0.0130]], [0, 0.0020, 0.0020, 0], 4)), 0, 0.0075, 0.0013, DM.frame(), 'brakeGainTab', S, 3); t.rotation.y = -Math.PI / 2; t.position.x = x - 0.00375; }
+    for (const [x, id, draw] of [[-0.0106, 'tbcMinus', (c, W, H) => c.fillRect(W * 0.34, H / 2 - 2, W * 0.32, 4)], [0.0106, 'tbcPlus', (c, W, H) => { c.fillRect(W * 0.32, H / 2 - 2.5, W * 0.36, 5); c.fillRect(W / 2 - 2.5, H * 0.32, 5, H * 0.36); }]]) { plate(frameOf(mid + x - 0.0103, mid + x + 0.0103, -0.0434, -0.0322, 0.0022, 3), 0.0026, 0.004, 0.0007, DM.key(), id + 'Cap', S); decal(label(id, 38, 38, draw), 0.0060, 0.0060, mid + x, -0.0378, 0.0030, id + 'Icon', S); }
+    // four keys fill the square between plate edge and knob, a hair apart
+    const KX = -0.0198, KY = -0.0900, KR = 0.0192, y0 = -0.0885, X = [-0.0412, 0.0060], Y = [-0.1217, -0.0555], gap = 0.00022, at = {};
+    plate(frameOf(X[0] - 0.0007, X[1] + 0.0007, Y[0] - 0.0007, Y[1] + 0.0007, 0.0036), 0.0010, 0.002, 0.0002, DM.seam(), 'driveKeysWell', S);
+    for (const [id, sx, sy, draw, lx, ly] of [['k2h', -1, 1, ICON.h2, -0.0358, -0.0655], ['k4h', 1, 1, ICON.h4, -0.0014, -0.0655], ['k4l', 1, -1, ICON.l4, -0.0020, -0.1140], ['exh', -1, -1, ICON.exh, -0.0350, -0.1140]]) {
+      const x0 = mid + sx * gap, yk = y0 + sy * gap, xe = X[(sx + 1) / 2], ye = Y[(sy + 1) / 2], a0 = Math.atan2(sy * Math.sqrt(KR * KR - (x0 - KX) ** 2), x0 - KX), a1 = Math.atan2(yk - KY, sx * Math.sqrt(KR * KR - (yk - KY) ** 2)), turnBy = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), ark = Array.from({ length: 9 }, (_, i) => { const a = a0 + turnBy * i / 8; return [KX + KR * Math.cos(a), KY + KR * Math.sin(a)]; });
+      const P = [...ark, [xe, yk], [xe, ye], [x0, ye]], pts = fillet(P, P.map((_, i) => (i === 10 ? 0.0030 : 0)), 4); if (sx * sy > 0) pts.reverse();
+      const k = new THREE.Group(); k.name = id + 'Key'; S.add(k); plate(shapeFrom(pts), 0.0026, 0.003, 0.0006, DM.key(), id + 'Cap', k); decal(label(id, 74, 48, draw), 0.0110, 0.0072, lx, ly, 0.0030, id + 'Icon', k); at[id] = k;
+    }
+    out.controls.exhaustBrake = at.exh; decal(label('k4hOn', 30, 20, (c, W, H) => { c.fillStyle = INK.amber; c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, 4); c.fill(); }), 0.0042, 0.0028, -0.0030, -0.0750, 0.0030, 'k4hLamp', at.k4h);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.0042, 0.0014, 0.0006), new THREE.MeshStandardMaterial({ color: 0x2a2012, emissive: 0xffa531, emissiveIntensity: 0 })); add(led, S, -0.0372, -0.1076, 0.0028, 'exhaustBrakeLed'); out.ebLed = led;      // amber like the lamp of 4H; inferred
+    const k = knob(0.0175, 0.0140, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.14 }); k.position.set(KX, KY, 0.0014); k.name = 'driveModeKnob'; S.add(k); decal(label('dmode', 120, 120, ICON.driveMode), 0.0220, 0.0220, KX, KY, 0.0153, 'driveModeLabel', S);
   }
-  // black panel beside the column with the start button, a centimetre behind the dash's face: the whole ring shows between the face's lower edge and the tan block, 6 mm clear of either (5806, 7875; owner, 669)
-  plate(shapeFrom(fillet([[-0.3420, -0.0240], [-0.2380, -0.0240], [-0.2380, 0.0520], [-0.3300, 0.0600]], [0.014, 0.004, 0.004, 0.004], 5)), -0.0205, 0.012, 0.004, DM.satin(), 'columnPanel', F, 3);
-  const start = new THREE.Group(); start.position.set(-0.2860, 0.0125, -0.0203); start.name = 'startButton'; F.add(start);
+  // black panel beside the column with the start button: a little behind the dash's face, whose lower edge it meets in a fine dark joint; its own top edge, straight and hardly rounded, catches the light (7875, 5806, 5488).
+  // Its place is the photos' (0119, 7875 and 5806 meet within 2 mm), its depth is not: there the button lies 1 cm deeper, so that the end of the band covers a third of the ring from the passenger's side; the owner wants to see all of it (669)
+  plate(shapeFrom(fillet([[-0.3440, -0.0240], [-0.2240, -0.0240], [-0.2240, 0.0436], [-0.3250, 0.0436]], [0.010, 0.002, 0.002, 0.0015], 4)), -0.0375, 0.010, 0.0016, DM.satin(), 'columnPanel', F, 3);
+  decal(DM.seam(), 0.1030, 0.0270, -0.2765, 0.0485, -0.0445, 'columnPanelJoint');
+  const start = new THREE.Group(); start.position.set(-0.2864, 0.0141, -0.0373); start.name = 'startButton'; F.add(start);
   { const ring = new THREE.Mesh(new THREE.LatheGeometry([[0.0205, 0], [0.0203, 0.0030], [0.0192, 0.0044], [0.0180, 0.0046], [0.0170, 0.0036], [0.0168, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 48), TM.chromeDS()); ring.rotation.x = Math.PI / 2; ring.name = 'startRing'; start.add(ring); }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0166, 0.0166, 0.006, 40), DM.piano()); cap.rotation.x = Math.PI / 2; start.add(cap);
   const capMat = decalMat('startBtn', 128, 128, (c) => { c.fillStyle = '#e8e8e8'; c.textAlign = 'center'; c.font = 'bold 21px Arial'; c.fillText('ENGINE', 64, 50); c.fillText('START', 64, 74); c.fillText('STOP', 64, 97); c.fillRect(38, 54, 52, 2); }, { emissive: 0x8eedff });
@@ -233,9 +248,10 @@ const TOP = [[-0.0050, -0.045], [-0.0037, -0.0084], [-0.0029, -0.0068], [0.0030,
 const SILL = [[-0.0150, -0.0800], [-0.0033, -0.0178], [-0.0027, -0.0164], [0.0012, 0.0029], [0.0028, 0.0024], [0.0315, -0.0163], [0.0328, -0.0176], [0.0350, -0.0230], [0.0354, -0.0248], [0.0355, -0.0720]];
 const SHELF = [[-0.0150, -0.062], [-0.0012, -0.0034], [-0.0010, -0.0026], [0.0002, -0.0003], [0.0018, -0.0008], [0.0305, -0.0195], [0.0318, -0.0208], [0.0340, -0.0262], [0.0344, -0.0280], [0.0345, -0.075]];
 const LIP = [[-0.0050, -0.0150], [-0.0016, -0.0030], [-0.0012, -0.0022], [0.0003, -0.0004], [0.0020, 0], [0.0195, -0.0015], [0.0207, -0.0025], [0.0232, -0.0070], [0.0238, -0.0085], [0.0240, -0.055]];
+const TIP = [[-0.0145, -0.0085], [-0.0018, -0.0020], [-0.0012, -0.0014], [0.0003, -0.0004], [0.0020, 0], [0.0215, -0.0008], [0.0225, -0.0014], [0.0238, -0.0030], [0.0242, -0.0042], [0.0243, -0.050]];
 function buildBand({ F, surf, add, plate }) {
   const mix = (A, B, t) => A.map((p, i) => [lerp(p[0], B[i][0], t), lerp(p[1], B[i][1], t)]), arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + r * Math.cos(a), cy + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }), H = Math.PI / 2;
-  const row = ([a, b, c, nx, ny, S]) => S.map(([d, e]) => [a + nx * d, b + ny * d, c + e]);
+  const row = ([a, b, c, nx, ny, S, cut = 0]) => S.map(([d, e]) => [a + nx * d + cut * Math.max(0, -d), b + ny * d, c + e]);      // cut: how far the cut end leans inward
   // round the end vent (right-hand side; mirrored for the left), from the end beside the roll of the pad to the start of the shelf
   const ring = (a0) => {
     const A = 0.7305, r1 = 0.026, r2 = 0.044, bT = 0.1655, bB = 0.0290, o = [];
@@ -247,8 +263,9 @@ function buildBand({ F, surf, add, plate }) {
   };
   const R = ring(0.6000); for (const a of [0.650, 0.6125]) R.push([a, 0.0290, 0, 0, -1, SILL]);
   // the wide bevel ends in a kink; from there the flat top of the shelf reaches out to the front crease (7874, 7875)
-  const Sh = [[0.5935, 0.0280, 0.0032, 0], [0.560, 0.0280, 0.0032, 0], [0.45, 0.0280, 0.0032, 0], [0.33, 0.0280, 0.0034, 0], [0.250, 0.0278, 0.0034, 0], [0.225, 0.0272, 0.0036, 0], [0.210, 0.0266, 0.0050, 0.06], [0.196, 0.0258, 0.0085, 0.18], [0.182, 0.0246, 0.0135, 0.36], [0.168, 0.0230, 0.0190, 0.58], [0.155, 0.0212, 0.0235, 0.78], [0.143, 0.0194, 0.0270, 0.92], [0.131, 0.0178, 0.0288, 1], [0.117, 0.0165, 0.0290, 1], [0.095, 0.0156, 0.0280, 1], [0.050, 0.0148, 0.0268, 1], [0, 0.0145, 0.0262, 1], [-0.050, 0.0145, 0.0258, 1], [-0.085, 0.0145, 0.0250, 1], [-0.106, 0.0146, 0.0232, 1], [-0.122, 0.0148, 0.0196, 1], [-0.138, 0.0151, 0.0146, 1], [-0.160, 0.0156, 0.0070, 1], [-0.195, 0.0163, -0.0060, 1], [-0.232, 0.0168, -0.0200, 1], [-0.262, 0.0170, -0.0315, 1], [-0.2700, 0.0170, -0.0345, 1]];
-  for (const [a, b, c, k] of Sh) R.push([a, b, c, 0, -1, mix(SHELF, LIP, k)]);
+  const Sh = [[0.5935, 0.0280, 0.0032, 0], [0.560, 0.0280, 0.0032, 0], [0.45, 0.0280, 0.0032, 0], [0.33, 0.0280, 0.0034, 0], [0.250, 0.0278, 0.0034, 0], [0.225, 0.0272, 0.0036, 0], [0.210, 0.0266, 0.0050, 0.06], [0.196, 0.0258, 0.0085, 0.18], [0.182, 0.0246, 0.0135, 0.36], [0.168, 0.0230, 0.0190, 0.58], [0.155, 0.0212, 0.0235, 0.78], [0.143, 0.0194, 0.0270, 0.92], [0.131, 0.0178, 0.0288, 1], [0.117, 0.0165, 0.0290, 1], [0.095, 0.0156, 0.0280, 1], [0.050, 0.0148, 0.0268, 1], [0, 0.0145, 0.0262, 1], [-0.050, 0.0145, 0.0258, 1], [-0.085, 0.0145, 0.0250, 1], [-0.106, 0.0148, 0.0245, 1], [-0.122, 0.0151, 0.0234, 1], [-0.136, 0.0157, 0.0218, 1], [-0.150, 0.0167, 0.0193, 1], [-0.165, 0.0180, 0.0156, 1], [-0.180, 0.0195, 0.0114, 1], [-0.195, 0.0212, 0.0070, 1], [-0.210, 0.0231, 0.0026, 1], [-0.224, 0.0250, -0.0014, 1], [-0.2337, 0.0263, -0.0042, 1]];
+  // toward the driver it rises, follows the turned panel below it and ends beside the start button, its top face there broad and steep (triangulated from 7875, 5806, 5488)
+  for (const [a, b, c, k] of Sh) R.push([a, b, c, 0, -1, a < -0.125 ? mix(LIP, TIP, ss(-0.125, -0.225, a)) : mix(SHELF, LIP, k), 0.96 * Math.max(0, (-0.195 - a) / 0.0387)]);
   const up = (p) => (p[1] > 0.10 ? [Math.sign(p[0]) * 0.4, 0.6, 1] : [Math.sign(p[0]) * 0.2 * (Math.abs(p[0]) > 0.66), -0.2, 1]);
   // every face is flat right up to its bevel, and the bevel turns from one face's normal to the next: that is what glints. The two inner bevels are polished (7874)
   const band = (rows) => {

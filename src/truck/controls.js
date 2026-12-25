@@ -122,9 +122,14 @@ export function buildControls(app, root, parts) {
   // --------------------------------------------------- console, visors, glovebox
   act.console = new Actuator({ duration: 0.8, ease: ease.out, apply: (t) => { interior.consoleLid.rotation.z = t * 1.7; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', interior.consoleLid, { zone: 'cab', volume: 0.6 }); } });
   registerInteractable(interior.consoleLid, { id: 'truck.console', label: 'Center console lid', group: G, action: () => act.console.toggle(), state: () => (act.console.isOpen ? 'Open' : 'Closed'), verb: () => (act.console.isOpen ? 'Close' : 'Open') });
+  // The mirror in each visor: nothing of it is drawn while the visor is up, its picture only while the visor is down and the lid open. Folding the visor up shuts the lid on the way. It swings a little past upright, so that the glass looks at the eyes of whoever sits there
   interior.visors.forEach((v, i) => {
-    const a = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { v.rotation.z = t * 1.45; } });
-    registerInteractable(v, { id: 'truck.visor.' + (i ? 'right' : 'left'), label: (i ? 'Passenger' : 'Driver') + ' sun visor', group: G, action: () => a.toggle(), state: () => (a.isOpen ? 'Down' : 'Up'), verb: () => (a.isOpen ? 'Flip up' : 'Flip down') });
+    const k = i ? 'right' : 'left', who = i ? 'Passenger' : 'Driver', { g: mirror, lid, glass } = interior.vanities[i]; let down = 0, open = 0;
+    const pose = () => { const q = Math.min(1, Math.max(0, (down - 0.25) / 0.6)); mirror.visible = down > 0.002; lid.rotation.z = -1.90 * open * q; glass.visible = open * q > 0.002; };
+    const flap = new Actuator({ duration: 0.35, ease: ease.out, apply: (t) => { open = t; pose(); } });
+    const a = new Actuator({ duration: 0.6, ease: ease.out, apply: (t) => { v.rotation.z = t * 1.93; down = t; pose(); }, onStart: (tg) => { if (tg < 0.5) flap.set(0); } });
+    registerInteractable(v, { id: 'truck.visor.' + k, label: who + ' sun visor', group: G, action: () => a.toggle(), state: () => (a.isOpen ? 'Down' : 'Up'), verb: () => (a.isOpen ? 'Flip up' : 'Flip down') });
+    registerInteractable([lid, glass], { id: 'truck.visorMirror.' + k, label: who + ' visor mirror', group: G, enabled: () => (a.isOpen ? true : 'Flip the sun visor down first.'), action: () => { playSfx('click', lid, { zone: 'cab', volume: 0.5 }); flap.toggle(); }, state: () => (flap.isOpen ? 'Open' : 'Closed'), verb: () => (flap.isOpen ? 'Close lid' : 'Open lid') });
   });
   if (interior.glovebox) {
     act.glove = new Actuator({ duration: 0.7, ease: ease.outBack, apply: (t) => { interior.glovebox.rotation.z = t * 1.0; } });
@@ -284,7 +289,7 @@ export function buildControls(app, root, parts) {
     if (interior.gasPedal) interior.gasPedal.rotation.z = -0.52 - E.throttle * 0.20;
     if (interior.startCapMat) interior.startCapMat.emissiveIntensity = (ignitionOn() ? 1 : 0.12) * interior.screens.dim * (app.isNight ? 1 : 0.6);
     if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;
-    if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? 2 : 0;
+    if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;      // as bright as the legends beside it
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
     front.hoodPivot.position.y = front.hoodRestY + shake;
     // running boards: delayed retract once every door is shut

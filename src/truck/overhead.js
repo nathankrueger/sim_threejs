@@ -7,6 +7,7 @@ import { D } from './dims.js';
 import { TM, decalMat } from './mats.js';
 import { mat } from '../core/materials.js';
 import { roundedRectShape, cylinderBetween } from '../core/geom.js';
+import { mergeGeometries } from '../core/geomfast.js';
 import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, glassPoint, paneAt, paneNormal, PANE, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
@@ -24,7 +25,7 @@ export function headY(x, z) {
   const y = lerp(R, P, ss(2.60, 2.92, x)), k = ss(0.215, 0.146, Math.abs(z - ZC)) * ss(2.93, 3.055, x) * ss(3.40, 3.33, x);      // it comes down to meet the console
   return lerp(y, Math.min(y, faceY(x) + 0.0075), k);
 }
-const pocket = (x, z) => 0.0085 * ss(VIS.x0 - 0.014, VIS.x0 - 0.004, x) * ss(VIS.x1 + 0.016, VIS.x1 + 0.006, x) * ss(VIS.z0 - 0.014, VIS.z0 - 0.004, Math.abs(z)) * ss(VIS.z1 + 0.014, VIS.z1 + 0.004, Math.abs(z));
+const pocket = (x, z) => 0.0160 * ss(VIS.x0 - 0.014, VIS.x0 - 0.004, x) * ss(VIS.x1 + 0.016, VIS.x1 + 0.006, x) * ss(VIS.z0 - 0.014, VIS.z0 - 0.004, Math.abs(z)) * ss(VIS.z1 + 0.014, VIS.z1 + 0.004, Math.abs(z));
 const XB = 3.236, ZA = 0.55, ZW = 0.630;                         // where the front part begins, its half width there: the columns up to ZA run straight forward, those beyond bend with the corner of the windshield
 const TC = 0.90, zBack = (t) => (t <= RIM_T ? ZA * t / RIM_T : lerp(ZA, ZW, (t - RIM_T) / (TC - RIM_T)));      // TC: the last column; the rest of the corner belongs to the trim over the doors
 /**
@@ -187,17 +188,30 @@ export function buildOverhead(g, cab, out) {
   }
 
   // ---- visors: thin padded boards lying in their pockets, hinged along the front; clips at the inner front corners, at the outer ones a cut-out with the hinge's plate and rod (1524)
-  out.visors = [];
+  // Each carries a vanity mirror on the face that lies against the headliner while the visor is up: a shallow black frame round the glass, a lid lying on it, hinged along its upper edge (user, with a picture
+  // of another car's). No photo shows a visor folded down, so size, place and lid are inferred; no lamps beside the glass, as none can be seen. `out.vanities`: { g, lid, glass } for controls.js
+  out.visors = []; out.vanities = [];
   for (const s of [-1, 1]) {
     const xm = (VIS.x0 + VIS.x1) / 2, zm = s * (VIS.z0 + VIS.z1) / 2, y = (x) => headY(x, zm) + 0.0005, a = Math.atan((y(VIS.x1) - y(VIS.x0)) / (VIS.x1 - VIS.x0)), w = VIS.x1 - VIS.x0, h = VIS.z1 - VIS.z0;
-    const v = new THREE.Group(); v.position.set(VIS.x1, y(VIS.x1), zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; v.add(t);
-    const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; t.rotation.x = -Math.atan(lean);
+    const RX = 0.0060, RY = 0.0045, v = new THREE.Group(); v.position.set(VIS.x1 - RX, y(VIS.x1) + RY, zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; t.position.set(RX, -RY, 0); v.add(t);      // it turns about its rod, which runs inside its front edge
+    const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; v.rotation.x = -Math.atan(lean);
     const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2 - 0.074], [-0.044, h / 2 - 0.046], [-0.050, h / 2], [-w, h / 2]].map(([a, c]) => [a, s * c]), [0.022, 0.016, 0.020, 0.018, 0.010, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
     const lab = (k, x, z, W, H) => { const p = print(k, W, H); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x - VIS.x1, -0.0017, z - zm); t.add(p); };   // header toward the rear, as the folded-up visor shows it (5490, 5491, 7874)
     lab('warn', 3.1150, s * (s < 0 ? 0.4700 : 0.3800), 0.168, 0.138); if (s < 0) lab('belt', 3.1420, -0.3000, 0.075, 0.075);
     const c = slab(small(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
     const hz = s * 0.5780, hx = 3.1930, pl = slab(shapeFrom(fillet([[-0.021, -0.020], [0.022, -0.020], [0.022, 0.021], [-0.021, 0.021]], [0.004, 0.014, 0.004, 0.004], 4).map(([a, c]) => [a, s * c])), 0.007, 0.0018, plastic, 2); pl.geometry.rotateX(Math.PI / 2); pl.position.set(hx, headY(hx, hz) - 0.0015, hz); pl.rotation.z = a; put(g, pl, 'visorHinge');
-    put(g, cylinderBetween([3.2080, headY(3.208, hz) - 0.0010, s * 0.5700], [3.2080, headY(3.208, s * 0.535) - 0.0010, s * 0.5350], 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
+    const rod = (z) => [v.position.x, v.position.y + lean * (s * z - zm), s * z]; put(g, cylinderBetween(rod(0.5720), rod(0.4900), 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
     out.visors.push(v);
+    {
+      const m = new THREE.Group(), lid = new THREE.Group(), W = 0.200, H = 0.096, hx = H / 2 - 0.0046, hy = 0.0036, black2 = DM.satin(), up = (geo) => geo.rotateX(-Math.PI / 2), ring = small(H, W, 0.010, 5); m.name = 'visorVanity'; m.position.set(-0.0860, 0.0110, 0); t.add(m);      // on the board's upper face
+      ring.holes.push(new THREE.Path(fillet([[-0.0350, -0.0850], [0.0310, -0.0850], [0.0310, 0.0850], [-0.0350, 0.0850]], 0.004, 4).map((p) => new THREE.Vector2(...p))));
+      const rod = new THREE.CylinderGeometry(0.0020, 0.0020, 0.186, 10); rod.rotateX(Math.PI / 2); rod.translate(hx, hy, 0); rod.deleteAttribute('uv');
+      put(m, new THREE.Mesh(mergeGeometries([up(slab(ring, 0.0042, 0.0014, black2, 2).geometry).translate(0, 0.0032, 0), rod]), black2), 'vanityFrame', true);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.0665, 0.1705), new THREE.MeshStandardMaterial({ name: 'mirror', color: 0xcfd6dc, metalness: 1, roughness: 0.02 })); gl.material.userData.unique = true; gl.userData.noMerge = true; gl.rotation.x = -Math.PI / 2; gl.position.set(-0.0020, 0.0004, 0); put(m, gl, 'vanityGlass');
+      // the lid lies on the frame, whose border shows all round it, and swings up and out about the rod
+      lid.name = 'vanityLid'; lid.position.set(hx, hy, 0); m.add(lid); const L = H - 0.0082, B = W / 2 - 0.0036;
+      put(lid, new THREE.Mesh(up(slab(shapeFrom(fillet([[-L, -B], [-0.0025, -B], [-0.0025, B], [-L, B]], [0.0072, 0.0015, 0.0015, 0.0072], 5)), 0.0024, 0.0010, black2, 2).geometry).translate(0, 0.0021, 0), black2), 'vanityLidPanel', true);
+      out.vanities.push({ g: m, lid, glass: gl });
+    }
   }
 }
