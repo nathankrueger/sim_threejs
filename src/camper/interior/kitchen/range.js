@@ -16,13 +16,14 @@ import { selfGain } from '../../../core/outgain.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
 import { roundedRectShape } from '../../../core/geom.js';
-import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
+import { K, lmat, mergeAt, slab } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
 import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
 import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
 import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
 import { buildKnobs, DIAL } from './knobs.js';
+import { buildCover } from './cooktop-cover.js';
 import { ovenHandle, footStrip, doorInside, ovenHinges } from './oven-front.js';
 import { ovenTowels } from './towels.js';
 import { ovenInside, TUBE } from './oven-inside.js';
@@ -36,8 +37,6 @@ const DEPTH = 0.50;
 const TOP = 0.006;                  // frame / closed-glass top above the counter surface
 const PAN = -0.052;                 // floor of the burner pan, 50 mm under the grate top (3100)
 const GRATE_Y = -0.002;             // grate top, just under the glass
-const COVER_Y = TOP;
-const PANE_D = 0.2;
 const OVEN = { w: 0.458, h: 0.232, d: 0.420, y: RANGE_BOTTOM + 0.128 }, OVEN_Z = -0.021;      // clear cavity: 458 × 232 mm at the mouth (3101), its floor 12.8 cm above the range's underside
 const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
 const BACK = -0.4135;               // back edge of the grate
@@ -109,40 +108,11 @@ export function buildRange(ctx) {
   state.burners.forEach((b, i) => { b.knob = knobs[i + 1]; });
 
   // ---------------------------------------------------------------- glass cover (2 panes, middle hinge)
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0c0d0e, roughness: 0.04, transparent: true, opacity: 0.58, specularIntensity: 0.6, clearcoat: 0, side: THREE.DoubleSide, depthWrite: false });
-  const rearHinge = new THREE.Group(); rearHinge.position.set(0, COVER_Y, HOLE.z0 + 0.002); g.add(rearHinge);
-  const paneW = 2 * HOLE.x - 0.004, th = 0.005;
-  const mkPane = () => {
-    const pg = new THREE.Group();
-    const p = new THREE.Mesh(new THREE.BoxGeometry(paneW, th, PANE_D - 0.002), glass);   // 2 mm gap at the middle hinge
-    p.position.set(0, -th / 2, PANE_D / 2); p.renderOrder = 2;
-    pg.add(p);
-    return { pg, p };
-  };
-  const rear = mkPane(); rearHinge.add(rear.pg);
-  // back hinge knuckles
-  for (const s of [-1, 1]) rearHinge.add(meshBox(0.024, 0.012, 0.016, lmat('black'), [s * 0.2303, -0.0025, -0.0055]));   // in the corner notches of the vent rail (3098)
-  const midHinge = new THREE.Group(); midHinge.position.set(0, 0, PANE_D); rearHinge.add(midHinge);
-  const front = mkPane(); midHinge.add(front.pg);
-  for (const s of [-1, 1]) midHinge.add(meshBox(0.03, 0.012, 0.014, lmat('black'), [s * 0.17, 0.003, 0]));
-  // warning label on the rear pane (7879)
-  {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = 'rgba(235,235,235,0.85)'; x2.textAlign = 'center';
-    x2.font = 'bold 18px sans-serif'; x2.fillText('WARNING', 256, 20);
-    x2.font = '14px sans-serif'; x2.fillText('DO NOT PLACE PANS ONTO GLASS SURFACE.', 256, 38); x2.fillText('RAISE COVER INTO FULL OPEN POSITION BEFORE USING BURNERS', 256, 56);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.033), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    lbl.rotation.x = -Math.PI / 2; lbl.position.set(0, 0.0006, 0.04); lbl.userData.noPick = true;
-    rear.pg.add(lbl);
-  }
+  const { rear: rearHinge, panes, pose: coverPose } = buildCover(g, TOP);
   const cover = new Actuator({
     duration: 2.4, ease: ease.linear,
     apply: (t) => {
-      const a = ease.inOutCubic(seg(t, 0, 0.47)), b = ease.inOutCubic(seg(t, 0.53, 1));
-      midHinge.rotation.x = -Math.PI * a * 0.985;   // front pane folds back onto the rear pane
-      rearHinge.rotation.x = -Math.PI / 2 * b;      // pair stands upright against the backsplash
+      coverPose(ease.inOutCubic(seg(t, 0, 0.47)), ease.inOutCubic(seg(t, 0.53, 1)));      // the front pane folds back over the rear one (3099), then both stand upright behind the slotted rail (3100)
       state.coverT = t;
     },
     onStart: () => playSfx('click', g, { zone: 'camper', volume: 0.5 }),
@@ -150,7 +120,7 @@ export function buildRange(ctx) {
   });
   const coverUp = () => cover.value === 1 && !cover.moving;
   const anyBurnerOn = () => state.burners.some((b) => b.gas);
-  rearHinge.userData.entry = registerInteractable([rear.p, front.p], {
+  rearHinge.userData.entry = registerInteractable(panes, {
     id: 'kitchen.glassCover', label: 'Glass stove cover', group: G,
     action: () => cover.set(cover.target >= 0.5 ? 0 : 1),
     state: () => (cover.value === 0 ? 'Down' : cover.value === 1 ? 'Up (open)' : cover.value <= 0.5 ? 'Front folded' : 'Moving'),

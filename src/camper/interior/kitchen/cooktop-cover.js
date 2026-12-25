@@ -1,0 +1,46 @@
+// The cooktop's cover (3098 shut, 3099 half folded, 3100 and 2817 up): two panes of smoke-grey glass, about half the light goes through each. The rear one is held by a
+// black steel plate as wide as the opening, whose two arms run back beside the slotted rail to a sprung pin in either corner. So it lies in front of the slots when
+// shut and stands behind them when up. The panes are joined by two small black hinges whose leaves are bolted to their undersides.
+import * as THREE from 'three';
+import { lmat, mergeAt } from '../kit.js';
+
+/** pin in the range's frame (y from the counter top); z of the panes' edges when shut; half their width; glass thickness */
+export const COVER = { pin: [-0.0110, -0.4625], z: [-0.4060, -0.2155, -0.2103, -0.0428], half: 0.2420, th: 0.0040, armX: [0.2265, 0.2412] };
+
+const SHUT = 0.70, UP = 0.46;      // what lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
+/** top = height of the shut glass. Returns { rear, mid, panes, pose }: pose(fold, raise), each 0 to 1, folds the front pane back over the rear one and stands both up */
+export function buildCover(g, top) {
+  const { pin: [py, pz], z: [a0, a1, b0, b1], half: X, th, armX } = COVER, up = top - py, zm = (a1 + b0) / 2, AX = 0.0029, black = lmat('black');       // AX: the hinge's axis over the glass, so that the folded panes lie 6 mm apart, bolt heads between them
+  const glass = new THREE.MeshPhysicalMaterial({ name: 'cooktopGlass', color: 0x191c1c, roughness: 0.04, transparent: true, opacity: SHUT, specularIntensity: 0.6, clearcoat: 0, depthWrite: false });
+  const rear = new THREE.Group(); rear.name = 'cooktopCover'; rear.position.set(0, py, pz); g.add(rear); const mid = new THREE.Group(); mid.position.set(0, up + AX, zm - pz); rear.add(mid);
+  const pane = (to, z0, z1, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(2 * X, th, z1 - z0), glass); m.position.set(0, y - th / 2, (z0 + z1) / 2); to.add(m); return m; };
+  const panes = [pane(rear, a0 - pz, a1 - pz, up), pane(mid, b0 - zm, b1 - zm, -AX)];
+  // the ground edges of the glass catch the light: a fine grey-green line round each pane (3098, 3100)
+  const rimM = new THREE.MeshStandardMaterial({ name: 'cooktopGlassEdge', color: 0x4b4f4d, roughness: 0.35 }), W = 0.0005, rim = (to, z0, z1, y) => { const m = new THREE.Mesh(mergeAt([...[z0, z1].map((z) => [new THREE.BoxGeometry(2 * X + 2 * W, th - 0.0008, W), [0, y - th / 2, z]]), ...[-X, X].map((x) => [new THREE.BoxGeometry(W, th - 0.0008, z1 - z0), [x, y - th / 2, (z0 + z1) / 2]])]), rimM); m.name = 'cooktopGlassEdge'; m.userData.noPick = true; to.add(m); };
+  rim(rear, a0 - pz, a1 - pz, up); rim(mid, b0 - zm, b1 - zm, -AX);
+  const box = (x0, x1, y0, y1, z0, z1) => [new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]];
+  // plate over the glass's rear edge, under it a second one with bevelled ends; arms of folded sheet
+  const w0 = -0.4375 - pz, w1 = a0 - pz + 0.0004, T = new THREE.Shape([[-0.2100, w0], [0.2100, w0], [0.1880, w1 + 0.0050], [-0.1880, w1 + 0.0050]].map((q) => new THREE.Vector2(...q))), under = new THREE.ExtrudeGeometry(T, { depth: 0.0012, bevelEnabled: false }).rotateX(Math.PI / 2);      // (x, z), thickness downward
+  const parts = [box(-X, X, up - 0.0016, up, w0, w1), box(-X, X, up - th, up - 0.0016, w0, w0 + 0.0016), [under, [0, up - th, 0]]];
+  for (const s of [-1, 1]) { const [p, q] = armX.map((v) => s * v), lo = Math.min(p, q), hi = Math.max(p, q); parts.push(box(lo, hi, up - 0.0016, up, -0.0270, w0), box(lo, lo + 0.0012, -0.0045, up - 0.0016, -0.0050, w0 + 0.0016), box(hi - 0.0012, hi, -0.0045, up - 0.0016, -0.0050, w0 + 0.0016), [new THREE.CylinderGeometry(0.0016, 0.0016, hi - lo + 0.0030, 10).rotateZ(Math.PI / 2), [(lo + hi) / 2, 0, 0]]); }
+  const hexa = new THREE.CylinderGeometry(0.0048, 0.0048, 0.0022, 6), head = new THREE.LatheGeometry([[0.0060, 0], [0.0058, 0.0012], [0.0040, 0.0023], [0, 0.0026]].map((q) => new THREE.Vector2(...q)), 20);
+  // leaf 47 x 25 mm under a pane's corner, rounded where it ends on the glass; nut below, round bolt head above
+  const leaf = (s, dir, y) => { const x0 = s * (X - 0.0265), L = 0.0245, sh = new THREE.Shape(), h = 0.0235, r = 0.0075; sh.moveTo(-h, 0); sh.lineTo(h, 0); sh.lineTo(h, L - r); sh.quadraticCurveTo(h, L, h - r, L); sh.lineTo(-h + r, L); sh.quadraticCurveTo(-h, L, -h, L - r); sh.closePath();
+    const q = new THREE.ExtrudeGeometry(sh, { depth: 0.0011, bevelEnabled: false, curveSegments: 6 }); if (dir > 0) q.rotateX(Math.PI / 2); else q.rotateX(-Math.PI / 2).translate(0, -0.0011, 0); const z = dir * 0.0145; return [[q, [x0, y - th, 0]], [hexa, [x0, y - th - 0.0020, z]], [head, [x0, y, z]]]; };
+  const barrel = (s, k) => [new THREE.CylinderGeometry(0.0026, 0.0026, 0.0140, 14).rotateZ(Math.PI / 2), [s * (X - 0.0265) + k * 0.0155, 0, 0]], link = (s, k, dir) => box(s * (X - 0.0265) + k * 0.0155 - 0.0070, s * (X - 0.0265) + k * 0.0155 + 0.0070, -AX - th - 0.0011, 0, dir > 0 ? 0.0010 : -0.0022, dir > 0 ? 0.0022 : -0.0010);
+  const at = ([q, p]) => [q, [p[0], p[1] + up + AX, p[2] + zm - pz]], add = (to, list, name) => { const m = new THREE.Mesh(mergeAt(list), black); m.name = name; m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+  add(rear, [...parts, ...[-1, 1].flatMap((s) => [...leaf(s, -1, -AX), barrel(s, -1), barrel(s, 1), link(s, -1, -1), link(s, 1, -1)].map(at))], 'cooktopCoverPlate');
+  add(mid, [-1, 1].flatMap((s) => [...leaf(s, 1, -AX), barrel(s, 0), link(s, 0, 1)]), 'cooktopCoverHinge');
+  let print = null;
+  { // white print near the front edge of the front pane (3098): four lines in the middle, a hot-surface sign in the left corner. It is on the pane's underside: bright and mirrored when the pane is folded over (3099), dim behind both panes when they stand (3100)
+    const c = document.createElement('canvas'); c.width = 1500; c.height = 190; const q = c.getContext('2d'), ink = '#dfe1e2', T = (t, x, y, px, w) => { q.font = `${px > 26 ? 700 : 600} ${px}px "DIN Alternate", "Bahnschrift", Arial, sans-serif`; q.fillText(t, x, y, w); }; q.fillStyle = q.strokeStyle = ink; q.textAlign = 'center'; q.textBaseline = 'middle';
+    T('WARNING', 625, 26, 34, 215); T('DO NOT PLACE PANS ONTO GLASS SURFACE.', 625, 74, 25, 735); T('RAISE COVER INTO FULL OPEN POSITION BEFORE OPERATING BURNERS.', 625, 119, 25, 1210); T('LET COOKTOP COOL BEFORE CLOSING GLASS COVER.', 625, 164, 25, 890);
+    q.lineWidth = 7; q.lineJoin = 'round'; q.beginPath(); q.moveTo(1385, 8); q.lineTo(1452, 112); q.lineTo(1318, 112); q.closePath(); q.stroke(); q.lineWidth = 6; for (const x of [1363, 1385, 1407]) { q.beginPath(); q.moveTo(x, 98); q.bezierCurveTo(x - 13, 84, x + 13, 74, x, 58); q.stroke(); }
+    T('CAUTION', 1385, 134, 33, 165); T('HOT SURFACE', 1385, 159, 20, 165); T('SAFETY GLASS', 1385, 180, 20, 165);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const k = 0.1960 / 1250, cut = (u0, u1, x, z, flip) => { const p = new THREE.PlaneGeometry((u1 - u0) * k, 190 * k).rotateX(-Math.PI / 2), uv = p.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (u0 + uv.getX(i) * (u1 - u0)) / 1500); if (flip) { p.index.array.reverse(); p.attributes.normal.array.fill(0); for (let i = 0; i < 4; i++) p.attributes.normal.setY(i, -1); } return [p, [x, 0, z]]; };
+    const zt = b1 - zm - 0.0220, m = new THREE.Mesh(mergeAt([false, true].flatMap((f) => [cut(0, 1250, 0, zt, f), cut(1290, 1480, -X + 0.0190, zt, f)])), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.y = -AX - th - 0.0002; m.userData.noPick = true; m.name = 'cooktopPrint'; mid.add(m); print = m; }
+  // clear things are drawn from the back to the front, as seen from the aisle: shut, the print lies under its pane; folded, on top of both; standing, behind both
+  const pose = (fold, raise) => { mid.rotation.x = -Math.PI * fold; rear.rotation.x = -Math.PI / 2 * raise; glass.opacity = SHUT + (UP - SHUT) * raise;
+    const [p, front, back] = fold < 0.5 ? [1, 2, 2] : raise < 0.35 ? [4, 3, 2] : [1, 2, 3]; print.renderOrder = p; panes[1].renderOrder = front; panes[0].renderOrder = back; };
+  pose(0, 0); return { rear, mid, panes, pose };
+}
