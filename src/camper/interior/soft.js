@@ -109,9 +109,11 @@ export function cushionVinyl(tone, seam) {
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)
 /**
  * Upholstered board across the top of a window. Local frame: x along the wall, y up (0 = top),
- * z out of the wall (0 = wall). `top`: height of the top edge at x, for one that ends under a bent ceiling. Returns { board, liner, piping }.
+ * z out of the wall (0 = wall). `top`: height of the top edge at x, for one that ends under a bent ceiling. `roll`: radius of the padded roll along its lower edge, which runs on to the
+ * very ends of the board and is closed there with round caps (3079, 3080, 3093); without it a thin piping. `buttons`: covered buttons [x, y] on its front. `drop`, `back`: how far down the straight board
+ * behind it reaches, and how far behind the front it stands. Returns { board, liner, piping }.
  */
-export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false, top = null } = {}) {
+export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.04, straight = false, top = null, roll = 0, buttons = [], drop = hEnd, back = 0.052 } = {}) {
   const hw = w / 2, crest = (a) => (top ? Array.from({ length: 29 }, (_, i) => a - 2 * a * i / 28) : [a, -a]).map((x) => [x, top ? top(x) : 0]), arc = (end, mid, s, inset) => {      // crest: the top edge, from the right to the left
     const [r, ...rest] = crest(hw - inset), l = rest.pop(); s.moveTo(...l); s.lineTo(-hw + inset, -end); s.lineTo(-hw + flat, -end);
     s.bezierCurveTo(-hw * 0.62, -mid - (end - mid) * 0.12, -hw * 0.34, -mid, 0, -mid);
@@ -119,15 +121,22 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
     s.lineTo(hw - inset, -end); s.lineTo(...r); rest.forEach((q) => s.lineTo(...q)); s.closePath(); return s;
   };
   const ext = (s, d, bev, z) => { const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 28 }); g.translate(0, 0, z + bev); return worldUV(g, 0.5); };
+  const line = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9), arcAt = (x) => { for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; if (b.x > a.x && x >= a.x && x <= b.x) return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x); } return null; };      // the lower edge as drawn: its height at x
   const up = top ? top(hw) : 0, end = (x) => [boxGeo(0.024, hEnd + up, depth - 0.010, { tile: 0.5 }), [x, (up - hEnd) / 2 - 0.0002, (depth - 0.010) / 2]];
   const board = mergeAt([
     [ext(arc(hEnd, hMid, new THREE.Shape(), 0), 0.026, 0.008, depth - 0.026)],
     // the ends and the top reach into the front board, so its back edge shows no groove: the leather is wrapped round in one piece (3079)
     end(-hw + 0.01205), end(hw - 0.01205),
     ...(top ? [] : [[boxGeo(w - 0.03, 0.012, depth - 0.010, { tile: 0.5 }), [0, -0.0062, (depth - 0.010) / 2]]]),
+    ...buttons.map(([x, y]) => [new THREE.LatheGeometry([[0, 0.0040], [0.0034, 0.0037], [0.0062, 0.0025], [0.0077, 0.0008], [0.0080, -0.0010]].reverse().map(([r, q]) => new THREE.Vector2(r, q)), 18).rotateX(Math.PI / 2), [x, y, depth]]),
   ]);
-  const plain = () => { const a = hw - 0.026; return new THREE.Shape([[-a, 0.003 - hEnd], [a, 0.003 - hEnd], ...crest(a)].map(([x, y]) => new THREE.Vector2(x, y))); };
-  const liner = ext(straight ? plain() : arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - 0.052);
+  const plain = () => { const a = hw - 0.026; return new THREE.Shape([[-a, 0.003 - drop], [a, 0.003 - drop], ...crest(a)].map(([x, y]) => new THREE.Vector2(x, y))); };
+  const liner = ext(straight ? plain() : arc(hEnd - 0.004, hMid + 0.034, new THREE.Shape(), 0.026), 0.012, 0.003, depth - back);
+  if (roll) {      // sewn on under the front edge: half of it shows below the board, a dark crease above it
+    const P = Array.from({ length: 41 }, (_, i) => { const x = -hw + roll * 0.7 + (w - roll * 1.4) * i / 40; return new THREE.Vector3(x, (arcAt(x) ?? -hEnd) - roll * 0.55 + 0.0006 * Math.sin(x * 31) * (roll > 0.01 ? 1 : 0), depth - roll * 0.72); });
+    const cv = new THREE.CatmullRomCurve3(P), cap = (at, s) => { const d = cv.getTangentAt(at).multiplyScalar(s), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); return [new THREE.SphereGeometry(roll, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), cv.getPointAt(at).toArray(), [e.x, e.y, e.z]]; };
+    return { board, liner, piping: worldUV(mergeAt([[new THREE.TubeGeometry(cv, 72, roll, 14, false), [0, 0, 0]], cap(0, -1), cap(1, 1)]), 0.5) };
+  }
   // piping follows the arch along the front lower edge
   const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
   const piping = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.0052, 12, false);
@@ -175,6 +184,8 @@ export function duvet({ x0, top }) {
   const pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), idx = [];
   for (let k = 0; k < N; k++) { const r = k * 5; pos[k * 3] = x0 + raw[r] / 1e4; pos[k * 3 + 1] = top + raw[r + 1] / 2e4; pos[k * 3 + 2] = raw[r + 2] / 2e4; uv[k * 2] = raw[r + 4] / 1e4; uv[k * 2 + 1] = raw[r + 3] / 1e4; }
   for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + 1, c = a + NV + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+  // its two long edges run softly beside the ledges: single points of the simulation stood out as little notches (3083, 3088)
+  { const w = [1, 0.85, 0.6, 0.3], src = pos.slice(), R = 6; for (const side of [0, 1]) w.forEach((q, n) => { const j = side ? NV - n : n; for (let i = 12; i <= NU; i++) for (const c of [1, 2]) { let t = 0, m = 0; for (let d = -R; d <= R; d++) if (i + d >= 6 && i + d <= NU) { const e = R + 1 - Math.abs(d); t += e * src[((i + d) * (NV + 1) + j) * 3 + c]; m += e; } const k = (i * (NV + 1) + j) * 3 + c; pos[k] = lerp(src[k], t / m, q * Math.min(1, (i - 11) / 6)); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   { // the folds shade themselves: how far a point lies below its surroundings, over two sizes
     const nr = g.attributes.normal.array, W = NV + 1, blur = (r) => {
