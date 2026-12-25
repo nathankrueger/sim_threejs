@@ -9,6 +9,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#1d4433" />
     <link rel="stylesheet" href="/src/ui/hud.css" />
+    <script>
+      // The finished shapes (src/core/shelf.js) start on their way before the program does: they have to be there when the rig is built, or half of it is computed again. Which list: as in app.js.
+      performance.mark('lap page');
+      (function () {
+        var q = location.search, kind = (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) ? 'mobile' : 'high'; if (!window.fetch || !window.Worker || /[?&](q|only|nomade)\b/.test(q)) return;
+        window.__shelf = { kind: kind, here: fetch('/shapes/' + kind + '.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) { return list && fetch('/shapes/' + list.file).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (b) { return b && [list, b]; }); }).catch(function () { return null; }) };
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

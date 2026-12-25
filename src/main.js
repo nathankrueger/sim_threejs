@@ -38,9 +38,10 @@ import { arrived, dismiss } from './core/far.js';
 import { openShelf } from './core/shelf.js';
 import { closeShelf, shelf } from './core/made.js';
 
-const params = new URLSearchParams(location.search);
+performance.mark('lap code'); const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
 let app; try { app = new App(document.getElementById('app')); } catch (e) { noGraphics(e); throw e; }
+performance.mark('lap renderer');
 if (attempt.over) { outOfMemory(); await new Promise(() => {}); }
 onProcessor(app.renderer.getContext());
 try { const [at, q] = JSON.parse(localStorage.getItem('light') || '[]'); if (at && Date.now() - at < 7 * 864e5 && q === app.quality && !navigator.webdriver) app.setLight(true); } catch { /* none noted */ }
@@ -68,7 +69,7 @@ const mb = (p) => (p.known && p.total > 3e5 ? ` ${(p.got / 1e6).toFixed(1)} of $
 const surfaces = loadSurfaces({ lite: app.lite }), wood = surfaces.here.catch((e) => console.error('[surfaces] failed', e)); let D = null, built = () => {};
 const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', photo: !params.has('nophoto'), gi: !params.has('nogi') && !params.has('nolz'), hold: attempt.level ? new Promise((r) => { built = r; }) : undefined }); }, begun = wood.then(begin);
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
-lap('download'); if (ready) await within(ready, 300); lap('shelf'); say('Building the rig');      // a third of a second at most: they save a whole one
+lap('download'); if (ready) await within(ready, 1200); lap('shelf'); say('Building the rig');      // they save a second on a quick computer and five on a phone; on a line too slow for them the pictures are what everybody waits for anyway
  await new Promise((r) => setTimeout(r, 20));
 let fixedNormals = 0; const t0 = performance.now(); lap('wood'); if (app.quality === 'mobile') paintSmall(PICTURE());
 app.parts = {};

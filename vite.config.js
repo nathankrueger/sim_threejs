@@ -29,6 +29,13 @@ const packed = () => {
   } };
 };
 
+// The code of the parts is asked for as soon as the page is read, not when the program has started and got to them (src/main.js, PARTS); it runs in the same order as before
+const partsEarly = () => ({ name: 'parts-early', apply: 'build', transformIndexHtml: { order: 'post', handler(html, { bundle, path: p }) {
+  if (/about/.test(p) || !bundle) return html; const parts = ['truck', 'camper/exterior', 'camper/interior'].map((d) => Object.values(bundle).find((c) => c.type === 'chunk' && (c.facadeModuleId || '').endsWith(`/src/${d}/index.js`))); if (parts.some((c) => !c)) this.error('a part has no file of its own any more (vite.config.js, parts-early)');
+  const all = new Set(); const add = (f) => { if (all.has(f)) return; all.add(f); for (const i of bundle[f]?.imports || []) add(i); }; for (const c of parts) add(c.fileName);
+  return html.replace('</head>', [...all].filter((f) => !html.includes(f)).map((f) => `    <link rel="modulepreload" crossorigin href="/${f}">\n`).join('') + '  </head>');
+} } });
+
 // three.js asks for a program that is ready before it compiles one (src/core/preheat.js)
 const readyPrograms = () => { let done = 0; return { name: 'ready-programs', apply: 'build', transform(code, id) {
   if (!/three\/build\/three\.module\.js/.test(id)) return null;
@@ -50,7 +57,7 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
 }, buildEnd() { if (!done) this.warn('three.js was not changed: programs will not be ready early'); } }; };
 
 export default defineConfig(({ command }) => ({
-  plugins: [packed(), readyPrograms()],
+  plugins: [packed(), readyPrograms(), partsEarly()],
   cacheDir: '.vite-cache',                                      // every working copy its own: copies that share node_modules spoiled each other's (504 Outdated Optimize Dep)
   define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev'), __FILES__: JSON.stringify(command === 'build' ? Object.fromEntries(Object.keys(NAMED).map((f) => [f, named(f)])) : {}) },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
