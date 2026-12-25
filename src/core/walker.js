@@ -121,7 +121,7 @@ function step(s, mx, mz, world, dt, jump) {
   if (s.vy > 0) s.y += s.vy * dt;
   s.lag = Math.min(1.1, s.lag) * Math.exp(-dt * (s.lag > 0.5 ? 7 : 14)); if (Math.abs(s.lag) < 1e-3) s.lag = 0;
   const eye = world.eyeAt ? world.eyeAt(s.x, s.z, s.y) : WALK.eye;
-  s.eyeNow = (s.eyeNow ?? WALK.eye) + (eye - (s.eyeNow ?? WALK.eye)) * Math.min(1, dt * 6);
+  { const now = s.eyeNow ?? WALK.eye, d = eye - now; s.eyeNow = now + Math.sign(d) * Math.min(Math.abs(d), Math.max(Math.abs(d) * Math.min(1, dt * 6), dt * 0.04)); }      // at least 4 cm a second: the last millimetres of standing up went on for ever, and the picture never came to rest
   if (world.topAt) s.eyeNow = Math.min(s.eyeNow, world.topAt(s.x, s.z) - s.y + s.lag);     // rule 5, at once: no gliding through the ceiling
   if (H) { // rule 6
     const lo = s.y + WALK.low * 0.6, want = s.y + s.eyeNow - s.lag, top = (x, z) => Math.min(Math.max(s.y + WALK.eye, want) + 0.02, world.topAt ? world.topAt(x, z) + 1e-6 : Infinity);
@@ -133,7 +133,8 @@ function step(s, mx, mz, world, dt, jump) {
       // keep the height the head already has if that is still clear, and creep from there toward the wanted one: standing still, it stays perfectly still
       let y = from.cam; if (y < lo || y > hi || H.near(x, y, z, R)) {
         const c = H.clear(x, want, z, WALK.head, lo, hi), little = H.body || (H.nearFixed && !H.nearFixed(x, want, z, R));      // rules 7 and 8
-        return c === null || tall(x, z, c) || (little && Math.abs(c - want) > 0.24) || !(world.fresh || !wasOpen || way(from.x, from.z, c) || way(x, z, c)) ? null : c;
+        return c === null || tall(x, z, c) || (little && Math.abs(c - want) > 0.24) || (!world.fresh && Math.min(Math.abs(c - want), Math.abs(c - from.cam)) > 0.24) ||      // a gap down by the floor beside a post is no way out: the eye fell 1.3 m in one picture
+          !(world.fresh || !wasOpen || way(from.x, from.z, c) || way(x, z, c)) ? null : c;
       }
       const dir = Math.sign(want - y); let left = Math.min(Math.abs(want - y), dt * 1.6);
       for (const step of [0.04, 0.015, 0.005]) while (left >= step && y + dir * step >= lo && y + dir * step <= hi && !H.near(x, y + dir * step, z, R) && !tall(x, z, y + dir * step)) { y += dir * step; left -= step; }

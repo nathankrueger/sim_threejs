@@ -85,12 +85,13 @@ export function cavity(o) {
 const HEAD = 0.102;      // no surface nearer to the eye than this: in its corners the picture's front plane lies up to 10.25 cm ahead (app.js _applyFov)
 /** One walk: from a place toward a point, crouching or not, looking up, down or level; then stand up, stand still, and walk back out. Returns the eye's way and what went wrong with it so far. */
 export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
-  const p = app.camera.position, way = [], bad = [], how = `from ${from.map((v) => +v.toFixed(2))} ${crouch ? 'crouched' : 'standing'}, ${Math.round(1 / dt)} pictures a second${run ? ', running' : ''}`, eye = feet > 2 ? 0.45 : w.eye;
+  const p = app.camera.position, way = [], up = [], bad = [], how = `from ${from.map((v) => +v.toFixed(2))} ${crouch ? 'crouched' : 'standing'}, ${Math.round(1 / dt)} pictures a second${run ? ', running' : ''}`, eye = feet > 2 ? 0.45 : w.eye;
   app.setMode('walk', { pos: [from[0], feet + eye, from[1]], target: [to[0], feet + eye, to[1]] }); w.feet = feet; if (feet > 2) w.eyeNow = eye; w.joy = null; w.crouch = crouch; w.pitch = pitch; for (let i = 0; i < 15; i++) app._updateWalk(1 / 60); way.push(p.clone());
-  const go = (joy, secs) => { w.joy = joy; for (let t = 0; t < secs; t += dt) { w.trail = []; app._updateWalk(dt); for (const q of w.trail.slice(0, -1)) way.push(V(...q)); way.push(p.clone()); } w.joy = null; w.trail = null; };
+  const go = (joy, secs) => { w.joy = joy; for (let t = 0; t < secs; t += dt) { w.trail = []; app._updateWalk(dt); for (const q of w.trail.slice(0, -1)) way.push(V(...q)); way.push(p.clone()); up.push([p.x, p.y - w.feet, p.z, p.y]); } w.joy = null; w.trail = null; };
   go({ x: 0, y: -1, run }, Math.hypot(to[0] - from[0], to[1] - from[1]) / (run ? 6 : 3) / (crouch ? 0.45 : 1) + 0.5); const nearest = p.clone(); w.crouch = false; go(null, crouch ? 1.6 : 0.8);
   const a = p.clone(); go(null, 0.3); if (a.distanceTo(p) > 2e-3) bad.push(`${id}: the camera does not come to rest (${(a.distanceTo(p) * 1000).toFixed(1)} mm) at ${f2(p)}; ${how}`);
   a.copy(p); go({ x: 0, y: 1 }, 0.7); let far = Math.hypot(a.x - p.x, a.z - p.z); if (far < 0.12) for (const [x, y] of [[1, 0], [-1, 0], [0, -1]]) { const c = p.clone(); go({ x, y }, 0.7); far = Math.max(far, Math.hypot(c.x - p.x, c.z - p.z)); } if (far < 0.12) bad.push(`${id}: stuck at ${f2(p)} (${(far * 100).toFixed(0)} cm in any direction); ${how}`);
+  if (!crouch) for (let i = 1; i < up.length; i++) { const a = up[i - 1], b = up[i]; if (Math.min(Math.abs(b[1] - a[1]), Math.abs(b[3] - a[3])) > 0.35 && Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.2) { bad.push(`${id}: the eye jumps ${(100 * (b[1] - a[1])).toFixed(0)} cm above the feet at ${f2(p.clone().set(b[0], b[3], b[2]))}; ${how}`); break; } }      // the eye and its height above the feet: falling out of the door moves only the one, climbing onto the bed only the other
   w.crouch = false; w.pitch = 0; return { id, way, how, bad, nearest };
 }
 /** a claw, a screw head: the map leaves out what is under 3 cm; it may stick out of its door by up to 2 cm */
