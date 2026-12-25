@@ -67,6 +67,17 @@ function joinShapes(batch, parts, use, table, gl) {
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-20, -20, -20), new THREE.Vector3(20, 20, 20));
   batch.unit = ix ? (long ? 4 : 2) : 1; batch.indices = ni; batch.write = (at, triangles) => put(ix, at * batch.unit, triangles);
 }
+// The chip has the directions, picture places and colours of all parts now, and nobody asks for them in the page (the mouse needs corners and triangles): the parts' own copies go, 60 MB. A part that
+// leaves its batch later and is drawn by itself gets them back from the chip (`fetchBack`). ?keep holds on to them (scripts/geohash.mjs).
+function letGo(scene, batches) {
+  const others = new Set(); scene.traverse((o) => { if (o.geometry && !o.isBatchedMesh && (!o._part || o._part.off)) for (const a of Object.values(o.geometry.attributes)) others.add(a); }); let mb = 0;
+  for (const b of batches) for (const p of b.parts) for (const k of Object.keys(b.geometry.attributes)) { const a = p.g.attributes[k]; if (k === 'position' || !a?.isBufferAttribute || others.has(a) || !a.array.length) continue; mb += a.array.byteLength / 1e6; a.array = new a.array.constructor(0); a.onChip = true; }
+  console.info(`[batch] ${mb.toFixed(0)} MB let go`);
+}
+function fetchBack(p, gl) {
+  const b = p.batch, G = b.geometry; for (const k of Object.keys(G.attributes)) { const a = p.g.attributes[k]; if (!a?.onChip) continue; const s = G.attributes[k].itemSize, d = new Float32Array(p.n * s); gl.bindBuffer(gl.COPY_READ_BUFFER, G.attributes[k].buffer); gl.getBufferSubData(gl.COPY_READ_BUFFER, p.v0 * s * 4, d); gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    if (p.flip && !G.index) for (let t = 0; t + 2 < p.n; t += 3) for (let c = 0; c < s; c++) { const i = (t + 1) * s + c, x = d[i]; d[i] = d[i + s]; d[i + s] = x; } a.array = d; a.onChip = false; a.needsUpdate = true; }
+}
 class Batch extends THREE.Mesh {
   constructor(parts, use, table, own, gl) {
     const first = parts[0].material, notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun, room: first.userData.room };
@@ -125,20 +136,23 @@ export function installBatches(app, { least = 2 } = {}) {
   const list = [...groups.values()].filter((g) => g.parts.length >= (/^gelGloss/.test(g.own?.key()) ? 1 : least)), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;      // glossy gelcoat even when there is only one part: drawn by itself it would need a shader of its own
   const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
   app.renderer.getContext().bindVertexArray(null);
-  const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own, app.renderer.getContext()); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); app.renderer.resetState(); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
+  const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own, app.renderer.getContext()); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); app.renderer.resetState(); if (!new URLSearchParams(location.search).has('keep') && !import.meta.env?.DEV) letGo(scene, batches); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
   const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
   const r = app.renderer, render = r.render, shadows = r.shadowMap, sun = shadows.render; let inSun = false;
   r.render = function (s, c) { depth++; const e = eyes[depth]; if (e) { e.cam = c; e.known = e.framed = false; e.cone = c.isPerspectiveCamera && !s.overrideMaterial; } for (const b of batches) (b.lists[depth] ||= []).length = 0; try { return render.call(this, s, c); } finally { depth--; } };
   shadows.render = function (...a) { inSun = true; for (const b of batches) b.sun.length = 0; try { return sun.apply(this, a); } finally { inSun = false; send(); } };
   const send = () => { if (table.changed) { table.changed = false; table.tex.needsUpdate = true; } };
   order.how = app.tiled ? 'place' : 'join'; let worn = null, flatParts = null;
+  const leave = (p) => { p.off = true; st.left++; fetchBack(p, app.renderer.getContext()); };
+  let one = true;
   const st = {
-    on: true, fine: true, sorted: false, batches, table, parts: total, left: 0, order,
+    get on() { return one; }, set on(v) { if (one && !v) for (const b of batches) for (const p of b.parts) fetchBack(p, app.renderer.getContext()); one = v; },      // drawn one by one the parts need their own lists again
+    fine: true, sorted: false, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
      *  patches (patches.js); without it the part is drawn whole. holes: only through these openings, seen from `from` */
     take(p, z, fr, holes, from) {
       const o = p.o; if (!st.on || p.off || !p.batch.visible) return false;
-      if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { p.off = true; st.left++; return false; }
+      if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { leave(p); return false; }
       table.paint(p.row, p.m); const d = depth < 0 ? 0 : depth, L = inSun ? p.batch.sun : p.batch.lists[d], q = p.patches, e = eyes[d];
       if (q && fr && st.fine && !inSun && e) {
         if (!q.fresh) q.place(o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); }
@@ -149,8 +163,8 @@ export function installBatches(app, { least = 2 } = {}) {
     /** once a frame, for flatwalk.js: what take() asks of every part. Paint of every material in use; whether a part still wears it is looked up in turns while nothing is touched */
     tend(all, turn) {
       if (!worn) { worn = new Map(); for (const b of batches) for (const p of b.parts) { const k = p.m; (worn.get(k) || worn.set(k, []).get(k)).push(p); } worn = [...worn]; flatParts = batches.flatMap((b) => b.parts); }
-      for (const [m, L] of worn) { const gone = m.version !== L[0].ver || m.transparent || !m.visible; for (let i = 0; i < L.length; i++) { const p = L[i]; if (gone) { if (!p.off) { p.off = true; st.left++; } } else if (!table.paint(p.row, m) && !all) break; } }      // (parts of one material change together: if the first row is right, so are the others)
-      for (let i = all ? 0 : turn & 3; i < flatParts.length; i += all ? 1 : 4) { const p = flatParts[i], o = p.o; if (!p.off && (o.material !== p.m || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv)) { p.off = true; st.left++; } }
+      for (const [m, L] of worn) { const gone = m.version !== L[0].ver || m.transparent || !m.visible; for (let i = 0; i < L.length; i++) { const p = L[i]; if (gone) { if (!p.off) { leave(p); } } else if (!table.paint(p.row, m) && !all) break; } }      // (parts of one material change together: if the first row is right, so are the others)
+      for (let i = all ? 0 : turn & 3; i < flatParts.length; i += all ? 1 : 4) { const p = flatParts[i], o = p.o; if (!p.off && (o.material !== p.m || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv)) { leave(p); } }
     },
     /** take() after tend(): the part is fine and in the picture */
     quick(p, z, fr, holes, from) {

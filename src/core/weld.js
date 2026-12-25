@@ -26,8 +26,9 @@ export function weld(g) {
   g.setIndex(new THREE.BufferAttribute(m > 65535 ? ix : new Uint16Array(ix), 1)); return n - m;
 }
 
+const seen = new WeakSet();      // done: main.js welds each part as soon as it stands, so that the loose triangles of three parts do not lie in memory together
 export function weldAll(root) {
-  const t = performance.now(), seen = new Set(); let before = 0, saved = 0;
+  const t = performance.now(); let before = 0, saved = 0;
   root.traverse((o) => { const g = o.geometry; if (!o.isMesh || !g || seen.has(g) || o.isSkinnedMesh || o.userData.noWeld) return; seen.add(g); before += g.attributes.position?.count || 0; saved += weld(g); });
   table = new Int32Array(1 << 10); all = new Uint32Array(0); console.info(`[weld] ${(before / 1e6).toFixed(2)} million corners -> ${((before - saved) / 1e6).toFixed(2)} in ${(performance.now() - t).toFixed(0)} ms`);
 }

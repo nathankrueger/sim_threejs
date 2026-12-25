@@ -63,10 +63,11 @@ export function nanGuard(root) {
 }
 
 /** Zero-length vertex normals (slivers left by merging) become NaN in the shader: replace them with the face normal. */
+const repaired = new WeakSet();
 export function repairNormals(root) {
-  let fixed = 0; const seen = new Set(), a = new THREE.Vector3(), b = new THREE.Vector3(), c2 = new THREE.Vector3();
+  let fixed = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c2 = new THREE.Vector3();
   root.traverse((o) => {
-    const g = o.isMesh && o.geometry, N = g?.attributes?.normal, P = g?.attributes?.position; if (!N || !P || seen.has(g)) return; seen.add(g);
+    const g = o.isMesh && o.geometry, N = g?.attributes?.normal, P = g?.attributes?.position; if (!N || !P || repaired.has(g)) return; repaired.add(g);
     let bad = null; const raw = N.isBufferAttribute && N.itemSize === 3 && !N.normalized ? N.array : null; for (let i = 0; i < N.count; i++) { const l = raw ? raw[i * 3] ** 2 + raw[i * 3 + 1] ** 2 + raw[i * 3 + 2] ** 2 : N.getX(i) ** 2 + N.getY(i) ** 2 + N.getZ(i) ** 2; if (!(l > 1e-6)) (bad ||= new Map()).set(i, null); }
     if (!bad) return;
     const X = g.index, n = X ? X.count : P.count;

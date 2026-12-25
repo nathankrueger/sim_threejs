@@ -69,7 +69,7 @@ const begin = () => { D ||= startDownloads({ full: app.quality !== 'mobile', pho
 say(attempt.died ? 'Once more, with smaller pictures' : 'Loading'); await surfaces.known; { const first = PARTS.find(([name]) => !only || only.includes(name)); if (first) await whileArriving(first[1]().catch(() => {}), 60000, (p) => say(`Loading${mb(p)}`)); }
 lap('download'); if (ready) await within(ready, 300); lap('shelf'); say('Building the rig');      // a third of a second at most: they save a whole one
  await new Promise((r) => setTimeout(r, 20));
-const t0 = performance.now(); lap('wood'); if (app.quality === 'mobile') paintSmall(PICTURE());
+let fixedNormals = 0; const t0 = performance.now(); lap('wood'); if (app.quality === 'mobile') paintSmall(PICTURE());
 app.parts = {};
 for (const [name, load, fn] of PARTS) {
   if (only && !only.includes(name)) continue;
@@ -78,13 +78,14 @@ for (const [name, load, fn] of PARTS) {
     const t = performance.now();
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
+    try { fixedNormals += repairNormals(app.root); if (!params.has('noweld')) weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }      // each part right away, not all three at the end
     lap(name); if (app.quality === 'mobile') { await arrived(); await whileArriving(wood, 60000, (p) => say(`Loading${mb(p)}`)); say('Building the rig'); shrinkTextures(app.root); sendPictures(app); }      // at once: all prints at full size together are too much for a phone
     await new Promise((r) => setTimeout(r));                     // a breath between the parts: the page can redraw and tidy up
   } catch (err) { console.error(`[build] ${name} failed:`, err); }
 }
 console.info(`[build] rig built in ${(performance.now() - t0).toFixed(0)} ms`); closeShelf(); (app.loadNotes ||= {}).shelf = shelf; console.info(`[made] ${shelf.had} shapes were ready, ${shelf.computed} computed`);
 lap('parts'); if (!D) { await whileArriving(begun, 60000, (p) => say(`Loading${mb(p)}`)); begin(); } lap('wood late');
-try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
+try { app.qa = runQA(app); app.qa.nan = nanGuard(app.root); app.qa.normals = fixedNormals + repairNormals(app.root); installRuntimeNanGuard(app); } catch (e) { console.error('[QA] failed', e); } lap('qa');
 if (!params.has('noweld')) try { weldAll(app.root); } catch (e) { console.error('[weld] failed', e); } lap('weld');
 try { acceleratePicking(app.root); } catch (e) { console.error('[picking] failed', e); } lap('picking');   // hover ray tests: ~10x faster on merged meshes
 if (!params.has('nocull')) try { app.detailCull = installDetailCulling(app); } catch (e) { console.error('[detailcull] failed', e); } lap('detailcull');
