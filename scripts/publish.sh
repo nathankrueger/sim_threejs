@@ -21,3 +21,10 @@ git -C "$WT" checkout -q --detach "$BRANCH" -f
 rsync -a --delete --exclude=/assets "$NEW/" "$LIVE/"; rsync -a "$NEW/assets" "$LIVE/"
 ( cd "$LIVE/assets" && find . -type f -mmin +240 | while read -r f; do [ -e "$NEW/assets/$f" ] || rm -f "$f"; done )
 echo "published: $(git -C "$WT" log -1 --format='%h %s' | cut -c1-90)  $(grep -aohE "build [A-Z][a-z]{2} [0-9]+, [0-9:]+ [AP]M" "$NEW"/assets/*.js | sort -u | head -1)"
+
+# A server reads its program once, when it starts. For a whole evening the old one went on running and did not tell browsers which files they may keep.
+for pid in $(pgrep -f "scripts/serve.py" || true); do
+  mapfile -d '' -t a < "/proc/$pid/cmdline" 2>/dev/null || continue
+  [ "$(readlink -f "${a[3]:-/none}")" = "$(readlink -f "$LIVE")" ] || continue
+  if [ "$(stat -c %Y "/proc/$pid")" -lt "$(git -C "$REPO" log -1 --format=%ct -- scripts/serve.py)" ]; then echo "NOTE: the server on port ${a[2]} (process $pid) runs an older scripts/serve.py than this version: restart it with the same arguments"; fi
+done
