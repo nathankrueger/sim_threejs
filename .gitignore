@@ -7,3 +7,4 @@ public/env/
 public/tex/
 public/gi/
 .vite-cache/
+__pycache__/

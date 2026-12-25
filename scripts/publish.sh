@@ -5,7 +5,7 @@
 #
 #   scripts/publish.sh WORKTREE SERVED_FOLDER [BRANCH]
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"; WT="$1"; LIVE="$2"; BRANCH="${3:-truck-camper-sim}"; NEW="$LIVE"_new
+REPO="$(cd "$(dirname "$0")/.." && pwd)"; WT="$1"; LIVE="$2"; BRANCH="${3:-main}"; NEW="$LIVE"_new
 [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || { echo "uncommitted changes: commit first"; exit 1; }
 
 git -C "$WT" checkout -q --detach "$BRANCH" -f
