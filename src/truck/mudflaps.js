@@ -3,7 +3,8 @@
 // and an embossed Ford oval low on the plate. Heights and positions measured on 1957, 8489 and 9575.
 import * as THREE from 'three';
 import { D } from './dims.js';
-import { TM, decalMat, drawFordScript } from './mats.js';
+import { TM, decalMat } from './mats.js';
+import { drawFordScript } from './ford-oval.js';
 import { BS, bedZ } from './bedside.js';
 import { cylinderBetween } from '../core/geom.js';
 import { relief, fillet, sdf, wrapOn, lerp, ss } from './sculpt.js';

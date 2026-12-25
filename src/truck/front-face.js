@@ -15,9 +15,10 @@ import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { frontBow, bowSlope, noseX, NOSE } from './dims.js';
 import { TM, fordOvalMat, plateMat } from './mats.js';
+import { OVAL, fordLetters } from './ford-oval.js';
 import { patch } from './loft.js';
 import { frameGeometry } from '../core/geom.js';
-import { relief, wrapOn, frameAt, resample } from './sculpt.js';
+import { relief, wrapOn, frameAt, resample, lerp } from './sculpt.js';
 import { roundedBoxGeo } from './body-cab.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -298,14 +299,16 @@ export function buildFrontFace(root, out) {
     b.position.set(X0 - 0.096, 0.862 + i * 0.034, 0); b.rotation.z = 0.5; g.add(b); }
 
   for (const [y, d] of [[0.8545, 0.0014], [1.1455, -0.0014]]) add(sweep(line(y, -0.515, 0.515), [[-0.0012, -0.062], [-0.0012, -0.0050], [0.0012, -0.0050], [0.0012, -0.062]], X0), M.honey(), 'grilleInnerFrame'), void d;     // black ledge inside each bar; the lattice ends on it
-  // Ford oval: almost black navy badge in a broad domed chrome rim, the front camera's hole at the rim's foot (9575)
-  const OW = 0.176, OH = 0.079;
-  const oval = (a, b) => Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2) * a, YC + Math.sin((i / 72) * Math.PI * 2) * b]);
-  add(sweep(oval(OW - 0.011, OH - 0.011), [[-0.0200, 0.004], [-0.0195, 0.0245], [-0.0170, 0.0315], [-0.0115, 0.0365], [-0.0035, 0.0390], [0.0035, 0.0378], [0.0085, 0.0332], [0.0113, 0.0250], [0.0118, -0.012]].map(([n, h]) => [n, h - 0.020]), X0, { closed: true }), chrome, 'fordOvalRim', g, true);
-  const badge = add(patch((u, v) => { const r = v * 0.985, a = u * Math.PI * 2, z = Math.cos(a) * (OW - 0.0275) * r, y = Math.sin(a) * (OH - 0.0275) * r; return at(0.0135 - 0.004 * r * r, YC + y, z); }, 64, 6), fordOvalMat(), 'fordOval');
-  add(patch((u, v) => { const a = u * Math.PI * 2, k = v < 0.5 ? 0 : 1; return at(k ? 0.0040 : 0.0096, YC + Math.sin(a) * (k ? OH - 0.0220 : (OH - 0.0275) * 0.985), Math.cos(a) * (k ? OW - 0.0220 : (OW - 0.0275) * 0.985)); }, 64, 1), M.recess(), 'fordOvalSeat');      // the badge's side, down into the rim
-  { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / (OW - 0.0275)) * 0.5, 0.5 + ((p.getY(i) - YC) / (OH - 0.0275)) * 0.5); }
+  // Ford oval (ford-oval.js): blue field with silver letters standing on it, in a domed chrome rim that is broader at the sides than above and below; the front camera's hole at the rim's
+  // foot. Half sizes from 9575: rim 176 x 79 mm, field 138 x 53
+  const OW = 0.176, OH = 0.079, FW = 0.138, FH = FW * OVAL;
+  { const K = [[0, -0.0190], [0.02, -0.0005], [0.09, 0.0100], [0.20, 0.0150], [0.34, 0.0178], [0.52, 0.0190], [0.70, 0.0180], [0.84, 0.0146], [0.94, 0.0090], [0.985, 0.0030], [1, -0.0320]], P = (a, [k, h]) => { const c = Math.cos(a), s = Math.sin(a); return at(h, YC + s * lerp(FH - 0.0012, OH, k), c * lerp(FW - 0.0012, OW, k)); };
+    add(patch((u, v) => P(u * Math.PI * 2, K[Math.round(v * (K.length - 1))]), 96, K.length - 1), chrome, 'fordOvalRim', g, true); }
+  const dome = (y, z) => 0.0115 - 0.0040 * ((z / FW) ** 2 + (y / FH) ** 2);
+  const badge = add(patch((u, v) => { const a = u * Math.PI * 2, z = Math.cos(a) * FW * v, y = Math.sin(a) * FH * v; return at(dome(y, z), YC + y, z); }, 72, 6), fordOvalMat(false), 'fordOval');
+  { const uv = badge.geometry.attributes.uv, p = badge.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - (p.getZ(i) / FW) * 0.5, 0.5 + ((p.getY(i) - YC) / FH) * 0.5); }
   badge.material.side = THREE.DoubleSide;
+  add(fordLetters((x, y, h) => at(dome(y * FW, x * FW) + h, YC + y * FW, -x * FW), { height: 0.0022, back: 0.0010 }), TM.badgeSilver(), 'fordOvalScript');
   { const c = add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 20).rotateZ(-Math.PI / 2 + 0.12), M.recess(), 'frontCamera'); c.position.set(...at(0.0182, YC - OH + 0.0140, 0)); }
 
   // ------------------------------------------------------- lamps (each side)

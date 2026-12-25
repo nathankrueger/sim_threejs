@@ -1,4 +1,5 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
+import { drawFordOval } from './ford-oval.js';
 import { OUTSIDE, INSIDE } from '../core/lightzones.js';
 import { trick, SILVER, PAINT, GLASS } from '../core/tricks.js';
 import * as THREE from 'three';
@@ -200,36 +201,8 @@ export function decalMat(key, w, h, draw, { metal = 0.0, rough = 0.4, emissive =
   });
 }
 
-export function fordOvalMat() {      // nearly black navy, a thin double silver line inside the edge (9575)
-  return decalMat('fordOval', 512, 200, (g, w, h) => {
-    const el = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, Math.PI * 2); };
-    g.fillStyle = '#0c1834'; el(1); g.fill(); g.strokeStyle = '#dfe2e6'; g.lineWidth = 4.4; el(8); g.stroke(); g.lineWidth = 4.8; el(21); g.stroke();
-    g.save(); g.translate(w / 2, h / 2); g.scale(1.16, 1.16); g.translate(-w / 2, -h / 2 - 2); drawFordScript(g, w, h, '#f1f3f5'); g.restore();
-  }, { metal: 0.12, rough: 0.2 });
-}
-
-/** "Ford" script drawn as strokes (no font dependency — identical on every platform). */
-export function drawFordScript(g, w, h, color = '#ffffff') {
-  g.save();
-  g.translate(w / 2 - 256, h / 2 - 100);
-  g.transform(1, 0, -0.18, 1, 18, 0);                    // script slant
-  g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round'; g.lineJoin = 'round';
-  const S = (lw, f) => { g.lineWidth = lw; g.beginPath(); f(); g.stroke(); };
-  // F: looped swash top bar, stem with a tail, short crossbar
-  S(15, () => { g.moveTo(178, 92); g.bezierCurveTo(140, 92, 132, 60, 168, 54); g.bezierCurveTo(200, 48, 240, 60, 268, 50); g.bezierCurveTo(280, 46, 288, 50, 282, 58); });
-  S(17, () => { g.moveTo(226, 58); g.bezierCurveTo(222, 92, 214, 128, 196, 146); g.bezierCurveTo(184, 158, 164, 156, 160, 146); });
-  S(13, () => { g.moveTo(206, 104); g.bezierCurveTo(218, 100, 232, 99, 246, 100); });
-  // o
-  S(14, () => { g.ellipse(268, 124, 17, 21, 0.25, 0, Math.PI * 2); });
-  // r: entry, stem, shoulder
-  S(13, () => { g.moveTo(286, 118); g.bezierCurveTo(296, 108, 304, 106, 304, 116); g.lineTo(298, 146); });
-  S(12, () => { g.moveTo(301, 124); g.bezierCurveTo(310, 106, 326, 102, 334, 112); });
-  // d: bowl + tall ascender curling forward at the top, exit stroke
-  S(14, () => { g.ellipse(352, 126, 17, 20, 0.25, 0, Math.PI * 2); });
-  S(15, () => { g.moveTo(372, 146); g.bezierCurveTo(374, 120, 380, 86, 392, 62); g.bezierCurveTo(398, 50, 384, 44, 376, 56); });
-  S(12, () => { g.moveTo(370, 146); g.bezierCurveTo(378, 152, 390, 150, 398, 140); });
-  g.restore();
-}
+/** the Ford oval (ford-oval.js) as a picture on its blue field; `letters` false: they stand on it as metal */
+export const fordOvalMat = (letters = true) => (letters ? decalMat('fordOval', 512, 196, (g, w, h) => drawFordOval(g, w, h), { metal: 0.12, rough: 0.2 }) : decalMat('fordField', 1024, 392, (g, w, h) => drawFordOval(g, w, h, { letters: false }), { metal: 0.12, rough: 0.14 }));
 
 /** Stamped "SUPER DUTY" in body colour — rendered as a subtle lighter glossy layer. */
 export function superDutyStampMat() {

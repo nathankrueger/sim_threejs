@@ -71,7 +71,7 @@ export function buildDash(root, screens, out) {
   const OPEN = fillet([[-0.619, 0.093], [-0.281, 0.093], [-0.281, 0.180], [-0.316, 0.221], [-0.596, 0.221], [-0.619, 0.200]], [0.032, 0.028, 0.030, 0.030, 0.024, 0.024], 7), CF = -0.0085;
   {
     // the cluster's face, cut away round the column below the opening (7664)
-    const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.030], [-0.338, 0.030], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
+    const o = sweepRows(IN, [[-0.0090, 0]]).map((r) => r[0].slice(0, 2)).filter((p) => p[0] < -0.2368); const s = shapeFrom([...o, [-0.2362, o[o.length - 1][1]], [-0.2362, 0.0395], [-0.338, 0.0395], [-0.338, 0.062], [-0.350, 0.0830], [-0.565, 0.0830], [-0.578, 0.062], [-0.578, 0.030]].reverse()); s.holes.push(poly(OPEN));
     put(plate(s, CF, 0.012, 0.0014, DM.satin(), 'dashFace'));
     // a deep moulded hood, wider toward the driver, its rim a faint bright line; with the cluster on it is lit from inside (0119, 5490)
     const BACK = fillet([[-0.5975, 0.0810], [-0.3045, 0.0810], [-0.3045, 0.1920], [-0.3200, 0.2150], [-0.5835, 0.2150], [-0.5975, 0.2020]], [0.006, 0.006, 0.016, 0.012, 0.012, 0.012], 7);      // where it meets the display's glass, point for point like OPEN: straight walls between the two, closed in the corners
@@ -198,9 +198,9 @@ export function buildDash(root, screens, out) {
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.0070, 0.0010, 0.0006), new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x33ff55, emissiveIntensity: 0 })); add(led, S, -X, -0.0577, 0.0048, 'exhaustBrakeLed'); out.ebLed = led;
     const k = knob(0.0170, 0.0240, { grip: DM.dull(), rim: DM.dull(), face: DM.dull(), slots: 12, bevel: 0.14 }); k.position.set(-0.0020, -0.0860, 0.002); k.name = 'driveModeKnob'; S.add(k); decal(label('dmode', 120, 120, ICON.driveMode), 0.0220, 0.0220, -0.0020, -0.0860, 0.0258, 'driveModeLabel', S);
   }
-  // black panel beside the column with the start button (0119, 5806)
-  plate(shapeFrom(fillet([[-0.3420, -0.0240], [-0.2380, -0.0240], [-0.2380, 0.0520], [-0.3300, 0.0600]], [0.014, 0.004, 0.004, 0.004], 5)), -0.0420, 0.012, 0.004, DM.satin(), 'columnPanel', F, 3);
-  const start = new THREE.Group(); start.position.set(-0.2860, 0.0165, -0.0418); start.name = 'startButton'; F.add(start);
+  // black panel beside the column with the start button, a centimetre behind the dash's face: the whole ring shows between the face's lower edge and the tan block, 6 mm clear of either (5806, 7875; owner, 669)
+  plate(shapeFrom(fillet([[-0.3420, -0.0240], [-0.2380, -0.0240], [-0.2380, 0.0520], [-0.3300, 0.0600]], [0.014, 0.004, 0.004, 0.004], 5)), -0.0205, 0.012, 0.004, DM.satin(), 'columnPanel', F, 3);
+  const start = new THREE.Group(); start.position.set(-0.2860, 0.0125, -0.0203); start.name = 'startButton'; F.add(start);
   { const ring = new THREE.Mesh(new THREE.LatheGeometry([[0.0205, 0], [0.0203, 0.0030], [0.0192, 0.0044], [0.0180, 0.0046], [0.0170, 0.0036], [0.0168, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 48), TM.chromeDS()); ring.rotation.x = Math.PI / 2; ring.name = 'startRing'; start.add(ring); }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0166, 0.0166, 0.006, 40), DM.piano()); cap.rotation.x = Math.PI / 2; start.add(cap);
   const capMat = decalMat('startBtn', 128, 128, (c) => { c.fillStyle = '#e8e8e8'; c.textAlign = 'center'; c.font = 'bold 21px Arial'; c.fillText('ENGINE', 64, 50); c.fillText('START', 64, 74); c.fillText('STOP', 64, 97); c.fillRect(38, 54, 52, 2); }, { emissive: 0x8eedff });

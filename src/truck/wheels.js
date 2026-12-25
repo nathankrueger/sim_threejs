@@ -141,7 +141,7 @@ export function buildWheel(kind) {
     const face = new THREE.Mesh(wheelFace((r) => -0.052 + 0.010 * Math.max(0, (0.150 - r) / 0.045), { r1: 0.1770, wr: 0.1530, wh: 0.0200, wa: 0.270, K: 64 }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
     spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.0055]], hubDrum(), 48));
-    const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.0233), fordOvalMat()); oval.position.z = CZ - 0.0084; spin.add(oval);
+    const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.0222), fordOvalMat()); oval.position.z = CZ - 0.0084; spin.add(oval);
     lugNuts(spin, CZ, 0.1010, DOME, TM.capChrome());
   } else {
     const face = new THREE.Mesh(wheelFace(() => 0.0, { K: 32, rows: [-0.012, 0, 0.13, 1] }), innerSteel());

@@ -6,7 +6,8 @@ import { made } from '../core/made.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from '../core/geomfast.js';
 import { D, beltAt, fenderTopY, fenderR, roofTopY, SIDE, BAND, CR, bandY, ghZ, GH, GHO, skinY, backX, offPath } from './dims.js';
-import { TM, outdoors, decalMat, drawFordScript } from './mats.js';
+import { TM, outdoors, decalMat } from './mats.js';
+import { drawFordScript, LINE } from './ford-oval.js';
 import { patch } from './loft.js';
 import { relief, fillet, dense, lerp, frameAt, wrapOn, gridOn, subdivide } from './sculpt.js';
 import { powerStroke } from './badges.js';
@@ -347,7 +348,7 @@ export function buildCab(root) {
       for (let i = 0; i < n >> 1; i++) { const [a, b] = [C[i], C[n - 1 - i]]; R.push(Array.from({ length: 9 }, (_, k) => { return back(0.5 + lerp(a[0], b[0], k / 8) / (2 * glassPoint(1, a[1])[2]), a[1]); })); }
       const g = patch((a, b) => { const f = b * (R.length - 1), r = Math.min(R.length - 2, Math.floor(f)); return R[r][Math.round(a * 8)].map((x, k) => lerp(x, R[r + 1][Math.round(a * 8)][k], f - r)); }, 8, R.length - 1); put(g); }
     // Ford's oval, printed on the black: 115 × 45 mm, a centimetre below the joint, one thin ring, the lettering well inside it (2772; 9575 has it at the same distance from joint and camera window)
-    const OV = [0.0575, 0.0225], mark = new THREE.Mesh(gridOn((a, b) => { const v = 0.802 - OV[1] * (1 - 2 * b) / 0.92; return back(0.5 + OV[0] * (1 - 2 * a) / (2 * glassPoint(1, v)[2]), v, 0.0042); }, 8, 4), decalMat('glassFordOval', 512, 200, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = 13; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 12, H / 2 - 12, 0, 0, 7); g.stroke(); g.translate(W / 2, H / 2); g.scale(1.10, 1.10); g.translate(-W / 2 - 8, -H / 2 + 2); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
+    const OV = [0.0575, 0.0225], mark = new THREE.Mesh(gridOn((a, b) => { const v = 0.802 - OV[1] * (1 - 2 * b) / 0.92; return back(0.5 + OV[0] * (1 - 2 * a) / (2 * glassPoint(1, v)[2]), v, 0.0042); }, 8, 4), decalMat('glassFordOval', 512, 200, (g, W, H) => { g.strokeStyle = '#aeb4b6'; g.lineWidth = LINE.w * W / 2 * 1.5; g.beginPath(); g.ellipse(W / 2, H / 2, (LINE.a - LINE.w) * W / 2, (LINE.b - LINE.w / 2) * W / 2, 0, 0, 7); g.stroke(); drawFordScript(g, W, H, '#aeb4b6'); }, { metal: 0, rough: 0.6 })); { const uv = mark.geometry.attributes.uv; for (let j = 0, k = 0; j <= 4; j++) for (let i = 0; i <= 8; i++, k++) uv.setXY(k, i / 8, j / 4); } mark.name = 'glassFordOval'; root.add(mark);
     // the window left clear for the camera below it: a wedge that widens downward, the lens's round shade in its lower edge, the grey funnel of the camera behind it (2772, 9575)
     { const S = shapeFrom([[0.010, 0.772], [-0.013, 0.772], [-0.040, 0.730], ...Array.from({ length: 13 }, (_, i) => { const a = Math.PI * i / 12; return [-0.004 - 0.019 * Math.cos(a), 0.730 + 0.013 * Math.sin(a)]; }), [0.026, 0.730]].map(([z, v]) => [-z, v * 0.92])), g = subdivide(new THREE.ShapeGeometry(S), 0.03), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const v = P.getY(i) / 0.92; P.setXYZ(i, ...back(0.5 - P.getX(i) / (2 * glassPoint(1, v)[2]), v, 0.0043)); } g.computeVertexNormals(); root.add(Object.assign(new THREE.Mesh(g, TM.decalGrey()), { name: 'glassCameraWindow' })); }
   }

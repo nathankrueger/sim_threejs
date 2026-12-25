@@ -3,11 +3,12 @@
 // of the airbag cover from spoke to spoke and down into a wide loop with a brushed lip; the domed, pebbled cover lies inside the
 // rim's outline, between two black key pods. The column's parts are placed by points triangulated from the photos.
 import * as THREE from 'three';
-import { TM, decalMat, drawFordScript } from './mats.js';
+import { TM, fordOvalMat } from './mats.js';
+import { OVAL, fordLetters } from './ford-oval.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { fillet, relief, sdf } from './sculpt.js';
-import { DM, ss, lerp, grainUV, label, labelMesh, skin, threadRibbon, toFront } from './dash-kit.js';
+import { DM, std, ss, lerp, grainUV, label, labelMesh, skin, threadRibbon, toFront } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 
 /** round tube of varying radius: pts [x, y, z], r(t) → [side, up] half sizes */
@@ -19,13 +20,18 @@ function limb(pts, r, { seg = 28, sides = 20, e = 1 } = {}) {
 /** lathe about +z that faces outward (profile [r, z] from the foot up) */
 function turned(P, seg = 36) { const g = new THREE.LatheGeometry(P.map(([a, b]) => new THREE.Vector2(a, b)), seg); g.rotateX(Math.PI / 2); g.deleteAttribute('uv'); return g; }
 
-/** the oval on the cover: navy with smoky chrome letters, dark at night (5490, 7664, 0119) */
-const ovalMat = () => decalMat('fordOvalWheel', 512, 200, (g, w, h) => {
-  const q = g.createLinearGradient(0, 0, 0, h), oval = (d) => { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - d, h / 2 - d * 0.9, 0, 0, 7); g.fill(); }; q.addColorStop(0, '#1b2549'); q.addColorStop(1, '#0f1630');
-  g.fillStyle = '#8b9098'; oval(2); g.fillStyle = q; oval(9); drawFordScript(g, w, h, '#a3a8b0');
-}, { metal: 0.3, rough: 0.32 });
+// what the wheel is made of (5490, 7664; owner, 668): leather with a soft sheen, a carrier in satin gunmetal a shade lighter than the pebbled cover, a brushed lip, light grey lacing
+const wheelMat = {
+  carrier: () => std('wheelSatin', { color: 0x47494d, roughness: 0.34, metalness: 0.55 }),
+  pad: () => { const m = std('wheelCover', { color: 0x2b2c2e, roughness: 0.56 }); if (!m.bumpMap) { m.bumpMap = DM.pad().bumpMap; m.bumpScale = 1.1; } return m; },
+  lip: () => std('wheelLip', { color: 0x9a9ca1, roughness: 0.30, metalness: 0.9 }),
+  lace: () => { const m = std('wheelLace', { color: 0x9da2aa, roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (!m.alphaMap) m.alphaMap = DM.thread().alphaMap; return m; },
+  joint: () => std('wheelJointEdge', { color: 0x74777c, roughness: 0.5 }),
+};
+let hide = null; const leather = (m) => { if (hide) return hide; hide = m.clone(); hide.name = 'wheelLeather'; hide.color.set(0xd6d9de); hide.roughness = 0.56; hide.normalScale.set(0.22, 0.22); hide.sheen = 0.10; return hide; };
 
-export function buildWheel(rimMat) {
+export function buildWheel(black) {
+  const rimMat = leather(black);
   const w = new THREE.Group(), R = 0.180, T = 0.0166;
   const add = (m, x, y, z, name, parent = w) => { m.position.set(x, y, z); m.name = name; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   // rim: a little fuller at ten-and-two and four-and-eight, where the hands go; leather uv in metres, so the pebble is as long as it is wide
@@ -40,7 +46,7 @@ export function buildWheel(rimMat) {
   const half = [[0.0500, 0.0770], [0.0710, 0.0670], [0.0920, 0.0455], [0.1130, 0.0385], [0.1500, 0.0340], [0.1720, 0.0230], [0.1720, -0.0320], [0.1600, -0.0480], [0.1220, -0.0560], [0.0980, -0.0880], [0.0820, -0.1350], [0.0810, -0.1530], [0.0580, -0.1660], [0.0280, -0.1750]];
   const outline = fillet([...half, ...half.map(([x, y]) => [-x, y]).reverse()], Array.from({ length: 28 }, (_, i) => [0.040, 0.030, 0.024, 0.030, 0.02, 0, 0, 0.014, 0.024, 0.030, 0.030, 0.006, 0.01, 0.02][i < 14 ? i : 27 - i]), 6);
   const lip = fillet([[-0.0460, -0.0985], [0.0460, -0.0985], [0.0495, -0.1480], [0.0400, -0.1650], [-0.0400, -0.1650], [-0.0495, -0.1480]], [0.010, 0.010, 0.016, 0.014, 0.014, 0.016], 5), inn = fillet([[-0.0350, -0.1150], [0.0350, -0.1150], [0.0385, -0.1460], [0.0300, -0.1595], [-0.0300, -0.1595], [-0.0385, -0.1460]], [0.008, 0.008, 0.013, 0.011, 0.011, 0.013], 5);
-  add(new THREE.Mesh(toFront(relief(outline, [lip], zc, { cell: 0.020, roll: 0.0045, skirt: (x, y) => zc(x, y) - 0.016, holeSkirt: (x, y) => zc(x, y) - 0.010, k: 3 })), DM.satin()), 0, 0, 0, 'wheelCarrier');
+  add(new THREE.Mesh(toFront(relief(outline, [lip], zc, { cell: 0.020, roll: 0.0045, skirt: (x, y) => zc(x, y) - 0.016, holeSkirt: (x, y) => zc(x, y) - 0.010, k: 3 })), wheelMat.carrier()), 0, 0, 0, 'wheelCarrier');
   { // the leather runs from the rim onto both spokes in one soft hollow, as if a ball had been rolled along between the two, and ends in a curved seam on the carrier; its edges are folded round the spoke (7664, 5490) ...
     const curve = (P) => { const c = new THREE.CatmullRomCurve3(P.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'); return (t) => { const p = c.getPointAt(Math.min(1, Math.max(0, t))); return [p.x, p.y]; }; };
     const hollow = (x, y, k) => { const a = Math.atan2(y, Math.abs(x)), t = tube(a), q = R - Math.hypot(x, y), ro = 0.0012 + 0.0150 * k, h = (zc(x, y) + 0.0011) / 1.10 + ro, dx = Math.sqrt((t + ro) ** 2 - h * h), qt = dx * t / (t + ro); return q >= dx ? 1.10 * (h - ro) : q >= qt ? 1.10 * (h - Math.sqrt(Math.max(0, ro * ro - (dx - q) ** 2))) - 0.0003 * ss(qt + 0.0030, qt, q) : 1.10 * Math.sqrt(t * t - q * q) - 0.0003 - 0.10 * (qt - q); };      // a hair below the rim's skin where it goes under
@@ -60,19 +66,21 @@ export function buildWheel(rimMat) {
     const reach = (e) => { let u = 1; while (u > 0.1) { const { p, n, r } = e(u), x = p[0] + n[0] * r, y = p[1] + n[1] * r; if (Math.hypot(x, y) < R - tube(Math.atan2(y, x)) - 0.0002) return [u, Math.atan2(y, x)]; u -= 0.01; } return [u, 0]; }, [uT, aT] = reach(E0), [uL, aL] = reach(E1);      // how far the edge runs free of the grip
     const along = (e, last) => Array.from({ length: 9 }, (_, i) => lerp(0.04, last, i / 8)).map((u) => { const { p, n, r } = e(u), z = level(p[0], p[1]) - r, w = Math.max(r, 0.0022); return [0.75, 1.95].map((t) => { const k = (w + 0.0004) / Math.cos(0.60); return [p[0] + n[0] * (k * Math.sin(t) + r - w), p[1] + n[1] * (k * Math.sin(t) + r - w), z + r - w + k * Math.cos(t)]; }); }), up = along(E0, uT), dn = along(E1, uL);
     const arc = (a, b) => Array.from({ length: Math.round((b - a) * 22) + 1 }, (_, i) => { const t = lerp(a, b, i / Math.round((b - a) * 22)); return [grip(t, 0.36), grip(t, -0.06)]; }), below = [...arc(-1.02, aL - 0.030), ...dn.slice().reverse()];
-    for (const rows of [[...up, ...arc(aT + 0.030, Math.PI - aT - 0.030), ...flip(up).reverse()], below, flip(below)]) add(new THREE.Mesh(threadRibbon(rows, (q) => [-q[0], -q[1], 0.1], 0.0052, true), DM.thread()), 0, 0, 0, 'wheelStitch').castShadow = false;
+    for (const rows of [[...up, ...arc(aT + 0.030, Math.PI - aT - 0.030), ...flip(up).reverse()], below, flip(below)]) add(new THREE.Mesh(threadRibbon(rows, (q) => [-q[0], -q[1], 0.1], 0.0052, true), wheelMat.lace()), 0, 0, 0, 'wheelStitch').castShadow = false;
   }
   { // brushed lip lining the loop, sloping down to its opening
     const ds = [[0.06, 0.0004], [0.10, 0.0012], [0.16, 0.0010], [0.88, -0.0070], [1.0, -0.0090], [1.03, -0.0200]], L = [...lip, lip[0]], I = [...inn, inn[0]];
-    add(new THREE.Mesh(skin(L.map(([x, y], i) => ds.map(([k, z]) => { const X = lerp(x, I[i][0], k), Y = lerp(y, I[i][1], k); return [X, Y, zc(X, Y) + z]; })), (q) => [-q[0], -0.133 - q[1], 0.05]), DM.brushed()), 0, 0, 0, 'wheelLoopLip');
+    add(new THREE.Mesh(skin(L.map(([x, y], i) => ds.map(([k, z]) => { const X = lerp(x, I[i][0], k), Y = lerp(y, I[i][1], k); return [X, Y, zc(X, Y) + z]; })), (q) => [-q[0], -0.133 - q[1], 0.05]), wheelMat.lip()), 0, 0, 0, 'wheelLoopLip');
   }
   // airbag cover: pebbled, gently domed, breaking back above a crisp crease that runs across under its top
   const po = fillet([[-0.0520, 0.0725], [0.0520, 0.0725], [0.0840, 0.0530], [0.0850, -0.0480], [0.0560, -0.0880], [-0.0560, -0.0880], [-0.0850, -0.0480], [-0.0840, 0.0530]], [0.030, 0.030, 0.024, 0.026, 0.022, 0.022, 0.026, 0.024], 8);
   const brow = (x) => 0.0440 - 3.0 * x * x, zp = (x, y) => 0.0138 + 0.0048 * (1 - (x / 0.090) ** 2) * (1 - (y / 0.105) ** 2) - 0.15 * (y - brow(x) + Math.hypot(y - brow(x), 0.0045));
   const pad = toFront(relief(po, [], zp, { cell: 0.013, roll: 0.0062, skirt: 0.0020, k: 3, fine: (x, y) => Math.abs(y - brow(x)) < 0.012 })); grainUV(pad, 0.62);
-  add(new THREE.Mesh(pad, DM.pad()), 0, 0, 0, 'airbagPad');
-  const oy = -0.0130, oz = zp(0, oy) + 0.0003, ov = new THREE.Mesh(new THREE.CircleGeometry(0.0278, 56), ovalMat()); add(ov, 0, oy, oz + 0.0010, 'wheelOval'); ov.scale.set(1, 0.405, 1);
-  { const o = new THREE.Mesh(skin(Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * Math.PI * 2, C = Math.cos(a), S2 = Math.sin(a); return [[0.0276, 0.0109, 0.0009], [0.0281, 0.0114, 0.0018], [0.0287, 0.0120, 0.0020], [0.0293, 0.0126, 0.0015], [0.0296, 0.0129, -0.0008]].map(([rx, ry, z]) => [C * rx, S2 * ry, z]); }), [0, 0, 1]), TM.chrome()); add(o, 0, oy, oz, 'wheelOvalRim'); }
+  add(new THREE.Mesh(pad, wheelMat.pad()), 0, 0, 0, 'airbagPad');
+  { // the badge: 64 mm over its chrome rim (668), raised silver letters on the blue
+    const oy = -0.0130, oz = zp(0, oy) + 0.0010, a = 0.0283, b = a * OVAL, field = new THREE.Mesh(new THREE.CircleGeometry(a, 64), fordOvalMat(false)); add(field, 0, oy, oz + 0.0008, 'wheelOval'); field.scale.set(1, OVAL, 1);
+    add(new THREE.Mesh(fordLetters((x, y, h) => [x * a, y * a, h], { height: 0.0007, back: 0.0003 }), TM.badgeSilver()), 0, oy, oz + 0.0008, 'wheelOvalScript');
+    const rim = [[0, 0.0004], [0.10, 0.0017], [0.30, 0.0025], [0.55, 0.0027], [0.80, 0.0020], [0.95, 0.0006], [1, -0.0022]]; add(new THREE.Mesh(skin(Array.from({ length: 73 }, (_, i) => { const q = (i / 72) * Math.PI * 2; return rim.map(([k, z]) => [Math.cos(q) * lerp(a - 0.0002, 0.0322, k), Math.sin(q) * lerp(b - 0.0002, 0.0137, k), z]); }), [0, 0, 1]), TM.chrome()), 0, oy, oz, 'wheelOvalRim'); }
   add(labelMesh(label('airbag', 220, 120, (c) => { c.strokeStyle = c.fillStyle = 'rgba(8,8,9,0.85)'; c.font = '600 30px Arial'; c.letterSpacing = '4px'; c.fillText('AIRBAG', 110, 30); c.lineWidth = 5; c.beginPath(); c.arc(110, 74, 20, 0.3, 2.84); c.stroke(); c.beginPath(); c.arc(110, 92, 6, 0, 7); c.stroke(); }, false), 0.0300, 0.0164), 0, -0.0445, zp(0, -0.0445) + 0.0006, 'airbagText');
   // key pods
   const kx = 0.86, ky = 0.70;
