@@ -84,6 +84,15 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Oak strip on the partition's edge | z 0.493 to 0.502, 11 mm wide, flush with the paper | 2817, 5576, 3101 | A |
 | Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
 
+| Plates on the control wall (middle x, y; width x height) | solar controller -1.683, 2.176, 15.1 x 9.4 cm; Awning Control -1.877, 2.173, 6.8 x 6.6; Awning Lights -1.876, 2.101, 6.9 x 6.6; In/Out -1.942, 2.175, 4.1 x 6.7; battery disconnect -1.726, 1.609, 9.5 x 7.4 | 3122 with 3069 and 3070; read on the wall's solved place z 0.484 | A |
+| Fire extinguisher | axis x -1.917, 4.4 cm in front of the wall; foot y 1.456, neck ring 1.773; 7.6 cm thick; lever's tip 1.813 | 3122, 3069, 3070 | A |
+| Cubby in the control wall | door x -1.642 to -1.401, y 1.632 to 1.941; hole in the panel x -1.632 to -1.415, y 1.652 to 1.936 | 3122, 3070 | A |
+| Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
+| Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
+| Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
+| Cubby under the TV | top board y 2.712 to 2.743, lip at the nose end 2.5 cm higher | 3090 | B |
+| Second round black speaker, in the passenger ledge's face | middle x 2.003, y 2.380 | 3090 (top edge and both sides) | C |
+
 ## Openings
 
 | What | Value (m) | From | Sure |
