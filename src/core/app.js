@@ -242,7 +242,6 @@ export class App {
       this.gtao = new AmbientPass(scene, camera, w, h, { depthTexture: comp.readBuffer.depthTexture, whiteBalance: this.whiteBalance, canFloat: !!renderer.getContext().getExtension('EXT_color_buffer_float') }); this.gtao.depth = comp.readBuffer.depthTexture;
       this.gtao.blendIntensity = 0.85;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
-      this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       comp.addPass(this.gtao);
     }
     this.outline = new HoverPass(this, w, h);

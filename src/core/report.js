@@ -23,7 +23,7 @@ function send(app, when) {
 function cost(app) {
   const gl = app.renderer.getContext(), c = app.composer, draw = c.render, own = [], chip = [], asked = [], T = gl.getExtension('EXT_disjoint_timer_query_webgl2'), G = app.gtao, steps = {}; let n = 0;
   // every third picture one thing is timed (the browser's clocks cannot be nested): the whole of it, or one step, in turns
-  const STEPS = [null, ...c.passes.map((p, i) => [i, p, 'render']).filter(([, p]) => p.enabled), ...(G ? [['depth', 'copyMat'], ['normals', 'normalMat'], ['search', 'gtaoMaterial'], ['smooth', 'pdMaterial'], ['apply', 'lastMat']].map(([k, m]) => [k, G, '_renderPass', m]) : [])];
+  const STEPS = [null, ...c.passes.map((p, i) => [i, p, 'render']).filter(([, p]) => p.enabled), ...(G ? [['small', 'smallMat'], ['normals', 'normalMat'], ['search', 'gtaoMaterial'], ['smooth', 'pdMaterial'], ['apply', 'lastMat']].map(([k, m]) => [k, G, '_renderPass', m]) : [])];
   c.render = function (dt) {
     const time = T && n % 3 === 0 && asked.length < 6 ? gl.createQuery() : null, what = STEPS[Math.floor(n++ / 3) % STEPS.length], t = performance.now(); let back = null;
     if (time) { if (!what) gl.beginQuery(T.TIME_ELAPSED_EXT, time); else { const [, o, f, m] = what, was = Object.prototype.hasOwnProperty.call(o, f) ? o[f] : null, run = o[f]; o[f] = function (...z) { if (m && z[1] !== o[m]) return run.apply(this, z); gl.beginQuery(T.TIME_ELAPSED_EXT, time); try { return run.apply(this, z); } finally { gl.endQuery(T.TIME_ELAPSED_EXT); back.used = true; } }; back = () => { if (was) o[f] = was; else delete o[f]; }; } }

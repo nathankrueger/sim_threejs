@@ -1,53 +1,113 @@
-// Soft shadow in corners and under things (three's GTAO), the same picture for about half the work.
-//   three works out which way the surface faces from the depth picture (9 reads) again for every one of the 12 neighbours it smooths over. Here that is
-//   done once per pixel and kept in a picture of its own. And positions come from the two numbers of the lens that matter instead of whole matrices.
-//   The search for corners reads the depth at 24 places all over the picture for every pixel. From a depth buffer that is slow (its memory is packed for the
-//   test it was made for); from a plain picture of the same numbers it takes less than half the time, copying included.
-//   The last step also does what used to be a pass of its own: no NaN or infinite pixels, and the white balance.
+// Soft shadow in corners and under things (after three's GTAO), without its grain and bands and for a fraction of the work: from close up it was a third of the whole picture's time.
+//   · Which way the surface faces is worked out once per pixel from the depth picture and kept, with its distance, in a picture of its own (three did it again for each of the 12
+//     neighbours it smooths over).
+//   · Positions come from the two numbers of the lens that matter instead of whole matrices.
+//   · The search looks at the depth at 24 places for every pixel, spread over up to 800 pixels when something is near: hardly one of them was in the chip's fast memory. Places
+//     further away than NEAR pixels are read from small copies of the depth picture (half, quarter, eighth, sixteenth size, all in one picture, `far`). A pixel of a copy
+//     is one real pixel's depth, no average, and counts at that pixel's own place: a point of the surface like any other, only moved by at most a twelfth of its distance.
+//   · The 25 pixels of a square of 5 × 5 look along 25 directions and at 25 distances, and the smoothing takes the mean over exactly such a square: every direction and distance
+//     counts once, so no grain is left, nor the bands and stains of a search in which all pixels look at the same four distances. scripts/aocheck.mjs measures grain and time.
+//   · The last step also does what used to be a pass of its own: no NaN or infinite pixels, and the white balance.
 import * as THREE from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { GTAOShader } from 'three/addons/shaders/GTAOShader.js';
 
-const put = (s, a, b) => { if (!s.includes(a)) throw new Error('ao.js: three.js has changed: ' + a.slice(0, 60)); return s.replace(a, b); };
-const VIEW = /vec3 getViewPosition\([^{]*\{[\s\S]*?\n\t\t\}/, FAST = `vec3 getViewPosition( const in vec2 screenPosition, const in float depth ) {
-	vec3 n = vec3( screenPosition, depth ) * 2.0 - 1.0; float w = cameraProjectionMatrixInverse[ 2 ][ 3 ] * n.z + cameraProjectionMatrixInverse[ 3 ][ 3 ];
-	return vec3( cameraProjectionMatrixInverse[ 0 ][ 0 ] * n.x, cameraProjectionMatrixInverse[ 1 ][ 1 ] * n.y, -1.0 ) / w;
-}`;
 /** three's own check: a bit-level test the driver cannot optimise away. NaN → 0, infinite → 30000 */
 export const CLEAN = `float fixv(float x) { uint b = floatBitsToUint(x);
 	if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) != 0u || (b & 0x80000000u) != 0u) ? 0.0 : 3.0e4;
 	return clamp(x, 0.0, 3.0e4); }
 vec3 develop(vec3 c, vec4 wb) { c *= wb.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return c * (1.0 + wb.w / (l + wb.w + 1.0e-7)); }`;      // white balance, and up to twice the light in the shadows
 
+const NEAR = 6, LEVELS = 4;      // a place 2^k · NEAR pixels away is read from copy k
+const VIEW = `uniform mat4 cameraProjectionMatrixInverse; uniform vec2 resolution;
+vec3 viewAt( vec2 uv, float depth ) { vec3 n = vec3( uv, depth ) * 2.0 - 1.0; float w = cameraProjectionMatrixInverse[ 2 ][ 3 ] * n.z + cameraProjectionMatrixInverse[ 3 ][ 3 ]; return vec3( cameraProjectionMatrixInverse[ 0 ][ 0 ] * n.x, cameraProjectionMatrixInverse[ 1 ][ 1 ] * n.y, -1.0 ) / w; }`;
+/** xyz: which way the surface faces (from the steps to its neighbours, on each axis the smoother side), w: how far in front of the eye; 0: nothing there */
+const FACING = `uniform highp sampler2D tDepth; ${VIEW}
+float at( ivec2 p ) { return texelFetch( tDepth, p, 0 ).r; }
+void main() {
+	ivec2 p = ivec2( gl_FragCoord.xy ); float c = at( p ); if ( c >= 1.0 ) { gl_FragColor = vec4( 0.0 ); return; }
+	float l = at( p - ivec2( 1, 0 ) ), r = at( p + ivec2( 1, 0 ) ), b = at( p - ivec2( 0, 1 ) ), t = at( p + ivec2( 0, 1 ) );
+	float dl = abs( ( 2.0 * l - at( p - ivec2( 2, 0 ) ) ) - c ), dr = abs( ( 2.0 * r - at( p + ivec2( 2, 0 ) ) ) - c ), db = abs( ( 2.0 * b - at( p - ivec2( 0, 2 ) ) ) - c ), dt = abs( ( 2.0 * t - at( p + ivec2( 0, 2 ) ) ) - c );
+	vec2 uv = gl_FragCoord.xy / resolution, e = 1.0 / resolution; vec3 o = viewAt( uv, c );
+	vec3 x = dl < dr ? o - viewAt( uv - vec2( e.x, 0.0 ), l ) : viewAt( uv + vec2( e.x, 0.0 ), r ) - o, y = db < dt ? o - viewAt( uv - vec2( 0.0, e.y ), b ) : viewAt( uv + vec2( 0.0, e.y ), t ) - o, n = cross( x, y );
+	gl_FragColor = vec4( n / max( length( n ), 1.0e-30 ), - o.z );
+}`;
+/** the small copies in one picture, the half size on the left, the others above each other beside it: each pixel one depth from the middle of the 2, 4, 8 or 16 pixels it stands for */
+const SMALL = `uniform highp sampler2D tDepth; uniform vec2 resolution;
+void main() { ivec2 p = ivec2( gl_FragCoord.xy ), s = ivec2( resolution ); int k = 1; if ( p.x >= s.x >> 1 ) { p.x -= s.x >> 1; for ( k = 2; k < ${LEVELS} && p.y >= s.y >> k; k ++ ) p.y -= s.y >> k; }
+	gl_FragColor = vec4( texelFetch( tDepth, min( ( p << k ) + ( 1 << ( k - 1 ) ), s - 1 ), 0 ).r ); }`;
+const SEARCH = `uniform highp sampler2D tDepth, tNormal, tFar; uniform sampler2D tNoise; uniform mat4 cameraProjectionMatrix; uniform float radius, distanceExponent, distanceFallOff, thickness; ${VIEW}
+#define PI 3.141592653589793
+vec3 seen( vec3 s ) { // the surface behind this point, as the eye sees it
+	vec2 uv = vec2( cameraProjectionMatrix[ 0 ][ 0 ], cameraProjectionMatrix[ 1 ][ 1 ] ) * s.xy / - s.z * 0.5 + 0.5, p = uv * resolution, d = abs( p - gl_FragCoord.xy ); float far = max( d.x, d.y );
+	#ifdef FAR
+	if ( far >= ${(2 * NEAR).toFixed(1)} ) {
+		int k = clamp( int( log2( far * ${(1 / NEAR).toFixed(6)} ) ), 1, ${LEVELS} ); ivec2 size = ivec2( resolution ), q = clamp( ivec2( floor( p ) ) >> k, ivec2( 0 ), ( size >> k ) - 1 ), o = ivec2( 0 ); if ( k > 1 ) { o.x = size.x >> 1; for ( int i = 2; i < k; i ++ ) o.y += size.y >> i; }
+		vec2 to = ( vec2( min( ( q << k ) + ( 1 << ( k - 1 ) ), size - 1 ) ) + 0.5 ) / resolution; return viewAt( to + uv - clamp( uv, 0.0, 1.0 ), texelFetch( tFar, q + o, 0 ).r );
+	}
+	#endif
+	return viewAt( uv, textureLod( tDepth, uv, 0.0 ).r );
+}
+void main() {
+	vec4 f = texelFetch( tNormal, ivec2( gl_FragCoord.xy ), 0 ); if ( f.w <= 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+	vec2 uv = gl_FragCoord.xy / resolution; vec3 o = viewAt( uv, texelFetch( tDepth, ivec2( gl_FragCoord.xy ), 0 ).r ), v = normalize( - o ), n = normalize( f.xyz );
+	vec4 noise = texelFetch( tNoise, ivec2( gl_FragCoord.xy ) % textureSize( tNoise, 0 ), 0 ); vec2 turn = normalize( noise.xy * 2.0 - 1.0 ); float ao = 0.0;
+	ivec2 t5 = ivec2( gl_FragCoord.xy ) % 5; float early = ( float( ( t5.x + 2 * t5.y ) % 5 * 5 + ( 2 * t5.x + t5.y ) % 5 ) + 0.5 ) / 25.0 + 0.5;      // and each of the 25 looks at other distances: all at the same four left bands
+	const int DIRECTIONS = SAMPLES < 30 ? 3 : 5, STEPS = ( SAMPLES + DIRECTIONS - 1 ) / DIRECTIONS;
+	for ( int i = 0; i < DIRECTIONS; i ++ ) {
+		float a = float( i ) / float( DIRECTIONS ) * PI; vec2 c = vec2( cos( a ), sin( a ) ); vec3 dir = vec3( turn * c.x + vec2( - turn.y, turn.x ) * c.y, 0.0 );
+		vec3 side = normalize( cross( dir, v ) ), along = cross( side, v ), m = normalize( n - side * dot( n, side ) ), edge = cross( m, side ); vec2 h = vec2( dot( v, edge ), - dot( v, edge ) );      // how high the horizon stands on either side
+		for ( int j = 0; j < STEPS; j ++ ) { // the further away, the less a point raises the horizon
+			float k = mix( 1.0, 2.0 / float( j + 2 ), distanceFallOff ); vec3 step = dir * radius * pow( ( float( j ) + early ) / float( STEPS ), distanceExponent ), d = seen( o + step ) - o; if ( abs( d.z ) < thickness ) h.x += k * max( dot( v, normalize( d ) ) - h.x, 0.0 );
+			d = seen( o - step ) - o; if ( abs( d.z ) < thickness ) h.y += k * max( dot( v, normalize( d ) ) - h.y, 0.0 );
+		}
+		h = clamp( h, -1.0, 1.0 ); vec2 s = sqrt( max( 1.0 - h * h, 0.0 ) );      // clamped: rounding takes a horizon just above 1, and the root of what is left is no number
+		ao += dot( m, along ) * 0.5 * ( acos( h.y ) - acos( h.x ) + s.x * h.x - s.y * h.y ) + dot( m, v ) * 0.5 * ( 2.0 - h.x * h.x - h.y * h.y );
+	}
+	gl_FragColor = vec4( clamp( ao / float( DIRECTIONS ), 0.0, 1.0 ) );
+}`;
+/** The search looks along one of 25 directions, laid out in squares of 5 × 5 pixels (three's noise picture). So the mean over the 5 × 5 pixels around holds every direction exactly
+ *  once, wherever it is taken, and no grain is left; first along the rows, then along the columns, of neighbours that lie on the same surface. (Three's twelve neighbours at random
+ *  left a grain in every shadow.) */
+const SMOOTH = `uniform highp sampler2D tNormal; uniform sampler2D tDiffuse; uniform mat4 cameraProjectionMatrixInverse; uniform vec2 resolution; uniform ivec2 way; uniform float depthPhi;
+vec3 place( ivec2 p, float z ) { return vec3( ( ( vec2( p ) + 0.5 ) / resolution * 2.0 - 1.0 ) * vec2( cameraProjectionMatrixInverse[ 0 ][ 0 ], cameraProjectionMatrixInverse[ 1 ][ 1 ] ) * z, - z ); }
+void main() {
+	ivec2 p = ivec2( gl_FragCoord.xy ), size = ivec2( resolution ) - 1; vec4 f = texelFetch( tNormal, p, 0 ); if ( f.w <= 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+	vec3 n = normalize( f.xyz ), o = place( p, f.w ); float sum = texelFetch( tDiffuse, p, 0 ).r, all = 1.0;
+	for ( int i = -2; i <= 2; i ++ ) { if ( i == 0 ) continue; ivec2 q = clamp( p + i * way, ivec2( 0 ), size ); vec4 g = texelFetch( tNormal, q, 0 ); if ( g.w <= 0.0 ) continue;
+		float same = max( dot( n, g.xyz ), 0.0 ), w = max( 1.0 - abs( dot( o - place( q, g.w ), n ) ) * depthPhi, 0.0 ) * same * same * same; sum += w * texelFetch( tDiffuse, q, 0 ).r; all += w; }
+	gl_FragColor = vec4( sum / all );
+}`;
+
 export class AmbientPass extends GTAOPass {
   constructor(scene, camera, w, h, { depthTexture, whiteBalance, canFloat = false }) {
     super(scene, camera, w, h, { depthTexture });
-    this.normalTarget = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    const quad = { depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: GTAOShader.vertexShader }, g = this.gtaoMaterial, p = this.pdMaterial;
-    for (const m of [g, p]) { if (!VIEW.test(m.fragmentShader)) throw new Error('ao.js: three.js has changed'); m.fragmentShader = m.fragmentShader.replace(VIEW, FAST); m.defines.NORMAL_VECTOR_TYPE = 2; m.uniforms.tNormal.value = this.normalTarget.texture; m.needsUpdate = true; }
-    g.fragmentShader = put(g.fragmentShader, 'vec4 sampleClipPos = cameraProjectionMatrix * vec4(sampleViewPos, 1.);\n\t\t\tvec2 sampleUv = sampleClipPos.xy / sampleClipPos.w * 0.5 + 0.5;',
-      'vec2 sampleUv = vec2( cameraProjectionMatrix[ 0 ][ 0 ], cameraProjectionMatrix[ 1 ][ 1 ] ) * sampleViewPos.xy / - sampleViewPos.z * 0.5 + 0.5;');
-    this.plainDepth = canFloat ? new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
-    this.copyMat = new THREE.ShaderMaterial({ ...quad, uniforms: { tDepth: { value: depthTexture } }, fragmentShader: 'uniform highp sampler2D tDepth; void main() { gl_FragColor = vec4( texelFetch( tDepth, ivec2( gl_FragCoord.xy ), 0 ).r ); }' });
-    const head = g.fragmentShader.slice(0, g.fragmentShader.indexOf('void main()'));
-    this.normalMat = new THREE.ShaderMaterial({ ...quad, defines: { ...g.defines, NORMAL_VECTOR_TYPE: 0 }, uniforms: { tDepth: { value: depthTexture }, cameraProjectionMatrixInverse: g.uniforms.cameraProjectionMatrixInverse }, fragmentShader: head + 'void main() { gl_FragColor = vec4( computeNormalFromDepth( vUv ), 1.0 ); }' });
-    this.lastMat = new THREE.ShaderMaterial({ ...quad, uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
+    const near = { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, quad = { depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: GTAOShader.vertexShader }, g = this.gtaoMaterial, p = this.pdMaterial;
+    this.normalTarget = new THREE.WebGLRenderTarget(w, h, { ...near, type: THREE.HalfFloatType });
+    if (canFloat) for (const k of ['gtaoRenderTarget', 'pdRenderTarget']) { this[k].dispose(); this[k] = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false }); }      // one number a pixel, not four
+    this.far = canFloat ? new THREE.WebGLRenderTarget(1, 1, { ...near, type: THREE.FloatType, format: THREE.RedFormat }) : null;
+    const size = g.uniforms.resolution, inv = g.uniforms.cameraProjectionMatrixInverse;
+    this.normalMat = new THREE.ShaderMaterial({ ...quad, name: 'aoFacing', uniforms: { tDepth: { value: depthTexture }, cameraProjectionMatrixInverse: inv, resolution: size }, fragmentShader: FACING });
+    this.smallMat = new THREE.ShaderMaterial({ ...quad, name: 'aoSmall', uniforms: { tDepth: { value: depthTexture }, resolution: size }, fragmentShader: SMALL });
+    Object.assign(g, { name: 'aoSearch', fragmentShader: SEARCH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); if (canFloat) g.defines.FAR = 1; g.uniforms.tNormal.value = this.normalTarget.texture; g.uniforms.tFar = { value: this.far?.texture || null };
+    Object.assign(p, { name: 'aoSmooth', fragmentShader: SMOOTH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); p.uniforms.tNormal.value = this.normalTarget.texture; p.uniforms.way = { value: new THREE.Vector2() }; p.uniforms.depthPhi = { value: 20 };      // 5 cm off the surface: not the same one
+    this.rows = this.gtaoRenderTarget.clone();
+    this.lastMat = new THREE.ShaderMaterial({ ...quad, name: 'aoApply', uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
       fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse, tAO; uniform float intensity; uniform vec4 wb;\n${CLEAN}
-        void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( develop( vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ), wb ) * mix( vec3( 1.0 ), texture2D( tAO, vUv ).rgb, intensity ), 1.0 ); }` });
-    this.lastMat.uniforms.wb.value = whiteBalance; this.lastMat.uniforms.tAO.value = this.pdRenderTarget.texture;
+        void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( develop( vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ), wb ) * mix( 1.0, texture2D( tAO, vUv ).r, intensity ), 1.0 ); }` });
+    this.lastMat.uniforms.wb.value = whiteBalance; this.lastMat.uniforms.tAO.value = this.pdRenderTarget.texture; this.setSize(w, h);
   }
   /** the depth of the picture that is being worked on (it changes between two buffers) */
-  set depth(t) { this.depthTexture = this.copyMat.uniforms.tDepth.value = t; const q = this.plainDepth?.texture || t; this.gtaoMaterial.uniforms.tDepth.value = this.pdMaterial.uniforms.tDepth.value = this.normalMat.uniforms.tDepth.value = q; }
+  set depth(t) { this.depthTexture = this.gtaoMaterial.uniforms.tDepth.value = this.normalMat.uniforms.tDepth.value = this.smallMat.uniforms.tDepth.value = t; }
   render(renderer, writeBuffer, readBuffer) {
-    const u = this.gtaoMaterial.uniforms, c = this.camera; u.cameraNear.value = c.near; u.cameraFar.value = c.far; u.cameraProjectionMatrix.value.copy(c.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse); u.cameraWorldMatrix.value.copy(c.matrixWorld);
-    this.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse);
-    if (this.plainDepth) this._renderPass(renderer, this.copyMat, this.plainDepth);
+    const u = this.gtaoMaterial.uniforms, c = this.camera; u.cameraProjectionMatrix.value.copy(c.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse); this.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse);
+    if (this.far) this._renderPass(renderer, this.smallMat, this.far);
     this._renderPass(renderer, this.normalMat, this.normalTarget);
-    this._renderPass(renderer, this.gtaoMaterial, this.gtaoRenderTarget, 0xffffff, 1.0);
-    this._renderPass(renderer, this.pdMaterial, this.pdRenderTarget, 0xffffff, 1.0);
+    this._renderPass(renderer, this.gtaoMaterial, this.gtaoRenderTarget);
+    const p = this.pdMaterial.uniforms; p.tDiffuse.value = this.gtaoRenderTarget.texture; p.way.value.set(1, 0); this._renderPass(renderer, this.pdMaterial, this.rows); p.tDiffuse.value = this.rows.texture; p.way.value.set(0, 1); this._renderPass(renderer, this.pdMaterial, this.pdRenderTarget);
     this.lastMat.uniforms.tDiffuse.value = readBuffer.texture; this.lastMat.uniforms.intensity.value = this.blendIntensity;
     this._renderPass(renderer, this.lastMat, this.renderToScreen ? null : writeBuffer);
   }
-  setSize(w, h) { super.setSize(w, h); this.normalTarget?.setSize(w, h); this.plainDepth?.setSize(w, h); }
-  dispose() { super.dispose(); this.normalTarget.dispose(); this.plainDepth?.dispose(); this.copyMat.dispose(); this.normalMat.dispose(); this.lastMat.dispose(); }
+  setSize(w, h) { super.setSize(w, h); this.normalTarget?.setSize(w, h); this.rows?.setSize(w, h); this.far?.setSize(Math.max(1, (w >> 1) + (w >> 2)), Math.max(1, h >> 1)); }
+  dispose() { super.dispose(); for (const k of ['normalTarget', 'rows', 'far', 'smallMat', 'normalMat', 'lastMat']) this[k]?.dispose(); }
 }
