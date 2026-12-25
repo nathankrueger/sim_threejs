@@ -71,7 +71,7 @@ export class App {
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
     this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : attempt.level ? 1.5 : 2 }[this.quality] ?? 1.5);
     this._pr = this._prBase = Math.min(this._prMax, this.quality === 'mobile' ? 1.5 : 9);      // a phone starts at one and a half; a quick one goes up from there by itself (governor.js)
-    r.setPixelRatio(this._pr);
+    r.setPixelRatio(this._prMax);                                      // the canvas always has room for the most pixels, only the buffers under it change
     r.setSize(container.clientWidth, container.clientHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -255,10 +255,10 @@ export class App {
     // Fisheye: when zoomed far out (pinch / wheel in walk & seat views) the wide rectilinear
     // image is re-mapped equidistantly (centre larger, edges compressed) like a GoPro lens
     this.fisheye = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, strength: { value: 0 }, tanV: { value: 0.5 }, aspect: { value: 1 } },
+      uniforms: { tDiffuse: { value: null }, strength: { value: 0 }, tanV: { value: 0.5 }, aspect: { value: 1 }, part: { value: new THREE.Vector4(0, 0, 1, 1) }, from: { value: new THREE.Vector4(0, 0, 1, 1) } },      // part: which part of the screen is drawn (middle, half size); from: which part of the picture under it there is (sharp.js)
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       // the middle of the picture is stretched here: read it with a sharp (Catmull-Rom) filter, kept inside the range of the pixels around it
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float strength, tanV, aspect; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float strength, tanV, aspect; uniform vec4 part, from; varying vec2 vUv;
         vec4 sharp( vec2 uv ) {
           vec2 sz = vec2( textureSize( tDiffuse, 0 ) ), p = uv * sz, c = floor( p - 0.5 ) + 0.5, f = p - c;
           vec2 w0 = f * ( -0.5 + f * ( 1.0 - 0.5 * f ) ), w1 = 1.0 + f * f * ( -2.5 + 1.5 * f ), w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), w3 = f * f * ( -0.5 + 0.5 * f ), w12 = w1 + w2;
@@ -269,10 +269,10 @@ export class App {
           return clamp( q, min( min( a, b ), min( d, e ) ), max( max( a, b ), max( d, e ) ) );
         }
         void main() {
-          vec2 p = vUv * 2.0 - 1.0; float r = length(vec2(p.x * aspect, p.y)) * tanV;
+          vec2 p = part.xy + ( vUv * 2.0 - 1.0 ) * part.zw; float r = length(vec2(p.x * aspect, p.y)) * tanV;
           float rc = tanV * sqrt(1.0 + aspect * aspect), thc = atan(rc);
           float f = r > 1e-5 ? tan(r / rc * thc) / r : thc / rc;
-          gl_FragColor = sharp( 0.5 + 0.5 * p * mix(1.0, f, strength) ); }`,
+          gl_FragColor = sharp( 0.5 + 0.5 * ( p * mix(1.0, f, strength) - from.xy ) / from.zw ); }`,
     });
     this.fisheye.enabled = false;
     comp.addPass(this.fisheye);
