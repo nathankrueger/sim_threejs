@@ -22,11 +22,19 @@ const alone = (why) => { console.warn('[download] without a helper:', why); try 
 function hire() {
   try { helper = new Loader(); helper.onerror = (e) => alone(e.message || 'it did not start'); helper.onmessage = ({ data: { id, out, error, got, total, at } }) => { const q = asked.get(id); if (!q) return; if (got !== undefined) { news(q.rec, got, total, at); return; } asked.delete(id); if (error) q.no(new Error(error)); else q.ok(out); }; } catch (e) { alone(e.message); }
 }
+// every file has a second name with a stamp made of its content (vite.config.js): the browser may keep it for good, and nobody asks the server for it again
+const FILES = typeof __FILES__ !== 'undefined' ? __FILES__ : {}, plain = (url) => url.split('?')[0].slice(1);
+// Which of the big ones does this browser have? Noted when they have arrived. With them in hand the page takes the full pictures at once; and a line cannot be judged by files that came from the browser's own store
+const BIG = ['env/forest_slope_8k.webp', 'env/forest_4k.hi', 'gi/gi_rest.bin', ...['forrest_ground_03', 'forest_ground_04'].flatMap((b) => ['Diffuse', 'nor_gl'].map((m) => `tex/${b}_${m}_2k.jpg`))], WOOD = Object.keys(FILES).filter((f) => /^mat\/[^/]+$/.test(f));
+const mine = (() => { try { return new Set(JSON.parse(localStorage.getItem('files') || '[]')); } catch { return new Set(); } })(), have = (list) => list.length > 0 && list.every((f) => FILES[f] && mine.has(FILES[f]));
+const noted = () => { try { localStorage.setItem('files', JSON.stringify(files.filter((f) => f.done && !f.failed).map((f) => FILES[plain(f.url)]).filter(Boolean).concat([...mine].filter((n) => Object.values(FILES).includes(n))))); } catch { /* private window */ } };
+
 /** one file, as `as` (fetcher.js: blob, json, bytes, bitmap, light); tries again when the line drops */
 function get(url, as, { opening = false, ...o } = {}) {
-  const rec = { url, opening, got: 0, total: 0, done: false, t0: clock(), t1: 0 }; files.push(rec); if (helper === null && typeof Worker === 'function') hire();
-  return new Promise((ok, no) => { const q = { what: { url: new URL(url, location.href).href, as, ...o }, rec, ok, no }; if (!helper) own(q); else { asked.set(++count, q); try { helper.postMessage({ id: count, what: q.what }); } catch (e) { alone(e.message); } } })
-    .then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = true; rec.total = rec.got; throw e; });
+  const kept = FILES[plain(url)], rec = { url, opening, got: 0, total: 0, done: false, t0: clock(), t1: 0 }; files.push(rec); if (helper === null && typeof Worker === 'function') hire();
+  const ask = (from, more) => new Promise((ok, no) => { const q = { what: { url: new URL(from, location.href).href, as, ...o, ...more }, rec, ok, no }; if (!helper) own(q); else { asked.set(++count, q); try { helper.postMessage({ id: count, what: q.what }); } catch (e) { alone(e.message); } } });
+  return (kept ? ask('/assets/' + kept, { init: undefined }).catch(() => ask(url)) : ask(url))                      // (a page of an older build may ask for a name that has gone)
+    .then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = rec.failed = true; rec.total = rec.got; throw e; });
 }
 export const getJSON = (url, o) => get(url, 'json', o);
 export const getBytes = (url, o) => get(url, 'bytes', o);
@@ -57,7 +65,7 @@ export function startDownloads({ full, photo = true, gi = true }) {
   const D = {}, first = { opening: true }, ground = ['forrest_ground_03', 'forest_ground_04'].flatMap((b) => ['Diffuse', 'nor_gl'].map((m) => `${b}_${m}`));
   const all = (o) => Promise.all(Object.values(o)).then((v) => Object.fromEntries(Object.keys(o).map((k, i) => [k, v[i]])));
   // a quick line (measured on the wood): skip the small copies, the full ones are here before the rig is built
-  const t = files.filter((f) => f.done && f.opening), rate = t.reduce((m, f) => m + f.got, 0) / Math.max(1, Math.max(...t.map((f) => f.t1)) - Math.min(...t.map((f) => f.t0))) * 1000, quick = full && rate > 6e6;
+  const t = files.filter((f) => f.done && f.opening), rate = t.reduce((m, f) => m + f.got, 0) / Math.max(1, Math.max(...t.map((f) => f.t1)) - Math.min(...t.map((f) => f.t0))) * 1000, quick = full && (have(BIG) || (!have(WOOD) && rate > 6e6));
   const forest = (res, big, o) => all({ info: getJSON('/env/forest.json', { init: { cache: 'no-cache' }, ...o }).then((j) => j[res]), image: getImage(`/env/${big}`, { ...o, chip: full }), hi: getBytes(`/env/forest_${res}.hi`, o) });
   const fine = (o) => Promise.all(ground.map((n) => getImage(`/tex/${n}_2k.jpg`, { ...o, chip: true }))).then((v) => Object.fromEntries(ground.map((n, i) => [n, v[i]])));
   if (photo && quick) { D.photo = D.photoFull = watch(forest('4k', 'forest_slope_8k.webp', first)); D.ground = D.groundFull = watch(fine(first)); }
@@ -69,6 +77,7 @@ export function startDownloads({ full, photo = true, gi = true }) {
     const big = opening.then(() => forest('4k', 'forest_slope_8k.webp')); D.photoFull = watch(big);
     D.groundFull = watch(Promise.allSettled([big, D.giRest]).then(() => fine()));
   }
+  Promise.allSettled([opening, D.photoFull?.promise, D.groundFull?.promise, D.giRest]).then(noted);
   return D;
 }
 
