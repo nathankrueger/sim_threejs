@@ -54,11 +54,13 @@ export function buildTV(ctx) {
   put(pin, cyl(0.0034, TU + 0.030, zinc, 16), 0, 0.0025, 0); put(pin, cyl(0.0046, 0.0040, black, 16), 0, TU / 2 + 0.0145, 0); put(pin, cyl(0.0058, 0.0035, zinc, 20), 0, -TU / 2 - 0.0030, 0); put(pin, cyl(0.0042, 0.0070, zinc, 16), 0, -TU / 2 - 0.0085, 0);
   put(arm1, cyl(0.0068, 0.0012, dark, 24), PIN.x, TU / 2 + 0.0004, 0); put(arm1, cyl(0.0068, 0.0012, dark, 24), PIN.x, -TU / 2 - 0.0004, 0);      // the holes' rims
   put(pin, new THREE.Mesh(new THREE.TorusGeometry(0.0100, 0.0009, 8, 32).rotateY(1.25), zinc), 0.0008, -TU / 2 - 0.0185, 0.001);
-  const strapG = new THREE.Group(); strapG.position.y = -TU / 2 - 0.0225; pin.add(strapG); const LEN = 0.150; let strap;
-  { const st = new THREE.PlaneGeometry(0.024, LEN, 2, 18), q = st.attributes.position; for (let i = 0; i < q.count; i++) { const v = (LEN / 2 - q.getY(i)) / LEN; q.setZ(i, 0.007 * Math.sin(v * 3.4) + 0.002 * Math.sin(v * 9)); q.setX(i, q.getX(i) * (v < 0.10 ? 0.62 + v * 3.8 : 1) + 0.004 * v * v); q.setY(i, -v * LEN); } st.computeVertexNormals();
+  const strapG = new THREE.Group(); strapG.position.y = -TU / 2 - 0.0225; pin.add(strapG); const LEN = 0.370, SHORT = 0.190; let strap;      // it hangs far down over the edge of the cubby in front of its door (3088, 3090)
+  { const st = new THREE.PlaneGeometry(0.024, LEN, 2, 18), q = st.attributes.position; for (let i = 0; i < q.count; i++) { const v = (LEN / 2 - q.getY(i)) / LEN; q.setZ(i, 0.007 * Math.sin(v * 3.4) + 0.002 * Math.sin(v * 9)); const w = q.getX(i) * (v < 0.04 ? 0.62 + v * 9.5 : 1), a = 0.85 * Math.sin(v * 3.6); q.setX(i, w * Math.cos(a) + 0.006 * v * v); q.setZ(i, q.getZ(i) + w * Math.sin(a)); q.setY(i, -v * LEN); } st.computeVertexNormals();
     strap = put(strapG, new THREE.Mesh(st, new THREE.MeshStandardMaterial({ name: 'tvStrap', color: 0x141416, roughness: 0.95, side: THREE.DoubleSide })), 0, 0.0065, 0); strap.name = 'tvStrap';
     put(strapG, new THREE.Mesh(new THREE.TorusGeometry(0.0066, 0.0021, 12, 28), mat('brass')), 0, -0.0055, 0.0022).name = 'tvEyelet'; }
-  const pinSet = (t) => { pin.position.y = -PIN.draw * t; strap.scale.y = 1 - t * PIN.draw / LEN; };                  // drawn, the strap bunches up on the cabinet below
+  // drawn, or with the arm over the cubby, the strap bunches up on what is below it; the cubby's door lifts it as it opens
+  let drawn = 0, lifted = 0; const hang = () => { const z = J0.z - Math.sin(arm1.rotation.y) * PIN.x, over = Math.min(1, Math.max(0, (z - 0.700) / 0.050)); strap.scale.y = Math.min(1 - drawn * PIN.draw / LEN, lerp(1, SHORT / LEN, Math.max(over, lifted))) - 0.0001 * drawn; }, pinSet = (t) => { drawn = t; pin.position.y = -PIN.draw * t; hang(); };
+  ctx.tvStrapLift = (e) => { lifted = Math.min(1, e * 6); hang(); };
   // TV end: pivot under the upper tube, tilt block, and a moulded plate that lies flat on the TV's back: four lobes with a hole each (100 mm apart), ribs towards them, four
   // screws in the inner pattern (75 mm). It holds the TV 3.5 cm above its middle (3086, 3090)
   const head = new THREE.Group(); head.position.set(L2, TU + 0.002, 0); arm2.add(head);
@@ -75,7 +77,9 @@ export function buildTV(ctx) {
   // TV: thin gloss front frame, raised matte housing behind it with a stepped bay for the connectors, slots along its top
   const tv = new THREE.Group(); tv.position.set(BACK + 0.0430, -0.035, 0); tilt.add(tv);
   const W = 0.556, H = 0.335;
-  const body = new THREE.Mesh(boxGeo(0.018, H, W, { r: 0.0055 }), mat('plasticBlackGloss'));
+  // gloss frame, 1.4 cm at the sides, 2.7 below where the badge sits; a fine raised edge round the screen catches the light; a small button at the lower right (3088, 3085)
+  const SW = W - 0.029, SH = H - 0.039, sY = 0.0075, edge = (y, z, h, w) => [boxGeo(0.0024, h, w, { r: 0.0007 }), [0.0092, y, z]];
+  const body = new THREE.Mesh(mergeAt([[boxGeo(0.018, H, W, { r: 0.0055 }), [0, 0, 0]], ...[-1, 1].flatMap((k) => [edge(sY + k * (SH / 2 + 0.0008), 0, 0.0018, SW + 0.0034), edge(sY, k * (SW / 2 + 0.0008), SH, 0.0018)]), [boxGeo(0.0020, 0.0060, 0.0080, { r: 0.0006 }), [0.0092, -H / 2 + 0.0125, -W / 2 + 0.036]]]), mat('plasticBlackGloss'));
   body.castShadow = true;
   tv.add(body);
   { const shell = new THREE.MeshStandardMaterial({ name: 'tvBack', color: 0x121314, roughness: 0.72 }), deep = new THREE.MeshStandardMaterial({ name: 'tvBay', color: 0x060607, roughness: 0.8 }), silver = new THREE.MeshStandardMaterial({ name: 'tvPorts', color: 0x8b8d8f, roughness: 0.55, metalness: 0.3 });
@@ -87,20 +91,20 @@ export function buildTV(ctx) {
     for (const z of [-0.012, 0.004, 0.020]) put(tv, cyl(0.0032, 0.006, zinc, 14), -0.0260, -hh + 0.0650, z);
     const vc = document.createElement('canvas'); vc.width = 512; vc.height = 32; const q = vc.getContext('2d'); q.fillStyle = '#17181a'; q.fillRect(0, 0, 512, 32); q.fillStyle = '#030303'; for (let i = 0; i < 64; i++) q.fillRect(i * 8 + 2, 4, 3, 24); const vt = new THREE.CanvasTexture(vc); vt.anisotropy = 8; vt.colorSpace = THREE.SRGBColorSpace;
     put(tv, new THREE.Mesh(new THREE.PlaneGeometry(W * 0.62, 0.011).rotateY(-Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'tvVents', map: vt, roughness: 0.8 })), -0.0433, hh - 0.020, 0); }
-  const scr = lcd(W - 0.02, H - 0.028, 512, 300, { glow: 0.9 });
+  const scr = lcd(SW, SH, 512, 300, { glow: 0.9 });
   scr.mesh.rotation.y = Math.PI / 2;
-  scr.mesh.position.set(0.0095, 0.004, 0);
+  scr.mesh.position.set(0.0095, sY, 0);
   tv.add(scr.mesh);
-  const logo = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#bbb'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('JENSEN', 64, 19); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.y = Math.PI / 2; m.position.set(0.0093, -H / 2 + 0.008, 0); m.userData.noPick = true; return m; })();
-  tv.add(logo);
-  const led = new THREE.Mesh(new THREE.CircleGeometry(0.002, 8), new THREE.MeshStandardMaterial({ color: 0x200000, emissive: 0xff2000, emissiveIntensity: 1.2 }));
-  led.rotation.y = Math.PI / 2; led.position.set(0.0095, -H / 2 + 0.008, W / 2 - 0.03); tv.add(led);
+  // the maker's oval: white ring and letters on black (3085, 3088). Nothing glows while the TV is off
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#d8d8d4'; g.beginPath(); g.ellipse(128, 48, 122, 44, 0, 0, 7); g.fill(); g.fillStyle = '#0a0a0b'; g.beginPath(); g.ellipse(128, 48, 113, 36, 0, 0, 7); g.fill();
+    g.fillStyle = '#dededa'; g.font = '700 47px "Times New Roman", Georgia, serif'; g.textAlign = 'center'; g.save(); g.translate(128, 64); g.scale(172 / g.measureText('JENSEN').width, 1); g.fillText('JENSEN', 0, 0); g.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.040, 0.0150).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'tvBadge', map: t, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.set(0.0094, -H / 2 + 0.0132, 0); m.userData.noPick = true; tv.add(m); }
 
   // ---- pose blending
   const cur = { ...POSES.stowed };                                       // starts stowed (user)
   let from = { ...cur }, to = { ...cur }, poseName = 'stowed';
   const applyPose = (p) => {
-    arm1.rotation.y = p.a0;
+    arm1.rotation.y = p.a0; hang();
     arm2.rotation.y = p.a1 - p.a0;
     head.rotation.y = p.psi - p.a1;
     tilt.rotation.z = p.tilt;
@@ -152,7 +156,7 @@ export function buildTV(ctx) {
     playSfx('beep', tv, { zone: 'camper', volume: 0.3 });
   };
   app.devices.tv = { power, isOn: () => st.on };
-  registerInteractable([scr.mesh, led], {
+  registerInteractable([scr.mesh], {
     id: 'tv.power', label: 'TV power', group: G,
     action: () => power(!st.on),
     state: () => (st.on ? `On · ${channels[st.ch]}` : 'Off'),
@@ -164,8 +168,6 @@ export function buildTV(ctx) {
   let acc = 0;
   app.onUpdate((dt, t) => {
     if (st.on && !has12V()) st.on = false;
-    led.material.emissive.setHex(st.on ? 0x30a0ff : 0xff2000);
-    led.material.emissiveIntensity = has12V() ? 1.5 : 0;
     scr.mat.emissiveIntensity = st.on ? 0.9 : 0;
     setLoad('tv', st.on ? 2.5 : 0);
     const vol = st.on && st.boot <= 0 ? 1 : 0;
