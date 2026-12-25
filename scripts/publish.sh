@@ -26,5 +26,5 @@ echo "published: $(git -C "$WT" log -1 --format='%h %s' | cut -c1-90)  $(grep -a
 for pid in $(pgrep -f "scripts/serve.py" || true); do
   mapfile -d '' -t a < "/proc/$pid/cmdline" 2>/dev/null || continue
   [ "$(readlink -f "${a[3]:-/none}")" = "$(readlink -f "$LIVE")" ] || continue
-  if [ "$(stat -c %Y "/proc/$pid")" -lt "$(git -C "$REPO" log -1 --format=%ct -- scripts/serve.py)" ]; then echo "NOTE: the server on port ${a[2]} (process $pid) runs an older scripts/serve.py than this version: restart it with the same arguments"; fi
+  if [ "$(( $(date +%s) - $(ps -o etimes= -p "$pid") ))" -lt "$(git -C "$REPO" log -1 --format=%ct -- scripts/serve.py)" ]; then echo "NOTE: the server on port ${a[2]} (process $pid) runs an older scripts/serve.py than this version: restart it with the same arguments"; fi
 done
