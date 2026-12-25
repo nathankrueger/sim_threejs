@@ -76,7 +76,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - The bed-end kitchen base is a drawer only; there is no door under it (the user called the modeled door fake).
 
 ## Measured fronts (2026-12-23; 3092, 3103, 6178, 5603, 3101)
-- One pull everywhere: 16 cm between its feet, gunmetal, stepped feet. No longer or shorter ones.
+- One pull everywhere: 16 cm over all (14.5 cm between the middles of its feet; 6178, 3096), gunmetal, stepped feet. No longer or shorter ones.
 - All drawer fronts are plain slabs with the grain across; only doors have a frame and panel.
 - Counter front, range → bed: sink tray 50 cm wide over a pair of doors (59 cm for both), water-heater switches beside the tray, 9 cm of panel, forward drawer 52 cm, full-width box.
 - Sink doors, the drawer under the oven and its neighbours end 20 cm above the floor. The panel runs down to the floor; no toe kick. In front of it 1 cm of floor shows before the carpet begins (3101, 2817).
@@ -84,6 +84,8 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Two boards at the foot: the sink's, and one from there to the partition that carries the drawer under the oven. Between them a fine seam (3103).
 - Inside the sink cabinet the floor is flat and just above the camper's floor (user).
 - Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
+- Drawers run on slim zinc slides along the lower edge of their sides; pulled out, a middle piece shows half the way (3108).
+- Roller catches with a small strike on the back of the door: pantry (3108), wardrobe (3071), lift-up doors (3091, 3109). No photo shows the others from behind: left out there.
 - Over the hood: the small door ends at y 3.082, the hood's steel lip runs from 3.024 to 3.065 and its underside falls 7.3 cm from there to the wall (6178, 3091).
 - Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
 - Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).

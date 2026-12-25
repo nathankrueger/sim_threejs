@@ -22,14 +22,14 @@ export function buildFridge(ctx) {
   const run = makeRun(root, '-z', K.KF);
   const [wx0, wx1] = KITCHEN.fridgeX;
   const x0 = -wx1 + 0.008, x1 = -wx0 - 0.008;    // local x
-  const yb = K.CT - 0.480, yt = K.CT + 0.931;     // tall 2-door, nearly to the ceiling (3108), its foot well above the floor (6518)
+  const yb = K.CT - 0.480, yt = K.CT + 0.939;     // tall 2-door, nearly to the ceiling (3108), its foot well above the floor (6518)
   const D = 0.56;
   const split = yb + (yt - yb) * 0.66;             // freezer above
   const w = x1 - x0, cx = (x0 + x1) / 2;
   const black = new THREE.MeshPhysicalMaterial({ color: 0x060607, roughness: 0.12, specularIntensity: 0.9, clearcoat: 0 });                 // black glass
   const steel = new THREE.MeshStandardMaterial({ color: 0x33363b, metalness: 0.75, roughness: 0.38 });                                   // slim dark door frames (3108)
   const satin = new THREE.MeshPhysicalMaterial({ color: 0x141415, roughness: 0.48, specularIntensity: 0.7 });                             // the surround they sit in (6518)
-  const RIM = { l: 0.030, r: 0.024, t: 0.028, b: 0.030 };
+  const RIM = { l: 0.016, r: 0.018, t: 0.038, b: 0.058 };                                                                                 // what shows round the doors: slim at the sides, a deep rail at the foot, on top the header and a dark gap (5576, 3108, 6518)
   const frameM = lmat('black');
   const liner = lmat('linerWhite');
 
@@ -52,7 +52,12 @@ export function buildFridge(ctx) {
   const fA = yb + T, fZ = split - 0.014, zA = split + 0.014, zZ = yt - T;
   cav(fA, fZ); cav(zA, zZ);
   // black surround around both doors
-  for (const [a, b, c, d] of [[x0, x1, yt - RIM.t, yt], [x0, x1, yb, yb + RIM.b], [x0, x0 + RIM.l, yb + RIM.b, yt - RIM.t], [x1 - RIM.r, x1, yb + RIM.b, yt - RIM.t]]) run.add(meshBox(b - a, d - c, 0.026, satin, [(a + b) / 2, (c + d) / 2, 0.0115], { r: 0.002 }));
+  for (const [a, b, c, d] of [[x0, x1, yb, yb + RIM.b], [x0, x0 + RIM.l, yb + RIM.b, yt - RIM.t], [x1 - RIM.r, x1, yb + RIM.b, yt - RIM.t]]) run.add(meshBox(b - a, d - c, 0.026, satin, [(a + b) / 2, (c + d) / 2, 0.0115], { r: 0.002 }));
+  // header: a strip of dark brushed metal as proud as the doors, the maker's name in its middle; under it 9 mm of shadow before the freezer door begins (5576, 3108)
+  run.add(meshBox(w, RIM.t - 0.003, 0.006, frameM, [cx, yt - RIM.t / 2, 0.0025], { cast: false }), meshBox(w, 0.029, 0.041, steel, [cx, yt - 0.0145, 0.0205], { r: 0.0015 }));
+  { const c = document.createElement('canvas'); c.width = 400; c.height = 72; const q = c.getContext('2d'); q.fillStyle = q.strokeStyle = '#b9bcbf'; q.font = '700 50px Arial, Helvetica, sans-serif'; q.textBaseline = 'middle'; q.fillText('DOMETIC', 78, 38, 310); q.lineWidth = 9; q.beginPath(); q.moveTo(52, 14); q.lineTo(22, 36); q.lineTo(52, 58); q.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0440, 0.0079), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.set(cx, yt - 0.0145, 0.0412); m.userData.noPick = true; m.name = 'fridgeName'; run.add(m); }
+  { const sc = new THREE.CylinderGeometry(0.0034, 0.0036, 0.0016, 14).rotateX(Math.PI / 2); run.add(new THREE.Mesh(mergeAt([[x0 + 0.014, 0.040], [x0 + 0.030, 0.028], [x1 - 0.014, 0.040], [x1 - 0.030, 0.028]].map(([x, y]) => [sc, [x, yb + y, 0.0250]])), mat('stainlessDark'))); }      // two small screws at either end of the foot rail (6518)
   // the ledge inside the surround that the doors' gaskets close on, 5 mm wide: without it one saw past a shut door into the white inside
   for (const [a, b, c, d] of [[x0 + 0.015, x0 + RIM.l + 0.005, yb + 0.015, yt - 0.015], [x1 - RIM.r - 0.005, x1 - 0.015, yb + 0.015, yt - 0.015], [x0 + 0.015, x1 - 0.015, yb + 0.015, yb + RIM.b + 0.005], [x0 + 0.015, x1 - 0.015, yt - RIM.t - 0.005, yt - 0.015]]) run.add(meshBox(b - a, d - c, 0.004, satin, [(a + b) / 2, (c + d) / 2, -0.0030], { cast: false }));
   // evaporator fins at the back top of the fridge (absorption fridge look)
@@ -127,19 +132,20 @@ export function buildFridge(ctx) {
     app.onUpdate(() => { const pair = freezer.raw < 0.001 && fridge.raw < 0.001; glass.visible = pair; freezer.glass.visible = fridge.glass.visible = !pair; });
   }
 
-  // ---- interior light (lens on the right inner wall, 6518)
+  // ---- interior light (lens on the right inner wall, 6518). A small bulb: at seven times its strength the lining burned out to plain white, and because the eye settles on
+  // the brightest part of what it sees, the room went dark as soon as the open box filled the view
   const lens = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, fZ - 0.1, -0.16], { cast: false });
   run.add(lens);
-  const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.24, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
+  const fl = createLight({ id: 'int.fridgeLight', label: 'Fridge light', group: 'Lights', parent: run, position: [cx, fZ - 0.1, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.036, distance: 1.3, lenses: [lens], lensGlow: 1.2, register: false });
   const boxOf = (fx, ya, yz, door) => { if (fx.light) fx.light.userData.cell = { min: [-(x1 - T), ya, K.KF], max: [-(x0 + T), yz, K.KF + D], hinge: lightHinge, angle: () => door.pivot.rotation.y }; };      // rig axes (the run is turned round): its light leaves only through its own doorway
   boxOf(fl, fA, fZ, fridge);
   // the freezer has a lamp of its own (user; no photo shows it open): the same lens on the same wall, in the upper half
   const lensZ = meshBox(0.012, 0.05, 0.03, new THREE.MeshStandardMaterial(), [x1 - T - 0.012, zZ - 0.13, -0.16], { cast: false }); run.add(lensZ);
-  const fz = createLight({ id: 'int.freezerLight', label: 'Freezer light', group: 'Lights', parent: run, position: [cx + 0.06, zZ - 0.15, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.12, distance: 1.3, lenses: [lensZ], lensGlow: 1.2, register: false });
+  const fz = createLight({ id: 'int.freezerLight', label: 'Freezer light', group: 'Lights', parent: run, position: [cx + 0.06, zZ - 0.15, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.050, distance: 1.3, lenses: [lensZ], lensGlow: 1.2, register: false });
   boxOf(fz, zA, zZ, freezer);
 
   // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
-  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.040, -0.0092); run.add(panelG);
+  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.053, -0.0092); run.add(panelG);
   const strip = plate(0.16, 0.016, 0.004, 0.004, lmat('blackMatte')); strip.position.z = 0.004; panelG.add(strip);
   const leds = ['AUTO', 'LP', 'AC'].map((_, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), new THREE.MeshStandardMaterial({ color: 0x0a1a0a, emissive: 0x30ff60, emissiveIntensity: 0 })); l.position.set(-0.05 + i * 0.025, 0, 0.0045); panelG.add(l); return l; });
   const mode = { m: 'auto' };

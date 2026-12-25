@@ -16,12 +16,14 @@ import { selfGain } from '../../../core/outgain.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, hasPropane, has12V, setPropaneDraw } from '../../../core/systems.js';
 import { roundedRectShape } from '../../../core/geom.js';
-import { K, lmat, meshBox, boxGeo, mergeAt, slab } from '../kit.js';
+import { K, lmat, mergeAt, slab } from '../kit.js';
 import { KITCHEN } from './cabinets.js';
 import { grateGeometry, castIron, GRATE, WELLS } from './grate.js';
 import { burnerMeshes, HEAD_R, PORT_Y, IGNITER } from './burner.js';
 import { burnerFlames } from './flames.js';
 import { buildPan, buildFrame } from './cooktop-pan.js';
+import { buildKnobs, DIAL } from './knobs.js';
+import { buildCover } from './cooktop-cover.js';
 import { ovenHandle, footStrip, doorInside, ovenHinges } from './oven-front.js';
 import { ovenTowels } from './towels.js';
 import { ovenInside, TUBE } from './oven-inside.js';
@@ -35,8 +37,6 @@ const DEPTH = 0.50;
 const TOP = 0.006;                  // frame / closed-glass top above the counter surface
 const PAN = -0.052;                 // floor of the burner pan, 50 mm under the grate top (3100)
 const GRATE_Y = -0.002;             // grate top, just under the glass
-const COVER_Y = TOP;
-const PANE_D = 0.2;
 const OVEN = { w: 0.458, h: 0.232, d: 0.420, y: RANGE_BOTTOM + 0.128 }, OVEN_Z = -0.021;      // clear cavity: 458 × 232 mm at the mouth (3101), its floor 12.8 cm above the range's underside
 const HOLE = { x: 0.2435, z0: -0.436, z1: -0.032 };   // frame opening (local): 23 mm side rails, 40 mm front band (3098 rectified)
 const BACK = -0.4135;               // back edge of the grate
@@ -61,7 +61,6 @@ export function buildRange(ctx) {
   root.add(g);
 
   const steel = mat('stainless');
-  const knobMetal = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, metalness: 0.95, roughness: 0.32 });
 
   // ---------------------------------------------------------------- body
   // hollow: walls round the oven's cavity, a black enamel frame round its mouth (3101)
@@ -103,82 +102,17 @@ export function buildRange(ctx) {
   });
 
   // ---------------------------------------------------------------- knobs (LED rings)
-  const knobXs = [-0.218, -0.133, -0.048, 0.037, 0.122];
-  const knobGeo = mergeAt([
-    [new THREE.CylinderGeometry(0.019, 0.021, 0.014, 32), [0, 0.007, 0]],
-    [new THREE.CylinderGeometry(0.016, 0.019, 0.006, 32), [0, 0.017, 0]],
-    [boxGeo(0.011, 0.022, 0.036, { r: 0.004 }), [0, 0.028, 0]],
-  ]);
-  const ringGeo = new THREE.TorusGeometry(0.0215, 0.0018, 8, 40);
-  const knobs = knobXs.map((x, i) => {
-    const holder = new THREE.Group();
-    holder.position.set(x, 0, 0);
-    panel.add(holder);
-    holder.rotation.x = Math.PI / 2;  // knob axis along panel normal (+z of panel)
-    const knob = new THREE.Mesh(knobGeo, knobMetal);
-    knob.castShadow = true;
-    holder.add(knob);
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, emissive: 0x2a5cff, emissiveIntensity: 0, roughness: 0.25 });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.001;
-    ring.layers.set(DIRECT);      // not in the picture the room's gloss mirrors: the red rings shone from the oven's walls, its open door and the fridge's edge (user)
-    holder.add(ring);
-    return { holder, knob, ring, ringMat };
-  });
-  // panel legends: OFF ticks / dot-position marks (small dark decals)
-  const legend = (x, kind) => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = '#222'; x2.font = 'bold 15px sans-serif'; x2.textAlign = 'center';
-    if (kind === 'ign') { x2.fillText('⚡', 64, 22); x2.fillText('IGNITE', 64, 54); }
-    else if (kind === 'oven') { x2.fillText('OVEN', 64, 54); x2.fillText('OFF', 64, 20); }
-    else { x2.fillText('OFF', 64, 20); const dots = { rearLeft: [[40, 40], [56, 40], [48, 52]], front: [[48, 40], [64, 40], [56, 52]], rearRight: [[56, 40], [72, 40], [64, 52]] }[kind]; dots.forEach(([dx, dy], k) => { x2.beginPath(); x2.arc(dx + 8, dy, 4, 0, 7); if (k === (kind === 'front' ? 2 : kind === 'rearLeft' ? 0 : 1)) x2.fill(); else x2.stroke(); }); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.025), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.position.set(x + 0.034, 0.016, 0.0005); m.userData.noPick = true;
-    panel.add(m);
-  };
-  legend(knobXs[0], 'ign'); legend(knobXs[1], 'rearLeft'); legend(knobXs[2], 'front'); legend(knobXs[3], 'rearRight'); legend(knobXs[4], 'oven');
-  app.onUpdate(() => { olRock.rotation.x = ovenLightRef.on ? -0.3 : 0.3; });
+  const { knobs, sw: olr, rock: olRock } = buildKnobs(panel, DIRECT);
   const igniter = knobs[0];
   const ovenKnob = knobs[4];
   state.burners.forEach((b, i) => { b.knob = knobs[i + 1]; });
 
   // ---------------------------------------------------------------- glass cover (2 panes, middle hinge)
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0c0d0e, roughness: 0.04, transparent: true, opacity: 0.58, specularIntensity: 0.6, clearcoat: 0, side: THREE.DoubleSide, depthWrite: false });
-  const rearHinge = new THREE.Group(); rearHinge.position.set(0, COVER_Y, HOLE.z0 + 0.002); g.add(rearHinge);
-  const paneW = 2 * HOLE.x - 0.004, th = 0.005;
-  const mkPane = () => {
-    const pg = new THREE.Group();
-    const p = new THREE.Mesh(new THREE.BoxGeometry(paneW, th, PANE_D - 0.002), glass);   // 2 mm gap at the middle hinge
-    p.position.set(0, -th / 2, PANE_D / 2); p.renderOrder = 2;
-    pg.add(p);
-    return { pg, p };
-  };
-  const rear = mkPane(); rearHinge.add(rear.pg);
-  // back hinge knuckles
-  for (const s of [-1, 1]) rearHinge.add(meshBox(0.024, 0.012, 0.016, lmat('black'), [s * 0.2303, -0.0025, -0.0055]));   // in the corner notches of the vent rail (3098)
-  const midHinge = new THREE.Group(); midHinge.position.set(0, 0, PANE_D); rearHinge.add(midHinge);
-  const front = mkPane(); midHinge.add(front.pg);
-  for (const s of [-1, 1]) midHinge.add(meshBox(0.03, 0.012, 0.014, lmat('black'), [s * 0.17, 0.003, 0]));
-  // warning label on the rear pane (7879)
-  {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = 'rgba(235,235,235,0.85)'; x2.textAlign = 'center';
-    x2.font = 'bold 18px sans-serif'; x2.fillText('WARNING', 256, 20);
-    x2.font = '14px sans-serif'; x2.fillText('DO NOT PLACE PANS ONTO GLASS SURFACE.', 256, 38); x2.fillText('RAISE COVER INTO FULL OPEN POSITION BEFORE USING BURNERS', 256, 56);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.033), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    lbl.rotation.x = -Math.PI / 2; lbl.position.set(0, 0.0006, 0.04); lbl.userData.noPick = true;
-    rear.pg.add(lbl);
-  }
+  const { rear: rearHinge, panes, pose: coverPose } = buildCover(g, TOP);
   const cover = new Actuator({
     duration: 2.4, ease: ease.linear,
     apply: (t) => {
-      const a = ease.inOutCubic(seg(t, 0, 0.47)), b = ease.inOutCubic(seg(t, 0.53, 1));
-      midHinge.rotation.x = -Math.PI * a * 0.985;   // front pane folds back onto the rear pane
-      rearHinge.rotation.x = -Math.PI / 2 * b;      // pair stands upright against the backsplash
+      coverPose(ease.inOutCubic(seg(t, 0, 0.47)), ease.inOutCubic(seg(t, 0.53, 1)));      // the front pane folds back over the rear one (3099), then both stand upright behind the slotted rail (3100)
       state.coverT = t;
     },
     onStart: () => playSfx('click', g, { zone: 'camper', volume: 0.5 }),
@@ -186,7 +120,7 @@ export function buildRange(ctx) {
   });
   const coverUp = () => cover.value === 1 && !cover.moving;
   const anyBurnerOn = () => state.burners.some((b) => b.gas);
-  rearHinge.userData.entry = registerInteractable([rear.p, front.p], {
+  rearHinge.userData.entry = registerInteractable(panes, {
     id: 'kitchen.glassCover', label: 'Glass stove cover', group: G,
     action: () => cover.set(cover.target >= 0.5 ? 0 : 1),
     state: () => (cover.value === 0 ? 'Down' : cover.value === 1 ? 'Up (open)' : cover.value <= 0.5 ? 'Front folded' : 'Moving'),
@@ -248,15 +182,11 @@ export function buildRange(ctx) {
     id: 'kitchen.ovenDoor', label: 'Oven door', group: G,
     action: () => ovenDoor.toggle(), state: () => (ovenDoor.target > 0.5 ? 'Open' : 'Closed'), verb: () => (ovenDoor.target > 0.5 ? 'Close' : 'Open'),
   });
-  // round oven-light rocker at the far right of the knob panel (3101)
-  const olr = new THREE.Group(); olr.position.set(0.21, 0, 0.002); panel.add(olr);
-  olr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 24).rotateX(Math.PI / 2), lmat('black')));
-  const olRock = meshBox(0.012, 0.016, 0.006, lmat('blackMatte'), [0, 0, 0.004], { cast: false }); olr.add(olRock);
   // three positions, like the real one: I = knob lights, O = off, II = oven light. The knob rings are dark otherwise (3098, 3101).
   let rockPos = 0;
   registerInteractable([win, olr], {
     id: 'int.ovenLight', label: 'Range light switch (I knobs · II oven)', group: 'Lights',
-    action: () => { rockPos = (rockPos + 1) % 3; knobLights.on = rockPos === 1; ovenLightManual = rockPos === 2; olRock.rotation.x = [0, 0.22, -0.22][rockPos]; playSfx('switch', g, { zone: 'camper' }); setOvenLight(ovenLightManual); },
+    action: () => { rockPos = (rockPos + 1) % 3; knobLights.on = rockPos === 1; ovenLightManual = rockPos === 2; olRock.rotation.x = [0, 0.16, -0.16][rockPos]; playSfx('switch', g, { zone: 'camper' }); setOvenLight(ovenLightManual); },
     state: () => ['Off', 'I · knob lights', 'II · oven light'][rockPos], verb: () => ['Knob lights', 'Oven light', 'Turn off'][rockPos],
   });
 
@@ -269,7 +199,7 @@ export function buildRange(ctx) {
 
   // ---------------------------------------------------------------- controls
   const coverReason = 'Raise the glass cover into the full open position before using the burners';
-  const knobAngle = (level) => (level > 0 ? -(Math.PI * 0.5 + (1 - level) * Math.PI * 0.6) : 0);
+  const knobAngle = (level) => (level > 0 ? THREE.MathUtils.degToRad(DIAL.high + (1 - level) / 0.65 * (DIAL.low - DIAL.high)) : 0);      // turned against the clock until the right dot stands under the triangle
   function setBurner(b, levelName) {
     const lvl = LEVELS[levelName];
     if (lvl > 0 && !coverUp()) { flash(coverReason); return; }
@@ -334,7 +264,8 @@ export function buildRange(ctx) {
       if (state.igniting <= 0) for (const s of sparks) s.material.opacity = 0;
     }
     // burners
-    let lit = 0, unlitGas = 0, i = 0; const led = 1.1 / Math.max(0.5, app.renderer.toneMappingExposure);      // the rings look the same to the opened eye of a dark room as by day: red is red, not white
+    let lit = 0, unlitGas = 0, i = 0; const led = 0.85 / Math.max(0.5, app.renderer.toneMappingExposure);      // the rings look the same to the opened eye of a dark room as by day: red is red, not white
+    const ringLight = (k, gas) => { const on = has12V() && (gas || knobLights.on); k.ringMat.emissive.setHex(gas ? 0xff1a1a : 0x2a5cff); k.ringMat.emissiveIntensity = on ? (gas ? led : led * 0.8) : 0; k.ringMat.color.setHex(on ? 0x2c2e30 : 0xc6cacc); };      // lit from inside, the clear ring shows its lamp's full colour, not the room's light on top (5576)
     for (const b of state.burners) {
       if (b.lit && !lp) b.lit = false; // flame-out when propane runs out
       b.flame.target = b.lit ? b.level : 0;
@@ -344,8 +275,7 @@ export function buildRange(ctx) {
       setPropaneDraw('burner.' + b.key, b.gas && lp ? b.btu * Math.max(0.3, b.level) : 0);
       // knob rotation + LED ring
       b.knob.knob.rotation.y += (knobAngle(b.level) - b.knob.knob.rotation.y) * Math.min(1, dt * 12);
-      b.knob.ringMat.emissive.setHex(b.gas ? 0xff1a1a : 0x2a5cff);
-      b.knob.ringMat.emissiveIntensity = has12V() ? (b.gas ? led : knobLights.on ? led * 0.8 : 0) : 0;
+      ringLight(b.knob, b.gas);
       fire.set(i, f);
       i++;
     }
@@ -363,11 +293,8 @@ export function buildRange(ctx) {
       // alight it shows no red at all, only a faint blue from the small flames under the baffle (user)
       fire.set(state.burners.length, f * 0.3); blue.visible = f > 0.02; if (blue.visible) blue.material.color.setRGB(0.045, 0.13, 0.60).multiplyScalar(1.1 * f * (1 + 0.04 * Math.sin(t * 21) + 0.03 * Math.sin(t * 34)) * selfGain.value); }
     setPropaneDraw('oven', oven.gas && lp ? (ovenBurning || !oven.lit ? 7100 : 0) : 0);
-    ovenKnob.knob.rotation.y += ((oven.gas ? -(Math.PI * 0.4 + (oven.setF / 500) * Math.PI) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
-    ovenKnob.ringMat.emissive.setHex(oven.gas ? 0xff1a1a : 0x2a5cff);
-    ovenKnob.ringMat.emissiveIntensity = has12V() ? (oven.gas ? led : knobLights.on ? led * 0.8 : 0) : 0;
-    igniter.ringMat.emissive.setHex(0x2a5cff);
-    igniter.ringMat.emissiveIntensity = has12V() && knobLights.on ? led * 0.8 : 0;
+    ovenKnob.knob.rotation.y += ((oven.gas ? THREE.MathUtils.degToRad(DIAL.oven(oven.setF)) : 0) - ovenKnob.knob.rotation.y) * Math.min(1, dt * 10);
+    ringLight(ovenKnob, oven.gas); ringLight(igniter, false);
     // unlit-gas timer (seconds)
     state.leakTime = unlitGas > 0 ? state.leakTime + dt : 0;
     // light + sound

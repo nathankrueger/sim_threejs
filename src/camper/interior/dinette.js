@@ -13,6 +13,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
 import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, meshBox, boxGeo, mergeAt, plate, layTiles } from './kit.js';
+import { dinetteUpperGoods } from './kitchen/cabinet-goods.js';
 import { channelCushion, cushionVinyl, valance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 
@@ -289,14 +290,14 @@ export function buildDinette(ctx) {
   // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Each door's strut is on the viewer's left like the
   // kitchen's (3109 shows the front one); there is no cabinet side behind it, so its foot sits on a cleat behind the frame's edge (inferred: hidden in the photo)
   hollowBox(up6, fx0 + 0.014, fx1 - 0.014, UB + 0.014, UT - 0.014, uDepth, { cap: (z) => K.ceil(0, UFz + z) - 0.006 });
-  ux.forEach(([a, b], i) => liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, catches: [0.030, 0.0182], id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
+  const lids = ux.map(([a, b], i) => liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, catches: [0.030, 0.0182], id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
   for (const [a] of ux) slab(up6, [a - 0.026, UB + 0.0145, -0.060], [a + 0.012, UB + 0.062, -0.0190], ply(), { grain: 'y' }).name = 'strutCleat';
   slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   // a thin pale bead closes the joint between the frame and the wall at both ends (3109, 5576, 3077)
   const bead = new THREE.Mesh(mergeAt([[K.bathX1, 1], [K.bulkX, -1]].map(([x, s]) => { const y0 = UB - 0.022, y1 = K.ceil(0, UFz) - 0.004; return [new THREE.BoxGeometry(0.0030, y1 - y0, 0.0024), [x + s * 0.0013, (y0 + y1) / 2, 0.0010]]; })), lmat('jointBead'));
   bead.name = 'upperEndBead'; bead.receiveShadow = true; up6.add(bead);
-  dishes(up6, ux[0][0] + 0.03, UB + 0.026, uDepth);   // 3109: bowls + plates in the dinette upper
+  const dishes = dinetteUpperGoods(up6, UB + 0.0142, -0.020, -uDepth + 0.0125); dishes.userData.noMerge = true; dishes.visible = false; app.onUpdate(() => { dishes.visible = lids.some((l) => l.act.raw > 0.001); });      // nothing to draw behind shut doors
   ctx.dinetteUppers = { x: [fx0, fx1], bottom: UB - 0.0245, top: UT, face: UFz, window: win.x };
 
   // ---------------------------------------------------------------- Greystokes wall panel around the EXIT window, platform to uppers (3104, 3110)
@@ -322,11 +323,3 @@ export function buildDinette(ctx) {
   return { conv, table, seatAct };
 }
 
-function dishes(run, x0, y0, depth) {
-  const plateM = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.25 });
-  const pg = new THREE.CylinderGeometry(0.12, 0.1, 0.012, 28);
-  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(pg, plateM); p.position.set(x0 + 0.14, y0 - 0.0058 + i * 0.012, -depth / 2); run.add(p); }
-  const bg = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.075, 0.06], [0.073, 0.06], [0.0432, 0.003], [0, 0.003]].map(([r, y]) => new THREE.Vector2(r, y)), 20);      // they stand in each other
-  const bm = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.3 });
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bg, bm); b.position.set(x0 + 0.36, y0 - 0.0118 + i * 0.0075, -depth / 2); run.add(b); }
-}

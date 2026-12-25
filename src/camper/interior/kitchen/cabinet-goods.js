@@ -92,3 +92,24 @@ export function hoodUpperGoods(run, x0, x1, y0) {
   put(run, join([at(carton(0.115, 0.115, 0.060, 0), X(0.16), y + 0.0577, -0.110, 0.10), at(carton(0.215, 0.082, 0.062, 1), X(0.50), y + 0.0415, -0.100, -0.03), at(carton(0.150, 0.060, 0.120, 2), X(0.54), y + 0.1130, -0.135, 0.06, 0, 0.10)]), fronts(), 'hoodBoxes');
   put(run, join([tint(at(lathe([[0, 0], [0.024, 0], [0.026, 0.004], [0.026, 0.080], [0.012, 0.104], [0.012, 0.116]], 28), X(0.84), y, -0.115), 0x9b1f22), tint(at(lathe([[0.0115, 0.1118], [0.0145, 0.112], [0.0145, 0.134], [0, 0.135]], 24), X(0.84), y, -0.115), 0xe7e5df)]), goods(), 'hoodBottle');
 }
+
+/**
+ * Behind the front door of the dinette's upper cabinet (3109): two big cream bowls in each other (the same one stands on the counter in 5576: 27 cm wide, 13 high), a white
+ * speckled cup lying on its side, a stack of shallow bowls that fans out toward the front wall, a straight stack beside it, a small black lid behind them. What the photo hides (the cup's
+ * mouth, the bowls' far sides) is inferred. y0: the cabinet's floor, zf, zb: its front and back. The rear door is shut in 2340, 1488, 3077 and 3103: nothing stands behind it
+ */
+export function dinetteUpperGoods(run, y0, zf, zb) {
+  const list = [], add = (g, c) => list.push(tint(g, c)), N = 9, big = [];
+  { // big bowl: steep sides that round in to a small foot, a bead along the rim; the upper one shows only its band and its inside
+    const H = 0.128, R = 0.1310, foot = 0.052, r = (h) => foot + (R - foot) * (1 - (1 - h) ** 1.7) ** 0.588; big.push([0, 0], [foot - 0.004, 0]); for (let i = 0; i <= N; i++) { const h = (i / N) ** 1.6; big.push([r(h), 0.0008 + h * (H - 0.0088)]); }
+    big.push([0.1344, H - 0.0070], [0.1352, H - 0.0040], [0.1346, H - 0.0008], [0.1336, H + 0.0010], [0.1346, H + 0.0030], [0.1346, H + 0.0125], [0.1335, H + 0.0140], [0.1310, H + 0.0138]); for (let i = N; i >= 0; i -= 3) { const h = (i / N) ** 1.6; big.push([r(h) - 0.0060, 0.0150 + h * (H - 0.0060)]); } big.push([0, 0.0148]);
+    add(at(lathe(big, 56), 0.678, y0, zf - 0.1360), 0xf3efdf); }
+  { const R = 0.0365, L = 0.160, cup = [[R - 0.0022, 0.004], [R - 0.0022, L - 0.0008], [R - 0.0010, L], [R, L - 0.0010], [R, 0.036], [R - 0.0012, 0.0245], [R - 0.0048, 0.0140], [R - 0.0110, 0.0060], [R - 0.0195, 0.0014], [R - 0.0260, 0], [0, 0]].reverse(); cup.push([0, 0.0035]); add(at(lathe(cup, 36), 0.588, y0 + R + 0.0002, zf - 0.0425, 0, 0, Math.PI / 2), 0xf4f5f6); }
+  // shallow bowl, rim radius R: its foot at 0, its rim at h
+  const dish = (R, h, seg = 36) => lathe([[0, 0], [R * 0.50, 0], [R * 0.66, h * 0.10], [R * 0.86, h * 0.42], [R * 0.965, h * 0.80], [R, h], [R - 0.0013, h], [R * 0.948, h * 0.80], [R * 0.80, h * 0.36], [R * 0.60, h * 0.13], [0, h * 0.10]], seg);
+  { const x = 0.912, z = zf - 0.1200, R = 0.100; add(at(dish(R, 0.046, 40), x, y0, z), 0xf4f5f6);
+    [0x565857, 0x727473, 0x858786, 0x9a9c9b, 0xe9e1bb].forEach((c, i) => { const k = 0.10 + i * 0.225, h = i ? 0.024 : 0.036; add(dish(R - 0.0006 - 0.0016 * i, h, 60).translate(0, -h, 0).rotateX(-0.20 * k).rotateZ(0.265 * k).translate(x, y0 + 0.0545 + i * 0.0140 - 0.030 * k, z), c); }); }
+  { const x = 1.196, z = zf - 0.1080, R = 0.092; let y = y0; [[0x8f9a9d, 0.045], [0x474a4a, 0.012], [0x474a4a, 0.014], [0xe9e1bb, 0.017], [0xf2f2f4, 0.0125], [0x2b2c2f, 0.0150]].forEach(([c, up], i) => { y += up; const h = i ? 0.030 : 0.045; add(at(dish(R - (i % 2) * 0.001, h), x, y - h, z), c); }); }
+  for (const [pts, c] of [[[[0, 0], [0.0690, 0], [0.0694, 0.0010], [0.0694, 0.0030], [0.0670, 0.0036], [0, 0.0036]], 0x141416], [[[0.0692, 0.0008], [0.0700, 0.0014], [0.0700, 0.0028], [0.0692, 0.0034]], 0xb4b3ac]]) add(at(lathe(pts, 40), 1.140, y0 + 0.0712, zb + 0.0085, 0, Math.PI / 2 - 0.10, 0), c);
+  return put(run, join(list), std('dishes', 0xffffff, 0.32, { vertexColors: true }), 'dinetteDishes');
+}

@@ -72,7 +72,7 @@ export function lmat(name) {
     case 'hingeNickel': m = new THREE.MeshStandardMaterial({ color: 0x8b867c, metalness: 0.92, roughness: 0.34 }); break;   // satin nickel hinges and latches (3071, 3109)
     case 'whitePlastic': m = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.4 }); break;
     case 'jointBead': m = new THREE.MeshStandardMaterial({ color: 0xd9d5ca, roughness: 0.5 }); break;   // the pale strip where walls, ceiling and panels meet
-    case 'linerWhite': m = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.35 }); break;
+    case 'linerWhite': m = new THREE.MeshStandardMaterial({ color: 0xf3efe3, roughness: 0.35 }); break;      // the fridge's lining: cream, not white (6518)
     case 'lcdOff': m = new THREE.MeshStandardMaterial({ color: 0x1a1f1c, roughness: 0.2 }); break;
     case 'tableTop': m = mat('greystokes').clone(); break;
     case 'edgeDark': m = new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.5 }); break;
@@ -278,19 +278,19 @@ export function pullGeo(len) {
   const pos = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3(), L = path.getLength(), sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
   for (let i = 0; i <= NS; i++) {
     const w = i / NS, u = 0.5 - 0.5 * Math.cos(Math.PI * w) * (0.55 + 0.45 * Math.abs(Math.cos(Math.PI * w))); path.getPointAt(THREE.MathUtils.clamp(u, 0, 1), P); path.getTangentAt(THREE.MathUtils.clamp(u, 0, 1), T);
-    const d = Math.min(u, 1 - u) * L, k = THREE.MathUtils.smootherstep(d, 0, 0.040), wide = THREE.MathUtils.lerp(0.0086, 0.0056, k), thick = THREE.MathUtils.lerp(0.0062, 0.0034, k);      // half sizes
+    const d = Math.min(u, 1 - u) * L, k = THREE.MathUtils.smootherstep(d, 0, 0.040), wide = THREE.MathUtils.lerp(0.0098, 0.0056, k), thick = THREE.MathUtils.lerp(0.0074, 0.0034, k);      // half sizes
     for (let r = 0; r <= NR; r++) { const a = r / NR * Math.PI * 2, q = sq(Math.cos(a), 0.62) * thick; pos.push(P.x - T.z * q, sq(Math.sin(a), 0.62) * wide, P.z + T.x * q); }
   }
   for (let i = 0; i < NS; i++) for (let r = 0; r < NR; r++) { const a = i * (NR + 1) + r, b = a + NR + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const bar = new THREE.BufferGeometry(); bar.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bar.setIndex(idx); bar.computeVertexNormals();
   { const N = bar.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i <= NS; i++) { const a = i * (NR + 1), b = a + NR; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }
   bar.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-  const merged = mergeAt([[bar, [0, 0, 0]], ...[-1, 1].flatMap((s2) => [[boxGeo(0.0165, 0.0225, 0.0020, { r: 0.0007 }), [s2 * h, 0, 0.0010]], [boxGeo(0.0142, 0.0195, 0.0022, { r: 0.0008 }), [s2 * h, 0, 0.0027]]])]);
+  const merged = mergeAt([[bar, [0, 0, 0]], ...[-1, 1].flatMap((s2) => [[boxGeo(0.0175, 0.0225, 0.0020, { r: 0.0007 }), [s2 * h, 0, 0.0010]], [boxGeo(0.0158, 0.0207, 0.0022, { r: 0.0008 }), [s2 * h, 0, 0.0027]]])]);
   pullCache.set(len, merged);
   return merged;
 }
-/** Every pull in the camper is the same one, 16 cm between its feet (3091, 3092, 6178). */
-export const PULL = 0.160;
+/** Every pull in the camper is the same one, 16 cm over all: 14.5 cm from the middle of one foot to the other (6178: 16.1, 16.2 and 17.1 cm; 3096). */
+export const PULL = 0.145;
 export function makePull(len = PULL, vertical = false) {
   const m = new THREE.Mesh(pullGeo(len), lmat('pull'));
   if (vertical) m.rotation.z = Math.PI / 2;
@@ -487,6 +487,7 @@ export function hingedDoor(o) {
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(105);
   const hinges = o.hingeOnFace || o.hinges === false ? null : concealedHinges(o.run, pivot, [-h / 2 + Math.min(0.085, h * 0.22), h / 2 - Math.min(0.085, h * 0.22)], { side: sgn, x: hingeX, y: (o.y0 + o.y1) / 2, z: o.z ?? FRONT_GAP, over: o.over, box: o.box });
   if (o.pull !== false) pullScrews(pivot, o.pull?.x ?? (sgn * (w - 0.045)), o.pull?.y ?? 0, o.pull?.len ?? PULL, o.pull?.vertical ?? true);
+  if (o.catches && hinges) for (const s of [-1, 1]) { const ends = o.catches === 'ends', dx = sgn * (w - (ends ? 0.036 : 0.030)), dy = s * (h / 2 - (ends ? 0.030 : 0.060)); rollerCatch(o.run, pivot, { x: hingeX + dx, y: (o.y0 + o.y1) / 2 + dy, at: [dx, dy, 0], wall: ends ? [0, s * 0.018] : [sgn * 0.019, 0], upright: !ends }); }      // 'side': on the cabinet's side; 'ends': under the top and on the floor, where two doors meet
   // concealed hinges carry the door sideways as it swings: open, it stands in front of its own cabinet, not beside the edge where a neighbour hangs
   const aside = hinges ? t + 0.004 : 0, zc = pivot.position.z;
   const act = attachActuator(o, pivot, (e) => { const a = e * max; pivot.rotation.y = -sgn * a; pivot.position.x = hingeX + sgn * aside * Math.sin(Math.min(a, Math.PI / 2)); pivot.position.z = zc + (aside ? 0.004 * Math.sin(Math.min(a, Math.PI / 2)) : 0); hinges?.(a); }, 'door');
@@ -588,8 +589,12 @@ export function drawer(o) {
   const boxG = new THREE.Group(); boxG.name = 'drawerBox'; boxG.userData.mergeKids = true; boxG.position.x = bcx; if (o.room) boxG.userData.dynamic = true;
   const grow = (out) => { if (o.room) boxG.scale.z = Math.min(1, (o.room + out) / depth); };
   slide.add(boxG); boxG.add(boxMesh);
-  // glides
-  for (const s of [-1, 1]) boxG.add(meshBox(0.012, Math.min(0.035, bh * 0.5), depth * 0.95, mat('stainlessDark'), [s * (bw / 2 + 0.0065), bcy, -depth / 2 - 0.008], { cast: false }));
+  // slim zinc slides along the lower edge of the box: an angle on the drawer, a middle piece with a stop at its end that comes half the way out (3108), and the rail on the
+  // cabinet's side, 13 mm from the box, that carries both (hidden in the photo)
+  const zinc = mat('steelGalv'), SL = depth * 0.95, sy = bcy - bh / 2, part = (g, x, y, z) => [g, [x, y, z]], metal = (w2, h2, d2) => new THREE.BoxGeometry(w2, h2, d2);
+  boxG.add(new THREE.Mesh(mergeAt([-1, 1].flatMap((s) => [part(metal(0.0015, 0.0130, SL), s * (bw / 2 + 0.0010), sy + 0.0062, -SL / 2), part(metal(0.0110, 0.0012, SL), s * (bw / 2 - 0.0038), sy - 0.0008, -SL / 2)])), zinc));
+  const middle = new THREE.Mesh(mergeAt([-1, 1].flatMap((s) => [part(metal(0.0042, 0.0150, SL), s * (bw / 2 + 0.0046), sy + 0.0068, -SL / 2), part(metal(0.0060, 0.0195, 0.0070), s * (bw / 2 + 0.0052), sy + 0.0078, -0.0040)])), zinc); middle.name = 'drawerSlide'; middle.position.set((b0 + b1) / 2, (o.y0 + o.y1) / 2, 0); middle.visible = false; middle.receiveShadow = true; middle.userData.noMerge = middle.userData.noPick = true; o.run.add(middle);
+  { const RL = SL - 0.021, m = new THREE.Mesh(mergeAt([-1, 1].flatMap((sd) => [part(metal(0.0012, 0.0150, RL), sd * (bw / 2 + 0.0124), sy + 0.0063, -0.0205 - RL / 2), part(metal(0.0108, 0.0012, RL), sd * (bw / 2 + 0.0076), sy - 0.0018, -0.0205 - RL / 2)])), zinc); m.name = 'drawerRail'; m.position.copy(middle.position); m.userData.static = true; m.receiveShadow = true; o.run.add(m); }
   if (o.contents) { const cg = new THREE.Group(); cg.userData.mergeKids = true; cg.position.set(bcx, -bh / 2 - 0.008, -depth / 2); slide.add(cg); o.contents(cg, bw - 0.03, bh, depth - 0.03); }
   const targets = [front];
   if (o.pull !== false) {
@@ -598,7 +603,7 @@ export function drawer(o) {
     slide.add(p); targets.push(p);
   }
   const travel = o.travel ?? depth * 0.92;
-  const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; grow(e * travel); }, 'drawer');
+  const act = attachActuator(o, slide, (e) => { slide.position.z = z0 + e * travel; middle.position.z = z0 - 0.002 + e * travel / 2; middle.visible = e > 0.002; grow(e * travel); }, 'drawer');
   const entry = registerFront(targets, o, act); slide.userData.entry = entry; addFront({ act, node: slide, parts: targets, name: o.label });
   return { slide, front, act, entry, targets };
 }
@@ -642,10 +647,9 @@ export function plate(w, h, d, r, material) {
 }
 
 /** Simple rocker switch (local frame, facing +z). Returns {group, rocker, set(on)}. */
-export function rocker({ w = 0.016, h = 0.028, color = 0x151515, ledColor = null } = {}) {
+export function rocker({ w = 0.016, h = 0.028, color = 0x151515, ledColor = null, bezel: frame = true } = {}) {
   const g = new THREE.Group();
-  const bezel = plate(w + 0.008, h + 0.008, 0.004, 0.002, lmat('black'));
-  g.add(bezel);
+  if (frame) g.add(plate(w + 0.008, h + 0.008, 0.004, 0.002, lmat('black')));
   const rk = new THREE.Mesh(boxGeo(w, h, 0.008, { r: 0.002 }), new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
   rk.position.z = 0.003;
   g.add(rk);

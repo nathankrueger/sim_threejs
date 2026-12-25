@@ -8,7 +8,7 @@ import { Actuator, ease, Smoother } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF, hasPropane, has12V, has120V } from '../../../core/systems.js';
-import { K, lmat, meshBox, boxGeo, plate, rocker } from '../kit.js';
+import { K, lmat, meshBox, boxGeo, mergeAt, rocker } from '../kit.js';
 import { roundedRectShape } from '../../../core/geom.js';
 import { worldUV } from '../soft.js';
 import { KITCHEN } from './cabinets.js';
@@ -101,7 +101,9 @@ export function buildSink(ctx) {
   const plateG = new THREE.ExtrudeGeometry(roundedRectShape(0.252, 0.052, 0.026), { depth: 0.003, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 4, curveSegments: 14 });
   plateG.rotateX(-Math.PI / 2); plateG.translate(0, 0.0002, 0);
   const esc = new THREE.Mesh(plateG, chrome); esc.castShadow = esc.receiveShadow = true; faucet.add(esc);
-  const body = new THREE.Mesh(new THREE.LatheGeometry([[0.0275, 0.005], [0.0272, 0.010], [0.0258, 0.018], [0.0236, 0.045], [0.0212, 0.080], [0.0182, 0.115], [0.0156, 0.145], [0.0141, 0.170], [0.0133, 0.200]].map(([r, h]) => new THREE.Vector2(r, h)), 40), chrome); body.castShadow = true; faucet.add(body);
+  // foot, cone, and at 12 cm the fine seam above which the neck turns (3097)
+  const bodyR = [[0.0290, 0.005], [0.0286, 0.010], [0.0274, 0.018], [0.0250, 0.040], [0.0218, 0.072], [0.0180, 0.102], [0.0161, 0.1185], [0.0156, 0.1212], [0.0149, 0.1218], [0.0149, 0.1226], [0.0155, 0.1232], [0.0149, 0.140], [0.0141, 0.170], [0.0133, 0.200]];
+  const body = new THREE.Mesh(new THREE.LatheGeometry(bodyR.map(([r, h]) => new THREE.Vector2(r, h)), 40), chrome); body.castShadow = true; faucet.add(body);
   const R = 0.105, yArc = 0.290, tip = yArc - 0.018;
   const neck = new THREE.CurvePath(); neck.add(new THREE.LineCurve3(new THREE.Vector3(0, 0.195, 0), new THREE.Vector3(0, yArc, 0)));
   const arcPts = Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI; return new THREE.Vector3(0, yArc + Math.sin(a) * R, -R + Math.cos(a) * R); });
@@ -115,13 +117,20 @@ export function buildSink(ctx) {
   head.castShadow = true; head.position.set(0, headY, -2 * R); faucet.add(head);
   const headFace = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }));
   headFace.rotation.x = Math.PI / 2; headFace.position.set(0, headY - HEAD / 2 - 0.0006, -2 * R); faucet.add(headFace);
-  // side valve (viewer's right = world -x): a stubby barrel with a slim lever hanging off its end
-  const leverHub = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.066], [0.0118, 0.066], [0.0130, 0.0648], [0.0130, 0.010], [0, 0.010]].map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 28), chrome);
-  leverHub.rotation.z = Math.PI / 2; leverHub.position.y = 0.072; faucet.add(leverHub);
-  const leverPivot = new THREE.Group(); leverPivot.position.set(-0.060, 0.072, 0); faucet.add(leverPivot);
-  const levG = new THREE.ExtrudeGeometry(roundedRectShape(0.0115, 0.088, 0.0055, { cy: -0.036 }), { depth: 0.0035, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 3, curveSegments: 10 });
-  levG.rotateY(-Math.PI / 2); levG.rotateZ(-0.16);
-  const lever = new THREE.Mesh(levG, chrome); lever.castShadow = true; lever.position.x = -0.0045; leverPivot.add(lever);
+  // side valve (viewer's right = world -x): a thick barrel that flows out of the cone in a fillet, a thin gold ring, the turning cap, and under the cap a slim flat lever
+  // that hangs down and a little forward (3097)
+  const VY = 0.073, BR = 0.0170, hubG = (() => {
+    const N = 32, M = 6, ix = [], pos = [], rb = 0.0217, on = (z) => -Math.sqrt(Math.max(0.000004, rb * rb - z * z));
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2, s2 = Math.sin(t), c2 = Math.cos(t), f = 0.0018 + 0.0070 * s2 * s2, x1 = on(BR * c2), x2 = on(Math.min(rb * 0.985, Math.abs((BR + f) * c2))), k = j / M, a2 = (1 - k) * (1 - k), b2 = 2 * k * (1 - k), d2 = k * k, r = a2 * BR + b2 * BR + d2 * (BR + f); pos.push(a2 * (x1 - f - 0.004) + b2 * x1 + d2 * (x2 + 0.0006), r * s2, r * c2); }
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const p = j * (N + 1) + i, q = p + N + 1; ix.push(p, q, p + 1, p + 1, q, q + 1); }
+    const fil = new THREE.BufferGeometry(); fil.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fil.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); fil.setIndex(ix); fil.computeVertexNormals();
+    return mergeAt([[fil], [new THREE.LatheGeometry([[0.0148, 0.0562], [0.0163, 0.0560], [0.0170, 0.0550], [0.0170, 0.0150]].reverse().map((q) => new THREE.Vector2(...q)), 32).rotateZ(Math.PI / 2)]]); })();
+  const leverHub = new THREE.Mesh(hubG, chrome); leverHub.position.y = VY; faucet.add(leverHub);
+  const gold = new THREE.Mesh(new THREE.CylinderGeometry(0.0160, 0.0160, 0.0022, 32, 1, true).rotateZ(Math.PI / 2), mat('brass')); gold.position.set(-0.0570, VY, 0); faucet.add(gold);
+  const leverPivot = new THREE.Group(); leverPivot.position.set(-0.0580, VY, 0); faucet.add(leverPivot);
+  const blade = new THREE.ExtrudeGeometry(roundedRectShape(0.0100, 0.0480, 0.0040, { cy: -0.0360 }), { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0014, bevelSize: 0.0012, bevelSegments: 3, curveSegments: 8 });
+  const levG = mergeAt([[new THREE.LatheGeometry([[0.0148, 0], [0.0163, 0.0002], [0.0170, 0.0012], [0.0170, 0.0275], [0.0162, 0.0292], [0.0140, 0.0300], [0, 0.0303]].map((q) => new THREE.Vector2(...q)), 32).rotateZ(Math.PI / 2)], [blade.rotateY(-Math.PI / 2), [-0.0195, 0, 0], [0.50, 0, 0.06]]]);
+  const lever = new THREE.Mesh(levG, chrome); lever.castShadow = true; leverPivot.add(lever);
 
   // water stream
   const streamTex = (() => {
@@ -170,7 +179,7 @@ export function buildSink(ctx) {
     st.flow.target = avail; st.flow.tick(dt);
     const f = st.flow.value;
     // lever pose: lifted when on, rotated toward hot (back) / cold (front)
-    leverPivot.rotation.z += ((st.on ? -0.5 : 0) - leverPivot.rotation.z) * Math.min(1, dt * 10);
+    leverPivot.rotation.z += ((st.on ? -0.26 : 0) - leverPivot.rotation.z) * Math.min(1, dt * 10);
     leverPivot.rotation.x += (((st.hot - 0.5) * 0.9) - leverPivot.rotation.x) * Math.min(1, dt * 10);
     // stream geometry
     head.getWorldPosition(outlet); outlet.y -= HEAD / 2;
@@ -221,29 +230,29 @@ function buildWaterHeaterPanel(ctx) {
   const [sx0, sx1] = KITCHEN.stileX;
   const g = new THREE.Group();
   g.rotation.y = Math.PI;
-  g.position.set((sx0 + sx1) / 2, 2.2540, K.KB - 0.002);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
+  const OUT = 0.0070; g.position.set((sx0 + sx1) / 2, 2.2540, K.KB - OUT);      // its top is level with the front beside it, the sticker sits between it and the door (3096, 2338)
   root.add(g);
-  g.add(plate(0.085, 0.0705, 0.006, 0.006, lmat('black')));
-  const label = (txt, x, y, size = 9, color = '#ddd') => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 32;
-    const x2 = c.getContext('2d'); x2.fillStyle = color; x2.font = `bold ${size * 2}px sans-serif`; x2.textAlign = 'center'; x2.fillText(txt, 64, 22);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0075), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.position.set(x, y, 0.0015); m.userData.noPick = true; g.add(m);
-  };
-  label('GAS', -0.0265, 0.0175); label('ELECTRIC', 0.0265, 0.0175, 8); label('ON', -0.0265, -0.0165); label('ON', 0.0265, -0.0165); label('RESET', 0, -0.0175, 7);
-  label('WATER HEATER', 0.006, -0.0262, 7, '#bbb');
-  const gas = rocker({ w: 0.012, h: 0.024 }); gas.group.position.set(-0.0265, 0.0005, 0.001); g.add(gas.group);
-  const el = rocker({ w: 0.012, h: 0.024 }); el.group.position.set(0.0265, 0.0005, 0.001); g.add(el.group);
-  const reset = new THREE.Mesh(boxGeo(0.01, 0.018, 0.008, { r: 0.002 }), new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
-  reset.position.set(0, 0.0005, 0.004); g.add(reset);
-  // warning sticker below
-  const c = document.createElement('canvas'); c.width = 160; c.height = 80;
-  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 160, 80);
-  x2.fillStyle = '#b3202a'; x2.textAlign = 'center'; x2.font = 'bold 25px sans-serif'; x2.fillText('WARNING', 80, 28); x2.font = 'bold 15.5px sans-serif'; x2.fillText('TURN HOT WATER', 80, 50, 150); x2.fillText('OFF BEFORE DRIVING', 80, 70, 150);      // red on white, three lines (3096)
-  const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
-  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.026), new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
-  sticker.position.set(0.001, -0.0505, 0.0005); sticker.userData.noPick = true; g.add(sticker);
+  // plate 85 x 70 mm with a wide bevel, three raised bezels in one row, a round socket-head screw in each corner (3096)
+  const face = new THREE.ExtrudeGeometry(roundedRectShape(0.0740, 0.0595, 0.0020), { depth: 0.0036, bevelEnabled: true, bevelThickness: 0.0036, bevelSize: 0.0055, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, -0.0072), rim = (x) => [new THREE.ExtrudeGeometry(roundedRectShape(0.0144, 0.0236, 0.0006), { depth: 0.0010, bevelEnabled: true, bevelThickness: 0.0030, bevelSize: 0.0020, bevelSegments: 1, curveSegments: 2 }).scale(1, 1.14, 1).translate(0, 0, -0.0010), [x, -0.0012, 0]], at4 = [[-0.0255, 0.0245], [0.0255, 0.0245], [-0.0255, -0.0282], [0.0255, -0.0282]];
+  const blacks = new THREE.Mesh(mergeAt([[face], rim(-0.0270), rim(0), rim(0.0270), ...at4.map(([x, y]) => [new THREE.CylinderGeometry(0.0017, 0.0017, 0.0006, 6).rotateX(Math.PI / 2), [x, y, 0.0024]])]), lmat('black')); blacks.castShadow = blacks.receiveShadow = true; g.add(blacks);
+  g.add(new THREE.Mesh(mergeAt(at4.map(([x, y]) => [new THREE.LatheGeometry([[0.0043, 0], [0.0040, 0.0012], [0.0030, 0.0021], [0, 0.0025]].map((q) => new THREE.Vector2(...q)), 20).rotateX(Math.PI / 2), [x, y, 0]])), mat('stainlessDark')));
+  { // all the print in one picture, 10 dots to the millimetre: names over and under the switches, the maker's S in its box, WATER HEATER, a silver line
+    const c = document.createElement('canvas'); c.width = 740; c.height = 595; const q = c.getContext('2d'), T = (t, x, y, px, k = 1) => { q.save(); q.translate(370 + x * 10, 297 - y * 10); q.scale(k, 1); q.font = `600 ${px}px Arial, Helvetica, sans-serif`; q.fillText(t, 0, 0); q.restore(); }; q.fillStyle = '#d6d7d8'; q.textAlign = 'center'; q.textBaseline = 'middle';
+    T('GAS', -27, 16.9, 36); T('ELECTRIC', 27, 16.9, 36, 0.96); T('ON', -27, -19.2, 34); T('RESET', 0, -19.2, 33); T('ON', 27, -19.2, 34); T('WATER HEATER', 8.2, -23.9, 34, 1.10);
+    q.fillRect(158, 508, 126, 62); q.strokeStyle = '#0d0d0e'; q.lineWidth = 11; q.lineJoin = 'round'; q.beginPath(); q.moveTo(268, 522); q.lineTo(196, 522); q.quadraticCurveTo(180, 522, 184, 538); q.lineTo(258, 541); q.quadraticCurveTo(262, 557, 246, 557); q.lineTo(172, 557); q.stroke(); q.strokeStyle = '#b9bcbe'; q.lineWidth = 6; q.beginPath(); q.moveTo(30, 297 + 294); q.lineTo(710, 297 + 294); q.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0740, 0.0595), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.z = 0.0002; m.userData.noPick = true; g.add(m); }
+  const gas = rocker({ w: 0.0105, h: 0.0190, bezel: false }); gas.group.position.set(-0.0270, -0.0012, 0.0020); g.add(gas.group);
+  const el = rocker({ w: 0.0105, h: 0.0190, bezel: false }); el.group.position.set(0.0270, -0.0012, 0.0020); g.add(el.group);
+  const reset = new THREE.Mesh(boxGeo(0.0106, 0.0200, 0.0060, { r: 0.0020 }), new THREE.MeshStandardMaterial({ color: 0x941a2c, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
+  reset.position.set(0, -0.0012, 0.0038); g.add(reset);
+  // white sticker right under the plate, on the panel: three lines, all in red
+  const c = document.createElement('canvas'); c.width = 480; c.height = 220;
+  const x2 = c.getContext('2d'); x2.fillStyle = '#f4f2ee'; x2.fillRect(0, 0, 480, 220);
+  x2.fillStyle = '#c81f36'; x2.textAlign = 'center'; x2.font = '900 80px Arial, Helvetica, sans-serif'; x2.fillText('WARNING', 240, 84, 344); x2.font = '700 64px Arial, Helvetica, sans-serif'; x2.fillText('TURN HOT WATER', 240, 146, 350); x2.fillText('OFF BEFORE DRIVING', 240, 202, 404);
+  const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace; st.anisotropy = 8;
+  const sg = new THREE.ShapeGeometry(roundedRectShape(0.0480, 0.0220, 0.0022), 4), su = sg.attributes.uv, sp = sg.attributes.position; for (let i = 0; i < su.count; i++) su.setXY(i, sp.getX(i) / 0.0480 + 0.5, sp.getY(i) / 0.0220 + 0.5);
+  const sticker = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: st, roughness: 0.5 }));
+  sticker.position.set(0.0040, -0.0484, 0.0006 - OUT); sticker.userData.noPick = true; g.add(sticker);
 
   const w = { gasSw: false, elecSw: false, lockout: false, noGasTime: 0 };
   ctx.waterHeaterPanel = w;
