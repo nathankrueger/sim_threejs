@@ -139,16 +139,14 @@ export function buildDecals(app, group) {
     const R = wall === 'right', w = onWall(wall, R ? -1.250 : -1.288, 2.702, -0.001); w.add(raised(sideWord(), 0.0055)); group.add(w);
     // badge, 30.4 x 10.1 cm (2824, 1370, 9458; both sides alike): dark edge, a thin bright ring, a face of brushed grey that darkens toward the ring, black script with a pale outline
     const b = onWall(wall, -1.262, 2.592, 0.0005);
-    const oval = (rx, ry, z, m, d) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, d, 56), m); e.rotation.x = Math.PI / 2; e.scale.set(rx, 1, ry); e.position.z = z; b.add(e); };
-    oval(0.1520, 0.0505, 0.0015, new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.35, metalness: 0.4 }), 0.003);
-    oval(0.1498, 0.0484, 0.0032, new THREE.MeshStandardMaterial({ color: 0xb4b7ba, roughness: 0.42, metalness: 0.35 }), 0.004);
-    const face = labelPlane(0.2970, 0.0940, (g, W, H) => {
-      const el = (k) => { g.beginPath(); g.ellipse(W / 2, H / 2, W * k, H * k, 0, 0, 7); }, q = g.createRadialGradient(0, 0, 0, 0, 0, 0.5); for (const [t, c] of [[0, '#a0a2a5'], [0.52, '#97999c'], [0.80, '#737578'], [1, '#434548']]) q.addColorStop(t, c);
-      g.save(); el(0.4985); g.clip(); g.translate(W / 2, H * 0.52); g.scale(W, H); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
-      const k = W / 0.2970, pen = (col, wide) => { g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; for (const [w, ...q] of PATHS.limitedEdition) { const n = q.length / 2, P = (i) => { i = Math.max(0, Math.min(n - 1, i)); return [W / 2 + q[i * 2] * k, H / 2 - q[i * 2 + 1] * k]; };
+    { const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.01, 0.0040, 56), new THREE.MeshStandardMaterial({ color: 0x6d6f72, roughness: 0.42, metalness: 0.35 })); e.rotation.x = Math.PI / 2; e.scale.set(0.1508, 1, 0.0493); e.position.z = 0.0010; b.add(e); }
+    const face = labelPlane(0.3040, 0.1010, (g, W, H) => {      // edge and ring are in the picture too: as geometry they were black dashes from a few metres
+      const k = W / 0.3040, el = (rx, ry) => { g.beginPath(); g.ellipse(W / 2, H / 2, rx * k, ry * k, 0, 0, 7); }, q = g.createRadialGradient(0, 0, 0, 0, 0, 0.5); for (const [t, c] of [[0, '#a0a2a5'], [0.52, '#97999c'], [0.80, '#737578'], [1, '#434548']]) q.addColorStop(t, c);
+      el(0.1518, 0.0503); g.fillStyle = '#2c2d2f'; g.fill(); el(0.1498, 0.0483); g.fillStyle = '#b6b9bc'; g.fill(); g.save(); el(0.1478, 0.0463); g.clip(); g.translate(W / 2, H * 0.52); g.scale(0.2956 * k, 0.0926 * k); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
+      const pen = (col, wide) => { g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; for (const [w, ...q] of PATHS.limitedEdition) { const n = q.length / 2, P = (i) => { i = Math.max(0, Math.min(n - 1, i)); return [W / 2 + q[i * 2] * k, H / 2 - q[i * 2 + 1] * k]; };
         g.lineWidth = (w + wide) * k; g.beginPath(); g.moveTo(...P(0)); for (let i = 0; i + 1 < n; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, ...c); } g.stroke(); } };
-      pen('rgba(200,203,206,0.30)', 0.0016); pen('#17181a', 0); }, { pxPerM: 3000 });
-    face.position.z = 0.0056; b.add(face);
+      pen('rgba(200,203,206,0.30)', 0.0016); pen('#17181a', 0); }, { pxPerM: 3000, pad: 0.008 });
+    face.position.z = 0.0032; b.add(face);
     group.add(b);
     // the traced outlines were laid on the camper as it was drawn before; moved to where their tips really are (5546, 2824, 9458, 5683)
     // carbon-look film: ribs 3.6 mm apart that rise to the right at 36 degrees (3129, 3128); the picture has them 5 mm apart at 45
