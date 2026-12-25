@@ -92,7 +92,7 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
   for (const sd of [-1, 1]) {
     const O = sd < 0 ? [[-0.6500, 3.562], [-0.690, 3.578], [-0.6990, 3.560]] : [[ZR(3.565) - 0.002, 3.565], [0.690, 3.578], [0.6990, 3.560]];
     const o = [...O, ...[3.570, 3.585, 3.595, 3.605, 3.615, 3.625, 3.640, 3.66, 3.70, 3.74, 3.78, 3.82, 3.86].map((x) => [sd * padEdge(x), x]), ...(sd < 0 ? [0.735, 0.690, 0.6500] : [0.735, 0.690, ZR(3.90) + 0.001]).map((z) => [sd * z, xEnd(z)]), ...(sd < 0 ? [] : [3.86, 3.82, 3.78, 3.74, 3.70, 3.66, 3.63, 3.60].map((x) => [ZR(x) + 0.0006, x]))];
-    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.024, k: 2, roll: 0.0016, rollOuter: 0, step: 0.014, fine: (z, x) => x < 3.675 }), (z, x) => [x, outerY(x, sd), z]), pad, 'outerPad');
+    add(wrapOn(relief(ccw(o), [], () => 0, { cell: 0.024, k: 2, roll: 0.0016, rollOuter: 0, step: 0.014, fine: (z, x) => x < 3.675 }), (z, x) => [x, outerY(x, sd) - 0.0012 * ss(padEdge(x) - 0.014, padEdge(x), Math.abs(z)), z]), pad, 'outerPad');      // (at that edge it dips under the piece that rolls over: no step between the two)
   }
   { // side demister: a flush leaf in the pad's own colour with rows of small slanted slits, a thin rim round it (1527, 5490)
     const a = [-0.7020, 3.6480], b = [-0.6420, 3.7760], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = [dy / l, -dx / l], N = 22, pos = [], uv = [], idx = [], rim = [];
