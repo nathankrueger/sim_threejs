@@ -7,6 +7,8 @@
 //      on a second page, and the two may differ by no more than two loads of the same page do. A shortcut that fails on this build shows here.
 //   4. pointing at things is quick (it happens with every move of the mouse)
 //   5. the hood, a door, the lamps and Explode open and shut without an error, and afterwards the picture is the same as before
+//   7. a phone with 2 GB of memory ("phone-small") starts with small pictures at once and passes all of this too; a browser without 3D graphics says so instead of waiting for ever; the light pictures a slow
+//      graphics chip gets (governor.js) come and go without a trace; no picture is asked for again after it was sent to the chip and let go (slim.js)
 //   6. with everything running that can run (stove, oven, engine, every lamp), by day and by night, no pixel is an invalid number (scripts/invalid.mjs)
 // "apple" draws in the order used on Apple's chips (app.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
@@ -19,14 +21,14 @@ process.chdir(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; })), dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist');
 const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }), out = path.resolve(typeof opt.keep === 'string' ? opt.keep : 'shots/release'); fs.mkdirSync(out, { recursive: true });
 const PC = { viewport: { width: 1000, height: 640 } }, PHONE = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 } }, GPU = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-gpu-shader-disk-cache'];
-const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], apple: [PC, null, null, '?tiled=1'], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'] };      // WebKit on Linux paints on the processor: small, and without the second page
+const RUNS = { computer: [PC], phone: [PHONE], 'computer-strict': [PC, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile', 'EXT_disjoint_timer_query_webgl2']], 'phone-strict': [PHONE, ['WEBGL_multi_draw', 'KHR_parallel_shader_compile']], apple: [PC, null, null, '?tiled=1'], safari: [{ viewport: { width: 480, height: 300 } }, null, 'webkit'], 'phone-small': [{ ...PHONE, memory: 2 }], 'no-graphics': [PC] };      // WebKit on Linux paints on the processor: small, and without the second page
 const VIEWS = { outside: ['6.5,1.7,6@1.5,1.6,0', 0.5], driver: ['-1.4,2.2,-8@1,1.7,0', 0.5], rear: ['-6,1.7,-3@-2,1.8,0', 0.5], kitchen: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.5], bed: ['1.75,2.95,0.1@-1,2.35,0.3', 0.5], cab: ['2.2,1.75,-0.4@4,1.5,-0.3', 0.5], hood: ['6.35,1.95,0.75@4.45,1.05,-0.05', 0.5, 'truck.hood'], night: ['-1.2,2.35,0.05@0.4,2.0,0.6', 0.95, 'int.ceiling1+int.ceiling2'] };
 const problems = [], bad = (run, what) => { if (problems.includes(`${run}: ${what}`)) return; problems.push(`${run}: ${what}`); console.log(`  ✗ ${run}: ${what}`); }, wait = +(opt.wait || process.env.PATIENCE || 240000);      // PATIENCE=900000 when the computer is very busy
 
 const jolt = (n) => { // the timers of the page come a little later each time: what only works because two things happen to come in the same order is found here (a drawing refused in one start out of six)
   const own = window.setTimeout; let k = n; window.setTimeout = (f, ms = 0, ...a) => own(f, ms + (k = (k * 1103515245 + 12345) % 2147483648) % (1 + n * 9), ...a); };
-async function open(browser, run, [ctxOpts, without], query, late = 0) {
-  const page = await (await browser.newContext(ctxOpts)).newPage();
+async function open(browser, run, [{ memory, ...ctxOpts }, without], query, late = 0) {
+  const page = await (await browser.newContext(ctxOpts)).newPage(); if (memory) await page.addInitScript((m) => Object.defineProperty(navigator, 'deviceMemory', { get: () => m }), memory);
   page.on('pageerror', (e) => bad(run, 'error on the page: ' + e.message.slice(0, 200))); page.on('console', (m) => { if (/GL_INVALID|WebGL: (INVALID|CONTEXT)/.test(m.text())) bad(run, 'graphics message: ' + m.text().replace(/\[\.WebGL-\w+\] /, '').slice(0, 200)); else if (m.type() === 'error') bad(run, 'console: ' + m.text().slice(0, 240)); }); page.on('response', (r) => { if (r.status() >= 400) bad(run, `${r.status()} for ${new URL(r.url()).pathname}`); });
   // a picture smaller than the room it was given on the chip covers only a corner of it, and the rest keeps the old one: phones had a quarter of the sky lying on the ground, and
   // comparing a phone with itself could not show it
@@ -51,7 +53,14 @@ print(round(100 * sum(h[13:]) / n, 2), round(100 * (k - 1), 1), max(ImageStat.St
 
 // two pages with the whole rig need up to 6 GB: on a full computer the system stops one of them (it happened), so wait until there is room
 const room = async () => { for (let i = 0; i < 120; i++) { let free = 99; try { free = +fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)/)[1] / 1048576; } catch { return; } if (free > 6.5) return; await new Promise((r) => setTimeout(r, 5000)); } };
+/** without WebGL 2: a plain message and a button within a few seconds, nothing that goes on turning */
+async function noGraphics(run) {
+  const start = Date.now(), browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] });
+  try { const page = await (await browser.newContext(RUNS[run][0])).newPage(); await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => /3D graphics/.test(document.querySelector('#loading .why')?.textContent || '') && document.querySelector('#loading button') && !document.querySelector('#loading .spin'), null, { timeout: 60000 });
+    console.log(`  ✓ ${run}: says so and offers to try again (${((Date.now() - start) / 1000).toFixed(0)} s)`); } catch { bad(run, 'no message that this browser cannot show 3D graphics'); } finally { await browser.close(); }
+}
 async function check(run) {
+  if (run === 'no-graphics') return noGraphics(run);
   const [ctxOpts, without, engine, query = ''] = RUNS[run], start = Date.now(); let browser;
   try { browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: GPU }); } catch (e) { if (engine) { console.log(`  – ${run}: not checked, WebKit is not installed (npx playwright-core install webkit)`); return; } throw e; }
   try {
@@ -62,6 +71,8 @@ async function check(run) {
     if (world.length) bad(run, 'missing: ' + world.join(', '));
     // the ready-made shapes (core/made.js) have come and each was the right one; Safari's sines differ in the last digit, so a few may be computed there after all
     const shelf = await page.evaluate(() => window.__app.loadNotes?.shelf); if (!shelf?.here) bad(run, 'the ready-made shapes did not come'); else if (shelf.wrong > (engine ? 9 : 0) || shelf.left > shelf.late + shelf.wrong) bad(run, `ready-made shapes: ${shelf.had} used, ${shelf.wrong} not the right ones, ${shelf.left} never asked for`);
+    if (ctxOpts.memory) { const l = await page.evaluate(() => JSON.parse(localStorage.getItem('sim.attempt') || '{}').level); if (l !== 2) bad(run, `a phone with ${ctxOpts.memory} GB starts at level ${l}, not 2`); }
+    const again2 = await page.evaluate(() => window.__late?.() || 0); if (again2) bad(run, `${again2} pictures were let go before the graphics chip had their last state`);
     const corner = await page.evaluate(() => window.__corner?.() || []); if (corner.length) bad(run, `${corner.length} pictures cover only a corner of their place: ${corner.slice(0, 3).join(', ')}`);
     if (state.refused.length || state.said) bad(run, `${state.refused.length} of ${state.programs} shader programs refused: ${state.refused[0] || state.said}`); if (state.error) bad(run, 'graphics error ' + state.error); if (state.toast) bad(run, 'the page says: ' + state.toast);
     // you stand on the ground where you start, also after a while, and can walk
@@ -88,6 +99,10 @@ async function check(run) {
     await page.evaluate(async () => { const a = window.__app, w = (ms) => new Promise((r) => setTimeout(r, ms)); for (const id of ['truck.door.fl', 'door.entry']) { a.press?.(id); await w(1500); a.press?.(id); await w(1500); } const x = a.explode; await x.toggle(); x.set(1); await w(1500); x.set(0); a.press?.('truck.hood'); await w(3000); window.__stray = window.__where(); a.press?.('truck.hood'); await w(3000); x.set(0.4); await w(700); x.hold = false; x.to = 0; x.k = 0.02; await w(2500); });
     const stray = await page.evaluate(() => [window.__stray, window.__where()]); if (stray[0] || stray[1]) bad(run, `parts drawn where they are not: ${stray[0] || stray[1]}`);
     if (await page.evaluate(() => window.__app.explode.active)) bad(run, 'Explode does not close'); fs.writeFileSync(after, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64')); const [again] = compare(before, after); if (again > 1.2) bad(run, `after doors and Explode the picture is not the same: ${again} %`);
+    if (run === 'computer' || run === 'phone-small') { // the light pictures (governor.js)
+      const f = `${out}/${run}_light.png`, g = `${out}/${run}_full.png`; await page.evaluate(() => window.__app.setLight(true)); fs.writeFileSync(f, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64')); await page.evaluate(() => window.__app.setLight(false)); fs.writeFileSync(g, Buffer.from((await look(page, VIEWS.outside)).split(',')[1], 'base64'));
+      const [share, light] = compare(f, before), [back] = compare(g, before); if (share > 12 || Math.abs(light) > 12) bad(run, `the light pictures look different: ${share} %, brightness ${light} % (${f})`); if (back > 1.2) bad(run, `after the light pictures the full ones are not the same: ${back} % (${g})`);
+    }
     const late = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(); return [gl.getError(), a.renderer.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).length]; }); if (late[0] || late[1]) bad(run, `after use: graphics error ${late[0]}, ${late[1]} programs refused`);
     const inv = await page.evaluate(invalidPixels, { quick: run !== 'computer' }); if (inv.bad.length) bad(run, `${inv.bad.length} of ${inv.looked} pictures hold invalid pixels: ${inv.bad.slice(0, 3).map(([s, p, d, n, w]) => `${s}, ${p} → ${d}: ${n} (${w})`).join('; ')}`); for (const d of inv.dark) bad(run, d);
     console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, pointing ${point.ms.toFixed(0)} ms, differences ${seen.join(', ')}, after use ${again}%, invalid pixels in ${inv.bad.length} of ${inv.looked} pictures (${((Date.now() - start) / 1000).toFixed(0)} s)`);
