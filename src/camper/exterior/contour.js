@@ -16,25 +16,43 @@ export const BODY = {
   tumble: 0.038,            // upper mold lean-in per metre of height
   draft: 0.042,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
-  rRear: 0.106, rNose: 0.105, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.028,   // edge radii
+  rRear: 0.106, rNose: 0.105, rSlope: 0.095, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.028,   // edge radii
   roof: { edge: 1.10, soft: 0.03, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable
   front: { crease: 1.05, mid: [1.326, 1.367], side: [1.290, 1.360] },                             // x of the lower front wall at the wing's underside and at the cabover's: middle, outer corner
   rearProud: 0.018,
+  belt: { from: 0.033, to: 0.057, flush: 3.05, deep: 0.75, back: 0.007 },
 };
+// The upper mould's rim along the front part. Its side wall runs on in one plane from the rear part, but the front seam lies 45 cm higher, where that plane has already come in by 1.7 cm; so above the
+// seam the mould first stands upright for 3 cm, a belt as wide as the lower mould, and then goes in to the wall over a soft ledge. The ledge follows the seam 3.3 to 5.7 cm above it: round the nose, where
+// it is widest, along both sides and down the slanting piece, where it runs out (9458, 1370, 5546, 8489, 5683, 1957, 8450; its outline at the nose's corners: 2.3 to 3.1 cm wide, 1 to 1.9 high).
+// How far it stands out on the sides is inferred: were the wall one plane with the rear part it would be 1.7 cm, the light on the ledge (240 beside 215 in 9458, 228 beside 200 in 1370) asks for 1.1 to
+// 1.6; built 1.3 (`deep`: share of the 1.7). At the nose the belt lies 7 mm behind the lower mould's tip (`back`), the middle of three outlines that differ by 1 cm
+// Higher up the wall comes back to where it was, 3 cm per metre, up to y 3.05: roof, awning and the nose valance's corner (NOSE_END) are measured against it
 
 export function seamYAt(x) {
   const S = C.seam;
   return S.rearY + (S.frontY - S.rearY) * THREE.MathUtils.clamp((x - S.stepRearX) / (S.stepFrontX - S.stepRearX), 0, 1);
 }
 
+// the slanting piece of the seam: rise per metre, and how much higher a line parallel to it lies, measured straight up
+const RISE = (C.seam.frontY - C.seam.rearY) / (C.seam.stepFrontX - C.seam.stepRearX), UP = Math.hypot(1, RISE);
+/** How far above the seam (square to it) a point of the side lies; the lines of equal distance keep its corners, a little rounded. */
+export function aboveSeam(x, y) { const S = C.seam, a = (y - S.rearY - (x - S.stepRearX) * RISE) / UP, b = y - S.frontY; return Math.min(y - S.rearY, (a + b + Math.sqrt((a - b) ** 2 + 0.012 ** 2)) / 2); }
+/** Height of the line that runs `c` above the seam, at x. */
+export function seamLineAt(x, c) { const S = C.seam; return Math.max(S.rearY + c, Math.min(S.frontY + c, S.rearY + (x - S.stepRearX) * RISE + c * UP)); }
+/** Heights above the seam at which the skin has a row of corners. No more than these: rows narrower than a pixel showed as a line of dots along the nose (8450's view). */
+const LEDGE = (() => { const { from, to } = BODY.belt, steep = 0.053 / (to - from), lean = (u) => Math.atan(6 * u * (1 - u) * steep), L = [0]; let a = 0; for (let u = 0; u <= 0.5; u += 0.001) if (lean(u) >= a + 0.33) { a = lean(u); L.push(u); }
+  return [...L, 0.5, ...L.map((u) => 1 - u).reverse()].map((u) => from + (to - from) * u); })();
+/** 1 on the belt, 0 on the wall above the ledge */
+const onBelt = (c) => 1 - ss(c, BODY.belt.from, BODY.belt.to);
+
 /** Half width of the body at side-profile point (x, y). */
 export function bodyHalfWidth(x, y) {
-  const s = seamYAt(x);
-  if (y >= s) {
-    const t = Math.min(1, (y - s) / (C.roofY - s));
-    return BODY.seamHalf - BODY.tumble * (y - s) + BODY.crown * 4 * t * (1 - t);
-  }
-  return BODY.seamHalf - BODY.draft * (s - y);
+  const s = seamYAt(x), S = C.seam, up = (from) => { const t = Math.min(1, (y - from) / (C.roofY - from)); return BODY.seamHalf - BODY.tumble * (y - from) + BODY.crown * 4 * t * (1 - t); };
+  if (y < s) return BODY.seamHalf - BODY.draft * (s - y);
+  const top = up(s); if (x <= S.stepRearX - 0.06) return top;
+  const c = aboveSeam(x, y), y0 = S.frontY + BODY.belt.to, u = (BODY.belt.flush - y) / (BODY.belt.flush - y0), e = 0.12, d = u >= e ? u : u <= -e ? 0 : (u + e) ** 2 / (4 * e);      // d: 1 at the ledge, 0 where the wall is back; a soft bend there
+  const wall = top - Math.min(1, d) * BODY.belt.deep * (top - up(S.rearY)); return wall + Math.max(0, BODY.seamHalf - BODY.tumble * c - wall) * onBelt(c);
 }
 
 /** How far the rear wall stands proud (toward -X) at z. */
@@ -65,9 +83,9 @@ export function wallPoint(wall, a, y) {
   if (wall === 'right' || wall === 'left') {
     const s = wall === 'right' ? 1 : -1, e = 0.01;
     const w = bodyHalfWidth(a, y);
-    // slope from a wide stencil on this side of the seam, so items never straddle the crease
+    // slope from a wide stencil on this side of the seam, so items never straddle the crease, nor the ledge above it
     const sy = seamYAt(a), up = y >= sy;
-    const y0 = up ? Math.max(sy + 1e-4, y - 0.12) : y - 0.12, y1 = up ? y + 0.12 : Math.min(sy - 1e-4, y + 0.12);
+    const rim = seamLineAt(a, BODY.belt.to), y0 = up ? Math.max(y > rim ? rim : sy + 1e-4, y - 0.12) : y - 0.12, y1 = up ? y + 0.12 : Math.min(sy - 1e-4, y + 0.12);
     const dy = (bodyHalfWidth(a, y1) - bodyHalfWidth(a, y0)) / Math.max(e, y1 - y0);
     return { p: new THREE.Vector3(a, y, s * w), n: new THREE.Vector3(0, -dy, s).normalize() };
   }
@@ -91,7 +109,7 @@ function lineIntersect(p, d, q, e) {
   const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / den;
   return new THREE.Vector2(p.x + d.x * t, p.y + d.y * t);
 }
-function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, column = null, edgeR = null } = {}) {
+function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, column = null, edgeR = null, belt = null } = {}) {
   const P = corners.map(([x, y]) => new THREE.Vector2(x, y)), n = P.length;
   const dir = P.map((p, i) => P[(i + 1) % n].clone().sub(p).normalize());
   const nrm = dir.map((d) => new THREE.Vector2(d.y, -d.x));
@@ -117,8 +135,13 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, 
       return { A, B, cen, rho, convex, ang, q };
     });
     if (column) { F[0].A = new THREE.Vector2(I[0].x, P[0].y + column.r); F[0].B = new THREE.Vector2(P[0].x + column.R, I[0].y); }
+    // The nose's tip is no rounded corner: the lower mould ends at the seam, above it stands the belt, and over the ledge begins the sloping face. Rows of even height, so that the ledge runs level all round
+    const on = (q, y) => { const g = I[q], d = dir[q]; return new THREE.Vector2(g.x + d.x * (y - g.y) / d.y, y); }; let rows = null;
+    if (belt) { const y0 = P[belt.i].y, low = belt.i - 1, xb = on(low, y0).x - belt.back, y1 = y0 - belt.back * dir[low].y / dir[low].x; F[belt.i].A = on(low, y1 - 0.007); F[belt.i].B = on(belt.i, y0 + 0.080);      // y1: where the lower mould's slope meets the belt's plane, under the seam's moulding
+      rows = [F[belt.i].A, ...[y1 - y0 + 0.007, 0.0205, ...LEDGE, 0.066].map((c) => { const y = y0 + c, top = on(belt.i, y).x; return new THREE.Vector2(top + (xb - top) * onBelt(c), y); })]; }
     for (let i = 0; i < n; i++) {
-      const f = F[i], a0 = Math.atan2(f.A.y - f.cen.y, f.A.x - f.cen.x), da = f.convex ? f.ang : -f.ang;
+      if (belt?.i === i) { rows.forEach((p, k) => { const c = p.y - P[i].y, w = onBelt(c); pts.push(p); out.push(k ? nrm[i].clone().lerp(new THREE.Vector2(1, 0), w).normalize() : nrm[i - 1].clone()); edge.push([i - 1, i, k ? 1 - w : 0]); }); }
+      else { const f = F[i], a0 = Math.atan2(f.A.y - f.cen.y, f.A.x - f.cen.x), da = f.convex ? f.ang : -f.ang;
       const segs = Math.max(2, Math.ceil(arcSeg * f.ang / (Math.PI / 2)));
       if (column && i === 0) {
         // The rear bottom corner of the lower body: a big vertical rounding (R) standing on a small rounded bottom edge (r) that runs round it. Going down
@@ -136,9 +159,9 @@ function outlineBuilder(corners, radii, { arcSeg = 14, step = 0.06, dense = {}, 
         pts.push(new THREE.Vector2(f.cen.x + c * f.rho, f.cen.y + sn * f.rho));
         out.push(f.convex ? new THREE.Vector2(c, sn) : new THREE.Vector2(-c, -sn));
         edge.push([f.q, i, s / segs]);
-      }
+      } }
       const nx = F[(i + 1) % n];
-      for (const t of fr[i]) { pts.push(f.B.clone().lerp(nx.A, t)); out.push(nrm[i].clone()); edge.push([i, i, 0]); }
+      for (const t of fr[i]) { pts.push(F[i].B.clone().lerp(nx.A, t)); out.push(nrm[i].clone()); edge.push([i, i, 0]); }
     }
     return { pts, out, edge };
   };
@@ -176,7 +199,7 @@ function fill(P) {
 
 /** Contoured body geometry (indexed, welded by the caller) + its outer outline. */
 export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, cell = 0.12, dense } = {}) {
-  const outline = outlineBuilder(corners, cornerRadii, { dense, edgeR: edgeRadii, column: { R: edgeRadii.at(-1), r: edgeRadii[0] } });
+  const outline = outlineBuilder(corners, cornerRadii, { dense, edgeR: edgeRadii, column: { R: edgeRadii.at(-1), r: edgeRadii[0] }, belt: { i: 6, back: BODY.belt.back } });
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
   const base = rings[0], N = base.pts.length;
@@ -190,8 +213,8 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   const swept = base.pts.map((p, i) => p.x > C.frontWallX - 0.12 && p.x < C.frontWallX + 0.06 && p.y < C.caboverUndersideY + 1e-6 && (base.out[i].x > 0.01 || p.y > C.wingBottomY + 0.1)), front = (y, z) => frontXAt(y, z) - frontXAt(y, 1.215);
   // The rear wall's proud outer zones: wall, both rolled edges and all move straight back, and the flat roof takes up the difference. `rear`: how much of it in the lower corner, where
   // it runs out round the column. Faded out inside the roundings it left creases and a notch, below (22 mm roll) as well as above (user, 2026-12-24)
-  // x: straight forward · y: straight up (roof: from the nose's tip, where the rise sets in along the rounding, to the rounded rear edge)
-  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) : i1 === 6 ? roofRise(p.x, z) * ss(t, 0, 1) : 0 });
+  // x: straight forward · y: straight up (roof: from the nose, where the rise sets in above the ledge, to the rounded rear edge)
+  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) * (e === 6 ? ss(p.y, C.seam.frontY + 0.066, C.seam.frontY + 0.24) : 1) : 0 });
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] + (edgeRadii[e1] - edgeRadii[e0]) * ss(t, 0, 1);      // eased: in a straight line from one radius to the other it left a kink where the bend begins
     const side = (s, k) => {
@@ -213,16 +236,20 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   // of a millimetre wide, through which here and there a dark pixel showed
   const ring = rings[nPhi].pts, poly = ring.map((p, i) => Object.assign([p.x, p.y], { i })), xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
   const lines = (v, fix) => { const K = [Math.min(...v), ...fix, Math.max(...v)], o = [K[0]]; for (let i = 1; i < K.length; i++) { const k = Math.ceil((K[i] - K[i - 1]) / cell); for (let j = 1; j <= k; j++) o.push(j === k ? K[i] : K[i - 1] + (K[i] - K[i - 1]) * j / k); } return o; };
-  const LX = lines(xs, [C.seam.stepRearX, C.seam.stepFrontX]), LY = lines(ys, [C.seam.rearY, C.seam.frontY]), node = new Map();
+  const S = C.seam, cR = S.stepRearX, cF = S.stepFrontX, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  // Along the slanting piece of the seam the grid's level lines go down with it, and behind its lower end, where the wall is even, back up again: so the ledge has whole rows of corners there too
+  const LX = lines(xs, [0.12, ...span(cR - 0.040, cR, 4), ...span(cR, cF - 0.040, 7).slice(1), ...span(cF - 0.040, cF, 8).slice(1)]), LY = lines(ys, [1.80, C.seam.rearY, S.frontY, S.frontY + 0.0205, ...LEDGE.map((c) => S.frontY + c), S.frontY + 0.080, 3.0]), node = new Map();
+  const sink = (x, y) => { if (x <= 0.12 || x >= cF || y <= 1.80 || y >= 3.0) return y; const c = Math.min(0.080, Math.max(0, y - S.frontY)), at = S.frontY + c, back = Math.max(0, (cR - 0.040 - x) / (cR - 0.160)), to = seamLineAt(x, c) * (1 - back) + at * back;
+    return y < S.frontY ? 1.80 + (y - 1.80) * (to - 1.80) / (S.frontY - 1.80) : y > S.frontY + 0.080 ? to + (y - at) * (3.0 - to) / (3.0 - at) : to; };
   const onRing = ([x, y]) => { let best = 1e-6, at = 0; for (let i = 0; i < N; i++) { const a = poly[i], b = poly[(i + 1) % N], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; if (l < 1e-16) continue; const t = THREE.MathUtils.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1), d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (d < best) { best = d; at = t < 0.5 + 1e-6 ? i : (i + 1) % N; } } return at; };
   // corners of a cell: [x, y, number on the passenger side, on the driver side]
   const corner = (q, a, b) => {
-    if (q.i == null && (a && q[0] === LX[a] || a + 2 < LX.length && q[0] === LX[a + 1]) && (b && q[1] === LY[b] || b + 2 < LY.length && q[1] === LY[b + 1])) { const k = q[0] + '|' + q[1]; if (!node.has(k)) { const o = pos.length / 3, w = bodyHalfWidth(q[0], q[1]); pos.push(q[0], q[1], w, q[0], q[1], -w); node.set(k, [q[0], q[1], o, o + 1]); } return node.get(k); }
+    if (q.i == null && (a && q[0] === LX[a] || a + 2 < LX.length && q[0] === LX[a + 1]) && (b && q[1] === LY[b] || b + 2 < LY.length && q[1] === LY[b + 1])) { const k = q[0] + '|' + q[1]; if (!node.has(k)) { const o = pos.length / 3, y = sink(q[0], q[1]), w = bodyHalfWidth(q[0], y); pos.push(q[0], y, w, q[0], y, -w); node.set(k, [q[0], y, o, o + 1]); } return node.get(k); }
     const i = q.i ?? onRing(q); return [ring[i].x, ring[i].y, i * M + M - 1, i * M]; };
   for (let a = 0; a < LX.length - 1; a++) for (let b = 0; b < LY.length - 1; b++) {
     const q = clipCell(poly, LX[a], LX[a + 1], LY[b], LY[b + 1]).map((p) => corner(p, a, b)).filter((p, i, A) => p[2] !== A[(i + 1) % A.length][2]);
     if (q.length < 3) continue;
-    for (const [i, j, k] of q.length === 4 ? [[0, 1, 2], [0, 2, 3]] : fill(q)) idx.push(q[i][2], q[j][2], q[k][2], q[i][3], q[k][3], q[j][3]);
+    const far = (i, j) => Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]); for (const [i, j, k] of q.length === 4 ? (far(0, 2) <= far(1, 3) + 1e-9 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) : fill(q)) idx.push(q[i][2], q[j][2], q[k][2], q[i][3], q[k][3], q[j][3]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

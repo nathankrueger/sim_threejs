@@ -52,7 +52,7 @@ export function outerProfile() {
     radii: [0.032, 0.022, 0.030, 0.028, 0.025, 0.08, 0.10, 0.05, 0.25, 0.05],
     // rounding of the edge between each profile face and the side panels
     // the lower rear body has one tight radius all along its lower edges (two different ones made a crescent in the corner: user): the plumbing door's frame lies flat to within 13 mm of it (5683; user)
-    edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rNose, BODY.rRoof, BODY.rRoof, BODY.rRear],
+    edges: [BODY.rLow, BODY.rLow, BODY.rLow, BODY.rFront, BODY.rBottom, BODY.rNose, BODY.rSlope, BODY.rRoof, BODY.rRoof, BODY.rRear],
   };
 }
 
@@ -285,7 +285,7 @@ function fixPlane(geo, X, axis, facing) {
 // step on each side, front part at seam.frontY around the nose tip).
 // ---------------------------------------------------------------------------
 function buildSeam(group) {
-  const yR = C.seam.rearY, yFr = C.seam.frontY;
+  const yR = C.seam.rearY, yFr = C.seam.frontY - 0.009;      // in front its middle lies at 2.473: outlines of the nose in 1370, 5546, 8489, 5683, light and dark on the side in 9458
   const xs0 = C.seam.stepRearX, xs1 = C.seam.stepFrontX, hw = BODY.seamHalf;
   const xTip = Math.max(...roofSamples.filter((p) => Math.abs(p.y - yFr) < 0.06).map((p) => p.x));
   const pts = [];

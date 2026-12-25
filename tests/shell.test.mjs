@@ -10,6 +10,7 @@ const { bodyGeometry } = await import('../src/camper/exterior/shell.js');
 const LIMIT = 20, REAL = [
   { what: 'the roof\'s step between its raised middle and the shoulders, up to its end over the rear wall', photos: '5614, 6251, 5813', limit: 45, at: ([, y, z]) => y > 3.20 && Math.abs(z) > 0.60 && Math.abs(z) < 0.70 },
   { what: 'the soft step in the rear wall, whose outer zones stand 1.8 cm proud', photos: '5813, 5911', limit: 25, at: ([x, , z]) => x < -2.05 && Math.abs(z) > 0.60 && Math.abs(z) < 0.67 },
+  { what: 'the soft ledge of the upper mould above the front seam: at the nose it turns by 70 degrees and back within 2.5 cm; more rows of corners across it are narrower than a pixel from 3 m on and showed as dots', photos: '1370, 5546, 8489, 8450, 9458', limit: 32, at: ([x, y]) => x > 0.45 && y > 2.505 && y < 2.55 },
 ];
 
 const { geometry } = bodyGeometry(), p = geometry.attributes.position.array, n = geometry.attributes.normal.array, ix = geometry.index.array;
