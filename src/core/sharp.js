@@ -18,7 +18,7 @@ export function tiles(W, H, w, h, edge = EDGE) {
 }
 
 export function installSharp(app, now = false) {
-  const P = new URLSearchParams(location.search), st = app.still, r = app.renderer, el = r.domElement, gl = r.getContext(), comp = app.composer; if (!st || P.has('nosharp') || app.lite || attempt.level || (navigator.webdriver && !P.has('sharp') && !now)) return null;
+  const P = new URLSearchParams(location.search), st = app.still, r = app.renderer, el = r.domElement, gl = r.getContext(), comp = app.composer; if (!st || P.has('nosharp') || attempt.level || (navigator.webdriver && !P.has('sharp') && !now)) return null;
   const top = document.createElement('canvas'), g = top.getContext('2d', { alpha: false }); if (!g) return null; top.className = 'sharp'; top.setAttribute('aria-hidden', 'true'); top.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden;opacity:0'; el.after(top);
   let plan = null, k = 0, on = false, turn = 0, began = 0, size = '', kept = null, keptAt = null;
   const S = { done: false, busy: false, tiles: 0, shown: 0, on: () => on, scale: 1 };
