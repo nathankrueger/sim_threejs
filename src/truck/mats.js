@@ -15,8 +15,8 @@ const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m
  */
 const silver = (m, contrast = 1.25, gain = 1.35, bowl = 0) => trick(m, SILVER, [contrast - 1, gain, bowl]);      // bowl: share of the light that has gone round inside a polished bowl. It comes in from where the viewer looks in
 
-/** Car paint: mirror-smooth clear coat over a satin metallic base. No flake is drawn: from half a metre the photos show none (6271, 5484), and any grain here came out as a woven pattern. */
-const glossyCoat = (m) => trick(m, PAINT, [1.3, 0.6]);      // the forest's sky is a deeper blue (blue / green 1.9) than any the owner's paint was photographed under (1957, 9458: 1.2 to 1.4; mirrored in the hood 1.5)
+/** Car paint: mirror-smooth clear coat over a metallic base with fine blue flakes (core/tricks.js). */
+const glossyCoat = (m) => trick(m, PAINT, [1.5, 0.12, 0.7]);      // the blue of the sky stays in the coat and the flakes sparkle: "is the blue sparkle gone in the paint on the truck? that looked really nice and real" (user)
 
 /**
  * Window glass: what you see through it fades with the tint, but the reflection on top does not. (Plain alpha
@@ -48,7 +48,7 @@ export const TM = {
   // Read where the photos show the paint in the shade with only dark trees in its coat (9458, 1957 and 9575, fender; linear light): red 0.02 to 0.5 %, green 0.1 to 0.7 %, blue 0.6 to 1.2 %.
   // Everything lighter on it is the coat's mirror image. specularIntensity 0: the base coat has no gloss of its own under the clear one; it had laid a grey haze over the whole truck,
   // six times as bright as the paint itself. In the sun the metal in it lights up blue (2772, 6810). DoubleSide: body shells are single surfaces.
-  paint: () => once('paint', () => glossyCoat(new THREE.MeshPhysicalMaterial({ color: 0x0b1628, metalness: 0.6, specularIntensity: 0, roughness: 0.40, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
+  paint: () => once('paint', () => glossyCoat(new THREE.MeshPhysicalMaterial({ color: 0x101d36, metalness: 0.6, specularIntensity: 0, roughness: 0.40, clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide }))),
   blackOut: () => once('blackOut', () => outdoors(new THREE.MeshStandardMaterial({ name: 'blackOut', color: 0x0c0c0d, roughness: 0.45, metalness: 0.15 }))),
   // cab and front clip: panels inside or next to the cab's light-zone box
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),

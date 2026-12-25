@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7, LENS = 8;      // PAINT and GLASS have a coat of gloss, the others none
 
 /** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; PAINT: gain of the coat, how much blue
- * is taken out of the sky in it; GLASS: gain, how much of the tint counts for someone looking out;
+ * is taken out of the sky in it, how strongly the metal flakes sparkle; GLASS: gain, how much of the tint counts for someone looking out;
  * LENS: brightest sun and surroundings it mirrors) */
 export function trick(m, n, a = [0, 0, 0]) {
   const A = new THREE.Vector3(...a, ...[0, 0, 0].slice(a.length)); m.userData.look = `trick ${n} ${a}`;                    // batch.js: only parts with the same values may share a batch
@@ -30,6 +30,10 @@ float threads( float x, float w ) {
 	float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
 	return mix( clamp( s, 0.0, 1.0 ), w, smoothstep( 0.28, 0.65, f ) );
 }
+#else
+// the metal flakes of the base coat: every little cube of space holds one, lying a little askew. xyz: which way it leans, -0.5 to 0.5
+vec3 flakeIn( vec3 p ) { uvec3 v = uvec3( ivec3( floor( p ) ) + 65536 ) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3( v & 65535u ) / 65535.0 - 0.5; }
+vec4 flake = vec4( 0.0 );                    // its lean, and how much of its sparkle is left at this distance
 #endif
 `;
 
@@ -47,10 +51,17 @@ if ( trick < 1.5 ) { // dust stains on the sealant
 #ifdef USE_CLEARCOAT
 // where a bent sheet or pane turns away, one pixel mirrors several degrees of the forest: it takes the picture blurred by just as much. Looked up sharp, roof edge, fenders and the
 // windshield's far edge broke up into fine streaks that flickered (three adds the bend to the roughness; the width of the mirrored patch goes with its square)
+if ( flake.w > 0.0 ) { float g = max( flake.z * 2.0, 0.0 ); material.roughness = mix( material.roughness, 0.24, 0.6 * flake.w ); material.specularColorBlended += vec3( 0.012, 0.045, 0.150 ) * flake.w * g * g * g; }      // a few flakes in a hundred lie just right and flash blue
 material.clearcoatRoughness = min( pow( pow4( max( clearcoatRoughness, 0.045 ) ) + 0.6 * geometryRoughness * geometryRoughness, 0.25 ), 1.0 );
 #endif`,
   normal_fragment_maps: `#include <normal_fragment_maps>
-#ifndef USE_CLEARCOAT
+#ifdef USE_CLEARCOAT
+if ( trick < 6.5 && trickA.z > 0.0 ) { // The cubes stand turned against the truck's axes: in line with them the flakes made a woven pattern on every flat panel. Further away than a flake is wide the cubes
+	// double in size, one step blending into the next, so that there is always about one to a pixel, and each step sparkles less: what a pixel sees then is the mean of many
+	vec3 q = mat3( 0.36, 0.48, - 0.8, - 0.8, 0.6, 0.0, 0.48, 0.64, 0.6 ) * vTrick * 1500.0; float far = max( log2( max( length( dFdx( q ) ), length( dFdy( q ) ) ) * 1.1 ), 0.0 ), n = floor( far );
+	flake = vec4( mix( flakeIn( q * exp2( - n ) ), flakeIn( q * exp2( - n - 1.0 ) + 37.0 ), smoothstep( 0.0, 1.0, far - n ) ), trickA.z / ( 1.0 + 0.45 * far * far ) ); normal = normalize( normal + 0.42 * flake.w * flake.xyz );
+}
+#else
 if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition ) + 0.25 * normal );      // gauze: threads are round, one sees the side of them that faces the eye
 #endif`,
   lights_fragment_end: `

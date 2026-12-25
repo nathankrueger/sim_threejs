@@ -34,6 +34,13 @@ export function shareShaders(app) {
   for (const m of all) if (!bare.has(m) && one(m)) n++;
   console.info(`[one] ${n} of ${all.size} materials share their shaders`);
 }
+/** A shape without places for pictures (uv) is another layout of the corners, and Apple's chips finish every shader once more for it, 0.1 to 0.2 s each: a dozen of the big ones. All such
+ *  shapes get one common buffer full of zeros, as long as the longest of them needs; their shaders read no picture. */
+export function evenCorners(app) {
+  if (OFF) return; const bare = []; let most = 0; app.scene.traverse((o) => { const A = o.geometry?.attributes; if (!o.isMesh || !A?.position || A.uv || ![].concat(o.material).some((m) => m?.isMeshStandardMaterial)) return; bare.push(o.geometry); most = Math.max(most, A.position.count); });
+  if (!bare.length) return; const zero = new THREE.BufferAttribute(new Float32Array(most * 2), 2); zero.name = 'no uv'; for (const g of bare) g.setAttribute('uv', zero);
+  console.info(`[one] ${bare.length} shapes share ${(most * 8 / 1e6).toFixed(1)} MB of empty picture places`);
+}
 /** materials that arrive later (lightzones.js finds them) */
 export function shareLate(m, o) { if (on && !o?.isPoints && o?.geometry?.attributes.normal) one(m); }
 

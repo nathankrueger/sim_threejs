@@ -7,7 +7,8 @@ import { getJSON } from './download.js';
 import { attempt } from './attempt.js';
 import { fingerprint } from './fingerprint.js';
 
-const ready = new Map(); export const heat = { asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null, drawn: null };
+const ready = new Map(), early = new WeakSet(); export const heat = { compiling: false,      // early: three took them to draw with at once; from `compiling` on it takes all the others, and draws with none before the warm-up
+  asked: 0, had: 0, listed: 0, used: new WeakSet(), done: null, drawn: null };
 const AHEAD = 11;                                                      // programs on their way at a time: the longest step of building takes about as long as these
 // Apple's chips (and others) compile on the processor's own threads and call a program handed over long before it is finished: the eleven were followed by the next
 // eleven at once, a hundred and sixty compilers ran on every core, and nothing was left for the desktop (user: "nearly crashed the laptop (spinning beachball)").
@@ -20,6 +21,14 @@ export const allHands = () => { atWork = Math.max(4, Math.min(8, (navigator.hard
 // 200 ms each and one after the other. That used to begin when the whole rig stood there: a new version opened after 18 s on the owner's MacBook, 9.7 of them for this, while the
 // chip had nothing to do for the 4 s of building. The list says in which states each program will be used (scripts/drawstates.mjs), so each is drawn here once, a triangle without any size
 // into a tiny picture of the same kind, as soon as it is ready, two at a time, while the rig is being built.
+/** Is the chip through with what it was given up to here? A fence or a plain question makes Chrome wait until everything before it is done: while shaders were being finished the page stood
+ *  still for up to 0.9 s at a time, and building took 7.5 s instead of 3.5 on the owner's MacBook. The answer to a counting query lies in the page's own memory: nobody waits. */
+const marker = (gl) => { const q = gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q); gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); gl.flush(); return q; };
+const passed = (gl, q) => { if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return false; gl.deleteQuery(q); return true; };
+
+/** the pictures a program asks for: [name, kind, how many (0: not a row)]. Read from its text; asked from the driver, that would be a question for every value it has */
+const picturesIn = (t) => [...t.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?([iu]?sampler\w+)\s+([^;]+);/g)].flatMap(([, kind, names]) => names.split(',').map((q) => { const [, name, n] = q.match(/(\w+)\s*(?:\[\s*(\w+)\s*\])?/); return [name, kind, n ? +(/^\d+$/.test(n) ? n : t.match(new RegExp(`#define\\s+${n}\\s+(\\d+)`))?.[1] || 1) : 0]; }));
+
 function firstDrawings(gl, list, renderer) {
   const vao = gl.createVertexArray(), corners = gl.createBuffer(), rooms = new Map(), units = new Map(), last = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 1; let made = false;      // places for pictures from the last one down: three fills them from the first one up, and a picture of another kind it had left in the place refused the drawing
   const room = (T) => { const key = JSON.stringify(T); if (rooms.has(key)) return rooms.get(key); const fb = gl.createFramebuffer(), own = []; gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -27,15 +36,14 @@ function firstDrawings(gl, list, renderer) {
     const o = { fb: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? fb : null, all: fb, own }; rooms.set(key, o); return o; };
   return {
     /** one program in all its states */
-    draw(program, states) {
+    draw(program) {
       if (!made) { made = true; gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, 4096, gl.STATIC_DRAW); }
-      const back = []; gl.useProgram(program); for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const { name, type, size } = gl.getActiveUniform(program, i); if (type < 0x8B5E || (type > 0x8B62 && type < 0x8DC1)) continue; if (!units.has(type)) units.set(type, last - units.size); const at = gl.getUniformLocation(program, name); if (!at) continue; if (size > 1) { const was = new Int32Array(size); for (let q = 0; q < size; q++) { const one = gl.getUniformLocation(program, name.replace(/\[0\]$/, `[${q}]`)); if (one) was[q] = gl.getUniform(program, one); } back.push([at, was]); gl.uniform1iv(at, new Int32Array(size).fill(units.get(type))); } else { back.push([at, gl.getUniform(program, at)]); gl.uniform1i(at, units.get(type)); } }      // pictures of two kinds may not share a place; three may have drawn with it already and remembers where its pictures are: put back below
+      gl.useProgram(program); for (const [name, type, size] of program.__pictures) { const at = gl.getUniformLocation(program, size ? name + '[0]' : name); if (!at) continue; if (!units.has(type)) units.set(type, last - units.size); size ? gl.uniform1iv(at, new Int32Array(size).fill(units.get(type))) : gl.uniform1i(at, units.get(type)); }      // pictures of two kinds may not share a place. (three tells every program where its pictures are when it first draws with it)
       gl.bindVertexArray(vao); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, 4, 4);
-      for (const k of states) { const [T, blend, mask, cover, layout, mode] = list[k], r = T ? room(T) : null; if (T && !r.fb) continue; gl.bindFramebuffer(gl.FRAMEBUFFER, r ? r.fb : null);
+      for (const k of program.__states) { const [T, blend, mask, cover, layout, mode] = list[k], r = T ? room(T) : null; if (T && !r.fb) continue; gl.bindFramebuffer(gl.FRAMEBUFFER, r ? r.fb : null);
         if (blend) { gl.enable(gl.BLEND); gl.blendFuncSeparate(...blend.slice(0, 4)); gl.blendEquationSeparate(blend[4], blend[5]); } else gl.disable(gl.BLEND); gl.colorMask(!!(mask & 1), !!(mask & 2), !!(mask & 4), !!(mask & 8)); cover ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.bindBuffer(gl.ARRAY_BUFFER, corners); const used = new Set(); let many = false; for (const [i, size, type, norm, stride, offset, divisor, whole] of layout) { used.add(i); gl.enableVertexAttribArray(i); whole ? gl.vertexAttribIPointer(i, size, type, stride, offset) : gl.vertexAttribPointer(i, size, type, !!norm, stride, offset); gl.vertexAttribDivisor(i, divisor); if (divisor) many = true; } for (let i = 0; i < 16; i++) if (!used.has(i)) gl.disableVertexAttribArray(i);
         if (many) gl.drawArraysInstanced(mode, 0, 3, 1); else gl.drawArrays(mode, 0, 3); }
-      for (const [at, v] of back) typeof v === 'number' ? gl.uniform1i(at, v) : gl.uniform1iv(at, v);
       gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.useProgram(null); renderer.resetState();
     },
     end() { for (const r of rooms.values()) { gl.deleteFramebuffer(r.all); for (const q of r.own) gl.deleteRenderbuffer(q); } gl.deleteBuffer(corners); gl.deleteVertexArray(vao); },
@@ -46,31 +54,27 @@ export async function preheat(app) {
   const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;
   const gl = app.renderer.getContext(); gl.getExtension('WEBGL_multi_draw');                      // batches (batch.js); three asks for it later, Safari refuses a shader that names it before
   try { if (localStorage.getItem('noPreheat') === stamp) return; } catch { /* private window */ }
-  globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; heat.used.add(p.program); } return p; };
+  globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; heat.used.add(p.program); if (!heat.compiling) early.add(p.program); } return p; };
   let list; try { list = await getJSON(`/shaders/${kind}.json`, { init: { cache: 'no-cache' }, tries: 2 }); } catch { return; }
   if (list.build !== stamp) return;
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
-  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], linked = [], par = gl.getExtension('KHR_parallel_shader_compile'), signalled = (q) => { const x = gl.clientWaitSync(q, 0, 0); return x !== gl.TIMEOUT_EXPIRED; };
-  // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too
-  heat.done = (async () => { while (queue.length) {
-    while (out.length && signalled(out[0])) gl.deleteSync(out.shift());
-    if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { linked.push(busy[i]); busy.splice(i, 1); }
-    while (queue.length && out.length < AHEAD && busy.length < atWork) {
-      const [k, v, f, a, states] = queue.shift(), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, text(v)), fragmentShader = make(gl.FRAGMENT_SHADER, text(f));
-      gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); program.__states = states; if (par) busy.push(program); out.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
+  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], linked = [], par = gl.getExtension('KHR_parallel_shader_compile');
+  const drawing = par && list.states && !new URLSearchParams(location.search).has('nodraw'), first = drawing ? firstDrawings(gl, list.states, app.renderer) : null, way = []; let handed, drawn, worst = 0, n = 0; heat.done = new Promise((r) => { handed = r; }); if (drawing) heat.drawn = new Promise((r) => { drawn = r; });
+  // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too. And a program is only drawn when
+  // the chip has nothing else to do: then the two questions that have to be asked about it are answered at once
+  (async () => { try { while (queue.length || (drawing && (busy.length || linked.length || way.length) && performance.now() - clock < 40000)) {
+    while (out.length && passed(gl, out[0])) out.shift(); while (way.length && passed(gl, way[0][0])) { const [, t] = way.shift(); worst = Math.max(worst, performance.now() - t); }
+    if (par) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { if (drawing) linked.push(busy[i]); busy.splice(i, 1); }
+    if (linked.length && !out.length && !way.length) for (let k = 0; k < 2 && linked.length;) { const p = linked.shift(); if (!p.__states?.length || early.has(p) || !gl.getProgramParameter(p, gl.LINK_STATUS)) continue; first.draw(p); way.push([marker(gl), performance.now()]); n++; k++; }
+    while (queue.length && linked.length < 4 && !way.length && out.length < AHEAD && busy.length < atWork) {
+      const [k, v, f, a, states] = queue.shift(), program = gl.createProgram(), V = text(v), F = text(f), vertexShader = make(gl.VERTEX_SHADER, V), fragmentShader = make(gl.FRAGMENT_SHADER, F);
+      gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); if (drawing) { program.__states = states; program.__pictures = picturesIn(V + '\n' + F); } if (par) busy.push(program); out.push(marker(gl));
     }
+    if (!queue.length && handed) { handed(); handed = null; console.info(`[preheat] ${list.programs.length} programs handed over in ${((performance.now() - clock) / 1000).toFixed(1)} s`); }
     await new Promise((r) => setTimeout(r, 4)); }
-    console.info(`[preheat] ${list.programs.length} programs handed over in ${((performance.now() - clock) / 1000).toFixed(1)} s`); })();
-  if (par && list.states && !new URLSearchParams(location.search).has('nodraw')) heat.drawn = (async () => { // each finished by drawing it once
-    const first = firstDrawings(gl, list.states, app.renderer), way = []; let left = list.programs.length, worst = 0, n = 0;
-    try { while (left > 0 && performance.now() - clock < 40000) {
-      while (way.length && signalled(way[0][0])) { const [q, t] = way.shift(); gl.deleteSync(q); worst = Math.max(worst, performance.now() - t); }
-      if (!queue.length) for (let i = busy.length; i--;) if (gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) { linked.push(busy[i]); busy.splice(i, 1); }
-      if (!way.length) for (let k = 0; k < 2 && linked.length; k++) { const p = linked.shift(); left--; if (!gl.isProgram(p) || !p.__states?.length || !gl.getProgramParameter(p, gl.LINK_STATUS)) { k--; continue; } n++; first.draw(p, p.__states); way.push([gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), performance.now()]); gl.flush(); }
-      await new Promise((r) => setTimeout(r, 4)); }
-    } catch (e) { console.warn('[preheat] first drawings:', e.message); } finally { first.end(); app.renderer.resetState(); }
-    (app.loadNotes ||= {}).firstDrawings = [n, Math.round(performance.now() - clock), Math.round(worst)]; console.info(`[preheat] ${n} programs drawn once after ${((performance.now() - clock) / 1000).toFixed(1)} s, the longest pair took ${worst.toFixed(0)} ms`); })();
+  } catch (e) { console.warn('[preheat]', e.message); } finally {
+    handed?.(); if (drawing) { first.end(); app.renderer.resetState(); (app.loadNotes ||= {}).firstDrawings = [n, Math.round(performance.now() - clock), Math.round(worst)]; console.info(`[preheat] ${n} programs drawn once after ${((performance.now() - clock) / 1000).toFixed(1)} s, the longest pair took ${worst.toFixed(0)} ms`); drawn(); } } })();
 }
 
 /** A device refused programs of the list: never again with this build, and load the page once more, now compiling the normal way. */
