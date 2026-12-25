@@ -193,14 +193,14 @@ export function buildOverhead(g, cab, out) {
   out.visors = []; out.vanities = [];
   for (const s of [-1, 1]) {
     const xm = (VIS.x0 + VIS.x1) / 2, zm = s * (VIS.z0 + VIS.z1) / 2, y = (x) => headY(x, zm) + 0.0005, a = Math.atan((y(VIS.x1) - y(VIS.x0)) / (VIS.x1 - VIS.x0)), w = VIS.x1 - VIS.x0, h = VIS.z1 - VIS.z0;
-    const v = new THREE.Group(); v.position.set(VIS.x1, y(VIS.x1), zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; v.add(t);
-    const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; t.rotation.x = -Math.atan(lean);
+    const RX = 0.0060, RY = 0.0045, v = new THREE.Group(); v.position.set(VIS.x1 - RX, y(VIS.x1) + RY, zm); g.add(v); const t = new THREE.Group(); t.rotation.z = a; t.position.set(RX, -RY, 0); v.add(t);      // it turns about its rod, which runs inside its front edge
+    const lean = (headY(xm, s * VIS.z1) - headY(xm, s * VIS.z0)) / h * s; v.rotation.x = -Math.atan(lean);
     const b = slab(shapeFrom(fillet([[-w, -h / 2], [0, -h / 2], [0, h / 2 - 0.074], [-0.044, h / 2 - 0.046], [-0.050, h / 2], [-w, h / 2]].map(([a, c]) => [a, s * c]), [0.022, 0.016, 0.020, 0.018, 0.010, 0.022], 6)), 0.0125, 0.0045, cloth, 3); b.geometry.rotateX(Math.PI / 2); b.position.y = -0.0015; put(t, b, 'visorBoard', true);
     const lab = (k, x, z, W, H) => { const p = print(k, W, H); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x - VIS.x1, -0.0017, z - zm); t.add(p); };   // header toward the rear, as the folded-up visor shows it (5490, 5491, 7874)
     lab('warn', 3.1150, s * (s < 0 ? 0.4700 : 0.3800), 0.168, 0.138); if (s < 0) lab('belt', 3.1420, -0.3000, 0.075, 0.075);
     const c = slab(small(0.034, 0.014, 0.006), 0.011, 0.003, plastic, 2); c.geometry.rotateX(Math.PI / 2); c.position.set(3.2190, headY(3.219, 0.216) - 0.0065, s * 0.2160); put(g, c, 'visorClip');
     const hz = s * 0.5780, hx = 3.1930, pl = slab(shapeFrom(fillet([[-0.021, -0.020], [0.022, -0.020], [0.022, 0.021], [-0.021, 0.021]], [0.004, 0.014, 0.004, 0.004], 4).map(([a, c]) => [a, s * c])), 0.007, 0.0018, plastic, 2); pl.geometry.rotateX(Math.PI / 2); pl.position.set(hx, headY(hx, hz) - 0.0015, hz); pl.rotation.z = a; put(g, pl, 'visorHinge');
-    put(g, cylinderBetween([3.2080, headY(3.208, hz) - 0.0010, s * 0.5700], [3.2080, headY(3.208, s * 0.535) - 0.0010, s * 0.5350], 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
+    const rod = (z) => [v.position.x, v.position.y + lean * (s * z - zm), s * z]; put(g, cylinderBetween(rod(0.5720), rod(0.4900), 0.0030, plastic, { radialSegments: 10 }), 'visorHinge');
     out.visors.push(v);
     {
       const m = new THREE.Group(), lid = new THREE.Group(), W = 0.200, H = 0.096, hx = H / 2 - 0.0046, hy = 0.0036, black2 = DM.satin(), up = (geo) => geo.rotateX(-Math.PI / 2), ring = small(H, W, 0.010, 5); m.name = 'visorVanity'; m.position.set(-0.0860, 0.0110, 0); t.add(m);      // on the board's upper face
