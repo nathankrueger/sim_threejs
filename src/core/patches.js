@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { F } from './patchsplit.js';
+import { simplest, simplify } from './lod.js';
 
 const WORTH = 2500, GAP = 350;                                              // triangles: parts below WORTH stay whole; a hidden stretch shorter than GAP between two shown ones is drawn along, which costs less than another piece
 /** One part's patches, ready to be asked. `start` of the part in its batch's list of triangles. */
@@ -45,18 +46,20 @@ export class Patches {
 /** Big parts that are drawn by themselves (a shader of their own, a picture nobody else has): the same, right at the call that draws them. */
 class Singles {
   constructor(app) {
-    const r = app.renderer, gl = r.getContext(), many = gl.getExtension('WEBGL_multi_draw'), draw = gl.drawElements, info = r.info.render; this.app = app; this.known = new Set(); let S = new Int32Array(64), C = new Int32Array(64), n = 0, armed = false;
+    const r = app.renderer, gl = r.getContext(), many = gl.getExtension('WEBGL_multi_draw'), draw = gl.drawElements, info = r.info.render; this.app = app; this.known = new Set(); let S = new Int32Array(64), C = new Int32Array(64), n = 0, armed = false, other = null;      // other: a buffer with simpler lists (lod.js)
     gl.drawElements = function (mode, count, type, offset) {
       if (!armed) return draw.call(gl, mode, count, type, offset); armed = false; let sum = 0; for (let i = 0; i < n; i++) sum += C[i]; info.triangles -= (count - sum) / 3; if (!n) return;
-      const u = type === gl.UNSIGNED_INT ? 4 : 2; if (many && n > 1) { for (let i = 0; i < n; i++) S[i] *= u; many.multiDrawElementsWEBGL(mode, C, 0, type, S, 0, n); } else for (let i = 0; i < n; i++) draw.call(gl, mode, C[i], type, S[i] * u);
+      let mine = null; if (other) { mine = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, other); type = gl.UNSIGNED_INT; }
+      const u = type === gl.UNSIGNED_INT ? 4 : 2; if (many && n > 1) { for (let i = 0; i < n; i++) S[i] *= u; many.multiDrawElementsWEBGL(mode, C, 0, type, S, 0, n); } else for (let i = 0; i < n; i++) draw.call(gl, mode, C[i], type, S[i] * u); if (mine) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mine); other = null; }
     };
     const list = [], B = app.batch;
     this.arm = (q, o, cam, mat) => {
-      const e = B.eye(cam); if (!e) return; if (!q.fresh) q.place(o.matrixWorld.elements); if (q.whole) return; list.length = 0; const c = app.detailCull;
+      const e = B.eye(cam); other = null; if (!e) return; const d = o._lod, E = o.matrixWorld.elements; if (d && !q.fresh) { d.fresh = false; for (const l of d.levels) if (l.patches) l.patches.fresh = false; } if (!q.fresh) q.place(E); if (q.whole) return; list.length = 0; const c = app.detailCull;
+      const l = d && B.lod && e.cone ? simplest(d, E, e.pos, c?.k || 1000) : null; if (l) { other = d.buffer; q = l.patches; if (q && !q.fresh) q.place(E); if (!q || q.whole) { S[0] = l.piece.start; C[0] = l.piece.count; n = l.piece.count ? 1 : 0; armed = true; return; } }
       q.pick(list, e.planes, mat.side !== THREE.DoubleSide ? e.pos : null, mat.side === THREE.BackSide, c?.holesFor(o, cam) || null, e.pos); if (B.order.how === 'near') list.sort((a, b) => a.z - b.z);
       if (S.length < list.length) { S = new Int32Array(list.length * 2); C = new Int32Array(list.length * 2); } n = 0; for (const p of list) { if (n && S[n - 1] + C[n - 1] === p.start) C[n - 1] += p.count; else { S[n] = p.start; C[n++] = p.count; } } armed = true;
     };
-    this.off = () => { armed = false; };
+    this.off = () => { armed = false; other = null; };
   }
   fits(o) { const m = o.material, g = o.geometry; return o.isMesh && !o._part && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh && !o.isReflector && !Array.isArray(m) && m && !m.transparent && !m.transmission && m.visible && !m.wireframe && g.index?.count >= WORTH * 3 && g.index.array.length && !g.groups.length && !g.drawRange.start && !Number.isFinite(g.drawRange.count) && !Object.keys(g.morphAttributes).length && g.attributes.position.array?.length && g.attributes.position.usage === THREE.StaticDrawUsage && !g.attributes.position.isInterleavedBufferAttribute; }
   /** The new order goes to the chip when the part is drawn next; the page keeps the old one, by which the mouse finds what it points at. */
@@ -76,10 +79,10 @@ export function patchUp(app) {
   const B = app.batch; if (!B) return; const jobs = [], single = new Singles(app), byShape = new Map(); let tris = 0, patches = 0, got = [], job = null; const t0 = performance.now(); B.singles = single;
   for (const b of B.batches) { const big = b.geometry.index ? b.parts.filter((p) => p.count / 3 >= WORTH && !p.off && p.g.index?.array.length && p.pos.array.length) : []; if (big.length) jobs.push({ b, big: big.map((p) => ({ p, g: p.g, flip: p.flip, count: p.count })) }); }
   app.root.traverse((o) => { if (single.fits(o)) { const L = byShape.get(o.geometry); if (L) L.push(o); else byShape.set(o.geometry, [o]); } }); for (const [g, list] of byShape) jobs.push({ list, big: [{ g, flip: false, count: g.index.count }] });
-  if (!jobs.length) { B.sorted = true; return; } const w = new Worker(new URL('./patchworker.js', import.meta.url), { type: 'module' });
+  if (!jobs.length) { B.sorted = B.thin = true; return; } const w = new Worker(new URL('./patchworker.js', import.meta.url), { type: 'module' });
   // copies are made while the page has nothing else to do, a few milliseconds at a time; answers come back in the same order
   const tasks = jobs.flatMap((j) => j.big.map((x) => x)), idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 200 }) : (f) => setTimeout(f, 20); let sent = 0, back = 0;
-  const end = (say) => { w.terminate(); B.sorted = true; console.info(`[patches] ${say || `${(tris / 1e6).toFixed(2)} million triangles in ${patches} patches`} after ${((performance.now() - t0) / 1000).toFixed(1)} s`); };
+  const end = (say) => { w.terminate(); B.sorted = true; if (!B.thin) { B.slimming = true; simplify(app); } console.info(`[patches] ${say || `${(tris / 1e6).toFixed(2)} million triangles in ${patches} patches`} after ${((performance.now() - t0) / 1000).toFixed(1)} s`); };
   const next = () => {
     const until = performance.now() + 4; while (sent < tasks.length && sent - back < 24 && performance.now() < until) {
       const { g, flip, count } = tasks[sent++], P = g.attributes.position, ix = new Uint32Array(g.index.array.subarray(0, count)); if (flip) for (let t = 0; t + 2 < count; t += 3) { const x = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = x; }

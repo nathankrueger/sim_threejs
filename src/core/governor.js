@@ -1,5 +1,6 @@
 // Keeps the picture moving on slow graphics chips. Everything a device can do is done: it starts at full quality, and only a device that cannot keep up gives something away, in this order:
 //   fewer pixels, down to 72 % each way (hardly seen)  →  `light`: no smoothed edges by the chip, no corner shadows, no glow (half the chip's work)  →  fewer pixels, down to 45 %
+// At the first step app.js also has the rig simplified where it cannot be seen (lod.js); when that is done the pixels come back by themselves, if it was enough.
 // Every step has to earn its keep: when it does not make the pictures quicker (the processor is the slow part, not the pixels), it is taken back and not tried again for a while.
 // All of it comes back when there is room, for a computer may only have been busy with something else: first the pixels, then the rest. What did not hold is tried again later and later (`wait`),
 // so the picture does not keep changing.

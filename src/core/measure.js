@@ -25,9 +25,19 @@ export function quietly(app, { now = false } = {}) {
     if (Object.keys(ms).length < Object.keys(ways).length) return null;
     const I = r.info, mine = I.autoReset; I.autoReset = false; const a = [I.render.calls, I.render.triangles]; picture(); I.autoReset = mine; return { ms, room: room(), hour: +app.timeOfDay.toFixed(2), pixels: [W, H, four.samples], calls: I.render.calls - a[0], ktris: Math.round((I.render.triangles - a[1]) / 1e3), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
   };
+  /** Do fewer triangles (lod.js) help this chip? Both ways in random order, a dozen times each: in turns, the one that comes after the lighter picture finds a chip that has slowed its clock down.
+   *  Seven percent quicker: kept, and from the next visit on made right away (localStorage.thin) */
+  const thinner = async () => {
+    busy = true; stop = false; st.hold = true; const B = app.batch, pass = c.passes[0], four = c.readBuffer, T = { full: [], thin: [] }, target = r.getRenderTarget(), mid = (l) => +l.sort((x, y) => x - y)[l.length >> 1].toFixed(2);
+    try { for (let i = 0; i < 24 && !stop && st.hold; i++) { const thin = T.full.length >= 12 || (T.thin.length < 12 && Math.random() < 0.5); B.lod = thin; T[thin ? 'thin' : 'full'].push(await time(() => pass.render(r, c.writeBuffer, four, 0, false))); await new Promise((k) => setTimeout(k, 15)); } } finally { r.setRenderTarget(target); st.hold = false; st.again?.(); busy = false; B.lod = true; }
+    if (T.full.length + T.thin.length < 24) return null; const ms = { full: mid(T.full), thin: mid(T.thin) }, better = ms.thin < ms.full * 0.93; B.lod = better; try { if (better) localStorage.setItem('thin', '1'); else localStorage.removeItem('thin'); } catch { /* private window */ } return { ...ms, better, room: room(), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
+  };
   if (now) return measure();
   const clock = setInterval(async () => {
-    calm = st.resting && document.visibilityState === 'visible' && heard() ? calm + 1 : 0; if (busy || calm < 4 || done().includes(name())) return; calm = 0;
-    try { const m = await measure(); if (m) { localStorage.setItem(KEY, JSON.stringify(done().filter((n) => n.startsWith(window.__build)).concat(name()))); tell(app, 'measure', { measure: m }); } } catch (e) { clearInterval(clock); console.warn('[measure]', e.message); }
+    calm = st.resting && document.visibilityState === 'visible' && heard() ? calm + 1 : 0; if (busy || calm < 4) return; const d = done(), keep = (n) => localStorage.setItem(KEY, JSON.stringify(done().filter((q) => q.startsWith(window.__build)).concat(n))), thin = window.__build + ' thin', B = app.batch;
+    try {
+      if (!d.includes(name())) { calm = 0; const m = await measure(); if (m) { keep(name()); tell(app, 'measure', { measure: m }); } }
+      else if (!d.includes(thin) && B?.sorted) { if (!B.slimming) B.slim(); else if (B.thin) { calm = 0; const m = await thinner(); if (m) { keep(thin); tell(app, 'measure thin', { measure: m }); } } }
+    } catch (e) { clearInterval(clock); console.warn('[measure]', e.message); }
   }, 2000);
 }

@@ -12,6 +12,8 @@
 // `app.batch.on = false` draws everything one by one (scripts/lossless.mjs compares the two).
 import * as THREE from 'three';
 import { ownCompile } from './lightzones.js';
+import { simplest, simplify } from './lod.js';
+import { attempt } from './attempt.js';
 
 const ROW = 128, TEXELS = 6;                                               // parts per row of the table
 // three's own batching finds the part by the number of the draw; ours by a number stored with every corner, so neighbouring parts can go out as one piece
@@ -145,9 +147,17 @@ export function installBatches(app, { least = 2 } = {}) {
   order.how = app.tiled ? 'place' : 'join'; let worn = null, flatParts = null;
   const leave = (p) => { p.off = true; st.left++; fetchBack(p, app.renderer.getContext()); };
   let one = true;
+  /** lod.js: from here a simpler list of triangles will do. false: the full one */
+  const less = (p, z, L, fr, holes, from, e) => {
+    if (!st.lod || !e.cone) return false; const E = p.o.matrixWorld.elements, l = simplest(p.lod, E, e.pos, app.detailCull?.k || 1000); if (!l) return false; const q = l.patches;
+    if (q) { if (!q.fresh) q.place(E); if (!q.whole) { q.pick(L, fr.planes, p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
+    if (l.piece.count) { l.piece.z = z; L.push(l.piece); } return true;
+  };
   const st = {
+    /** lod.js. thin: nothing is being simplified (?lod: every device, from the start). slim(): this device needs it (app.js, governor); not where memory is what is short */
+    thin: !(new URLSearchParams(location.search).has('lod') || (attempt.level < 2 && !navigator.webdriver && (() => { try { return localStorage.getItem('thin') === '1'; } catch { return false; } })())), slimming: false, slim() { if (st.slimming || attempt.level > 1 || !st.thin) return; st.thin = false; if (st.sorted) { st.slimming = true; simplify(app); } },
     get on() { return one; }, set on(v) { if (one && !v) for (const b of batches) for (const p of b.parts) fetchBack(p, app.renderer.getContext()); one = v; },      // drawn one by one the parts need their own lists again
-    fine: true, sorted: false, batches, table, parts: total, left: 0, order,
+    fine: true, sorted: false, lod: true, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
      *  patches (patches.js); without it the part is drawn whole. holes: only through these openings, seen from `from` */
     take(p, z, fr, holes, from) {
@@ -156,8 +166,10 @@ export function installBatches(app, { least = 2 } = {}) {
       table.paint(p.row, p.m); const d = depth < 0 ? 0 : depth, L = inSun ? p.batch.sun : p.batch.lists[d], q = p.patches, e = eyes[d];
       if (q && fr && st.fine && !inSun && e) {
         if (!q.fresh) q.place(o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); }
+        if (p.lod && less(p, z, L, fr, holes, from, e)) return true;
         if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; }
       }
+      if (p.lod && !q && fr && st.fine && !inSun && e) { if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (less(p, z, L, fr, holes, from, e)) return true; }
       p.z = z; L.push(p); return true;
     },
     /** once a frame, for flatwalk.js: what take() asks of every part. Paint of every material in use; whether a part still wears it is looked up in turns while nothing is touched */
@@ -169,6 +181,7 @@ export function installBatches(app, { least = 2 } = {}) {
     /** take() after tend(): the part is fine and in the picture */
     quick(p, z, fr, holes, from) {
       if (p.off || !st.on || !p.batch.visible) return false; const L = p.batch.lists[depth], q = p.patches, e = eyes[depth];
+      if (p.lod && st.fine && e) { if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (less(p, z, L, fr, holes, from, e)) return true; }
       if (q && st.fine) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
       p.z = z; L.push(p); return true;
     },
@@ -177,7 +190,7 @@ export function installBatches(app, { least = 2 } = {}) {
     /** the eye of the picture being drawn and the edges of what it sees */
     eye(cam) { const e = eyes[Math.max(0, depth)]; if (!e || e.cam !== cam || !e.cone) return null; if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(cam.matrixWorld); }
       if (!e.framed) { e.framed = true; e.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); e.planes = e.fr.planes; } return e; },
-    moved(p) { table.place(p.row, p.o.matrixWorld); if (p.patches) p.patches.fresh = false; }, kind,
+    moved(p) { table.place(p.row, p.o.matrixWorld); if (p.patches) p.patches.fresh = false; if (p.lod) { p.lod.fresh = false; for (const l of p.lod.levels) if (l.patches) l.patches.fresh = false; } }, kind,
     /** explode.js: which way every corner of this part goes, in the part's own axes (4 numbers per corner) */
     scatter(p, a) {
       const b = p.batch, out = (b.away ||= new THREE.BufferAttribute(new Float32Array(b.geometry.attributes.position.count * 4), 4)).array; out.set(a, p.v0 * 4);
