@@ -174,6 +174,11 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 - Toilet: white ball with a thin black seal; flushing leaves a full round black hole (3074; user).
 - Toilet paper: under a white curved splash hood on the rear corner of the bath (3073, 3074; user).
 - Entry door windows: dark pleated cloth shades that slide up and down, wide folds at the top, gathered at the bottom (3092, 3093; user).
+- Range (3101, 3098, 3099, 3100; `kitchen/knobs.js`, `cooktop-cover.js`): satin cast knobs whose printed dial turns under a small triangle, a round three-way switch, signs instead of words; the cover is two smoke-grey panes with the print on the underside of the front one, bolted hinges, on spring pins beside the slotted rail.
+- Radio (4465, 3101; `radio.js`): 26.5 by 12.5 cm, three layers of black, blue characters only while it plays, a silver wheel, a power key that glows red while it waits (3101, 3091, 6178).
+- Water-heater switches (3096): one bevelled plate with four round screws, the sticker below it on the panel. Faucet (3097): thick side valve with a gold ring and a slim lever under it.
+- Backsplash (5576, 7879): 26 by 6 metal tiles of an inch, black, taupe and brushed; the order repeats every nine tiles.
+- Dinette's upper cabinet, front door (3109): two big cream bowls in each other, two stacks of shallow bowls, a white cup lying down. The rear door is shut in 2340, 1488, 3077 and 3103: nothing is modelled behind it.
 - Range hood: light painted underside, hexagon of slots, one long strip light behind the front lip, warm-white like a fluorescent tube (6178, 2338; user).
 - Fridge and freezer handles: small angular loops, 19 cm tall, close to the split between the doors (5576, 3076, 6518).
 - Keys: V only frees or takes the mouse; orbit is on its button (user).
