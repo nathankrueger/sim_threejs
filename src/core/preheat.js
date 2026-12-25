@@ -51,7 +51,7 @@ function firstDrawings(gl, list, renderer) {
 }
 
 export async function preheat(app) {
-  const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.level) return;
+  const kind = app.quality === 'mobile' ? 'mobile' : app.quality === 'high' ? 'high' : null, stamp = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''; if (!kind || globalThis.__readyProgram || attempt.careful) return;
   const gl = app.renderer.getContext(); gl.getExtension('WEBGL_multi_draw');                      // batches (batch.js); three asks for it later, Safari refuses a shader that names it before
   try { if (localStorage.getItem('noPreheat') === stamp) return; } catch { /* private window */ }
   globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; heat.used.add(p.program); if (!heat.compiling) early.add(p.program); } return p; };
@@ -59,7 +59,8 @@ export async function preheat(app) {
   if (list.build !== stamp) return;
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
-  heat.listed = list.programs.length; const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], linked = [], par = gl.getExtension('KHR_parallel_shader_compile');
+  heat.listed = list.programs.length; if (attempt.level) for (const q of list.states || []) for (const T of q[0] || []) T[2] = 0;      // no smoothed edges there: other surfaces than those written down
+  const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], linked = [], par = gl.getExtension('KHR_parallel_shader_compile');
   const drawing = par && list.states && !new URLSearchParams(location.search).has('nodraw'), first = drawing ? firstDrawings(gl, list.states, app.renderer) : null, way = [], took = []; let handed, drawn, worst = 0, n = 0, free = 0; heat.done = new Promise((r) => { handed = r; }); if (drawing) heat.drawn = new Promise((r) => { drawn = r; });
   // about half a second of work at a time: the driver finishes everything it has been given before the browser may draw again, the loading screen too. And a program is only drawn when
   // the chip has nothing else to do: then the two questions that have to be asked about it are answered at once

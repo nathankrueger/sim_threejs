@@ -17,6 +17,7 @@ import { installFlatWalk } from './core/flatwalk.js';
 import { paintSmall, paintedAll } from './core/smallcanvas.js';
 import { PICTURE, sendPictures, shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
+import { noGraphics, onProcessor, outOfMemory } from './core/gate.js';
 import { step, report } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
@@ -39,7 +40,9 @@ import { closeShelf, shelf } from './core/made.js';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',');
-const app = new App(document.getElementById('app'));
+let app; try { app = new App(document.getElementById('app')); } catch (e) { noGraphics(e); throw e; }
+if (attempt.over) { outOfMemory(); await new Promise(() => {}); }
+onProcessor(app.renderer.getContext());
 window.__app = app; // for scripts/shot.mjs and debugging
 app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
