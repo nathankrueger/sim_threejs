@@ -81,8 +81,14 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   });
   // the trim swells to meet the tweeter's mesh, so that it lies flush in it, and stands on the end of the dash as wide as that (7874, 5490); this point is where the views of 5488 and 5490 meet, within 0.2 mm
   const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; for (const r of rows) r.forEach((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); });
+  // Beside the door that is not enough: there the mesh stands 2 to 5 cm in front of the pillar, and seen from the open door one looked behind it into nothing (691). In the photos the trim comes out to it in one hollow
+  // sweep from the seal and ends right at the mesh's edge (7874, 5490); how it runs on behind that edge is inferred. e: across the mesh, forward; h: along its axis; v: up
+  const E = [0.8818, 0, -0.4715], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], RT = 0.0370, inMesh = (p) => { const d = p.map((v, k) => v - TW[k]), h = dot(d, TN), e = dot(d, E); return { h, e, v: Math.hypot(...d.map((x, k) => x - h * TN[k] - e * E[k])) * Math.sign(d[1] - h * TN[1]) }; };
+  const house = (r) => { const s0 = inMesh(r[0]); return r.map((p, j) => { if (j < 1 || j > 5) return p; const q = inMesh(p), k = ss(RT + 0.034, RT, Math.abs(q.v)), u = j / 5, e = Math.min(q.e, lerp(s0.e, -Math.sqrt(Math.max(0, RT * RT - q.v * q.v)), u * u)), h = Math.max(q.h, lerp(s0.h, -0.0040, u)); return p.map((x, m) => x + k * ((e - q.e) * E[m] + (h - q.h) * TN[m])); }); };
+  // (twice as many rows round the mesh, a sixth of them where the trim runs straight down behind the end of the dash)
+  const trimRows = rows.slice(0, seam + 1).flatMap((r, i) => { const y = line[i][1]; return y < 1.40 && i % 6 ? [] : y > 1.55 && y < 1.60 ? [house(r), house(r.map((p, j) => mix3(p, rows[i + 1][j], 0.5)))] : [house(r)]; });
   const inside = () => [-0.6, -0.2, -0.7];
-  root.add(web(rows.slice(0, seam + 1), pillarTrim, 'aPillarTrim', inside));
+  root.add(web(trimRows, pillarTrim, 'aPillarTrim', inside));
   // the headliner's own edge over the doors laps over the pillar trim; its last columns take the headliner's direction, so that light runs across from one to the other
   { const I = rows.map((_, i) => i).slice(seam).filter((i, k, a) => line[i][0] > 2.98 || k % 2 === 0 || k === a.length - 1), E = I.map(inner), C = rows[0].length;
     const o = web(I.map((i, r) => rows[i].map(([x, y, z], j) => { const k = Math.min(1, j / 3) * 0.0015 * (1 - E[r].on * ss(12, 18, j)); return [x, y - k * 0.5, z - k * 0.8]; })), headliner, 'roofRailTrim', inside), N = o.geometry.attributes.normal, was = N.array.slice(), F = I.findIndex((i) => line[i][0] < 3.04);
@@ -118,7 +124,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   // tweeter: a round mesh, 57 mm across, let into the trim just below the handle (5488, 5490, 7664)
   {
     const tw = new THREE.Group(); tw.name = 'tweeter'; tw.position.set(...TW); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(TN).normalize()); root.add(tw);
-    const o = new THREE.Mesh(new THREE.LatheGeometry([[0.0340, -0.0060], [0.0318, -0.0006], [0.0306, 0.0004], [0.0296, 0.0001], [0.0291, -0.0014]].map(([r, z]) => new THREE.Vector2(r, z)), 36), pillarTrim); o.geometry.rotateX(Math.PI / 2); o.name = 'tweeterRim'; o.castShadow = o.receiveShadow = true; tw.add(o);
+    const o = new THREE.Mesh(new THREE.LatheGeometry([[0.0285, -0.0160], [0.0340, -0.0060], [0.0318, -0.0006], [0.0306, 0.0004], [0.0296, 0.0001], [0.0291, -0.0014]].map(([r, z]) => new THREE.Vector2(r, z)), 36), pillarTrim); o.geometry.rotateX(Math.PI / 2); o.name = 'tweeterRim'; o.castShadow = o.receiveShadow = true; tw.add(o);
     const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#17181a'; k.fillRect(0, 0, W, H); k.fillStyle = '#75777b'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 5.4, 5.4); }), 0.0585, 0.0585); gr.position.z = -0.0006; gr.name = 'tweeterGrille'; tw.add(gr);
   }
   return S.filter((_, i) => !line[i].extra);

@@ -19,9 +19,9 @@ const smax = (a, b, e) => { const h = Math.max(0, e - Math.abs(a - b)) / e; retu
 const xL = (y, yc = CREASE) => { const f = (q) => 3.455 + 0.111 * (1.285 - q + Math.hypot(1.285 - q, 0.028)), up = Math.max(0, y - 1.3150); return smax(f(y), f(yc) + 0.948 * (yc - y), 0.0042) + (up > 0 ? 0.0185 - Math.sqrt(Math.max(0, 0.0185 ** 2 - up * up)) : 0); };
 const yCrease = (z) => CREASE - 0.122 * (z + 0.753);
 /** half width where the panel turns the corner, and the line at the door where the end piece begins (dash-end.js); both measured in 7874 and 5490 */
-const zCorner = (y) => lerp(0.7720, 0.7580, ss(1.3400, 1.4000, y));
+const zCorner = (y) => lerp(0.7720, 0.7580, ss(1.3100, 1.3950, y)) - 0.0045 * ss(1.4500, 1.4660, y);      // at the very top it draws in with the vent's ring, or its corner looks out between ring and pad (691)
 export const nearEdge = (() => { const c = new THREE.CatmullRomCurve3([[3.5525, 1.490], [3.5465, 1.4725], [3.5265, 1.420], [3.5030, 1.355], [3.4895, 1.325], [3.4825, 1.295], [3.4890, 1.262], [3.5140, 1.220], [3.5410, 1.176], [3.5900, 1.100], [3.6600, 1.003], [3.6690, 0.990]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(240); return (y) => { let i = 1; while (i < 240 && c[i].y > y) i++; const a = c[i - 1], b = c[i], t = Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y || 1))); return lerp(a.x, b.x, t); }; })();
-export const nearZ = (y) => lerp(0.7700, 0.7665, ss(1.320, 1.400, y)), FOOT = { L: 1.0500, R: 1.0020 };
+export const nearZ = (y) => lerp(0.7700, 0.7650, ss(1.320, 1.400, y)), FOOT = { L: 1.0500, R: 1.0020 };
 /** heights at which flank and end piece both have their points, so that the joint between them stays even */
 export const RUNGS = (low) => [1.4725, 1.4705, 1.462, 1.450, 1.438, 1.424, 1.405, 1.384, 1.370, 1.357, 1.346, 1.338, 1.331, 1.325, 1.319, 1.313, 1.306, 1.297, 1.287, 1.274, 1.262, 1.249, 1.236, 1.222, 1.205, 1.1865, 1.1745, 1.150, 1.120, 1.090, 1.070, 1.060].filter((y) => y > low + 0.009).concat(low > 1.03 ? [] : [1.036, 1.020], [low + 0.006, low + 0.003, low]);
 
@@ -37,7 +37,8 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
   const corner = (s, from, yLow, yc, back, name) => {
     const r = 0.0110, ys = [...new Set([...RUNGS(yLow), yc + 0.012, yc + 0.004, yc, yc - 0.004, yc - 0.012, yLow + 0.0012])].sort((p, q) => q - p);
     const xc = (y) => behind(y, yc) + back;
-    const P = (a, b) => { const f = b * (ys.length - 1), i = Math.min(ys.length - 2, Math.floor(f)), y = lerp(ys[i], ys[i + 1], f - i), Z = zCorner(y), x = xc(y), z0 = lerp(from(Math.min(y, YT)), 0.7280, ss(1.330, 1.350, y)), N = Math.max(nearEdge(y) - 0.0006, x + r + 0.001), t = a * 3; return t < 1 ? [x, y, s * lerp(z0, Z - r, t)] : t < 2 ? [x + r - r * Math.cos((t - 1) * Math.PI / 2), y, s * (Z - r + r * Math.sin((t - 1) * Math.PI / 2))] : [lerp(x + r, N, t - 2), y, s * (lerp(Z, nearZ(y), ss(0, 1, t - 2)) - (t > 2.999 ? 0.0012 : 0))]; };
+    // F: beside the vent's ring the corner is no round but a slope up to a fine ridge, so that the ring's lower curve leaves it in one smooth line (7874, 5490)
+    const P = (a, b) => { const f = b * (ys.length - 1), i = Math.min(ys.length - 2, Math.floor(f)), y = lerp(ys[i], ys[i + 1], f - i), Z = zCorner(y), x = xc(y), z0 = lerp(from(Math.min(y, YT)), 0.7280, ss(1.330, 1.350, y)), N = Math.max(nearEdge(y) - 0.0009, x + r + 0.001), t = a * 3, F = 0.75 * ss(1.345, 1.370, y); return t < 1 ? [x, y, s * lerp(z0, Z - r, t)] : t < 2 ? [x + r * (1 - Math.cos((t - 1) * Math.PI / 2)), y, s * (Z - r + r * lerp(Math.sin((t - 1) * Math.PI / 2), 1 - Math.cos((t - 1) * Math.PI / 2), F))] : [lerp(x + r, N, t - 2), y, s * (lerp(Z, nearZ(y), ss(0, 1, t - 2)) - (t > 2.999 ? 0.0014 : 0))]; };
     const q = gridOn(P, 21, 2 * ys.length - 2); if (s < 0) { const I = q.index.array; for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; } const n = q.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
     { const n = q.attributes.normal, I = q.index.array, k = 34 * 22 + 3; if (n.getX(k) > 0) { for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } }
     put(g, q, tan, name, true);
@@ -55,7 +56,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const zS = -0.1836, drawn = (u, y) => 0.0060 * ss(0.270, 0.1900, u) * ss(1.140, 1.196, y);
     const nf = (u, y) => X0 - drawn(u, y) - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3185, 1.2760], [0.3060, 1.3030], [0.2200, 1.3090], [0.1400, 1.3110], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
-    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [-zO, 1.3700]];
+    const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [0.7470, 1.3610], [-zO, 1.3420]];      // (its outer top stays inside the flat part of the corner piece behind it)
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
     put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
     // its end beside that plate
