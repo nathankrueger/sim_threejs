@@ -84,6 +84,17 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Oak strip on the partition's edge | z 0.493 to 0.502, 11 mm wide, flush with the paper | 2817, 5576, 3101 | A |
 | Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
 
+| Plates on the control wall (middle x, y; width x height) | solar controller -1.683, 2.176, 15.1 x 9.4 cm; Awning Control -1.877, 2.173, 6.8 x 6.6; Awning Lights -1.876, 2.101, 6.9 x 6.6; In/Out -1.942, 2.175, 4.1 x 6.7; battery disconnect -1.726, 1.609, 9.5 x 7.4 | 3122 with 3069 and 3070; read on the wall's solved place z 0.484 | A |
+| Fire extinguisher | axis x -1.917, 4.4 cm in front of the wall; foot y 1.456, neck ring 1.773; 7.6 cm thick; lever's tip 1.813 | 3122, 3069, 3070 | A |
+| Devices on the clock's wall | clock 18.9 x 15.3 cm, middle y 3.264 z -0.352; fan remote y 3.035 z -0.289; tank monitor y 3.053 z -0.414; thermostat y 3.018 z -0.642 | 3065 | A |
+| Cubby in the control wall | door x -1.642 to -1.401, y 1.632 to 1.941; hole in the panel x -1.632 to -1.415, y 1.652 to 1.936 | 3122, 3070 | A |
+| Jack remote | 11.2 x 5.25 x 2.55 cm; on the cubby's floor, head to the rear, x -1.470 to -1.582, its front edge 9 cm behind the wood | 3070 for length, height and place, the owner's picture for its shape | B |
+| Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
+| Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
+| Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
+| Cubby under the TV | top board y 2.712 to 2.743, lip at the nose end 2.5 cm higher | 3090 | B |
+| Second round black speaker, in the passenger ledge's face | middle x 2.003, y 2.380 | 3090 (top edge and both sides) | C |
+
 ## Openings
 
 | What | Value (m) | From | Sure |
@@ -135,5 +146,4 @@ Behind the bumper one looks into a dark recess: the sill under the end of the be
 For whoever builds the single parts:
 
 - Red side markers: 11 x 5 cm, middle at x -1.905, y 1.545.
-- The devices on the clock's wall hang in the right places but are 8 to 9 % too large: the clock's display is 13.7 x 8.6 cm (3065, 3066).
 - Battery case: 18 cm wide, 20.8 cm high up to the lid (5662). The model's old case is only scaled down to that.

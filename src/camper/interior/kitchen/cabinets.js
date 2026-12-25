@@ -39,7 +39,7 @@ export const KITCHEN = {
   stileX: [0.662, 0.757],                   // water-heater switch panel, beside the sink drawer (2338, 6178)
   fwdX: [0.813, 1.238],                     // opening of the forward drawer
   ctlTopY: K.F + 0.828,                     // control panel; the wardrobe doors end 84 cm above the floor (3092, 5603)
-  cubby: { x: [-1.638, -1.418], y: [1.628, 1.914] },
+  cubby: { x: [-1.632, -1.4146], y: [1.652, 1.936] },   // the hole in the panel; its oak edging leaves 20 x 26.6 cm (3070)
   uppers: { U3: [K.partX[1], 0.197], U2: [0.197, 0.705], U1: [0.705, K.bulkX] },
 };
 
@@ -148,10 +148,12 @@ export function buildKitchenCabinets(ctx) {
   // wardrobe: double doors meeting in the middle, the same pulls as everywhere, side by side at the seam (3068, 3092)
   const cw = (qx1 - qx0) / 2;
   const wh = wardY[1] - wardY[0];
-  wardrobe.doors[0] = hingedDoor({ run: col, x0: qx0 + 0.006, x1: qx0 + cw - 0.002, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'left', over: 0.009, catches: 'ends', id: 'entry.wardrobeL', label: 'Wardrobe door (left)', group: 'Entry', pull: { vertical: true, x: cw - 0.008 - 0.024, y: -wh / 2 + 0.385 } });
-  wardrobe.doors[1] = hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', over: 0.016, maxAngle: THREE.MathUtils.degToRad(66), catches: 'ends', id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: -wh / 2 + 0.385 } });
-  hingedDoor({ run: col, x0: cb0 - 0.012, x1: cb1 + 0.012, y0: KITCHEN.cubby.y[0] - 0.012, y1: KITCHEN.cubby.y[1] + 0.012, hinge: 'left', over: 0.012, id: 'entry.cubby', label: 'Remote cubby door', group: 'Entry', pull: { vertical: true, x: cb1 - cb0 + 0.024 - 0.030, y: 0.012 } });
-  ctx.cubby = { run: col, x: [cb0, cb1], y: KITCHEN.cubby.y };
+  wardrobe.doors[0] = hingedDoor({ run: col, x0: qx0 + 0.006, x1: qx0 + cw - 0.002, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'left', over: 0.009, catches: 'ends', id: 'entry.wardrobeL', label: 'Wardrobe door (left)', group: 'Entry', pull: { vertical: true, x: cw - 0.008 - 0.024, y: 2.757 - (wardY[0] + wardY[1]) / 2 } });      // the pulls' feet stand at 2.684 and 2.831 (3068, 3092)
+  wardrobe.doors[1] = hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', over: 0.016, maxAngle: THREE.MathUtils.degToRad(66), catches: 'ends', id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: 2.757 - (wardY[0] + wardY[1]) / 2 } });
+  // the cubby's door, 24 by 31 cm, upright like its panel (3122); open it stands a little past square (3070). A slim bead of solid oak covers the joint between the drawer column and the control panel (3122, 3068)
+  const cd = hingedDoor({ run: col, x0: 1.4007, x1: 1.6420, y0: 1.632, y1: 1.9415, hinge: 'left', over: 0.0229, deep: 0.0210, maxAngle: THREE.MathUtils.degToRad(110), id: 'entry.cubby', label: 'Remote cubby door', group: 'Entry', pull: { vertical: true, x: 0.2413 - 0.0235, y: 0.002 } });
+  slab(col, [1.3815, yFoot, -0.004], [1.3945, wardY[0] - 0.014, 0.0026], wood(), { grain: 'y', r: 0.002 }).name = 'columnBead';
+  ctx.cubby = { run: col, x: [cb0, cb1], y: KITCHEN.cubby.y, door: cd };
 
   // ================================================================== uppers: exactly 3 lift-ups (3091)
   const up = makeRun(root, '-z', K.UF);

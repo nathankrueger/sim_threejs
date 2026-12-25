@@ -6,7 +6,7 @@ import { bakePizza } from '../camper/interior/kitchen/pizza-bake.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 - t) * x + t * y;      // three's
 
 /** where the door mat's fingers stand, C to a side: x, y = middle (0 to 1 in its own cell), a = lean, t = shade, h = height, l, w = half length and width. The mat's edge is cut round the same ones (soft.js). */
-export function chenilleCells(C) { const R = rng(73), tones = ['#7a7478', '#726c70', '#817b7f', '#767074'].map(hexToRgb); return Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() })); }
+export function chenilleCells(C) { const R = rng(73), tones = ['#767574', '#6e6d6c', '#7d7c7b', '#727170'].map(hexToRgb); return Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() })); }
 
 export const RECIPES = {
   /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awnings.js); `long`: metres of the longer side */

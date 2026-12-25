@@ -1,7 +1,7 @@
 // Dometic Midi Heki (lever version) skylight over the bed: domed acrylic lid hinged at the FRONT edge.
 // A white bow handle inside the shaft, above the blinds, swings down and pushes the lid up to 3 detents
 // (15/30/45°): oval bar, rounded corners, ends curling outward into the side linkages (3078, user sketch). Inside: white frame, pleated
-// blackout blind and pleated flyscreen that slide LEFT↔RIGHT (along Z) from
+// blackout blind (driver side) and pale pleated flyscreen (passenger side) that slide LEFT↔RIGHT (along Z) from
 // opposite sides and clip together anywhere (e.g. half & half).
 import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
@@ -96,12 +96,12 @@ export function buildHeki(app, group) {
   const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite); iframe.castShadow = iframe.receiveShadow = true;
   iframe.name = 'hekiInnerFrame'; inner.add(iframe);
   // perforated vent inserts: a long one in the rear member, a short one in each side (3078, 8408)
-  // one tile holds one hole: 2.2 mm wide, every 4.2 mm; the rows end half a step before the edge
+  // one tile holds one hole: 1.5 mm wide, every 3.4 mm, ten rows; the rows end half a step before the edge. A hairline joint in the middle of the long one
   const vents = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#6f6d68'; g.beginPath(); g.arc(32, 32, 0.0011 / 0.0042 * 64, 0, 7); g.fill();
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#85827c'; g.beginPath(); g.arc(32, 32, 0.00078 / 0.0034 * 64, 0, 7); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    const strip = (len, w, vx, vz, turn) => { const q = new THREE.PlaneGeometry(len, w), uv = q.attributes.uv, nu = Math.round(len / 0.0042), nv = Math.round(w / 0.0042); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv); return q.rotateZ(turn).rotateX(Math.PI / 2).translate(vx, -0.0462, vz); };
-    const m = new THREE.Mesh(mergeGeometries([strip(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), strip(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), strip(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0)]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return [m];
+    const strip = (len, w, vx, vz, turn) => { const q = new THREE.PlaneGeometry(len, w), uv = q.attributes.uv, nu = Math.round(len / 0.0034), nv = Math.round(w / 0.0034); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv); return q.rotateZ(turn).rotateX(Math.PI / 2).translate(vx, -0.0462, vz); };
+    const m = new THREE.Mesh(mergeGeometries([strip(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), strip(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), strip(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0), (() => { const q = strip(0.034, 0.0007, -(sx / 2 + 0.036), 0, 0).translate(0, -0.0002, 0); for (let i = 0; i < 4; i++) q.attributes.uv.setXY(i, 0.5, 0.5); return q; })()]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return [m];
   })();
   // light-shaft lining: closes the cut through the roof sandwich between the inner frame and the
   // outer curb (without it you looked sideways out through the roof edge and the dome seemed open)
@@ -143,28 +143,29 @@ export function buildHeki(app, group) {
     for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, 0, -sd * 0.0034); pl.add(sc); }
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.018, 16).rotateX(Math.PI / 2), mat('plasticGrey')); pin.position.set(0, 0, sd * (ZF + 0.014)); handle.add(pin); linkMeshes.push(pin);
   }
-  // blinds: blackout from +Z side, flyscreen from -Z side
+  // blinds: looking forward, the blackout comes from the left (driver, -Z), its rail with the two printed labels; the flyscreen from the right (3078, 8408)
   const bh = sx - 0.02;
   const blackout = new ZPleat(sz - 0.01, bh, Math.round(sz / 0.022), new THREE.MeshStandardMaterial({ color: 0xe5ded0, roughness: 0.85, side: THREE.DoubleSide, flatShading: true }));
-  blackout.mesh.position.set(0, -0.03, sz / 2 - 0.005); inner.add(blackout.mesh);
-  const fly = new ZPleat(sz - 0.01, bh, Math.round(sz / 0.022), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
-  fly.mesh.position.set(0, -0.036, -sz / 2 + 0.005); inner.add(fly.mesh);
+  blackout.mesh.position.set(0, -0.03, -sz / 2 + 0.005); inner.add(blackout.mesh);
+  const fly = new ZPleat(sz - 0.01, bh, Math.round(sz / 0.022), new THREE.MeshStandardMaterial({ color: 0xd9d7d0, roughness: 0.9, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
+  fly.mesh.position.set(0, -0.036, sz / 2 - 0.005); inner.add(fly.mesh);
   const RW = 0.040;                                                        // end rails are wide and flat (3078)
   const railB = rbox(bh + 0.012, 0.010, RW, mat('plasticWhite'), { r: 0.003 }); inner.add(railB);
   { const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#8b8a86'; for (const lx of [6, 262]) for (let r = 0; r < 13; r++) g.fillRect(lx, 8 + r * 11.4, 232 * (r % 5 === 4 ? 0.55 : 0.9 + 0.1 * Math.sin(r * 7)), 5);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.026), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lb.rotation.x = Math.PI / 2; lb.position.set(-bh * 0.30, -0.0054, 0); lb.userData.noPick = true; railB.add(lb); }
   const railF = rbox(bh + 0.012, 0.010, RW, mat('plasticWhite'), { r: 0.003 }); inner.add(railF);
-  for (const rl of [railB, railF]) { const gr = rbox(0.085, 0.002, 0.009, mat('plasticGrey'), { r: 0.0009 }); gr.position.set(bh * 0.06, -0.0050, 0); gr.userData.noPick = true; rl.add(gr); }
+  const dip = mat('plasticWhite').clone(); dip.name = 'railRecess'; dip.color.multiplyScalar(0.80);      // finger recesses in the rails' own plastic, a little shaded (8408)
+  for (const rl of [railB, railF]) { const gr = rbox(0.085, 0.002, 0.010, dip, { r: 0.0009 }); gr.position.set(bh * 0.06, -0.0050, 0); gr.userData.noPick = true; rl.add(gr); }
   markDynamic(hinge, handle, blackout.mesh, fly.mesh, railB, railF, stays.map((q) => q.st));
   const st = { blind: 0, fly: 0 };
   const applyBlinds = () => {
     const W = sz - 0.012 - 2 * RW;   // the two rails meet edge to edge
-    blackout.set(st.blind * W, -1);
-    fly.set(st.fly * W, 1);
+    blackout.set(st.blind * W, 1);
+    fly.set(st.fly * W, -1);
     blackout.mesh.visible = st.blind > 0.012; fly.mesh.visible = st.fly > 0.012;
-    railB.position.set(0, -0.032, sz / 2 - 0.006 - RW / 2 - st.blind * W);
-    railF.position.set(0, -0.038, -sz / 2 + 0.006 + RW / 2 + st.fly * W);
+    railB.position.set(0, -0.032, -sz / 2 + 0.006 + RW / 2 + st.blind * W);
+    railF.position.set(0, -0.038, sz / 2 - 0.006 - RW / 2 - st.fly * W);
   };
   const blindAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { st.blind = t * 0.995; applyBlinds(); } });
   const flyAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { st.fly = t * 0.995; applyBlinds(); } });

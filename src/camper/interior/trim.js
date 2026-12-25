@@ -23,8 +23,8 @@ export function buildTrim(ctx) {
   // touches the partition's edge and the panels behind it (2817, 3122),
   // and the grey chenille mat at the door (3122, 3069, 3108).
   const xs = DINETTE.front.x0 + 0.012, zk = K.KF - 0.001, zl = K.KB - 0.011, zb = K.bathZ + 0.080, zd = K.dinetteAisleZ + 0.040, xp = K.bathX1 - 0.232, xr = K.xR + 0.002;
-  // the mat, 51 cm by 67: from the screen door's foot to the pantry (3122 and 3069: x -2.02 to -1.54), from the bath's sill to the cabinet (3092, 3108)
-  const xa = K.xR + 0.036, xm = K.xR + 0.528, za = K.bathZ + 0.0665;
+  // the mat, 51 cm by 67: right up against the brush under the screen door, to the pantry (3122, 3069, 3123), from the bath's sill to the cabinet (3092, 3108)
+  const xa = K.xR + 0.019, xm = K.xR + 0.528, za = K.bathZ + 0.0665;
   const pile = (name, tex, geo) => {
     const m = new THREE.MeshStandardMaterial({ name, map: tex.map, normalMap: tex.normalMap, vertexColors: true, roughness: 1 }), q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; root.add(q); return q;
   };

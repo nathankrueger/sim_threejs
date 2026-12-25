@@ -104,6 +104,8 @@ const defs = {
     const s = T.leatherette('steelgrey', '#585b5f');
     return inCamper(new THREE.MeshPhysicalMaterial({ name: 'valanceLining', color: 0x3b3d41, normalMap: s.normalMap, normalScale: new THREE.Vector2(0.028, 0.028), roughness: 0.56 }));
   },
+  // over the bed's windows roll and board behind it are of one mid-grey leather (3079, 3080: 120/122/127 beside 108/109/116)
+  valanceGrey: () => { const m = mat('valanceLining').clone(); m.name = 'valanceGrey'; m.color.setHex(0x57575a); return m; },
   valancePiping: () => inCamper(new THREE.MeshStandardMaterial({ name: 'valancePiping', color: 0x55504b, roughness: 0.9, envMapIntensity: 0.35 })),
   leatherBlack: () => {
     const s = T.leatherette('black', '#1c1c1d');

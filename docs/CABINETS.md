@@ -85,9 +85,10 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Inside the sink cabinet the floor is flat and just above the camper's floor (user).
 - Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
 - Drawers run on slim zinc slides along the lower edge of their sides; pulled out, a middle piece shows half the way (3108).
-- Roller catches with a small strike on the back of the door: pantry (3108), wardrobe (3071), lift-up doors (3091, 3109). No photo shows the others from behind: left out there.
+- Roller catches with a small strike on the back of the door: pantry (3108), wardrobe (3071), lift-up doors (3091, 3109), closet beside the bed (3081), cubby under the TV (3080); a brown one in the remote cubby (3070). No photo shows the others from behind: left out there.
 - Over the hood: the small door ends at y 3.082, the hood's steel lip runs from 3.024 to 3.065 and its underside falls 7.3 cm from there to the wall (6178, 3091).
 - Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
+- Framed doors: the panel lies 9.5 mm behind the face of its frame, and 4.5 mm behind the back (3122, 3068, 3070, 3083).
 - Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).
 - Gas struts: two on the microwave cabinet, one on the viewer's left of every other upper (3091, 3109; rear dinette door inferred). Foot on the cabinet's side just behind the frame, 17.5 cm below the hinge; a black three-cornered lug on the door 5 cm from the hinge.
 - Microwave: 44 x 24 cm in an opening of 51.6 cm, 4 cm of room on either side (3091). Its cabinet's door is 54 cm wide (3091, 6178).
