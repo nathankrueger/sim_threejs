@@ -36,7 +36,7 @@ export function buildSpiceRack(ctx, { run, x0, x1, zf, depth, y, yFloor, yTop, y
     for (let i = 1; i < 10; i++) rod(V(-hw, yb - 0.002, -(depth * i) / 10), V(hw, yb - 0.002, -(depth * i) / 10), 0.0015);
   }
   // J hook on the front upright, a hand above the top basket (3072)
-  const yHook = y[2] + 0.19, yCut = yHook + 0.036; for (const [z, k] of [[0, 1], [-depth + 0.006, 0]]) wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + 0.0035, yHook, z + 0.0012 * k), V(-hw + 0.016, yHook - 0.004, z + 0.012 * k), V(-hw + 0.025, yHook + 0.008, z + 0.016 * k), V(-hw + 0.027, yHook + 0.034, z + 0.017 * k)]), 16, 0.0024, 8));      // the rear one lies flat behind the bottles
+  const yHook = y[2] + 0.19, yCut = yHook + 0.036; for (const [z, k] of [[0, 1], [-depth + 0.006, 0]]) wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-hw + (k ? 0.0035 : 0.0012), yHook, z + 0.0012 * k), V(-hw + 0.016, yHook - 0.004, z + 0.012 * k), V(-hw + 0.025, yHook + 0.008, z + 0.016 * k), V(-hw + 0.027, yHook + 0.034, z + 0.017 * k)]), 16, 0.0024, 8));      // the rear one lies flat behind the bottles
   add(join(wires), chrome, 'spiceRackWire');
   // steel uprights at the hinge side, front and back: a channel up to the hook, out of which a narrower one runs on to the top (3072: its cut end shows beside the hook, 13 cm over the
   // spices). The top itself is outside the picture: there a rail joins the two posts and runs in a guide under the cabinet's top (the owner's red line in 651, and how such frames are made)

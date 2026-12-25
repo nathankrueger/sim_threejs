@@ -181,7 +181,7 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 - Dinette, front bench (`frontbay.js`, 3115 to 3117): the control takes both cushions off (they lie on the table meanwhile) and pushes the loose birch panel back onto the fixed deck; below it the water heater's back in its foam, pipes with the red and the blue lever, junction box, converter's back, foil ducts, hoses. Drawn only while open. Where pipes, ducts and cables run out of the pictures is inferred.
 - Converter panel (`converter.js`, 3104 to 3106): 29.5 x 21 cm, its door flush and hinged beside the louvres (user); breakers, fuses and label stand in a bay 3 cm deep and are drawn only while the door is open. The label's finest print cannot be read and stays grey lines.
 - Windows (3079, 3110 to 3114, 6178): three latches at every window, red ones at the exit, the corner levers upright and the middle one flat; clear strut tubes on black elbows; flyscreen of real 1.4 mm mesh.
-- Cab window (3105, 3107): at night its pane mirrors the step (`darkGlass`, only from within 1.7 m, not on the light version).
+- Cab window (3105, 3107): its pane mirrors the step (`darkGlass`, only from within 1.7 m, not on the light version).
 - Dinette's upper cabinet, front door (3109): two big cream bowls in each other, two stacks of shallow bowls, a white cup lying down. The rear door is shut in 2340, 1488, 3077 and 3103: nothing is modelled behind it.
 - Range hood: light painted underside, hexagon of slots, one long strip light behind the front lip, warm-white like a fluorescent tube (6178, 2338; user).
 - Fridge and freezer handles: small angular loops, 19 cm tall, close to the split between the doors (5576, 3076, 6518).

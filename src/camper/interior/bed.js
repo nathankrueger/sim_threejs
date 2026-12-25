@@ -285,7 +285,7 @@ function curtainPanel(root, { side, x, yTop, yBot, zMeet, tieY }) {
       pos.setXYZ(j * (nu + 1) + i, x + 0.0060 * o * low + 0.010 * Math.exp(-((v / 0.05) ** 2)) + d, y, edge(v) + dir * u * wide(v));
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
-    rider.forEach((u, k) => { for (let i = k * tn; i < (k + 1) * tn; i++) gp.setXYZ(i, base[i * 3] + x + 0.0105, base[i * 3 + 1] + yTop + 0.0015, base[i * 3 + 2] + zt + dir * u * wide(0)); }); gp.needsUpdate = true; gl.geometry.computeBoundingSphere(); gl.geometry.computeBoundingBox();
+    rider.forEach((u, k) => { const cx = pos.getX(Math.round(u * nu)); for (let i = k * tn; i < (k + 1) * tn; i++) gp.setXYZ(i, base[i * 3] < 0 ? cx - 0.0008 : Math.max(cx + 0.0030, K.bulkX - 0.0085), base[i * 3 + 1] + yTop + 0.0015, base[i * 3 + 2] + zt + dir * u * wide(0)); });      // from the cloth into the track gp.needsUpdate = true; gl.geometry.computeBoundingSphere(); gl.geometry.computeBoundingBox();
   }
   pose(0);
   return { mesh, pose };

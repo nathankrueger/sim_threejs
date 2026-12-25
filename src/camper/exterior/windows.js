@@ -172,7 +172,7 @@ function buildS4(app, group, id, label, spec) {
   // the clip (3110, 3113, 3114), of the same grey as the rails: on the screen's rail a broad domed tongue that tips out over the seam, on the shade's rail a tray with a lip between two upright wings
   const piece = (bw, bh, bd, x, y, z, rx = 0) => { const q = rbox(bw, bh, bd, null, { r: Math.min(bw, bh, bd) * 0.42 }).geometry.clone(); if (rx) q.rotateX(rx); return q.translate(x, y, z); };
   const dome = (() => { const s = new THREE.Shape(); s.moveTo(-0.0235, -0.0070); s.lineTo(0.0235, -0.0070); s.lineTo(0.0215, 0.0030); s.quadraticCurveTo(0, 0.0160, -0.0215, 0.0030); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.0024, bevelEnabled: true, bevelThickness: 0.0014, bevelSize: 0.0014, bevelOffset: -0.0014, bevelSegments: 2, curveSegments: 12 }).translate(0, 0, -0.0012).rotateX(0.42).translate(0, 0.0010, -0.0095); })();
-  const scrRail = railMesh([railG(0.0145, 0.010, 0.0028, w - 0.004), dome, piece(0.050, 0.0045, 0.0085, 0, -0.0062, -0.0110)], 'screenRail');      // its ends run in the frame's sides
+  const scrRail = railMesh([railG(0.0145, 0.010, 0.0028, w + 0.0008), dome, piece(0.050, 0.0045, 0.0085, 0, -0.0062, -0.0110)], 'screenRail');      // its ends run in the frame's sides
   scrRail.position.z = -0.0005;
   inner.add(scrRail);
 
@@ -182,7 +182,7 @@ function buildS4(app, group, id, label, spec) {
   inner.add(shadeCloth.mesh);
   const shRail = railMesh([railG(0.0145, 0.012, 0.0036, w - 0.026), piece(0.092, 0.0065, 0.0045, 0, -0.0010, -0.0080), ...[-0.0440, 0.0440].map((x) => piece(0.0062, 0.0215, 0.0130, x, -0.0015, -0.0115)), piece(0.052, 0.0175, 0.0046, 0, -0.0045, -0.0092), piece(0.041, 0.0070, 0.0030, 0, -0.0010, -0.0118), piece(0.050, 0.0046, 0.0105, 0, -0.0132, -0.0125)], 'shadeRail');
   shRail.position.z = -0.0010;
-  { const ends = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => plain(piece(0.0105, 0.0150, 0.0135, s * (w / 2 - 0.0076), 0, -0.0004)))), trimMat); ends.receiveShadow = true; shRail.add(ends); }      // white end pieces, a centimetre long (3110, 3112)
+  { const ends = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => plain(piece(0.0130, 0.0150, 0.0135, s * (w / 2 - 0.0061), 0, -0.0004)))), trimMat); ends.receiveShadow = true; shRail.add(ends); }      // white end pieces, a centimetre long (3110, 3112)
   inner.add(shRail);
 
   // three latches at every window (3110, 3111, 3112, 1488; black ones in 6178 and 3079): on the glass a black plate with two screws, on it a round post with the lever's dark pin. Shut, the two corner levers stand
@@ -319,8 +319,8 @@ function buildCabThru(app, group) {
   pane.position.z = -0.004; pane.renderOrder = 2; pane.name = 'frontWindowPane'; root.add(pane);
   const reveal = new THREE.Mesh(frameGeometry(w + 0.01, h + 0.01, 0.006, WALL_T + 0.02, { r: 0.06, rIn: 0.055 }), rubber);
   reveal.position.z = -WALL_T / 2; root.add(reveal);
-  // at night the pane is a dark mirror from the room: the step's floor and the curtains stand in it (3105, 3107). The same glass as the fridge's doors, drawn only close by; by day one looks out
-  if (!app.lite) { const glass = darkGlass(app, w + 0.004, h + 0.004, { maxDist: 1.7 }); glass.rotation.y = Math.PI; glass.position.z = -0.0090; glass.visible = false; markDynamic(glass); root.add(glass); app.onUpdate(() => { glass.visible = app.isNight; }); }
+  // from the room the pane is a dark mirror: behind it is only the dark gap to the truck's cab, before it the step's floor and the curtains (3105, 3107). The same glass as the fridge's doors, drawn only from close by
+  if (!app.lite) { const glass = darkGlass(app, w + 0.004, h + 0.004, { maxDist: 1.7 }); glass.rotation.y = Math.PI; glass.position.z = -0.0090; markDynamic(glass); root.add(glass); }
   return {};
 }
 
