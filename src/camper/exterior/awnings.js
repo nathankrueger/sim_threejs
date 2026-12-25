@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { far } from '../../core/far.js';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox } from '../../core/geom.js';
+import { rbox, tube, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
@@ -119,7 +119,7 @@ function motorSound(object) {
   };
 }
 
-const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xebe7da, roughness: 0.45 })); // aged ABS end caps
+const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xe2dbc6, roughness: 0.40 })); // ivory ABS, clearly yellower than the shell beside it (1370, 9458, 5813)
 const whiteVinyl = () => (whiteVinyl.m ||= new THREE.MeshStandardMaterial({ color: 0xf0efea, roughness: 0.62 }));
 
 /** N flat bars of one cross-section drawn as a single instanced mesh. */
@@ -211,10 +211,16 @@ function sideAwning(app, group) {
   const white = mat('powderWhite'), fixed = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; };
 
   // on the wall: the rail that holds the cloth, and at each end a plate with the arm's hinge, its upper corner and its foot showing beside and under the head (2824, manual)
-  fixed(rbox(L + 0.266, 0.030, 0.030, whiteVinyl(), { r: 0.005, seg: 1 }), xm, 3.232, zW + 0.010);
+  fixed(rbox(L + 0.040, 0.030, 0.030, whiteVinyl(), { r: 0.005, seg: 1 }), xm, 3.232, zW + 0.010);
   for (const s of [-1, 1]) {
-    const xo = s < 0 ? x0 - 0.100 : x1 + 0.100, zw = wall(xo), w = s < 0 ? 0 : 0.037, at = [[-0.033, 0], [0.176 + w, 0], [0.276 + w, -0.137], [0.276 + w, -0.145], [0.083, -0.145], [0, -0.039], [-0.033, -0.012]].map(([a, y]) => new THREE.Vector2(xo - s * a, 3.216 + y));
-    fixed(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(s < 0 ? at.reverse() : at)), white), 0, 0, zw + 0.004);      // without its thin edge, which from 10 m away was a row of dashes on the lit wall
+    const xo = s < 0 ? x0 - 0.100 : x1 + 0.100, zw = wall(xo), w = s < 0 ? 0 : 0.037, cut = [[-0.044, 0.010], [0.176 + w, 0.010], [0.276 + w, -0.137], [0.276 + w, -0.145], [0.083, -0.145], [-0.048, 0.002]], at = cut.map(([a, y]) => new THREE.Vector2(xo - s * a, 3.216 + y));
+    // the plate; along its slanted end and its lower edge the sheet is folded up by 12 mm; from its tip a wedge rises to the head (9458, 5546, 1370)
+    const P = (a, y, z) => [xo - s * a, 3.216 + y, zw + z], tris = [], face = (...q) => { const o = s < 0 ? q : q.slice().reverse(); for (let i = 1; i < q.length - 1; i++) tris.push(...o[0], ...o[i], ...o[i + 1]); };
+    const T0 = P(-0.040, 0.008, 0.004), T1 = P(-0.040, 0.003, 0.004), hx = 0.030, C0 = P(hx, 0.008, 0.058), C1 = P(hx, -0.038, 0.058), B0 = P(hx, 0.008, 0.004), B1 = P(hx, -0.038, 0.004); face(T0, C0, B0); face(T0, T1, C1, C0); face(T1, B1, C1);
+    const wedge = new THREE.BufferGeometry(); wedge.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); wedge.computeVertexNormals();
+    const fold = ([a, y], [c, d]) => { const l = Math.hypot(c - a, d - y); return new THREE.BoxGeometry(l, 0.0045, 0.013).rotateZ(Math.atan2(d - y, -s * (c - a))).translate(xo - s * (a + c) / 2, 3.216 + (y + d) / 2, zw + 0.0065); };
+    fixed(new THREE.Mesh(mergeGeometries([new THREE.ShapeGeometry(new THREE.Shape(s < 0 ? at.slice().reverse() : at)).translate(0, 0, zw + 0.004), wedge, fold(cut[5], cut[4]), fold(cut[4], cut[3])].map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })), white), 0, 0, 0);
+    if (s < 0) fixed(tube([P(0.150, -0.110, 0.030), P(0.162, -0.132, 0.050), P(0.186, -0.146, 0.060), P(0.208, -0.140, 0.055), P(0.222, -0.112, 0.030)], 0.0016, white, { segments: 20, radial: 5 }), 0, 0, 0);      // a loop of thin cable at the rear end (1370, 5546)
     fixed(rbox(0.22, 0.012, 0.05, white, { r: 0.004 }), xo - s * 0.190, yArm - 0.046, zw + 0.026);
     fixed(rbox(0.050, 0.052, zArm - zw, white, { r: 0.004, seg: 1 }), xo - s * 0.200, yArm, (zw + zArm) / 2);
   }
@@ -227,14 +233,16 @@ function sideAwning(app, group) {
   // rounded on the outside, cut straight toward the roll (2824)
   const N = egg.length, edge = egg.map((q, i) => { const a = egg[(i + N - 1) % N], b = egg[(i + 1) % N], l = Math.hypot(b.x - a.x, b.y - a.y); return [(b.y - a.y) / l, (a.x - b.x) / l]; }), side = Math.sign(THREE.ShapeUtils.area(egg));
   const ringAt = (t, d) => egg.map((q, i) => [q.x - edge[i][0] * d * side, t, q.y - edge[i][1] * d * side]), turn = (g) => g.rotateX(-Math.PI / 2).rotateY(Math.PI / 2);
-  const headGeo = turn(ringLoft([ringAt(0, 0), ringAt(0.098, 0), ...[0, 0.25, 0.5, 0.75, 1].map((f) => ringAt(0.105 + 0.020 * Math.sin(f * Math.PI / 2), 0.020 * (1 - Math.cos(f * Math.PI / 2))))], { crown: 0.003, capSteps: 2 })), endGeo = turn(new THREE.ShapeGeometry(new THREE.Shape(egg)).rotateX(Math.PI / 2));
-  for (const s of [-1, 1]) for (const g of [headGeo, endGeo]) { const o = new THREE.Mesh(g, creamMat()); o.scale.x = -s; o.position.set((s < 0 ? x0 : x1) - xm - s * 0.025, 3.155 - yRoll, zW - zRoll); o.castShadow = o.receiveShadow = true; front.add(o); }
+  const headGeo = turn(ringLoft([ringAt(0, 0), ringAt(0.098, 0), ...[0, 0.25, 0.5, 0.75, 1].map((f) => ringAt(0.105 + 0.020 * Math.sin(f * Math.PI / 2), 0.020 * (1 - Math.cos(f * Math.PI / 2))))], { crown: 0.003, capSteps: 2 })),
+    // its upper half reaches 6 cm further over the roll, as a sleeve (9458, 5546, 1370)
+    sleeve = new THREE.LatheGeometry([[0.0485, -0.004], [0.0485, 0.0565], [0.0470, 0.058], [0.0415, 0.058]].map(([a, y]) => new THREE.Vector2(a, y)), 40).rotateZ(-Math.PI / 2).translate(0, yRoll - 3.155, zRoll - zW), endGeo = turn(new THREE.ShapeGeometry(new THREE.Shape(egg)).rotateX(Math.PI / 2));
+  for (const s of [-1, 1]) for (const g of [headGeo, sleeve, endGeo]) { const o = new THREE.Mesh(g, creamMat()); o.scale.x = -s; o.position.set((s < 0 ? x0 : x1) - xm - s * 0.025, 3.155 - yRoll, zW - zRoll); o.castShadow = o.receiveShadow = true; front.add(o); }
   const sheet = twoSided(new Sheet(24, 14), L - 0.06, 0.37); root.add(markDynamic(sheet.mesh));
   // valance: hangs in front of the roll, 24 cm (night photo: its lit inside shows beyond the roll)
   const flap = new Sheet(28, 5, valance()); { const o = new THREE.Mesh(flap.geo, charcoal()); o.castShadow = true; o.frustumCulled = false; flap.mesh.add(o); } root.add(markDynamic(flap.mesh));
   // arms: folded, the elbows leave a gap of 8 cm above the kitchen window (9458)
   const inner = new Bars(2, 0.030, 0.064, white), outer = new Bars(2, 0.030, 0.066, white);
-  const elbows = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.060, 18), creamMat(), 6);
+  const elbows = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.060, 18), white, 6);
   elbows.castShadow = true; elbows.frustumCulled = false; markDynamic(elbows);
   root.add(inner.mesh, outer.mesh, elbows);
   const arms = [[x0 + 0.100, x0 + 0.040, -0.44], [x1 - 0.100, x1 - 0.045, -0.36]].map(([xa, xb, xe]) => ({ xa, xb, dir: Math.sign(xe - xa), la: Math.abs(xe - xa), lb: Math.abs(xe - xb) }));
@@ -335,7 +343,7 @@ function rearAwning(app, group) {
     put(box(0.004, 0.046, 0.036), xw - 0.002, 3.196, z - s * 0.062); put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, 3.194, z - s * 0.064);
     // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
     { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
-      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6), creamMat()), xw, 1.549, z - 0.047); }
+      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.549, z - 0.047); }
     for (const q of [-1, 1]) put(box(0.026, 0.014, 0.0060, dark), xw - 0.0480, 1.5290, z + q * 0.0265);
     put(box(0.030, 0.022, 0.0420), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0420), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
     for (const q of [-1, 1]) put(M(boltGeo(0.0088, 0.0080).rotateY(Math.PI), dark), xw - 0.0042, 1.4890, z + q * 0.0150);
