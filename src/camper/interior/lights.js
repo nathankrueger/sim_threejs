@@ -11,7 +11,7 @@ import { K, lmat } from './kit.js';
 import { twinDome, lensTextures } from './soft.js';
 import { OPENINGS, CEIL } from '../../layout.js';
 import { M, ceilAt } from './bath/mold.js';
-import { tube as gtube } from '../../core/geom.js';
+import { tube as gtube, rbox } from '../../core/geom.js';
 
 const GLOW = 1.4;
 
@@ -26,18 +26,20 @@ export function buildLights(ctx) {
     const p = twinDome();
     const base = new THREE.Mesh(p.base, white), bar = new THREE.Mesh(p.button, white); base.receiveShadow = true; g.add(base, bar);
     const lenses = p.lenses.map((q) => { const l = new THREE.Mesh(q, new THREE.MeshStandardMaterial()); g.add(l); return l; });
-    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: GLOW, soft: true, halves: [-0.064, -0.075, 0], clickTargets: [...lenses, bar, base] });
+    const fx = createLight({ id, label, group, parent: g, position: [0, -0.075, 0], kind: 'point', color: 0xf3f6ff, intensity, distance, lenses, lensGlow: 4.0, soft: true, halves: [-0.064, -0.075, 0], clickTargets: [...lenses, bar, base] });
     for (const m of [fx.lensMat, fx.lensMat2]) { const t = lensTextures(); Object.assign(m, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
   // Dinette reader (3077; all silver: user): flat round nickel base with a small push button, a short six-sided stem, and a small spot that
   // widens into a bright ribbed collar round the lens
-  const reader = (id, label, pos, target, group = 'Lights') => {
+  const reader = (id, label, pos, target, usb, group = 'Lights') => {
     const g = new THREE.Group(); g.userData.static = true; g.name = 'dinetteReader'; g.position.set(...pos); root.add(g);
     const nickel = mat('satinNickel'), put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     const turn = (P, n = 36) => new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), n);
     const base = put(turn([[0, -0.0145], [0.0325, -0.0145], [0.0352, -0.0135], [0.0360, -0.0115], [0.0360, 0]]), nickel);
     const btn = put(new THREE.BoxGeometry(0.0075, 0.0055, 0.003), nickel); btn.position.set(Math.sin(0.42) * 0.0362, -0.0088, Math.cos(0.42) * 0.0362); btn.rotation.y = 0.42;
+    // a USB socket in the edge of the base, in a rounded bright frame (3109, 3077); usb: where on the edge
+    for (const [w, h, d, r, o, m] of [[0.0190, 0.0112, 0.0060, 0.0022, 0.0345, nickel], [0.0130, 0.0056, 0.0010, 0, 0.0373, lmat('black')]]) { const q = put(r ? rbox(w, h, d, m, { r }).geometry : new THREE.BoxGeometry(w, h, d), m); q.position.set(Math.sin(usb) * o, -0.0070, Math.cos(usb) * o); q.rotation.y = usb; }
     const stem = put(new THREE.CylinderGeometry(0.0050, 0.0050, 0.027, 6), nickel); stem.position.y = -0.0275;
     const joint = new THREE.Vector3(0, -0.047, 0), dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)).sub(joint).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), at = (t) => joint.clone().addScaledVector(dir, t);
     const ball = put(new THREE.SphereGeometry(0.0062, 16, 12), nickel); ball.position.copy(joint);
@@ -45,7 +47,7 @@ export function buildLights(ctx) {
     const collar = put(turn([[0.0184, -0.0345], [0.0206, -0.0345], [0.0210, -0.0330], [0.0204, -0.0300], [0.0206, -0.0285], [0.0196, -0.0255], [0.0198, -0.0240], [0.0188, -0.0210], [0.0168, -0.0195]]), mat('chrome')); collar.quaternion.copy(q); collar.position.copy(at(0.006));
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0184, 28), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0400)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
     const local = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos));
-    return createLight({ id, label, group, parent: g, position: lens.position.toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xfff0dc, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, collar, base, btn] });
+    return createLight({ id, label, group, parent: g, position: lens.position.toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xf4f6ff, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, collar, base, btn] });
   };
   // Bed reader (3079, 3083, 3089): a satin steel puck screwed to the linen wall in the corner between the window trim and the sloping
   // nose, a short arm, a small spot with a bright collar, and a black USB cord hanging from the puck.
@@ -76,8 +78,9 @@ export function buildLights(ctx) {
   const du = DU.x, duY = DU.bottom - 0.001;
   const dw = DU.window || [-0.60, 0.41];                    // a swivel reader at each end of the uppers, in the corners, the dome under the joint between the two doors (3077)
   L.dinetteUnder = dome('int.dinetteUnder', 'Dinette under-cabinet light', [(DU.x[0] + DU.x[1]) / 2 - 0.025, duY, -0.930], { intensity: 0.6, distance: 2.6 });
-  L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [DU.x[0] + 0.091, duY, K.DUF - 0.046], [DU.x[0] + 0.40, K.tableTop, -0.70]);
-  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [DU.x[1] - 0.110, duY, K.DUF - 0.046], [DU.x[1] - 0.42, K.tableTop, -0.70]);
+  // the readers' places from two photos each (3109 with 3077, 3077 with 2340: the lines of sight meet within 3 mm); as white as the domes (3077)
+  L.dinetteReaderRear = reader('int.dinetteReaderRear', 'Dinette reading light (rear)', [-0.555, duY, -0.982], [DU.x[0] + 0.40, K.tableTop, -0.70], 0.937);
+  L.dinetteReaderFront = reader('int.dinetteReaderFront', 'Dinette reading light (front)', [1.137, duY, -0.930], [DU.x[1] - 0.42, K.tableTop, -0.70], -0.405);
   // two in the cabover, one over each side window, long axis across, on the flat strip between the padded rib and the side wall (3079, 3085, 3089)
   for (const [k, side, nm] of [['L', -1, 'driver'], ['R', 1, 'passenger']]) L['cabover' + k] = dome(k === 'L' ? 'int.caboverL' : 'int.cabover', `Cabover ceiling light (${nm})`, [2.355, K.ceil(2.355, 0.914) + 0.0032, side * 0.914], { rotY: Math.PI / 2, tilt: -0.101, roll: side * Math.atan((K.ceil(2.355, 0.864) - K.ceil(2.355, 0.964)) / 0.1), group: 'Bed', intensity: 0.7, distance: 3.2 });
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {      // in the corner under the two valances, clear of both

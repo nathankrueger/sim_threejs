@@ -29,7 +29,7 @@ export function buildBath(ctx) {
   const wp = matTiled('wallpaper', 1, 1);
 
   // ---------------------------------------------------------------- walls (low parts stay inside the basement)
-  const zP = K.dinetteAisleZ;                                          // pantry face = bench aisle face
+  const zP = K.dinetteAisleZ + 0.011;                                  // the pantry's frame stands 11 mm out of the bench's face: its edge shows as an upright board (3104 and 3102 agree; 3094)
   slab(root, [K.bathX1 - 0.012, K.F + 0.006, BZ], [K.bathX1, K.W, zP - 0.003], wp, { tile: 0.9, grain: 'y' }); ceilWall(root, [K.bathX1 - 0.012, K.W, K.zL], [K.bathX1, zP - 0.003], wp);      // dinette-facing wallpaper face, out to the pantry's front edge
   // aisle wall: dark wood panels either side of the opening and over it (3072, 3093)
   const zw = [B.z1 + 0.002, K.bathZ], woodWall = (xa, xb, ya, yb) => slab(root, [xa, ya, zw[0]], [xb, yb, zw[1]], ply(), { grain: 'y' });

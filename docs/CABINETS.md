@@ -24,7 +24,7 @@ Above the fridge: none visible; the fridge runs up to the soffit (5576, 3108).
 | 11 | Medicine cabinet (in the bath) | mirrored hinged door, 3 shelves | 1 door | 3075 |
 | 12 | Tall narrow pantry between the bath and the rear bench | hinged door, wire spice baskets inside | 1 door | 3072, 3094 |
 | 13 | Rear dinette bench | drawer on the aisle face | 1 drawer | 2818, 3104 |
-| 14 | Front dinette bench | seat lifts (water heater tank and plumbing inside) — **confirmed: the only bench that lifts** | 1 lid | 3115–3117 |
+| 14 | Front dinette bench | cushions come off, a loose birch panel slides back (water heater and plumbing inside) — **confirmed: the only bench that lifts** | 1 lid | 3115–3117 |
 | 15 | Front dinette bench, aisle face | breaker/converter panel cover (access door) | 1 access door | 3106 |
 | 16 | Dinette uppers | lift-up doors | 2 doors | 3077, 3109, 2340 |
 
