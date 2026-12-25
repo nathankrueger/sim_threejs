@@ -17,8 +17,8 @@ export function buildToilet(ctx, { x, z, floorY }) {
   g.position.set(x, floorY, z);
   g.rotation.y = Math.PI / 2;      // local +z (front of bowl) → world +x; back/hinge toward the rear wall (3074)
   root.add(g);
-  const porcelain = mat('porcelain');
-  const plastic = lmat('whitePlastic');
+  // its own cream white, warmer than the moulded walls (3073, 3074: blue to green 0.84 where the wall beside it has 1.00)
+  const cream = (m, name) => Object.assign(m.clone(), { name }), porcelain = cream(mat('porcelain'), 'toiletBody'), plastic = cream(lmat('whitePlastic'), 'toiletSeat'); porcelain.color.multiply(new THREE.Color(0xfffbf0)); plastic.color.multiply(new THREE.Color(0xfffaee));
 
   // plan outline: round in front, squarer and narrower toward the hinge. dz shifts it, k scales it
   const N = 72, egg = (k, y, { dz = 0, W = 0.172, F = 0.225, B = 0.205, kz = k } = {}) => Array.from({ length: N }, (_, i) => {

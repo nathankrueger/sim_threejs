@@ -58,23 +58,23 @@ export function buildBath(ctx) {
   const dW = B.door[1] - B.door[0] + 0.025, doorBot = K.F + 0.016, dH = B.doorTop - doorBot - 0.004;
   const slider = new THREE.Group(); root.add(slider);
   const leaf = meshBox(dW, dH, 0.028, wood(), [0, 0, 0], { r: 0.004, grain: 'y' }); slider.add(leaf);
-  const mh = 0.690, my0 = dH / 2 - 0.075 - mh / 2, fz = 0.0175;            // mirror ends just below the latch, 1.1 m up (3073, 3093)
+  const mLow = 2.565 - (doorBot + dH / 2), mh = dH / 2 - 0.010 - mLow, my0 = mLow + mh / 2, fz = 0.0175;      // the mirror ends 1.17 m over the floor, its upper end is behind the valance: no rail above it (3093, 3092)
   const mirror = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.115, mh), mat('mirror')); mirror.position.set(0, my0, 0.0155); slider.add(mirror);
-  // applied frame: stiles, three rails (3093)
+  // applied frame: stiles, a rail right under the mirror and one at the foot (3093)
   for (const s of [-1, 1]) slider.add(meshBox(0.056, dH - 0.004, 0.008, wood(), [s * (dW / 2 - 0.0285), 0, fz], { r: 0.002, grain: 'y' }));
-  for (const [y, h] of [[dH / 2 - 0.0395, 0.075], [my0 - mh / 2 - 0.020, 0.038], [-dH / 2 + 0.05, 0.096]]) slider.add(meshBox(dW - 0.115, h, 0.008, wood(), [0, y, fz], { r: 0.002, grain: 'x' }));
+  for (const [y, h] of [[dH / 2 - 0.0055, 0.010], [my0 - mh / 2 - 0.020, 0.038], [-dH / 2 + 0.05, 0.096]]) slider.add(meshBox(dW - 0.115, h, 0.008, wood(), [0, y, fz], { r: 0.002, grain: 'x' }));
   slider.add(meshBox(dW - 0.02, dH - 0.02, 0.003, lmat('whitePlastic'), [0, 0, -0.0145], { cast: false }));
-  // its only hardware: a small nickel turn latch on the forward stile, just below the mirror, catching a keeper on the post (3093); no handle
-  const latchY = my0 - mh / 2 - 0.105, nickel = lmat('hingeNickel'), latch = new THREE.Group(); latch.position.set(dW / 2 - 0.020, latchY, fz + 0.004); slider.add(latch);
+  // its only hardware: a small nickel turn latch on the forward stile, 3 cm lower than the mirror's edge, catching a keeper on the post (3093); no handle
+  const latchY = my0 - mh / 2 - 0.030, nickel = lmat('hingeNickel'), latch = new THREE.Group(); latch.position.set(dW / 2 - 0.020, latchY, fz + 0.004); slider.add(latch);
   const lp = new THREE.Mesh(mergeAt([[boxGeo(0.026, 0.052, 0.0020, { r: 0.0008 }), [0, 0, 0.0010]], [boxGeo(0.021, 0.024, 0.0110, { r: 0.0022 }), [0.0005, 0.013, 0.0070]], [boxGeo(0.018, 0.010, 0.0050, { r: 0.0012 }), [0.0085, 0.013, 0.0120]], ...[-0.0205, 0.0215].map((y) => [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [-0.007, y + 0.0002, 0.0022]])]), nickel); lp.castShadow = true; latch.add(lp);
   const turn = new THREE.Group(); turn.position.set(-0.0030, -0.0085, 0.0030); latch.add(turn);
   const knob = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0085, 0.0098, 0.0080, 28).rotateX(Math.PI / 2), [0, 0, 0.0045]], [new THREE.CylinderGeometry(0.0066, 0.0074, 0.0040, 28).rotateX(Math.PI / 2), [0, 0, 0.0102]], [boxGeo(0.0042, 0.026, 0.0050, { r: 0.0018 }), [0, -0.0070, 0.0126], [0.18, 0, 0]]]), nickel); knob.castShadow = true; turn.add(knob);
   { const c = document.createElement('canvas'); c.width = 640; c.height = 170; const g = c.getContext('2d'); g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, 640, 170); g.fillStyle = '#b3211c'; g.textAlign = 'center'; g.font = 'bold 118px Arial'; g.fillText('SLIDE', 320, 127); for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(320 + s2 * 300, 86); g.lineTo(320 + s2 * 238, 46); g.lineTo(320 + s2 * 238, 126); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const st = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.034), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); st.name = 'slideSticker'; st.position.set(dW / 2 - 0.0585 - 0.066, my0 - mh / 2 + 0.0185, 0.0162); st.userData.noPick = true; slider.add(st); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const sg = new THREE.PlaneGeometry(0.128, 0.034), st = new THREE.Mesh(mergeAt([-1, 1].map((k) => [sg, [k * (dW / 2 - 0.0585 - 0.066), 0, 0]])), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); st.name = 'slideSticker'; st.position.set(0, my0 - mh / 2 + 0.0185, 0.0187); st.userData.noPick = true; slider.add(st); }      // one in either lower corner (3093), in front of the glass: mirrors.js puts its picture 2 mm before the pane, and the sticker had been behind it
   const doorZ = K.bathZ + 0.0195;
   const closedX = B.door[1] - 0.003 - dW / 2, openX = K.xR + 0.020 + dW / 2;   // slides REARWARD to open, parks over the bath wall clear of the entry frame
   const doorY = doorBot + dH / 2;
-  { const x0 = K.xR + 0.012, x1 = B.pantry[0] - 0.002, vg = hangValance(root, valance(x1 - x0, { depth: 0.098, hEnd: 0.235, hMid: 0.165, flat: 0.05 }), [(x0 + x1) / 2, K.ceil(0, K.bathZ) + 0.005, K.bathZ + 0.0005], 0, 'bathDoorValance'); vg.userData.static = true; }
+  { const x0 = K.xR + 0.012, x1 = B.door[1] + 0.036, vg = hangValance(root, valance(x1 - x0, { depth: 0.056, hEnd: 0.126, hMid: 0.063, flat: 0.020, straight: true, drop: 0.155, back: 0.040, roll: 0.0115, buttons: [[-1.503 - (x0 + x1) / 2, -0.020], [x0 + 0.030 - (x0 + x1) / 2, -0.020]] }), [(x0 + x1) / 2, K.ceil(0, K.bathZ) + 0.005, K.bathZ + 0.0005], 0, 'bathDoorValance', mat('valanceLeather')); vg.userData.static = true; }      // from the rear wall to the door's post, only as deep as the spice cabinet beside it, 6 cm high in the middle and 12.5 at the ends; a thick roll in the board's own leather, a straight board behind it, covered buttons at its upper edge: two are on a photo (3067, 3093, measured in both within 5 mm)
   const slide = new Actuator({
     duration: 0.9, ease: ease.inOutCubic,
     apply: (t) => { slider.position.set(closedX + (openX - closedX) * t, doorY, doorZ); turn.rotation.z = Math.min(1, t * 9) * 1.35; },
@@ -92,6 +92,8 @@ export function buildBath(ctx) {
   const po = [px0 + 0.041, px1 - 0.033, K.F + 0.27, pTop - 0.018];
   hollowBox(pr, po[0] - 0.010, po[1] + 0.010, po[2] - 0.010, po[3] + 0.010, pDepth, { mat: wp });
   faceFrame(pr, px0, px1 + 0.0030, K.F + 0.006, K.ceil(0, zP) + 0.005, [po]).name = 'spicePantryFace';
+  slab(root, [px1 - 0.004, K.F + 0.006, zP - 0.0125], [px1 + 0.0042, K.ceil(0, zP) + 0.004, zP + 0.0006], wood(), { grain: 'y', r: 0.002 }).name = 'clockWallEdge';      // a dark strip of solid oak, 1.2 cm wide, covers the paper's edge toward the aisle, from the ceiling down (3065, 3066)
+  slab(root, [K.bathX1 - 0.001, 2.040, -1.1762], [K.bathX1 + 0.0032, 2.930, -1.1645], lmat('jointBead'), { r: 0.0012, cast: false }).name = 'clockWallBead';      // and a slim white bead the outer corner, up to the cabinet (3065, 3077)
   ceilWall(root, [px0, K.F + 0.006, BZ], [px0 + 0.016, zP - 0.0195], ply()).name = 'spicePantrySide';      // its top follows the ceiling, or its back corner comes through the roof
   // step 1: the door swings ~100° clear; step 2: the wire rack behind it glides straight out (user, 3072)
   let rack; const pw = po[1] - po[0] + 0.026, ph = pTop - po[2] + 0.018, pMid = 2.17 - (pTop + po[2] - 0.018) / 2;
