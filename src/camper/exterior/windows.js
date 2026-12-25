@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { frameGeometry, roundedRectShape, cylinderBetween, rbox, mergeGeometries } from '../../core/geom.js';
+import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { addStay } from '../../core/stays.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
@@ -134,7 +135,10 @@ function buildS4(app, group, id, label, spec) {
     for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) caps.push([-cx + (2 * cx * i) / nx, s * cy]);
     for (let i = 1; i < ny; i++) for (const s of [-1, 1]) caps.push([s * cx, -cy + (2 * cy * i) / ny]); }
   const capG = new THREE.CylinderGeometry(0.0042, 0.0046, 0.0012, 14); capG.rotateX(-Math.PI / 2); // flat: domes glint as dots
-  for (const [cx, cy] of caps) { const c = new THREE.Mesh(capG, trimMat); c.position.set(cx, cy, -0.0098); inner.add(c); }
+  if (!cab) for (const [cx, cy] of caps) { const c = new THREE.Mesh(capG, trimMat); c.position.set(cx, cy, -0.0098); inner.add(c); }
+  else { // over the bed: 12 mm caps with a pressed ring, where 3079 shows them: four below, three up either side; the frame's upper edge is behind the valance. Same plastic, only its shape draws the ring (user)
+    const ring = new THREE.LatheGeometry([[0.0076, 0], [0.0068, 0.0009], [0.0061, 0.0009], [0.0055, 0.0001], [0.0049, 0.0006], [0, 0.0008]].map(([r, y]) => new THREE.Vector2(r, y)), 18).rotateX(-Math.PI / 2).toNonIndexed(), at = [...[-0.269, -0.075, 0.072, 0.267].map((x) => [-sideZ * x, -oh / 2 + 0.020]), ...[0.082, 0.178, 0.372].flatMap((y) => [-1, 1].map((s2) => [s2 * (ow / 2 - 0.019), -oh / 2 + y]))];
+    const m = new THREE.Mesh(mergeGeometries(at.map(([x, y]) => ring.clone().translate(x, y, -0.0100))), trimMat); m.name = 'windowCaps.' + id; m.receiveShadow = true; inner.add(m); }
   // slim cassettes at head and sill, inside the opening
   const bar = (yy, hh, m) => { const g = rbox(w - 0.012, hh, 0.02, m, { r: 0.0035 }); g.position.set(0, yy, 0.01); g.castShadow = true; inner.add(g); return g; };
   bar(h / 2 - 0.011, 0.016, trimMat);
@@ -172,7 +176,12 @@ function buildS4(app, group, id, label, spec) {
   // latches on the sash's bottom edge, inside (photos 3110–3112): EXIT = 3 red levers, else 2 black
   const latchMat = spec.exit ? new THREE.MeshStandardMaterial({ color: 0xb3241e, roughness: 0.45 }) : mat('plasticBlack');
   const latches = [];
-  for (const lx of spec.exit ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.06, w / 2 - 0.06]) {
+  if (cab) {      // over the bed one single black lever in the middle, 8.5 cm long, pointing to the right as one looks out; its catch sits behind it, a little higher (3079, 3088, 3089)
+    const y = -sashH + 0.034 + IN.y[0] - spec.y[0], black = mat('plasticBlack'), s = new THREE.Shape(); s.moveTo(0.0085, -0.0105); s.lineTo(0.0095, 0.0045); s.quadraticCurveTo(0.0080, 0.0100, 0, 0.0100); s.lineTo(-0.0660, 0.0062); s.quadraticCurveTo(-0.0720, 0.0050, -0.0715, -0.0010); s.lineTo(-0.0700, -0.0050); s.quadraticCurveTo(-0.0690, -0.0075, -0.0640, -0.0070); s.lineTo(-0.0140, -0.0060); s.quadraticCurveTo(-0.0080, -0.0060, -0.0070, -0.0130); s.lineTo(0.0060, -0.0130); s.quadraticCurveTo(0.0082, -0.0130, 0.0085, -0.0105);
+    const base = new THREE.Mesh(mergeGeometries([new RoundedBoxGeometry(0.040, 0.0150, 0.0100, 2, 0.003).translate(0.030, y + 0.0165, -0.0170), new THREE.CylinderGeometry(0.0095, 0.0105, 0.0140, 20).rotateX(Math.PI / 2).translate(0.025, y, -0.0180)].map((g) => g.index ? g.toNonIndexed() : g)), black); base.name = 'windowCatch'; base.castShadow = true; sash.add(base);
+    const lever = new THREE.Group(); lever.position.set(0.025, y, -0.0250); const arm = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0014, bevelSize: 0.0014, bevelOffset: -0.0014, bevelSegments: 3, curveSegments: 6 }).translate(0, 0, -0.0055), latchMat); arm.castShadow = true;
+    lever.add(arm); sash.add(lever); latches.push({ lever, arm, side: 1 });
+  } else for (const lx of spec.exit ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.06, w / 2 - 0.06]) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.008), mat('plasticBlack'));
     base.position.set(lx, -sashH + 0.03 + IN.y[0] - spec.y[0], -0.016);
     sash.add(base);
@@ -204,14 +213,18 @@ function buildS4(app, group, id, label, spec) {
   const zs = Math.max(-0.0225, 0.0085 - depthIn), lowY = -sashH + 0.044 + IN.y[0] - spec.y[0], stays = [-1, 1].map((s) => { const x = off[0] + s * (w / 2 - inn); return { s, a: V(x, off[1] + h * 0.36, zs), b: V(0, 0, 0), q: V(x, lowY, zs - 0.004) }; });      // zs: between the pane and the pulled-up shade
   const span = (s, ang) => dir.copy(s.b.copy(s.q).applyAxisAngle(AX, -ang).add(hinge.position)).sub(s.a).length();
   let short = 9, long = 0; for (let i = 0; i <= 12; i++) { const L = span(stays[0], maxAng * i / 12); short = Math.min(short, L); long = Math.max(long, L); }
-  const tubeL = Math.min(0.2, short * 0.55), rodL = long - tubeL + 0.012;
+  const tubeL = cab ? short - 0.066 : Math.min(0.2, short * 0.55), rodL = long - tubeL + 0.012;      // over the bed the tube is all one sees of the shut stay, down to the black boot on its foot
   const cyl = (r, y0, y1, n) => new THREE.CylinderGeometry(r, r, y1 - y0, n).translate(0, (y0 + y1) / 2, 0);
-  const strutBody = new THREE.InstancedMesh(mergeGeometries([cyl(0.0045, 0, tubeL - 0.008, 14), cyl(0.0037, tubeL - 0.008, tubeL, 14)].map((g) => g.toNonIndexed())), mat('plasticBlack'), 2);
-  const strutRod = new THREE.InstancedMesh(cyl(0.0024, -rodL, 0, 12), stayMat, 2);
+  // over the bed: a broad aluminium tube, 14 by 7 mm, with two grooves down its front (3079, 3083, 3088)
+  const flatTube = () => { const s = new THREE.Shape([[-0.0070, 0.0022], [-0.0070, -0.0022], [-0.0056, -0.0035], [-0.0036, -0.0035], [-0.0030, -0.0025], [-0.0020, -0.0025], [-0.0014, -0.0035], [0.0014, -0.0035], [0.0020, -0.0025], [0.0030, -0.0025], [0.0036, -0.0035], [0.0056, -0.0035], [0.0070, -0.0022], [0.0070, 0.0022], [0.0056, 0.0035], [-0.0056, 0.0035]].map(([a, b]) => new THREE.Vector2(a, -b)).reverse()); return new THREE.ExtrudeGeometry(s, { depth: tubeL - 0.004, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.004, 0); };
+  const strutBody = new THREE.InstancedMesh(cab ? flatTube() : mergeGeometries([cyl(0.0045, 0, tubeL - 0.008, 14), cyl(0.0037, tubeL - 0.008, tubeL, 14)].map((g) => g.toNonIndexed())), cab ? cabin(new THREE.MeshStandardMaterial({ color: 0xa4a6a8, roughness: 0.42, metalness: 0.55 }), { name: 'stayTube' }) : mat('plasticBlack'), 2);
+  // its rod, unseen while the window is shut, and on the rod's end the boot: a slim neck over a broader heel
+  const boot = () => mergeGeometries([cyl(0.0024, -rodL, -0.03, 10), new RoundedBoxGeometry(0.0150, 0.0300, 0.0100, 2, 0.0025).translate(0, -0.0560, 0), new RoundedBoxGeometry(0.0205, 0.0500, 0.0135, 2, 0.0045).translate(0, -0.0190, 0)].map((g) => (g.index ? g.toNonIndexed() : g)));
+  const strutRod = new THREE.InstancedMesh(cab ? boot() : cyl(0.0024, -rodL, 0, 12), stayMat, 2);
   for (const im of [strutBody, strutRod]) { im.castShadow = true; im.frustumCulled = false; root.add(im); }
   { // the blocks: on the jamb with a stud through the tube's end; on the pane, up against the corner latch
-    const jamb = w / 2 - 0.0055, up = [], low = []; for (const s of stays) { up.push(new THREE.BoxGeometry(jamb - w / 2 + inn + 0.0058, 0.022, 0.0100).translate(off[0] + s.s * (jamb + w / 2 - inn - 0.0058) / 2, s.a.y, s.a.z)); low.push(new THREE.BoxGeometry(0.014, 0.018, -0.0155 - s.q.z + 0.0036).translate(s.q.x, s.q.y - 0.004, (-0.0155 + s.q.z - 0.0036) / 2)); }
-    const p = new THREE.Mesh(mergeGeometries(up), mat('plasticBlack')), q = new THREE.Mesh(mergeGeometries(low), mat('plasticBlack')); p.name = 'windowStayBlocks'; p.castShadow = q.castShadow = true; root.add(p); sash.add(q); }
+    const jamb = w / 2 - 0.0055, up = [], low = []; for (const s of stays) { up.push(new THREE.BoxGeometry(jamb - w / 2 + inn + 0.0058, 0.022, 0.0100).translate(off[0] + s.s * (jamb + w / 2 - inn - 0.0058) / 2, s.a.y, s.a.z)); low.push(new THREE.BoxGeometry(0.014, 0.018, -0.0155 - s.q.z + 0.0036).translate(s.q.x, s.q.y - 0.004, (-0.0155 + s.q.z - 0.0036) / 2)); if (cab) { up.push(new THREE.CylinderGeometry(0.0085, 0.0085, 0.0170, 16).rotateZ(Math.PI / 2).toNonIndexed().translate(s.a.x, s.a.y, s.a.z)); low.push(new THREE.BoxGeometry(0.0160, 0.0125, 0.0100).toNonIndexed().translate(s.q.x + s.s * 0.0150, s.q.y - 0.0070, s.q.z)); } }
+    const one = (l) => mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g))), p = new THREE.Mesh(one(up), mat('plasticBlack')), q = new THREE.Mesh(one(low), mat('plasticBlack')); p.name = 'windowStayBlocks'; p.castShadow = q.castShadow = true; root.add(p); sash.add(q); }
 
 
   // --- actuators ---
@@ -226,7 +239,7 @@ function buildS4(app, group, id, label, spec) {
       strutBody.instanceMatrix.needsUpdate = strutRod.instanceMatrix.needsUpdate = true;
     },
   });
-  stays.forEach((s, i) => addStay({ name: `${id} ${s.s < 0 ? 'left' : 'right'}`, act: sashAct, space: root, a: s.a, b: s.b, foot: [off[0] + s.s * (w / 2 - 0.006), s.a.y, s.a.z], move: hinge, tip: [s.q.x, s.q.y, -0.016], tube: strutBody, rod: strutRod, i, radius: 0.0045, own: [mat('plasticBlack').name, 'windowStay'] }));
+  stays.forEach((s, i) => addStay({ name: `${id} ${s.s < 0 ? 'left' : 'right'}`, act: sashAct, space: root, a: s.a, b: s.b, foot: [off[0] + s.s * (w / 2 - 0.006), s.a.y, s.a.z], move: hinge, tip: [s.q.x, s.q.y, -0.016], tube: strutBody, rod: strutRod, i, radius: cab ? 0.0070 : 0.0045, own: [mat('plasticBlack').name, 'windowStay', 'stayTube'] }));
   markDynamic(hinge, scr, scrRail, shadeCloth.mesh, shRail, latches.map((L) => L.lever), strutBody, strutRod);
   const applyBlinds = () => {
     const sb = top - state.screen * openH; // screen bottom edge
