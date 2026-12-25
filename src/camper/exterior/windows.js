@@ -12,6 +12,7 @@ import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { addCut, onWall, labelPlane } from './util.js';
 import { markDynamic } from './merge.js';
+import { ringSweep } from './hatch-parts.js';
 
 const WALL_T = CAMPER.wallThickness;
 const cream = () => mat('windowFrameCream');
@@ -73,13 +74,12 @@ function buildS4(app, group, id, label, spec) {
   addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [W / 2 + 0.005, H / 2 + 0.005, 0.07], 0.07, 2);
 
   const gel = mat('gelcoat');
-  // --- exterior surround: smooth white molded flange, opening nearly square-cornered (photos 2824, 5683) ---
-  const flange = new THREE.Mesh(frameGeometry(W + 0.07, H + 0.07, 0.035, 0.018, { r: 0.045, rIn: 0.02 }), mat('hatchPlastic'));
-  flange.position.z = 0.006; flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
+  // --- exterior surround: smooth white moulded trim 3.8 cm wide, nearly square inside, rounded off all the way down to the wall outside (2824, 5683, 9458): a sharp outer edge drew a dashed line under the window ---
+  const flange = new THREE.Mesh(ringSweep(W, H, 0.012, [[0, -0.0120], [0, 0.0062], [0.0014, 0.0086], [0.0045, 0.0100], [0.0290, 0.0090], [0.0335, 0.0070], [0.0365, 0.0036], [0.0380, -0.0030]], 8, 0.8), mat('hatchPlastic')); flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
   root.add(flange);
   // reveal (hole jamb) so the wall thickness is closed
   const depthIn = Math.abs(root.position.z) - CAMPER.interior.zRight; // outer surface → inner wall face here
-  const dark = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.55 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.6 });      // the grey frame behind the pane's rounded corners (9458, 2824)
   const reveal = new THREE.Mesh(frameGeometry(W + 0.012, H + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), dark);
   reveal.position.z = -0.0062; root.add(reveal);
   // the step from the pane's size down to the smaller opening inside: a dark plate behind the sash
@@ -169,22 +169,22 @@ function buildS4(app, group, id, label, spec) {
   for (const x of [-0.0385, 0.0385]) put(rbox(0.0062, 0.0175, 0.0135, gripMat, { r: 0.0026 }), shRail, x, 0.0005, -0.0120);
   put(rbox(0.044, 0.0110, 0.0050, gripMat, { r: 0.0020 }), shRail, 0, 0.0010, -0.0105); put(rbox(0.050, 0.0048, 0.0110, gripMat, { r: 0.0021 }), shRail, 0, -0.0072, -0.0125);
 
-  // latches on the sash's bottom edge, inside (photos 3110–3112): EXIT = 3 red levers, else 2 black
+  // latches on the pane, inside. Exit window: three red levers along the lower edge (3110–3112). The others: black, one upright beside each strut and one in the middle of the lower edge;
+  // from outside their black feet show through the pane (6178, 2338; 9458, 2824)
   const latchMat = spec.exit ? new THREE.MeshStandardMaterial({ color: 0xb3241e, roughness: 0.45 }) : mat('plasticBlack');
-  const latches = [];
-  for (const lx of spec.exit ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.06, w / 2 - 0.06]) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.008), mat('plasticBlack'));
-    base.position.set(lx, -sashH + 0.03 + IN.y[0] - spec.y[0], -0.016);
+  const latches = [], yL = -sashH + 0.03 + IN.y[0] - spec.y[0], Q = Math.PI / 2;
+  const hand = () => { const q = new THREE.Shape(); q.moveTo(0.0700, 0.0060); q.lineTo(0.0060, 0.0105); q.absarc(0, 0, 0.0115, Q * 0.7, Math.PI * 2 - Q * 0.7); q.lineTo(0.0700, -0.0045); q.closePath(); return new THREE.ExtrudeGeometry(q, { depth: 0.0052, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0010, bevelOffset: -0.0010, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -0.0026); };
+  for (const [lx, ly, rest, turn] of spec.exit ? [[-w / 2 + 0.05, 0, 0, 1], [0, 0, 0, -1], [w / 2 - 0.05, 0, 0, -1]] : [[-w / 2 + 0.046, 0.020, Q, -1], [0.050, 0, Math.PI, -1], [w / 2 - 0.046, 0.020, Q, 1]]) {
+    const up = !spec.exit && ly > 0, base = new THREE.Mesh(spec.exit ? new THREE.BoxGeometry(0.044, 0.022, 0.008) : rbox(up ? 0.024 : 0.058, up ? 0.058 : 0.024, 0.0085, latchMat, { r: 0.004, seg: 1 }).geometry, mat('plasticBlack'));
+    base.position.set(lx, yL + ly, -0.016);
     sash.add(base);
     const lever = new THREE.Group();
-    lever.position.set(lx, -sashH + 0.03 + IN.y[0] - spec.y[0], -0.0235);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.013, 0.007), latchMat);
-    arm.position.x = 0.022;
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.009), latchMat);
-    knob.position.set(0.048, -0.0105, 0);
-    lever.add(arm, knob);
+    lever.position.set(lx, yL + ly, -0.0235); lever.rotation.z = rest;
+    const arm = new THREE.Mesh(spec.exit ? new THREE.BoxGeometry(0.06, 0.013, 0.007) : hand(), latchMat);
+    if (spec.exit) { arm.position.x = 0.022; const knob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.009), latchMat); knob.position.set(0.048, -0.0105, 0); lever.add(knob); }
+    lever.add(arm);
     sash.add(lever);
-    latches.push({ lever, arm, side: lx === 0 ? 1 : Math.sign(lx) });
+    latches.push({ lever, arm, rest, turn });
   }
   if (spec.exit) {
     const exitLbl = labelPlane(0.12, 0.035, (g, W, H) => {
@@ -220,7 +220,7 @@ function buildS4(app, group, id, label, spec) {
     duration: 2.2, ease: ease.linear,
     apply: (t) => {
       const latchT = seg(t, 0, 0.12), swing = ease.inOut(seg(t, 0.12, 1));
-      for (const L of latches) L.lever.rotation.z = -L.side * latchT * Math.PI / 2;
+      for (const L of latches) L.lever.rotation.z = L.rest + L.turn * latchT * Math.PI / 2;
       hinge.rotation.x = -swing * maxAng;
       stays.forEach((s, i) => { const L = span(s, swing * maxAng); _q.setFromUnitVectors(UP, dir.divideScalar(L)); strutBody.setMatrixAt(i, _m.compose(s.a, _q, ONE)); strutRod.setMatrixAt(i, _m.compose(s.b, _q, ONE)); });
       strutBody.instanceMatrix.needsUpdate = strutRod.instanceMatrix.needsUpdate = true;
