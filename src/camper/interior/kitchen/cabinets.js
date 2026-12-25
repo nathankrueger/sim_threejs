@@ -135,19 +135,21 @@ export function buildKitchenCabinets(ctx) {
   pDrawers.forEach(([a, b]) => carcass(col, px0 + 0.015, px1 - 0.015, a, b, depth));
   carcass(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });
   carcass(col, cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1], 0.24, [], { mat: matTiled('wallpaper', 1, 1) });
-  pantryGoods(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth);
-  wardrobeGoods(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth);
+  // what stands behind a shut door is not drawn (hidden from the start: core/headspace.js then knows that it comes and goes)
+  const shutAway = [], goodsIn = (parent) => { const g = new THREE.Group(); g.name = 'cabinetGoods'; g.userData.mergeKids = true; g.visible = false; parent.add(g); const o = { g, doors: [] }; shutAway.push(o); return o; };
+  app.onUpdate(() => { for (const o of shutAway) o.g.visible = o.doors.some((d) => d.act.raw > 0.001 || d.act.moving); });
+  const pantry = goodsIn(col), wardrobe = goodsIn(col); pantryGoods(pantry.g, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth); wardrobeGoods(wardrobe.g, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], depth);
 
   drawer({ run: col, x0: fbx0 + 0.008, x1: fbx1 - 0.008, y0: fDrawerY[0] - 0.012, y1: fDrawerY[1] + 0.012, depth: 0.48, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
   // pantry: upper door hinged on its rear edge (viewer's right) + 3 Baltic-birch drawers
-  hingedDoor({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + 0.012, hinge: 'right', over: 0.011, catches: 'side', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { vertical: true, x: -(px1 - px0 - 0.008 - 0.030), y: -(pUpperY[1] - pUpperY[0]) / 2 + 0.325 } });
+  pantry.doors[0] = hingedDoor({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + 0.012, hinge: 'right', over: 0.011, catches: 'side', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { vertical: true, x: -(px1 - px0 - 0.008 - 0.030), y: -(pUpperY[1] - pUpperY[0]) / 2 + 0.325 } });
   pDrawers.forEach(([a, b], i) => drawer({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: a - 0.012, y1: b + 0.012, depth: 0.5, boxX: [px0 + 0.028, px1 - 0.028], boxY: [Math.max(a, K.W) + 0.008, b - 0.045], id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry' }));
   // (the right one stops where its pull would touch the entry door: 3071)
   // wardrobe: double doors meeting in the middle, the same pulls as everywhere, side by side at the seam (3068, 3092)
   const cw = (qx1 - qx0) / 2;
   const wh = wardY[1] - wardY[0];
-  hingedDoor({ run: col, x0: qx0 + 0.006, x1: qx0 + cw - 0.002, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'left', over: 0.009, catches: 'ends', id: 'entry.wardrobeL', label: 'Wardrobe door (left)', group: 'Entry', pull: { vertical: true, x: cw - 0.008 - 0.024, y: -wh / 2 + 0.385 } });
-  hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', over: 0.016, maxAngle: THREE.MathUtils.degToRad(66), catches: 'ends', id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: -wh / 2 + 0.385 } });
+  wardrobe.doors[0] = hingedDoor({ run: col, x0: qx0 + 0.006, x1: qx0 + cw - 0.002, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'left', over: 0.009, catches: 'ends', id: 'entry.wardrobeL', label: 'Wardrobe door (left)', group: 'Entry', pull: { vertical: true, x: cw - 0.008 - 0.024, y: -wh / 2 + 0.385 } });
+  wardrobe.doors[1] = hingedDoor({ run: col, x0: qx0 + cw + 0.002, x1: qx1 - 0.004, y0: wardY[0] - 0.012, y1: wardY[1] + 0.012, hinge: 'right', over: 0.016, maxAngle: THREE.MathUtils.degToRad(66), catches: 'ends', id: 'entry.wardrobeR', label: 'Wardrobe door (right)', group: 'Entry', pull: { vertical: true, x: -(cw - 0.006 - 0.024), y: -wh / 2 + 0.385 } });
   hingedDoor({ run: col, x0: cb0 - 0.012, x1: cb1 + 0.012, y0: KITCHEN.cubby.y[0] - 0.012, y1: KITCHEN.cubby.y[1] + 0.012, hinge: 'left', over: 0.012, id: 'entry.cubby', label: 'Remote cubby door', group: 'Entry', pull: { vertical: true, x: cb1 - cb0 + 0.024 - 0.030, y: 0.012 } });
   ctx.cubby = { run: col, x: [cb0, cb1], y: KITCHEN.cubby.y };
 
@@ -169,8 +171,8 @@ export function buildKitchenCabinets(ctx) {
   hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
-  midUpperGoods(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02);
-  hoodUpperGoods(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02);
+  const mid = goodsIn(up), overHood = goodsIn(up); midUpperGoods(mid.g, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02);
+  hoodUpperGoods(overHood.g, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02);
   ctx.microwaveBay = { run: up, x: [u1[0] + 0.012, u1[1] - 0.012], y0: K.upperBot + 0.02, depth: uDepth };
   slab(up, [ux0, K.upperBot - 0.012, -uDepth + 0.003], [u2[1] + 0.005, K.upperBot, 0], wood());
   slab(up, [u2[1] + 0.005, hoodTop - 0.012, -uDepth + 0.003], [ux1, hoodTop, -0.0195], wood());
@@ -179,8 +181,8 @@ export function buildKitchenCabinets(ctx) {
   slab(up, [u2[1] + 0.003, K.upperBot, -uDepth + 0.003], [u2[1] + 0.012, hoodTop - 0.012, -0.0195], wood(), { grain: 'y' });   // exposed end beside the hood
   // the microwave's own door swings through this one's plane, so each waits for the other
   ctx.microwaveLid = liftDoor({ run: up, x0: u1[0], x1: u1[1], y0: K.upperBot, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperMicrowave', label: 'Microwave cabinet (forward upper)', group: G, strut: [-1, 1], enabled: () => (ctx.microwaveDoorOut?.() ? 'Close the microwave door first' : true) });
-  liftDoor({ run: up, x0: u2[0], x1: u2[1], y0: K.upperBot, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperMid', label: 'Upper cabinet (middle)', group: G });
-  liftDoor({ run: up, x0: u3[0], x1: u3[1], y0: hoodTop, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperHood', label: 'Upper cabinet (over hood)', group: G });
+  mid.doors[0] = liftDoor({ run: up, x0: u2[0], x1: u2[1], y0: K.upperBot, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperMid', label: 'Upper cabinet (middle)', group: G });
+  overHood.doors[0] = liftDoor({ run: up, x0: u3[0], x1: u3[1], y0: hoodTop, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperHood', label: 'Upper cabinet (over hood)', group: G });
   // end panels: upper at the bulkhead, upper at the fridge column
 
   // ================================================================== partition beside the range (5576, 2817, 3091)

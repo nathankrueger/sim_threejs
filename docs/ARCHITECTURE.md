@@ -108,6 +108,7 @@ Everything is procedural: geometry is built in code, prints and labels are drawn
 - `wood()` (solid oak: doors, drawer fronts, trim) and `ply()` (the darker face frames, end panels and big walls) come from `kit.js`. `boxGeo()` at its default tile cuts every part from its own board, so neighbouring doors never match. Wide lift-up doors have lying grain.
 - The duvet is a cloth simulation (`scripts/cloth/duvet.mjs` → `interior/duvet.data.js`).
 - The black shams are plush (`shamPlush` in `core/recipes.js`, `pillow(… plush)` in `interior/soft.js`): the pile's short streaks and the five quilting seams, 10.3 cm apart, are a picture of two panels computed on the device, the cloudy patches lie in the shades of the corners. The loose border takes its picture from the middle of a panel, so no seam runs into it. The seams stay thin lines, never pleats or ribs (user).
+- What stands in a kitchen cabinet is drawn only while its door is open (`goodsIn` in `kitchen/cabinets.js`); the cooktop cover's `pose()` also sets the order in which its clear parts are drawn.
 - The cooktop grate is one signed-distance outline (`kitchen/grate.js`).
 
 ## Baked light (`core/gi.js`, `scripts/gi/`)
