@@ -6,10 +6,9 @@ import * as THREE from 'three';
 import { CAMPER, OPENINGS, CEIL, NOSE_END, noseLean, ceilingYAt, rollAt } from '../../layout.js';
 import { mat, matTiled } from '../../core/materials.js';
 import { boxProjectUV, mergeGeometries, mergeVertices } from '../../core/geom.js';
-import { toCreasedNormals } from '../../core/geomfast.js';
 import { RoundedBoxGeometry } from '../../core/geomfast.js';
 import { BODY, buildBodyGeometry, rearOut, roofRise, frontXAt, seamYAt, skinZ } from './contour.js';
-import { roundedSlab, makeCutMesh, sweep, flipWinding, addCut, pointInCut } from './util.js';
+import { roundedSlab, makeCutMesh, flipWinding, addCut, pointInCut } from './util.js';
 import { bodyHalfWidth } from './contour.js';
 import { ceilAt as bathCeilAt } from '../interior/bath/mold.js';
 
@@ -338,12 +337,13 @@ function buildSeam(group) {
     }
     if (cur) runs.push(cur);
   }
-  // 35 mm high cream flange with rounded shoulders, a half-round insert bead pressed between two fine grooves (5813, 5911, 3057)
-  const half = [[0.0062, -0.0175], [0.0098, -0.0158], [0.0118, -0.0125], [0.0122, -0.0092], [0.0088, -0.0084], [0.0088, -0.0078], [0.0128, -0.0070], [0.0152, -0.0042], [0.0160, 0]];
-  const cross = [[-0.006, -0.0175], ...half, ...half.slice(0, -1).reverse().map(([u, v]) => [u, -v]), [-0.006, 0.0175]].reverse(); // sweep()'s up axis points down for this loop direction
+  // 35 mm high cream profile: two flanges whose outer edges roll over onto the wall, between them a half-round bead behind two fine grooves (5813, 8489, 3060: a soft shine along the top of
+  // each roll, dull below, no crease anywhere). Points [out, up, direction], worked out, so that round is round and the short flats stay flat; only at the bottom of a groove two surfaces meet
+  const arc = (u, v, ru, rv, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180, c = Math.cos(a), k = Math.sin(a), l = Math.hypot(c / ru, k / rv); return [u + ru * c, v + rv * k, c / ru / l, k / rv / l]; });
+  const up = [[-0.006, 0.0175, 0, 1], ...arc(0.0062, 0.0121, 0.0056, 0.0054, 90, 8, 5), ...arc(0.0115, 0.0094, 0.0006, 0.0006, 8, -90, 2), [0.0076, 0.0081, 0, -1], [0.0076, 0.0081, 0.05, 1], ...arc(0.0090, 0, 0.0070, 0.0077, 84, 0, 6)];
+  const cross = [...up, ...up.slice(0, -1).reverse().map(([u, v, x, y]) => [u, -v, x, -y])];
   const cream = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.42 });
-  const thin = (r) => { const o = [r[0]]; for (let i = 1; i < r.length - 1; i++) { const a = o[o.length - 1]; if (a.t.dot(r[i + 1].t) < 0.999998 || a.n.dot(r[i + 1].n) < 0.999998 || r[i + 1].p.clone().sub(a.p).normalize().dot(a.t) < 0.9999995) o.push(r[i]); } o.push(r[r.length - 1]); return o; };      // where it runs straight, its ends are enough
-  const geos = runs.filter((r) => r.length >= 3).map((r) => toCreasedNormals(sweepCapped(thin(r), cross), 0.5));
+  const geos = runs.filter((r) => r.length >= 3).map((r) => rail(r.map((f) => f.p), cross));
   // beside the door it ends in a moulded cap, a little fuller than the flange, close against the door's frame; the rail is held by two dark screws next to it (5813, 5911)
   const F = OPENINGS.entryDoor.frameZ, screws = [];
   for (const [z, s] of [[F[0], -1], [F[1], 1]]) {
@@ -355,26 +355,20 @@ function buildSeam(group) {
   group.add(m, k);
 }
 
-/** Open sweep with flat end caps (molding ends cleanly at frames/hatches). */
-function sweepCapped(frames, cross) {
-  const g = sweep(frames, cross, { closed: false });
-  const pos = Array.from(g.attributes.position.array), idx = Array.from(g.index.array);
-  const C = cross.length, F = frames.length;
-  for (const [fi, flip] of [[0, true], [F - 1, false]]) {
-    const f = frames[fi];
-    const b = new THREE.Vector3().crossVectors(f.t, f.n).normalize();
-    const ci = pos.length / 3;
-    pos.push(f.p.x, f.p.y, f.p.z);
-    for (let k = 0; k < C; k++) {
-      const a = fi * C + k, a2 = fi * C + ((k + 1) % C);
-      if (flip) idx.push(ci, a2, a); else idx.push(ci, a, a2);
-    }
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setIndex(idx);
-  out.computeVertexNormals();
-  return out.toNonIndexed();
+/** The seam's profile drawn along a line of points, with flat ends. Where the line bends sharply (both ends of the step on the sides) the two pieces meet in a mitre, as they do on the rig (9458). */
+function rail(P, cross) {
+  const Y = new THREE.Vector3(0, 1, 0), F = [], seg = P.slice(1).map((p, i) => p.clone().sub(P[i]).normalize());
+  P.forEach((p, i) => {
+    const d0 = seg[Math.max(0, i - 1)], d1 = seg[Math.min(seg.length - 1, i)], t = d0.clone().add(d1).normalize(), sharp = d0.dot(d1) < 0.95, wide = sharp ? 1 / t.dot(d1) : 1;
+    const n = new THREE.Vector3().crossVectors(t, Y).normalize(), at = new THREE.Vector3().crossVectors(t, n).normalize().multiplyScalar(wide);
+    for (const d of sharp ? [d0, d1] : [t]) F.push({ p, n, at, b: new THREE.Vector3().crossVectors(d, n).normalize(), t: d, sharp });
+  });
+  const K = F.filter((f, i) => { if (!i || i === F.length - 1 || f.sharp) return true; for (let k = i - 1; ; k--) if (!F[k].out) { f.out = F[k].t.dot(F[i + 1].t) > 0.999998 && F[k].t.dot(f.t) > 0.999998; return !f.out; } });      // where it runs straight, its ends are enough
+  const pos = [], nor = [], idx = [], C = cross.length, v = new THREE.Vector3();
+  for (const f of K) for (const [u, w, x, y] of cross) { v.copy(f.p).addScaledVector(f.n, u).addScaledVector(f.at, w); pos.push(v.x, v.y, v.z); v.copy(f.n).multiplyScalar(x).addScaledVector(f.b, y).normalize(); nor.push(v.x, v.y, v.z); }
+  for (let i = 0; i < K.length - 1; i++) { if (K[i].p === K[i + 1].p) continue; for (let k = 0; k < C; k++) { const j = (k + 1) % C, [a, b] = [cross[k], cross[j]]; if (a[0] === b[0] && a[1] === b[1]) continue; idx.push(i * C + k, (i + 1) * C + k, i * C + j, i * C + j, (i + 1) * C + k, (i + 1) * C + j); } }
+  for (const [i, s] of [[0, -1], [K.length - 1, 1]]) { const f = K[i], o = pos.length / 3; for (const [u, w] of [[0.004, 0], ...cross]) { v.copy(f.p).addScaledVector(f.n, u).addScaledVector(f.at, w); pos.push(v.x, v.y, v.z); nor.push(f.t.x * s, f.t.y * s, f.t.z * s); } for (let k = 0; k < C; k++) { const a = o + 1 + k, b = o + 1 + (k + 1) % C; idx.push(o, ...(s < 0 ? [a, b] : [b, a])); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g.toNonIndexed();
 }
 
 /** Boxes (rig space) where the seam molding must stop: openings crossing the seam line. */
