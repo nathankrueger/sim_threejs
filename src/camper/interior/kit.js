@@ -422,7 +422,7 @@ export function flamePanel(mesh) {
   for (let i = 0; i < P.count; i++) U.setXY(i, 1 + (P.getY(i) - c.y) * fit / 0.6, 0.5 + (P[wide](i) - mid) / 0.6); return mesh;
 }
 /** Face frame slab (local) covering rect with rectangular holes. Front at z=0. */
-export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material = null, step = null } = {}) {   // step = [x, y]: left of x the board ends at height y
+export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material = null, step = null, grain = 'y', oak = null } = {}) {      // oak: { mid, top }: solid oak with its grain lying down, cut from the flame-figured panels (cutBoard); the picture's two ends, which do not meet, come to lie 60 cm to either side of `mid`, behind the doors   // step = [x, y]: left of x the board ends at height y
   const s = new THREE.Shape();
   s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); if (step) { s.lineTo(step[0], y1); s.lineTo(step[0], step[1]); s.lineTo(x0, step[1]); } else s.lineTo(x0, y1); s.lineTo(x0, y0);
   for (const [hx0, hx1, hy0, hy1] of holes) {
@@ -433,7 +433,7 @@ export function faceFrame(parent, x0, x1, y0, y1, holes, { t = 0.019, material =
   const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false });
   g.translate(0, 0, -t);
   g.computeVertexNormals();
-  boxProjectUV(g, 0.6, { grainAxis: 'y' });
+  boxProjectUV(g, 0.6, { grainAxis: oak ? 'x' : grain }); if (oak) { const P = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) { const lie = Math.abs(n.getX(i)) > 0.5; uv.setXY(i, (0.6 + (lie ? P.getZ(i) : P.getX(i) - oak.mid)) / 0.6, (Math.abs(n.getY(i)) > 0.5 ? 0.45 + P.getZ(i) : 0.58 - (oak.top - P.getY(i))) / 0.6); } }
   const m = new THREE.Mesh(g, material || ply());                                                // the frame behind the doors is the darker ply (3096, 3103)
   m.castShadow = true; m.receiveShadow = true;
   parent.add(m);
@@ -530,8 +530,9 @@ export function liftDoor(o) {
   if (o.pull !== false && !o.hingeOnFace) pullScrews(pivot, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
   if (o.catches) { const [e, d] = o.catches; rollerCatch(o.run, pivot, { x: o.x1 - e, y: o.y0 + 0.050, at: [w / 2 - e, -h + 0.050, 0], wall: [d, 0] }); }      // one, low on the viewer's right (3091, 3109): so far from the door's end, and from there to the opening's edge
   const swing = (e) => { const a = e * max; pivot.rotation.x = -a; pivot.position.y = o.y1 - drop * Math.sin(a); pivot.position.z = zc + (o.hingeOnFace ? 0 : 0.004 * Math.sin(a)); return a; };
+  // (lap: how far the door covers the frame at its left edge; the strut's foot sits on the cabinet's side there)
   // one strut on the viewer's left, as on the rig; the heavy microwave door has two (3091)
-  const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { id: o.id, side: s, wall: s < 0 ? o.x0 + 0.012 : o.x1 - 0.012, y1: o.y1, poses: swing }));
+  const struts = o.strut === false ? [] : (o.strut ?? [-1]).map((s) => gasStrut(o.run, pivot, { id: o.id, side: s, wall: s < 0 ? o.x0 + (o.lap ?? 0.012) : o.x1 - 0.012, y1: o.y1, poses: swing }));
   const act = attachActuator(o, pivot, (e) => { hinges?.(swing(e)); for (const f of struts) f(); }, 'door'); for (const f of struts) f(act);
   const entry = registerFront(targets, o, act); pivot.userData.entry = entry; addFront({ act, node: pivot, parts: targets, angle: max, name: o.label });
   return { pivot, door, act, entry, targets };

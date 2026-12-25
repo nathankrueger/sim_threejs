@@ -240,14 +240,14 @@ export function buildDinette(ctx) {
   // space runs wall to wall (user). The openings are cut 12 mm smaller than the doors on every side: a front door once shortened without its opening left a slit (user, 650)
   const uw = (fx1 - fx0 - 0.133 - 0.112 - 0.137) / 2, ux = [[fx0 + 0.133, fx0 + 0.133 + uw], [fx1 - 0.137 - uw, fx1 - 0.137]];
   const up6 = makeRun(root, '+z', UFz);
-  faceFrame(up6, fx0, fx1, UB - 0.010, K.ceil(0, UFz) + 0.004, ux.map(([a, b]) => [a + 0.012, b - 0.012, UB + 0.014, UT - 0.014]));
+  faceFrame(up6, fx0, fx1, UB - 0.010, K.ceil(0, UFz) + 0.004, ux.map(([a, b]) => [a + 0.012, b - 0.012, UB + 0.014, UT - 0.014]), { material: woodDark(), oak: { mid: (ux[0][1] + ux[1][0]) / 2, top: K.ceil(0, UFz) + 0.004 } });      // dark brown oak, its grain lies down (2340)
   const uDepth = UFz - K.zL - 0.032;                                      // stops short of the window's trim frame
   // one open space from wall to wall behind both doors, dark ply inside (3109; user: no partition). Each door's strut is on the viewer's left like the
   // kitchen's (3109 shows the front one); there is no cabinet side behind it, so its foot sits on a cleat behind the frame's edge (inferred: hidden in the photo)
   hollowBox(up6, fx0 + 0.014, fx1 - 0.014, UB + 0.014, UT - 0.014, uDepth, { cap: (z) => K.ceil(0, UFz + z) - 0.006 });
   const lids = ux.map(([a, b], i) => liftDoor({ run: up6, x0: a, x1: b, y0: UB, y1: UT, catches: [0.030, 0.0182], id: `dinette.upper${i + 1}`, label: `Dinette upper cabinet ${['(rear)', '(front)'][i]}`, group: G, pull: { fromBottom: 0.032 } }));
   for (const [a] of ux) slab(up6, [a - 0.026, UB + 0.0145, -0.060], [a + 0.012, UB + 0.062, -0.0190], ply(), { grain: 'y' }).name = 'strutCleat';
-  slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], wood());
+  slab(up6, [fx0, UB - 0.022, -uDepth], [fx1, UB - 0.010, 0], woodDark());
   slab(up6, [fx0 + 0.002, UB - 0.0245, -uDepth + 0.001], [fx1 - 0.002, UB - 0.0222, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
   // a thin pale bead closes the joint between the frame and the wall at both ends (3109, 5576, 3077)
   const bead = new THREE.Mesh(mergeAt([[K.bathX1, 1], [K.bulkX, -1]].map(([x, s]) => { const y0 = UB - 0.022, y1 = K.ceil(0, UFz) - 0.004; return [new THREE.BoxGeometry(0.0030, y1 - y0, 0.0024), [x + s * 0.0013, (y0 + y1) / 2, 0.0010]]; })), lmat('jointBead'));

@@ -14,9 +14,11 @@ import { furrion } from './furrion.js';
 export function buildHood(ctx) {
   const { app, root } = ctx;
   const G = 'Kitchen';
-  const x0 = KITCHEN.uppers.U3[0] + 0.0008, x1 = KITCHEN.uppers.U3[1] - 0.006;
-  const y0 = ctx.hoodTop - 0.058, h = 0.041;                       // the lip's lower edge and its height (6178, 3091)
-  const z0 = K.UF - 0.02, z1 = K.zR - 0.002, wallY = y0 - 0.073;    // the underside falls 7.3 cm from the lip to the wall, down to the bottom of the cabinet beside it
+  // Measured in 6178 and 3091 together (the maker's name, a button and two corners, apart by 1.4 mm at most): the steel lies 7 mm behind the face of the cabinets' frame, from close beside the wood to the
+  // partition. It had stood out by 2 cm, 5 mm short of the wood and open at its end: one looked into it (user, 2026-12-25)
+  const x0 = KITCHEN.uppers.U3[0] + 0.0008, x1 = 0.1862;
+  const y0 = ctx.hoodTop - 0.0552, h = 0.0405;                     // the lip's lower edge and its height
+  const z0 = K.UF + 0.0075, z1 = K.zR - 0.002, wallY = y0 - 0.073;    // the underside falls 7.3 cm from the lip to the wall, down to the bottom of the cabinet beside it
   const g = new THREE.Group();
   g.name = 'hood';
   root.add(g);
@@ -24,7 +26,7 @@ export function buildHood(ctx) {
   const w = x1 - x0, cx = (x0 + x1) / 2, inner = z0 + 0.020;
   // stainless front lip with a rolled lower edge
   const band = new THREE.Shape([[0, 0], [0.0215, 0], [0.0215, 0.004], [0.004, 0.0052], [0.0052, 0.012], [0.0060, h], [0.0035, h], [0.0010, 0.008]].map(([z, y]) => new THREE.Vector2(z, y))), bandG = new THREE.ExtrudeGeometry(band, { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2);   // profile (z, y) swept along x
-  const shell = new THREE.Mesh(mergeAt([[bandG, [x1, y0, z0]], [boxGeo(w, 0.0015, K.UF + 0.001 - z0 - 0.0040, { tile: 0.5 }), [cx, y0 + h - 0.0015, (K.UF + 0.001 + z0 + 0.0040) / 2]]]), steel);      // folded back to the cabinet at the top: lamplight fell through behind it
+  const shell = new THREE.Mesh(mergeAt([[bandG, [x1, y0, z0]], [boxGeo(w, 0.0015, 0.0400, { tile: 0.5 }), [cx, y0 + h - 0.0010, z0 + 0.0230]], ...[x0 + 0.0005, x1 - 0.0005].map((x) => [boxGeo(0.0010, h - 0.0010, 0.0200, { tile: 0.5 }), [x, y0 + h / 2, z0 + 0.0125]])]), steel);      // folded back under the cabinet at the top (lamplight fell through behind it) and closed at both ends
   shell.castShadow = shell.receiveShadow = true; g.add(shell);
   // underside: a light painted sheet that slopes down to the wall. In its own frame x runs along the hood, z down the slope, −y looks out of it (6178: every place below)
   const paint = new THREE.MeshPhysicalMaterial({ name: 'hoodPanel', color: 0xbfbcb3, roughness: 0.42, specularIntensity: 0.6 }), tilt = Math.atan2(y0 + 0.002 - wallY, z1 - inner), pd = Math.hypot(y0 + 0.002 - wallY, z1 - inner), pan = new THREE.Group(); pan.position.set(cx, y0 + 0.002, inner); pan.rotation.x = tilt; g.add(pan);

@@ -87,7 +87,7 @@ const defs = {
   // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m
   greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.4, 0.4), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
   // the same oak stained darker: the trim round the bed opening, the rail over it (3085)
-  greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.48, 0.55, 0.56); return m; },
+  greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.48, 0.55, 0.56); m.userData = { ...m.userData, room: 1 }; return m; },      // room: always the camper's; the cabinet side beside the hood runs into the leaning wall, past the light zone's edge, and had a pale outdoor corner
   // charcoal-stained veneer behind them and on the big walls, satin; tile 2.4 × 1.2 m
   greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
   // the lower casework of the kitchen: the same veneer stained almost black, plain, with a faint straight grain (3096, 6178, 2338); tile 1.2 × 0.6 m

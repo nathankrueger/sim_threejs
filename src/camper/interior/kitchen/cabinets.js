@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
 import { boxProjectUV } from '../../../core/geom.js';
-import { K, lmat, wood, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
+import { K, lmat, wood, woodDark, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
 import { worldUV } from '../soft.js';
 import { RANGE_BOTTOM } from './range-dims.js';
 import { wardrobeGoods, pantryGoods, midUpperGoods, hoodUpperGoods } from './cabinet-goods.js';
@@ -26,6 +26,7 @@ export const LOW_DEPTH = K.basement - K.KF - 0.004;   // max carcass depth below
 // counter · range · sink base (doors, drawer over them, WH switch beside the drawer) · wide forward drawer
 export const KITCHEN = {
   // places along the wall: docs/MEASURES.md
+  hoodDoorL: 0.142,                         // left edge of the small door over the hood (6178)
   ctlX: [K.xR, -1.385],
   wardX: [-1.958, -1.385],                  // the wardrobe's doors end a hand's breadth in front of the rear wall
   pantryX: [-1.385, -1.057],                // 30 cm door and drawers
@@ -162,29 +163,35 @@ export function buildKitchenCabinets(ctx) {
   const uDepth = K.zR - K.UF - 0.01, cap = (z) => K.ceil(0, K.UF - z) - 0.006;      // the ceiling falls behind the doors
   const hoodTop = K.upperBot + 0.142;                              // lower edge of the small door; 1.7 cm under it the hood's steel begins (6178, 3091)
   ctx.hoodTop = hoodTop;
-  const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.055), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, U.U3[1] - 0.005);
-  const xh = u2[1] + 0.0125;                                       // where the frame steps up: over the hood it ends above the hood's steel
+  const u1 = L(U.U1[0] + 0.005, U.U1[1] - 0.055), u2 = L(U.U2[0] + 0.005, U.U2[1] - 0.005), u3 = L(U.U3[0] + 0.01, KITCHEN.hoodDoorL);      // the small door over the hood begins 6 cm beside its neighbour (6178, 3091)
+  const xh = u2[1] + 0.0145;                                       // where the frame steps up: over the hood it ends above the hood's steel
   const ut = K.ceil(0, K.UF) + 0.004;                              // the frame shows as a dark strip over the doors, up to the bead under the ceiling (3085, 5576)
+  const oak = { mid: (u2[1] + u3[0]) / 2, top: ut };
   faceFrame(up, ux0, xh, K.upperBot, ut, [
     [u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
     [u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02],
-  ]);
-  faceFrame(up, xh, ux1, hoodTop - 0.018, ut, [[u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02]]);
+  ], { material: woodDark(), oak });                                // dark brown oak, its grain lies down (6178, 2340, 5576)
+  faceFrame(up, xh, ux1, hoodTop - 0.013, ut, [[u3[0] + 0.0045, u3[1] - 0.012, hoodTop + 0.013, K.upperTop - 0.02]], { material: woodDark(), oak });
+  // a rounded edge moulding, 1 cm wide, runs round the corner beside and above the hood's steel (3091, 6178)
+  { const r = new THREE.Shape([[0, 0], [0.0100, 0], [0.0100, 0.0012], [0.0088, 0.0026], [0.0062, 0.0034], [0.0038, 0.0034], [0.0012, 0.0026], [0, 0.0012]].map((q) => new THREE.Vector2(...q))), xa = xh, ya = hoodTop - 0.013, yb = K.upperBot - 0.010;
+    const run = (len, m) => new THREE.ExtrudeGeometry(r, { depth: len, bevelEnabled: false }).applyMatrix4(m), B = (a, b, c, o) => new THREE.Matrix4().makeBasis(a, b, c).setPosition(...o), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+    const board = (q, along, across) => { const P = q.attributes.position, uv = q.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, along(P, i) / 0.6, (1.2 - 0.1875 + across(P, i) + P.getZ(i)) / 0.6); return q; };      // from the middle of one of the straight-grained boards
+    const g = mergeAt([[board(run(ya - yb, B(X, Z, Y.clone().negate(), [xa - 0.0100, ya, 0])), (P, i) => 0.3 + P.getY(i) - yb, (P, i) => P.getX(i) - xa), [0, 0, 0]], [board(run(ux1 - xa + 0.0100, B(Y, Z, X, [xa - 0.0100, ya, 0])), (P, i) => 0.3 + P.getX(i) - xa, (P, i) => P.getY(i) - ya), [0, 0, 0]]]); const m = new THREE.Mesh(g, woodDark()); m.name = 'hoodMoulding'; m.castShadow = m.receiveShadow = true; up.add(m); }
   hollowBox(up, u1[0] + 0.012, u1[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   hollowBox(up, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
-  hollowBox(up, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
+  hollowBox(up, u3[0] + 0.0045, u3[1] - 0.012, hoodTop + 0.013, K.upperTop - 0.02, uDepth, { mat: matTiled('wallpaper', 1, 1), cap });
   const mid = goodsIn(up), overHood = goodsIn(up); midUpperGoods(mid.g, u2[0] + 0.012, u2[1] - 0.012, K.upperBot + 0.02);
-  hoodUpperGoods(overHood.g, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.02);
+  hoodUpperGoods(overHood.g, u3[0] + 0.012, u3[1] - 0.012, hoodTop + 0.013);
   ctx.microwaveBay = { run: up, x: [u1[0] + 0.012, u1[1] - 0.012], y0: K.upperBot + 0.02, depth: uDepth };
-  slab(up, [ux0, K.upperBot - 0.012, -uDepth + 0.003], [u2[1] + 0.005, K.upperBot, 0], wood());
-  slab(up, [u2[1] + 0.005, hoodTop - 0.012, -uDepth + 0.003], [ux1, hoodTop, -0.0195], wood());
+  slab(up, [ux0, K.upperBot - 0.012, -uDepth + 0.003], [xh, K.upperBot, 0], woodDark());
+  slab(up, [u2[1] + 0.005, hoodTop - 0.0120, -uDepth + 0.003], [ux1, hoodTop + 0.0015, -0.0195], wood());
   // papered underside behind the wood front edge; the twin dome light hangs on it (2338)
   slab(up, [ux0 + 0.002, K.upperBot - 0.0145, -uDepth + 0.004], [u2[1] + 0.003, K.upperBot - 0.0122, -0.026], matTiled('wallpaper', 1, 1), { tile: 0.9, cast: false }).name = 'upperUnderside';
-  slab(up, [u2[1] + 0.003, K.upperBot, -uDepth + 0.003], [u2[1] + 0.012, hoodTop - 0.012, -0.0195], wood(), { grain: 'y' });   // exposed end beside the hood
+  slab(up, [u2[1] + 0.003, K.upperBot, -uDepth + 0.003], [xh, hoodTop - 0.012, -0.0195], woodDark(), { grain: 'z' });   // exposed end beside the hood
   // the microwave's own door swings through this one's plane, so each waits for the other
   ctx.microwaveLid = liftDoor({ run: up, x0: u1[0], x1: u1[1], y0: K.upperBot, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperMicrowave', label: 'Microwave cabinet (forward upper)', group: G, strut: [-1, 1], enabled: () => (ctx.microwaveDoorOut?.() ? 'Close the microwave door first' : true) });
   mid.doors[0] = liftDoor({ run: up, x0: u2[0], x1: u2[1], y0: K.upperBot, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperMid', label: 'Upper cabinet (middle)', group: G });
-  overHood.doors[0] = liftDoor({ run: up, x0: u3[0], x1: u3[1], y0: hoodTop, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperHood', label: 'Upper cabinet (over hood)', group: G });
+  overHood.doors[0] = liftDoor({ run: up, x0: u3[0], x1: u3[1], lap: 0.0045, y0: hoodTop, y1: K.upperTop, catches: [0.030, 0.018], id: 'kitchen.upperHood', label: 'Upper cabinet (over hood)', group: G });
   // end panels: upper at the bulkhead, upper at the fridge column
 
   // ================================================================== partition beside the range (5576, 2817, 3091)
