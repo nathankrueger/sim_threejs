@@ -18,7 +18,7 @@ import { paintSmall, paintedAll } from './core/smallcanvas.js';
 import { PICTURE, sendPictures, shrinkTextures, plainMaterials, releaseCopies, watchContext, freeAsSent, letGoOnLeave } from './core/slim.js';
 import { attempt, stage } from './core/attempt.js';
 import { noGraphics, onProcessor, outOfMemory } from './core/gate.js';
-import { step, report } from './core/report.js';
+import { step, report, tell } from './core/report.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp, sendEarly } from './core/warmup.js';
@@ -133,7 +133,7 @@ heat.compiling = true; try { const all = app.precompile(); let was = -1; while (
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 if (!params.has('nofast')) try { installFastPath(app); } catch (e) { console.error('[fastpath] failed', e); } lap('fastpath');
 if (!params.has('nofast') && !params.has('noflat')) try { installFlatWalk(app); } catch (e) { console.error('[flatwalk] failed', e); } lap('flatwalk');
-try { installStill(app); } catch (e) { console.error('[still] failed', e); } try { installSharp(app); app.sharpen = () => installSharp(app, true); } catch (e) { console.error('[sharp] failed', e); } lap('still');
+try { installStill(app); } catch (e) { console.error('[still] failed', e); } try { installSharp(app, false, tell); app.sharpen = () => installSharp(app, true); } catch (e) { console.error('[sharp] failed', e); } lap('still');
 // one whole picture, with shadows and everything that is done to it afterwards, while the loading screen still stands in front of it
 try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await new Promise((r) => setTimeout(r)); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
 app.start();

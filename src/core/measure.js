@@ -6,6 +6,7 @@
 //   half      the same on a quarter of the area: what is saved is the price of pixels      dot    on 16 × 9 pixels: what is left is the price of shapes, and of moving the four samples about
 //   one       the scene with one sample a pixel                                       oneDot   and on 16 × 9 pixels: the price of the shapes alone       empty    nothing drawn at all: the buffers' own price
 //   whole     the scene without patches (patches.js): more triangles in fewer pieces
+// Then the main shader alone, part by part (shadercost.js).
 import * as THREE from 'three';
 import { tell, heard } from './report.js';
 import { attempt } from './attempt.js';
@@ -37,11 +38,12 @@ export function quietly(app, { now = false } = {}) {
     try { for (let i = 0; i < 24 && !stop && st.hold; i++) { const thin = T.full.length >= 12 || (T.thin.length < 12 && Math.random() < 0.5); B.lod = thin; T[thin ? 'thin' : 'full'].push(await time(() => pass.render(r, c.writeBuffer, four, 0, false))); await new Promise((k) => setTimeout(k, 15)); } } finally { r.setRenderTarget(target); B.lod = true; end(); }
     if (T.full.length + T.thin.length < 24) return null; const ms = { full: mid(T.full), thin: mid(T.thin) }, better = ms.thin < ms.full * 0.93; B.lod = better; try { if (better) localStorage.setItem('thin', '1'); else localStorage.removeItem('thin'); } catch { /* private window */ } return { ...ms, better, room: room(), at: app.camera.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) };
   };
-  if (now) return measure();
+  if (now === 'shader') return import('./shadercost.js').then((m) => m.shaderCost(app)); if (now) return measure();
   const clock = setInterval(async () => {
-    calm = st.resting && document.visibilityState === 'visible' && heard() ? calm + 1 : 0; if (busy || calm < 4) return; const d = done(), keep = (n) => localStorage.setItem(KEY, JSON.stringify(done().filter((q) => q.startsWith(window.__build)).concat(n))), thin = window.__build + ' thin', B = app.batch;
+    calm = st.resting && document.visibilityState === 'visible' && heard() ? calm + 1 : 0; if (busy || calm < 4) return; const d = done(), keep = (n) => localStorage.setItem(KEY, JSON.stringify(done().filter((q) => q.startsWith(window.__build)).concat(n))), thin = window.__build + ' thin', shader = window.__build + ' shader', B = app.batch;
     try {
       if (!d.includes(name())) { calm = 0; const m = await measure(); if (m) { keep(name()); tell(app, 'measure', { measure: m }); } }
+      else if (!d.includes(shader)) { calm = 0; begin(); try { const { shaderCost } = await import('./shadercost.js'), m = await shaderCost(app, () => stop); if (m) { keep(shader); tell(app, 'measure shader', { measure: m }); } } finally { end(); } }
       else if (!d.includes(thin) && B?.sorted) { if (!B.slimming) B.slim(); else if (B.thin) { calm = 0; const m = await thinner(); if (m) { keep(thin); tell(app, 'measure thin', { measure: m }); } } }
     } catch (e) { clearInterval(clock); console.warn('[measure]', e.message); }
   }, 2000);
