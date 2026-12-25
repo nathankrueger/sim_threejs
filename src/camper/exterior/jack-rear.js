@@ -35,6 +35,9 @@ export function rearJack(g, d) {
   add(M(new THREE.CylinderGeometry(0.0163, 0.0163, 0.036, 18).rotateX(Math.PI / 2)), d.x, d.head - 0.053, d.z + s * (h + 0.017));
   bolt(d.x - h, d.head - 0.016, d.z); add(M(new THREE.SphereGeometry(0.0068, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).rotateZ(Math.PI / 2)), d.x - h, d.head - 0.047, d.z);
   if (s < 0) add(M(pipe([V(0, 0, 0), V(-0.010, 0.002, 0.004), V(-0.014, 0.030, -0.030)], 0.0036, V(0, 0.7, 0.7).normalize(), { seg: 8, caps: true })), d.x - h - 0.003, d.head - 0.047, d.z);
+  // the motor's white cable: out of the head, down the camper's side of the tube in two loose loops, a clip between them (1370, 2824)
+  { const c = new THREE.CatmullRomCurve3([[0.002, 0.004, -0.007], [0.007, 0.012, -0.004], [0.013, 0.050, 0.003], [0.024, 0.130, 0.013], [0.030, 0.205, 0.020], [0.025, 0.262, 0.012], [0.005, 0.312, -0.004], [0.006, 0.360, -0.003], [0.019, 0.408, 0.010], [0.026, 0.446, 0.016], [0.014, 0.490, 0.004], [-0.010, 0.515, -0.014]].map(([f, q, o]) => V(d.x + h + f, d.head - q, d.z + s * (h + o))), false, 'centripetal'); add(M(pipe(c.getPoints(44), 0.0027, V(0, 0, 1), { seg: 7 })), 0, 0, 0);
+    add(box(0.0090, 0.0120, 0.0110, 0.0015), d.x + h + 0.0040, d.head - 0.336, d.z + s * (h - 0.007)); }
   // angle bracket: plate on the wall, flange along the tube with three bolts, two ribs between them
   const inner = d.z - s * 0.096, y1 = d.head - 0.004, y0 = y1 - 0.434, zf = d.z - s * (h + 0.0025);
   { const sh = new THREE.Shape(), a = Math.min(inner, zf + s * 0.028), b = Math.max(inner, zf + s * 0.028), r = 0.006; sh.moveTo(a + r, y0); sh.lineTo(b - r, y0); sh.quadraticCurveTo(b, y0, b, y0 + r); sh.lineTo(b, y1 - r); sh.quadraticCurveTo(b, y1, b - r, y1); sh.lineTo(a + r, y1); sh.quadraticCurveTo(a, y1, a, y1 - r); sh.lineTo(a, y0 + r); sh.quadraticCurveTo(a, y0, a + r, y0);

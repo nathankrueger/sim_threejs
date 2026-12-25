@@ -7,6 +7,7 @@ import { mat } from '../../core/materials.js';
 import { rbox, roundedRectShape } from '../../core/geom.js';
 import { jackHead, REAR_TUBE } from './jack-rear.js';
 import { pipe } from './plumbing-parts.js';
+import { labelPlane } from './util.js';
 import { BODY, frontXAt } from './contour.js';
 
 const C = CAMPER, V = (x, y) => new THREE.Vector2(x, y);
@@ -28,6 +29,11 @@ export function frontJack(g, d) {
   // panel between tube and hinge, its rear edge rolled into a rib that covers half the hinge
   const hx = C.frontWallX + 0.0485, hz = s * 1.1620, column = (x0, x1, z0, z1, r) => put(new THREE.ExtrudeGeometry(roundedRectShape(x1 - x0, z1 - z0, r), { depth: Y1 - Y0 - 0.0040, bevelEnabled: false, curveSegments: 5 }).rotateX(-Math.PI / 2), white, (x0 + x1) / 2, Y0 + 0.0020, s * (z0 + z1) / 2);
   column(hx + 0.0060, d.x - h + 0.0040, 1.1500, 1.1772, 0.0040); column(hx - 0.0100, hx + 0.0140, 1.1755, 1.1860, 0.0050);
+  // on the panel's inner side, seen when the jack is swung out: a tall white label, red heading, two red bars and small print nobody can read in the photo, the maker's mark at its foot (8450)
+  { const l = labelPlane(0.0400, 0.3000, (c, W, H) => { c.fillStyle = '#e9e8e5'; c.fillRect(0, 0, W, H); c.fillStyle = '#b8322c'; c.font = `bold ${W * 0.17}px Arial, sans-serif`; c.textAlign = 'center'; c.fillText('CAUTION', W / 2, H * 0.036, W * 0.80); c.fillRect(W * 0.06, H * 0.075, W * 0.88, H * 0.012); c.fillRect(W * 0.06, H * 0.110, W * 0.88, H * 0.012);
+      c.fillStyle = 'rgba(60,62,66,0.62)'; for (let i = 0; i < 46; i++) if (i % 9 !== 8) for (let x = 0.07, k = i; x < 0.90; k++) { const w = Math.min(0.93 - x, 0.06 + 0.05 * ((k * 7 + i * 3) % 5) / 4); c.fillRect(W * x, H * (0.140 + i * 0.0172), W * w, H * 0.0068); x += w + 0.025; }
+      c.fillStyle = '#b8322c'; c.fillRect(W * 0.08, H * 0.952, W * 0.12, H * 0.016); c.fillStyle = '#4a4c50'; c.fillRect(W * 0.25, H * 0.953, W * 0.62, H * 0.014); }, { pxPerM: 2600 });
+    l.position.set((hx + 0.0060 + d.x - h) / 2 + 0.0060, (Y0 + Y1) / 2 + 0.006, s * 1.1497); if (s > 0) l.rotation.y = Math.PI; g.add(l); }
   // hinge
   const n = 5, L = (Y1 - Y0) / n; for (let i = 0; i < n; i++) disc(0.0125, L - 0.0012, i % 2 ? zinc : white, hx, Y0 + (i + 0.5) * L, hz, 20);
   disc(0.0055, Y1 - Y0 + 0.0630, zinc, hx, (Y0 + Y1) / 2 - 0.0195, hz, 14); disc(0.0255, 0.0055, zinc, hx + 0.0040, Y1 + 0.0032, hz); disc(0.0130, 0.0085, zinc, hx, Y1 + 0.0100, hz, 6); disc(0.0265, 0.0055, zinc, hx + 0.0020, Y0 - 0.0032, hz);
