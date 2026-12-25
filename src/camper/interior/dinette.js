@@ -101,7 +101,7 @@ export function buildDinette(ctx) {
     ctx.dinetteSpeakers = at.map(([x, s, y]) => { const o = new THREE.Object3D(); o.position.set(x + s * 0.004, y, zs); root.add(o); return o; }); }
   const tside = makeRun(root, '-x', Fr.x0);                                                 // local x = world z
   { const px = zA - 0.239, p = plate(0.070, 0.119, 0.0045, 0.003, lmat('black')); p.position.set(px, 1.8875, 0.0045); tside.add(p);
-    const led = new THREE.Mesh(new THREE.CircleGeometry(0.0015, 14), new THREE.MeshStandardMaterial({ color: 0x021a06, emissive: 0x00ff18, emissiveIntensity: 0.30 })); led.position.set(px + 0.010, 1.8550, 0.0048); tside.add(led); }
+    const led = new THREE.Mesh(new THREE.CircleGeometry(0.0015, 14), new THREE.MeshStandardMaterial({ color: 0x021a06, emissive: 0x00ff18, emissiveIntensity: 0.03 })); led.position.set(px + 0.010, 1.8550, 0.0048); tside.add(led); }
 
   // ---------------------------------------------------------------- front bench aisle face: the converter's one-piece black panel (converter.js)
   converterPanel(ctx, aisle);
