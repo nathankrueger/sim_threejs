@@ -7,8 +7,9 @@
 // It used to leave everything as it was when a picture took more than a quarter of a second, thinking of hitches: just the slowest chips stayed at full resolution for ever (owner's mother's old
 // computer, 2026-12-24). Pure arithmetic, no graphics: tests/governor.test.mjs plays it against made-up chips.
 export class Governor {
-  /** max: the full pixel ratio. set({ pr, light }) carries a decision out */
-  constructor({ max, set, light = false, goal = 1 / 30 }) { Object.assign(this, { max, set, goal, pr: max, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, wait: 20, raised: -99, back: false }); }
+  /** max: the most pixels; base: what counts as full (a phone's 1.5, though its screen has 3). Above it only while pictures stay really quick: more than 43 a second, also with the added pixels.
+   *  The full pixel ratio. set({ pr, light }) carries a decision out */
+  constructor({ max, base = max, set, light = false, goal = 1 / 30 }) { Object.assign(this, { max, base, set, goal, pr: base, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, wait: 20, raised: -99, back: false }); }
   /** dt: how long the last picture took, in seconds. true: something was changed */
   step(dt) {
     if (dt > 3) { this.since = this.n = 0; return false; }                                     // another tab, a computer that slept
@@ -20,12 +21,14 @@ export class Governor {
     const { ft, max, now, goal } = this;
     if (this.trial) { const t = this.trial; this.trial = null; if (ft > t.ft * t.want) { if (t.light !== this.light) this.noLight = now + 600; else this.noDrop = now + 45; return this.go(t.pr, t.light); } }
     if (this.back) { this.back = false; if (ft > goal * 1.2) { this.noFull = now + 600; return this.go(max, true); } }      // full again was too much after all
-    const floor = max * (this.light ? 0.45 : 0.72), low = this.pr <= floor + 0.01;
+    const { base } = this, floor = base * (this.light ? 0.45 : 0.72), low = this.pr <= floor + 0.01;
+    if (this.pr > base + 0.01 && ft > 1 / 40) { this.wait = Math.min(600, this.wait * 2); this.noRaise = now + this.wait; return this.go(base, this.light); }                  // more than full was too much
     if (ft > goal * 1.2) {
       if (now - this.raised < 12) { this.wait = Math.min(600, this.wait * 3); this.raised = -99; }
       if (!low && now > this.noDrop) { const to = Math.max(floor, this.pr * Math.min(0.85, Math.max(0.6, Math.sqrt(goal / ft)))); return this.try(to, this.light, to < this.pr * 0.75 ? 0.82 : 0.88); }
       if (!this.light && ft > 1 / 14 && now > this.noLight) return this.try(this.pr, true, 0.85);                 // under 14 pictures a second, and fewer pixels are no longer enough
-    } else if (ft < goal * 1.05 && this.pr < max - 0.01) { if (now > this.noRaise) { this.raised = now; return this.go(Math.min(max, this.pr * 1.18), this.light); } }
+    } else if (ft < goal * 1.05 && this.pr < base - 0.01) { if (now > this.noRaise) { this.raised = now; return this.go(Math.min(base, this.pr * 1.18), this.light); } }
+    else if (!this.light && this.pr < max - 0.01 && ft * Math.min(1.36, (max / this.pr) ** 2) < 1 / 43) { if (now > this.noRaise) return this.go(Math.min(max, this.pr * 1.166), this.light); }
     else if (this.light && ft < goal * 0.62 && now > this.noFull) { this.back = true; return this.go(max, false); }            // twice the work still fits
     return false;
   }

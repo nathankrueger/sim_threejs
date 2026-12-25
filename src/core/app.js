@@ -69,8 +69,8 @@ export class App {
     // asked now, while the driver is idle: the first question after the shader programs are handed over (preheat.js) waits until all of them are compiled, a second and more
     for (const e of ['EXT_texture_filter_anisotropic', 'WEBGL_multi_draw', 'KHR_parallel_shader_compile']) r.extensions.has(e); r.capabilities.getMaxAnisotropy();
     // resolution: capped per preset, then scaled down automatically when frames run slow (see _governRes)
-    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : 1.5 }[this.quality] ?? 1.5);
-    this._pr = this._prMax;
+    this._prMax = Math.min(window.devicePixelRatio, { ultra: 2, high: 1.5, low: 1, mobile: attempt.level > 1 ? 1 : attempt.level ? 1.5 : 2 }[this.quality] ?? 1.5);
+    this._pr = this._prBase = Math.min(this._prMax, this.quality === 'mobile' ? 1.5 : 9);      // a phone starts at one and a half; a quick one goes up from there by itself (governor.js)
     r.setPixelRatio(this._pr);
     r.setSize(container.clientWidth, container.clientHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -673,6 +673,7 @@ export class App {
   onUpdate(fn) { this.updaters.push(fn); }
 
   resize() {
+    this.sharp?.hide();
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     // The canvas keeps its full resolution; only the internal render targets scale (this._pr).
@@ -715,8 +716,8 @@ export class App {
 
   /** Slow pictures: governor.js decides, here it is carried out. The canvas keeps its size, only the pictures under it change. A device that needed `light` starts with it for the next week */
   _governRes(rawDt) {
-    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || this.still?.resting || this.measuring) return; // tests, tab switches; at rest nothing is drawn, and measure.js draws much more than usual: neither says how quick this device is
-    this._governor ||= new Governor({ max: this._prMax, light: !!this._light, set: ({ pr, light }) => { this._pr = pr; if (pr < this._prMax) this.batch?.slim();      // first of all what nobody sees: fewer triangles where they are smaller than a pixel (lod.js)
+    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || this.still?.resting || this.measuring || this.sharp?.busy) return; // tests, tab switches; at rest nothing is drawn, and measure.js draws much more than usual: neither says how quick this device is
+    this._governor ||= new Governor({ max: this._prMax, base: this._prBase, light: !!this._light, set: ({ pr, light }) => { this._pr = pr; if (pr < this._prBase) this.batch?.slim();      // first of all what nobody sees: fewer triangles where they are smaller than a pixel (lod.js)
       if (light !== !!this._light) this.setLight(light); else this.composer.setPixelRatio(pr * (this._boost || 1)); } });
     this._governor.max = this._prMax; this._governor.step(rawDt);
   }
@@ -782,7 +783,7 @@ export class App {
       this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
       if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
       this.beforeFrame?.();                                  // fastpath.js
-      if (!this.still?.rest()) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays
+      const rests = this.still?.rest(); if (!this.sharp?.step(rests) && !rests) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays; sharp.js: it is drawn once more in the screen's full resolution
       this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;
       requestAnimationFrame(loop);

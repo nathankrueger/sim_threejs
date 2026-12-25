@@ -21,7 +21,7 @@ export function installStill(app) {
     const M = new Set(), U = new Map(), T = new Map(), G = new Set(); lights = []; worn = new Map(); const add = (map, key, name, m) => { const e = map.get(key); if (e) { if (e.mats.length < 60) e.mats.push(m); } else map.set(key, { name, mats: [m] }); };
     scene.traverse((o) => { if (o.isLight) lights.push(o); if (o.geometry) { const p = o.geometry.attributes.position; if (p) G.add(o); } for (const m of [].concat(o.material || [])) { M.add(m); (worn.get(m) || worn.set(m, []).get(m)).push(o); } });
     const glass = new Set(mirrorState.list.map((q) => q.material));      // a mirror drawn anew puts a dark stand-in into another one it sees: that is no change of the picture
-    mats = [...M]; geos = [...G]; const skip = /^(modelViewMatrix|normalMatrix|viewMatrix|projectionMatrix)$/;
+    mats = [...M]; geos = [...G]; const skip = /^(modelViewMatrix|normalMatrix|viewMatrix|projectionMatrix|textureMatrix)$/;      // textureMatrix: a mirror's, follows from the camera and its own place, which are looked at anyway
     for (const m of mats) { for (const k in m) { const t = m[k]; if (t?.isTexture) add(T, t, k, m); } const u = { ...(props.get(m).uniforms || {}), ...(m.uniforms || {}) }; for (const k in u) { const q = u[k]; if (!q || typeof q !== 'object' || !('value' in q) || skip.test(k) || (k === 'tDiffuse' && glass.has(m))) continue; const v = q.value; if (v?.isTexture) add(T, v, k, m); add(U, q, k, m); } }
     for (const p of app.composer.passes) for (const m of Object.values(p)) if (m?.isMaterial && m.uniforms) for (const k in m.uniforms) if (typeof m.uniforms[k].value === 'number') U.set(m.uniforms[k], { name: 'pass ' + k, mats: null });
     texs = [...T]; unis = [...U]; programs = r.info.programs.length; objects = app.fast?.count ?? -1; was = new Float64Array(400000).fill(NaN); reason = 'something new';
@@ -41,15 +41,16 @@ export function installStill(app) {
   };
   const px = new Uint8Array(4 * 64 * 64); let before = null; const check = params.has('stillcheck');
   const grab = () => { const c = r.domElement, o = document.createElement('canvas'); o.width = Math.min(960, c.width); o.height = Math.round(c.height * o.width / c.width); const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, o.width, o.height); return g.getImageData(0, 0, o.width, o.height).data; };
+  const enough = () => (app.sharp?.done ? 6 : 40);                   // once the sharp picture stands (sharp.js) there is nothing left to wait for
   const st = {
     /** the next pictures are drawn in any case */
-    again() { calm = 0; last = 0; }, hold: false,
+    again() { calm = 0; last = 0; }, hold: false, get calm() { return calm; }, now: '',
     resting: false, drawn: 0, rested: 0, wrong: [], why: '', on: true,
     /** may this frame keep the last picture? */
     rest() {
-      const now = performance.now(), why = st.on ? look(st.resting && turn++ & 3) : 'off'; if (st.hold) { if (!why || /^picture/.test(why)) return true; st.hold = false; }      // measure.js draws beside the screen: this picture stays until something moves
-      if (why) { st.why = why; if (/^picture/.test(why) && calm > 40) { last = now; st.drawn++; st.resting = false; return false; } calm = 0; } else calm++;      // only a clock's next second or the like: this one picture, and on with the rest
-      st.resting = calm > 40 && now - last < 1000; if (!st.resting) { last = now; st.drawn++; return false; } st.rested++;
+      const now = performance.now(), why = st.now = st.on ? look(st.resting && turn++ & 3) : 'off'; if (st.hold) { if (!why || /^picture/.test(why)) return true; st.hold = false; }      // measure.js draws beside the screen: this picture stays until something moves
+      if (why) { st.why = why; if (/^picture/.test(why) && calm > enough()) { last = now; st.drawn++; st.resting = false; return false; } calm = 0; } else calm++;      // only a clock's next second or the like: this one picture, and on with the rest
+      st.resting = calm > enough() && now - last < 1000; if (!st.resting) { last = now; st.drawn++; return false; } st.rested++;
       if (check && st.rested % 7 === 0) { before = grab(); return false; } return true;
     },
     /** ?stillcheck: the picture that would not have been drawn, against the one that stayed */

@@ -20,7 +20,7 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = likeScene(app.renderer, m.getRenderTarget()), wp = new THREE.Vector3(), c = new THREE.Vector3();
-  let lastFrame = -1, drawn = -1e9, onTruck = null; const seen = new Float64Array(33);
+  let lastFrame = -1, drawn = -1e9, onTruck = null; const seen = new Float64Array(35), LENS = [0, 8, 9];      // width of the view and where its middle lies (sharp.js draws parts of it)
   // A mirror that is not drawn for this view must not show the picture of an earlier one (the fridge kept showing the forest after the shades were
   // closed: user). Seen in another mirror or in a light probe, or from too far away, it is a plain dark surface.
   const plain = new THREE.DataTexture(new Uint8Array(shader ? [0, 0, 0, 255] : [5, 5, 5, 255]), 1, 1), pic = m.material.uniforms.tDiffuse; plain.needsUpdate = true;
@@ -40,7 +40,7 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
     pic.value = rt.texture;
     // nothing has moved and you stand still: the last picture is still right. The moment anything moves it is drawn again: only the part of the screen
     // under the glass is ever filled in, so an older picture seen from a new place showed leftover memory in neon colours (user)
-    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; if (camera.projectionMatrix.elements[0] !== seen[32]) same = false; if (same) return; seen.set(e); seen.set(g, 16); seen[32] = camera.projectionMatrix.elements[0]; drawn = now; }
+    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; for (let i = 0; i < 3; i++) if (camera.projectionMatrix.elements[LENS[i]] !== seen[32 + i]) same = false; if (same) return; seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = camera.projectionMatrix.elements[LENS[i]]; drawn = now; }
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
     if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
