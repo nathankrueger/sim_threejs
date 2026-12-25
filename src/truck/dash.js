@@ -183,7 +183,8 @@ export function buildDash(root, screens, out) {
   bend(turn, TURN);
   // sides of the stack, running back under the band to the panel's lower edge; below that one foot goes all round it, drawn in by 2 cm, and down into the console (7874, 5806)
   {
-    surf([[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]].map(([a, c]) => [c < -0.03 ? 0.0060 : -0.0050, -0.0600, -0.1200, -0.1345].map((b) => [a, b, c])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
+    const R = [[0.2060, -0.0125], [0.2110, -0.0170], [0.2160, -0.0260], [0.2215, -0.0450], [0.2280, -0.0900], [0.2330, -0.1500]], top = -0.0058; surf(R.map(([a, c]) => [top, -0.0600, -0.1200, -0.1345].map((b) => [a, b, c])), [1, 0, 0.4], DM.satin(), 'stackSide', K);
+    surf(R.map(([a, c]) => [[a, top, c], [0.1980, top, c]]), [0, 1, 0], DM.satin(), 'stackSide', K);      // the ledge between the stack's upper corner and the band's underside
     const P = [[-0.1720, -0.1100, -0.1345], [-0.1660, -0.0600, -0.1345], [-0.1580, -0.0350, -0.1345], [-0.1460, -0.0285, -0.1345], [-0.1180, -0.0270, -0.1060], [0.0900, -0.0270, -0.1060], [0.1260, -0.0270, -0.1340], [0.2060, -0.0250, -0.1345], [0.2150, -0.0265, -0.1345], [0.2215, -0.0450, -0.1345], [0.2280, -0.0900, -0.1345], [0.2330, -0.1500, -0.1345]], Q = [[-0.1600, -0.1100], [-0.1550, -0.0680], [-0.1450, -0.0520], [-0.1360, -0.0490], [-0.1100, -0.0490], [0.0900, -0.0490], [0.1260, -0.0490], [0.1840, -0.0490], [0.1935, -0.0530], [0.1995, -0.0640], [0.2060, -0.0960], [0.2110, -0.1500]];      // its outline at the top and further down
     surf(P.map(([a, c, b0], i) => [[0.0020, 0], [0, 0.02], [-0.0060, 0.22], [-0.0200, 0.86], [-0.0260, 1], [-0.2000 - b0, 1.08]].map(([db, k]) => [lerp(a, Q[i][0], k), b0 + db, lerp(c, Q[i][1], k)])), (p) => [p[0] - 0.03, 0, p[2] + 0.12], DM.satin(), 'stackFoot', K);
     // behind it the dark front of the tunnel: nothing shows between stack, console and glovebox
@@ -192,12 +193,12 @@ export function buildDash(root, screens, out) {
   // on that panel: the trailer brake's controller, a frame with two levers standing out of it over its - and + keys, and below it a square plate of four keys round the drive mode knob, a legend in each corner
   // (5490, 0119, 7875, 5806; both seen square on in 668). Read in the photos: +, 2H, 4H with its amber lamp, 4L, DRIVE MODE. Inferred: the - and the exhaust brake's key, hidden behind wheel and knob
   {
-    const S = new THREE.Group(), e = new THREE.Vector3(1, 0, SIDE_K).normalize(), A0 = -0.157, mid = -0.0176, frameOf = (x0, x1, y0, y1, r) => box(x0, x1, y0, y1, r); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(A0, 0, -sideFall(A0)); K.add(S);
-    plate(frameOf(-0.0437, 0.0085, -0.1275, -0.0050, 0.0045), 0.0008, 0.003, 0.0007, DM.satin(), 'sideSwitchPlate', S);
-    const ring = frameOf(-0.0437, 0.0085, -0.0487, -0.0050, 0.0045); ring.holes.push(hole(-0.0393, 0.0041, -0.0443, -0.0094, 0.0036)); plate(ring, 0.0034, 0.005, 0.0013, DM.frame(), 'brakeGainFrame', S, 3);
+    const S = new THREE.Group(), e = new THREE.Vector3(1, 0, SIDE_K).normalize(), A0 = -0.157, mid = -0.0176, loop = (x0, x1, y0, y1, r, n) => rr(x1 - x0, y1 - y0, r, (x0 + x1) / 2, (y0 + y1) / 2, n), frameOf = (x0, x1, y0, y1, r, n = 2) => shapeFrom(loop(x0, x1, y0, y1, r, n)); S.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-e.z, 0, e.x))); S.position.set(A0, 0, -sideFall(A0)); K.add(S);
+    plate(frameOf(-0.0437, 0.0085, -0.1275, -0.0050, 0.0045, 4), 0.0008, 0.003, 0.0007, DM.satin(), 'sideSwitchPlate', S);
+    const ring = frameOf(-0.0437, 0.0085, -0.0487, -0.0050, 0.0045, 5); ring.holes.push(poly(loop(-0.0393, 0.0041, -0.0443, -0.0094, 0.0036, 4))); plate(ring, 0.0034, 0.005, 0.0013, DM.frame(), 'brakeGainFrame', S, 2);
     plate(frameOf(-0.0400, 0.0048, -0.0450, -0.0087, 0.0036), 0.0010, 0.002, 0.0002, DM.seam(), 'brakeGainWell', S);
     for (const x of [-0.0332, -0.0048]) { const t = plate(shapeFrom(fillet([[0.0002, -0.0278], [0.0126, -0.0242], [0.0100, -0.0150], [0.0002, -0.0130]], [0, 0.0020, 0.0020, 0], 4)), 0, 0.0075, 0.0013, DM.frame(), 'brakeGainTab', S, 3); t.rotation.y = -Math.PI / 2; t.position.x = x - 0.00375; }
-    key(S, mid - 0.0106, -0.0378, 0.0206, 0.0112, 0.0026, 'tbcMinus', (c, W, H) => c.fillRect(W * 0.34, H / 2 - 2, W * 0.32, 4), { lw: 0.0060, lh: 0.0060, r: 0.0022 }); key(S, mid + 0.0106, -0.0378, 0.0206, 0.0112, 0.0026, 'tbcPlus', (c, W, H) => { c.fillRect(W * 0.32, H / 2 - 2.5, W * 0.36, 5); c.fillRect(W / 2 - 2.5, H * 0.32, 5, H * 0.36); }, { lw: 0.0060, lh: 0.0060, r: 0.0022 });
+    for (const [x, id, draw] of [[-0.0106, 'tbcMinus', (c, W, H) => c.fillRect(W * 0.34, H / 2 - 2, W * 0.32, 4)], [0.0106, 'tbcPlus', (c, W, H) => { c.fillRect(W * 0.32, H / 2 - 2.5, W * 0.36, 5); c.fillRect(W / 2 - 2.5, H * 0.32, 5, H * 0.36); }]]) { plate(frameOf(mid + x - 0.0103, mid + x + 0.0103, -0.0434, -0.0322, 0.0022, 3), 0.0026, 0.004, 0.0007, DM.key(), id + 'Cap', S); decal(label(id, 38, 38, draw), 0.0060, 0.0060, mid + x, -0.0378, 0.0030, id + 'Icon', S); }
     // four keys fill the square between plate edge and knob, a hair apart
     const KX = -0.0198, KY = -0.0900, KR = 0.0192, y0 = -0.0885, X = [-0.0412, 0.0060], Y = [-0.1217, -0.0555], gap = 0.00022, at = {};
     plate(frameOf(X[0] - 0.0007, X[1] + 0.0007, Y[0] - 0.0007, Y[1] + 0.0007, 0.0036), 0.0010, 0.002, 0.0002, DM.seam(), 'driveKeysWell', S);
@@ -213,7 +214,7 @@ export function buildDash(root, screens, out) {
   // black panel beside the column with the start button: a little behind the dash's face, whose lower edge it meets in a fine dark joint; its own top edge, straight and hardly rounded, catches the light (7875, 5806, 5488).
   // Its place is the photos' (0119, 7875 and 5806 meet within 2 mm), its depth is not: there the button lies 1 cm deeper, so that the end of the band covers a third of the ring from the passenger's side; the owner wants to see all of it (669)
   plate(shapeFrom(fillet([[-0.3440, -0.0240], [-0.2240, -0.0240], [-0.2240, 0.0436], [-0.3250, 0.0436]], [0.010, 0.002, 0.002, 0.0015], 4)), -0.0375, 0.010, 0.0016, DM.satin(), 'columnPanel', F, 3);
-  plate(box(-0.3280, -0.2250, 0.0350, 0.0620, 0.002), -0.0445, 0.002, 0.0002, DM.seam(), 'columnPanelJoint');
+  decal(DM.seam(), 0.1030, 0.0270, -0.2765, 0.0485, -0.0445, 'columnPanelJoint');
   const start = new THREE.Group(); start.position.set(-0.2864, 0.0141, -0.0373); start.name = 'startButton'; F.add(start);
   { const ring = new THREE.Mesh(new THREE.LatheGeometry([[0.0205, 0], [0.0203, 0.0030], [0.0192, 0.0044], [0.0180, 0.0046], [0.0170, 0.0036], [0.0168, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 48), TM.chromeDS()); ring.rotation.x = Math.PI / 2; ring.name = 'startRing'; start.add(ring); }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0166, 0.0166, 0.006, 40), DM.piano()); cap.rotation.x = Math.PI / 2; start.add(cap);
