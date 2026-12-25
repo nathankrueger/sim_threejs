@@ -37,14 +37,21 @@ const radial = (w, h, stops) => {
   g.scale(w / 2, h / 2); const q = g.createRadialGradient(1, 1, 0, 1, 1, 1); for (const [t, col] of stops) q.addColorStop(t, col); g.fillStyle = q; g.fillRect(0, 0, 2, 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
-/** Face of the side markers: slanted prisms on one half, small dots on the other, a dark lamp socket behind the middle; below it a strip for lenses without a pattern. */
+/** Faces of the red lamps. Upper half, the side markers: slanted prisms on one half, small dots on the other, a dark lamp socket behind the middle. Lower half, the lamps on the rear wall: a fine grid, a little darker red (5813). */
 const prisms = () => {
-  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), F = H * 0.86; g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, W, H);
+  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H * 2; const g = c.getContext('2d'), F = H * 0.86; g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, W, H);
   g.save(); g.beginPath(); g.rect(0, 0, W * 0.47, F); g.clip(); for (let j = -2; j < 40; j++) for (let i = -8; i < 26; i++) { const x = i * 11 + j * 5.5, y = j * 8, v = (i + j) & 1 ? 216 : 186; g.fillStyle = `rgb(${v},${v * 0.9},${v * 0.9})`; g.save(); g.translate(x, y); g.rotate(0.62); g.fillRect(0, 0, 9, 6); g.restore(); } g.restore();
   for (let j = 0; j * 7 < F; j++) for (let i = 0; W * 0.49 + i * 8 < W; i++) { g.fillStyle = 'rgba(120,92,92,0.45)'; g.beginPath(); g.arc(W * 0.49 + i * 8 + (j & 1) * 4, j * 7 + 4, 1.9, 0, 7); g.fill(); }
   { const q = g.createRadialGradient(W * 0.5, F * 0.5, 4, W * 0.5, F * 0.5, 66); q.addColorStop(0, 'rgba(24,8,8,0.42)'); q.addColorStop(0.45, 'rgba(40,14,14,0.26)'); q.addColorStop(1, 'rgba(60,20,20,0)'); g.fillStyle = q; g.save(); g.translate(W * 0.5, F * 0.5); g.scale(1, 0.55); g.translate(-W * 0.5, -F * 0.5); g.fillRect(0, -H, W, H * 3); g.restore(); }
   g.strokeStyle = '#d2d2d2'; g.lineWidth = 34; g.strokeRect(0, -4, W, F + 8); g.fillStyle = '#d2d2d2'; g.fillRect(0, F * 0.98, W, H * 0.07);      // plain rim
-  g.fillStyle = '#d97e74'; g.fillRect(0, H * 0.93, W, H * 0.07);      // plain strip for the lamps at the rear, whose red is a little darker (5813)
+  g.fillStyle = '#d2746b'; g.fillRect(0, H, W, H); g.save(); g.beginPath(); g.rect(W * 0.13, H * 1.17, W * 0.74, H * 0.66); g.clip(); g.fillStyle = 'rgba(70,20,20,0.20)'; for (let x = 0; x < W; x += 10) g.fillRect(x, H, 3, H); for (let y = H; y < H * 2; y += 10) g.fillRect(0, y, W, 3); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+/** What the red lamps show when they burn: a deep red body and the bright points of the lamp behind it (8489): side markers one, the three on the roof two, the tall corner lamps three (the lowest quarter). */
+const redGlow = () => {
+  const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = 'rgb(104,5,4)'; g.fillRect(0, 0, W, H);
+  const spot = (x, y, r, k, flat = 0.5) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, col] of [[0, '255,196,168'], [0.22, '255,120,92'], [0.55, '226,34,26'], [1, '104,5,4']]) q.addColorStop(t, `rgba(${col},${t < 1 ? k : 0})`); g.save(); g.translate(x * W, y * H); g.scale(r * W, r * H * flat); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  spot(0.5, 0.23, 0.17, 1, 0.9); spot(0.45, 0.625, 0.11, 1); spot(0.62, 0.625, 0.08, 0.6); for (const [x, k] of [[0.30, 0.9], [0.52, 0.7], [0.70, 1]]) spot(x, 0.875, 0.10, k);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 };
 const lampSpot = () => radial(128, 64, [[0, '#ffffff'], [0.30, '#f0e6dc'], [0.75, '#a89a90'], [1, '#867a70']]);
@@ -79,24 +86,24 @@ export function buildLights(app, group) {
   // --- rear: 3 red ID lamps on the upright rear face of the roof's gable, above the rolled-up awning; tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
   const redLamp = (w, h, d = 0.022) => { // rounded lens, a white base showing as a thin rim round it (5813, 5597)
-    const g = new THREE.Group(), r = Math.min(w, h) * 0.34, quad = (e, z) => roundQuad(-w / 2 - e, w / 2 + e, h / 2 + e, h / 2 + e, r + e, r + e, { arc: 5, side: 1, end: 1 }).map(([x, y]) => [x, z, y]);
+    const g = new THREE.Group(), r = Math.min(w, h) * 0.42, quad = (e, z) => roundQuad(-w / 2 - e, w / 2 + e, h / 2 + e, h / 2 + e, r + e, r + e, { arc: 5, side: 1, end: 1 }).map(([x, y]) => [x, z, y]);
     const part = (rings, crown, m) => { const o = new THREE.Mesh(ringLoft(rings, { crown, capSteps: 1 }).rotateX(Math.PI / 2), m); g.add(o); return o; };
     part([quad(0.0040, 0), quad(0.0040, 0.0030), quad(0.0025, 0.0050)], 0, mat('plasticWhite'));
-    red.push(part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0025, d * 0.92), quad(-0.0070, d)], 0, mat('redLens'))); return g;                                   // only the lens lights up, not the plate it sits on
+    const lens = part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0022, d * 0.92), quad(-0.0070, d)], 0.0010, mat('redLens')), P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); red.push(lens);      // only the lens lights up, not the plate it sits on
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i) / w, y = P.getY(i) / h; uv.set(w > h ? [0.5 + x, 0.375 + y * 0.24] : [0.5 - y, 0.125 + x * 0.24], i * 2); } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
   };
-  for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.383, 0); w.add(redLamp(0.1, 0.044)); group.add(w); }
-  for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.146, 0); w.add(redLamp(0.0515, 0.106)); group.add(w); }
-  for (const l of red) { const uv = new Float32Array(l.geometry.attributes.position.count * 2); for (let i = 0; i < uv.length; i += 2) { uv[i] = 0.5; uv[i + 1] = 0.02; } l.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }      // the plain dark strip along the picture's lower edge
+  for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.384, 0); w.add(redLamp(0.1, 0.050, 0.024)); group.add(w); }
+  for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.154, 0); w.add(redLamp(0.0515, 0.106)); group.add(w); }
   for (const wall of ['right', 'left']) { // side markers: a deep rounded box lens in white sealant on a white base, its face in two fields, the socket showing dark through the middle (5662, 3060)
     const w = onWall(wall, -1.905, 1.545, 0), W = 0.110, h = 0.052, flip = wall === 'left' ? -1 : 1;      // the prism field is the rear one, the tab sits at the front end
     const base = new THREE.Mesh(ringSweepPlate(W + 0.007, h + 0.007, 0.020, 0.0035), mat('plasticWhite')); base.castShadow = base.receiveShadow = true; w.add(base, sealantRing(W + 0.007, h + 0.007, 0.020, { seed: 6, band: 0.0045, high: 0.0018 }));
     const skin = (i, z) => roundQuad(-W / 2 + i, W / 2 - i, h / 2 - i, h / 2 - i, 0.0165, 0.0165, { arc: 6, side: 3, end: 2 }).map(([x, y]) => [x, z, y]), lens = new THREE.Mesh(ringLoft([skin(0, 0), skin(0.0006, 0.0165), skin(0.0022, 0.0195), skin(0.0052, 0.0212), skin(0.0110, 0.0222)], { crown: 0.0012, capSteps: 2 }).rotateX(Math.PI / 2), mat('redLens'));
-    { const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = 0.5 + flip * P.getX(i) / W * 0.98; uv[i * 2 + 1] = 0.54 + P.getY(i) / h * 0.86; } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    { const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = 0.5 + flip * P.getX(i) / W * 0.98; uv[i * 2 + 1] = 0.77 + P.getY(i) / h * 0.43; } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
     lens.position.z = 0.0030; lens.castShadow = lens.receiveShadow = true; w.add(lens); red.push(lens);
-    const tab = rbox(0.0060, 0.0110, 0.0100, mat('redLens'), { r: 0.001 }); tab.position.set(flip * (W / 2 + 0.0012), 0, 0.0100); { const u = tab.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.02, 0.12); } w.add(tab); red.push(tab); group.add(w); }
+    const tab = rbox(0.0060, 0.0110, 0.0100, mat('redLens'), { r: 0.001 }); tab.position.set(flip * (W / 2 + 0.0012), 0, 0.0100); { const u = tab.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.02, 0.56); } w.add(tab); red.push(tab); group.add(w); }
   const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
-  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xff0a05, signal: true, lensGlow: 0.26, lensBase: 0xa3202a, register: false });
-  markersRed.lensMat.map = prisms();
+  const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xffffff, signal: true, lensGlow: 0.95, lensBase: 0xa3202a, register: false });
+  markersRed.lensMat.map = prisms(); markersRed.lensMat.emissiveMap = redGlow();
   markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
   markDynamic(markers.lensMat, markersRed.lensMat, halo.mat);
   const baseSet = markers.set.bind(markers);
