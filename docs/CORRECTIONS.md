@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 418** · screenshots sent: **256** · videos sent: **4** · as of message 648, 2026-12-24 15:21
+**Fixes suggested by human: 427** · screenshots sent: **264** · videos sent: **4** · as of message 658, 2026-12-24 17:17
 
-That is 418 corrections in 648 messages over 4 days (19, 20, 22 and 23 December 2026). 371 of the 648 messages, or 57%, contain at least one.
+That is 427 corrections in 658 messages over 4 days (19, 20, 22 and 23 December 2026). 380 of the 658 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 349 |
+| fixed: the code, the notes or a commit shows it | 350 |
 | fixed?: probably, but nothing on record proves it | 63 |
-| in progress: being worked on, or not yet committed | 4 |
+| in progress: being worked on, or not yet committed | 12 |
 | open: not started | 2 |
-| **Total** | **418** |
+| **Total** | **427** |
 
 ## By day
 
@@ -28,8 +28,8 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 15:21) | 61 | 37 | 35 |
-| **Total** | **648** | **256** | **418** |
+| Thu 24 Dec (until 17:17) | 71 | 45 | 44 |
+| **Total** | **658** | **264** | **427** |
 
 ## By area
 
@@ -40,21 +40,21 @@ How things are counted:
 | Truck body | 43 | – |
 | Lights and lighting | 37 | – |
 | Camera, walking, performance | 36 | 3 |
-| Kitchen | 24 | – |
+| Kitchen | 27 | 3 |
+| Bed and cabover | 23 | 3 |
 | Entry and screen door | 23 | – |
 | Buttons and controls (UI) | 21 | – |
-| Bed and cabover | 20 | – |
 | Windows and skylight | 19 | – |
 | Truck cab | 17 | – |
+| Dinette | 16 | 3 |
 | Bath | 15 | – |
-| Dinette | 14 | 1 |
 | Dots, dashes and shimmer | 14 | 1 |
-| Build and hosting | 12 | 1 |
+| Build and hosting | 13 | 1 |
 | Propane and outside hatches | 12 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **418** | **6** |
+| **Total** | **427** | **14** |
 
 ## Repeat offenders
 
@@ -79,7 +79,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 418 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 427 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -530,9 +530,18 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 416 | 12-24 15:11 | 642 | it fucks up when i light the stove | Lights and lighting | fixed |
 | 417 | 12-24 15:19 | 644 | ghost above the dinette | Cabinets and drawers | fixed |
 | 418 | 12-24 15:21 | 645 | this is glued to the inside of the windshield, not on the outside of it | Truck cab | fixed |
+| 419 | 12-24 17:09 | 649 | some corrections: | Bed and cabover | in progress |
+| 420 | 12-24 17:09 | 650 | (picture only: rear end of the dinette's upper cabinet, a gap with pale bits in it behind the door) | Dinette | in progress |
+| 421 | 12-24 17:09 | 651 | (picture only: pulled-out spice rack, a line across its top from post to post) | Kitchen | in progress |
+| 422 | 12-24 17:09 | 652 | why is the freezer black. it has a light | Kitchen | in progress |
+| 423 | 12-24 17:10 | 653 | the buttons on the range hood are both the same size, and both silver -- they're more the size of the smaller of the two | Kitchen | in progress |
+| 424 | 12-24 17:10 | 654 | the support slides down the part on the wall not folds up like oyu have it | Dinette | in progress |
+| 425 | 12-24 17:13 | 655 | this does not look right! | Bed and cabover | in progress |
+| 426 | 12-24 17:16 | 657 | port 5174 is in use | Build and hosting | fixed |
+| 427 | 12-24 17:17 | 658 | the pillow texture is gone, it should have some | Bed and cabover | in progress |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=648` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=658` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **648** (2026-12-24 15:21).
+Last message covered: **658** (2026-12-24 17:17).
