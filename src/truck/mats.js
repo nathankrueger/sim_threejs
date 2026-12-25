@@ -67,7 +67,7 @@ export const TM = {
   // textured black plastic (bumper lower, cladding): really a dark, faintly warm grey (6070 37,37,36; 0232 37,37,35); any darker and only the blue sky on it is left
   texBlack: () => once('texBlack', () => new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.82 })),
   charcoal: () => once('charcoal', () => outdoors(new THREE.MeshStandardMaterial({ name: 'charcoal', color: 0x2c2d30, roughness: 0.56 }))),   // moulded grey of the fender vent and its figures (0230)
-  badgeSilver: () => once('badgeSilver', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeSilver', color: 0xd4d5d6, metalness: 0.5, roughness: 0.34 }))),   // satin silver: stays light whatever it reflects (5484, 1957)
+  badgeSilver: () => once('badgeSilver', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeSilver', color: 0xd9dadb, metalness: 0.3, roughness: 0.34 }))),   // satin silver: stays light whatever it reflects (5484, 1957)
   badgeChrome: () => once('badgeChrome', () => outdoors(new THREE.MeshStandardMaterial({ name: 'badgeChrome', color: 0xeceef0, metalness: 0.88, roughness: 0.12, side: THREE.DoubleSide }))),   // plated plastic: keeps some light of its own, so the figures read against it (2772, 9458)
   figureBlack: () => once('figureBlack', () => outdoors(new THREE.MeshStandardMaterial({ name: 'figureBlack', color: 0x1b1c1e, roughness: 0.55 }))),
   badgeRed: () => once('badgeRed', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'badgeRed', color: 0xd23a36, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
