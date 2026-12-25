@@ -135,7 +135,8 @@ export function valance(w, { depth = 0.115, hEnd = 0.15, hMid = 0.072, flat = 0.
   if (roll) {      // sewn on under the front edge: half of it shows below the board, a dark crease above it
     const P = Array.from({ length: 41 }, (_, i) => { const x = -hw + roll * 0.7 + (w - roll * 1.4) * i / 40; return new THREE.Vector3(x, (arcAt(x) ?? -hEnd) - roll * 0.55 + 0.0006 * Math.sin(x * 31) * (roll > 0.01 ? 1 : 0), depth - roll * 0.72); });
     const cv = new THREE.CatmullRomCurve3(P), cap = (at, s) => { const d = cv.getTangentAt(at).multiplyScalar(s), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); return [new THREE.SphereGeometry(roll, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), cv.getPointAt(at).toArray(), [e.x, e.y, e.z]]; };
-    return { board, liner, piping: worldUV(mergeAt([[new THREE.TubeGeometry(cv, 72, roll, 14, false), [0, 0, 0]], cap(0, -1), cap(1, 1)]), 0.5) };
+    const long = (g, u, v) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u / 0.5, uv.getY(i) * v / 0.5); return g; }, round = Math.PI * 2 * roll;      // the leather's grain runs round it with it: laid on from the sides, the places where two sides met lit up as single dots
+    return { board, liner, piping: mergeAt([[long(new THREE.TubeGeometry(cv, 72, roll, 14, false), cv.getLength(), round), [0, 0, 0]], ...[cap(0, -1), cap(1, 1)].map(([g, ...at]) => [long(g, round, round / 4), ...at])]) };
   }
   // piping follows the arch along the front lower edge
   const pts = arc(hEnd, hMid, new THREE.Shape(), 0).getPoints(24).filter((p) => p.y < -hMid * 0.9 && Math.abs(p.x) <= hw - flat + 1e-6).map((p) => new THREE.Vector3(p.x, p.y - 0.001, depth - 0.0045));
