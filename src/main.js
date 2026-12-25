@@ -43,6 +43,7 @@ const only = params.get('only')?.split(',');
 let app; try { app = new App(document.getElementById('app')); } catch (e) { noGraphics(e); throw e; }
 if (attempt.over) { outOfMemory(); await new Promise(() => {}); }
 onProcessor(app.renderer.getContext());
+try { const [at, q] = JSON.parse(localStorage.getItem('light') || '[]'); if (at && Date.now() - at < 7 * 864e5 && q === app.quality && !navigator.webdriver) app.setLight(true); } catch { /* none noted */ }
 window.__app = app; // for scripts/shot.mjs and debugging
 app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';

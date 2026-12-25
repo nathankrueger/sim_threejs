@@ -101,11 +101,13 @@ export class AmbientPass extends GTAOPass {
   set depth(t) { this.depthTexture = this.gtaoMaterial.uniforms.tDepth.value = this.normalMat.uniforms.tDepth.value = this.smallMat.uniforms.tDepth.value = t; }
   render(renderer, writeBuffer, readBuffer) {
     const u = this.gtaoMaterial.uniforms, c = this.camera; u.cameraProjectionMatrix.value.copy(c.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse); this.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(c.projectionMatrixInverse);
-    if (this.far) this._renderPass(renderer, this.smallMat, this.far);
-    this._renderPass(renderer, this.normalMat, this.normalTarget);
-    this._renderPass(renderer, this.gtaoMaterial, this.gtaoRenderTarget);
-    const p = this.pdMaterial.uniforms; p.tDiffuse.value = this.gtaoRenderTarget.texture; p.way.value.set(1, 0); this._renderPass(renderer, this.pdMaterial, this.rows); p.tDiffuse.value = this.rows.texture; p.way.value.set(0, 1); this._renderPass(renderer, this.pdMaterial, this.pdRenderTarget);
-    this.lastMat.uniforms.tDiffuse.value = readBuffer.texture; this.lastMat.uniforms.intensity.value = this.blendIntensity;
+    if (!this.off) {                                                 // governor.js: a slow chip goes without; the last step (light of the room, faulty pixels) stays
+      if (this.far) this._renderPass(renderer, this.smallMat, this.far);
+      this._renderPass(renderer, this.normalMat, this.normalTarget);
+      this._renderPass(renderer, this.gtaoMaterial, this.gtaoRenderTarget);
+      const p = this.pdMaterial.uniforms; p.tDiffuse.value = this.gtaoRenderTarget.texture; p.way.value.set(1, 0); this._renderPass(renderer, this.pdMaterial, this.rows); p.tDiffuse.value = this.rows.texture; p.way.value.set(0, 1); this._renderPass(renderer, this.pdMaterial, this.pdRenderTarget);
+    }
+    this.lastMat.uniforms.tDiffuse.value = readBuffer.texture; this.lastMat.uniforms.intensity.value = this.off ? 0 : this.blendIntensity;
     this._renderPass(renderer, this.lastMat, this.renderToScreen ? null : writeBuffer);
   }
   setSize(w, h) { super.setSize(w, h); this.normalTarget?.setSize(w, h); this.rows?.setSize(w, h); this.far?.setSize(Math.max(1, (w >> 1) + (w >> 2)), Math.max(1, h >> 1)); }

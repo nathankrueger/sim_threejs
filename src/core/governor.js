@@ -1,0 +1,28 @@
+// Keeps the picture moving on slow graphics chips. Everything a device can do is done: it starts at full quality, and only a device that cannot keep up gives something away, in this order:
+//   fewer pixels, down to 72 % each way (hardly seen)  →  `light`: no smoothed edges by the chip, no corner shadows, no glow (half the chip's work)  →  fewer pixels, down to 45 %
+// Every step has to earn its keep: when it does not make the pictures quicker (the processor is the slow part, not the pixels), it is taken back and not tried again for a while.
+// It used to leave everything as it was when a picture took more than a quarter of a second, thinking of hitches: just the slowest chips stayed at full resolution for ever (owner's mother's old
+// computer, 2026-12-24). Pure arithmetic, no graphics: tests/governor.test.mjs plays it against made-up chips.
+export class Governor {
+  /** max: the full pixel ratio. set({ pr, light }) carries a decision out */
+  constructor({ max, set, light = false, goal = 1 / 30 }) { Object.assign(this, { max, set, goal, pr: max, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0 }); }
+  /** dt: how long the last picture took, in seconds. true: something was changed */
+  step(dt) {
+    if (dt > 3) { this.since = this.n = 0; return false; }                                     // another tab, a computer that slept
+    this.now += dt; if (dt > 0.25 && ++this.slow < 4) return false; if (dt <= 0.25) this.slow = 0;        // one slow picture is a hitch, four in a row are a slow chip
+    const k = 1 - Math.exp(-dt / 0.9); this.ft = this.ft ? this.ft + (Math.min(dt, 1.5) - this.ft) * k : dt; this.since += dt; this.n++;
+    if (this.since < 3 || this.n < 6) return false; this.since = this.n = 0; return this.decide();
+  }
+  decide() {
+    const { ft, max, now, goal } = this;
+    if (this.trial) { const t = this.trial; this.trial = null; if (ft > t.ft * t.want) { if (t.light !== this.light) this.noLight = now + 600; else this.noDrop = now + 45; return this.go(t.pr, t.light); } }
+    const floor = max * (this.light ? 0.45 : 0.72), low = this.pr <= floor + 0.01;
+    if (ft > goal * 1.2) {
+      if (!low && now > this.noDrop) { const to = Math.max(floor, this.pr * Math.min(0.85, Math.max(0.6, Math.sqrt(goal / ft)))); return this.try(to, this.light, to < this.pr * 0.75 ? 0.82 : 0.88); }
+      if (!this.light && ft > 1 / 14 && now > this.noLight) return this.try(this.pr, true, 0.85);                 // under 14 pictures a second, and fewer pixels are no longer enough
+    } else if (ft < goal * 1.05 && this.pr < max - 0.01 && now > this.noRaise) return this.go(Math.min(max, this.pr * 1.18), this.light);
+    return false;
+  }
+  try(pr, light, want) { this.trial = { ft: this.ft, pr: this.pr, light: this.light, want }; this.noRaise = this.now + 20; return this.go(pr, light); }
+  go(pr, light) { this.pr = pr; this.light = light; this.set({ pr, light }); return true; }
+}

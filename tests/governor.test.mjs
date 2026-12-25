@@ -1,0 +1,10 @@
+// The governor against made-up graphics chips: a picture takes `own` seconds of the processor and the shapes, and `px` seconds of the pixels at full size; `light` halves the pixels' part.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Governor } from '../src/core/governor.js';
+const play = (own, px, { secs = 90, hitch = 0, saves = 0.5, late = null } = {}) => { const log = []; let s = { pr: 1.5, light: false }; const g = new Governor({ max: 1.5, set: (q) => { s = q; log.push(q); } }); let t = 0, n = 0; while (t < secs) { const P = late && t > late.at ? late.px : px, busy = own + P * (s.pr / 1.5) ** 2 * (s.light ? 1 - saves : 1), dt = Math.max(1 / 60, busy) + (hitch && ++n % 200 === 0 ? hitch : 0); g.step(dt); t += dt; } return { ...s, fps: 1 / (own + (late ? late.px : px) * (s.pr / 1.5) ** 2 * (s.light ? 1 - saves : 1)), log }; };
+test('a quick chip keeps everything, hitches or not', () => { for (const o of [{}, { hitch: 0.5 }]) { const r = play(0.004, 0.012, o); assert.equal(r.log.length, 0); } });
+test('the owner\'s MacBook (30 a second) is left alone', () => assert.equal(play(0.008, 0.025).log.length, 0));
+test('a chip half as quick only loses pixels', () => { const r = play(0.008, 0.050); assert.equal(r.light, false); assert.ok(r.pr >= 1.079 && r.fps > 24, JSON.stringify(r)); });
+test('an old built-in chip, a tenth as quick, still gets to twelve pictures a second and more', () => { const r = play(0.030, 0.24); assert.ok(r.light && r.fps > 12, JSON.stringify(r)); });
+test('pictures of half a second and more are no hitch', () => { const r = play(0.05, 0.8); assert.ok(r.light && r.pr < 0.75 && r.fps > 4, JSON.stringify(r)); });
+test('a slow processor: pixels are given back, they were not the reason', () => { const r = play(0.12, 0.010); assert.equal(r.light, false); assert.ok(r.pr > 1.45, JSON.stringify(r)); });
+test('a phone that got hot recovers', () => { const r = play(0.006, 0.050, { secs: 200, late: { at: 60, px: 0.008 } }); assert.ok(r.pr > 1.49, JSON.stringify(r)); });

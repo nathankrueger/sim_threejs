@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { withoutParts } from './batch.js';
 import { pacer, pause } from './pace.js';
 import { attempt, beginAttempt } from './attempt.js';
+import { Governor } from './governor.js';
 import { preheatFailed } from './preheat.js';
 import { lzOutGain } from './outgain.js';
 import { setLampDaylight, tickSignals } from './lights.js';
@@ -712,24 +713,17 @@ export class App {
     return [x * k, y * k];
   }
 
-  /** Dynamic resolution. Never drops below a sharp floor, and undoes a drop that didn't help:
-   *  when frames are slow because of draw calls (CPU) rather than pixels, fewer pixels only makes
-   *  it blurry. Slow frames also happen when a phone gets hot and throttles; it recovers after. */
+  /** Slow pictures: governor.js decides, here it is carried out. The canvas keeps its size, only the pictures under it change. A device that needed `light` starts with it for the next week */
   _governRes(rawDt) {
-    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden || rawDt > 0.25) return; // tests, tab switches, load hitches
-    this._ft = this._ft === undefined ? rawDt : this._ft * 0.96 + rawDt * 0.04;
-    this._resClock = (this._resClock || 0) + rawDt;
-    if (this._resClock < 3) return;
-    this._resClock = 0;
-    const min = this._prMax * 0.72, set = (pr) => { this._pr = pr; this.composer.setPixelRatio(pr * (this._boost || 1)); };   // never touches the canvas
-    if (this._trial) { // did the last drop buy at least 12%?
-      const t = this._trial; this._trial = null;
-      if (this._ft > t.ft * 0.88) { set(t.pr); this._noDropUntil = this.time + 45; return; }
-    }
-    // thresholds sit either side of 30 fps: iOS Low Power Mode caps pages there and must still recover
-    if (this._ft > 1 / 25 && this._pr > min + 0.01 && this.time > (this._noDropUntil || 0)) {
-      this._trial = { ft: this._ft, pr: this._pr }; this._noRaiseUntil = this.time + 20; set(Math.max(min, this._pr * 0.85));
-    } else if (this._ft < 1 / 28.5 && this._pr < this._prMax - 0.01 && this.time > (this._noRaiseUntil || 0)) set(Math.min(this._prMax, this._pr * 1.18));
+    if ((navigator.webdriver && !this._governInTests) || this._fixedRes || document.hidden) return; // tests, tab switches
+    this._governor ||= new Governor({ max: this._prMax, light: !!this._light, set: ({ pr, light }) => { this._pr = pr; if (light !== !!this._light) this.setLight(light); else this.composer.setPixelRatio(pr * (this._boost || 1)); } });
+    this._governor.max = this._prMax; this._governor.step(rawDt);
+  }
+  /** without smoothed edges, corner shadows and glow: about half the work for the graphics chip */
+  setLight(on) {
+    this._light = on; if (this.gtao) this.gtao.off = on; if (this.bloom) this.bloom.enabled = !on; const c = this.composer; this._samples ??= c.renderTarget1.samples;
+    for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = on ? 0 : this._samples; t.dispose(); } c.setPixelRatio(this._pr * (this._boost || 1)); console.info(`[govern] ${on ? 'light' : 'full'} pictures`);
+    try { if (on) localStorage.setItem('light', JSON.stringify([Date.now(), this.quality])); else localStorage.removeItem('light'); } catch { /* private window */ }
   }
 
   /** the room you are in, for sounds and reflections. The light's own test knows the camper's shape: a plain box took the driver's seat, under the cabover, for the kitchen */
