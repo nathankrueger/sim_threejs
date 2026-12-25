@@ -55,6 +55,19 @@ const HX = 3.657;                                               // seal ahead of
 const plateZ = (x) => { const T = [[3.30, 0.8800], [3.40, 0.8765], [3.46, 0.8640], [3.525, 0.8480], [3.60, 0.8310], [3.64, 0.8180], [3.6525, 0.8135]]; let i = 1; while (i < T.length - 1 && T[i][0] < x) i++; const [a, b] = [T[i - 1], T[i]]; return lerp(a[1], b[1], Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))); };
 
 /**
+ * The swelling round the tweeter's mesh, M[row][column] = [how far, distance from the mesh's middle], is worked out anew between the mesh and the glass: the calmest sheet there is that lies in the mesh's plane under
+ * it and runs out to nothing at the glass and up the pillar. (It fell off in a ring; the quads of the trim were twisted by up to 25° there, and the shade in the corners, which sees every triangle, drew them.)
+ */
+function calm(M, rows) {
+  const i0 = rows.findIndex((r) => r[9][1] > 1.450), i1 = rows.findIndex((r, i) => i > i0 && r.every((_, j) => j < 7 || M[i][j][1] > 0.115)), at = new Map(), U = []; if (i0 < 0 || i1 < 0) return;
+  for (let i = i0; i < i1; i++) for (let j = 7; j < 18; j++) if (M[i][j][1] > 0.0375) { at.set(i * 32 + j, U.length); U.push([i, j]); }
+  const n = U.length, A = Array.from({ length: n }, () => new Float64Array(n + 1)), term = (L, w) => { const f = L.reduce((c, [i, j, k]) => (at.has(i * 32 + j) ? c : c + k * M[i][j][0]), 0); for (const [i, j, k] of L) { const a = at.get(i * 32 + j); if (a === undefined) continue; for (const [p, q, l] of L) { const b = at.get(p * 32 + q); if (b !== undefined) A[a][b] += w * k * l; } A[a][n] -= w * k * f; } };
+  for (let i = i0; i < i1 + 1; i++) for (let j = 6; j < 19; j++) { if (j > 6 && j < 18) term([[i, j - 1, 1], [i, j, -2], [i, j + 1, 1]], 1); if (i > i0 && i < i1) term([[i - 1, j, 1], [i, j, -2], [i + 1, j, 1]], 1); if (j < 18 && i < i1) term([[i, j, 1], [i + 1, j, -1], [i, j + 1, -1], [i + 1, j + 1, 1]], 2); }
+  for (let a = 0; a < n; a++) { for (let b = a + 1; b < n; b++) { const k = A[b][a] / A[a][a]; if (k) for (let c = a; c <= n; c++) A[b][c] -= k * A[a][c]; } }
+  for (let a = n - 1; a >= 0; a--) { let v = A[a][n]; for (let b = a + 1; b < n; b++) v -= A[a][b] * M[U[b][0]][U[b][1]][0]; M[U[a][0]][U[a][1]][0] = v / A[a][a]; }
+}
+
+/**
  * One padded trim from the dash end up the A-pillar and back over both doors. It starts at the opening's rubber seal, rounds
  * over into the cabin and ends behind the windshield's black border (pillar) or under the headliner (rail).
  */
@@ -80,7 +93,8 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
     return [...pts, tail([0.0014, 0.0025, 0], [0, 0.5 * hidden(w[0]), -0.002]), tail([0.0025, 0.0044, 0], [0, hidden(w[0]), -0.003])];
   });
   // the trim swells to meet the tweeter's mesh, so that it lies flush in it, and stands on the end of the dash as wide as that (7874, 5490); this point is where the views of 5488 and 5490 meet, within 0.2 mm
-  const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; for (const r of rows) r.forEach((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); });
+  const TW = [3.606, 1.574, 0.7225], TN = [-0.470, 0.080, -0.879]; const M = rows.map((r) => r.map((p, j) => { const d = p.map((v, k) => v - TW[k]), h = d[0] * TN[0] + d[1] * TN[1] + d[2] * TN[2], c = Math.max(0, d[1]), g = d[0] * TN[0] + c * TN[1] + d[2] * TN[2], q = Math.hypot(d[0] - TN[0] * g, c - TN[1] * g, d[2] - TN[2] * g), m = -(h + 0.0008) * ss(0.105, 0.036, q) * ss(0, 6, j) * ss(1.435, 1.470, p[1]); return [Math.max(0, m), q]; }));
+  calm(M, rows); rows.forEach((r, i) => r.forEach((p, j) => { const m = M[i][j][0]; if (m > 0) p.forEach((v, k) => { p[k] = v + TN[k] * m; }); }));
   // Beside the door that is not enough: there the mesh stands 2 to 5 cm in front of the pillar, and seen from the open door one looked behind it into nothing (691). In the photos the trim comes out to it in one hollow
   // sweep from the seal and ends right at the mesh's edge (7874, 5490); how it runs on behind that edge is inferred. e: across the mesh, forward; h: along its axis; v: up
   const E = [0.8818, 0, -0.4715], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], RT = 0.0370, inMesh = (p) => { const d = p.map((v, k) => v - TW[k]), h = dot(d, TN), e = dot(d, E); return { h, e, v: Math.hypot(...d.map((x, k) => x - h * TN[k] - e * E[k])) * Math.sign(d[1] - h * TN[1]) }; };
