@@ -76,6 +76,7 @@ export function lmat(name) {
     case 'lcdOff': m = new THREE.MeshStandardMaterial({ color: 0x1a1f1c, roughness: 0.2 }); break;
     case 'tableTop': m = mat('greystokes').clone(); break;
     case 'edgeDark': m = new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.5 }); break;
+    case 'tableUnder': m = new THREE.MeshStandardMaterial({ color: 0x1d1815, roughness: 0.62 }); break;      // underside of the dinette's table (3095)
     case 'fabricValance': m = mat('ceilingFelt'); break;
     case 'drape': m = new THREE.MeshStandardMaterial({ color: 0x4b4d52, roughness: 0.95, side: THREE.DoubleSide }); break;
     case 'bedding': m = new THREE.MeshStandardMaterial({ map: stripeTex(), roughness: 0.95 }); break;

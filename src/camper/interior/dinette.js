@@ -148,14 +148,21 @@ export function buildDinette(ctx) {
     enabled: () => (conv.value > 0 ? 'Convert the bed back to a dinette first' : true),
   });
 
-  // ---------------------------------------------------------------- table: all four corners round (3077), dark edge band, inlaid border line (2340, 3077, 5576)
+  // ---------------------------------------------------------------- table: all four corners round (3077), edge of oak like the top, inlaid border line (2340, 3077, 5576)
   const tW = tableW - 0.02, tz0 = zW + 0.0725, tz1 = -0.158, tD = tz1 - tz0, tzc = (tz0 + tz1) / 2, TT = 0.03;      // its rear edge runs down in front of the frame on the wall, its front edge stands 3 cm over the benches (3077, 3104)
   const table = new THREE.Group(); root.add(table);
   const outline = (inset, r) => { const s = new THREE.Shape(), a = tW / 2 - inset, b = tD / 2 - inset; s.moveTo(-a, b - r); s.absarc(-a + r, b - r, r, Math.PI, Math.PI / 2, true); s.lineTo(a - r, b); s.absarc(a - r, b - r, r, Math.PI / 2, 0, true); s.lineTo(a, -b + r); s.absarc(a - r, -b + r, r, 0, -Math.PI / 2, true); s.lineTo(-a + r, -b); s.absarc(-a + r, -b + r, r, -Math.PI / 2, -Math.PI, true); s.closePath(); return s; };
   const tg = new THREE.ExtrudeGeometry(outline(0, 0.105), { depth: TT - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 3, curveSegments: 20 });
   tg.rotateX(-Math.PI / 2); tg.translate(0, -TT / 2 + 0.003, 0);
-  { const p = tg.attributes.position, n = tg.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getY(i)) < 0.6; uv[i * 2] = ((side ? p.getX(i) + p.getZ(i) : p.getZ(i)) + 0.6) / 0.6; uv[i * 2 + 1] = side ? 1.0 : (p.getX(i) + 0.395) * 0.75 / 0.6;   /* the two flame-figured boards side by side (3115, 2340) */ } tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
-  const top = new THREE.Mesh(tg, [lmat('tableTop'), lmat('edgeDark')]); top.castShadow = top.receiveShadow = true; table.add(top);
+  { // the top: two flame-figured boards side by side (3115, 2340). The edge: the same oak, its grain running along it and round the corners (3095, 5576, 3104); the underside is a dark brown sheet (3095)
+    const p = tg.attributes.position, n = tg.attributes.normal, uv = new Float32Array(p.count * 2), R = 0.105, a = tW / 2 - R, b = tD / 2 - R, arc = R * Math.PI / 2;
+    const along = (x, z) => { const X = Math.max(-a, Math.min(a, x)), Z = Math.max(-b, Math.min(b, z)), q = Math.atan2(z - Z, x - X); // how far round the edge: x, z on the rounded outline
+      if (z >= b + R - 0.004 && Math.abs(x) <= a) return a - x; if (x <= -a - R + 0.004 && Math.abs(z) <= b) return 2 * a + arc + b - z; if (z <= -b - R + 0.004 && Math.abs(x) <= a) return 2 * a + 2 * arc + 2 * b + x + a; if (x >= a + R - 0.004 && Math.abs(z) <= b) return 4 * a + 3 * arc + 2 * b + z + b;
+      return x > 0 && z > 0 ? -R * (Math.PI / 2 - q) : x < 0 && z > 0 ? 2 * a + R * (q - Math.PI / 2) : x < 0 ? 2 * a + arc + 2 * b + R * (q + Math.PI) : 4 * a + 2 * arc + 2 * b + R * (q + Math.PI / 2); };
+    for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getY(i)) < 0.98; uv[i * 2] = side ? along(p.getX(i), p.getZ(i)) / 0.6 : (p.getZ(i) + 0.6) / 0.6; uv[i * 2 + 1] = side ? 0.31 + p.getY(i) / 0.6 : (p.getX(i) + 0.395) * 0.75 / 0.6; }
+    for (let t = 0; t < p.count; t += 3) { const u = [0, 1, 2].map((k) => uv[(t + k) * 2]), m = Math.max(...u); if (m - Math.min(...u) > 2) for (let k = 0; k < 3; k++) if (m - u[k] > 2) uv[(t + k) * 2] += (4 * (a + b) + 4 * arc) / 0.6; }      // the triangle where the way round closes
+    tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); const [lids, rim] = tg.groups; tg.clearGroups(); tg.addGroup(0, lids.count / 2, 1); tg.addGroup(lids.count / 2, lids.count / 2 + rim.count, 0); }      // the lower lid comes first
+  const top = new THREE.Mesh(tg, [lmat('tableTop'), lmat('tableUnder')]); top.castShadow = top.receiveShadow = true; table.add(top);
   { // inlaid line: a rectangle with square corners (3077, 5576), drawn with soft sides so that it fades with distance instead of breaking up into dots
     const N = 64, d = new Uint8Array(N * 4); for (let i = 0; i < N; i++) { const q = Math.abs((i + 0.5) / N - 0.5) * 0.016; d.set([255, 255, 255, 255 * THREE.MathUtils.smoothstep(0.0026 - q, 0, 0.0012)], i * 4); }
     const t = new THREE.DataTexture(d, N, 1); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 16; t.needsUpdate = true;
