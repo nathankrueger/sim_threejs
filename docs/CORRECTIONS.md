@@ -1,12 +1,12 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 428** · screenshots sent: **264** · videos sent: **4** · as of message 661, 2026-12-24 18:31
+**Fixes suggested by human: 429** · screenshots sent: **266** · videos sent: **4** · as of message 662, 2026-12-24 19:51
 
-That is 428 corrections in 661 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 381 of the 661 messages, or 58%, contain at least one.
+That is 429 corrections in 662 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 382 of the 662 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
-- **Screenshots:** pictures pasted into messages. Four of them (messages 146, 239, 254 and 258) are pictures of the real part instead of the sim.
+- **Screenshots:** pictures pasted into messages. Five of them (messages 146, 239, 254, 258 and 662) are pictures of the real part instead of the sim.
 - **Videos:** messages that point to a screen recording in `~/Documents` (109, 322 and 347).
 - **Reference photos of the real rig:** 129, plus 1 brochure PDF, in `_assets/`. They are not part of the screenshot number.
 
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 359 |
+| fixed: the code, the notes or a commit shows it | 360 |
 | fixed?: probably, but nothing on record proves it | 63 |
 | in progress: being worked on, or not yet committed | 4 |
 | open: not started | 2 |
-| **Total** | **428** |
+| **Total** | **429** |
 
 ## By day
 
@@ -28,8 +28,8 @@ How things are counted:
 | Sun 20 Dec | 7 | 1 | 10 |
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
-| Thu 24 Dec (until 18:31) | 74 | 45 | 45 |
-| **Total** | **661** | **264** | **428** |
+| Thu 24 Dec (until 19:51) | 75 | 47 | 46 |
+| **Total** | **662** | **266** | **429** |
 
 ## By area
 
@@ -41,7 +41,7 @@ How things are counted:
 | Lights and lighting | 37 | – |
 | Camera, walking, performance | 36 | 3 |
 | Kitchen | 27 | – |
-| Bed and cabover | 23 | – |
+| Bed and cabover | 24 | – |
 | Entry and screen door | 23 | – |
 | Buttons and controls (UI) | 21 | – |
 | Windows and skylight | 19 | – |
@@ -54,7 +54,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **428** | **6** |
+| **Total** | **429** | **6** |
 
 ## Repeat offenders
 
@@ -79,7 +79,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 428 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+33 of the 429 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -540,9 +540,10 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 426 | 12-24 17:16 | 657 | port 5174 is in use | Build and hosting | fixed |
 | 427 | 12-24 17:17 | 658 | the pillow texture is gone, it should have some | Bed and cabover | fixed |
 | 428 | 12-24 18:31 | 659 | is the blue sparkle gone in the paint on the truk? | Truck body | fixed |
+| 429 | 12-24 19:51 | 662 | pretty sure these have square corners | Bed and cabover | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=661` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=662` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **661** (2026-12-24 18:31).
+Last message covered: **662** (2026-12-24 19:51).
