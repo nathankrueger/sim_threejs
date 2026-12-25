@@ -60,7 +60,9 @@ export function bodyHalfWidth(x, y) {
 }
 
 /** How far the rear wall stands proud (toward -X) at z. */
-export function rearOut(z) { return BODY.rearProud * (z > 0 ? ss(z, 0.605, 0.655) : ss(-z, 0.615, 0.665)); }      // the passenger side's step crosses the stripe and the seam at z 0.61 to 0.655 (5813, 5911)
+// (a flat slope between two soft edges, each a fine bright line in 5911: a fifth of the width bends at either end)
+const slope = (z, a, b) => { const t = THREE.MathUtils.clamp((z - a) / (b - a), 0, 1), w = 0.2, end = (q) => q * q / (2 * w * (1 - w)); return t < w ? end(t) : t > 1 - w ? 1 - end(1 - t) : (t - w / 2) / (1 - w); };
+export function rearOut(z) { return BODY.rearProud * (z > 0 ? slope(z, 0.605, 0.655) : slope(-z, 0.615, 0.665)); }      // the passenger side's step crosses the stripe and the seam at z 0.61 to 0.655 (5813, 5911)
 
 /** How far out (|z|) the skin reaches at (x, y), under the roof's rounded edge and in the rounded rear corners too: what is inside must stay inside of it. */
 export function skinZ(x, y) {
@@ -207,8 +209,8 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   const ringAt = (phi) => outline(edgeRadii.map((r) => r * (1 - Math.cos(phi))), phi);
   const rings = []; for (let k = 0; k <= nPhi; k++) rings.push(ringAt((k / nPhi) * Math.PI / 2));
   const base = rings[0], N = base.pts.length;
-  const zFix = [-1.10, -1.075, -1.05, -1, -0.9, -0.8, -0.72, -0.695, -0.68, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, -0.45, -0.35, -0.25, -0.125, -0.03,
-    0, 0.03, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 0.695, 0.72, 0.8, 0.9, 1, 1.05, 1.075, 1.10];
+  const zFix = [-1.10, -1.075, -1.05, -1, -0.9, -0.8, -0.72, -0.695, -0.68, -0.665, -0.660, -0.655, -0.64, -0.625, -0.620, -0.615, -0.56, -0.45, -0.35, -0.25, -0.125, -0.03,
+    0, 0.03, 0.125, 0.25, 0.35, 0.45, 0.52, 0.55, 0.567, 0.58, 0.593, 0.605, 0.610, 0.615, 0.627, 0.64, 0.645, 0.650, 0.655, 0.665, 0.68, 0.695, 0.72, 0.8, 0.9, 1, 1.05, 1.075, 1.10];
   const pos = [], idx = [];
   const M = 2 * (nPhi + 1) + zFix.length;
   // The front wall's outer strips sweep back: every row of it moves straight forward as a whole, both rounded ends included, and the flat undersides below and above take up the

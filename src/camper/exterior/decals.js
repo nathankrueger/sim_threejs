@@ -45,7 +45,7 @@ export function carbonMat() {
 }
 
 // where the rear wall's skin has its corners across the two steps (zFix in contour.js): cut there, a decal lies on it exactly
-const REAR_COLS = [-9, -0.68, -0.665, -0.652, -0.64, -0.628, -0.615, -0.56, 0.605, 0.625, 0.64, 0.652, 0.665, 0.68, 9];
+const REAR_COLS = [-9, -0.68, -0.665, -0.660, -0.655, -0.64, -0.625, -0.620, -0.615, -0.56, 0.605, 0.610, 0.615, 0.627, 0.64, 0.645, 0.650, 0.655, 0.665, 0.68, 9];
 /** Drape polygons (wall coordinates a, y) over a contoured wall. `uv`: gives every corner a place in a picture. */
 function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f, uv } = {}) {
   const pos = [], tex = [], flip = wall === 'left', cols = wall === 'rear' && REAR_COLS, [cx, cy] = Array.isArray(cell) ? cell : [cell, cell];
