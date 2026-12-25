@@ -21,7 +21,8 @@ export function drawFordScript(g, w, h, color = '#ffffff') {
 /** the whole badge without its rim; `letters` false where they stand up as metal of their own */
 export function drawFordOval(g, w, h, { letters = true } = {}) {
   const k = w / 2, el = (a, b) => { g.beginPath(); g.ellipse(w / 2, h / 2, a * k, b * k, 0, 0, 7); }, blue = g.createLinearGradient(0, 0, 0, h); blue.addColorStop(0, '#222b66'); blue.addColorStop(1, '#171d47');
-  el(1, OVAL); g.fillStyle = blue; g.fill(); g.lineWidth = LINE.w * k; g.strokeStyle = '#dfe0e2'; el(LINE.a - LINE.w / 2, LINE.b - LINE.w / 2); g.stroke();
+  g.fillStyle = blue; if (letters) { el(1, OVAL); g.fill(); } else g.fillRect(0, 0, w, h);      // (under raised letters the field is a solid part: blue to the corners, so no dark seam shows at its edge from afar)
+  g.lineWidth = LINE.w * k; g.strokeStyle = '#dfe0e2'; el(LINE.a - LINE.w / 2, LINE.b - LINE.w / 2); g.stroke();
   if (!letters) return; g.save(); g.translate(-0.006 * k, 0.004 * k); drawFordScript(g, w, h, '#0c1030'); g.restore();      // the letters stand up a little: a dark line on their left and below
   const s = g.createLinearGradient(0, h * 0.2, 0, h * 0.8); s.addColorStop(0, '#f0f0f1'); s.addColorStop(1, '#cfd0d3'); drawFordScript(g, w, h, s);
 }

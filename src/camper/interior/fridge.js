@@ -49,7 +49,7 @@ export function buildFridge(ctx) {
     ];
     const m = new THREE.Mesh(mergeAt(parts), liner); m.receiveShadow = true; run.add(m);
   };
-  const fA = yb + T, fZ = split - 0.014, zA = split + 0.014, zZ = yt - T;
+  const fA = yb + T, fZ = split - 0.014, zA = split + 0.014, zZ = yt - 0.066;      // the freezer's ceiling lies below the black strip with the buttons (user)
   cav(fA, fZ); cav(zA, zZ);
   // black surround around both doors
   for (const [a, b, c, d] of [[x0, x1, yb, yb + RIM.b], [x0, x0 + RIM.l, yb + RIM.b, yt - RIM.t], [x1 - RIM.r, x1, yb + RIM.b, yt - RIM.t]]) run.add(meshBox(b - a, d - c, 0.026, satin, [(a + b) / 2, (c + d) / 2, 0.0115], { r: 0.002 }));
@@ -86,7 +86,7 @@ export function buildFridge(ctx) {
     panel.position.set(-w / 2, 0, 0.02); panel.castShadow = true; pivot.add(panel);
     for (const [fx, fy, fw, fh] of [[-w / 2, dh / 2 - 0.006, w, 0.012], [-w / 2, -dh / 2 + 0.006, w, 0.012], [-0.005, 0, 0.010, dh - 0.024], [-w + 0.005, 0, 0.010, dh - 0.024]]) pivot.add(meshBox(fw, fh, 0.012, steel, [fx, fy, 0.0415], { cast: false, r: 0.0018 }));
     // inner liner + gasket
-    const inner = meshBox(w - 0.05, dh - 0.05, 0.02, liner, [-w / 2, 0, -0.008], { cast: false }); pivot.add(inner);
+    const low = withBins ? 0 : 0.019, inner = meshBox(w - 0.05, dh - 0.05 - low, 0.02, liner, [-w / 2, -low / 2, -0.008], { cast: false }); pivot.add(inner);      // the freezer's ends lower: the strip with the buttons is behind its top edge
     const gasket = meshBox(w - 0.02, dh - 0.02, 0.004, new THREE.MeshStandardMaterial({ color: 0x5a5c5e, roughness: 0.8 }), [-w / 2, 0, -0.002], { cast: false }); pivot.add(gasket);
     // handle: a flat angular black loop, 4.6 x 15 cm (user), with a finger slot. Its outer edge lies on the door's free edge, the inner one stands
     // 2.5 cm off the glass; low on the freezer door, high on the fridge door, so the two sit close together (5576, 3076, 6518)
@@ -107,6 +107,11 @@ export function buildFridge(ctx) {
         pivot.add(meshBox(w - 0.09, 0.006, 0.07, binM, [-w / 2, by - 0.025, -0.05], { cast: false }));
       }
       pivot.add(stockDoor({ w, ys: [-dh * 0.3, 0, dh * 0.3].map((q) => q - 0.021) }));
+    } else {      // one white bin across the lower third of the freezer door (user; solid white like the ones in 6518, its exact form is inferred)
+      const bw = w - 0.090, bh = 0.128, bd = 0.068, wall = 0.0035, y0 = -dh / 2 + 0.034, zb = -0.0175, bin = new THREE.Mesh(mergeAt([
+        [boxGeo(bw, bh, wall, { r: 0.0015 }), [0, bh / 2, -bd]], [boxGeo(bw + 0.006, 0.011, 0.0085, { r: 0.003 }), [0, bh - 0.0055, -bd]], [boxGeo(bw, wall, bd, { r: 0.001 }), [0, wall / 2, -bd / 2]],
+        ...[-1, 1].flatMap((q) => [[boxGeo(wall, bh, bd, { r: 0.001 }), [q * (bw - wall) / 2, bh / 2, -bd / 2]], [boxGeo(0.0085, 0.011, bd, { r: 0.003 }), [q * (bw - wall) / 2, bh - 0.0055, -bd / 2]]])]), lmat('whitePlastic'));
+      bin.name = 'freezerDoorBin'; bin.position.set(-w / 2, y0, zb); bin.castShadow = bin.receiveShadow = true; pivot.add(bin);
     }
     let fridgeLightRef = null;
     const act = new Actuator({
@@ -144,28 +149,26 @@ export function buildFridge(ctx) {
   const fz = createLight({ id: 'int.freezerLight', label: 'Freezer light', group: 'Lights', parent: run, position: [cx + 0.06, zZ - 0.15, -0.2], kind: 'point', color: 0xfff3da, intensity: 0.050, distance: 1.3, lenses: [lensZ], lensGlow: 1.2, register: false });
   boxOf(fz, zA, zZ, freezer);
 
-  // ---- mode panel strip (Auto / LP / 120V / Off) along the top front edge of the box: behind the freezer door, seen only with it open (user)
-  const panelG = new THREE.Group(); panelG.position.set(cx, yt - 0.053, -0.0092); run.add(panelG);
-  const strip = plate(0.16, 0.016, 0.004, 0.004, lmat('blackMatte')); strip.position.z = 0.004; panelG.add(strip);
-  const leds = ['AUTO', 'LP', 'AC'].map((_, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), new THREE.MeshStandardMaterial({ color: 0x0a1a0a, emissive: 0x30ff60, emissiveIntensity: 0 })); l.position.set(-0.05 + i * 0.025, 0, 0.0045); panelG.add(l); return l; });
-  const mode = { m: 'auto' };
-  registerInteractable(strip, {
-    id: 'kitchen.fridgeMode', label: 'Fridge mode panel', group: G,
-    action: () => { mode.m = { auto: 'lp', lp: 'ac', ac: 'off', off: 'auto' }[mode.m]; playSfx('beep', panelG, { zone: 'camper' }); },
-    state: () => { const src = activeSource(); return mode.m === 'off' ? 'Off' : `${mode.m.toUpperCase()} · running on ${src || 'nothing (no power)'}`; },
-    verb: () => 'Cycle mode',
-  });
+  // ---- the control strip: black, across the whole width above the freezer's opening, covered by the shut freezer door (user). ON/OFF and AUTO/GAS are the two buttons the
+  // owner names; their place on the strip, the lettering and the three small lamps follow the maker's usual panel (inferred)
+  const sy = (yt - 0.043 + zZ - 0.010) / 2, panelG = new THREE.Group(); panelG.position.set(cx, sy, -0.003); run.add(panelG);
+  { const y1 = yt - 0.015, y0 = zZ - 0.010; run.add(Object.assign(meshBox(w - 2 * T, y1 - y0, 0.043, satin, [cx, (y0 + y1) / 2, -0.0245], { r: 0.0015 }), { name: 'fridgeStrip' })); }
+  { const c = document.createElement('canvas'), W = 1024, H = 128, k = W / 0.160; c.width = W; c.height = H; const q = c.getContext('2d'); q.fillStyle = '#c9ccce'; q.font = '700 24px Arial, Helvetica, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
+    for (const [t, x] of [['ON/OFF', -0.056], ['AUTO/GAS', -0.022], ['AUTO', 0.014], ['GAS', 0.034], ['CHECK', 0.056]]) q.fillText(t, W / 2 + x * k, 26);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.160, 0.020), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.z = 0.0002; m.userData.noPick = true; m.name = 'fridgeStripText'; panelG.add(m); }
+  const keyM = new THREE.MeshStandardMaterial({ color: 0x34363a, roughness: 0.55 }), key = (x, name) => { const k = plate(0.022, 0.0100, 0.0022, 0.0016, keyM); k.position.set(x, -0.0045, 0.0020); k.name = name; panelG.add(k); return k; };
+  const leds = [0.014, 0.034, 0.056].map((x) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0018, 14), new THREE.MeshStandardMaterial({ color: 0x0c160d, roughness: 0.4, emissive: 0x1fd04a, emissiveIntensity: 0 })); l.position.set(x, -0.0045, 0.0004); l.name = 'fridgeLamp'; panelG.add(l); return l; }); leds[2].material.emissive.set(0xff3a1c);
+  const mode = { on: true, gas: false }, press = (k) => { k.position.z = 0.0010; setTimeout(() => { k.position.z = 0.0020; }, 140); playSfx('beep', panelG, { zone: 'camper' }); };
+  const running = () => { const src = activeSource(); return `${mode.on ? (mode.gas ? 'Gas only' : 'Auto') : 'Off'}${mode.on ? ` · running on ${src || 'nothing (no power)'}` : ''}`; };
+  { const k = key(-0.056, 'fridgePowerKey'); registerInteractable(k, { id: 'kitchen.fridgePower', label: 'Fridge on/off', group: G, action: () => { mode.on = !mode.on; press(k); }, state: running, verb: () => (mode.on ? 'Turn off' : 'Turn on') }); }
+  { const k = key(-0.022, 'fridgeModeKey'); registerInteractable(k, { id: 'kitchen.fridgeMode', label: 'Fridge auto/propane', group: G, action: () => { if (mode.on) mode.gas = !mode.gas; press(k); }, state: running, verb: () => (mode.gas ? 'Switch to auto' : 'Switch to propane') }); }
   function activeSource() {
-    if (mode.m === 'off' || !has12V()) return null;
-    if ((mode.m === 'auto' || mode.m === 'ac') && has120V()) return '120V';
-    if ((mode.m === 'auto' || mode.m === 'lp') && hasPropane()) return 'propane';
-    return null;
+    if (!mode.on || !has12V()) return null;
+    return !mode.gas && has120V() ? '120V' : hasPropane() ? 'propane' : null;      // AUTO: shore power or generator first, else propane
   }
   app.onUpdate(() => {
     const src = activeSource();
-    leds[0].material.emissiveIntensity = mode.m === 'auto' && has12V() ? 2 : 0;
-    leds[1].material.emissiveIntensity = src === 'propane' ? 2 : 0;
-    leds[2].material.emissiveIntensity = src === '120V' ? 2 : 0;
+    const live = mode.on && has12V(); [live && !mode.gas, src === 'propane', live && !src].forEach((v, i) => { leds[i].material.emissiveIntensity = v ? 0.10 : 0; });      // CHECK: nothing to run on
     setPropaneDraw('fridge', src === 'propane' ? 1200 : 0);
     setLoad('fridgeBoard', src ? 0.4 : 0);
     for (const [lamp, door] of [[fl, fridge], [fz, freezer]]) { const on = door.raw > 0.004 && has12V(); if (lamp.on !== on) lamp.set(on); }      // each lamp burns while its own door is open and there is power

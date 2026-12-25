@@ -77,7 +77,7 @@ for (const [name, load, fn] of PARTS) {
   if (only && !only.includes(name)) continue;
   try {
     const mod = await load();
-    const t = performance.now();
+    const t = performance.now(); globalThis.__building = name;                  // scripts/shapes.mjs: which shapes belong to which part
     app.parts[name] = await mod[fn](app);
     console.info(`[build] ${name} ${(performance.now() - t).toFixed(0)} ms`);
     try { fixedNormals += repairNormals(app.root); if (!params.has('noweld')) weldAll(app.root); } catch (e) { console.error('[weld] failed', e); }      // each part right away, not all three at the end

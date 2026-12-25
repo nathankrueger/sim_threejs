@@ -202,7 +202,7 @@ export function decalMat(key, w, h, draw, { metal = 0.0, rough = 0.4, emissive =
 }
 
 /** the Ford oval (ford-oval.js) as a picture on its blue field; `letters` false: they stand on it as metal */
-export const fordOvalMat = (letters = true) => (letters ? decalMat('fordOval', 512, 196, (g, w, h) => drawFordOval(g, w, h), { metal: 0.12, rough: 0.2 }) : decalMat('fordField', 1024, 392, (g, w, h) => drawFordOval(g, w, h, { letters: false }), { metal: 0.12, rough: 0.14 }));
+export const fordOvalMat = (letters = true) => (letters ? decalMat('fordOval', 512, 196, (g, w, h) => drawFordOval(g, w, h), { metal: 0.12, rough: 0.2 }) : once('fordField', () => new THREE.MeshStandardMaterial({ name: 'fordField', map: decalTexture('truck_fordField', 1024, 392, (g, w, h) => drawFordOval(g, w, h, { letters: false })), metalness: 0.12, roughness: 0.14 })));      // a solid face, not a sticker: a sticker is drawn a little nearer than it lies, and from a few steps away that covered the raised letters (user: "too dark")
 
 /** Stamped "SUPER DUTY" in body colour — rendered as a subtle lighter glossy layer. */
 export function superDutyStampMat() {

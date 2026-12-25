@@ -51,5 +51,5 @@ function apart(a, b, at = '') {
 export function made(name, fn, args) {
   if (OFF || deep) return fn(...args); const n = turn.get(name) || 0, key = name + ' ' + n; turn.set(name, n + 1);
   if (!tape && shelf.open) { const q = kept.get(key); if (q && SOME?.[0] === 'check') { deep++; const a = flat(fn(...args)), b = flat(full(q[1], arrays)); deep--; const d = apart(a, b); if (d) (shelf.apart ||= []).push(key + ': ' + d); shelf.had++; return full(q[1], arrays); } if (q && (!SOME || SOME.includes(name))) { kept.delete(key); if (q[0] === sum(args)) { shelf.had++; return full(q[1], arrays); } shelf.wrong++; } else shelf.late++; }
-  const check = tape && sum(args), t = tape && performance.now(); deep++; try { const r = fn(...args); shelf.computed++; if (tape) { const ms = performance.now() - t; try { tape.push({ key, check, ms, r: flat(r) }); } catch (e) { tape.push({ key, ms, bad: e.message }); } } return r; } finally { deep--; }
+  const check = tape && sum(args), t = tape && performance.now(); deep++; try { const r = fn(...args); shelf.computed++; if (tape) { const ms = performance.now() - t; try { tape.push({ key, check, ms, part: globalThis.__building, r: flat(r) }); } catch (e) { tape.push({ key, ms, bad: e.message }); } } return r; } finally { deep--; }
 }
