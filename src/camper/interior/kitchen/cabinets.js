@@ -113,7 +113,7 @@ export function buildKitchenCabinets(ctx) {
   const [px0, px1] = L(...KITCHEN.pantryX);
   const [qx0, qx1] = L(...KITCHEN.wardX);
   const [cb0, cb1] = L(...KITCHEN.cubby.x);
-  const fridgeY = [1.852, 3.266];                                  // the fridge stands on a high plain drawer: 16 cm, over a panel to the floor (6518)
+  const fridgeY = [1.852, 3.274];                                  // the fridge stands on a high plain drawer: 16 cm, over a panel to the floor (6518)
   const fDrawerY = [1.648, 1.788];
   // three equal drawers, 32 cm each, under a door of 64 cm (3092)
   const pDrawers = [[1.638, 1.936], [1.974, 2.282], [2.320, 2.618]];
@@ -130,8 +130,6 @@ export function buildKitchenCabinets(ctx) {
   footLine(col, cx0 + 0.001, -(K.xR + 0.497), K.F + 0.0145);      // it ends where the door mat begins (3122, 3069)
   // the band under the ceiling is three sheets: their joints stand over the rear edges of the fridge and of the pantry (5576, 3108)
   for (const x of [KITCHEN.fridgeX[0], KITCHEN.pantryX[0]]) slab(col, [-x - 0.0011, doorTop + 0.004, -0.002], [-x + 0.0011, colTop - 0.004, 0.0005], lmat('edgeDark'), { grain: 'y', cast: false }).name = 'bandJoint';
-  // black trim above the fridge so the black glass reads floor-to-ceiling (3108)
-  slab(col, [fbx0 + 0.008, fridgeY[1] + 0.004, -0.02], [fbx1 - 0.008, doorTop - 0.02, 0.004], lmat('black'));
   carcass(col, fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1], depth);
   carcass(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], depth, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });   // open from top to bottom: no cabinet in this camper has shelves (user; 3108)
   pDrawers.forEach(([a, b]) => carcass(col, px0 + 0.015, px1 - 0.015, a, b, depth));
