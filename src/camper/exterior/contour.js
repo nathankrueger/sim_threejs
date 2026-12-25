@@ -41,7 +41,7 @@ export function aboveSeam(x, y) { const S = C.seam, a = (y - S.rearY - (x - S.st
 /** Height of the line that runs `c` above the seam, at x. */
 export function seamLineAt(x, c) { const S = C.seam; return Math.max(S.rearY + c, Math.min(S.frontY + c, S.rearY + (x - S.stepRearX) * RISE + c * UP)); }
 /** Heights above the seam at which the skin has a row of corners. No more than these: rows narrower than a pixel showed as a line of dots along the nose (8450's view). */
-const LEDGE = (() => { const { from, to } = BODY.belt, steep = 0.053 / (to - from), lean = (u) => Math.atan(6 * u * (1 - u) * steep), L = [0]; let a = 0; for (let u = 0; u <= 0.5; u += 0.001) if (lean(u) >= a + 0.33) { a = lean(u); L.push(u); }
+const LEDGE = (() => { const { from, to } = BODY.belt, steep = 0.053 / (to - from), lean = (u) => Math.atan(6 * u * (1 - u) * steep), L = [0]; let a = 0; for (let u = 0; u <= 0.5; u += 0.001) if (lean(u) >= a + 0.30) { a = lean(u); L.push(u); }
   return [...L, 0.5, ...L.map((u) => 1 - u).reverse()].map((u) => from + (to - from) * u); })();
 /** 1 on the belt, 0 on the wall above the ledge */
 const onBelt = (c) => 1 - ss(c, BODY.belt.from, BODY.belt.to);
@@ -51,7 +51,7 @@ export function bodyHalfWidth(x, y) {
   const s = seamYAt(x), S = C.seam, up = (from) => { const t = Math.min(1, (y - from) / (C.roofY - from)); return BODY.seamHalf - BODY.tumble * (y - from) + BODY.crown * 4 * t * (1 - t); };
   if (y < s) return BODY.seamHalf - BODY.draft * (s - y);
   const top = up(s); if (x <= S.stepRearX - 0.06) return top;
-  const c = aboveSeam(x, y), y0 = S.frontY + BODY.belt.to, u = (BODY.belt.flush - y) / (BODY.belt.flush - y0), e = 0.12, d = u >= e ? u : u <= -e ? 0 : (u + e) ** 2 / (4 * e);      // d: 1 at the ledge, 0 where the wall is back; a soft bend there
+  const c = aboveSeam(x, y), y0 = S.frontY + BODY.belt.to, u = (BODY.belt.flush - y) / (BODY.belt.flush - y0), e = 0.12, d = u <= 0 ? 0 : (u < 2 * e ? u * u / (4 * e) : u - e) / (1 - e);      // d: 1 at the ledge, 0 where the wall is back; a soft bend there
   const wall = top - Math.min(1, d) * BODY.belt.deep * (top - up(S.rearY)); return wall + Math.max(0, BODY.seamHalf - BODY.tumble * c - wall) * onBelt(c);
 }
 
