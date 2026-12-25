@@ -14,8 +14,8 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 375 |
-| fixed?: probably, but nothing on record proves it | 67 |
+| fixed: the code, the notes or a commit shows it | 377 |
+| fixed?: probably, but nothing on record proves it | 65 |
 | in progress: being worked on, or not yet committed | 2 |
 | open: not started | 2 |
 | **Total** | **446** |
@@ -552,11 +552,11 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 437 | 12-24 21:50 | 686 | sticks out too far. its a white 120V AC outlet on its side, the lid should flip up | Propane and outside hatches | fixed |
 | 438 | 12-24 21:53 | 687 | the happijack remote in the cupboard looks like this | Entry and screen door | fixed |
 | 439 | 12-25 07:51 | 688 | shape of the wheel looks really off | Truck cab | fixed |
-| 440 | 12-25 07:53 | 689 | that little edge on the camper is real, but you have it as a hard clean 90 degree whihch isn't real | Camper shell, roof and trim | fixed? |
+| 440 | 12-25 07:53 | 689 | that little edge on the camper is real, but you have it as a hard clean 90 degree whihch isn't real | Camper shell, roof and trim | fixed |
 | 441 | 12-25 07:56 | 690 | you have it as a little thing hanging down | Kitchen | fixed |
 | 442 | 12-25 07:56 | 690 | Please also add a white cubby on the freezer door | Kitchen | fixed |
 | 443 | 12-25 07:58 | 691 | plz fix | Truck cab | fixed |
-| 444 | 12-25 07:59 | 692 | the phone is low res now | Camera, walking, performance | fixed? |
+| 444 | 12-25 07:59 | 692 | the phone is low res now | Camera, walking, performance | fixed |
 | 445 | 12-25 08:01 | 694 | x key should cause explode to happen | Buttons and controls (UI) | fixed |
 | 446 | 12-25 08:04 | 695 | lighting on ford badge is wrong and too dark | Truck body | fixed |
 
