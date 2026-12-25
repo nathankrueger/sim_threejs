@@ -248,7 +248,7 @@ export const OPENINGS = {
     furnaceVent:  { wall: 'left', x: -0.255, y: 1.733 },
     shoreInlet:   { wall: 'left', x: -0.638, y: 1.742 },
     cityWater:    { wall: 'left', x: -1.182, y: 1.742 },
-    flipCover:    { wall: 'right', x: 0.010, y: 1.613 },   // small box with a flip lid (3128, 2824, 9458)
+    outlet:       { wall: 'right', x: 0.015, y: 1.612 },   // 120 V outlet lying on its side under a flip-up lid (owner; 3128, 6070, 9458, 5546)
     sewerOutlet:  { x: -1.672, z: -0.982, y: CAMPER.rearLowerBottomY },   // on the underside, straight under the drain in the plumbing bay (5911: 21 cm in from the side)
   },
   speakers: [ // passenger side exterior speakers

@@ -58,7 +58,7 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
 
 ### Which side is which
 I worked this out from the photos: when the truck faces **right** in a photo, you're looking at its **passenger** side.
-- **Passenger (curb) side:** side awning, kitchen, fridge vent, propane, battery, generator cubby, 2 exterior speakers. Photos 1370, 1518, 1957, 2824, 5546, 9458.
+- **Passenger (curb) side:** side awning, kitchen, fridge vent, propane, battery, generator cubby, 120 V outlet lying on its side under a flip-up lid (owner), 2 exterior speakers. Photos 1370, 1518, 1957, 2824, 5546, 9458.
 - **Driver side:** dinette exit window, water heater, utilities, plumbing bay. Photos 5421, 5683, 8489.
 - **Rear wall:** ladder on the driver side, entry door just right of center. Photos 5813, 5597, 5911.
 

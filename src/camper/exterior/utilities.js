@@ -10,9 +10,9 @@ import { sys } from '../../core/systems.js';
 import { onWall, labelPlane } from './util.js';
 import { surfacePoint } from './contour.js';
 import { markDynamic } from './merge.js';
-import { sealantRing, joined } from './hatch-parts.js';
+import { joined } from './hatch-parts.js';
+import { buildOutlet } from './outlet.js';
 import { RoundedBoxGeometry } from '../../core/geomfast.js';
-import { skinMat, toned } from './hatch-skin.js';
 import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 
 const U = OPENINGS.utilities, rboxGeo = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 1, r);
@@ -125,13 +125,7 @@ export function buildUtilities(app, group) {
     plate.position.z = 0.0150; w.add(plate);
     group.add(w);
   }
-  // ---- low on the passenger wall a small white box with a flip lid (3128, 9458, 2824, 5546); what it covers cannot be seen in any photo, so it is only a shape
-  {
-    const u = U.flipCover, w = onWall('right', u.x, u.y, 0), W = 0.120, D = 0.045; w.name = 'flipCover'; group.add(w);
-    const side = new THREE.Shape([[0, 0.0405], [D - 0.003, 0.0405], [D, 0.0380], [D, 0.0335], [D - 0.0025, 0.0320], [D - 0.0010, 0.0290], [D + 0.0008, 0.0255], [D + 0.0008, 0.0215], [D - 0.0020, 0.0190], [D - 0.0030, 0.0060], [D - 0.0080, -0.0290], [D - 0.0060, -0.0335], [D - 0.0060, -0.0370], [D - 0.0110, -0.0385], [0, -0.0405]].map((p) => new THREE.Vector2(...p)));      // ledge, hinge roll, sloping lid with its lip
-    const b = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: W - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 2 }).rotateY(-Math.PI / 2).translate(W / 2 - 0.0015, 0, 0), skinMat()); toned(b.geometry); b.castShadow = b.receiveShadow = true; w.add(b);
-    w.add(sealantRing(W, 0.081, 0.002, { seed: 3, band: 0.004 }));
-  }
+  buildOutlet(app, group);
   // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, the white backing plate of the rear tie-down with two bolts and a red warning. All in the
   // rig's own coordinates, because the gelcoat's light under there goes by the place on the body (core/gloss.js)
   {
