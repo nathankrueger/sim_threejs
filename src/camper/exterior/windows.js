@@ -320,7 +320,7 @@ function buildCabThru(app, group) {
   const reveal = new THREE.Mesh(frameGeometry(w + 0.01, h + 0.01, 0.006, WALL_T + 0.02, { r: 0.06, rIn: 0.055 }), rubber);
   reveal.position.z = -WALL_T / 2; root.add(reveal);
   // from the room the pane is a dark mirror: behind it is only the dark gap to the truck's cab, before it the step's floor and the curtains (3105, 3107). The same glass as the fridge's doors, drawn only from close by
-  if (!app.lite) { const glass = darkGlass(app, w + 0.004, h + 0.004, { maxDist: 1.7 }); glass.rotation.y = Math.PI; glass.position.z = -0.0090; markDynamic(glass); root.add(glass); }
+  if (!app.lite) { const glass = darkGlass(app, w + 0.004, h + 0.004, { maxDist: 1.7 }); glass.rotation.y = Math.PI; glass.position.z = -0.0090; glass.userData.noCast = true; markDynamic(glass); root.add(glass); }
   return {};
 }
 
