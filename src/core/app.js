@@ -53,7 +53,7 @@ export class App {
     // touch devices default to the 'mobile' preset (lower resolution, no AO/bloom/mirrors, 2k HDR)
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     this.quality = new URLSearchParams(location.search).get('q') || (this.isTouch ? 'mobile' : 'high');
-    beginAttempt(this.quality === 'mobile');             // did the last one die while loading?
+    beginAttempt(this.quality === 'mobile', !new URLSearchParams(location.search).get('q')); if (attempt.small) this.quality = 'mobile';             // did the last one die while loading? is this an old computer?
     this.envSize = this.quality === 'mobile' ? 512 : 1024;
     this.lite = this.quality === 'low' || this.quality === 'mobile';
     this.time = 0; // seconds since start
