@@ -194,7 +194,7 @@ export function buildKitchenCabinets(ctx) {
   boxProjectUV(foot, 0.9, { grainAxis: 'y' }); { const m = new THREE.Mesh(foot, wp); m.castShadow = m.receiveShadow = true; m.name = 'partitionFoot'; root.add(m); }      // below the wing floor only as deep as the basement
   slab(root, [K.partX[0] - 0.0005, yFoot, K.KF - 0.0065], [K.partX[1] + 0.0004, K.ceil(0, K.KF) + 0.005, K.KF + 0.0035], wood(), { grain: 'y' }).name = 'partitionEdge';      // 1 cm deep, as wide as the partition and flush with its paper (3101, 2817): the paper shows from every side but its own
   mosaicStrip(root);
-  ctx.radioMount = { z: 1.005, y: K.CT + 0.286 };
+  ctx.radioMount = { z: 0.970, y: K.CT + 0.292 };               // 3091: 0.831 to 1.104, 2.566 to 2.686
 
   buildCounter(root);
   paperTowel(root);

@@ -1,9 +1,9 @@
 // FURRION wall stereo on the rear-facing bulkhead at the forward end of the
 // kitchen counter, just right of the wood-framed bed opening (photos 3085, 4465):
-// glossy black body, FURRION logo + CD slot + eject, SEL/1·MENU, AUX/2, BT/3·RDM,
-// AM/FM/4·RPT, DISC/USB/5, ⏏/6 button column, round control: silver VOLUME ring
-// around a white pad (ZONE 1 / ZONE 2 / ZONE 3, ◀◀ ▶▶, ▶II, ■, mute), round power
-// button, bottom strip AUX · headphone · HDMI IN · USB · RESET · MIC. Below: black
+// three layers of black (glossy bar with a framed badge, disc slot and eject key; middle with the clock and six rows of
+// double keys; lower bar with AUX · headphone · HDMI IN · USB · RESET · MIC), one bright line, a big round control: silver
+// VOLUME ring round six silver keys (ZONE 1 / 2 / 3, phone, mute, light/OK) and a pad with play, stop, back, forward; a round
+// power key over it. Below: black
 // 120 V outlet (left) and the USB/12 V "Station"; a small wooden holder box sits
 // on the counter under them. Plays a generative station; ZONE 1 = the two round
 // speakers in the rear dinette bench (3095), ZONE 2 = the exterior speakers on
@@ -13,7 +13,8 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { audioCtx, Source, noiseBuffer, playSfx } from '../../core/audio.js';
 import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
-import { K, lmat, meshBox, plate, lcd, wood, slab } from './kit.js';
+import { K, lmat, meshBox, boxGeo, mergeAt, plate, lcd, wood, slab } from './kit.js';
+import { furrion } from './kitchen/furrion.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 
 const SOURCES = [
@@ -41,49 +42,51 @@ export function buildRadio(ctx) {
   mount.position.set(K.bulkX - 0.001, RADIO.y, RADIO.z);
   mount.rotation.y = -Math.PI / 2;
   root.add(mount);
-  const S9 = 0.93;                                  // body ≈ 0.28 × 0.144 m (outlet plate for scale, 4465)
-  const g = new THREE.Group(); g.name = 'radio'; g.userData.mergeKids = true; g.scale.setScalar(S9); mount.add(g);
+  const g = new THREE.Group(); g.name = 'radio'; g.userData.mergeKids = true; mount.add(g);
   const gloss = new THREE.MeshPhysicalMaterial({ color: 0x080809, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06 });
-  const W = 0.30, H = 0.155;
-  const body = plate(W, H, 0.04, 0.006, gloss); body.position.z = 0.04; body.name = 'radioBody'; g.add(body);
-  const F = 0.0405;                                // just proud of the body face (plate face at z 0.04)
-  // flat details are decals (polygonOffset) so nothing is coplanar with the glossy face
   const decal = (color, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.85, metalness: metal, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const dBlack = decal(0x0b0b0c), dSteel = decal(0x9da0a3, 1);
-  const flat = (w, h, m, x, y, z = F) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.userData.noPick = true; return q; };
-  // top strip: logo, CD slot, eject
-  txt(g, 'FURRION', -0.105, 0.064, { w: 0.06, size: 22, color: '#d8d8d8', z: F });
-  g.add(flat(0.17, 0.003, dBlack, 0.0, 0.062), flat(0.012, 0.006, dBlack, 0.12, 0.062));
-  g.add(flat(W - 0.01, 0.0015, dSteel, 0, 0.052), flat(W - 0.01, 0.0015, dSteel, 0, -0.048));
-  // display (left area of the main face)
-  const disp = lcd(0.09, 0.03, 270, 90, { glow: 0.8 }); disp.mesh.position.set(-0.085, 0.015, F + 0.001); g.add(disp.mesh);
-  // button column (6 rows × 2)
-  const COL = [['SEL', '1/MENU'], ['AUX', '2'], ['BT', '3/RDM'], ['AM/FM', '4/RPT'], ['DISC/USB', '5'], ['⏏', '6']];
-  const btn = {};
-  COL.forEach(([a, b], r) => {
-    const y = 0.038 - r * 0.014;
-    for (const [i, lbl] of [[0, a], [1, b]]) {
-      const m = meshBox(0.024, 0.009, 0.003, new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.35 }), [0.0 + i * 0.026, y, F + 0.002], { cast: false });
-      g.add(m); btn[lbl] = m;
-      txt(g, lbl, i * 0.026, y, { w: 0.022, size: 14, z: F + 0.0037 });
-    }
-  });
-  // round control: silver volume ring, white pad with zones/transport, power
-  const cx = 0.098, cy = 0.002;
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.012, 48).rotateX(Math.PI / 2), mat('satinNickel')); ring.position.set(cx, cy, F + 0.0065); ring.userData.noMerge = true; g.add(ring);
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.004, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xeeeeec, roughness: 0.35 })); pad.position.set(cx, cy, F + 0.0135); g.add(pad);
-  const center = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.002, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf6f6f4, roughness: 0.3 })); center.position.set(cx, cy, F + 0.0175); g.add(center);
-  [['ZONE 1', -0.024, 0.016], ['ZONE 2', 0.0, 0.028], ['ZONE 3', 0.024, 0.016], ['◀◀', -0.026, -0.002], ['▶▶', 0.026, -0.002], ['▶II', 0, 0.01], ['■', 0, -0.012], ['🔇', 0, -0.027]].forEach(([s, dx, dy]) => txt(g, s, cx + dx, cy + dy, { w: 0.022, size: 14, color: '#444', z: F + 0.016 }));
-  txt(g, '−  VOLUME  +', cx, -0.057, { w: 0.05, size: 14, z: F });
-  const pwr = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.005, 24).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.3, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }));
-  pwr.position.set(0.133, 0.058, F + 0.003); g.add(pwr);
-  // bottom strip jacks
-  [['AUX', -0.055, 'jack'], ['🎧', -0.04, 'jack'], ['HDMI IN', -0.015, 'hdmi'], ['USB', 0.015, 'usb'], ['RESET', 0.04, 'pin'], ['MIC', 0.055, 'pin']].forEach(([s, x, k]) => {
-    txt(g, s, x, -0.056, { w: 0.02, size: 13, z: F });
-    g.add(k === 'hdmi' ? flat(0.014, 0.005, dBlack, x, -0.066) : k === 'usb' ? flat(0.011, 0.004, dSteel, x, -0.066) : (() => { const c = new THREE.Mesh(new THREE.CircleGeometry(k === 'jack' ? 0.0025 : 0.0008, 12), dBlack); c.position.set(x, -0.066, F); return c; })());
-  });
+  const dBlack = decal(0x0b0b0c), flat = (w, h, m, x, y, z) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.userData.noPick = true; return q; };
+  // face 265 × 125 mm, square corners, 1 cm off the wall. Every place below was read off 4465, in millimetres from the upper left corner: X, Y give metres from the middle
+  const W = 0.265, H = 0.125, X = (x) => x / 1000 - W / 2, Y = (y) => H / 2 - y / 1000, box = (x0, x1, y0, y1, z0, z1) => [boxGeo((x1 - x0) / 1000, (y1 - y0) / 1000, z1 - z0, { tile: 0.5 }), [(X(x0) + X(x1)) / 2, (Y(y0) + Y(y1)) / 2, (z0 + z1) / 2]];
+  const solidOf = (list, m, name) => { const o = new THREE.Mesh(mergeAt(list), m); o.name = name; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  // glossy bar on top, 2.5 mm proud of the rest, notched for the disc slot and the eject key; glass-black middle; dull lower bar
+  const body = solidOf([box(0, 265, 0, 98, 0, 0.0100), box(0, 265, 0, 13.4, 0.0100, 0.0125), box(0, 68.7, 13.4, 18, 0.0100, 0.0125), box(201, 213.5, 13.4, 18, 0.0100, 0.0125), box(225.5, 265, 13.4, 18, 0.0100, 0.0125), box(213.9, 225.1, 13.8, 17.8, 0.0100, 0.0121)], gloss, 'radioBody');
+  const low = solidOf([box(0, 265, 98, 125, 0, 0.0108), ...Array.from({ length: 6 }, (_, r) => [120.8, 141.3].map((x) => box(x, x + 20.1, 29.6 + r * 9.97, 34.9 + r * 9.97, 0.0100, 0.0106))).flat()], lmat('black'), 'radioKeys');
+  { const [slotG, at] = box(68.7, 201, 13.4, 17.9, 0.0100, 0.0102), slot = new THREE.Mesh(slotG, lmat('blackMatte')); slot.position.set(...at); slot.name = 'radioSlot'; g.add(slot); }
+  const cx = X(216.4), cy = Y(76), px = X(241.2), py = Y(35);                          // wheel, power button
+  solidOf([box(0, 184, 97.4, 99.2, 0.0100, 0.0113), box(248, 265, 97.4, 99.2, 0.0100, 0.0113)], mat('chromeIndoor'), 'radioLine');      // one bright line that runs into the wheel
+  // clock and station: blue characters that glow through the black glass, no window to be seen while they are off (3101, 3091)
+  const disp = lcd(0.09, 0.03, 270, 90, { glow: 0.8 }); disp.mat.roughness = 0.12; disp.mesh.position.set(X(58), Y(52), 0.0103); g.add(disp.mesh);
+  // all print in one picture, 6 dots to the millimetre; the badge is cut out of it for the bar on top
+  { const c = document.createElement('canvas'); c.width = 1590; c.height = 750; const q = c.getContext('2d'); q.scale(6, 6); q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round';
+    const T = (t, x, y, h, col = '#777a7d', k = 1.28) => { q.save(); q.translate(x, y); q.scale(k, 1); q.fillStyle = col; q.font = `400 ${h}px Arial, Helvetica, sans-serif`; q.fillText(t, 0, 0); q.restore(); };
+    [['SEL', '1/MENU'], ['AUX', '2'], ['BT', '3/RDM'], ['AM/FM', '4/RPT'], ['DISC/USB', '5'], ['', '6']].forEach(([a, b], r) => { const y = 32.4 + r * 9.97; T(a, 130.8, y, 3.0); T(b, 151.3, y, 3.0); });
+    q.strokeStyle = q.fillStyle = '#777a7d'; q.lineWidth = 0.32; q.beginPath(); q.moveTo(129.3, 83.1); q.quadraticCurveTo(129.8, 82.6, 129.8, 81.7); q.quadraticCurveTo(129.9, 80.7, 130.8, 80.7); q.quadraticCurveTo(131.7, 80.7, 131.8, 81.7); q.quadraticCurveTo(131.8, 82.6, 132.3, 83.1); q.closePath(); q.stroke(); q.fillRect(130.4, 83.4, 0.8, 0.5);      // the bell on the sixth key
+    [['AUX', 81.8], ['HDMI IN', 116.3], ['USB', 141.5], ['RESET', 160.2], ['MIC', 173]].forEach(([t, x]) => T(t, x, 103.9, 2.3)); T('−  VOLUME  +', 210, 115.8, 2.2, '#8a8d90', 1.35);
+    q.strokeStyle = '#8e9194'; q.lineWidth = 0.4; q.beginPath(); q.arc(96.5, 103.6, 1.1, Math.PI, 0); q.stroke(); q.fillStyle = '#8e9194'; q.fillRect(95.0, 103.5, 0.7, 1.1); q.fillRect(97.3, 103.5, 0.7, 1.1);
+    const hole = (x, r, rim) => { q.fillStyle = '#020202'; q.beginPath(); q.arc(x, 108.6, r, 0, 7); q.fill(); if (rim) { q.strokeStyle = rim; q.lineWidth = 0.55; q.stroke(); } }; hole(81.8, 2.5, '#3a3c3e'); hole(96.5, 2.9, '#c3c6c8'); q.fillStyle = '#c3c6c8'; hole(96.5, 1.3, '#6c6f71'); hole(160.2, 0.8); hole(173, 0.8);
+    for (const [x, w, kind] of [[116.3, 15.4, 'hdmi'], [141.5, 13.4, 'usb']]) { q.beginPath(); if (kind === 'hdmi') { q.moveTo(x - w / 2, 106); q.lineTo(x + w / 2, 106); q.lineTo(x + w / 2, 109.4); q.lineTo(x + w / 2 - 2.4, 111.6); q.lineTo(x - w / 2 + 2.4, 111.6); q.lineTo(x - w / 2, 109.4); q.closePath(); } else q.rect(x - w / 2, 106, w, 5.6); q.fillStyle = '#050505'; q.fill(); q.strokeStyle = '#c3c6c8'; q.lineWidth = 0.6; q.stroke(); q.fillStyle = '#26282a'; q.fillRect(x - w / 2 + 2, kind === 'hdmi' ? 108.4 : 107.2, w - 4, 1.5); }
+    q.fillStyle = '#8e9194'; q.beginPath(); q.moveTo(217.7, 16.9); q.lineTo(221.3, 16.9); q.lineTo(219.5, 14.7); q.fill();
+    q.fillStyle = '#3f4244'; q.fillRect(13.4, 3.8, 47.6, 9.2); q.strokeStyle = '#191b1c'; q.lineWidth = 0.7; q.strokeRect(13.4, 3.8, 47.6, 9.2); furrion(q, 15.4, 6.1, 4.75, '#0f1011'); furrion(q, 15.2, 5.8, 4.75, '#c9cccd');
+    q.strokeStyle = '#6d7073'; q.lineWidth = 0.55; q.beginPath(); q.arc(241.2, 35.2, 1.9, -0.95, Math.PI + 0.95); q.moveTo(241.2, 32.6); q.lineTo(241.2, 35); q.stroke();      // the sign on the power key
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const cut = (x0, x1, y0, y1, z) => { const p = new THREE.PlaneGeometry((x1 - x0) / 1000, (y1 - y0) / 1000), uv = p.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0)) / 265, 1 - (y1 - uv.getY(i) * (y1 - y0)) / 125); return [p, [(X(x0) + X(x1)) / 2, (Y(y0) + Y(y1)) / 2, z]]; };
+    const m = new THREE.Mesh(mergeAt([cut(12, 63, 3, 13.4, 0.0126), cut(213, 226, 13.8, 17.8, 0.0122), cut(118, 164, 27, 88, 0.0107), cut(76, 262, 101, 119, 0.0109), cut(238, 244.4, 31.8, 38.2, 0.0127)]), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'radioPrint'; m.userData.noPick = true; g.add(m); }
+  // the wheel stands 2.5 cm out of the face (3091, 2338): black drum, silver volume ring, inside it six silver keys and a round pad, all in one disc
+  const turn = (pts, m, name) => { const o = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), 64).rotateX(Math.PI / 2), m); o.position.set(cx, cy, 0.0100); o.name = name; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const drum = turn([[0.0345, 0], [0.0341, 0.0145], [0.0330, 0.0150]], lmat('black'), 'radioDrum'), ring = turn([[0.0322, 0.0150], [0.0330, 0.0156], [0.0330, 0.0228], [0.0322, 0.0240], [0.0286, 0.0246], [0.0279, 0.0240], [0.0278, 0.0225]], mat('satinNickel'), 'radioVolume'); ring.userData.noMerge = true;
+  const pad = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const q = c.getContext('2d'), k = 512 / 0.0558 / 1000, ink = '#8a8c8e'; q.translate(256, 256); q.scale(k, k); q.fillStyle = '#e3e4e4'; q.fillRect(-29, -29, 58, 58); q.strokeStyle = '#1c1d1e'; q.lineWidth = 0.55; q.beginPath(); q.arc(0, 0, 19.2, 0, 7); q.stroke(); q.beginPath(); q.arc(0, 0, 27.6, 0, 7); q.stroke();
+    for (const d of [-28, 28, 90, 151, 209, 270]) { const s = Math.sin(d * Math.PI / 180), o = -Math.cos(d * Math.PI / 180); q.beginPath(); q.moveTo(s * 19.2, o * 19.2); q.lineTo(s * 27.6, o * 27.6); q.stroke(); }
+    q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = q.strokeStyle = ink; const on = (deg, turned, f) => { q.save(); q.rotate(deg * Math.PI / 180); q.translate(0, -23.4); if (turned) q.rotate(Math.PI); f(); q.restore(); }, T = (t, h) => () => { q.scale(1.2, 1); q.font = `400 ${h}px Arial, Helvetica, sans-serif`; q.fillText(t, 0, 0); };
+    on(-59, false, T('ZONE 1', 3.3)); on(0, false, T('ZONE 2', 3.3)); on(59, false, T('ZONE 3', 3.3)); on(240, true, T('OK', 2.6)); q.lineWidth = 0.4;
+    on(232, true, () => { q.beginPath(); q.arc(0, 0, 0.9, 0, 7); q.stroke(); for (let i = 0; i < 8; i++) { q.rotate(Math.PI / 4); q.beginPath(); q.moveTo(0, 1.4); q.lineTo(0, 2.1); q.stroke(); } }); on(120, true, () => { q.lineWidth = 0.9; q.beginPath(); q.arc(-1.8, -1.6, 2.6, 0.1, 1.5); q.stroke(); q.lineWidth = 0.35; q.beginPath(); q.arc(0.6, -0.6, 1.7, -1.5, 0); q.stroke(); });
+    on(180, true, () => { q.beginPath(); q.moveTo(-2.4, -0.8); q.lineTo(-1.4, -0.8); q.lineTo(-0.1, -1.9); q.lineTo(-0.1, 1.9); q.lineTo(-1.4, 0.8); q.lineTo(-2.4, 0.8); q.fill(); q.lineWidth = 0.35; q.beginPath(); q.moveTo(1.0, -0.8); q.lineTo(2.6, 0.8); q.moveTo(2.6, -0.8); q.lineTo(1.0, 0.8); q.stroke(); });
+    const tri = (x, y, s) => { q.beginPath(); q.moveTo(x - s * 1.1, y - 1.35); q.lineTo(x + s * 1.1, y); q.lineTo(x - s * 1.1, y + 1.35); q.fill(); }; tri(-1.8, -13.6, 1); q.fillRect(0.2, -14.9, 0.9, 2.6); q.fillRect(1.8, -14.9, 0.9, 2.6); for (const s of [-1, 1]) { tri(s * 11.8, 0, s); tri(s * 13.9, 0, s); } q.fillRect(-1.4, 12.4, 2.8, 2.8);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.Mesh(new THREE.CircleGeometry(0.0279, 64), new THREE.MeshStandardMaterial({ name: 'radioPad', map: t, metalness: 0.35, roughness: 0.42 })); o.position.set(cx, cy, 0.0328); o.receiveShadow = true; o.name = 'radioPad'; g.add(o); return o; })();
+  // round power key over the wheel: silver, a red glow while the radio waits, white when it plays (4465, 3101, 3091)
+  const pwr = new THREE.Mesh(new THREE.LatheGeometry([[0.0088, 0], [0.0088, 0.0022], [0.0080, 0.0031], [0.0048, 0.0032], [0.0044, 0.0026], [0, 0.0024]].map((q) => new THREE.Vector2(...q)), 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.3, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }));
+  pwr.position.set(px, py, 0.0100); g.add(pwr);
   // 120 V outlet (black, left) + USB/12 V "Station" under the radio (4465), unscaled on the mount
-  const rw = W * S9, rh = H * S9;
+  const rw = W, rh = H;
   const out = new THREE.Group(); out.name = 'outlet120'; out.userData.static = true; out.position.set(-rw / 2 - 0.013, -rh / 2 - 0.006 - 0.062, 0); mount.add(out);
   out.add(plate(0.078, 0.124, 0.006, 0.004, gloss));
   out.add(meshBox(0.04, 0.07, 0.004, new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.4 }), [0, 0, 0.003], { cast: false }));
@@ -150,7 +153,7 @@ export function buildRadio(ctx) {
   const setVol = (v) => { S.vol = Math.max(0, Math.min(10, v)); ring.rotation.z = -S.vol * 0.25; if (bus && S.on) bus.gain.setTargetAtTime((S.vol / 10) * 0.55, audioCtx().currentTime, 0.05); draw(); };
   const setZone = (i) => { S.zones[i] = !S.zones[i]; if (zoneGain[i]) zoneGain[i].gain.setTargetAtTime(S.zones[i] ? (i === 1 ? 1.4 : 1) : 0, audioCtx().currentTime, 0.1); playSfx('beep', g, { zone: 'camper', volume: 0.2 }); draw(); };
   app.devices.radio = { power, isOn: () => S.on };
-  registerInteractable([body, ring, pad, center, pwr, ...Object.values(btn)], {
+  registerInteractable([body, low, drum, ring, pad, pwr], {
     id: 'media.radio', label: 'Furrion stereo', group: G,
     action: () => power(!S.on),
     state: () => (S.on ? `${SOURCES[S.src].name} · vol ${S.vol} · zones ${S.zones.map((z, i) => (z ? i + 1 : '')).join('') || '—'}` : 'Off'),
@@ -175,12 +178,12 @@ export function buildRadio(ctx) {
       x.fillText(`Z${S.zones.map((z, i) => (z ? i + 1 : '-')).join('')}`, w - 8, 70);
     }
     disp.update();
-    disp.mat.emissiveIntensity = S.on ? 0.8 : 0;
-    pwr.material.emissiveIntensity = S.on ? 0.6 : 0;
+    disp.mat.emissiveIntensity = S.on ? 0.8 : 0; disp.mesh.visible = S.on;
   }
   draw();
   app.onUpdate(() => {
     if (S.on && !has12V()) power(false);
+    pwr.material.emissive.setHex(S.on ? 0xffffff : 0xff1c10); pwr.material.emissiveIntensity = has12V() ? (S.on ? 0.6 : 0.30) / Math.max(0.6, app.renderer.toneMappingExposure) : 0;
     setLoad('radio', S.on ? 1.5 + S.vol * 0.3 : 0);
     if (S.hiss) S.hiss.gain.value = S.on ? SOURCES[S.src].hiss : 0;
   });
