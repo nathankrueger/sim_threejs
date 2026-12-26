@@ -1,8 +1,7 @@
 // The two cabinets at the foot of the bed: the cubby under the TV on the passenger's side (3080, 3083, 3088 to 3090), the closet on the driver's (3081, 3085). In the cubby's end sits a round speaker.
 import * as THREE from 'three';
 import { matTiled } from '../../../core/materials.js';
-import { K, lmat, boxGeo, makeRun, faceFrame, flamePanel, hollowBox, hingedDoor, tipDoor, slab, mergeAt, ceilWall } from '../kit.js';
-import { CEIL } from '../../../layout.js';
+import { K, lmat, boxGeo, makeRun, faceFrame, flamePanel, hollowBox, hingedDoor, tipDoor, slab, mergeAt, ceilWall, topBead } from '../kit.js';
 import { E, P, zW, zIn, CLOSET_X, CLOSET_Z, CUBBY_X, CUBBY_TOP, LEDGE_Z, TV_BOX, ledgeOak, place } from './common.js';
 
 // cubby under the TV (passenger, 3083, 3089, 3090): stands above the mattress,
@@ -41,12 +40,7 @@ export function buildCloset({ root }) {
   side([x1 - 0.014, zs - 0.0040], [x1 - 0.0006, zW - 0.003], wp).name = 'closetSide';      // its end sits inside the wood: flush with it, it shone past the edge as a dotted line. Papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   const bead = lmat('jointBead');
   place(root, mergeAt([[boxGeo(x1 - E - 0.014, 0.0105, 0.0050, { r: 0.0018, tile: 0.5 }), [(E + x1 - 0.014) / 2, 2.536, -zW + 0.0022]], [boxGeo(0.0095, 2.531 - P, 0.0030, { tile: 0.5 }), [E + 0.0060, (P + 2.531) / 2, -zW + 0.0012]]]), bead, 'closetMoulding').castShadow = false;
-  { // the pale bead where face and side meet the ceiling (3081, 3085; user)
-    const h = 0.0075, bar = (len, x, q, along, tilt) => { const m = slab(root, [x - (along ? len / 2 : h / 2), 0, q - (along ? h / 2 : len / 2)], [x + (along ? len / 2 : h / 2), h, q + (along ? h / 2 : len / 2)], bead, { r: 0.002, cast: false }); m.position.y = K.ceil(x, q) - h / 2 + 0.001; m.rotation[along ? 'z' : 'x'] = tilt; m.name = 'ceilingBead'; };
-    bar(x1 - x0, (x0 + x1) / 2, -z + h / 2, true, Math.atan((K.ceil(x1, z) - K.ceil(x0, z)) / (x1 - x0))); bar(zW - z + h, x1 + h / 2, -(zW + z - h) / 2, false, -Math.atan(CEIL.side)); }
-  { // a ribbed black corner piece behind the upper edge of the opening, pointing down (3081; what it holds is not to be seen)
-    const s = new THREE.Shape([[-0.0085, 0.022], [-0.0085, 0], [-0.0015, -0.0310], [0.0015, -0.0310], [0.0085, 0], [0.0085, 0.022]].map((q) => new THREE.Vector2(...q))), rib = (a) => [new THREE.BoxGeometry(0.0014, 0.0300, 0.0120), [a * 0.0040, -0.0120, 0.0100], [-0.10, 0, a * -0.15]];
-    place(root, mergeAt([[new THREE.ExtrudeGeometry(s, { depth: 0.0040, bevelEnabled: false }), [0, 0, 0]], rib(-1), rib(1)]), lmat('black'), 'closetCorner').position.set(1.692, hole[3], -zs - 0.0130); }
+  topBead(root, [[x0, -z], [x1, -z], [x1, -zW + 0.001]]);      // the pale bead where face and side meet the ceiling (3081, 3085; user). Nothing hangs in the closet behind the opening's upper edge (user)
   hingedDoor({ run, x0: hole[0] - 0.010, x1: hole[1] + 0.010, y0: hole[2] - 0.010, y1: hole[3] + 0.010, hinge: 'right', over: 0.010, catches: 'side', id: 'bed.closet', label: 'Cabover closet (driver side)', group: 'Bed', pull: { vertical: true } });
 }
 

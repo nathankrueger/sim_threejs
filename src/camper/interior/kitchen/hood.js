@@ -82,7 +82,7 @@ export function buildHood(ctx) {
   const rpm = new Smoother(0, 2.5);
   const whoosh = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1400 }, { type: 'peaking', frequency: 380, Q: 2, gain: 5 }], gain: 0.5, object: g, zone: 'camper', refDistance: 0.8 });
   const motor = toneLoop({ type: 'triangle', frequency: 118, gain: 0.04, object: g, zone: 'camper', filter: { type: 'lowpass', frequency: 500 } });
-  registerInteractable([fanBtn, fanSign, shell], {
+  registerInteractable([fanBtn, fanSign], {      // each button by itself, like the lamp's; the hood itself does nothing (user)
     id: 'kitchen.hoodFan', label: 'Range hood fan', group: G,
     action: () => { st.fan = st.fan ? 0 : 2; playSfx('click', g, { zone: 'camper' }); },
     state: () => (st.fan === 0 ? 'Off' : st.fan === 1 ? 'Low' : 'High'),

@@ -157,6 +157,19 @@ export function ceilBead(parent, x, d, z0, z1) {
   const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'ceilingBead'; m.receiveShadow = true; parent.add(m); return m;
 }
 
+/**
+ * The same bead round the top of a cabinet that reaches the ceiling: along its faces `path` ([x, z] of each corner, the room on the left hand of the way), 7.5 mm proud, its lower edge rounded, mitred at the
+ * corners. It follows the cloth, which hangs 3 mm above ceil(): a straight bar 2 mm short of it showed a strip of wood between bead and cloth (user, 2026-12-26).
+ */
+export function topBead(parent, path) {
+  const W = 0.0075, UP = 0.0042, PROFILE = [[0, -0.0042], [W - 0.0022, -0.0042], [W - 0.0007, -0.0036], [W, -0.0020], [W, UP]], at = [], v = [], ix = [], out = path.slice(1).map(([x, z], i) => { const dx = x - path[i][0], dz = z - path[i][1], l = Math.hypot(dx, dz); return [-dz / l, dx / l]; });
+  path.forEach(([x, z], i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i)], k = 1 / (1 + a[0] * b[0] + a[1] * b[1]); at.push([x, z, (a[0] + b[0]) * k, (a[1] + b[1]) * k]); if (path[i + 1]) for (let j = 1; j < 14; j++) at.push([x + (path[i + 1][0] - x) * j / 14, z + (path[i + 1][1] - z) * j / 14, ...out[i]]); });
+  const n = PROFILE.length; for (const [x, z, ox, oz] of at) for (const [o, y] of PROFILE) v.push(x + ox * o, K.ceil(x + ox * o, z + oz * o) + y, z + oz * o);
+  for (let i = 0; i + 1 < at.length; i++) for (let j = 0; j + 1 < n; j++) { const a = i * n + j, b = a + n; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (const [i, turn] of [[0, 0], [at.length - 1, 1]]) { const o = v.length / 3, r = i * n; for (let j = 0; j < n; j++) v.push(...v.slice((r + j) * 3, (r + j) * 3 + 3)); for (let j = 1; j + 1 < n; j++) ix.push(...(turn ? [o, o + j + 1, o + j] : [o, o + j, o + j + 1])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lmat('jointBead')); m.name = 'ceilingBead'; m.receiveShadow = true; parent.add(m); return m;
+}
 /** The same bead along a joint of the side wall (side 1: passenger, -1: driver): a strip 8.5 mm wide and 3 mm thick on the wall, below a path [[x, y], ...] that runs forward. `lean(x, y)`: how far the wall stands in. */
 export function wallBead(parent, side, path, lean = () => 0) {
   const v = [], ix = [], n = path.length, W = 0.0085, at = path.map(([x, y], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [[x - dy / l * 0.004, y + dx / l * 0.004], [x + dy / l * W, y - dx / l * W]]; });      // [a little beyond the joint, the free edge]

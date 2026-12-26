@@ -59,3 +59,16 @@ test('the TV is screwed to its arm and the arm to the wall', { timeout: 100000 }
   });
   console.log(`   ${r.count} positions (TV end of the arm: ${r.at.join('; ')}); air at most: plate to TV ${r.worst.back.toFixed(2)} mm, wall plate to box ${r.worst.wall.toFixed(2)} mm, inside a joint ${r.worst.joint.toFixed(2)} mm`); assert.deepEqual(r.bad, []);
 });
+
+test('the pale bead round the closet beside the bed closes up to the ceiling cloth', { timeout: 100000 }, async (t) => {
+  // it ended 2 mm below the cloth, and a strip of dark wood showed between the two (user, 2026-12-26). Looked at from the bed as one does, from below upward: once the bead has begun, only bead or cloth may follow
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&nobatch&only=camperExterior,camperInterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'), { K } = await import('/src/camper/interior/kit.js'), { CLOSET_X, CLOSET_Z, E } = await import('/src/camper/interior/bed/common.js'), { acceleratePicking } = await import('/src/truck/merge.js'), V = (...q) => new THREE.Vector3(...q), M = app.root.matrixWorld, ray = new THREE.Raycaster(), bad = []; app.root.updateMatrixWorld(true); acceleratePicking(app.root);
+    const list = []; app.root.traverse((o) => { if (o.isMesh && o.visible && o.geometry?.attributes?.position) list.push(o); }); let seen = 0;
+    const look = (x, z, ox, oz, name) => { let any = false; for (const [far, low] of [[0.35, 0.22], [0.15, 0.30], [0.60, 0.12]]) { const eye = V(x + ox * far, K.ceil(x, z) - low, z + oz * far).applyMatrix4(M); let bead = false; for (let k = 0; k <= 60; k++) { const q = V(x, K.ceil(x, z) - 0.018 + k * 0.0005, z).applyMatrix4(M); ray.set(eye, q.sub(eye).normalize()); const h = ray.intersectObjects(list, false)[0], m = [h?.object.material].flat()[0]?.name || ''; if (/jointBead/.test(m)) { bead = any = true; seen++; } else if (bead && !/ceilingFelt/.test(m)) { bad.push(`${name}: ${m} above the bead at x ${x.toFixed(2)}, z ${z.toFixed(2)}`); break; } } } if (!any) bad.push(`${name}: no bead at x ${x.toFixed(2)}, z ${z.toFixed(2)}`); };      // from one direction or another something may stand in the way
+    for (let x = E + 0.11; x < CLOSET_X - 0.01; x += 0.03) look(x, -CLOSET_Z, 0, 1, 'front'); for (let z = CLOSET_Z + 0.02; z < 1.04; z += 0.02) look(CLOSET_X, -z, 1, 0, 'side');
+    return { seen, bad: [...new Set(bad)] };
+  });
+  console.log(`   the bead was hit ${r.seen} times`); assert.ok(r.seen > 200); assert.deepEqual(r.bad.slice(0, 6), []);
+});
