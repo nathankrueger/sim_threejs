@@ -6,9 +6,10 @@ import { roundedRectShape } from '../core/geom.js';
 import { TM } from './mats.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { DM, label, labelMesh, vent } from './dash-kit.js';
+import { boxN } from './console-flank.js';
 import { fillet, lerp } from './sculpt.js';
 
-const HALF = 0.1450, TOP = 1.1540, FOOT = 0.8100;                 // the board: half width, upper and lower edge
+const TOP = 1.1540, FOOT = 0.8000;                               // the board's upper and lower edge; at its sides it follows the tan flanks, which spread toward the floor (a straight board left a black wedge there)
 const FRAME = { a: 0.1375, b0: 1.0290, b1: 1.1330, cut: 0.0220 }, HOLE = { a: 0.1235, b0: 1.0470, b1: 1.1185, cut: 0.0200 };      // half width, heights, corners cut off at the foot
 const six = ({ a, b0, b1, cut }, r) => fillet([[-a + cut, b0], [a - cut, b0], [a, b0 + cut], [a, b1], [-a, b1], [-a, b0 + cut]], r, 4);
 const path = (P) => new THREE.Path(P.map((p) => new THREE.Vector2(...p)));
@@ -17,7 +18,7 @@ const path = (P) => new THREE.Path(P.map((p) => new THREE.Vector2(...p)));
 export function buildConsoleRear(parent, x, board) {
   const g = new THREE.Group(); g.name = 'consoleRear'; g.position.x = x; g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))); parent.add(g);
   const put = (o, name, a = 0, b = 0, c = 0) => { o.position.set(a, b, c); o.name = name; o.receiveShadow = true; g.add(o); return o; }, plate = (shape, c, d, bevel, m, name) => put(slab(shape, d, bevel, m, 2), name, 0, 0, c), box = (a, b, w, h, r) => roundedRectShape(w, h, r, { cx: a, cy: b });
-  const back = box(0, (TOP + FOOT) / 2, 2 * HALF, TOP - FOOT, 0.006); back.holes.push(path(six(HOLE, 0.005).reverse())); plate(back, 0, 0.012, 0.0030, board, 'consoleRearEnd');
+  const ys = Array.from({ length: 12 }, (_, i) => lerp(FOOT, TOP, i / 11)), back = shapeFrom([...ys.map((y) => [boxN(y) - 0.0006, y]), ...ys.slice().reverse().map((y) => [0.0006 - boxN(y), y])]); back.holes.push(path(six(HOLE, 0.005).reverse())); plate(back, 0, 0.012, 0.0030, board, 'consoleRearEnd');
   const ring = shapeFrom(six(FRAME, 0.006)); ring.holes.push(path(six(HOLE, 0.005).reverse())); plate(ring, 0.0042, 0.006, 0.0018, DM.frame(), 'consoleRearFrame');
   // the vents end at the panel between them; outside they follow the frame's cut corner
   for (const s of [-1, 1]) { const a0 = 0.0545, a1 = HOLE.a, edge = (b) => { const out = a1 - Math.max(0, HOLE.b0 + HOLE.cut - b) + 0.001; return s > 0 ? [a0, out] : [-out, -a0]; }; vent(g, { a0: s > 0 ? a0 : -a1, a1: s > 0 ? a1 : -a0, b0: HOLE.b0, b1: HOLE.b1, n: 6, c: -0.0010, tab: 0.032, tabAt: [s * 0.0880, 1.0820], edge, ends: false }); }

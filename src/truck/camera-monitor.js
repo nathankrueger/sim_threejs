@@ -55,7 +55,7 @@ export function buildMonitor(app, parent, socket) {
   }
   return { group: g, update(t, powered, dim) {
     const now = !on || !powered ? 'off' : seen() ? 'live' : 'none'; if (now !== was) { was = now; say(now === 'none' ? 'NO SIGNAL' : ''); guides.visible = now === 'live'; last = -1; if (now !== 'live') lit.map = idle.texture; }
-    if (now === 'live') { shoot(t); if (rt) lit.map = rt.texture; lit.color.setScalar(0.85); } else lit.color.setScalar(now === 'off' ? 1 : dim); guides.material.color.setScalar(dim);
+    if (now === 'live') { shoot(t); if (rt) lit.map = rt.texture; lit.color.setScalar(0.85); } else lit.color.setScalar(dim); guides.material.color.setScalar(dim);
   } };
 }
 /** a plane drawn in x (right) and y (up) laid onto the monitor's face: right becomes z, up becomes x */

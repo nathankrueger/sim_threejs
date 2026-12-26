@@ -9,7 +9,7 @@ import { rbox, roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { TM } from './mats.js';
 import { bead, cap as fan, dense, fillet, gridOn, lerp, loft, relief, sdf, ss } from './sculpt.js';
-import { DM, knob, label, labelMesh, skin } from './dash-kit.js';
+import { DM, knob, label, labelMesh, lamp, skin } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 
 const X0 = 3.5, YT = 1.3335, CREASE = 1.1745, LOW = { L: 1.066, R: 1.004 };                                     // panel's top, crease and lower edge
@@ -60,7 +60,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     // from the parking brake a shallow step runs down and toward the middle (5490)
     // beside the stack the block's face draws back a little and passes behind the panel with the four keys, which stands 1 to 2 cm in front of it (7875, 5806)
     const zS = -0.1836, drawn = (u, y) => 0.0060 * ss(0.270, 0.1900, u) * ss(1.140, 1.196, y);
-    const nf = (u, y) => X0 - drawn(u, y) - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0035, 0.0035, f(u, y))), 0);
+    const nf = (u, y) => X0 - drawn(u, y) - (u > 0.700 && y > 1.305 ? lerp(xL(Math.min(y, YT), yCrease(-u)), behind(y, yCrease(-u)), ss(0.700, 0.716, u)) : xL(y, yCrease(-u))) - rect.reduce((m, f, i) => Math.max(m, deep[i] * ss(-0.0050, 0.0045, f(u, y))), 0);
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3185, 1.2760], [0.3060, 1.3030], [0.2200, 1.3090], [0.1400, 1.3110], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
     const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [0.7470, 1.3610], [-zO, 1.3420]];      // (its outer top stays inside the flat part of the corner piece behind it)
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
@@ -84,12 +84,13 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     plate(roundedRectShape(0.1280, 0.0780, 0.0085), 0.0040, 0.012, 0.0024, DM.satin(), 'lampPanel', H, 3);
     surf([-0.0610, -0.0585, 0.0585, 0.0610].map((x, q) => Array.from({ length: 25 }, (_, i) => [x, 0.0355 - i * 0.00092, 0.0040 + (q % 3 ? 0.0011 * Math.max(0, Math.sin((i / 24) * Math.PI * 8 - 0.6)) : 0) + 0.00015])), [0, 0, 1], DM.satin(), 'lampRib', H);
     plate(roundedRectShape(0.1215, 0.0465, 0.0070, { cx: 0, cy: -0.0130 }), 0.0056, 0.006, 0.0012, DM.piano(), 'lampPlate', H);
-    const hk = knob(0.0172, 0.0125, { slots: 44, bevel: 0.10 }); hk.position.set(-0.0145, -0.0150, 0.0054); hk.name = 'headlampKnob'; H.add(hk); out.controls.headlightKnob = hk;
+    const hk = knob(0.0172, 0.0125, { grip: DM.dull(), slots: 44, bevel: 0.10 });      // black grip under a bright rim (5490)
+    hk.position.set(-0.0145, -0.0150, 0.0054); hk.name = 'headlampKnob'; H.add(hk); out.controls.headlightKnob = hk;
     const fog = new THREE.Group(); fog.position.set(-0.0145, -0.0150, 0.0176); fog.name = 'fogButton'; H.add(fog); { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0116, 0.0024, 36), DM.piano()); c.rotation.x = Math.PI / 2; c.name = 'fogCap'; fog.add(c); } decal(label('fog', 110, 110, ICON.fog), 0.0120, 0.0120, 0, 0, 0.0014, 'fogIcon', fog); out.controls.fogBtn = fog;
     decal(label('lampSun', 70, 70, ICON.lampSun), 0.0080, 0.0080, -0.0330, 0.0030, 0.0060, 'lampSun', H);
     // which key is which (manual, p. 112; signs read in 5490): at the left the cargo lamp over the tailgate (pressed twice), at the right the spot lamp of the left mirror over that of the right one
     out.controls.cargoBtn = key(H, -0.0500, -0.0050, 0.0150, 0.0178, 0.0068, 'cargoLamp', ICON.cargoLamp, tilt); key(H, -0.0500, -0.0236, 0.0150, 0.0178, 0.0068, 'tailgate', ICON.tailgate, tilt);
-    decal(label('lampPos', 90, 250, ICON.lampPos), 0.0128, 0.0356, 0.0142, -0.0130, 0.0060, 'lampPositions', H);
+    decal(label('lampPos', 90, 250, ICON.lampPos), 0.0128, 0.0356, 0.0142, -0.0130, 0.0060, 'lampPositions', H); ['off', 'parking', 'auto', 'on'].forEach((m, i) => add(lamp('head' + m, 'amber', 0.0027, 0.0016), H, 0.0086, -0.0130 + 0.0178 - (32 + i * 62) / 250 * 0.0356, 0.0061, 'lampPosition'));      // one lamp beside each position, lit where the knob stands: off, parking, auto, on
     key(H, 0.0312, -0.0045, 0.0158, 0.0178, 0.0068, 'dimUp', ICON.dimUp, tilt); key(H, 0.0312, -0.0230, 0.0158, 0.0178, 0.0068, 'dimDn', ICON.dimDn, tilt);
     key(H, 0.0505, -0.0040, 0.0158, 0.0178, 0.0068, 'spotLeft', ICON.spotLeft, tilt); key(H, 0.0505, -0.0225, 0.0158, 0.0178, 0.0068, 'spotRight', ICON.spotRight, tilt);
     // parking brake lever; the pedal rocker beside it, higher and nearer the middle

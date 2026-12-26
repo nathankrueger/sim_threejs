@@ -52,7 +52,7 @@ export function buildCabinKeys(app, { interior, cab, engine }) {
   control('trailerGain.minus', 'Trailer brake gain −', K.tbcMinus, () => S.trailer(-0.5), () => S.gain.toFixed(1)); control('trailerGain.plus', 'Trailer brake gain +', K.tbcPlus, () => S.trailer(0.5), () => S.gain.toFixed(1));
   let squeeze = 0; S.squeezed = () => squeeze > 0; control('trailerBrake', 'Trailer brake levers', K.brakeLever, () => { squeeze = 1.6; S.say(`TBC gain ${S.gain.toFixed(1)} · manual`, 1.6); }, () => (squeeze > 0 ? 'Squeezed: brake lamps on' : 'Released'), { verb: () => 'Squeeze', sound: 'click' });
   control('parkBrake', 'Parking brake', K.parkBrake, () => { S.brakeKey(); click(dash, 'latch', 0.8); }, () => (S.parkBrake ? 'Applied' : 'Released'), { verb: () => (S.parkBrake ? 'Push to release' : 'Pull') });
-  let pedals = 0, pedalsAt = 0; control('pedals', 'Pedal position', K.pedalRocker, () => { pedals = pedals ? 0 : 1; }, () => (pedals ? 'Closer to the driver' : 'All the way back'), { verb: () => 'Move' });
+  let pedalsAt = 0; control('pedals', 'Pedal position', K.pedalRocker, () => { S.pedals = S.pedals ? 0 : 1; }, () => (S.pedals ? 'Closer to the driver' : 'All the way back'), { verb: () => 'Move' });
   control('dimmer.up', 'Instrument lights brighter', K.dimUp, () => S.dimmer(1), () => `${S.dim} of ${DIM}`); control('dimmer.down', 'Instrument lights darker', K.dimDn, () => S.dimmer(-1), () => `${S.dim} of ${DIM}`);
   control('clusterPage', 'Cluster page (▲ OK ▼ MENU BACK)', [K.w_up, K.w_ok, K.w_down, K.w_menu, K.w_back], () => S.nextPage(), () => (interior.screens.page() ? 'Diesel measurements' : 'General measurements'), { verb: () => 'Next page' });
   const horn = [415, 523].map((frequency) => toneLoop({ type: 'sawtooth', frequency, gain: 0.30, filter: { type: 'lowpass', frequency: 2600 }, object: cab.mirrors.fl.fold, zone: 'any', refDistance: 2.5 })); let honk = 0;
@@ -87,7 +87,7 @@ export function buildCabinKeys(app, { interior, cab, engine }) {
       S.tick(dt); if (squeeze > 0) squeeze -= dt; if (honk > 0 && (honk -= dt) <= 0) horn.forEach((h) => h.setLevel(0, 0.03));
       const now = `${S.version} ${engine.ignition()} ${engine.running()}`; if (now !== was) { was = now; relight(); if (bus) bus.gain.setTargetAtTime(level(), audioCtx().currentTime, 0.1); }
       blow = near(blow, engine.ignition() ? S.blower(sys.outsideF ?? 60) : 0, dt * 1.6); if (Math.abs(blow - heard) > 0.004 || (blow === 0 && heard)) { heard = blow; air.setLevel(blow ** 1.4); }
-      if (pedalsAt !== pedals) { pedalsAt = near(pedalsAt, pedals, dt * 3); if (Math.abs(pedalsAt - pedals) < 0.002) pedalsAt = pedals; for (const [p, x] of rest) p.position.x = x - 0.055 * pedalsAt; }
+      if (pedalsAt !== S.pedals) { pedalsAt = near(pedalsAt, S.pedals, dt * 3, 0.002); for (const [p, x] of rest) p.position.x = x - 0.055 * pedalsAt; }
       band();
     },
   };

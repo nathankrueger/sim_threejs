@@ -19,7 +19,7 @@ import { buildFootwells } from './footwell.js';
 import { buildMonitor } from './camera-monitor.js';
 import { buildRearWall } from './rear-wall.js';
 import { buildSeats } from './seats.js';
-import { buildOverhead, headY, print } from './overhead.js';
+import { buildOverhead, print } from './overhead.js';
 
 const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
 
@@ -92,7 +92,6 @@ export async function buildInterior(app, root, { cab }) {
   const headliner = mat('headliner');
   buildOverhead(g, cab, out);                                  // headliner, overhead console, sensor cover, mirror, visors (overhead.js)
   buildRearWall(g, cab, floorY);
-  const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.12), null); dome.position.set(2.3, headY(2.3, 0) - 0.004, 0); g.add(dome); out.lamps.dome = dome;
   const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x3b3b3d, roughness: 0.66, side: THREE.DoubleSide });
   // pillar trims with grab handles and tweeters, sills, seals and the rails over the doors: aperture.js
 

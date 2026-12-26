@@ -178,6 +178,7 @@ Publish these from the owning module; call them with optional chaining (`app.dev
 | `jacks` | exterior | `extendAll()`, `retractAll()`, `stop()`, `state()` |
 | `door.entry` | exterior | `isOpen()` |
 | `truck` | truck | `start()`, `stop()`, `isRunning()`, `rpm()` |
+| `cab` | truck | what the dash's keys have set: `climate`, `drive`, `mode`, `dim`, `locked`, `says` … (`truck/cabin-state.js`) |
 | `tv`, `radio` | interior | `power(on)`, `isOn()` |
 
 **Light ids crossing modules**, controlled with `getLight(id)` from `lights.js`:
@@ -199,7 +200,7 @@ Publish these from the owning module; call them with optional chaining (`app.dev
   | battery disconnect (inside, by the door) | `sys.batteryDisconnect` |
 
 ## HUD groups
-`Truck`, `Truck Lights`, `Entry`, `Kitchen`, `Dinette`, `Bed`, `Bath`, `Windows`, `Climate`, `Water`, `Power`, `Lights`, `Media`, `Roof`, `Awnings`, `Compartments`, `Exterior`, `Jacks`.
+`Truck`, `Truck Dash`, `Truck Lights`, `Entry`, `Kitchen`, `Dinette`, `Bed`, `Bath`, `Windows`, `Climate`, `Water`, `Power`, `Lights`, `Media`, `Roof`, `Awnings`, `Compartments`, `Exterior`, `Jacks`.
 
 ## Verification
 `node scripts/shot.mjs <spec>… [--out=shots/x --w --h --qs="only=truck&noao"]` starts Vite and headless Chrome and saves PNGs.
@@ -228,6 +229,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole); the TV off its arm, or air in one of the arm's joints |
 | `stays` | gas struts and stays (list in `src/core/stays.js`): each end within 2 mm of the part it is fastened to over the whole movement, no stretching, nothing passed through |
 | `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield; anything of the cab that comes through the pane's inner face (`behindPane`, `PANE`), the mirror's foot not touching it, the Ford oval cut off (builds the cab in plain node with `tests/fake-page.mjs`, no browser, 4 s) |
+| `cabin` | anything of the cab's inside that stands out of the cab (a corner 9 m up was a tan pole through the roof), and keys of the dash that do nothing or not what Ford's manual says (no browser, 5 s) |
 | `sides` | controls beside each other that work the wrong side: every control is pressed once, and of two of one kind within 12 cm the one nearer the driver's side must work what is on the driver's side (the window switches in the driver's door were swapped) |
 | `doorseams` | the truck's door panels: parts that come through each other at a flat angle, places one can look through, surfaces bent more sharply than their triangles, bare paint where the tan panel belongs (no browser, 15 s; `DOORS=all` prints every number and place) |
 | `labels` | lettering in the cab that is cut off at the edge of its picture or lies under the part it is printed on |

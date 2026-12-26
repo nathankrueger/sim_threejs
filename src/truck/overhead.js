@@ -163,6 +163,14 @@ export function buildOverhead(g, cab, out) {
     legend(label('airbagLamp', 300, 48, (k, w, h) => { k.fillStyle = '#4b86ff'; k.font = '700 34px "Arial Narrow", Arial'; k.fillText('PASSENGER AIRBAG', w / 2, h / 2 + 2, w - 8); }), 0.0330, 0.0053, 0.1085, 0.0230, 0.00095, 'airbagLamp'); legend(label('airbagOff', 210, 60, ICON.airbagOff), 0.0260, 0.0074, 0.1085, -0.0215, 0.00095, 'airbagOff');
   }
 
+  // ---- lamp over the rear bench (manual, p. 118: "above the rear seat", pressed to switch it): two frosted lenses in a flat black frame, a key between them. Its shape is inferred
+  {
+    const X = 1.980, L = new THREE.Group(), e = 0.03; L.name = 'rearLamp'; L.position.set(X, headY(X, 0) + 0.0010, 0); L.rotation.z = Math.atan((headY(X + e, 0) - headY(X - e, 0)) / (2 * e)); g.add(L);
+    const flat = (w, h, r, d, b, m, x, z, y, name) => { const o = slab(small(w, h, r, 5), d, b, m, 2); o.geometry.rotateX(Math.PI / 2); o.position.set(x, y, z); return put(L, o, name); };
+    flat(0.0860, 0.1760, 0.0160, 0.0120, 0.0040, plastic, 0, 0, -0.0060, 'rearLampFrame'); out.lamps.dome = [-1, 1].map((s) => flat(0.0600, 0.0560, 0.0080, 0.0050, 0.0016, null, 0, s * 0.0480, -0.0076, 'rearLampLens'));
+    out.overhead.rear = flat(0.0340, 0.0260, 0.0040, 0.0050, 0.0014, DM.key(), 0, 0, -0.0078, 'rearLampKey'); const t = labelMesh(label('rearLamp', 84, 70, ICON.allLamps), 0.0120, 0.0100); t.rotation.set(Math.PI / 2, 0, Math.PI / 2); t.position.y = -0.0081; put(L, t, 'mapLampIcon');
+  }
+
   // ---- sensor cover: one moulded pod between headliner and glass, its underside nearly level, with a wide hollow and in the middle of that a flat wedge framed by a fine line; slots in the hollow's slope
   // on the driver's side (5490, 7874, 0111). Its own frame: x forward along its face, y toward the driver, +n down into the cab
   {

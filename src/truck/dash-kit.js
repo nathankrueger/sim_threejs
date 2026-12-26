@@ -21,7 +21,7 @@ export const DM = {
   frame: () => std('dashFrame', { color: 0x38383a, roughness: 0.38, metalness: 0.15 }),
   piano: () => std('dashPiano', { color: 0x070708, roughness: 0.12, metalness: 0.2 }),
   cavity: () => std('dashCavity', { color: 0x030303, roughness: 0.95, side: THREE.DoubleSide }),
-  vane: () => std('dashVane', { color: 0x222326, roughness: 0.38, metalness: 0.1 }),
+  vane: () => std('dashVane', { color: 0x34363a, roughness: 0.34, metalness: 0.2 }),
   key: () => std('dashKey', { color: 0x17181a, roughness: 0.5 }),
   dull: () => std('dashRubber', { color: 0x161617, roughness: 0.78 }),
   /** soft pad and airbag cover: fine pebble, uv in metres (grainUV); the airbag cover uses it half as fine (7664) */
@@ -215,13 +215,14 @@ export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = nu
   const cx = (a0 + a1) / 2, h = b1 - b0, add = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.receiveShadow = true; parent.add(m); return m; }, at = edge || (() => [a0, a1]);
   const well = [[a0 - 0.002, b0 - 0.002], [a1 + 0.002, b0 - 0.002], [a1 + 0.002, b1 + 0.002], [a0 - 0.002, b1 + 0.002], [a0 - 0.002, b0 - 0.002]];
   add(new THREE.Mesh(skin(well.map(([x, y]) => [[x, y, c - 0.003], [x, y, c - 0.052], [cx, (b0 + b1) / 2, c - 0.052]]), [0, 0, 1]), DM.cavity()), 0, 0, 0, 'ventWell');
-  const bs = b0 + sill, pos = [], idx = [], quad = (P) => { const k = pos.length / 3; pos.push(...P.flat()); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }, dh = Math.sin(0.20) * 0.024;
+  const bs = b0 + sill, dark = [[], []], lit = [[], []], quad = (P, [pos, idx] = dark) => { const k = pos.length / 3; pos.push(...P.flat()); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }, dh = Math.sin(0.20) * 0.024;
   for (let i = 0; i < n; i++) {                                 // a blade: nose 1.5 mm high at z = 0, falling 0.2 rad toward the back
     const y = bs + ((b1 - bs) * (i + 0.42)) / n, [p, q] = at(y), T = 0.00075, z = c - 0.005, zb = z - 0.024;
-    quad([[p, y - T, z], [q, y - T, z], [q, y + T, z], [p, y + T, z]]); quad([[p, y + T, z], [q, y + T, z], [q, y + dh + T, zb], [p, y + dh + T, zb]]); quad([[q, y - T, z], [p, y - T, z], [p, y + dh - T, zb], [q, y + dh - T, zb]]);
+    quad([[p, y - T, z], [q, y - T, z], [q, y + T, z], [p, y + T, z]], lit); quad([[p, y + T, z], [q, y + T, z], [q, y + dh + T, zb], [p, y + dh + T, zb]]); quad([[q, y - T, z], [p, y - T, z], [p, y + dh - T, zb], [q, y + dh - T, zb]]);
   }
-  if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]]); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]]); }
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, DM.vane()), 0, 0, 0, 'ventVane'); }
+  if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]], lit); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]], lit); }
+  // the blades' noses and the sill catch the light, behind them it is dark (7875, 5490): lit all through, their tops showed as a row of pale wedges
+  for (const [[pos, idx], m] of [[lit, DM.vane()], [dark, DM.cavity()]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, m), 0, 0, 0, 'ventVane'); }
   const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h + 0.0044, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
   const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
   add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');

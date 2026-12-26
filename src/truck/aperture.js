@@ -139,7 +139,7 @@ function pillarTrims(root, cab, { pillarTrim, headliner }) {
   {
     const tw = new THREE.Group(); tw.name = 'tweeter'; tw.position.set(...TW); tw.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(TN).normalize()); root.add(tw);
     const o = new THREE.Mesh(new THREE.LatheGeometry([[0.0285, -0.0160], [0.0340, -0.0060], [0.0318, -0.0006], [0.0306, 0.0004], [0.0296, 0.0001], [0.0291, -0.0014]].map(([r, z]) => new THREE.Vector2(r, z)), 36), pillarTrim); o.geometry.rotateX(Math.PI / 2); o.name = 'tweeterRim'; o.castShadow = o.receiveShadow = true; tw.add(o);
-    const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#17181a'; k.fillRect(0, 0, W, H); k.fillStyle = '#75777b'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 5.4, 5.4); }), 0.0585, 0.0585); gr.position.z = -0.0006; gr.name = 'tweeterGrille'; tw.add(gr);
+    const gr = labelMesh(label('tweeterR', 220, 220, (k, W, H) => { k.beginPath(); k.arc(W / 2, H / 2, W / 2 - 2, 0, 7); k.clip(); k.fillStyle = '#1b1c1e'; k.fillRect(0, 0, W, H); k.fillStyle = '#54565a'; for (let y = 2; y < H; y += 9) for (let x = (y % 18) / 2; x < W; x += 9) k.fillRect(x, y, 5.4, 5.4); }), 0.0585, 0.0585); gr.position.z = -0.0006; gr.name = 'tweeterGrille'; tw.add(gr);
   }
   return S.filter((_, i) => !line[i].extra);
 }

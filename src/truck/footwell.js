@@ -68,7 +68,7 @@ function liner(s) {
 /** all of it, in the truck's own coordinates */
 export function buildFootwells(g, { floorY, carpet, print }) {
   const put = (geo, m, name, cast = false) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; }, felt = DM.felt(); carpet.userData.room = INSIDE;      // the toe board reaches past the light zone of the cab
-  const lm = std('matLiner', { color: 0x2b2b2d, roughness: 0.62, bumpScale: 3.2 }); lm.bumpMap = grooves();
+  const lm = std('matLiner', { color: 0x38383a, roughness: 0.62, bumpScale: 3.2 }); lm.map = lm.bumpMap = grooves();      // the sheet darkens the grooves as well: in the shade of the footwell relief alone hardly showed (5491). Its plain grey (0.6) is allowed for in the colour
   for (const s of [-1, 1]) {
     const L = s < 0, k = L ? 'L' : 'R', f = S[k], at = (x) => f.skin(x, f.low(x)), wall = wallN[k];
     // carpet: from under the console's skirt down the tunnel's side, over the floor, up the toe board
