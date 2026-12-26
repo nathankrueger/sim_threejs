@@ -47,7 +47,7 @@ export function buildKitchenCabinets(ctx) {
   const { app, root } = ctx, goodsIn = behindDoors(app);
   const base = lowPart(ctx), col = tallColumn(ctx, goodsIn), up = uppers(ctx, goodsIn);
   partition(root); buildCounter(root); buildTowelHolder(root);
-  ctx.radioMount = { z: 0.970, y: 2.627 };               // 3091: 0.831 to 1.104, 2.566 to 2.686
+  ctx.radioMount = { z: 0.973, y: 2.6225 };              // 4465, 2796, 3101, 3107
   solid(app, [K.partX[1], K.F, K.KB - 0.03], [K.bulkX, K.CT, K.zR]);
   solid(app, [K.xR, K.F, K.KF - 0.02], [K.partX[1], K.CEIL, K.zR]);
   return { base, col, up };

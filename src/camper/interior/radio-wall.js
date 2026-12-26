@@ -17,7 +17,7 @@ const pad = (w, h, d, r, b, seg = 3) => new THREE.ExtrudeGeometry(roundedRectSha
 /** the screw caps of the wooden parts on the kitchen's walls: brown-grey plastic domes, 14 mm across (4465, 2338, 3096) */
 export const screwCap = () => lathe([[0.0070, 0], [0.0069, 0.0012], [0.0060, 0.0030], [0.0040, 0.0043], [0, 0.0049]], 20);
 /** what is dark in a hole: a flat dark shape on the face, never drawn thinner than it is */
-let hole; const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'socketHole', color: 0x050505, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+let hole; const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'socketHole', color: 0x050505, roughness: 0.9 }));
 
 /** the wall's own frame: x = the world's z, y = its y, z out of the wall into the room */
 export function buildRadioWall({ root }) {
@@ -37,10 +37,10 @@ function outlet(g, add) {
   const FACE = 0.0068, B = [0.0166, 0.0076];
   const plate = add(g, pad(0.070, 0.114, 0.0055, 0.0030, 0.0042, 4), gloss, 'outletPlate');
   const dull = new THREE.MeshStandardMaterial({ name: 'outletFace', color: 0x212426, roughness: 0.62 }), face = add(g, pad(0.0331, 0.0666, FACE, 0.0016, 0.0007, 2), dull, 'outletFace');
-  const holes = [[new THREE.ShapeGeometry(roundedRectShape(0.0341, 0.0676, 0.0020), 3), [0, 0, 0.0056]]];      // the fine dark gap round the face
+  const holes = [[new THREE.ShapeGeometry(roundedRectShape(0.0341, 0.0676, 0.0020), 3), [0, 0, 0.0059]]];      // the fine dark gap round the face
   const earth = new THREE.Shape(); earth.moveTo(-0.0029, -0.0027); earth.lineTo(0.0029, -0.0027); earth.lineTo(0.0029, 0); earth.absarc(0, 0, 0.0029, 0, Math.PI); earth.closePath();
-  for (const [slots, hole] of [[0.0253, 0.0126], [-0.0170, -0.0291]]) holes.push([new THREE.PlaneGeometry(0.0026, 0.0088), [-0.0064, slots, FACE + 0.0001]], [new THREE.PlaneGeometry(0.0026, 0.0073), [0.0066, slots + 0.0004, FACE + 0.0001]], [new THREE.ShapeGeometry(earth, 6), [0, hole, FACE + 0.0001]]);
-  holes.push([new THREE.PlaneGeometry(B[0] + 0.0012, 2 * B[1] + 0.0026), [0, -0.0004, FACE + 0.0001]], [new THREE.PlaneGeometry(0.0018, 0.0024), [0.0116, -0.0306, FACE + 0.0001]]);      // the buttons' well; the little window of its lamp
+  for (const [slots, hole] of [[0.0253, 0.0126], [-0.0170, -0.0291]]) holes.push([new THREE.PlaneGeometry(0.0026, 0.0088), [-0.0064, slots, FACE + 0.0004]], [new THREE.PlaneGeometry(0.0026, 0.0073), [0.0066, slots + 0.0004, FACE + 0.0004]], [new THREE.ShapeGeometry(earth, 6), [0, hole, FACE + 0.0004]]);
+  holes.push([new THREE.PlaneGeometry(B[0] + 0.0012, 2 * B[1] + 0.0026), [0, -0.0004, FACE + 0.0004]], [new THREE.PlaneGeometry(0.0018, 0.0024), [0.0116, -0.0306, FACE + 0.0004]]);      // the buttons' well; the little window of its lamp
   add(g, mergeAt(holes), holeMat(), 'outletHoles').castShadow = false;
   add(g, mergeAt([0.0484, -0.0484].map((y) => [lathe([[0.0037, 0], [0.0033, 0.0010], [0.0018, 0.0016], [0, 0.0018]], 16), [0, y, 0.0054]])), gloss, 'outletScrews');
   // TEST cuts the power and RESET jumps out; pressed, it is on again
@@ -66,8 +66,8 @@ function station(g, add) {
     disc(-10.6, -0.4, 1.9, '#1d2b40'); disc(-11.1, 0.1, 0.8, '#41566f'); q.restore();
     disc(s, 0, 15.8, '#0e0f10'); disc(s, 0, 10.6, '#090909'); const w = q.createLinearGradient(s - 10, 0, s + 10, 0); w.addColorStop(0, '#1a1c1c'); w.addColorStop(1, '#47504d'); disc(s, 0, 10.2, w); q.save(); q.beginPath(); q.arc(s, 0, 10.2, 0, 7); q.clip(); disc(s + 1.0, -0.4, 7.4, '#0b0b0b'); q.fillStyle = '#8d8a80'; q.fillRect(s - 8.6, -7.6, 5.4, 8.6); q.fillStyle = '#6b4a2b'; q.fillRect(s - 8.6, 1.0, 5.4, 1.4); disc(s - 5.6, 5.2, 1.7, '#8f5f3c'); disc(s - 5.8, 5.4, 0.7, '#d9a27a'); q.restore();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const W = 0.106, H = c.height / k / 1000, cut = (sh, x, y, z) => { const p = new THREE.ShapeGeometry(sh, 10), P = p.attributes.position, uv = p.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, (P.getX(i) + x) / W + 0.5, (P.getY(i) + y) / H + 0.5); return [p, [x, y, z]]; }, round = new THREE.Shape().absarc(0, 0, 0.0158, 0, Math.PI * 2);
-    const m = new THREE.Mesh(mergeAt([cut(roundedRectShape(0.018, 0.0045, 0.001), 0.0018, 0.0172, T + 0.0002), cut(roundedRectShape(0.018, 0.0045, 0.001), 0.0018, -0.0172, T + 0.0002), cut(round, -X, 0, T + 0.0003), cut(round, X, 0, T + 0.0003)]), new THREE.MeshStandardMaterial({ name: 'usbStationPrint', map: t, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'usbStationPrint'; m.receiveShadow = true; g.add(m); }
-  add(g, lathe([[0.0131, T + 0.0002], [0.0129, T + 0.0014], [0.0120, T + 0.0022], [0.0108, T + 0.0018], [0.0104, T + 0.0002]], 36).translate(X, 0, 0), mat('chromeIndoor'), 'socketRim');
+    const m = new THREE.Mesh(mergeAt([cut(roundedRectShape(0.018, 0.0045, 0.001), 0.0018, 0.0172, T + 0.0005), cut(roundedRectShape(0.018, 0.0045, 0.001), 0.0018, -0.0172, T + 0.0005), cut(round, -X, 0, T + 0.0006), cut(round, X, 0, T + 0.0006)]), new THREE.MeshStandardMaterial({ name: 'usbStationPrint', map: t, roughness: 0.6 })); m.name = 'usbStationPrint'; m.receiveShadow = true; g.add(m); }
+  add(g, lathe([[0.0131, T + 0.0005], [0.0129, T + 0.0014], [0.0120, T + 0.0022], [0.0108, T + 0.0018], [0.0104, T + 0.0005]], 36).translate(X, 0, 0), mat('chromeIndoor'), 'socketRim');
   add(g, mergeAt([-1, 1].flatMap((a) => [-1, 1].map((b) => [lathe([[0.0038, 0], [0.0034, 0.0014], [0.0021, 0.0023], [0, 0.0026]], 16), [a * 0.0436, b * 0.0124, T]]))), new THREE.MeshStandardMaterial({ name: 'bronzeScrew', color: 0x8d6d42, metalness: 0.9, roughness: 0.34 }), 'stationScrews');
   add(g, mergeAt([-1, 1].flatMap((a) => [-1, 1].map((b) => [new THREE.PlaneGeometry(0.0024, 0.0024), [a * 0.0436, b * 0.0124, T + 0.0027], [0, 0, 0.3 * a + 0.5 * b]]))), holeMat(), 'stationScrewDrives').castShadow = false;
   // rubber caps, 31 mm across, each on a strap at the upper left of its socket; folded up they lie against the wall over the plate and show their inner side: two tongues for the USB sockets, a

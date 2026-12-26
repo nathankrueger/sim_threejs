@@ -149,6 +149,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Oven door, inner side, from its foot | raised frame 424 x 206 from 32 up, glass 384 x 162, clear part 360 x 139; eight holes at 17, 42 apart; screws at 123 and 239, 241 from the middle; slots for the hinges at 240 | 3101, 5576 | B |
 | Cooktop frame | tube 26.5 wide, 27.5 high round three sides; low ledge in front 19.5 under the counter, 38 deep; the bar over it belongs to the front pane, 25 high | 3098, 2796, 2338, 2817, 7879 | A |
 | Front edge of the counter | oak strip cut at 45 degrees, 4.4 leg; laminate below it 23; board 4 to 5 | 3096, 2817 | A |
+| Radio | 252 x 120 mm, middle z 0.973, y 2.6225 | 4465, 2796, 3101, 3107 unrolled onto its face, within 5 mm | A |
 | Wall under the radio (z, y) | outlet 70 x 114, middle 0.834, 2.4995; Station 106 x 43.5, middle 0.942, 2.5255, sockets 44 apart; rack 0.8785 to 1.178, 2.370 to 2.465, 93 deep, 28 over the counter | 4465, 3101, 2796, 2338, 6178, within 5 mm | A |
 | Paper towel holder | plates 54.5 x 131, middles x 0.7535 and 1.1625, y 2.835; arms reach 67.5; dowel 19 thick, y 2.8455; the roll's tube hangs on it | 2338, 3096, 6178, within 2 mm | A |
 | Cooktop grate, side bars' lower stretch | from 168 to 231.6 mm behind the back edge, 3.6 lower, slopes 5 long | 3100 | B |

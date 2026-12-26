@@ -42,14 +42,15 @@ export function buildRadio(ctx) {
   const G = 'Media';
   // mount frame on the bulkhead face (x = K.bulkX, facing the dinette): local +x = world +z
   // (toward the passenger wall), +y up, +z out of the wall (world -x)
+  const SIZE = 0.953;      // its places are in the millimetres they were first read in, 265 wide; unrolled onto the wall 4465, 2796, 3101 and 3107 all give 252 x 120 mm
   const RADIO = ctx.radioMount || { z: 0.95, y: K.CT + 0.255 };
   const mount = new THREE.Group(); mount.name = 'radioMount'; mount.userData.static = true;
   mount.position.set(K.bulkX - 0.001, RADIO.y, RADIO.z);
-  mount.rotation.y = -Math.PI / 2;
+  mount.rotation.y = -Math.PI / 2; mount.scale.setScalar(SIZE);
   root.add(mount);
   const g = new THREE.Group(); g.name = 'radio'; g.userData.mergeKids = true; mount.add(g);
   const gloss = new THREE.MeshPhysicalMaterial({ color: 0x080809, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06 });
-  // face 265 × 125 mm, square corners, 1 cm off the wall. Every place below was read off 4465, in millimetres from the upper left corner: X, Y give metres from the middle
+  // square corners, 1 cm off the wall. Every place below was read off 4465, in such millimetres from the upper left corner: X, Y give metres from the middle
   const W = 0.265, H = 0.125, X = (x) => x / 1000 - W / 2, Y = (y) => H / 2 - y / 1000, box = (x0, x1, y0, y1, z0, z1) => [boxGeo((x1 - x0) / 1000, (y1 - y0) / 1000, z1 - z0, { tile: 0.5 }), [(X(x0) + X(x1)) / 2, (Y(y0) + Y(y1)) / 2, (z0 + z1) / 2]];
   const solidOf = (list, m, name) => { const o = new THREE.Mesh(mergeAt(list), m); o.name = name; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   // glossy bar on top, 2.5 mm proud of the rest, notched for the disc slot and the eject key; glass-black middle; dull lower bar
