@@ -15,3 +15,13 @@ test('every device on the bus is put there by somebody', () => {
   const asked = [...found(/\bdevices\['([\w.]+)'\]/g), ...found(/\bdevices\??\.(\w+)\b/g)].filter((q) => q.name !== 'js'), made = (n) => all.includes(`devices['${n}'] = `) || all.includes(`devices.${n} = `) || (/^fan\./.test(n) && all.includes("devices['fan.' + id] = ")) || (/^awning\./.test(n) && all.includes('app.devices[id] = api') && all.includes(`'${n}'`)); assert.ok(asked.length > 20); assert.deepEqual(missing(asked, made), []);
 });
 test('every light asked for by its name is made by somebody', () => { const asked = found(/\bgetLight\('([\w.]+)'\)/g); assert.ok(asked.length > 2); assert.deepEqual(missing(asked, (n) => new RegExp(`(?<!getLight\\()'${n.replaceAll('.', '\\.')}'`).test(all)), []); });
+
+// numbers and conditions that have to stand in two places, because the places cannot read each other
+test('a ceiling lamp shines the same way in the baked light (tracer.c) as in the shader', () => {
+  const c = fs.readFileSync('scripts/gi/tracer.c', 'utf8').split('\n').find((l) => /l->soft > 0\.5f/.test(l)) || '', L = Object.fromEntries([...fs.readFileSync('src/core/lightshader.js', 'utf8').match(/LOBE = \{([^}]+)\}/)[1].matchAll(/(\w+): '?([\d.]+)'?/g)].map((m) => [m[1], +m[2]]));
+  const n = (re) => { const m = re.exec(c); assert.ok(m, `the line in tracer.c has changed: ${re}`); return m.slice(1).map(Number); };
+  assert.deepEqual(n(/\(k - ([\d.]+)f\) \/ ([\d.]+)f, s = fabsf\(k - ([\d.]+)f\) \/ ([\d.]+)f/), [L.from, +(L.to - L.from).toFixed(6), L.mid, L.reach]); assert.deepEqual(n(/f \*= \(([\d.]+)f \+ ([\d.]+)f \* t/), [L.up, L.down]); assert.deepEqual(n(/([\d.]+)f \* \(1 - s \* s/), [L.side]); assert.deepEqual(n(/r2 \/ \(r2 \+ ([\d.]+)f\)/), [L.near]);
+});
+test('index.html and the app agree on what a phone is (or the ready-made shapes are fetched twice)', () => {
+  const same = (f) => fs.readFileSync(f, 'utf8').match(/matchMedia\('\(pointer: coarse\)'\)\.matches \|\| 'ontouchstart' in window/g)?.length; assert.equal(same('index.html'), 1); assert.equal(same('src/core/app.js'), 1);
+});
