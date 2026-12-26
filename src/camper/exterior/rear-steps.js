@@ -107,24 +107,24 @@ export function buildRearSteps(root, { edge: [xE, yD, zM], beamX, thick }) {
   for (const s of [-1, 1]) put(across(outline, s > 0 ? zi : -HW, s > 0 ? HW : -zi, white, { holes: [circle(...lockHole, 0.0052)] }), 'rearStepPlate');
 
   // ---------- treads, riser and undersides between the plates ----------
-  const w = zi - 0.0002;
+  const w = zi - 0.0002, LOW = TOP2 - 0.0024;            // LOW: the lower tread's sheet, under the front lip
   put(sheet([[0.212, -0.1545, 0], [0.2275, -0.153, 0.004], [0.237, TOP1, 0.007], [0.016, TOP1, 0.007], [0.016, -0.141, 0]], 0.004, -w, w, white), 'rearStepTread');            // upper tread: top with its folded-down lips
   put(across(fillet([[0.012, -0.1525], [0.2125, -0.1525], [0.2125, -0.1555], [0.012, -0.1555]]), -w, w, white, { bevel: 0.0005 }), 'rearStepTread');                        // its bottom, tacked to the lip in three places (5911)
   for (const [z, l] of [[-0.268, 0.062], [0.010, 0.060], [0.272, 0.058]]) put(bead([-0.2140, -0.1550, z - l / 2], [-0.2140, -0.1550, z + l / 2], 0.0044, white, { flat: 0.6, seed: z * 40 }), 'rearStepWeld');
   put(sheet([[0.003, -0.139, 0], [0.003, UND1, 0.009], [0.219, UND1, 0.004], [0.219, UND2, 0.011], [0.470, UND2, 0.008], [0.470, TOP2, 0.008], [0.416, TOP2, 0]], 0.0038, -w, w, white), 'rearStepBack');   // one bent sheet: upper underside, back of the riser, lower underside and the lower tread's front lip
   put(across(fillet([[0.2235, -0.1765], [0.230, -0.1765, 0.0055], [0.230, TOP2 - 0.003], [0.2235, TOP2 - 0.003]]), -w - 0.0020, w + 0.0020, white, { bevel: 0.0006 }), 'rearStepRiser');
-  put(across(fillet([[0.222, TOP2 - 0.0035], [0.424, TOP2 - 0.0032], [0.424, TOP2 - 0.0012], [0.222, TOP2 - 0.0012]]), -w, w, white, { bevel: 0.0004 }), 'rearStepTread');
+  put(across(fillet([[0.222, LOW - 0.0020], [0.424, LOW - 0.0020], [0.424, LOW], [0.222, LOW]]), -w, w, white, { bevel: 0.0004 }), 'rearStepTread');
   for (const s of [-1, 1]) { const f = across(fillet([[0.229, -0.178, 0.003], [0.229, TOP2 - 0.003], [0.176, TOP2 - 0.003], [0.176, TOP2 + 0.020], [0.214, -0.178]]), -0.0010, 0.0010, white, { bevel: 0.0004 }); f.position.z = s * (zi + 0.0011); put(f, 'rearStepRiserFlange'); }   // the riser's folded sides fill the gap where the plates are cut back (3059)
   put(across([[0.150, -0.1575], [0.154, -0.1575], [0.154, -0.1755], [0.2225, -0.1755], [0.2225, -0.1765], [0.150, -0.1765]], -w + 0.001, w - 0.001, shade, { bevel: 0.0002 }), 'rearStepHollow');      // the dark slot between the upper tread and the riser
   put(across([[0.456, UND2 + 0.0055], [0.4645, UND2 + 0.0055], [0.4645, TOP2 - 0.0055], [0.456, TOP2 - 0.0055]], -w + 0.008, w - 0.008, shade, { bevel: 0.0002 }), 'rearStepHollow');
   for (const s of [-1, 1]) { const q = across([[0.152, -0.1575], [0.2250, -0.1575], [0.2205, -0.1757], [0.152, -0.1757]], -0.0004, 0.0004, shade, { bevel: 0.0001 }); q.position.z = s * (w - 0.0003); put(q, 'rearStepHollow'); }
-  const pad = (e0, e1, h, half, up) => {
-    const sh = new THREE.Shape(fillet([[-half, -e1, 0.020], [half, -e1, 0.020], [half, -e0, 0.020], [-half, -e0, 0.020]], true, 6).map(([x, y]) => V2(x, y)));
+  const pad = (e0, e1, h, half, up, front = 0.020) => {
+    const sh = new THREE.Shape(fillet([[-half, -e1, front], [half, -e1, front], [half, -e0, 0.020], [-half, -e0, 0.020]], true, 6).map(([x, y]) => V2(x, y)));
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0011, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.rotateY(-Math.PI / 2);      // grit up, long side across
     if (!up) g.rotateX(Math.PI);
     const m = new THREE.Mesh(g, grip); m.position.set(0, h, 0); return put(m, 'rearStepPad');
   };
-  pad(0.024, 0.214, TOP1, 0.264, true); pad(0.262, 0.409, TOP2 - 0.0012, 0.270, true);
+  pad(0.024, 0.214, TOP1, 0.264, true); pad(0.262, 0.4158, LOW, 0.270, true, 0.0015);      // the lower one butts against the edge of the front lip, which lies on its tread (3059): 6 mm of bare sheet between them were a dotted line
   pad(0.026, 0.204, -0.1555, 0.262, false); pad(0.026, 0.204, UND1, 0.262, false); pad(0.243, 0.436, UND2, 0.262, false);
   for (const s of [-1, 1]) {                             // weld between the lip's ends and the plates (5911)
     put(bead([-0.2362, TOP1 - 0.004, s * (zi - 0.0010)], [-0.2270, -0.1530, s * (zi - 0.0010)], 0.0040, white, { seed: s }), 'rearStepWeld');

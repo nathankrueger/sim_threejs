@@ -21,7 +21,7 @@ import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
 import { markDynamic } from './merge.js';
 import { twoSided, valance, charcoal, updateFabricGlow, Sheet, Settle, touch, WHITE, GREY, WRAP } from './awning-cloth.js';
 import { Strips } from './awning-strips.js';
-import { bodyHalfWidth, rearOut } from './contour.js';
+import { bodyHalfWidth, rearOut, skinZ } from './contour.js';
 import { roundQuad, ringLoft, sealantMat } from './util.js';
 import { roofYAt } from './shell.js';
 import { pipe, boltGeo } from './rear-fittings.js';
@@ -87,6 +87,9 @@ function sideAwning(app, group) {
 
   // on the wall: the rail that holds the cloth, and at each end a plate with the arm's hinge, its upper corner and its foot showing beside and under the head (2824, manual)
   fixed(rbox(L + 0.040, 0.030, 0.030, whiteVinyl(), { r: 0.005, seg: 1 }), xm, 3.232, zW + 0.010);
+  { // sealant along its upper edge, up to where the wall rounds off into the roof (5614): the open groove there was a row of dark dashes from above
+    const P = [], I = [], n = 24; for (let i = 0; i <= n; i++) { const x = xm + (i / n - 0.5) * (L + 0.036); P.push(x, 3.2472, Math.max(zW + 0.006, skinZ(x, 3.2472) + 0.006), x, 3.2570, skinZ(x, 3.2570) - 0.0006); if (i) { const q = i * 2; I.push(q - 2, q, q - 1, q - 1, q, q + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); fixed(new THREE.Mesh(g, sealantMat()), 0, 0, 0).name = 'sealant'; }
   for (const s of [-1, 1]) {
     const xo = s < 0 ? x0 - 0.100 : x1 + 0.100, zw = wall(xo), w = s < 0 ? 0 : 0.037, cut = [[-0.044, 0.010], [0.176 + w, 0.010], [0.276 + w, -0.137], [0.276 + w, -0.145], [0.083, -0.145], [-0.048, 0.002]], at = cut.map(([a, y]) => new THREE.Vector2(xo - s * a, 3.216 + y));
     // the plate; along its slanted end and its lower edge the sheet is folded up by 12 mm; from its tip a wedge rises to the head (9458, 5546, 1370)
