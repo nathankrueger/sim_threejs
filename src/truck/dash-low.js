@@ -87,13 +87,14 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const hk = knob(0.0172, 0.0125, { slots: 44, bevel: 0.10 }); hk.position.set(-0.0145, -0.0150, 0.0054); hk.name = 'headlampKnob'; H.add(hk); out.controls.headlightKnob = hk;
     const fog = new THREE.Group(); fog.position.set(-0.0145, -0.0150, 0.0176); fog.name = 'fogButton'; H.add(fog); { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0116, 0.0024, 36), DM.piano()); c.rotation.x = Math.PI / 2; c.name = 'fogCap'; fog.add(c); } decal(label('fog', 110, 110, ICON.fog), 0.0120, 0.0120, 0, 0, 0.0014, 'fogIcon', fog); out.controls.fogBtn = fog;
     decal(label('lampSun', 70, 70, ICON.lampSun), 0.0080, 0.0080, -0.0330, 0.0030, 0.0060, 'lampSun', H);
-    key(H, -0.0500, -0.0050, 0.0150, 0.0178, 0.0068, 'truckLamp', ICON.truckLamp, tilt); key(H, -0.0500, -0.0236, 0.0150, 0.0178, 0.0068, 'trailer2x', ICON.trailer2x, tilt);
+    // which key is which (manual, p. 112; signs read in 5490): at the left the cargo lamp over the tailgate (pressed twice), at the right the spot lamp of the left mirror over that of the right one
+    out.controls.cargoBtn = key(H, -0.0500, -0.0050, 0.0150, 0.0178, 0.0068, 'cargoLamp', ICON.cargoLamp, tilt); key(H, -0.0500, -0.0236, 0.0150, 0.0178, 0.0068, 'tailgate', ICON.tailgate, tilt);
     decal(label('lampPos', 90, 250, ICON.lampPos), 0.0128, 0.0356, 0.0142, -0.0130, 0.0060, 'lampPositions', H);
     key(H, 0.0312, -0.0045, 0.0158, 0.0178, 0.0068, 'dimUp', ICON.dimUp, tilt); key(H, 0.0312, -0.0230, 0.0158, 0.0178, 0.0068, 'dimDn', ICON.dimDn, tilt);
-    out.controls.cargoBtn = key(H, 0.0505, -0.0040, 0.0158, 0.0178, 0.0068, 'cargo', ICON.cargo, tilt); key(H, 0.0505, -0.0225, 0.0158, 0.0178, 0.0068, 'bedLamp', ICON.bedLamp, tilt);
+    key(H, 0.0505, -0.0040, 0.0158, 0.0178, 0.0068, 'spotLeft', ICON.spotLeft, tilt); key(H, 0.0505, -0.0225, 0.0158, 0.0178, 0.0068, 'spotRight', ICON.spotRight, tilt);
     // parking brake lever; the pedal rocker beside it, higher and nearer the middle
-    { const P = frame(xL(1.1955), 1.1955, -0.7230, -0.215); plate(shapeFrom(fillet([[-0.0205, -0.0118], [0.0200, -0.0118], [0.0215, 0.0118], [-0.0205, 0.0118]], 0.0026, 4)), 0.0046, 0.014, 0.0026, DM.key(), 'parkBrakeLever', P, 3); decal(label('epb', 230, 100, ICON.epb), 0.0310, 0.0135, 0, 0.0002, 0.0050, 'parkBrakeIcon', P); }
-    { const P = frame(xL(1.1900) + 0.001, 1.1900, -0.6718, -0.28); plate(roundedRectShape(0.0290, 0.0390, 0.0045), 0.0042, 0.012, 0.0026, DM.key(), 'pedalRocker', P, 3); decal(label('pedal', 100, 190, ICON.pedal), 0.0140, 0.0266, 0, 0, 0.0046, 'pedalRockerIcon', P); }
+    { const P = frame(xL(1.1955), 1.1955, -0.7230, -0.215); out.keys.parkBrake = plate(shapeFrom(fillet([[-0.0205, -0.0118], [0.0200, -0.0118], [0.0215, 0.0118], [-0.0205, 0.0118]], 0.0026, 4)), 0.0046, 0.014, 0.0026, DM.key(), 'parkBrakeLever', P, 3); decal(label('epb', 230, 100, ICON.epb), 0.0310, 0.0135, 0, 0.0002, 0.0050, 'parkBrakeIcon', P); }
+    { const P = frame(xL(1.1900) + 0.001, 1.1900, -0.6718, -0.28); out.keys.pedalRocker = plate(roundedRectShape(0.0290, 0.0390, 0.0045), 0.0042, 0.012, 0.0026, DM.key(), 'pedalRocker', P, 3); decal(label('pedal', 100, 190, ICON.pedal), 0.0140, 0.0266, 0, 0, 0.0046, 'pedalRockerIcon', P); }
   }
 
   // =============================================================== glovebox

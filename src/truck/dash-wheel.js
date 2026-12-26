@@ -96,7 +96,7 @@ export function buildWheel(black) {
   }
   // airbag cover: pebbled, gently domed, breaking back above a crisp crease that runs across under its top
   const pad = toFront(relief(po, [], zp, { cell: 0.0115, roll: 0.0034, skirt: (x, y) => zp(x, y) - 0.0150, k: 3, fine: (x, y) => y > brow(x) - 0.012 || Math.abs(y - sill) < 0.007 || sides(x, y) < 0.012 })); grainUV(pad, 0.62); { const uv = pad.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.62); }      // its grain runs across, twice as long as high (5490, 7664)
-  add(new THREE.Mesh(pad, wheelMat.pad()), 0, 0, 0, 'airbagPad');
+  const keys = w.userData.keys = { horn: add(new THREE.Mesh(pad, wheelMat.pad()), 0, 0, 0, 'airbagPad') };      // the cover is the horn
   { // the badge: 59 mm over its chrome rim (5490), raised silver letters on the blue
     const oy = -0.0102, oz = zp(0, oy) + 0.0010, a = 0.0260, b = a * OVAL, field = new THREE.Mesh(new THREE.CircleGeometry(a, 64), fordOvalMat(false)); add(field, 0, oy, oz + 0.0008, 'wheelOval'); field.scale.set(1, OVAL, 1);
     add(new THREE.Mesh(fordLetters((x, y, h) => [x * a, y * a, h], { height: 0.0007, back: 0.0003 }), TM.badgeSilver()), 0, oy, oz + 0.0008, 'wheelOvalScript');
@@ -108,7 +108,7 @@ export function buildWheel(black) {
     const G = new THREE.Group(); G.position.set(s * 0.1180, -0.0125, spoke(0.1180) - 0.0028); G.rotation.y = -s * 0.181; w.add(G);
     const mir = (P2) => (s > 0 ? P2 : P2.map(([x, y]) => [-x, y]).reverse()).map(([x, y]) => [x * kx, y * ky]), plate = (P2, z, d, b, m, name) => add(slab(shapeFrom(mir(P2)), d, b, m, 2), 0, 0, z, name, G);
     plate([[-0.0490, 0.0390], [0.0150, 0.0382], [0.0295, 0.0325], [0.0390, 0.0185], [0.0396, -0.0205], [0.0320, -0.0330], [0.0180, -0.0400], [-0.0490, -0.0405]], 0.0012, 0.006, 0.0016, DM.piano(), 'wheelPod');
-    const cap = (P2, id, w0, h0, W, H) => { plate(fillet(P2, 0.0014, 3), 0.0030, 0.004, 0.0006, DM.key(), id + 'Cap'); let x = 0, y = 0; for (const q of P2) { x += q[0] / P2.length; y += q[1] / P2.length; } add(labelMesh(label('w_' + id, W, H, ICON[id]), w0 * 0.80, h0 * 0.80), s * x * kx, y * ky, 0.0034, id + 'Icon', G); };
+    const cap = (P2, id, w0, h0, W, H) => { keys['w_' + id] = plate(fillet(P2, 0.0014, 3), 0.0030, 0.004, 0.0006, DM.key(), id + 'Cap'); let x = 0, y = 0; for (const q of P2) { x += q[0] / P2.length; y += q[1] / P2.length; } add(labelMesh(label('w_' + id, W, H, ICON[id]), w0 * 0.80, h0 * 0.80), s * x * kx, y * ky, 0.0034, id + 'Icon', G); };
     const q = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T2 = -0.0072, Lb = -0.0142;
     // inner column, middle stack, outer column (cut corner), then the bright line and three keys under it
     if (s > 0) cap(q(-0.0385, -0.0146, T2, 0.0310), 'back', 0.0210, 0.0184, 128, 112);

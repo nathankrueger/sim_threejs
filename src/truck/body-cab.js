@@ -407,20 +407,22 @@ export function buildCab(root) {
   }
 
   // -------------------------------------------------------- cab back + window
-  const back = new THREE.Mesh(gridOn((a, b) => { const t = D.bedBotY + (hdrT - D.bedBotY) * b, z = (2 * a - 1) * (seamZ(t) + 0.012), p = onBack(z, t); return [p[0] + 0.0012, p[1], Math.sign(z) * Math.abs(p[2])]; }, 24, 40), paint);
+  // the painted sheet ends 1 cm above the glass's lower edge: behind the glass the cab is open, and the slider really opens it (what is seen from inside: rear-wall.js)
+  const back = new THREE.Mesh(gridOn((a, b) => { const t = D.bedBotY + (1.4780 - D.bedBotY) * b, z = (2 * a - 1) * (seamZ(t) + 0.012), p = onBack(z, t); return [p[0] + 0.0012, p[1], Math.sign(z) * Math.abs(p[2])]; }, 24, 26), paint);
   back.name = 'cabBackWall'; back.castShadow = back.receiveShadow = true; root.add(back);
   // rear glass: nearly the full width between the C-pillars, leaning with the cab's back (6810); fixed panes either side of the slider
   const TL = Math.atan(0.142), Y0 = 1.700, rw = new THREE.Group(); rw.name = 'rearWindow'; rw.position.set(backX(Y0) - 0.0035, Y0, 0); rw.rotation.z = -TL; root.add(rw);
   // the glass is 4 mm thick and glued on: the edge round a sheet's outline P, from depth a (outside) to b
   const edgeOf = (P, a, b) => { const pos = [], idx = [], n = P.length, ccw = P.reduce((s, p, i) => s + p[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * p[1], 0) > 0; P.forEach(([x, y]) => pos.push(x, y, a, x, y, b)); for (let i = 0; i < n; i++) { const p = 2 * i, q = 2 * ((i + 1) % n); idx.push(...(ccw ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
   const hz = (y) => seamZ(Y0 + y * Math.cos(TL)) + 0.022, yb = -0.235, yt = 0.212, pane = (x0, x1, m, r, d = 0) => { const P = fillet([[x0(yb) + d, yb + d], [x1(yb) - d, yb + d], [x1(yt) - d, yt - d], [x0(yt) + d, yt - d]], r, 6), o = new THREE.Mesh(new THREE.ShapeGeometry(shapeFrom(P)), m); o.rotation.y = -Math.PI / 2; o.userData.edge = (a, b) => edgeOf(P, a, b); return o; };
-  const rframe = pane((y) => -hz(y), hz, blk, 0.035); rframe.name = 'rearGlassBorder'; rw.add(rframe);
-  out.rearPanes = []; const tint = outdoors(TM.glassTint());
+  const rframe = pane((y) => -hz(y), hz, blk, 0.035), lights = [[(y) => -hz(y), () => -0.215, 0.0180], [() => -0.225, () => 0.225, 0.0340], [() => 0.215, hz, 0.0180]]; rframe.name = 'rearGlassBorder'; rw.add(rframe);
+  { const s = shapeFrom(fillet([[-hz(yb), yb], [hz(yb), yb], [hz(yt), yt], [-hz(yt), yt]], 0.035, 6)); for (const [x0, x1, d] of lights) s.holes.push(new THREE.Path(fillet([[x0(yb) + d, yb + d], [x0(yt) + d, yt - d], [x1(yt) - d, yt - d], [x1(yb) - d, yb + d]], 0.016, 5).map((p) => new THREE.Vector2(...p)))); rframe.geometry = new THREE.ShapeGeometry(s); }      // black border and two bars, open where the panes are
+  out.rearPanes = []; const tint = outdoors(TM.glassPrivacy());      // the privacy glass of the rear doors
   for (const [x0, x1, r, d] of [[(y) => -hz(y), () => -0.215, [0.024, 0.006, 0.006, 0.024], 0.014], [() => -0.225, () => 0.225, 0.02, 0.030], [() => 0.215, hz, [0.006, 0.024, 0.024, 0.006], 0.014]]) {
     const p = pane(x0, x1, tint, r, d); p.name = 'rearPane'; p.position.x = -0.004; rw.add(p); out.rearPanes.push(p);
   }
   rframe.geometry = mergeGeometries([rframe.geometry, rframe.userData.edge(0, -0.0062), ...[0, 2].map((i) => out.rearPanes[i].userData.edge(0.004, 0))]); { const e = new THREE.Mesh(out.rearPanes[1].userData.edge(0, -0.004), blk); e.name = 'rearSliderEdge'; out.rearPanes[1].add(e); } for (const p of [rframe, ...out.rearPanes]) delete p.userData.edge;
-  out.rearWindow = rw; out.onBack = onBack;                    // body-bed.js sets the third brake lamp into the header above the glass
+  out.rearWindow = rw; out.rearBorder = rframe; out.onBack = onBack;                    // body-bed.js sets the third brake lamp into the header above the glass
 
   // ----------------------------------------------------------- tow mirrors
   for (const key of ['fl', 'fr']) {

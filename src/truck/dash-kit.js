@@ -101,6 +101,24 @@ const atlas = (() => {
   };
 })();
 export const labelMat = () => atlas.mat();
+/** The little lamps in the keys (0119 lit, 7875 dark): one picture for all of them, so they cost one draw call and are switched by painting their window. Same kind of material as the legends. */
+const LAMP = { amber: ['#ffb84a', '#ff8a12'], red: ['#ff6a50', '#ff2a18'], blue: ['#7fa8ff', '#2f62ff'] };
+const lamps = (() => {
+  const N = 128, C = 16, at = new Map(); let a = null, b = null, m = null;
+  const paint = (l) => { const [x, y] = l.at, [day, glow] = l.on ? LAMP[l.colour] : ['#26272a', '#000']; for (const [g, c] of [[a, day], [b, glow]]) { g.fillStyle = c; g.fillRect(x, y, C, C); } a.strokeStyle = l.on ? day : '#0a0a0b'; a.lineWidth = 3; a.strokeRect(x + 1.5, y + 1.5, C - 3, C - 3); };
+  return {
+    mat: () => m, has: (id) => at.has(id),
+    add(id, colour) {
+      if (!m) { const sheet = (srgb) => { const c = document.createElement('canvas'); c.width = c.height = N; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return [c.getContext('2d'), t]; }; let t, u; [a, t] = sheet(); [b, u] = sheet(); m = atlas.mat().clone(); m.name = 'dashLamps'; m.map = t; m.emissiveMap = u; }
+      const i = at.size; if (i >= (N / C) ** 2) console.warn('[dash] lamp sheet is full'); const l = { at: [(i % (N / C)) * C, Math.floor(i / (N / C)) * C], colour, on: false }; at.set(id, l); paint(l); const [x, y] = l.at, e = 3;      // a little inside its field: at the very edge the neighbour's light comes through
+      return { m, u0: (x + e) / N, u1: (x + C - e) / N, v0: 1 - (y + C - e) / N, v1: 1 - (y + e) / N };
+    },
+    set(id, on) { const l = at.get(id); if (!l || l.on === on) return; l.on = on; paint(l); m.map.needsUpdate = m.emissiveMap.needsUpdate = true; },
+  };
+})();
+/** a lamp's window, w x h metres; setLamp(id, on) lights it */
+export const lamp = (id, colour, w = 0.0034, h = 0.0021) => labelMesh(lamps.add(id, colour), w, h);
+export const setLamp = lamps.set, lampMat = lamps.mat;
 /** lit: glows with the ignition on (legends do; paint and mesh do not) */
 export const label = (key, w, h, draw, lit = !key.startsWith('tweeter')) => atlas.add(w, h, draw, lit);
 /** plane for an atlas entry (or a plain material) */
@@ -193,7 +211,7 @@ function outward(g, up) {
  * a solid sill of height `sill` below them, upright guides far back in the dark, and the thumb tab with bright ends (7874, 5490, 7875).
  * `edge(b)`: optional [a0, a1] at height b, for an opening that follows the ring's curve.
  */
-export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = null, sill = 0, edge = null }) {
+export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = null, sill = 0, edge = null, ends = true }) {
   const cx = (a0 + a1) / 2, h = b1 - b0, add = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.receiveShadow = true; parent.add(m); return m; }, at = edge || (() => [a0, a1]);
   const well = [[a0 - 0.002, b0 - 0.002], [a1 + 0.002, b0 - 0.002], [a1 + 0.002, b1 + 0.002], [a0 - 0.002, b1 + 0.002], [a0 - 0.002, b0 - 0.002]];
   add(new THREE.Mesh(skin(well.map(([x, y]) => [[x, y, c - 0.003], [x, y, c - 0.052], [cx, (b0 + b1) / 2, c - 0.052]]), [0, 0, 1]), DM.cavity()), 0, 0, 0, 'ventWell');
@@ -207,5 +225,5 @@ export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = nu
   const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h + 0.0044, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
   const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
   add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');
-  for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
+  if (ends) for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
 }

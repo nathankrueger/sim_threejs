@@ -5,8 +5,9 @@ import { near as creep } from '../core/anim.js';
 import * as THREE from 'three';
 import { screenCanvas } from '../core/textures.js';
 import { sys } from '../core/systems.js';
+import { degrees, DIM as STEPS, MODES } from './cabin-state.js';
 
-const ORANGE = '#ff7a1a', BLUE = '#2fa3ff', DIM = '#7b8794';
+const ORANGE = '#ff7a1a', BLUE = '#2fa3ff';
 
 export function buildScreens(app) {
   const CW = 1536, CH = 582, SW = 1440, SH = 904;
@@ -16,8 +17,10 @@ export function buildScreens(app) {
   const mk = (s) => new THREE.MeshBasicMaterial({ map: s.texture, toneMapped: false });
   const clusterMat = mk(cl), syncMat = mk(sy);
   const hudMat = new THREE.MeshBasicMaterial({ map: hu.texture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
-  const state = { page: 0, acc: 0, odo: 2660.3, tripMi: 0, boot: 0, needleRpm: 0, needleSpd: 0, lastPowered: null, clock: 47, page0: 0 };
-  let hood = null; const truck = () => app.devices.truck;
+  const state = { page: 0, acc: 0, odo: 2660.3, tripMi: 0, boot: 0, warm: 0, needleRpm: 0, needleSpd: 0, lastPowered: null, clock: 47, page0: 0 };
+  let hood = null; const truck = () => app.devices.truck, cabin = () => app.devices.cab;
+  /** which list the cluster shows: Diesel Measurements while the engine runs, General ones otherwise (7664, 1527); the wheel's keys turn that round */
+  const diesel = () => (truck()?.isRunning?.() ?? false) !== (cabin()?.page === 1);
 
   function drawOff(s, w, h) {
     const g = s.ctx;
@@ -73,7 +76,7 @@ export function buildScreens(app) {
     for (let i = 0; i <= 5; i++) { const a = an(i / 5), red = i >= 4, rr = R - 27; txt(g, String(i), tx + Math.cos(a) * rr, ty + Math.sin(a) * rr, F(500, 35), red ? '#ff3b46' : WHT); if (i > 0 && i < 5) { g.strokeStyle = red ? '#ff3b46' : '#8fb9cd'; g.lineWidth = 3; g.beginPath(); g.moveTo(tx + Math.cos(a) * (R + 30), ty + Math.sin(a) * (R + 30)); g.lineTo(tx + Math.cos(a) * (R + 37), ty + Math.sin(a) * (R + 37)); g.stroke(); } }
     txt(g, 'RPMx1000', tx, ty + 72, F(500, 25), WHT);
     // four small gauges: arc over the icon, needle tick, hot end in red (yellow then red for the transmission)
-    const GA = [['C', 'H', run ? 0.5 : 0.12, 'temp'], ['L', 'H', run ? 0.55 : 0.02, 'oil'], ['C', 'H', run ? 0.44 : 0.10, 'trans'], ['E', 'F', 0.78, 'fuel']];
+    const GA = [['C', 'H', 0.12 + 0.38 * state.warm, 'temp'], ['L', 'H', run ? 0.55 : 0.02, 'oil'], ['C', 'H', 0.10 + 0.34 * state.warm, 'trans'], ['E', 'F', 0.78, 'fuel']];
     GA.forEach(([lo, hi, v, k], i) => {
       const x = 556 + i * 145, y = 84, r = 43, a0 = Math.PI * 0.98, a1 = Math.PI * 2.02, a = a0 + (a1 - a0) * v, ring = (p, q, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, p, q); g.stroke(); };
       ring(a0, a1, '#27506f', 4); ring(a0, a, '#4db4ff', 7); if (k === 'temp') ring(a1 - 0.42, a1, '#ff3040', 7); if (k === 'trans') { ring(a1 - 0.85, a1 - 0.36, '#ffd23c', 6); ring(a1 - 0.36, a1, '#ff3040', 6); } if (k === 'oil') ring(a0, a0 + 0.2, '#ff3040', 6);
@@ -82,9 +85,9 @@ export function buildScreens(app) {
     });
     // measurements
     const px = 524, pw = 478, boost = t?.boost?.() ?? 0, eb = t?.engineBrake?.() ?? 0, amb = Math.round(sys.outsideF ?? 58);
-    { const q = g.createLinearGradient(0, 166, 0, 220); q.addColorStop(0, '#2d74ab'); q.addColorStop(1, '#1d5688'); g.fillStyle = q; g.fillRect(px, 166, pw, 54); } txt(g, run ? 'Diesel Measurements' : 'General Measurements', px + pw / 2, 194, F(700, 33), '#ffffff');
-    const rows = run ? [['turbo', 'Turbo Boost', `${Math.round(boost)}`, 'psi'], ['brake', 'Engine Brake', `${Math.round(eb)}`, '%'], ['filter', 'Exhaust Filter', '65', '%'], ['def', 'DEF Level', '72', '%']]
-      : [['temp', 'Engine Coolant Temp', `${amb + 6}`, '°F'], ['trans', 'Transmission Temp', `${amb + 3}`, '°F'], ['temp', 'Engine Oil Temp', `${amb + 5}`, '°F'], ['batt', 'Battery Voltage', ign ? '12.6' : '12.5', 'v']];
+    { const q = g.createLinearGradient(0, 166, 0, 220); q.addColorStop(0, '#2d74ab'); q.addColorStop(1, '#1d5688'); g.fillStyle = q; g.fillRect(px, 166, pw, 54); } txt(g, diesel() ? 'Diesel Measurements' : 'General Measurements', px + pw / 2, 194, F(700, 33), '#ffffff');
+    const warm = (to) => `${Math.round(amb + (to - amb) * state.warm)}`, rows = diesel() ? [['turbo', 'Turbo Boost', `${Math.round(boost)}`, 'psi'], ['brake', 'Engine Brake', `${Math.round(eb)}`, '%'], ['filter', 'Exhaust Filter', '65', '%'], ['def', 'DEF Level', '72', '%']]
+      : [['temp', 'Engine Coolant Temp', warm(192), '°F'], ['trans', 'Transmission Temp', warm(206), '°F'], ['temp', 'Engine Oil Temp', warm(201), '°F'], ['batt', 'Battery Voltage', run ? '14.5' : ign ? '12.6' : '12.5', 'v']];      // warm: the values of 1527
     rows.forEach(([ic, k, v, u], i) => { const y = 256 + i * 60; icon(g, ic, px + 48, y, 0.98); txt(g, k, px + 78, y, F(600, 29), WHT, 'left'); g.font = F(600, 24); const uw = g.measureText(u).width * SQ; txt(g, u, px + pw - 8, y + 1, F(600, 24), WHT, 'right'); txt(g, v, px + pw - 10 - uw, y, F(600, 31), WHT, 'right'); });
     // speed
     const sx = 1262, sy2 = 322, R2 = 166; dial(g, sx, sy2, R2, A0, A1, state.needleSpd / 100, [[0, '#0a4df0'], [0.4, '#2f9bff'], [0.75, '#9fe4ff'], [1, '#e8fbff']]);
@@ -92,13 +95,17 @@ export function buildScreens(app) {
     for (let i = 1; i < 10; i++) { const a = A0 + ((A1 - A0) * i) / 10; g.fillStyle = '#6f8ba0'; g.beginPath(); g.arc(sx + Math.cos(a) * (R2 + 36), sy2 + Math.sin(a) * (R2 + 36), 2.2, 0, 7); g.fill(); }
     // speed-limit sign and telltales, lower right
     g.fillStyle = '#e8edf2'; roundRect(g, W - 82, 396, 54, 72, 5); g.fill(); txt(g, 'SPEED', W - 55, 408, F(700, 12), '#20262d'); txt(g, 'LIMIT', W - 55, 421, F(700, 12), '#20262d'); txt(g, '25', W - 55, 448, F(700, 34), '#20262d');
+    // what the dash's keys have changed: a message over the list for a few seconds (manual p. 235), and tell-tales beside the speed limit for as long as it lasts
+    const cab = cabin(), tell = (s, x, y, c, w = 74) => { g.strokeStyle = c; g.lineWidth = 3; roundRect(g, x - w / 2, y - 17, w, 34, 7); g.stroke(); txt(g, s, x, y + 1, F(700, 22), c); };
+    if (cab?.says) { g.fillStyle = 'rgba(8,16,28,0.94)'; g.fillRect(px, 224, pw, 246); g.strokeStyle = '#2d74ab'; g.lineWidth = 3; g.strokeRect(px + 1.5, 225.5, pw - 3, 243); txt(g, cab.says, px + pw / 2, 346, F(600, cab.says.length > 20 ? 34 : 42), WHT); }
+    if (cab && cab.drive !== '2H') tell(cab.drive === '4L' ? '4x4 L' : '4x4 H', 1150, 60, '#ffa531', 92); if (cab && !cab.traction) tell('TC OFF', 1262, 60, '#ffa531', 96); if (cab?.parkBrake) tell('PARK', 1370, 60, '#ff4a3c', 84);
     // status bar with its chevron notch
     g.fillStyle = '#243240'; g.fillRect(0, 494, W, 72); g.fillStyle = '#3b4c5e'; g.fillRect(0, 494, W, 2.5); g.fillStyle = '#152029'; g.beginPath(); g.moveTo(488, 494); g.lineTo(1000, 494); g.lineTo(968, 566); g.lineTo(520, 566); g.closePath(); g.fill();
     const cur = t?.currentGear?.() ?? 1; let x = 78;
     for (const q of ['P', 'R', 'N', 'D', 'M', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']) { const n = +q > 0, on = q === gear || (gear === 'D' && q === String(cur)); g.font = F(700, on && !n ? 58 : n ? 32 : 44); const w = g.measureText(q).width * SQ; txt(g, q, x + w / 2, on && !n ? 526 : n ? 536 : 530, g.font, on ? ORANGE : WHT); x += w + (n ? 9 : 9); }
-    txt(g, run || !ign ? '' : 'Accessory mode', 744, 531, F(500, 26), '#ffd08a'); if (!ign) txt(g, 'Press brake + ENGINE START', 744, 531, F(500, 29), '#ffd08a');
+    txt(g, run ? (cab?.mode ? MODES[cab.mode] : '') : ign ? 'Accessory mode' : '', 744, 531, F(500, 26), run ? '#9fe4ff' : '#ffd08a'); if (!ign) txt(g, 'Press brake + ENGINE START', 744, 531, F(500, 29), '#ffd08a');
     txt(g, 'NW', 1052, 531, F(500, 30), WHT); txt(g, `${state.odo.toFixed(1)} mi`, 1262, 531, F(500, 31), WHT); txt(g, `${amb}°F`, 1440, 531, F(500, 27), WHT);
-    if (!run) { txt(g, 'PARK', 92, 60, F(700, 26), '#ff4a3c'); g.strokeStyle = '#ff4a3c'; g.lineWidth = 3; roundRect(g, 50, 42, 84, 34, 6); g.stroke(); }
+    if (!run && !cab?.parkBrake) { txt(g, 'PARK', 92, 60, F(700, 26), '#ff4a3c'); g.strokeStyle = '#ff4a3c'; g.lineWidth = 3; roundRect(g, 50, 42, 84, 34, 6); g.stroke(); }
     g.globalAlpha = 1; cl.update();
   }
 
@@ -151,9 +158,9 @@ export function buildScreens(app) {
     g.fillStyle = BAR; g.fillRect(0, 0, W, H);
     // Ford's bar: driver's temperature in a box, the clock; ring, two dim icons, phone list, passenger's temperature, weather
     const boxed = (x, y, w, h, s) => { g.strokeStyle = FAINT; g.lineWidth = 2.5; roundRect(g, x, y, w, h, 10); g.stroke(); txt(g, s, x + w / 2, y + h / 2 + 2, F(500, 32), INK); };
-    boxed(25, 30, 98, 54, '67°'); txt(g, time, 150, 58, F(600, 38), INK, 'left');
+    const air = cabin()?.climate, box = (k) => (air && !air.on ? 'OFF' : degrees(air?.[k] ?? 67)); boxed(25, 30, 98, 54, box('left')); txt(g, time, 150, 58, F(600, 38), INK, 'left');
     g.strokeStyle = '#48b9ec'; g.lineWidth = 9; g.beginPath(); g.arc(707, 55, 16, 0, 7); g.stroke(); sic(g, 'belt', 770, 55, 1, FAINT, 2.6); sic(g, 'belt', 828, 55, 1, FAINT, 2.6); g.fillStyle = FAINT; g.fillRect(879, 34, 2.5, 42);
-    sic(g, 'phoneList', 925, 55, 1, INK, 3); txt(g, 'Phone List', 953, 57, F(500, 31), INK, 'left'); boxed(1137, 28, 100, 54, '67°'); sic(g, 'cloud', 1303, 55, 1.15, INK, 3); txt(g, `${amb}°`, 1400, 57, F(500, 34), INK, 'right');
+    sic(g, 'phoneList', 925, 55, 1, INK, 3); txt(g, 'Phone List', 953, 57, F(500, 31), INK, 'left'); boxed(1137, 28, 100, 54, box('right')); sic(g, 'cloud', 1303, 55, 1.15, INK, 3); txt(g, `${amb}°`, 1400, 57, F(500, 34), INK, 'right');
     // CarPlay
     const X = 5, Y = 102, CPW = 995, CPH = 668, DW = 100;
     g.save(); roundRect(g, X, Y, CPW, CPH, 30); g.clip();
@@ -210,33 +217,34 @@ export function buildScreens(app) {
 
   /** draw only when what is shown has changed: every drawing is a new picture for the graphics chip */
   const last = {}, minute = () => Math.floor(Date.now() / 60000), once = (k, key, f) => { if (last[k] !== key) { last[k] = key; f(); } };
+  const air = () => { const c = cabin()?.climate; return c ? `${c.on} ${c.left} ${c.right}` : ''; };
   /** everything the cluster shows, in one line; while a needle is still on its way every drawing counts as new */
-  const clusterShows = () => { const t = truck(), rpm = t?.rpm?.() ?? 0, mph = t?.speed?.() ?? 0; return Math.abs(rpm - state.needleRpm) > 2 || Math.abs(mph - state.needleSpd) > 0.05 ? state.clock : [Math.round(rpm / 4), Math.round(mph * 10), t?.gear?.(), t?.currentGear?.(), t?.isRunning?.(), t?.ignitionOn?.(), Math.round(t?.boost?.() ?? 0), Math.round(t?.engineBrake?.() ?? 0), Math.round(sys.outsideF ?? 58), Math.min(1, state.boot), state.odo.toFixed(1)].join(); };
+  const clusterShows = () => { const t = truck(), rpm = t?.rpm?.() ?? 0, mph = t?.speed?.() ?? 0; return Math.abs(rpm - state.needleRpm) > 2 || Math.abs(mph - state.needleSpd) > 0.05 ? state.clock : [Math.round(rpm / 4), Math.round(mph * 10), t?.gear?.(), t?.currentGear?.(), t?.isRunning?.(), t?.ignitionOn?.(), Math.round(t?.boost?.() ?? 0), Math.round(t?.engineBrake?.() ?? 0), Math.round(sys.outsideF ?? 58), Math.min(1, state.boot), state.odo.toFixed(1), Math.round(state.warm * 130), cabin()?.version].join(); };
   drawOff(cl, CW, CH); drawOff(sy, SW, SH); drawHud();
 
   return {
     clusterMat, syncMat, hudMat,
     get dim() { return state.dim ?? 1; },                     // brightness of everything lit in the dash, against the camera's exposure
     lit(m) { hood = m; },                                       // what stands round the cluster and is lit by it
-    nextPage() { state.page = 1 - state.page; state.acc2 = 9; },
+    nextPage() { state.page = 1 - state.page; state.acc2 = 9; }, page: diesel,
     update(dt) {
       const t = truck();
       const powered = t?.displaysOn?.() ?? t?.ignitionOn?.() ?? false;
       state.boot = powered ? state.boot + dt * 1.6 : 0;
       if (t?.speed) state.odo += (t.speed() / 3600) * dt;
-      const running = t?.isRunning?.() ?? false;
+      const running = t?.isRunning?.() ?? false; state.warm = Math.min(1, Math.max(0, state.warm + dt * (running ? (1.02 - state.warm) / 100 : -state.warm / 1500)));      // the engine is warm after some five minutes and stays so for a good while
       hudMat.opacity = creep(hudMat.opacity, running ? 0.95 : 0, dt * 4); hudMat.visible = hudMat.opacity > 0.01;
       state.acc += dt;
       if (powered !== state.lastPowered) { state.lastPowered = powered; state.acc = state.acc2 = 9; last.sync = last.cluster = null; if (!powered) { drawOff(cl, CW, CH); drawOff(sy, SW, SH); app.cabLook = 'off'; } }
       // auto-dim like the real displays: constant apparent brightness as the camera's exposure adapts at night
-      const dim = Math.min(1, 0.95 / Math.max(0.3, app.renderer.toneMappingExposure)); clusterMat.color.setScalar(dim); if (hood) hood.emissiveIntensity = Math.min(1, state.boot) * dim * (app.isNight ? 1 : 0.07); syncMat.color.setScalar(dim * (app.isNight ? 0.92 : 0.62)); state.dim = dim; hudMat.color.setScalar(app.isNight ? dim : 1.6 / Math.max(0.3, app.renderer.toneMappingExposure));
+      const dim = Math.min(1, 0.95 / Math.max(0.3, app.renderer.toneMappingExposure)) * (0.30 + 0.70 * (cabin()?.dim ?? STEPS) / STEPS); clusterMat.color.setScalar(dim); if (hood) hood.emissiveIntensity = Math.min(1, state.boot) * dim * (app.isNight ? 1 : 0.07); syncMat.color.setScalar(dim * (app.isNight ? 0.92 : 0.62)); state.dim = dim; hudMat.color.setScalar(app.isNight ? dim : 1.6 / Math.max(0.3, app.renderer.toneMappingExposure));
       if (!powered) return;
       state.clock += dt;
       // canvas uploads cost real time: full rate only when the camera is in or near the cab
       const c = app.camera.position, near = Math.hypot(c.x - 3, c.y - 1.6, c.z) < 4.5, moving = running || state.boot < 1.6;
       state.acc2 = (state.acc2 || 0) + dt;
       if (state.acc > (near ? (moving ? 0.1 : 0.5) : 3)) { state.acc = 0; once('cluster', clusterShows(), drawCluster); if (running) once('hud', `${Math.round(t?.speed?.() ?? 0)} ${minute()} ${sys.outsideF}`, drawHud); }
-      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); if (state.boot >= 1.6) app.cabLook = `${state.page}${app.isNight}`; }          // cabLook: what glass and gloss mirror (lightzones.js)
+      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${air()} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); if (state.boot >= 1.6) app.cabLook = `${state.page}${app.isNight}`; }          // cabLook: what glass and gloss mirror (lightzones.js)
     },
   };
 }

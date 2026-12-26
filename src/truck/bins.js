@@ -1,7 +1,7 @@
 // Storage you can actually look into: centre console (photos 5488, 5490, 7874, 7875, 5806) and glovebox.
 // Console: tan box with a hollow, lined bin under a hinged armrest (tan top and nose, black cheeks); behind it a gloss cap and a
 // black hollow with two cupholders for the back seat. Ahead of it a tray sunk between two satin rails with knurled strips: a bin on
-// the driver's side, two cups in a figure-eight on the passenger's, a slot between two cross bars and a phone tray against the stack.
+// the driver's side, two cups in a figure-eight on the passenger's, a slot between two cross bars and the media bin with its sliding door against the stack; its back is in console-rear.js.
 // The rails swell and flare round the foot of the stack; the tan flanks below them, with their long pockets, are in console-flank.js.
 // Its points were triangulated from 5488, 5490, 5491, 7874, 7875 and 5806.
 // Glovebox: the lower dash is really cut open; the door carries a bucket that tilts out with it.
@@ -12,11 +12,12 @@ import { mat } from '../core/materials.js';
 import { rbox, roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { PM } from './doorpanel.js';
-import { DM } from './dash-kit.js';
+import { DM, skin } from './dash-kit.js';
 import { print } from './overhead.js';
 import { ss, lerp, edge, sdf, fillet, dense, loft, cap, bead, stitches } from './sculpt.js';
 import { D } from './dims.js';
 import { buildFlank, seamN } from './console-flank.js';
+import { buildConsoleRear } from './console-rear.js';
 
 const cache = new Map();
 const std = (k, o) => { if (!cache.has(k)) { const m = new THREE.MeshStandardMaterial(o); m.name = k; cache.set(k, m); } return cache.get(k); };
@@ -64,11 +65,11 @@ const tab = (T) => (x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i 
 const crestN = tab([[3.02, 0.1475], [3.18, 0.1490], [3.33, 0.1510], [3.369, 0.1530], [3.385, 0.1600], [3.398, 0.1690], [3.412, 0.1780], [3.425, 0.1850], [3.435, 0.1950], [3.447, 0.2040], [3.460, 0.2130], [3.475, 0.2180], [3.517, 0.2260], [3.62, 0.2380]]), crestY = tab([[3.02, 1.1505], [3.369, 1.1520], [3.385, 1.1545], [3.412, 1.1580], [3.447, 1.1620], [3.62, 1.1620]]);
 const ridgeN = tab([[3.02, 0.1370], [3.355, 0.1455], [3.402, 0.1380], [3.47, 0.1290], [3.62, 0.1290]]), ridgeY = tab([[3.02, 1.1535], [3.355, 1.1555], [3.402, 1.1550], [3.47, 1.1500], [3.62, 1.1500]]);   // top edge of the knurled strip, then of the tray
 
-/** parent: seat-frame group (x along the cab); returns { lid } (hinge group, opens with +z rotation). Everything in here is measured in the truck's x. */
+/** parent: seat-frame group (x along the cab); returns { lid, door }: the armrest's hinge group (opens with +z rotation), the media bin's door (userData.travel: how far it slides to close). Everything in here is measured in the truck's x. */
 export function buildConsole(parent, { floorY }) {
   const g = new THREE.Group(); g.name = 'console'; g.position.x = -(D.hx - 2.33); parent.add(g);
   const tan = mat('dashTan'), satin = PM.satin(), deck = M.deck(), liner = M.liner(), chrome = TM.chrome(), black = mat('leatherTruckBlack');
-  const YL = 1.203, XR = 2.425, X0 = 2.712, X1 = 3.0065, YD = 1.1360;     // box rim; rear end, hinge line, front of the box; tray deck
+  const YL = 1.203, XR = 2.425, X0 = 2.712, X1 = 3.0065, YD = 1.1300, YI = 1.1392;     // box rim; rear end, hinge line, front of the box; the tray's deck, the top of the cup insert standing on it (rays of 5490 and 5806, 0.1 to 1 mm)
   const rimY = tab([[2.425, 1.158], [2.47, 1.196], [2.49, 1.213], [2.52, 1.236], [2.551, 1.256], [2.575, 1.2665], [2.60, 1.2735], [2.63, 1.2790], [2.66, 1.2810], [2.72, 1.2815]]), bandY = (x) => Math.min(1.2125, rimY(x) - 0.030);   // the black end piece falls away to the rear (5488)
 
   // ---- tan flanks with their long pockets (console-flank.js), and the satin rail: one per side
@@ -88,35 +89,42 @@ export function buildConsole(parent, { floorY }) {
   }
 
   // ---- tray between the rails: frame, bin on the driver's side, two cups in a figure-eight on the passenger's, a slot between two bars, phone tray (5488, 5490, 5806)
-  const W = 0.1295, bin = dense(fillet([[3.0560, -0.1185], [3.2920, -0.1185], [3.2920, -0.0045], [3.0560, -0.0045]], [0.014, 0.024, 0.012, 0.010], 6), 0.03, true);
-  const eight = dense(fillet([[3.0600, 0.0125], [3.1220, 0.0125], [3.1560, 0.0360], [3.1890, 0.0360], [3.2240, 0.0125], [3.2910, 0.0125], [3.2910, 0.1190], [3.2240, 0.1190], [3.1890, 0.0985], [3.1560, 0.0985], [3.1220, 0.1190], [3.0600, 0.1190]], [0.018, 0.022, 0.012, 0.012, 0.022, 0.018, 0.018, 0.022, 0.012, 0.012, 0.022, 0.018], 6), 0.02, true);
+  const W = 0.1295, bin = dense(fillet([[3.0560, -0.1185], [3.2750, -0.1185], [3.2750, -0.0125], [3.0560, -0.0125]], [0.014, 0.024, 0.012, 0.010], 6), 0.03, true);
+  const eight = dense(fillet([[3.0555, 0.0125], [3.1165, 0.0125], [3.1505, 0.0360], [3.1840, 0.0360], [3.2160, 0.0125], [3.2788, 0.0125], [3.2788, 0.1190], [3.2160, 0.1190], [3.1840, 0.0985], [3.1505, 0.0985], [3.1165, 0.1190], [3.0555, 0.1190]], [0.018, 0.022, 0.012, 0.012, 0.022, 0.018, 0.018, 0.022, 0.012, 0.012, 0.022, 0.018], 6), 0.02, true);
   const tray = dense(rr(0.176, 0.238, 0.010, 3.402, 0), 0.03, true);
   flatPlate(g, [[3.0290, -W], [3.500, -W], [3.500, W], [3.0290, W]], [bin, eight, tray], YD, 0.014, 0.0018, deck, 'consoleDeck');
+  // the insert with the cups is a frame of its own that stands 9 mm over the deck, its edge a good millimetre round
+  flatPlate(g, rr(0.2395, 0.1335, 0.0060, 3.16375, 0.06125), [eight], YI, YI - YD + 0.002, 0.0022, deck, 'cupInsert');
   const shrink = (P, d) => { const o = sdf([P]), n = P.length; return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], k = o(p[0] + u[0] * 0.002, p[1] + u[1] * 0.002) > 0 ? d : -d; return [p[0] + u[0] * k, p[1] + u[1] * k]; }); };
-  mesh(g, skirtIn(bin, YD - 0.001, YD - 0.022), deck, 'consoleWell'); { const low = dense(rr(0.2180, 0.0960, 0.014, 3.1740, -0.0610), 0.03, true); flatPlate(g, shrink(bin, -0.001), [low], YD - 0.0205, 0.004, 0.0012, deck, 'consoleLedge'); mesh(g, wellGeo(low, YD - 0.022, 0.074, { taper: 0.004, cove: 0.009 }), liner, 'consoleWell'); }
+  mesh(g, skirtIn(bin, YD - 0.001, YD - 0.022), deck, 'consoleWell'); { const low = dense(rr(0.2010, 0.0900, 0.014, 3.1655, -0.0655), 0.03, true); flatPlate(g, shrink(bin, -0.001), [low], YD - 0.0205, 0.004, 0.0012, deck, 'consoleLedge'); mesh(g, wellGeo(low, YD - 0.022, 0.074, { taper: 0.004, cove: 0.009 }), liner, 'consoleWell'); }
   { // cups: the rim steps down twice, then two round wells with four long rubber fingers each
-    const cups = [[3.1080, 0.0655], [3.2400, 0.0655]], R = 0.0465, round = circle(0, 0, R), L = cups.map(([x, z]) => round.map(([a, b]) => [x + a, z + b]));
-    mesh(g, skirtIn(eight, YD - 0.001, YD - 0.0165), deck, 'cupholderRim'); flatPlate(g, shrink(eight, -0.001), L, YD - 0.0150, 0.004, 0.0012, PM.piano(), 'cupholderStep');
+    const cups = [[3.1035, 0.0640], [3.2305, 0.0655]], R = 0.0440, round = circle(0, 0, R), L = cups.map(([x, z]) => round.map(([a, b]) => [x + a, z + b]));
+    mesh(g, skirtIn(eight, YI - 0.001, YI - 0.0165), deck, 'cupholderRim'); flatPlate(g, shrink(eight, -0.001), L, YI - 0.0150, 0.004, 0.0012, deck, 'cupholderStep');
     cups.forEach(([x, z], i) => {
-      mesh(g, wellGeo(L[i], YD - 0.0165, 0.066, { taper: 0.005, cove: 0.005 }), liner, 'cupholder');
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.003, 32), TM.rubber()); pad.position.set(x, YD - 0.0815, z); pad.name = 'cupholderPad'; g.add(pad);
-      for (let k = 0; k < 4; k++) { const q = (k + 0.5) * Math.PI / 2, f = rbox(0.0085, 0.062, 0.0150, deck, { r: 0.003 }); f.position.set(x + Math.cos(q) * 0.0415, YD - 0.0450, z + Math.sin(q) * 0.0415); f.rotation.set(0, -q, 0.16, 'YXZ'); f.name = 'cupholderFinger'; g.add(f); }
+      mesh(g, wellGeo(L[i], YI - 0.0165, 0.066, { taper: 0.005, cove: 0.005 }), liner, 'cupholder');
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.003, 32), TM.rubber()); pad.position.set(x, YI - 0.0815, z); pad.name = 'cupholderPad'; g.add(pad);
+      for (let k = 0; k < 4; k++) { const q = (k + 0.5) * Math.PI / 2, f = rbox(0.0048, 0.0480, 0.0150, deck, { r: 0.0022, seg: 1 }); f.position.set(x + Math.cos(q) * 0.0392, YI - 0.0540, z + Math.sin(q) * 0.0392); f.rotation.set(0, -q, 0.09, 'YXZ'); f.name = 'cupholderFinger'; g.add(f); }      // flat ribs along the wall, 2 cm below the rim (5490, 5806)
     });
-    // two grips to lift the insert out, each a sloping plate with a raised edge, their pictograms beside them on the waist
-    for (const [z, d] of [[0.0090, -1], [0.1095, 1]]) { const T = shapeFrom([[-0.0335, -0.0085], [0.0335, -0.0085], [0.0225, 0.0085], [-0.0225, 0.0085]]), t = slab(T, 0.010, 0.0020, deck, 2); t.geometry.rotateX(-Math.PI / 2); if (d > 0) t.rotation.y = Math.PI; t.rotation.x = 0.42 * (d > 0 ? -1 : 1); t.rotation.order = 'XYZ'; t.position.set(3.1700, YD + 0.0085, z); t.name = 'cupholderTab'; g.add(t); if (d > 0) { const p = print('grip', 0.0115, 0.0098); p.rotation.set(-Math.PI / 2, 0, Math.PI); p.position.set(0.0010, 0.0003, 0.0010); t.add(p); } }
-    { const p = print('cup', 0.0115, 0.0200); p.rotation.x = -Math.PI / 2; p.position.set(3.1712, YD + 0.0003, 0.0268); g.add(p); }
+    // two grips to lift the insert out: solid wedges that rise outward to a ridge 1 cm high and drop off behind it, their ends cut at a slant (rays of 5490 and 5806 on the ridge); the outer one carries a sign
+    for (const [z, d] of [[0.0055, -1], [0.1135, 1]]) { const sec = (h, w) => [[-0.0095 * w, -0.0010], [-0.0085 * w, 0.0004], [0.0020 * w, 0.0092 * h], [0.0042 * w, 0.0104 * h], [0.0062 * w, 0.0100 * h], [0.0076 * w, 0.0080 * h], [0.0080 * w, -0.0010]].map(([c, y]) => [y, c]), rows = [[-0.0345, 0, 0.80], [-0.0330, 0.12, 0.84], [-0.0272, 0.94, 1], [-0.0255, 1, 1], [0.0255, 1, 1], [0.0272, 0.94, 1], [0.0330, 0.12, 0.84], [0.0345, 0, 0.80]].map(([x, h, w]) => sec(h, w).map(([y, c]) => [3.1710 + x, YI + y, z + d * c]));
+      mesh(g, skin(rows, [0, 1, 0]), deck, 'cupholderTab', true); if (d > 0) { const p = print('grip', 0.0115, 0.0098); p.rotation.set(-Math.PI / 2 - 0.72, 0, Math.PI); p.position.set(3.1710, YI + 0.0050, z - 0.0036); g.add(p); } }
+    { const p = print('cup', 0.0115, 0.0200); p.rotation.x = -Math.PI / 2; p.position.set(3.1677, YI + 0.0003, 0.0262); g.add(p); }
   }
   for (const [x, w, h] of [[3.3040, 0.0190, 0.0100], [3.3420, 0.0095, 0.0130]]) { const b = rbox(w, h, 2 * W - 0.010, satin, { r: 0.0030 }); b.position.set(x, 1.1440 - h / 2, 0); b.name = 'consoleCrossBar'; g.add(b); }
-  mesh(g, wellGeo(tray, YD - 0.002, 0.060, { taper: 0.003, cove: 0.007 }), liner, 'consoleWell'); { const b = rbox(0.006, 0.034, 2 * W - 0.026, deck, { r: 0.002 }); b.position.set(3.3420, 1.1150, 0); b.name = 'consoleTrayWall'; g.add(b); }
-  { // gloss bar across the front of the tray with a knurled insert and bright edges (5488, 7875)
-    const T = new THREE.Group(); T.position.set(3.4470, 1.1530, 0); T.rotation.z = 0.35; g.add(T); const put = (o, x, y, z, n) => { o.position.set(x, y, z); o.name = n; o.receiveShadow = true; T.add(o); };
+  mesh(g, wellGeo(tray, YD - 0.002, 0.060, { taper: 0.003, cove: 0.007 }), liner, 'consoleWell'); { const b = rbox(0.006, 0.034, 2 * W - 0.026, deck, { r: 0.002 }); b.position.set(3.3420, 1.1130, 0); b.name = 'consoleTrayWall'; g.add(b); }
+  // ---- media bin ahead of that wall. On the driver's side a ledge 23 mm below the deck carries the ribbed charging field, on the passenger's side it falls away into a deep pocket (rays of 5806 on the ledge's edges and the
+  // field's corners; the drawings on p. 185 of the 2025 owner's manual show the same, and the USB ports on the pocket's front wall)
+  { const top = 1.1070, b = rbox(0.1430, 0.0420, 0.1290, deck, { r: 0.0035 }); b.position.set(3.4170, top - 0.0210, -0.0525); b.name = 'mediaLedge'; g.add(b);
+    const pad = rbox(0.0660, 0.0050, 0.0960, TM.rubber(), { r: 0.0024 }); pad.position.set(3.4280, top - 0.0008, -0.0570); pad.name = 'phonePad'; g.add(pad);
+    const rib = new THREE.BoxGeometry(0.0115, 0.0022, 0.0145); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const r = new THREE.Mesh(rib, TM.rubber()); r.receiveShadow = true; r.position.set(3.4280 + (i - 1.5) * 0.0137, top + 0.0024, -0.0570 + (j - 2) * 0.0172); r.name = 'phonePadRib'; g.add(r); }
+    const usb = rbox(0.0040, 0.0260, 0.0340, PM.piano(), { r: 0.0014 }); usb.position.set(3.4855, 1.1010, 0.0660); usb.name = 'mediaUsb'; g.add(usb); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0036, 0.0094), liner); q.position.set(3.4833, 1.1010, 0.0660 + s * 0.0080); q.name = 'mediaUsbPort'; g.add(q); } }
+  // its door slides back over the bin; open, as in every photo, it lies under the stack and only its gloss edge with the knurled grip looks out (5488, 7875; the manual: "Push the door forward until it clicks").
+  // The panel itself is seen in the manual's drawing only
+  const door = new THREE.Group(); door.name = 'mediaDoor'; door.userData.travel = [-0.0950, -0.0040]; g.add(door);
+  { const T = new THREE.Group(); T.position.set(3.4470, 1.1530, 0); T.rotation.z = 0.35; door.add(T); const put = (o, x, y, z, n) => { o.position.set(x, y, z); o.name = n; o.receiveShadow = true; T.add(o); };
     put(rbox(0.034, 0.008, 0.240, PM.piano(), { r: 0.003 }), 0, 0, 0, 'trayBar'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), -0.0148, 0.0040, 0, 'trayBarEdge'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), 0.0148, 0.0040, 0, 'trayBarEdge');
     const kn = loft([-1, 1].map((q) => [[-0.0105, 0.0042], [-0.0095, 0.0054], [0.0095, 0.0054], [0.0105, 0.0042]].map(([x, y]) => [x, y, -(0.030 + q * 0.050)])), { flip: true }); put(new THREE.Mesh(kn, DM.knurl()), 0, 0, 0, 'trayBarKnurl');
-  }
-  { // charging pad with its ribbed field (5806)
-    const pad = rbox(0.118, 0.005, 0.180, TM.rubber(), { r: 0.0024 }); pad.position.set(3.4130, YD - 0.0590, 0); pad.name = 'phonePad'; g.add(pad);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const r = rbox(0.0215, 0.0022, 0.022, TM.rubber(), { r: 0.001 }); r.position.set(3.3740 + i * 0.0265, YD - 0.0560, -0.042 + j * 0.028); r.name = 'phonePadRib'; g.add(r); }
-  }
+    const leaf = rbox(0.1080, 0.0040, 0.2360, deck, { r: 0.0015 }); leaf.position.set(3.5140, 1.1590, 0); leaf.rotation.z = 0.040; leaf.name = 'mediaDoorLeaf'; leaf.receiveShadow = true; door.add(leaf); }
 
   // ---- box under the lid: black front wall, rim, flocked bin with a mat, rails and a lift-out tray (inside: inferred)
   { const b = rbox(0.012, 0.330, 0.288, deck, { r: 0.004 }); b.position.set(3.0140, YL - 0.1660, 0); b.name = 'consoleBoxEnd'; g.add(b); }
@@ -168,8 +176,10 @@ export function buildConsole(parent, { floorY }) {
     const top = loft([[2.7050, 1.2790], [2.7040, 1.2825], [2.7000, 1.2835], [2.6720, 1.2835], [2.6660, 1.2820], [2.6630, 1.2760], [2.6610, 1.2130]].map(([x, y]) => [-1, -0.5, 0, 0.5, 1].map((q) => [x, y, q * 0.1355]))); mesh(g, top, PM.piano(), 'consoleRearDeck');
     { const w = rbox(0.022, 0.110, 0.272, PM.pocket(), { r: 0.004 }); w.position.set(2.7170, 1.2220, 0); w.name = 'consoleHingeWall'; g.add(w); }
     const cups = [-0.0560, 0.0560].map((z) => circle(2.6000, z, 0.0420)), yc = 1.1950;
+    mesh(g, skin([1.2150, 1.1850].map((y) => [-1, 0, 1].map((q) => [2.6650, y, q * HI])), [-1, 0, 0]), PM.pocket(), 'consoleHingeWall');
     flatPlate(g, rr(0.134, 2 * HI + 0.006, 0.004, 2.5990, 0), cups, yc, 0.010, 0.0030, PM.pocket(), 'consoleRearDeck'); cups.forEach((l) => mesh(g, wellGeo(l, yc - 0.002, 0.070, { taper: 0.004, cove: 0.005 }), liner, 'rearCupholder'));
-    { const b = rbox(0.114, 0.060, 2 * HI + 0.004, deck, { r: 0.006 }); b.position.set(2.4830, 1.1290, 0); b.name = 'consoleRearStep'; g.add(b); const e = rbox(0.012, 0.345, 0.280, deck, { r: 0.005 }); e.position.set(XR + 0.004, 0.982, 0); e.name = 'consoleRearEnd'; g.add(e); }
+    // from the cups a smooth panel falls away to the rear edge, wall to wall: one looked in under the cups' plate there (manual, p. 32: the bright field between cups and vents)
+    { const P = [[2.5400, 1.1935], [2.5320, 1.1932], [2.5200, 1.1905], [2.5000, 1.1845], [2.4750, 1.1755], [2.4500, 1.1650], [2.4340, 1.1575], [2.4270, 1.1520], [XR + 0.0004, 1.1440]]; mesh(g, skin(P.map(([x, y]) => [-1, -0.5, 0, 0.5, 1].map((q) => [x, y, q * (HI + 0.0010)])), [-0.3, 1, 0]), deck, 'consoleRearSlope'); buildConsoleRear(g, XR - 0.0020, deck); }
   }
-  return { lid, group: g };
+  return { lid, door, group: g };
 }

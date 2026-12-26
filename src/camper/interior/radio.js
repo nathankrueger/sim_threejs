@@ -194,7 +194,7 @@ export function buildRadio(ctx) {
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 let melodyIdx = 3;
-function playStep(c, out, step, t, S) {
+export function playStep(c, out, step, t, S) {      // the truck plays with the same band (truck/cabin-keys.js)
   const bar = Math.floor(step / 16) % S.prog.length, s16 = step % 16;
   const root = S.key + S.prog[bar];
   const third = S.prog[bar] === 9 || S.prog[bar] === 3 ? 3 : 4;

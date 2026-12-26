@@ -388,9 +388,9 @@ export function buildDoorPanel(key, d) {
     const [, r0, r1] = S.rim, tilt = Math.atan2(r1[1] - r0[1], r1[0] - r0[0]), y = S.cluster, n = 0.0875, off = 0.0035 - Math.tan(LEAN2) * (0.1245 - n), x = lerp(r0[0], r1[0], (y - r0[1]) / (r1[1] - r0[1])), c = spot(x + Math.sin(tilt) * off, y - Math.cos(tilt) * off, n, tilt, LEAN2); c.scale.setScalar(0.92);
     const [W, H] = driver ? [0.040, 0.039] : [0.044, 0.0195], bz = (dx, r) => [W - dx, H - dx, r], fr = roundedRectShape(...bz(0, 0.0080)); fr.holes.push(roundedRectShape(...bz(0.0032, 0.0064), { path: true })); const fm = slab(fr, 0.005, 0.0006, PM.strip(), 2); fm.position.z = 0.0022; fm.name = 'clusterFrame'; c.add(fm);
     const bk = slab(roundedRectShape(...bz(0.0022, 0.0070)), 0.004, 0.0004, PM.pocket(), 1); bk.position.z = 0.0010; bk.name = 'clusterBack'; c.add(bk);
-    const key2 = (x, y, w, h, l, lw, lh) => { const b = slab(roundedRectShape(w, h, 0.0022), 0.0045, 0.0009, PM.piano(), 2); b.position.set(x, y, 0.0024); b.name = 'clusterButton'; c.add(b); const m = mark(l, lw, lh, c, x, y, 0.00285); m.rotation.z = Math.PI / 2; };
-    if (driver) { for (let k = 0; k < 3; k++) key2(0.0110 - k * 0.0110, 0.0080, 0.0102, 0.0152, icon.seat(k + 1), 0.0088, 0.0066); key2(0.0083, -0.0080, 0.0156, 0.0152, icon.lock(true), 0.0092, 0.0092); key2(-0.0083, -0.0080, 0.0156, 0.0152, icon.lock(false), 0.0092, 0.0092); }
-    else { key2(0.0095, 0, 0.0178, 0.0120, icon.lock(true), 0.0084, 0.0084); key2(-0.0095, 0, 0.0178, 0.0120, icon.lock(false), 0.0084, 0.0084); }
+    const key2 = (x, y, w, h, l, lw, lh) => { const b = slab(roundedRectShape(w, h, 0.0022), 0.0045, 0.0009, PM.piano(), 2); b.position.set(x, y, 0.0024); b.name = 'clusterButton'; c.add(b); const m = mark(l, lw, lh, c, x, y, 0.00285); m.rotation.z = Math.PI / 2; return b; };
+    if (driver) { for (let k = 0; k < 3; k++) key2(0.0110 - k * 0.0110, 0.0080, 0.0102, 0.0152, icon.seat(k + 1), 0.0088, 0.0066); d.lockKeys = { unlock: key2(0.0083, -0.0080, 0.0156, 0.0152, icon.lock(true), 0.0092, 0.0092), lock: key2(-0.0083, -0.0080, 0.0156, 0.0152, icon.lock(false), 0.0092, 0.0092) }; }
+    else d.lockKeys = { unlock: key2(0.0095, 0, 0.0178, 0.0120, icon.lock(true), 0.0084, 0.0084), lock: key2(-0.0095, 0, 0.0178, 0.0120, icon.lock(false), 0.0084, 0.0084) };
   }
   // maker's mark on the grille strip: 12 mm square, letters 10 mm tall (7875, 5491)
   { const m = printOn(K.strip, icon.bo(), { at: S.bo, w: 0.0122, h: 0.0122, rt: [flip ? 1 : -1, 0] }); m.name = 'grilleMark'; m.receiveShadow = true; g.add(m); }

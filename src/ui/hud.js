@@ -8,7 +8,7 @@ import { buildTouch } from './touch.js';
 import { watchFades } from './scroll-fades.js';
 import { dragScroll } from './drag-scroll.js';
 
-const GROUP_ORDER = ['Truck', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
+const GROUP_ORDER = ['Truck', 'Truck Dash', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
 
 export function buildHUD(app) {
   const root = document.createElement('div');
