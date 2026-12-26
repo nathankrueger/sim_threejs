@@ -146,10 +146,10 @@ export function buildWheel(kind) {
     face.castShadow = true; spin.add(face);
     // dull black drum between the cone and the hub cover, 4 cm of it; the cover is one chrome ring, 2 cm thick, with rounded edges and a wide smooth bore (6271, 0230)
     spin.add(latheZ([[0.1185, 0.136], [0.1185, 0.180]], hubDrum(), 48));
-    spin.add(latheZ([[0.112, 0.1765], [0.1230, 0.1765], [0.1254, 0.1778], [0.1264, 0.1805], [0.1264, 0.1890], [0.1256, 0.1950], [0.1234, 0.1988], [0.1196, 0.2006], [0.1130, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.chrome(), 72));
+    spin.add(latheZ([[0.112, 0.1765], [0.1230, 0.1765], [0.1254, 0.1778], [0.1264, 0.1805], [0.1264, 0.1890], [0.1256, 0.1950], [0.1234, 0.1988], [0.1196, 0.2006], [0.1130, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.capChrome(), 72));      // as bright as the cone behind it (1957, 9458): standing upright, a plain mirror shows only the dark of the woods
     spin.add(latheZ([[0.0615, 0.1702], [0.0596, 0.1690], [0.0590, 0.1250]], once('hubBore', () => new THREE.MeshStandardMaterial({ name: 'hubBore', color: 0x1a1a1a, metalness: 0.4, roughness: 0.45 })), 48));      // the chrome goes 3 cm down, then the dark hub begins (6271)
     spin.add(latheZ([[0.0612, 0.126], [0.050, 0.126], [0.049, 0.148], [0.032, 0.150], [0.030, 0.141], [0, 0.141]], once('hubCore', () => new THREE.MeshStandardMaterial({ name: 'hubCore', color: 0x2c2b2a, metalness: 0.7, roughness: 0.5 })), 40));
-    lugNuts(spin, 0.2010, 0.1000, CUP);
+    lugNuts(spin, 0.2010, 0.1000, CUP, TM.capChrome());
     // valve: a black cap that looks out of one window, on its stem from the barrel (0230)
     const stem = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.0030, 0.0030, 0.040, 8).translate(0, 0.003, 0), new THREE.CylinderGeometry(0.0050, 0.0050, 0.024, 12).translate(0, 0.034, 0)]), hubDrum()); stem.name = 'valveStem';
     stem.position.set(0, 0.2070, 0.0400); stem.rotation.x = Math.PI / 2 + 0.42; spin.add(stem);
