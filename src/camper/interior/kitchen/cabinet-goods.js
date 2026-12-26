@@ -1,9 +1,9 @@
 // What stands in the kitchen-side cabinets in the photos: wardrobe (3071), pantry (3108), the middle and over-hood uppers (3091).
 // Plain colours instead of brands. Run-local frame: x to the viewer's right, y up, the cabinet runs back from z = 0 toward −z.
 import * as THREE from 'three';
-import { mat } from '../../../core/materials.js';
 import { makeNoise, rng } from '../../../core/noise.js';
-import { boxGeo, lmat, meshBox } from '../kit.js';
+import { matTiled } from '../../../core/materials.js';
+import { K, boxGeo, lmat, meshBox } from '../kit.js';
 import { tint, join, lathe, at, loft } from '../bath/parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -22,10 +22,10 @@ function coil(cx, cy, cz, rx, rz, hgt, turns, r, seed) {
   const R = rng(seed), pts = []; let k = 1; for (let i = 0; i <= turns * 9; i++) { if (i % 9 === 0) k = 0.62 + 0.38 * R(); const a = i / 9 * Math.PI * 2; pts.push(V(cx + Math.cos(a) * rx * k + (R() - 0.5) * 0.012, cy + (i / (turns * 9)) * hgt + 0.010 * R() * Math.min(1, i / 9), cz + Math.sin(a) * rz * k + (R() - 0.5) * 0.012)); }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), turns * 36, r, 6, false);
 }
-/** soft zipped fabric bag: a box with full, slightly slumped sides */
-function softBag(w, h, d, seed) {
+/** soft zipped fabric bag: a box with full, slightly slumped sides; e: how boxy */
+function softBag(w, h, d, seed, e = 6) {
   const g = new THREE.BoxGeometry(w, h, d, 18, 18, 12), P = g.attributes.position, n = makeNoise(seed);
-  for (let i = 0; i < P.count; i++) { const u = P.getX(i) / w * 2, v = P.getY(i) / h * 2, t = P.getZ(i) / d * 2, e = 6, k = 1 / Math.pow(Math.pow(Math.abs(u), e) + Math.pow(Math.abs(v), e) + Math.pow(Math.abs(t), e), 1 / e) * Math.max(Math.abs(u), Math.abs(v), Math.abs(t)), q = 1 + 0.05 * n(u * 1.4 + 20, v * 1.4 + t + 20) - 0.05 * (v > 0 ? v : 0); P.setXYZ(i, P.getX(i) * k * q, P.getY(i) * k * (1 - 0.03 * u * u), P.getZ(i) * k * q); }
+  for (let i = 0; i < P.count; i++) { const u = P.getX(i) / w * 2, v = P.getY(i) / h * 2, t = P.getZ(i) / d * 2, k = 1 / Math.pow(Math.pow(Math.abs(u), e) + Math.pow(Math.abs(v), e) + Math.pow(Math.abs(t), e), 1 / e) * Math.max(Math.abs(u), Math.abs(v), Math.abs(t)), q = 1 + 0.05 * n(u * 1.4 + 20, v * 1.4 + t + 20) - 0.05 * (v > 0 ? v : 0); P.setXYZ(i, P.getX(i) * k * q, P.getY(i) * k * (1 - 0.03 * u * u), P.getZ(i) * k * q); }
   g.computeVertexNormals(); return g;
 }
 /** slotted black hanging rail across the top of the wardrobe (3071): a flat bar with a row of rounded notches */
@@ -35,23 +35,36 @@ function hangRail(w) {
   return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 8 });
 }
 
+/** a printed sheet on the wall: a heading, a table, paragraphs, all of them only grey lines (3071 shows one; what it says does not matter) */
+function printedSheet(w, h) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 300; const g = c.getContext('2d'), R = rng(3); g.fillStyle = '#e9e8e3'; g.fillRect(0, 0, 128, 300); g.fillStyle = '#5b5b5b'; g.fillRect(22, 10, 84, 5);
+  for (let y = 26; y < 288; y += 5) { if (R() < 0.10) y += 6; const table = y < 130; g.fillStyle = `rgba(70,70,70,${table ? 0.75 : 0.55})`; for (let x = 8; x < 118;) { const l = table ? 14 + 8 * R() : 90 + 20 * R(); g.fillRect(x, y, Math.min(l, 120 - x), 2); x += l + (table ? 12 : 200); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ name: 'printedSheet', map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+}
+
+/** Everything in the wardrobe as in 3071, whose camera gave the places: two equal bins, the left one across, the right one lengthwise; behind them a black cooler bag and a small hand vacuum on a cordless
+ * drill's battery; a loose board under the left half. In the far right corner a narrow papered panel stands across. */
 export function wardrobeGoods(run, x0, x1, y0, y1, depth) {
-  const w = x1 - x0, y = y0 + 0.0005, grey = std('binGrey', 0x5d6063, 0.55), black = std('bagBlack', 0x1a1a1c, 0.92);
-  put(run, hangRail(w + 0.0004).translate((x0 + x1) / 2, y1 - 0.052, -0.16), lmat('black'), 'wardrobeRail');
-  run.add(meshBox(w - 0.03, 0.009, depth - 0.07, lmat('birch'), [(x0 + x1) / 2, y + 0.005, -depth / 2 - 0.012]));            // loose plywood board on the floor
-  const top = y + 0.0100, bw = w * 0.46;
-  for (const [i, x] of [[0, x0 + 0.022 + bw / 2], [1, x1 - 0.020 - bw / 2]]) put(run, bin(bw, 0.105, 0.235).translate(x, top, -0.155), grey, 'wardrobeBin' + i);
-  put(run, join([coil(x0 + 0.022 + bw / 2, top + 0.0098, -0.150, bw * 0.375, 0.088, 0.092, 10, 0.0052, 5)]), std('cordOrange', 0xd9551d, 0.5), 'extensionCord');
-  put(run, coil(x1 - 0.020 - bw / 2, top + 0.0106, -0.158, bw * 0.37, 0.088, 0.086, 8, 0.0060, 9), std('ropeTan', 0x8d7356, 0.95), 'rope');
-  put(run, coil(x1 - 0.028 - bw / 2, top + 0.0935, -0.170, bw * 0.26, 0.062, 0.024, 3, 0.0042, 13), black, 'cordBlack');
-  // black cooler bag behind the left bin, its handle on the front
-  const bx = x0 + 0.024 + w * 0.27, bg = softBag(w * 0.54, 0.250, 0.165, 3).translate(bx, top + 0.1246, -0.372); put(run, bg, black, 'coolerBag');
-  put(run, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(bx - 0.055, top + 0.147, -0.292), V(bx - 0.050, top + 0.125, -0.276), V(bx, top + 0.119, -0.270), V(bx + 0.050, top + 0.125, -0.276), V(bx + 0.055, top + 0.147, -0.292)]), 24, 0.0062, 8), std('webbing', 0x3a3a3d, 0.9), 'coolerHandle');
-  // cordless drill standing on its battery behind the right bin
-  const dx = x1 - 0.070, dz = -0.335, dy = top, yl = 0xe0a91c, bk = 0x1b1b1d;
-  put(run, join([tint(at(boxGeo(0.072, 0.045, 0.110, { r: 0.008 }), dx, dy + 0.023, dz), bk), tint(at(boxGeo(0.066, 0.010, 0.100, { r: 0.004 }), dx, dy + 0.050, dz), yl), tint(at(boxGeo(0.034, 0.105, 0.044, { r: 0.012 }), dx, dy + 0.100, dz - 0.012, 0, 0.12), bk), tint(at(boxGeo(0.056, 0.062, 0.135, { r: 0.016 }), dx, dy + 0.178, dz + 0.004), yl), tint(new THREE.CylinderGeometry(0.0215, 0.0265, 0.055, 24).rotateX(Math.PI / 2).translate(dx, dy + 0.180, dz + 0.098), bk)]), goods(), 'drill');
-  put(run, at(boxGeo(0.150, 0.016, 0.070, { r: 0.006 }), x1 - 0.120, top + 0.205, -0.420, 0.15, 0, 0.05), std('tealCase', 0x2b9a8c, 0.5), 'tealCase');
-  put(run, at(boxGeo(0.150, 0.195, 0.070, { r: 0.004 }), x1 - 0.120, top + 0.0985, -0.425), std('boxDark', 0x26282b, 0.8), 'toolBox');
+  const y = y0 + 0.0005, top = y + 0.0100, grey = std('binGrey', 0x5d6063, 0.55), black = std('bagBlack', 0x1a1a1c, 0.92), zb = -depth + 0.012, roof = (z) => K.ceil(0, K.KF - z) - 0.018;
+  put(run, hangRail(x1 - x0 + 0.0004).translate((x0 + x1) / 2, y1 - 0.052, -0.16), lmat('black'), 'wardrobeRail');
+  { const a = [x1 - 0.0270, zb + 0.0002], b = [x1 - 0.0002, -0.4350], n = 3, P = [], U = [], len = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; P.push(x, y0, z, x, roof(z), z); U.push(y0 / 0.9, len * t / 0.9, roof(z) / 0.9, len * t / 0.9); }
+    const g = new THREE.BufferGeometry(), I = []; for (let i = 0; i < n; i++) { const p = 2 * i; I.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); put(run, g, matTiled('wallpaper', 1, 1), 'wardrobeCorner').castShadow = false; }
+  { const s = printedSheet(0.115, 0.270); s.rotation.y = -Math.PI / 2; s.position.set(x1 - 0.0004, 3.0700, -0.0890); s.receiveShadow = true; s.name = 'wardrobeSheet'; run.add(s); }
+  run.add(meshBox(0.290, 0.009, depth - 0.07, lmat('birch'), [x0 + 0.153, y + 0.005, -depth / 2 - 0.012]));            // loose plywood board under the left half of the things
+  const LONG = 0.200, SHORT = 0.155, HIGH = 0.115, L = [x0 + 0.108, -0.1760], Q = [x1 - 0.1200, -0.1540];
+  put(run, bin(LONG, HIGH, SHORT).translate(L[0], top, L[1]), grey, 'wardrobeBin0'); put(run, bin(SHORT, HIGH, LONG).translate(Q[0], y, Q[1]), grey, 'wardrobeBin1');
+  put(run, coil(L[0], top + 0.0098, L[1], 0.078, 0.052, 0.105, 9, 0.0052, 5), std('cordOrange', 0xd9551d, 0.5), 'extensionCord');
+  // in the right bin a crumpled bag of tan net, grey cable round it, black cable on top
+  put(run, softBag(0.112, 0.120, 0.150, 17).translate(Q[0] - 0.006, y + 0.0665, Q[1] - 0.004), std('netTan', 0x9a8068, 0.95), 'netBag');
+  put(run, coil(Q[0], y + 0.090, Q[1], 0.064, 0.086, 0.026, 4, 0.0030, 9), grey, 'cableGrey'); put(run, coil(Q[0] + 0.012, y + 0.126, Q[1] + 0.030, 0.030, 0.034, 0.022, 4, 0.0042, 13), black, 'cordBlack');
+  // cooler bag: a boxy black cloth case, its handle on the front
+  const bx = x0 + 0.158, by = top + 0.1605, bz = -0.4120; put(run, softBag(0.300, 0.322, 0.250, 3, 12).translate(bx, by, bz), black, 'coolerBag');
+  put(run, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.062, 0.020, 0], [-0.056, -0.004, 0.018], [0, -0.012, 0.025], [0.056, -0.004, 0.018], [0.062, 0.020, 0]].map(([a, b, c]) => V(bx + a, by + b, bz + 0.1230 + c))), 24, 0.0062, 8), std('webbing', 0x3a3a3d, 0.9), 'coolerHandle');
+  // the vacuum: battery on the floor, a grey grip up to the round motor whose cover faces the door, beside that the clear dust cup
+  const vx = x1 - 0.0350, vz = -0.0560, dk = 0x1b1b1d; put(run, join([tint(at(boxGeo(0.064, 0.050, 0.085, { r: 0.006, tile: 1 }), vx, y + 0.0252, vz - 0.030), dk), tint(at(boxGeo(0.062, 0.034, 0.080, { r: 0.007, tile: 1 }), vx, y + 0.0650, vz - 0.030), 0xe0a91c), tint(at(boxGeo(0.048, 0.022, 0.084, { r: 0.004, tile: 1 }), vx, y + 0.0650, vz - 0.030), dk), tint(at(boxGeo(0.052, 0.026, 0.070, { r: 0.008, tile: 1 }), vx, y + 0.0940, vz - 0.030), dk),
+    tint(at(new THREE.CapsuleGeometry(0.0135, 0.110, 4, 14), vx + 0.012, y + 0.1620, vz - 0.034, 0, 0, 0.16), 0x77797b), tint(at(lathe([[0, 0.0000], [0.0300, 0], [0.0315, 0.004], [0.0315, 0.085], [0.0290, 0.092], [0, 0.092]], 32), vx - 0.030 + 0.050, y + 0.2540, vz - 0.092, 0, Math.PI / 2), 0x6a6c6f), tint(at(new THREE.CylinderGeometry(0.0255, 0.0255, 0.0020, 28), vx + 0.020, y + 0.2540, vz + 0.0006, 0, Math.PI / 2), 0x141416), tint(at(new THREE.TorusGeometry(0.0110, 0.0022, 8, 28), vx + 0.020, y + 0.2540, vz + 0.0016), 0xd9dadb)]), goods(), 'handVacuum');
+  put(run, at(lathe([[0, 0], [0.0270, 0], [0.0285, 0.003], [0.0285, 0.092], [0.0265, 0.096], [0, 0.096]], 28), vx - 0.046, y + 0.2260, vz - 0.052), new THREE.MeshPhysicalMaterial({ name: 'zipBag', color: 0xaeb3b6, roughness: 0.16, clearcoat: 0.8, transparent: true, opacity: 0.55 }), 'dustCup');
+  put(run, join([tint(at(boxGeo(0.190, 0.026, 0.075, { r: 0.010, tile: 1 }), x1 - 0.150, top + 0.2020, -0.3400, 0.05, 0, 0.09), 0x2b8a7c), tint(at(boxGeo(0.040, 0.0264, 0.0755, { r: 0.010, tile: 1 }), x1 - 0.045, top + 0.2115, -0.3345, 0.05, 0, 0.09), 0xc2356f), tint(at(boxGeo(0.200, 0.186, 0.110, { r: 0.020, tile: 1 }), x1 - 0.130, y + 0.0935, -0.3450), 0x202124)]), goods(), 'tealCase');
 }
 
 export function pantryGoods(run, x0, x1, y0, y1, depth) {
