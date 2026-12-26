@@ -3,32 +3,23 @@
 // and is drawn with the simplest that differs by less than TOL pixels from where the eye is.
 //
 //   what differs    surface and highlight together: the simplifier (meshoptimizer, comes with three.js) counts a changed direction or a slipped texture like a displacement. An error of e metres is
-//                   e · k / distance pixels; the distance is that to the part's nearest corner of its box, so the piece of a long part that is close decides
+//                   e · k / distance pixels (lodpick.js); the distance is that to the part's nearest corner of its box, so the piece of a long part that is close decides
 //   the corners     stay the same ones; a simpler list only leaves some out. No new corner, no new shader, only more numbers in the lists of triangles
-//   for whom        a device that cannot keep up (`app.batch.slim()`, called by the governor in app.js before it takes pixels away for good), and ?lod. Costs 36 MB on the chip and ten seconds of
+//   for whom        a device that cannot keep up (`app.batch.slim()`, called by the governor (adapt.js) before it takes pixels away for good), and ?lod. Costs 36 MB on the chip and ten seconds of
 //                   another core; saves a tenth to a quarter of the scene in a phone's small picture, 3 to 9 % in a large one on the computer this was made on (2026-12-25, measured in random order: in
 //                   turns the one that comes after an empty picture finds a chip that has clocked down, and it looked like a third)
 //   when            after the page has opened and the patches are sorted, on other cores (lodworker.js), batch by batch; until a part's lists are there it is drawn in full
 //   in full         shadows, the parts taken apart by Explode, `app.batch.lod = false`, and everything you stand close to
 import * as THREE from 'three';
+import { notes } from './lodpick.js';
 import { Patches } from './patches.js';
 
-const TOL = 0.30, LEAST = 80;                                               // pixels; triangles a part must have
+const LEAST = 80;                                                           // triangles a part must have
 const LEVELS = [0.0003, 0.0009, 0.0027, 0.008], FEW = [0.0006, 0.0025, 0.008];      // metres of error; FEW: phones, for the memory
-
-/** How far is the eye from the nearest point of the part's box? In metres of the world. */
-function reach(q, e, eye) { // q: { box, inv, s, fresh } of the part; e: its place
-  if (!q.fresh) { q.fresh = true; const i = q.inv.fromArray(e).invert().elements; q.s = Math.hypot(e[0], e[1], e[2]); q.i = i; }
-  const i = q.i, b = q.box, x = i[0] * eye.x + i[4] * eye.y + i[8] * eye.z + i[12], y = i[1] * eye.x + i[5] * eye.y + i[9] * eye.z + i[13], z = i[2] * eye.x + i[6] * eye.y + i[10] * eye.z + i[14];
-  const dx = Math.max(b.min.x - x, 0, x - b.max.x), dy = Math.max(b.min.y - y, 0, y - b.max.y), dz = Math.max(b.min.z - z, 0, z - b.max.z); return Math.sqrt(dx * dx + dy * dy + dz * dz) * q.s;
-}
-/** The simplest list that will do: { patches } or { piece }, or null for the full one. k: pixels per metre at one metre */
-export function simplest(q, e, eye, k) { const may = TOL * reach(q, e, eye) / k, L = q.levels; for (let i = L.length - 1; i >= 0; i--) if (L[i].err <= may) return L[i]; return null; }
-const notes = (g, levels) => { g.boundingBox || g.computeBoundingBox(); return { box: g.boundingBox, inv: new THREE.Matrix4(), i: null, s: 1, fresh: false, levels }; };
 
 export function simplify(app) {
   const B = app.batch, r = app.renderer, gl = r.getContext(), t0 = performance.now(), phone = app.quality === 'mobile', levels = phone ? FEW : LEVELS, cores = navigator.hardwareConcurrency || 4;
-  const jobs = []; let id = 0; const answers = new Map(), workers = Array.from({ length: phone || cores < 8 ? 1 : 2 }, () => new Worker(new URL('./lodworker.js', import.meta.url), { type: 'module' }));
+  let id = 0; const answers = new Map(), workers = Array.from({ length: phone || cores < 8 ? 1 : 2 }, () => new Worker(new URL('./lodworker.js', import.meta.url), { type: 'module' }));
   const breath = () => new Promise((k) => (window.requestIdleCallback ? requestIdleCallback(k, { timeout: 250 }) : setTimeout(k, 20)));
   const ask = (job, give) => new Promise((ok, no) => { const n = ++id, w = workers[n % workers.length]; answers.set(n, ok); w.onerror = (e) => no(new Error(e.message || 'no answer')); w.onmessage = ({ data }) => { const f = answers.get(data.id); answers.delete(data.id); f?.(data.out); }; w.postMessage({ id: n, ...job }, give); });
   /** how much a texture may slip: metres it covers per unit, from the triangles themselves */
