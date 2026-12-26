@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { frameGeometry, roundedRectShape, cylinderBetween, rbox, mergeGeometries } from '../../core/geom.js';
+import { frameGeometry, roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
 import { addStay } from '../../core/stays.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
@@ -89,7 +89,6 @@ function buildS4(app, group, id, label, spec) {
   // hole through outer + inner skins
   addCut('win.' + id, [a, yc, sideZ * (CAMPER.halfWidth - WALL_T / 2)], [W / 2 + 0.005, H / 2 + 0.005, 0.07], 0.07, 2);
 
-  const gel = mat('gelcoat');
   // --- exterior surround: smooth white moulded trim 3.8 cm wide, nearly square inside, rounded off all the way down to the wall outside (2824, 5683, 9458): a sharp outer edge drew a dashed line under the window ---
   const flange = new THREE.Mesh(ringSweep(W, H, 0.012, [[0, -0.0120], [0, 0.0062], [0.0014, 0.0086], [0.0045, 0.0100], [0.0290, 0.0090], [0.0335, 0.0070], [0.0365, 0.0036], [0.0380, -0.0030]], 8, 0.8), mat('hatchPlastic')); flange.name = 'windowFlange.' + id; flange.castShadow = true; flange.receiveShadow = true;
   root.add(flange);

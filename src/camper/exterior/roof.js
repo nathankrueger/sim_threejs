@@ -1,11 +1,11 @@
-// Roof hardware: 3×200 W solar panels on Z-brackets with cabling, Winegard
-// RayZar Automatic TV antenna, fridge roof vent, plumbing vent caps,
-// solar cable entry gland. Placement from photos 5614 / 6251 / 2772.
+// Roof hardware: 3×200 W solar panels on Z-brackets with cabling, the TV antenna
+// (antenna.js) with its lead, fridge roof vent, plumbing vent caps. Placement from photos 5614 / 6251 / 2772.
 import * as THREE from 'three';
 import { OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, lathe, tube, mergeGeometries } from '../../core/geom.js';
+import { rbox, tube, mergeGeometries } from '../../core/geom.js';
 import { roofYAt, roofSlopeAt, roofTiltAt } from './shell.js';
+import { rayzar } from './antenna.js';
 import { lieOnRoof } from './roof-bed.js';
 import { roundQuad, ringLoft, sealant, hwMat } from './util.js';
 import { openRing, turn } from './fan-parts.js';
@@ -104,114 +104,6 @@ function ventCap(seed) {
   return g;
 }
 
-/**
- * Winegard RayZar Automatic: low white moulded cover (rounded top edge,
- * slightly crowned top with "RAYZAR AUTOMATIC" in white-on-white relief,
- * four shallow vertical ribs), a narrow lip ring with four screws, a grey
- * bowl tapering to the roof and four grey strap feet with gusset rib, bolt,
- * round-ended pad with three screws and a white sealant bead. Ø0.38 at the
- * lip, 0.165 tall; local +Y up, feet on the diagonals.
- */
-function rayzar() {
-  const g = new THREE.Group(); g.name = 'tvAntenna'; g.scale.setScalar(1.17);      // 41 cm across, as in 9458 and 5614
-  const white = new THREE.MeshStandardMaterial({ color: 0xefefea, roughness: 0.42 });
-  const grey = new THREE.MeshStandardMaterial({ color: 0x8c9093, roughness: 0.5 });
-  const footMat = new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: 0.45, metalness: 0.25 });
-  const seal = new THREE.MeshStandardMaterial({ color: 0xf2f1ea, roughness: 0.35 });
-  const SEG = 192;
-  const V = (r, y) => new THREE.Vector2(r, y);
-  // --- cover: wall → 24 mm round → crowned top ------------------------------
-  const rT = 0.144, yT = 0.134, rr = 0.024, a84 = 84 * Math.PI / 180, crown = 0.007;
-  const rE = rT + rr * Math.cos(a84), yTop = yT + rr * Math.sin(a84);
-  const crownY = (r) => yTop + crown * (1 - (r / rE) ** 2);
-  const prof = [V(0.172, 0.076), V(0.176, 0.078), V(0.1745, 0.09), V(0.172, 0.11), V(rT + rr, yT)];
-  for (let i = 1; i <= 12; i++) { const a = (i / 12) * a84; prof.push(V(rT + rr * Math.cos(a), yT + rr * Math.sin(a))); }
-  for (let i = 1; i <= 10; i++) { const r = rE * (1 - i / 10); prof.push(V(r, crownY(r))); }
-  const coverGeo = new THREE.LatheGeometry(prof, SEG);
-  // four shallow ribs at 0/90/180/270° (between the feet): pushed out along
-  // the profile normal, fading out at the lip and a little way onto the top
-  { const p = coverGeo.attributes.position, n = coverGeo.attributes.normal;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
-      if (r < 1e-4) continue;
-      const th = Math.atan2(z, x), q = Math.PI / 2;
-      const d = Math.abs((((th % q) + q * 1.5) % q) - q / 2) * r; // m from the nearest rib centre
-      const band = THREE.MathUtils.smoothstep(0.02 - d, 0, 0.006);
-      const fade = THREE.MathUtils.smoothstep(y, 0.084, 0.095) * THREE.MathUtils.smoothstep(r, rE - 0.03, rE - 0.008);
-      const k = 0.003 * band * fade;
-      p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
-    }
-    coverGeo.computeVertexNormals(); }
-  const cover = new THREE.Mesh(coverGeo, white); cover.name = 'rayzarCover'; g.add(cover);
-  // embossed "RAYZAR AUTOMATIC": white-on-white relief via a bump map on a
-  // patch that follows the crown (same colour, so only the relief reads)
-  {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
-    const x = c.getContext('2d');
-    x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 160);
-    x.filter = 'blur(2px)'; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = 'bold 104px "DejaVu Sans Condensed", "Arial Narrow", Arial, sans-serif';
-    if ('letterSpacing' in x) x.letterSpacing = '10px';
-    x.fillText('RAYZAR AUTOMATIC', 512, 84, 980);
-    const bump = new THREE.CanvasTexture(c); bump.anisotropy = 8;
-    const m = document.createElement('canvas'); m.width = 1024; m.height = 160;
-    const mx = m.getContext('2d'); mx.fillStyle = '#000'; mx.fillRect(0, 0, 1024, 160);
-    mx.filter = 'blur(10px)'; mx.drawImage(c, 0, 0); mx.filter = 'none'; mx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) mx.drawImage(m, 0, 0);
-    const mask = new THREE.CanvasTexture(m);
-    const pg = new THREE.PlaneGeometry(0.25, 0.039, 64, 8);
-    pg.rotateX(-Math.PI / 2); pg.rotateY(-Math.PI / 2); // reads along +Z, letter tops toward +X
-    const pp = pg.attributes.position;
-    for (let i = 0; i < pp.count; i++) { const px = pp.getX(i) - 0.012, pz = pp.getZ(i); pp.setXYZ(i, px, crownY(Math.hypot(px, pz)) + 0.0006, pz); }
-    pg.computeVertexNormals();
-    const emb = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0xefefea, roughness: 0.42, bumpMap: bump, bumpScale: 1.2, alphaMap: mask, alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    emb.name = 'rayzarEmboss'; g.add(emb);
-  }
-  // --- lip ring with four screws -------------------------------------------
-  const lip = new THREE.Mesh(new THREE.LatheGeometry([V(0.17, 0.066), V(0.186, 0.066), V(0.1888, 0.0672), V(0.19, 0.07), V(0.19, 0.074), V(0.1888, 0.0768), V(0.186, 0.078), V(0.172, 0.078)], SEG), white);
-  lip.name = 'rayzarLip'; g.add(lip);
-  const screwGeo = new THREE.SphereGeometry(0.0034, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2); screwGeo.scale(1, 0.55, 1);
-  const screwMat = new THREE.MeshStandardMaterial({ color: 0xb8bbbd, roughness: 0.35, metalness: 0.7 });
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; const sc = new THREE.Mesh(screwGeo, screwMat); sc.position.set(Math.cos(a) * 0.1815, 0.0779, Math.sin(a) * 0.1815); g.add(sc); }
-  // --- grey bowl tapering to the roof --------------------------------------
-  const bowl = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0.008), V(0.11, 0.008), V(0.124, 0.0092), V(0.137, 0.0135), V(0.15, 0.022), V(0.16, 0.034), V(0.166, 0.047), V(0.1695, 0.06), V(0.171, 0.072)], SEG), grey);
-  bowl.name = 'rayzarBase'; g.add(bowl);
-  // --- four strap feet on the diagonals -------------------------------------
-  const strapShape = new THREE.Shape([V(0.158, 0.056), V(0.166, 0.058), V(0.2165, 0.0042), V(0.224, 0.0042), V(0.224, 0.0006), V(0.2125, 0.0006), V(0.161, 0.052)]);
-  const strapGeo = new THREE.ExtrudeGeometry(strapShape, { depth: 0.044, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 1 });
-  strapGeo.translate(0, 0, -0.022);
-  const ribShape = new THREE.Shape([V(0.163, 0.057), V(0.2155, 0.0044), V(0.226, 0.0044), V(0.226, 0.0075), V(0.172, 0.064), V(0.163, 0.064)]);
-  const ribGeo = new THREE.ExtrudeGeometry(ribShape, { depth: 0.006, bevelEnabled: false }); ribGeo.translate(0, 0, -0.003);
-  const bossGeo = new THREE.BoxGeometry(0.03, 0.032, 0.05);
-  const padShape = new THREE.Shape();
-  padShape.moveTo(0.212, -0.022); padShape.lineTo(0.262, -0.022); padShape.absarc(0.262, 0, 0.022, -Math.PI / 2, Math.PI / 2, false); padShape.lineTo(0.212, 0.022); padShape.closePath();
-  const padGeo = new THREE.ExtrudeGeometry(padShape, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0008, bevelSegments: 1, curveSegments: 16 });
-  padGeo.rotateX(-Math.PI / 2); padGeo.translate(0, 0.0012, 0);
-  const hexGeo = new THREE.CylinderGeometry(0.0068, 0.0068, 0.005, 6);
-  const beadPts = [];
-  { const r0 = 0.206, r1 = 0.262, hw = 0.0255, N = 40;
-    beadPts.push(new THREE.Vector3(r0, 0.0018, hw), new THREE.Vector3((r0 + r1) / 2, 0.0018, hw));
-    for (let i = 0; i <= N; i++) { const a = Math.PI / 2 - (i / N) * Math.PI; beadPts.push(new THREE.Vector3(r1 + Math.cos(a) * hw, 0.0018, Math.sin(a) * hw)); }
-    beadPts.push(new THREE.Vector3((r0 + r1) / 2, 0.0018, -hw), new THREE.Vector3(r0, 0.0018, -hw), new THREE.Vector3(r0 - 0.004, 0.0018, 0)); }
-  const beadGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beadPts, true, 'centripetal'), 96, 0.0032, 8, true);
-  beadGeo.scale(1, 0.7, 1);
-  const sn = new THREE.Vector2(0.0538, 0.0495).normalize(); // strap top normal in (r, y)
-  for (let k = 0; k < 4; k++) {
-    const f = new THREE.Group(); f.rotation.y = Math.PI / 4 + k * Math.PI / 2; g.add(f);
-    f.add(new THREE.Mesh(strapGeo, footMat), new THREE.Mesh(ribGeo, footMat), new THREE.Mesh(padGeo, footMat));
-    const boss = new THREE.Mesh(bossGeo, grey); boss.position.set(0.156, 0.045, 0); f.add(boss);
-    for (const hz of [0.013, -0.013]) {
-      const hex = new THREE.Mesh(hexGeo, screwMat);
-      hex.position.set(0.176 + sn.x * 0.004, 0.044 + sn.y * 0.004, hz); hex.rotation.z = -Math.atan2(sn.x, sn.y); f.add(hex);
-    }
-    for (const [r, z] of [[0.236, 0.011], [0.236, -0.011], [0.266, 0]]) { const sc = new THREE.Mesh(screwGeo, screwMat); sc.position.set(r, 0.0068, z); f.add(sc); } // on the pad top (1.4 mm above the strap)
-    const bead = new THREE.Mesh(beadGeo, seal); bead.name = 'rayzarSealant'; f.add(bead);
-    f.traverse((o) => { o.userData.foot = o.isMesh && o !== boss; });
-  }
-  g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = o.name !== 'rayzarEmboss'; } });
-  return g;
-}
-
 export function buildRoof(app, group) {
   const R = new THREE.Group(); R.name = 'roofHardware';
   group.add(R);
@@ -238,12 +130,9 @@ export function buildRoof(app, group) {
   W3([[xg, 0.012, 0.18], [xg + 0.012, 0.003, 0.30], [xg + 0.03, 0.002, 0.44], [xg + 0.05, 0.006, 0.60], [xg - 0.02, 0, 0.74], [xg - 0.10, 0, 0.88], [xg - 0.19, 0, 0.94]], blk);
   W3([[xg + 0.008, 0.012, 0.18], [xg + 0.022, 0.003, 0.30], [xg + 0.04, 0.002, 0.44], [xg + 0.062, 0.006, 0.60], [xg - 0.008, 0, 0.74], [xg - 0.09, 0, 0.89], [xg - 0.19, 0, 0.96]], red);
   for (const [dx, dz] of [[0.004, -0.17], [0.026, 0.37]]) { at(rbox(0.030, 0.012, 0.018, mat('plasticWhite'), { r: 0.003 }), xg + dx, dz, 0.0055); }   // stick-on cable clips
-  // Winegard RayZar Automatic OTA antenna (_assets/ref_rayzar_automatic.png,
-  // roof photos 5614 / 6251): on the roof just behind the Heki, centred.
-  const A = OPENINGS.roof.antenna; lieOnRoof(at(rayzar(), A.x, A.z, 0.0005), { full: 0.010, none: 0.068, only: (o) => o.userData.foot });      // the dish stands level on the ridge, its feet reach down to the roof on both sides (6251)
-  // antenna lead: white, into a capped gland beside the base (6251)
-  { const dx = A.x - 1.10, dz = A.z + 0.03, ax = 0.93 + dx, az = -0.27 + dz, gl = lathe([[0.022, 0], [0.020, 0.006], [0.012, 0.010], [0.012, 0.034], [0.015, 0.036], [0.015, 0.046], [0, 0.048]], mat('plasticWhite'), { segments: 18 }); at(gl, ax, az, 0);
-    const P = (x, h, z) => [x + dx, roofYAt(x + dx, z + dz) + h, z + dz]; R.add(tube([P(0.99, 0.03, -0.14), P(0.95, 0.004, -0.13), P(0.90, 0.003, -0.18), P(0.89, 0.004, -0.24), P(0.93, 0.012, -0.27)], 0.003, mat('plasticWhite'), { segments: 32, radial: 6 })); }
+  const A = OPENINGS.roof.antenna; R.add(rayzar((o) => place(o, A.x, A.z)));
+  // its lead: white, out of the bowl's rear edge and through the roof, sealed round (5614, 6251: both ends read in both)
+  { const P = (x, h, z) => [x, roofYAt(x, z) + h, z]; R.add(tube([P(1.420, 0.045, -0.105), P(1.390, 0.044, -0.120), P(1.360, 0.030, -0.142), P(1.342, 0.012, -0.165), P(1.332, -0.004, -0.180)], 0.0035, mat('plasticWhite'), { segments: 24, radial: 7 })); lieOnRoof(at(sealant(0, 0, 0, 0.020, { seed: 9, screws: 0, h: 0.006 }), 1.332, -0.180)); }
   const fv = OPENINGS.roof.fridgeVent; lieOnRoof(at(fridgeVent(), fv.x, fv.z, 0), { full: 0.006 });
   // plumbing vents: driver rear corner, beside the rear panel's driver end, and off the passenger panel's front corner (5614)
   OPENINGS.roof.vents.forEach(([x, z], i) => lieOnRoof(at(ventCap(2 + i * 3), x, z)));

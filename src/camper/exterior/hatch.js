@@ -79,7 +79,7 @@ export function buildHatch(app, group, spec, opts) {
     back.add(...(opts.back === 'stamped' ? stampedBack(W2, H2, r2, cols, { plate: opts.plate, plateMat: lumpyMat() }) : flatBack(W2, H2, r2, zB, opts.back === 'smooth' ? skinMat() : pebbleMat())));
     const pin = hingeStrip((vert ? h : w) * (opts.hingeLen ?? 0.74), 0.012 + door.position.z); if (vert) pin.rotation.z = hinge === 'left' ? Math.PI / 2 : -Math.PI / 2; else if (hinge === 'bottom') pin.rotation.z = Math.PI; piv.add(pin);
     clickables.push(front, pin, gap, ...back.children); // usable from either side, open or shut
-    for (const l of opts.latches || [{ x: 0, y: -h / 2 + 0.045 }]) { const k = camLatch(SHEET, opts.back === 'stamped' ? SHEET - 0.001 : zB - 0.0007, l); for (const [q, to] of [[k.front, door], [k.back, back]]) { q.position.set(l.x, l.y, 0); to.add(q); clickables.push(...q.children); } }
+    for (const l of opts.latches || [{ x: 0, y: -h / 2 + 0.045 }]) { const k = camLatch(SHEET, opts.back === 'stamped' ? SHEET - 0.001 : zB - 0.0007, { ...l, level: hinge === 'top' }); for (const [q, to] of [[k.front, door], [k.back, back]]) { q.position.set(l.x, l.y, 0); to.add(q); clickables.push(...q.children); } }
   }
   const ang = opts.openAngle ?? (hinge === 'top' ? 1.35 : 1.7);
   const act = new Actuator({

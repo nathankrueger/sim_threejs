@@ -6,7 +6,7 @@ import { noseCaps, noseGaps, noseLite } from './nose-letters.js';
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
 import { onWall, labelPlane } from './util.js';
-import { clipCell, surfacePoint, roofRise } from './contour.js';
+import { clipCell, surfacePoint, roofRise, stepAt, stepFrom } from './contour.js';
 import * as PATHS from './decal-paths.js';
 
 const C = CAMPER;
@@ -31,35 +31,36 @@ export function shapesFrom(polys, f) {
 }
 const asShape = (s) => { const sh = new THREE.Shape(s.pts); s.holes.forEach((h) => sh.holes.push(new THREE.Path(h))); return sh; };
 
-let vinyl = null, gloss = null;
-export const vinylMat = () => (vinyl ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylBlack' }));
+let gloss = null;
 const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.16 }), { name: 'letterGloss' }));
 
 let carbon = null;
-/** The rear stripe's film has a woven look: diagonal lines every 5 mm, only a little lighter than the black between them (5813). Texture coordinates are metres; from afar the lines average out in the smaller copies. */
+/** The stripes' film has a woven look: glossy ribs running aslant every 5 mm, which catch the light one by one close by (3129, 3128, 5965) and are only a little lighter than the black between them from
+ * a few steps away (5813). Texture coordinates are metres; from afar the ribs average out in the smaller copies. */
 export function carbonMat() {
   if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, k = ((x - y + N) / N * 6) % 1, v = 150 + 66 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.2, 0.9) * (0.75 + 0.25 * Math.sin(k * Math.PI * 2)); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
-  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x212326, map: t, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, v = 140 + 72 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.5, 0.9); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
+  g.putImageData(d, 0, 0); const tex = (space) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = space; t.anisotropy = 8; return t; };
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map: tex(THREE.SRGBColorSpace), bumpMap: tex(THREE.NoColorSpace), bumpScale: 1.6, roughness: 0.36, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
 }
 
-// where the rear wall's skin has its corners across the two steps (zFix in contour.js): cut there, a decal lies on it exactly
-const REAR_COLS = [-9, -0.68, -0.665, -0.660, -0.655, -0.64, -0.625, -0.620, -0.615, -0.56, 0.605, 0.610, 0.615, 0.627, 0.64, 0.645, 0.650, 0.655, 0.665, 0.68, 9];
+// where the rear wall's skin has its corners across the two steps (zFix in contour.js), counted from the leaning step (stepAt there): cut there, a decal lies on it exactly
+const REAR_COLS = [-9, -0.68, -0.665, -0.660, -0.655, -0.64, -0.625, -0.620, -0.615, -0.56, 0.605, 0.610, 0.615, 0.627, 0.64, 0.645, 0.650, 0.655, 0.665, 0.68, 0.695, 0.72, 0.8, 9];
 /** Drape polygons (wall coordinates a, y) over a contoured wall. `uv`: gives every corner a place in a picture. */
 function drape(wall, polys, material, { off = 0.0012, cell = 0.14, f, uv } = {}) {
   const pos = [], tex = [], flip = wall === 'left', cols = wall === 'rear' && REAR_COLS, [cx, cy] = Array.isArray(cell) ? cell : [cell, cell];
   const A = new THREE.Vector3();
+  const up = cols ? stepFrom : (a) => a, back = cols ? stepAt : (a) => a;      // from the wall to the upright columns and back
   for (const s of shapesFrom(polys, f)) {
     const all = s.pts.concat(...s.holes);
     for (const tri of THREE.ShapeUtils.triangulateShape(s.pts, s.holes)) {
-      const t = tri.map((i) => [all[i].x, all[i].y]);
+      const t = tri.map((i) => [up(all[i].x, all[i].y), all[i].y]);
       const x0 = Math.min(...t.map((p) => p[0])), x1 = Math.max(...t.map((p) => p[0])), y0 = Math.min(...t.map((p) => p[1])), y1 = Math.max(...t.map((p) => p[1]));
       const cells = cols ? cols.slice(1).map((b, i) => [cols[i], b, -9, 9]).filter(([a, b]) => a < x1 && b > x0) : []; if (!cols) for (let i = Math.floor(x0 / cx); i * cx < x1; i++) for (let j = Math.floor(y0 / cy); j * cy < y1; j++) cells.push([i * cx, (i + 1) * cx, j * cy, (j + 1) * cy]);
       for (const c of cells) {
         const q = clipCell(t, ...c);
         for (let k = 1; k < q.length - 1; k++) if (Math.abs((q[k][0] - q[0][0]) * (q[k + 1][1] - q[0][1]) - (q[k + 1][0] - q[0][0]) * (q[k][1] - q[0][1])) > 1e-9) for (const v of flip ? [q[0], q[k + 1], q[k]] : [q[0], q[k], q[k + 1]]) {
-          A.copy(surfacePoint(wall, v[0], v[1], off)); pos.push(A.x, A.y, A.z); if (uv) tex.push(...uv(v[0], v[1]));
+          const a = back(v[0], v[1]); A.copy(surfacePoint(wall, a, v[1], off)); pos.push(A.x, A.y, A.z); if (uv) tex.push(...uv(a, v[1]));
         }
       }
     }

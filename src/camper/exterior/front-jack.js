@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox, roundedRectShape } from '../../core/geom.js';
+import { rbox, roundedRectShape, mergeGeometries } from '../../core/geom.js';
 import { jackHead, REAR_TUBE } from './jack-rear.js';
 import { pipe } from './plumbing-parts.js';
-import { labelPlane } from './util.js';
+import { labelPlane, flipWinding } from './util.js';
 import { BODY, frontXAt } from './contour.js';
 
 const C = CAMPER, V = (x, y) => new THREE.Vector2(x, y);
@@ -42,14 +42,23 @@ export function frontJack(g, d) {
   { // side plate that closes the space between hinge and wall; it reaches down below the camper, its rear corner cut off (3061, 5683, 2824 and 9458 agree within 1 cm)
     const z = s * 1.1400, X = (y) => frontXAt(Math.max(y, C.wingBottomY), hz) + 0.002, sh = new THREE.Shape([V(hx - 0.0130, Y1 - 0.0010), V(hx - 0.0130, 1.4830), V(1.2650, 1.4830), V(1.2400, 1.5080), V(1.2400, C.wingBottomY - 0.0075), V(X(0), C.wingBottomY - 0.0075), V(X(1.75), 1.75), V(X(Y1), Y1 - 0.0010)]);
     put(new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: false }), white, 0, 0, z - 0.0025); }
-  // plate on the wall and ribs: the wall leans back toward its foot, the pin stands upright
-  const zp = s * (hw - 0.052), xF = frontXAt(Y1 + 0.030, zp), wallX = (y, z = zp) => frontXAt(Math.max(y, C.wingBottomY), z) - xF, ym = (Y0 + 0.04 + Y1) / 2;
-  for (const y of [1.5690, 1.6755, 1.8030]) block(xF + wallX(y) + 0.001, xF + wallX(y) + 0.0160, y - 0.0060, y + 0.0060, s * 1.1420, s * 1.1960, white, 0.0045);      // welded stubs: only their rounded ends look out beside the wall's edge (3061)
+  // plate on the wall and ribs: the wall leans back toward its foot, the pin stands upright. The plate goes on outside the side plate, bent back with the corner of the wall, and three triangular ribs stand between the two (9458: plate, ribs and bolts in full view; 3061, 2824: the ribs' ends beside the wall's edge)
+  const zi = 1.1425, zp1 = 1.1680, zr = 1.1920, skin = (y, z) => frontXAt(Math.max(y, C.wingBottomY), s * z), top = Y1 + 0.030;
+  { const P = [], I = [], ys = [1.5490, 1.62, 1.72, 1.82, top - 0.008, top], zs = [zi - 0.0045, zi + 0.012, 1.160, zp1], at = (y, z, d) => P.push(skin(y, z) + d, y, s * z); for (const d of [0.0050, 0.0005]) for (const y of ys) zs.forEach((z, i) => at(y, y === top && i === zs.length - 1 ? z - 0.006 : z, d));
+    const n = zs.length, m = ys.length, q = (a, b, c, e) => I.push(...(s > 0 ? [a, c, b, b, c, e] : [a, b, c, b, e, c])); for (let j = 0; j + 1 < m; j++) { for (let i = 0; i + 1 < n; i++) q(j * n + i, j * n + i + 1, (j + 1) * n + i, (j + 1) * n + i + 1); const e = j * n + n - 1; q(e, e + n * m, e + n, e + n + n * m); } for (let i = 0; i + 1 < n; i++) { const e = (m - 1) * n + i; q(e, e + 1, e + n * m, e + 1 + n * m); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const f = g.toNonIndexed(); f.computeVertexNormals(); put(f, white).name = 'jackPlateOuter'; }
+  for (const y of [1.5690, 1.6755, 1.8030]) { const x0 = skin(y, zi) + 0.004, x1 = skin(y, zr) + 0.004, r = new THREE.Shape([V(x0, 0), V(x0 + 0.042, 0), V(x0 + 0.040, 0.006), V(x1 + 0.013, zr - zi), V(x1, zr - zi)]);
+    const o = put(new THREE.ExtrudeGeometry(r, { depth: 0.0070, bevelEnabled: true, bevelThickness: 0.0022, bevelSize: 0.0022, bevelOffset: -0.0010, bevelSegments: 2 }).rotateX(Math.PI / 2).scale(1, 1, s), white, 0, y + 0.0035, s * zi); o.name = 'jackRib'; if (s < 0) flipWinding(o.geometry).computeVertexNormals(); }
+  const xF = frontXAt(Y1 + 0.030, s * (hw - 0.052)), zp = s * (hw - 0.052), wallX = (y, z = zp) => frontXAt(Math.max(y, C.wingBottomY), z) - xF, ym = (Y0 + 0.04 + Y1) / 2;
   { // it ends under the camper with the side plate, ahead of the tie-down's tab
     const T = 0.006, R = 0.052, yB = C.wingBottomY - 0.0015, yT = Y1 + 0.030, xO = xF + 0.0015, back = xO + wallX(0) - 1.2400, arc = (r) => Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return V(xO - R + r * Math.cos(t), yB + R - r * Math.sin(t)); });
     const lean = (q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + wallX(p.getY(i))); q.computeVertexNormals(); return q; };
     const sh = new THREE.Shape([V(xO, yT), V(xO, ym), ...arc(R), V(xO - back, yB), V(xO - back, yB - T), ...arc(R + T).reverse(), V(xO + T, yT)]);
     put(lean(new THREE.ExtrudeGeometry(sh, { depth: 0.108, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 })), white, 0, 0, s * (1.1380 - 0.0550) - 0.054).name = 'jackPlate'; }
-  for (const y of [Y1 + 0.0140, Y1 - 0.0040, ym + 0.0350, ym - 0.1050]) bolt(xF + wallX(y) + 0.0112, y, s * 1.1100, 'x');      // on the plate, which leans with the wall where its own middle is
+  for (const y of [1.9270, 1.9025, 1.7525, 1.6145]) { bolt(xF + wallX(y) + 0.0112, y, s * 1.1000, 'x'); bolt(skin(y, 1.1560) + 0.0080, y, s * 1.1560, 'x'); }      // the same four on both halves (8450, 9458)
+  // backing plate on the tube's rear face, down to 1.145, with a hole near its round end and short weld spots along its outer edge (3061, 3062, 2824)
+  { const w = 0.0225, y0 = 1.1450, r = 0.010, sh = new THREE.Shape(); sh.moveTo(-w, 1.90); sh.lineTo(-w, y0 + r); sh.quadraticCurveTo(-w, y0, -w + r, y0); sh.lineTo(w - r, y0); sh.quadraticCurveTo(w, y0, w, y0 + r); sh.lineTo(w, 1.90); sh.closePath();
+    const x = d.x - h, parts = [new THREE.ExtrudeGeometry(sh, { depth: 0.0050, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 1, curveSegments: 4 }).rotateY(-Math.PI / 2).translate(x + 0.0010, 0, 0).toNonIndexed(), ...[1.7050, 1.5735, 1.4510, 1.2860, 1.1590].map((y) => new THREE.CapsuleGeometry(0.0030, 0.0170, 2, 7).translate(x - 0.0022, y, s * (w + 0.0006)).toNonIndexed())];
+    put(mergeGeometries(parts.map((q) => { q.deleteAttribute('uv'); return q; })), white, 0, 0, d.z).name = 'jackBacking'; disc(0.0036, 0.0008, mat('plasticBlack'), x - 0.0052, y0 + 0.0170, d.z + s * 0.0020, 12).rotation.z = Math.PI / 2; }
   return { outer, head };
 }

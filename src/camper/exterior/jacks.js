@@ -2,7 +2,6 @@
 // inner legs drive down to the ground (foot pads), motor whine while moving.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
-import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
@@ -14,7 +13,7 @@ import { frontJack } from './front-jack.js';
 const C = CAMPER;
 
 export function buildJacks(app, group) {
-  const white = mat('powderWhite');
+  const zinc = new THREE.MeshStandardMaterial({ name: 'jackZinc', color: 0x969b94, roughness: 0.45, metalness: 0.35 });      // yellowish grey, dull (5965, 8450, 5911)
   const JZ = 1.152, JX = 0.175;      // front tubes: solved from their edges in seven photos (3062, 5683, 8489, 9458, 2824, 5546, 1370; 2 to 4 mm off). The passenger's is stowed 4 cm lower
   const defs = [
     { id: 'FL', label: 1.790, name: 'Front left (driver) jack', x: C.frontWallX + JX, z: -JZ, head: 1.9180, bottom: 0.628, foot: 0.613 },
@@ -32,8 +31,8 @@ export function buildJacks(app, group) {
     // inner leg + foot
     const leg = new THREE.Group();
     g.add(leg);
-    const inner = rbox(0.046, 1.0, 0.046, mat('trimAluminum'), { r: 0.004 }); inner.position.set(d.x, 0, d.z); leg.add(inner);
-    const foot = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.0105], [0.030, 0.0105], [0.034, 0.0030], [0.0555, 0.0025], [0.0560, 0.0010], [0.0560, -0.0025], [0, -0.0025]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 28), white);      // a thin round plate, 11 cm across, close under the sleeve (5813, 5911, 9458)
+    const inner = rbox(0.046, 1.0, 0.046, zinc, { r: 0.004 }); inner.position.set(d.x, 0, d.z); leg.add(inner);
+    const foot = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.0040], [0.0350, 0.0040], [0.0372, 0.0014], [0.0552, 0.0012], [0.0560, 0.0004], [0.0560, -0.0025], [0, -0.0025]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 28), zinc);      // a thin round plate, 11 cm across, close under the sleeve (5813, 5911, 9458), zinc-plated like the leg, its flange no more than 3 mm (5965, 8450)
     foot.position.set(d.x, -0.5, d.z); leg.add(foot);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
     pad.position.set(d.x, -0.53, d.z); pad.visible = false; leg.add(pad);

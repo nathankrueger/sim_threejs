@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 -
 export function chenilleCells(C) { const R = rng(73), tones = ['#767574', '#6e6d6c', '#7d7c7b', '#727170'].map(hexToRgb); return Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() })); }
 
 export const RECIPES = {
-  /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awnings.js); `long`: metres of the longer side */
+  /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awning-cloth.js); `long`: metres of the longer side */
   awningCloth(long) {
     const W = 1024, H = 2048, px8 = new Uint8ClampedArray(W * H * 4), T = [146, 138, 129], C = [214, 207, 196], D = [116, 110, 103], T2 = [136, 129, 120], M = [156, 148, 138], L = [190, 183, 173];
     const bands = [[0.36, T], [0.43, C], [0.505, D], [0.585, C], [0.69, D], [0.745, C], [0.945, T2], [1.165, M], [1.465, L], [1.80, M], [1.87, D], [1.955, C], [2.06, L], [9, C]];
@@ -25,7 +25,7 @@ export const RECIPES = {
     const W = 480, H = 332, SX = 0.150, SY = 0.104, col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4), glow = new Uint8Array(W * H * 4), ss = (x, a, b) => { if (x <= a) return 0; if (x >= b) return 1; x = (x - a) / (b - a); return x * x * (3 - 2 * x); }, near = (x) => Math.max(-1.5, Math.min(1.5, Math.round(x / 0.0188 - 0.5) + 0.5)) * 0.0188;
     const inner = (x, y) => Math.hypot(x / 0.0545, y / 0.0330), opt = (x, y) => Math.hypot(x - near(x), y) / 0.0098, high = (x, y) => { const o = opt(x, y); if (o < 1) return 0.00042 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2) + 0.0006 * (1 - o * o); return inner(x, y) < 1 ? 0.00006 * (Math.cos(x / 0.0012 * Math.PI * 2) + Math.cos(y / 0.0012 * Math.PI * 2)) : 0; };
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W - 0.5) * SX, y = ((j + 0.5) / H - 0.5) * SY, o = opt(x, y), n = inner(x, y), q = (j * W + i) * 4, e = 0.0002, a = 1 - ss(o, 0.93, 1.0), b = 1 - ss(n, 0.985, 1.0);
-      const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [124 - 34 * b, 14 - 10 * b, 18 - 10 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
+      const ringed = 0.5 + 0.5 * Math.cos(o * 0.0098 / 0.0027 * Math.PI * 2 + 0.6), R = [101 - 10 * b, 9 - 4 * b, 13 - 4 * b], O = [138 + 44 * ringed, 104 + 50 * ringed, 104 + 48 * ringed], c = R.map((v, k) => v * (1 - a) + O[k] * a); col.set([...c, 255], q);
       const sx = (high(x + e, y) - high(x - e, y)) / (2 * e), sy = (high(x, y + e) - high(x, y - e)) / (2 * e), l = 1 / Math.hypot(sx, sy, 1); nor.set([127.5 - 127.5 * sx * l, 127.5 - 127.5 * sy * l, 127.5 + 127.5 * l, 255], q);
       const halo = Math.exp(-(Math.hypot(x / 0.062, y / 0.040) ** 2)); glow.set([Math.min(255, 150 + 90 * halo + 255 * a), 5 + 9 * halo + 74 * a * (1 - 0.5 * o), 5 + 6 * halo + 58 * a * (1 - 0.6 * o), 255], q); }
     return { col, nor, glow };

@@ -15,7 +15,7 @@ const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial(
 
 export function battery(app, group) {
   const s = OPENINGS.compartments.battery, w = s.x[1] - s.x[0], h = s.y[1] - s.y[0];
-  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.062, back: 'stamped', bounce: 0.50, splitRubber: [0.0560, 0.0580], plate: [-0.080, 0.078], hingeLen: 0.64, latches: [{ x: -w / 2 + 0.046, y: 0.006 }], box: { x0: -0.137, x1: 0.137, y0: -0.192 },
+  const H = buildHatch(app, group, s, { id: 'battery', label: 'Battery closet', hinge: 'right', depth: 0.5, r: 0.062, back: 'stamped', bounce: 0.50, splitRubber: [0.0560, 0.0580], ledge: 0.0045, rubber: 0.0045, plate: [-0.080, 0.078], hingeLen: 0.64, latches: [{ x: -w / 2 + 0.046, y: 0.006 }], box: { x0: -0.137, x1: 0.137, y0: -0.192 },
     louvres: [{ x: 0, lip: h / 2 - 0.0489, w: 0.093, n: 3, p: 0.0289, hood: 0.0165 }, { x: 0, lip: -h / 2 + 0.0678, w: 0.093, n: 2, p: 0.0277, hood: 0.0165 }] });
   const b = new THREE.Group(), zf = -0.043, X0 = -0.0735, X1 = 0.1015, yb = -0.1705, yt = 0.0348, xm = (X0 + X1) / 2;
   const grey = std(0x888a88, 0.50), blue = std(0x33378c, 0.38), white = std(0xe4e2da, 0.42), yellow = std(0xe3c21c, 0.45), green = std(0x128065, 0.42), black = std(0x1b1c1e, 0.40), tinned = std(0xc4c6c6, 0.30, 0.6), copper = std(0xb27a52, 0.36, 0.6);

@@ -12,7 +12,7 @@ import { PleatShade } from './pleat-shade.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { addCut } from './util.js';
+import { addCut, cornersInRig } from './util.js';
 import { flatDecal, carbonMat } from './decals.js';
 import { geese, rearSwooshDoor } from './decal-paths.js';
 import { markDynamic } from './merge.js';
@@ -98,6 +98,7 @@ export function buildDoor(app, group) {
   slab.position.set(0, 0.008, -dt / 2 + 0.004);
   slab.castShadow = slab.receiveShadow = true;
   door.add(slab);
+  cornersInRig(slab, group);
   // the door's own black aluminium frame: wraps the panel's edge and laps 27 mm over the wall frame all round (5813; user)
   const leaf = (() => {
     const arch = (P, W2, y0, H, r) => { P.moveTo(-W2, y0); P.lineTo(W2, y0); P.lineTo(W2, H - r); P.quadraticCurveTo(W2, H, W2 - r, H); P.lineTo(-W2 + r, H); P.quadraticCurveTo(-W2, H, -W2, H - r); P.closePath(); return P; };
@@ -141,7 +142,7 @@ export function buildDoor(app, group) {
     for (const wd of SH) sh.holes.push(roundedRectShape(WF.w - 0.03, wd.h - 0.03, 0.045, { path: true, cx: 0, cy: wd.cy })); sh.holes.push(roundedRectShape(F.w, F.h, 0.012, { path: true, cx: F.cx, cy: F.cy }));
     const g = new THREE.ShapeGeometry(sh, 10), uv = g.attributes.uv, N = g.attributes.normal, I = g.index; for (let k = 0; k < uv.count; k++) { uv.setXY(k, uv.getX(k) / 0.085, uv.getY(k) / 0.085); N.setXYZ(k, 0, 0, -1); } for (let k = 0; k < I.count; k += 3) { const t = I.getX(k + 1); I.setX(k + 1, I.getX(k + 2)); I.setX(k + 2, t); }
     const skin = new THREE.Mesh(g, pebbleMat()); skin.position.z = -dt - 0.0006; skin.receiveShadow = true; skin.name = 'entryDoorSkin'; door.add(skin);
-    const rim = new THREE.Mesh(ringSweep(F.w - 0.012, F.h - 0.012, 0.010, [[-0.004, -0.0002], [-0.002, 0.0012], [0.004, 0.0014], [0.0062, 0.0004]], 5).rotateY(Math.PI), mat('gelcoat')); rim.position.set(F.cx, F.cy, -dt - 0.0004); rim.receiveShadow = true; door.add(rim); }
+    const rim = new THREE.Mesh(ringSweep(F.w - 0.012, F.h - 0.012, 0.010, [[-0.004, -0.0002], [-0.002, 0.0012], [0.004, 0.0014], [0.0062, 0.0004]], 5).rotateY(Math.PI), mat('gelcoat')); rim.position.set(F.cx, F.cy, -dt - 0.0004); rim.receiveShadow = true; door.add(rim); cornersInRig(rim, group); }
   [[SH[0], 'upper', 'Up'], [SH[1], 'lower', 'Lo']].forEach(([wd, nm, key]) => {
     const ow = WF.w - 0.124, oh = wd.h - 0.124, bf = new THREE.Mesh(ringSweep(ow, oh, 0.026, [[0.0620, -0.004], [0.0620, 0.0110], [0.0600, 0.0130], [0.0290, 0.0130], [0.0265, 0.0142], [0.0230, 0.0170], [0.0180, 0.0172], [0.0140, 0.0145], [0.0125, 0.0100], [0.0030, 0.0085], [0, 0.0070], [0, -0.004]].reverse(), 8).rotateY(Math.PI), blindMat); bf.position.set(0, wd.cy, -dt); bf.castShadow = bf.receiveShadow = true; bf.name = 'doorShadeFrame'; door.add(bf);      // flat rim, a rounded ridge 3 cm in, then the ledge the shade runs behind
     const back = new THREE.Mesh(frameGeometry(WF.w - 0.052, wd.h - 0.052, 0.048, 0.004, { r: 0.034, rIn: 0.020 }), blindMat); back.position.set(0, wd.cy, -dt + 0.0105); door.add(back);      // the shade runs in a channel: nothing bright past its edges

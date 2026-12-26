@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Kit, M, stand, route, slack, pipe, turned, rod, slab, screw } from './plumbing-parts.js';
 import { markDynamic } from './merge.js';
 
-const Y = [0, 1, 0], NY = [0, -1, 0], LUGS = [0.55, 2.12, 3.69, 5.26];   // angles of the four bayonet lugs
+const NY = [0, -1, 0], LUGS = [0.55, 2.12, 3.69, 5.26];   // angles of the four bayonet lugs
 const round = (r, a, y, w = 0) => new THREE.Matrix4().makeRotationY(-a).multiply(new THREE.Matrix4().makeTranslation(r, y, w));
 
 /** Skin of a spiral-ribbed vinyl hose, four turns a tile: ribs as normals and a faint tone, mipmapped, so they melt into plain grey with distance. */

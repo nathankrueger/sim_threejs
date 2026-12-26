@@ -9,7 +9,6 @@
 // and raycasts through holes pass through. Rig-space coordinates.
 import * as THREE from 'three';
 import { trick, SEALANT } from '../../core/tricks.js';
-import { CAMPER } from '../../layout.js';
 import { wallPoint } from './contour.js';
 
 const CUT_MAX = 40;
@@ -296,34 +295,19 @@ export function sweep(frames, cross, { closed = false } = {}) {
   return g;
 }
 
-/** Rounded rectangle cross-section points (for sweeps), CCW. */
-export function roundRectPts(w, h, r, seg = 4) {
-  const pts = [];
-  const cx = [w / 2 - r, -w / 2 + r, -w / 2 + r, w / 2 - r], cy = [h / 2 - r, h / 2 - r, -h / 2 + r, -h / 2 + r];
-  for (let c = 0; c < 4; c++) for (let s = 0; s <= seg; s++) { const a = (c * Math.PI) / 2 + (s / seg) * (Math.PI / 2); pts.push([cx[c] + Math.cos(a) * r, cy[c] + Math.sin(a) * r]); }
-  return pts;
-}
-
 // ---------------------------------------------------------------------------
 // Small hardware
 // ---------------------------------------------------------------------------
 const _hw = {};
 export function hwMat(key, make) { return (_hw[key] ||= make()); }
 
-export function screwHead(mat, r = 0.004) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-  m.rotation.x = Math.PI / 2;
-  return m;
-}
-
-/** Keyed compartment latch: round chrome barrel + key slot (as seen on Northern Lite hatches). */
-export function keyLatch(chrome, black) {
-  const g = new THREE.Group();
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.012, 20), chrome);
-  barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.006; g.add(barrel);
-  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.012, 0.002), black);
-  slot.position.z = 0.0125; g.add(slot);
-  return g;
+/**
+ * Gives a part in its place, shut, the corners it would have in the rig's own coordinates; it stays where it is and turns as before. Whatever wears the shell's gelcoat needs that, because its light depends on
+ * the place on the body (core/gloss.js): counted from the entry door's own foot, most of the door passed for the part of the body between the sides of the truck's bed, and stood beige in the white wall.
+ */
+export function cornersInRig(mesh, rig) {
+  mesh.updateWorldMatrix(true, false); const M = rig.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  mesh.geometry.applyMatrix4(M); M.invert().premultiply(mesh.matrix).decompose(mesh.position, mesh.quaternion, mesh.scale); return mesh;
 }
 
 /** Text drawn onto a transparent plane (stickers, labels). `pad`: clear margin in metres round the drawing that belongs to the picture but not to the plane:
@@ -370,9 +354,9 @@ export function ringLoft(rings, { crown = 0.01, capSteps = 5, capY = null } = {}
 }
 
 const bumpy = (a, seed) => 0.45 * Math.sin(a * 3 + seed) + 0.33 * Math.sin(a * 7 + seed * 2.3) + 0.22 * Math.sin(a * 13 + seed * 4.1);
-/** grey self-levelling lap sealant, dust-stained (5614) */
+/** grey self-levelling lap sealant, dust-stained: six tenths as light as the roof beside it, a little yellower (read in five places of 5614) */
 export const sealantMat = () => hwMat('sealant', () => {
-  const m = new THREE.MeshStandardMaterial({ color: 0x8f918d, roughness: 0.55 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xb3afa4, roughness: 0.55 });
   return trick(m, SEALANT);
 });
 /**

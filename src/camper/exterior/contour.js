@@ -59,10 +59,25 @@ export function bodyHalfWidth(x, y) {
   const wall = top - Math.min(1, d) * BODY.belt.deep * (top - up(S.rearY)); return wall + Math.max(0, BODY.seamHalf - BODY.tumble * c - wall) * onBelt(c);
 }
 
-/** How far the rear wall stands proud (toward -X) at z. */
-// (a flat slope between two soft edges, each a fine bright line in 5911: a fifth of the width bends at either end)
+// the rear wall's step, 0 to 1: a flat slope between two soft edges, each a fine bright line in 5911: a fifth of the width bends at either end
 const slope = (z, a, b) => { const t = THREE.MathUtils.clamp((z - a) / (b - a), 0, 1), w = 0.2, end = (q) => q * q / (2 * w * (1 - w)); return t < w ? end(t) : t > 1 - w ? 1 - end(1 - t) : (t - w / 2) / (1 - w); };
-export function rearOut(z) { return BODY.rearProud * (z > 0 ? slope(z, 0.605, 0.655) : slope(-z, 0.615, 0.665)); }      // the passenger side's step crosses the stripe and the seam at z 0.61 to 0.655 (5813, 5911)
+/** The passenger side's step does not stand upright: from the seam, where it lies furthest out, it runs toward the door both ways, 4 cm up to y 3.06 and 6 cm down to the lower edge, and below the seam it
+ * gets lower, from 18 mm to 8, always as steep. So the model's name stands clear of it: only the dash lies on the slope (5813 at eight heights; 3057, where dash, 0 and 2 tell slope and height).
+ * Returns where the slope begins and ends, and how high it is. Behind the rolled-up awning it comes back to its place at the roof. Further out the wall is as proud as ever: ladder, jacks and awning stand on it */
+const STEP = [0.605, 0.655], ENDS = [0.45, 0.80];
+function stepEdges(y) {
+  const t = y - C.seam.rearY; if (t >= 0) { const d = (0.0185 - 0.0577 * t + 0.0136 * t * t) * (1 - ss(y, 3.10, 3.24)); return [STEP[0] + d, STEP[1] + d, BODY.rearProud]; }
+  const high = Math.max(0.0075, BODY.rearProud + 0.0101 * t), out = 0.6755 + 0.0905 * t + 0.028 * t * t; return [out - (STEP[1] - STEP[0]) * high / BODY.rearProud, out, high];
+}
+const between = (v, A, B) => { let k = 1; while (k < A.length - 1 && v > A[k]) k++; return v <= A[0] || v >= A.at(-1) ? v : B[k - 1] + (v - A[k - 1]) * (B[k] - B[k - 1]) / (A[k] - A[k - 1]); };
+/** From the skin's columns of corners, drawn for the upright step, to where they stand at height y, and back. */
+export function stepAt(z, y) { const [a, b] = stepEdges(y); return between(z, [ENDS[0], ...STEP, ENDS[1]], [ENDS[0], a, b, ENDS[1]]); }
+export function stepFrom(z, y) { const [a, b] = stepEdges(y); return between(z, [ENDS[0], a, b, ENDS[1]], [ENDS[0], ...STEP, ENDS[1]]); }
+/** How far the rear wall stands proud (toward -X) at z and height y. */
+export function rearOut(z, y = C.seam.rearY) {
+  if (z <= 0) return BODY.rearProud * slope(-z, 0.615, 0.665);
+  const [, b, high] = stepEdges(y); return high * slope(stepFrom(z, y), ...STEP) + (BODY.rearProud - high) * ss(z, b, b + 0.055);
+}
 
 /** How far out (|z|) the skin reaches at (x, y), under the roof's rounded edge and in the rounded rear corners too: what is inside must stay inside of it. */
 export function skinZ(x, y) {
@@ -95,7 +110,7 @@ export function wallPoint(wall, a, y) {
     const dy = (bodyHalfWidth(a, y1) - bodyHalfWidth(a, y0)) / Math.max(e, y1 - y0);
     return { p: new THREE.Vector3(a, y, s * w), n: new THREE.Vector3(0, -dy, s).normalize() };
   }
-  if (wall === 'rear') return { p: new THREE.Vector3(C.rearWallX - rearOut(a), y, a), n: new THREE.Vector3(-1, 0, 0) };
+  if (wall === 'rear') return { p: new THREE.Vector3(C.rearWallX - rearOut(a, y), y, a), n: new THREE.Vector3(-1, 0, 0) };
   return { p: new THREE.Vector3(frontXAt(y, a), y, a), n: new THREE.Vector3(1, 0, 0) };
 }
 
@@ -220,7 +235,7 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   // The rear wall's proud outer zones: wall, both rolled edges and all move straight back, and the flat roof takes up the difference. `rear`: how much of it in the lower corner, where
   // it runs out round the column. Faded out inside the roundings it left creases and a notch, below (22 mm roll) as well as above (user, 2026-12-24)
   // x: straight forward · y: straight up (roof: from the nose, where the rise sets in above the ledge, to the rounded rear edge)
-  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) * (e === 6 ? ss(p.y, C.seam.frontY + 0.066, C.seam.frontY + 0.24) : 1) : 0 });
+  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z, p.y) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) * (e === 6 ? ss(p.y, C.seam.frontY + 0.066, C.seam.frontY + 0.24) : 1) : 0 });
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] + (edgeRadii[e1] - edgeRadii[e0]) * ss(t, 0, 1);      // eased: in a straight line from one radius to the other it left a kink where the bend begins
     const side = (s, k) => {
@@ -230,7 +245,7 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
     };
     for (let k = nPhi; k >= 0; k--) side(-1, k);
     const p = base.pts[i], lim = bodyHalfWidth(p.x, p.y) - (p.zi ?? R);      // never past the start of the rounding: a fold there cancels the normals and shows as a black line down the corner
-    for (const q of zFix) { const z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, z, base.edge[i], i); pos.push(p.x + f.x, p.y + f.y, z); }
+    for (const q0 of zFix) { const q = p.rear != null || base.edge[i][1] === 9 ? stepAt(q0, p.y) : q0, z = Math.sign(q) * Math.min(Math.abs(q), lim); const f = relief(p, z, base.edge[i], i); pos.push(p.x + f.x, p.y + f.y, z); }
     for (let k = 0; k <= nPhi; k++) side(1, k);
   }
   for (let i = 0; i < N; i++) {

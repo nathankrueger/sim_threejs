@@ -1,7 +1,7 @@
 // Exterior compartments and their real contents (photos 5965, 5662, 6070,
 // 1370, 8489, 5421, 5813, 8330). The plumbing bay has its own file.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, IN } from '../../layout.js';
+import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
@@ -179,7 +179,7 @@ function generator(app, group) {
 function underStairs(app, group) {
   const s = OC.underStairs;
   let trayRef = null;
-  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 1.44, r: 0.056, latches: [-0.2205, 0.2195].map((x) => ({ x, y: -0.0905, pad: false })), hingeLen: 0.84, openAngle: 2.1, back: 'smooth', thin: true, lining: 0x161617,      // two cam locks well in from the lid's ends (5813, 8330, 3058); it lifts well past level (3058)
+  const H = buildHatch(app, group, s, { id: 'underStairs', label: 'Under-stairs storage hatch', hinge: 'top', depth: 1.44, r: 0.056, latches: [-0.2205, 0.2195].map((x) => ({ x, y: -0.0905, pad: false })), hingeLen: 0.84, openAngle: 1.95, back: 'smooth', thin: true, lining: 0x161617,      // two cam locks well in from the lid's ends (5813, 8330, 3058); it lifts well past level (3058)
     beforeToggle: (act) => {
       if (act.target < 0.5 && app.devices['step.removable']?.onBumper?.()) { flash('Remove the 3rd step first'); return false; }
       if (act.target < 0.5 && app.devices['rear.steps']?.folded?.()) { flash('Fold the rear steps down first'); return false; }          // folded up they lie on the deck, in the hatch's way
