@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { openRig } from './rig.mjs';
 
 test('no hour of the day blacks out the light', { timeout: 90000 }, async (t) => {
-  const rig = await openRig('&noao&nomirror&q=high', { width: 480, height: 300 });
+  const rig = await openRig('&noao&nomirror&q=high&only=truck', { width: 320, height: 200 });      // (the sky, the baked light and the eye outdoors: nothing of it asks for the camper, and on a busy computer the whole rig took more than the minute and a half)
   t.after(() => rig.close());
   const bad = await rig.page.evaluate(async () => {
     const app = window.__app, bad = []; app.setView('exterior'); const v = app.gi?.vols?.[0]; if (!v) return ['no baked light'];
