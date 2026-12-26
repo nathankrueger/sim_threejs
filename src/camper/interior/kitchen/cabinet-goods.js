@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeNoise, rng } from '../../../core/noise.js';
 import { matTiled } from '../../../core/materials.js';
-import { K, boxGeo, lmat, meshBox } from '../kit.js';
+import { K, boxGeo, lmat, mergeAt, meshBox } from '../kit.js';
 import { tint, join, lathe, at, loft } from '../bath/parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -59,11 +59,12 @@ export function wardrobeGoods(run, x0, x1, y0, y1, depth) {
   put(run, coil(Q[0], y + 0.090, Q[1], 0.064, 0.086, 0.026, 4, 0.0030, 9), grey, 'cableGrey'); put(run, coil(Q[0] + 0.012, y + 0.126, Q[1] + 0.030, 0.030, 0.034, 0.022, 4, 0.0042, 13), black, 'cordBlack');
   // cooler bag: a boxy black cloth case, its handle on the front
   const bx = x0 + 0.158, by = top + 0.1605, bz = -0.4120; put(run, softBag(0.300, 0.322, 0.250, 3, 12).translate(bx, by, bz), black, 'coolerBag');
-  put(run, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.062, 0.020, 0], [-0.056, -0.004, 0.018], [0, -0.012, 0.025], [0.056, -0.004, 0.018], [0.062, 0.020, 0]].map(([a, b, c]) => V(bx + a, by + b, bz + 0.1230 + c))), 24, 0.0062, 8), std('webbing', 0x3a3a3d, 0.9), 'coolerHandle');
-  // the vacuum: battery on the floor, a grey grip up to the round motor whose cover faces the door, beside that the clear dust cup
-  const vx = x1 - 0.0350, vz = -0.0560, dk = 0x1b1b1d; put(run, join([tint(at(boxGeo(0.064, 0.050, 0.085, { r: 0.006, tile: 1 }), vx, y + 0.0252, vz - 0.030), dk), tint(at(boxGeo(0.062, 0.034, 0.080, { r: 0.007, tile: 1 }), vx, y + 0.0650, vz - 0.030), 0xe0a91c), tint(at(boxGeo(0.048, 0.022, 0.084, { r: 0.004, tile: 1 }), vx, y + 0.0650, vz - 0.030), dk), tint(at(boxGeo(0.052, 0.026, 0.070, { r: 0.008, tile: 1 }), vx, y + 0.0940, vz - 0.030), dk),
-    tint(at(new THREE.CapsuleGeometry(0.0135, 0.110, 4, 14), vx + 0.012, y + 0.1620, vz - 0.034, 0, 0, 0.16), 0x77797b), tint(at(lathe([[0, 0.0000], [0.0300, 0], [0.0315, 0.004], [0.0315, 0.085], [0.0290, 0.092], [0, 0.092]], 32), vx - 0.030 + 0.050, y + 0.2540, vz - 0.092, 0, Math.PI / 2), 0x6a6c6f), tint(at(new THREE.CylinderGeometry(0.0255, 0.0255, 0.0020, 28), vx + 0.020, y + 0.2540, vz + 0.0006, 0, Math.PI / 2), 0x141416), tint(at(new THREE.TorusGeometry(0.0110, 0.0022, 8, 28), vx + 0.020, y + 0.2540, vz + 0.0016), 0xd9dadb)]), goods(), 'handVacuum');
-  put(run, at(lathe([[0, 0], [0.0270, 0], [0.0285, 0.003], [0.0285, 0.092], [0.0265, 0.096], [0, 0.096]], 28), vx - 0.046, y + 0.2260, vz - 0.052), new THREE.MeshPhysicalMaterial({ name: 'zipBag', color: 0xaeb3b6, roughness: 0.16, clearcoat: 0.8, transparent: true, opacity: 0.55 }), 'dustCup');
+  put(run, mergeAt([[new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.078, 0.004, -0.003], [-0.068, 0.002, 0.014], [0, -0.005, 0.021], [0.068, 0.002, 0.014], [0.078, 0.004, -0.003]].map(([a, b, c]) => V(bx + a, by + b, bz + 0.1230 + c))), 24, 0.0080, 8)], ...[-1, 1].map((s) => [boxGeo(0.036, 0.036, 0.0040, { r: 0.0015, tile: 1 }), [bx + s * 0.094, by + 0.006, bz + 0.1235]])]), std('webbing', 0x3a3a3d, 0.9), 'coolerHandle');      // padded, sewn on with a square patch at either end
+  // the vacuum: battery on the floor, a grey grip up to the round motor, whose black cover with its pale badge is turned toward whoever stands before the open doors, beside that the clear dust cup
+  const vx = x1 - 0.0350, vz = -0.0560, dk = 0x1b1b1d, hx = vx - 0.0120, hy = y + 0.2540, hz = vz - 0.0340, turn = -0.65, head = (g, along) => g.rotateX(Math.PI / 2).translate(0, 0, along).rotateY(turn).translate(hx, hy, hz);
+  put(run, join([tint(at(boxGeo(0.064, 0.050, 0.085, { r: 0.006, tile: 1 }), vx, y + 0.0252, vz - 0.030), dk), tint(at(boxGeo(0.062, 0.034, 0.080, { r: 0.007, tile: 1 }), vx, y + 0.0650, vz - 0.030), 0xe0a91c), tint(at(boxGeo(0.048, 0.022, 0.084, { r: 0.004, tile: 1 }), vx, y + 0.0650, vz - 0.030), dk), tint(at(boxGeo(0.052, 0.026, 0.070, { r: 0.008, tile: 1 }), vx, y + 0.0940, vz - 0.030), dk),
+    tint(at(new THREE.CapsuleGeometry(0.0135, 0.110, 4, 14), vx - 0.004, y + 0.1620, vz - 0.034, 0, 0, 0.13), 0x77797b), tint(head(lathe([[0, 0], [0.0300, 0], [0.0340, 0.004], [0.0340, 0.054], [0.0315, 0.060], [0, 0.060]], 32), -0.030), 0x6a6c6f), tint(head(new THREE.CylinderGeometry(0.0300, 0.0300, 0.0020, 28), 0.0306), 0x141416), tint(head(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0012, 24), 0.0318), 0xc4c6c7)]), goods(), 'handVacuum');
+  put(run, at(lathe([[0, 0], [0.0250, 0], [0.0265, 0.003], [0.0265, 0.072], [0.0245, 0.076], [0, 0.076]], 28), hx - 0.0560, y + 0.2140, hz - 0.0160), new THREE.MeshPhysicalMaterial({ name: 'zipBag', color: 0x7d8285, roughness: 0.16, clearcoat: 0.8, transparent: true, opacity: 0.5 }), 'dustCup');
   put(run, join([tint(at(boxGeo(0.190, 0.026, 0.075, { r: 0.010, tile: 1 }), x1 - 0.150, top + 0.2020, -0.3400, 0.05, 0, 0.09), 0x2b8a7c), tint(at(boxGeo(0.040, 0.0264, 0.0755, { r: 0.010, tile: 1 }), x1 - 0.045, top + 0.2115, -0.3345, 0.05, 0, 0.09), 0xc2356f), tint(at(boxGeo(0.200, 0.186, 0.110, { r: 0.020, tile: 1 }), x1 - 0.130, y + 0.0935, -0.3450), 0x202124)]), goods(), 'tealCase');
 }
 
