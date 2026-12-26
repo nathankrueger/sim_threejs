@@ -8,27 +8,19 @@ import { Actuator, ease, Smoother, near } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF, hasPropane, has12V, has120V } from '../../../core/systems.js';
-import { K, lmat, meshBox, boxGeo, mergeAt, rocker } from '../kit.js';
+import { K, lmat, boxGeo, mergeAt, rocker } from '../kit.js';
 import { roundedRectShape } from '../../../core/geom.js';
-import { worldUV } from '../soft.js';
-import { KITCHEN } from './cabinets.js';
-import { bowlGeometry, ring, strainer } from './bowl.js';
+import { KITCHEN } from './plan.js';
+import { bowlGeometry, strainer } from './bowl.js';
 import { outline, Solid, rolled, rect, normalTexture, grain } from './outline.js';
 
-function rrPath(x0, x1, z0, z1, r, path = false) {
-  // rounded rect in the (x, -z) plane for horizontal extrusion
-  const s = path ? new THREE.Path() : new THREE.Shape();
-  s.moveTo(x0 + r, -z0); s.lineTo(x1 - r, -z0); s.quadraticCurveTo(x1, -z0, x1, -z0 - r);
-  s.lineTo(x1, -z1 + r); s.quadraticCurveTo(x1, -z1, x1 - r, -z1); s.lineTo(x0 + r, -z1);
-  s.quadraticCurveTo(x0, -z1, x0, -z1 + r); s.lineTo(x0, -z0 - r); s.quadraticCurveTo(x0, -z0, x0 + r, -z0);
-  return s;
-}
-function horiz(shape, depth, topY) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, topY - depth, 0);
-  g.computeVertexNormals();
-  return g;
+/** the maker's name and a mark of approval, etched into the bowl's back wall under its edge (3097) */
+function makersMark(root, at) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d'); g.fillStyle = g.strokeStyle = '#2a2723'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.save(); g.translate(128, 40); g.scale(1.28, 1); g.font = '900 60px Arial Black, Arial, sans-serif'; g.fillText('ONEX', 0, 0, 190); g.restore(); g.lineWidth = 7; g.beginPath(); g.arc(112, 112, 27, 0.6, 5.7); g.stroke(); g.font = '700 28px Arial, sans-serif'; g.fillText('SA', 114, 113); g.font = '700 18px Arial, sans-serif'; g.fillText('C', 72, 128); g.fillText('US', 156, 134);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0260, 0.0163), new THREE.MeshStandardMaterial({ name: 'sinkMark', map: t, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'sinkMark'; m.userData.noPick = true;
+  m.position.copy(at); m.lookAt(at.x, at.y + 0.1, at.z - 1); root.add(m);      // the wall leans back by 6 degrees
 }
 
 export function buildSink(ctx) {
@@ -41,21 +33,19 @@ export function buildSink(ctx) {
   const RIM = 0.0035;                // rim top above the counter
 
   // ---------------------------------------------------------------- bowl (photo 3097)
-  const sinkSteel = steel.clone(); sinkSteel.side = THREE.DoubleSide; sinkSteel.roughness = 0.55; sinkSteel.anisotropy = 0;   // smooth highlights: anisotropy follows the triangles on curved walls
-  sinkSteel.metalness = 0.92; sinkSteel.color.setRGB(0.43, 0.43, 0.42); sinkSteel.name = 'sinkSteel';
+  const sinkSteel = steel.clone(); sinkSteel.side = THREE.DoubleSide; sinkSteel.roughness = 0.50; sinkSteel.anisotropy = 0;   // smooth highlights: anisotropy follows the triangles on curved walls
+  sinkSteel.metalness = 0.90; sinkSteel.color.setRGB(0.68, 0.665, 0.635); sinkSteel.name = 'sinkSteel';
   const LEDGE = 0.085, LIP = 0.025;  // faucet ledge behind the bowl; rim on the other three sides
-  const rim = rrPath(x0 - LIP + 0.0015, x1 + LIP - 0.0015, z0 - LIP + 0.0015, z1 + LEDGE - 0.0015, 0.036);
-  rim.holes.push(new THREE.Path(ring(cx, cz, (x1 - x0) / 2, (z1 - z0) / 2, 0.055).slice(0, -1).map(([x, z]) => new THREE.Vector2(x, -z)).reverse()));   // same outline as the bowl
-  const rimG = new THREE.ExtrudeGeometry(rim, { depth: RIM - 0.0015, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: 0, bevelSegments: 3, curveSegments: 10 });
-  rimG.rotateX(-Math.PI / 2); rimG.translate(0, K.CT, 0); worldUV(rimG, 0.45);
-  const rimMesh = new THREE.Mesh(rimG, sinkSteel); rimMesh.name = 'sinkRim';
-  rimMesh.receiveShadow = true;
-  root.add(rimMesh);
+  { // the rim: flat, its outer edge falling to the counter in a polished slope 7 mm wide (3097)
+    const S = new Solid((x, y, z) => [x / 0.45, z / 0.45]), slope = [[0, 0, 0.75, 0.66], [0.0012, 0.0012, 0.62, 0.78], [0.0040, 0.0026, 0.36, 0.93], [0.0062, 0.0033, 0.14, 0.99], [0.0080, RIM, 0, 1]], edge = outline(rect(x0 - LIP, z0 - LIP, x1 + LIP, z1 + LEDGE, 0.036), Math.PI / 20), under = outline(rect(x0 - 0.0055, z0 - 0.0055, x1 + 0.0055, z1 + 0.0055, 0.058));
+    S.wall(edge, slope, false).face(edge.map(([x, z, a, b]) => [x - a * 0.0080, z - b * 0.0080, a, b]), [under], 0, RIM); const m = new THREE.Mesh(S.geometry().translate(0, K.CT, 0), sinkSteel); m.name = 'sinkRim'; m.receiveShadow = true; root.add(m); }
   const dz = cz + 0.015, B = bowlGeometry({ x0: x0 + 0.0014, x1: x1 - 0.0014, z0: z0 + 0.0014, z1: z1 - 0.0014, yTop: K.CT + RIM - 0.0004, depth: BOWL, drain: [cx, dz] });
   for (const k of ['walls', 'floor']) { const m = new THREE.Mesh(B[k], sinkSteel); m.name = 'sink.' + k; m.castShadow = m.receiveShadow = true; root.add(m); }
   const pipeDark = lmat('blackMatte').clone(); pipeDark.side = THREE.DoubleSide; pipeDark.name = 'sinkPipe';
   const cupSteel = mat('satinNickel').clone(); cupSteel.side = THREE.DoubleSide; cupSteel.name = 'strainerSteel';
   const basket = strainer({ steel: cupSteel, dark: pipeDark, y: B.drainY }); basket.position.x = cx; basket.position.z = dz; root.add(basket);
+
+  makersMark(root, new THREE.Vector3(0.4880, K.CT - 0.0275, z1 - 0.0090));
 
   // ---------------------------------------------------------------- cutting-board cover
   // black board of cast plastic, 523 x 440 mm and 13.5 thick (one rectangle fitted to its edges in 3096, 2338 and 2796). Its flat faces are porous, like fine sandpaper (owner, 723); what was milled is smooth and
@@ -120,10 +110,13 @@ export function buildSink(ctx) {
   neck.add(new THREE.CatmullRomCurve3(arcPts)); neck.add(new THREE.LineCurve3(arcPts[24], new THREE.Vector3(0, tip, -2 * R)));
   const neckMesh = new THREE.Mesh(new THREE.TubeGeometry(neck, 72, 0.0130, 20, false), chrome);
   neckMesh.castShadow = true; faucet.add(neckMesh);
-  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.0134, 0.0134, 0.0025, 28), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }));
+  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.0133, 0.0133, 0.0015, 28), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }));
   joint.position.set(0, tip - 0.0005, -2 * R); faucet.add(joint);
   const HEAD = 0.125, headY = tip - 0.002 - HEAD / 2;
-  const head = new THREE.Mesh(new THREE.LatheGeometry([[0, HEAD / 2], [0.0138, HEAD / 2], [0.0146, HEAD / 2 - 0.004], [0.0158, -HEAD / 2 + 0.030], [0.0162, -HEAD / 2 + 0.004], [0.0152, -HEAD / 2], [0, -HEAD / 2]].map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 32), chrome);
+  // on its side toward the neck the key that changes the jet: a chrome wedge 11 mm wide, 8 mm proud at its upper end (2817, 3097)
+  const barrel = new THREE.LatheGeometry([[0, HEAD / 2], [0.0138, HEAD / 2], [0.0146, HEAD / 2 - 0.004], [0.0158, -HEAD / 2 + 0.030], [0.0162, -HEAD / 2 + 0.004], [0.0152, -HEAD / 2], [0, -HEAD / 2]].map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 32);
+  const wedge = new THREE.Shape([[0.0110, 0.0365], [0.0220, 0.0355], [0.0232, 0.0335], [0.0160, -0.0170], [0.0110, -0.0175]].map((q) => new THREE.Vector2(...q))), key = new THREE.ExtrudeGeometry(wedge, { depth: 0.0090, bevelEnabled: true, bevelThickness: 0.0010, bevelSize: 0.0010, bevelOffset: -0.0010, bevelSegments: 2 }).translate(0, 0, -0.0045).rotateY(-Math.PI / 2);
+  const head = new THREE.Mesh(mergeAt([[barrel], [key]]), chrome);
   head.castShadow = true; head.position.set(0, headY, -2 * R); faucet.add(head);
   const headFace = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }));
   headFace.rotation.x = Math.PI / 2; headFace.position.set(0, headY - HEAD / 2 - 0.0006, -2 * R); faucet.add(headFace);
@@ -256,7 +249,7 @@ function buildWaterHeaterPanel(ctx) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0740, 0.0595), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.z = 0.0002; m.userData.noPick = true; g.add(m); }
   const gas = rocker({ w: 0.0105, h: 0.0190, bezel: false }); gas.group.position.set(-0.0270, -0.0012, 0.0020); g.add(gas.group);
   const el = rocker({ w: 0.0105, h: 0.0190, bezel: false }); el.group.position.set(0.0270, -0.0012, 0.0020); g.add(el.group);
-  const reset = new THREE.Mesh(boxGeo(0.0106, 0.0200, 0.0060, { r: 0.0020 }), new THREE.MeshStandardMaterial({ color: 0x941a2c, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
+  const reset = new THREE.Mesh(boxGeo(0.0106, 0.0200, 0.0060, { r: 0.0020 }), new THREE.MeshStandardMaterial({ color: 0x7d2230, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.35 }));
   reset.position.set(0, -0.0012, 0.0038); g.add(reset);
   // white sticker right under the plate, on the panel: three lines, all in red
   const c = document.createElement('canvas'); c.width = 480; c.height = 220;
