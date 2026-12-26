@@ -6,6 +6,7 @@ import { registerInteractable } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
 import { toCreasedNormals } from '../../../core/geomfast.js';
 import { K, wood, slab, mergeAt } from '../kit.js';
+import { vnoise } from '../soft.js';
 import { E, TV_BOX } from './common.js';
 
 const oz0 = -0.699, oz1 = 0.661, oT = 3.280;          // behind the wood of the opening: where the drape starts and ends, the middle of its track (2802, 3081)
@@ -50,25 +51,28 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
   mesh.castShadow = mesh.receiveShadow = true;
   // pushed together it is a stack of 34 folds in 6 cm (its white stile then stands 1 cm out of the trim: 3085, 3077): far too fine to be drawn fold by fold (every shadow edge across it broke up into dots, 3081). Then one smooth
   // body stands in for it, and the folds are a picture that fades with distance
-  const PW = 0.085, D = 0.028, POST = 0.0505, px = new Uint8Array(16 * 4); for (let i = 0; i < 16; i++) { const v = 255 * (0.80 + 0.20 * Math.sin((i + 0.5) / 16 * Math.PI) ** 0.6); px.set([v, v, v * 0.985, 255], i * 4); }
-  const lines = new THREE.DataTexture(px, 16, 1); lines.colorSpace = THREE.SRGBColorSpace; lines.wrapS = THREE.RepeatWrapping; lines.minFilter = THREE.LinearMipmapLinearFilter; lines.magFilter = THREE.LinearFilter; lines.generateMipmaps = true; lines.anisotropy = 8; lines.needsUpdate = true;
+  // (3081: no two folds lie alike, some gape)
+  const PW = 0.085, D = 0.028, POST = 0.0505, FW = 16, px = new Uint8Array(FW * N * 4); for (let i = 0; i < FW * N; i++) { const k = i / FW | 0, open = vnoise(k * 1.7, 3), v = 255 * (0.96 - 0.10 * vnoise(k * 2.3, 9) - (0.20 + 0.42 * Math.max(0, open - 0.55) / 0.45) * (1 - Math.sin((i % FW + 0.5) / FW * Math.PI) ** (0.35 + open))); px.set([v, v, v * 0.985, 255], i * 4); }
+  const lines = new THREE.DataTexture(px, FW * N, 1); lines.colorSpace = THREE.SRGBColorSpace; lines.wrapS = THREE.RepeatWrapping; lines.minFilter = THREE.LinearMipmapLinearFilter; lines.magFilter = THREE.LinearFilter; lines.generateMipmaps = true; lines.anisotropy = 8; lines.needsUpdate = true;
   const pg = new THREE.BoxGeometry(D, H, PW), stack = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ name: 'drapeParked', color: 0xf4eddb, map: lines, roughness: 0.85 })); stack.castShadow = stack.receiveShadow = true; stack.position.set(x, (yTop + yBot) / 2, zStow + PW / 2);
-  { const n = pg.attributes.normal, uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, Math.abs(n.getX(i)) > 0.5 ? uv.getX(i) * N : 0.5); }
+  { const n = pg.attributes.normal, uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getX(i)) < 0.5) uv.setX(i, 0.5 / N); }      // its ends take the middle of a fold
   const base = g.attributes.position.array.slice(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);      // it moves corner by corner: weld.js must leave it alone, or every second pleat is missing and one sees through
   // the post, its middle at z = 0
   const ivory = new THREE.MeshStandardMaterial({ name: 'drapePost', color: 0xe9e3d4, roughness: 0.45 }), V2 = (a, b) => new THREE.Vector2(a, b), put = (geo, m, name) => { const q = new THREE.Mesh(geo, m); q.name = name; q.castShadow = q.receiveShadow = true; return q; };
   const half = (z0, z1, t, r0, r1) => { const s = new THREE.Shape(), h = t / 2; s.moveTo(-h + r0, z0); s.lineTo(h - r0, z0); s.quadraticCurveTo(h, z0, h, z0 + r0); s.lineTo(h, z1 - r1); s.quadraticCurveTo(h, z1, h - r1, z1); s.lineTo(-h + r1, z1); s.quadraticCurveTo(-h, z1, -h, z1 - r1); s.lineTo(-h, z0 + r0); s.quadraticCurveTo(-h, z0, -h + r0, z0); return s; };      // x across the post, z along the track
   const prof = (shape, y0, y1) => new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).translate(0, y0, 0), mirror = (sh) => new THREE.Shape(sh.getPoints(6).map((p) => V2(p.x, -p.y)).reverse());
   const top = yTop + 0.003, stile = new THREE.Group(); stile.name = 'drapePost'; stile.userData.mergeKids = true; stile.position.set(x, 0, 0);
-  stile.add(put(toCreasedNormals(mergeAt([[prof(mirror(half(-0.0250, -0.0010, 0.0250, 0.0040, 0.0070)), yBot - 0.004, top), [0, 0, 0]], [prof(mirror(half(0.0010, 0.0250, 0.0280, 0.0070, 0.0110)), yBot - 0.018, top), [0, 0, 0]], [new THREE.BoxGeometry(0.0150, H, 0.0060), [0, (yTop + yBot) / 2, 0]]]), 0.6), ivory, 'drapePostBody'));
+  stile.add(put(toCreasedNormals(mergeAt([[prof(mirror(half(-0.0250, -0.0058, 0.0250, 0.0040, 0.0060)), yBot - 0.004, top), [0, 0, 0]], [prof(mirror(half(-0.0038, 0.0250, 0.0280, 0.0070, 0.0110)), yBot - 0.018, top), [0, 0, 0]], [new THREE.BoxGeometry(0.0150, H, 0.0060), [0, (yTop + yBot) / 2, -0.0048]]]), 0.6), ivory, 'drapePostBody'));
   // holes: one near the top, three in a row 20 cm lower, seen from either side as flat dark rounds
   { const disc = (r) => new THREE.CircleGeometry(r, 16), at = [[0.0030, top - 0.014], [0.0021, 3.0775], [0.0030, 3.0635], [0.0021, 3.0495]];
     const holes = mergeAt(at.flatMap(([r, y]) => [-1, 1].map((s) => [disc(r), [s * 0.01415, y, 0.0125], [0, s * Math.PI / 2, 0]])));
-    // the sticker goes round the front edge: grey print too small to read, a flag
-    const c = document.createElement('canvas'); c.width = 128; c.height = 192; const q = c.getContext('2d'); q.fillStyle = '#e4e1da'; q.fillRect(0, 0, 128, 192); q.fillStyle = '#8f9194'; for (let i = 0; i < 9; i++) q.fillRect(26, 12 + i * 8, 60 + (i * 37) % 26, 3.4);
-    for (let i = 0; i < 9; i++) { q.fillStyle = i % 2 ? '#e9e6e2' : '#b5474b'; q.fillRect(22, 100 + i * 8, 84, 8); } q.fillStyle = '#34487e'; q.fillRect(70, 100, 36, 36); q.fillStyle = '#55504a'; q.fillRect(118, 180, 10, 12);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const curve = [0, 0.25, 0.5, 0.75, 1].map((q) => [0.0146 - 0.0112 * q * q, 0.0140 + 0.0116 * (1 - (1 - q) ** 2)]), line = [[-0.0146, 0.0060], ...curve.map(([a, b]) => [-a, b]), ...curve.reverse(), [0.0146, 0.0060]], pg2 = new THREE.PlaneGeometry(1, 0.062, line.length - 1, 1), P = pg2.attributes.position;
-    for (let i = 0; i < P.count; i++) { const [a, b] = line[i % line.length]; P.setXYZ(i, a, top - 0.058 + P.getY(i), b); } pg2.computeVertexNormals(); { const u = holes.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.98, 0.02); }      // the holes take a dark dot in the picture's corner
+    // the maker's sticker, 26 x 42 mm, goes from the bed's side round the front edge: a grey drawing over a flag that lies on its side, small print beside it (3081, 3121)
+    const c = document.createElement('canvas'); c.width = 128; c.height = 208; const q = c.getContext('2d'), R = (col, x, y, w, h) => { q.fillStyle = col; q.fillRect(x, y, w, h); }; R('#d9d4c8', 0, 0, 128, 208);
+    for (let i = 0; i < 46; i++) { const v = i / 45, w = 34 * Math.sin(Math.PI * v) ** 0.7; R(i % 3 ? '#8d8f8c' : '#b4b2a8', 66 - w * (0.35 + 0.4 * vnoise(i * 0.6, 1)) + v * 10, 18 + v * 66, w * (0.7 + 0.5 * vnoise(i * 0.5, 7)), 1.3); }
+    for (let i = 0; i < 13; i++) R(i % 2 ? '#ddd6cb' : '#96474a', 50 + i * 4.3, 100, 4.3, 92); R('#3c4b88', 50 + 6 * 4.3, 100, 7 * 4.3, 40); for (let i = 0; i < 20; i++) R('#77746d', 111 + (i % 3), 104 + i * 4.3, 6 + (i * 5) % 6, 2); R('#55504a', 118, 198, 10, 10);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const curve = [0, 0.25, 0.5, 0.75, 1].map((q) => [0.0146 - 0.0112 * q * q, 0.0140 + 0.0116 * (1 - (1 - q) ** 2)]), line = [...curve.slice(1).map(([a, b]) => [-a, b]), ...curve.reverse(), [0.0146, 0.0040]], way = [0]; line.forEach(([a, b], i) => { if (i) way.push(way[i - 1] + Math.hypot(a - line[i - 1][0], b - line[i - 1][1])); });
+    const pg2 = new THREE.PlaneGeometry(1, 0.042, line.length - 1, 1), P = pg2.attributes.position, U = pg2.attributes.uv;
+    for (let i = 0; i < P.count; i++) { const k = i % line.length, [a, b] = line[k]; P.setXYZ(i, a, top - 0.050 + P.getY(i), b); U.setX(i, way[k] / way.at(-1)); } pg2.computeVertexNormals(); { const u = holes.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.98, 0.02); }      // the holes take a dark dot in the picture's corner
     const st = put(mergeAt([[pg2, [0, 0, 0]], [holes, [0, 0, 0]]]), new THREE.MeshStandardMaterial({ name: 'drapeSticker', map: t, roughness: 0.5 }), 'drapeSticker'); st.castShadow = false; stile.add(st); }
   // eyelets: one shape, its rings go along with the folds
   const E1 = new THREE.TorusGeometry(0.0030, 0.0008, 5, 12).rotateY(Math.PI / 2).toNonIndexed(), EN = [3, 11, 19, 27, 35, 43, 51, 59], eg = mergeAt(EN.map(() => [E1, [0, 0, 0]])), eb = E1.attributes.position; eg.attributes.position.setUsage(THREE.DynamicDrawUsage);

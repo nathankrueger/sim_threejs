@@ -315,7 +315,7 @@ function buildCabThru(app, group) {
   group.add(root);
   addCut('win.cabThru', [CAMPER.frontWallX - WALL_T / 2, yc, zc], [0.07, h / 2 + 0.003, w / 2 + 0.003], 0.05, 0);      // its corners no rounder than the frame's: the white wall looked out in them as a bright sickle
   const rubber = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.85 });
-  // outer flange; the frame in the room is built with the step (interior/bed.js)
+  // outer flange; the frame in the room is built with the step (interior/bed/cabwindow.js)
   const fo = new THREE.Mesh(frameGeometry(w + 0.08, h + 0.08, 0.05, 0.02, { r: 0.08, rIn: 0.05 }), rubber);
   fo.position.z = 0.008; root.add(fo);
   const pane = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(w + 0.03, h + 0.03, 0.055), 10), new THREE.MeshPhysicalMaterial({ name: 'frontWindowGlass', color: 0x20262a, roughness: 0.03, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide }));
