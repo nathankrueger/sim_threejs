@@ -76,7 +76,7 @@ export const TM = {
   decalRedDark: () => once('decalRedDark', () => outdoors(new THREE.MeshPhysicalMaterial({ name: 'decalRedDark', color: 0x6d0406, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }))),
   satinBlack: () => once('satinBlack', () => new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.42, metalness: 0.2 })),
   underbody: () => once('underbody', () => new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.75, metalness: 0.3 })),
-  frameBlack: () => once('frameBlack', () => new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.55, metalness: 0.35 })),
+  frameBlack: () => once('frameBlack', () => new THREE.MeshStandardMaterial({ color: 0x272726, roughness: 0.60, metalness: 0.15 })),      // black paint in the open is a dark grey: a tenth of the pale floor beside it (0232); any blacker and hitch and brackets were holes (5911)
   exhaust: () => once('exhaust', () => new THREE.MeshStandardMaterial({ color: 0x6b6b68, roughness: 0.5, metalness: 0.8 })),
   exhaustTip: () => once('exhaustTip', () => new THREE.MeshStandardMaterial({ color: 0xbfbab2, roughness: 0.25, metalness: 1 })),
   linerBlack: () => once('liner', () => new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.95 })),

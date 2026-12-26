@@ -19,7 +19,7 @@ const SLOT = 0.064, TAB = 0.028;                                                
 
 export function buildTiedowns(root) {
   const td = new THREE.Group(); td.name = 'tiedowns'; root.add(td);
-  const powder = outdoors(new THREE.MeshStandardMaterial({ name: 'torkliftBlack', color: 0x121213, metalness: 0.3, roughness: 0.55 })), steel = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownStainless', color: 0xc6c6c2, metalness: 0.85, roughness: 0.32 }));
+  const powder = outdoors(new THREE.MeshStandardMaterial({ name: 'torkliftBlack', color: 0x333332, metalness: 0.1, roughness: 0.60 })), steel = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownStainless', color: 0xc6c6c2, metalness: 0.85, roughness: 0.32 }));
   const white = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownTab', color: 0xd9d7cf, roughness: 0.5 })), dark = TM.blackOut();      // painted white like the camper (2824, 5683)
   // silver-vein powder coat of the FastGun: black with a fine silver mottle (6070)
   const vein = (() => { const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, n, n);
