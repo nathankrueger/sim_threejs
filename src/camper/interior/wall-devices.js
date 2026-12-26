@@ -12,6 +12,7 @@ import { playSfx } from '../../core/audio.js';
 import { sys, level, has12V } from '../../core/systems.js';
 import { mergeGeometries } from '../../core/geom.js';
 import { arcs, rrect, inset, poly, moulded, edge } from '../../core/moulded.js';
+import { trueSize } from '../../core/smallcanvas.js';
 import { K } from './kit.js';
 import { deviceOn } from './bath/index.js';
 import * as PRINT from './wall-device-prints.js';
@@ -38,6 +39,21 @@ function digit(g, ch, x, y, w, h, t, { slant = 0.055, gap = 0.45 } = {}) { // x,
     g: [[-a + t * 0.5 + k, 0], [-a + t + k, -m], [a - t - k, -m], [a - t * 0.5 - k, 0], [a - t - k, m], [-a + t + k, m]],
   };
   g.beginPath(); for (const n of SEG[ch] ?? '') P[n].forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](x + u - v * slant, y + v)); g.fill();
+}
+
+/**
+ * Part of a display anew: painted on a small canvas (with a margin, for the shadows of its neighbours) and put into the picture on the chip in its place. s: the sheet, w x h millimetres;
+ * paint(g, now, box, blur): paints what lies in the box, blur in pixels of its canvas. Whole, the clock took a third of a second, in which the picture stood still, each time the room got a tenth of a
+ * degree colder: every stroke's shadow was blurred by itself, and 1200 x 740 pixels were sent (2026-12-26; tests/rest.test.mjs)
+ */
+function renewer(app, s, sw, sh, paint) {
+  const small = () => { const c = document.createElement('canvas'); c.full = true; return c.getContext('2d', { willReadFrequently: true }); }, wide = small(), cut = small(), patch = new THREE.Texture(cut.canvas), at = new THREE.Vector2(), M = 14;
+  return (now, box) => {
+    const [W, H] = trueSize(s.g.canvas), kx = W / sw, ky = H / sh, [x, y, w, h] = [box[0] * kx, box[1] * ky, box[2] * kx, box[3] * ky].map(Math.round), a = wide.canvas, b = cut.canvas;
+    a.width = w + 2 * M; a.height = h + 2 * M; wide.setTransform(kx, 0, 0, ky, M - x, M - y); paint(wide, now, [(x - M) / kx, (y - M) / ky, a.width / kx, a.height / ky], 3 * kx / 8);
+    b.width = w; b.height = h; cut.drawImage(a, -M, -M); s.g.drawImage(b, x / kx, y / ky, w / kx, h / ky);
+    app.renderer.copyTextureToTexture(patch, s.t, null, at.set(x, H - y - h)); s.t.source.version++;      // (the number tells still.js that the picture is another one)
+  };
 }
 
 /** Glow of a small display or lamp at a fixed look, however far the eye has opened for a dim room. */
@@ -77,32 +93,40 @@ function clock({ app }, ck) {
   const s = sheet(150, 92.5, 8, '#85836a'), L = s.g, scr = mesh(new THREE.PlaneGeometry(0.1486, 0.0911), new THREE.MeshPhysicalMaterial({ map: s.t, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.14 }), false); s.t.userData.live = true;
   scr.position.set(X(103.5), Y(72.75), D - 0.0041); ck.add(scr);
   const U = (v) => v - 28.5, V = (v) => v - 26.5;
-  const segs = (ink) => {
-    const [h, m] = clockStr(app, true).split(':'), hh = h.padStart(2, ' '), sec = String(Math.floor((app.timeOfDay * 86400) % 60)).padStart(2, '0'), pm = app.timeOfDay % 1 >= 0.5, F = (Math.round(sys.cabinF * 10) / 10).toFixed(1).padStart(4, ' ');
-    L.fillStyle = L.strokeStyle = ink; const big = (c, u) => digit(L, c, U(u), V(56.7), 21.6, 48.6, 6.3, { gap: 0.7 }), sm = (c, u) => digit(L, c, U(u), V(104), 8.6, 20, 1.9, { gap: 0.55 });
-    big(hh[0], 48.4); big(hh[1], 75.4); big(m[0], 108.4); big(m[1], 134.6);
-    for (const [u, v] of [[92.5, 50.9], [91.6, 62.4]]) { L.beginPath(); L.arc(U(u), V(v), 2.05, 0, 7); L.fill(); }
-    digit(L, sec[0], U(155.6), V(73.6), 7.2, 16.6, 1.7); digit(L, sec[1], U(165.2), V(73.6), 7.2, 16.6, 1.7);
-    text(L, pm ? 'PM' : 'AM', U(45.2), V(42.7), 3.1, ink, { weight: 'bold' });
-    [['DATE', 46.3], ['MONTH', 70.6], ['DAY', 104.8], ['TEMP', 148.2]].forEach(([w, u]) => text(L, w, U(u), V(89), 2.7, ink));
-    sm('1', 40.2); sm('9', 50.6); L.fillRect(U(57.2), V(103.1), 4.6, 1.7); sm('1', 63.6); sm('2', 74.4);                                     // the day the photo was taken, as before
-    L.fillRect(U(82.9), V(93), 0.55, 21); L.fillRect(U(125.7), V(93), 0.55, 21);
-    sm('S', 92.4); sm('A', 104.4); L.fillRect(U(113.6), V(94), 7, 1.9); L.beginPath(); L.moveTo(U(117.4), V(96.6)); L.lineTo(U(116.1), V(96.6)); L.lineTo(U(115.4), V(103.6)); L.lineTo(U(116.6), V(103.6)); L.closePath(); L.fill(); L.fillRect(U(115.2), V(104.6), 1.2, 7.6);
-    F.replace('.', '').split('').forEach((c, i, A) => sm(c, 161.4 - (A.length - 1 - i) * 10.7)); L.beginPath(); L.arc(U(155.3), V(113.6), 1.1, 0, 7); L.fill();
-    L.lineWidth = 0.6; L.beginPath(); L.arc(U(169), V(101.4), 1.25, 0, 7); L.stroke(); digit(L, 'F', U(172.4), V(108.3), 3.6, 9.6, 1.0, { gap: 0.3 });
+  // everything on the display that ever changes, and where it stands with its shadow: left, top, width, height in millimetres
+  const FIELDS = [[6.5, 4, 27.5, 53], [33.5, 4, 27.5, 53], [66.5, 4, 27.5, 53], [92.7, 4, 27.5, 53], [121.5, 37.5, 22, 20], [11, 12.5, 12, 7.5], [95.5, 66.5, 44.5, 24]];
+  const reads = () => { const [h, m] = clockStr(app, true).split(':'); return [...h.padStart(2, ' '), ...m, String(Math.floor((app.timeOfDay * 86400) % 60)).padStart(2, '0'), app.timeOfDay % 1 >= 0.5 ? 'PM' : 'AM', sys.cabinF.toFixed(1).padStart(4, ' ')]; };
+  const segs = (g, ink, [h1, h2, m1, m2, sec, ap, F]) => {
+    g.fillStyle = g.strokeStyle = ink; const big = (c, u) => digit(g, c, U(u), V(56.7), 21.6, 48.6, 6.3, { gap: 0.7 }), sm = (c, u) => digit(g, c, U(u), V(104), 8.6, 20, 1.9, { gap: 0.55 });
+    big(h1, 48.4); big(h2, 75.4); big(m1, 108.4); big(m2, 134.6);
+    for (const [u, v] of [[92.5, 50.9], [91.6, 62.4]]) { g.beginPath(); g.arc(U(u), V(v), 2.05, 0, 7); g.fill(); }
+    digit(g, sec[0], U(155.6), V(73.6), 7.2, 16.6, 1.7); digit(g, sec[1], U(165.2), V(73.6), 7.2, 16.6, 1.7);
+    text(g, ap, U(45.2), V(42.7), 3.1, ink, { weight: 'bold' });
+    [['DATE', 46.3], ['MONTH', 70.6], ['DAY', 104.8], ['TEMP', 148.2]].forEach(([w, u]) => text(g, w, U(u), V(89), 2.7, ink));
+    sm('1', 40.2); sm('9', 50.6); g.fillRect(U(57.2), V(103.1), 4.6, 1.7); sm('1', 63.6); sm('2', 74.4);                                     // the day the photo was taken, as before
+    g.fillRect(U(82.9), V(93), 0.55, 21); g.fillRect(U(125.7), V(93), 0.55, 21);
+    sm('S', 92.4); sm('A', 104.4); g.fillRect(U(113.6), V(94), 7, 1.9); g.beginPath(); g.moveTo(U(117.4), V(96.6)); g.lineTo(U(116.1), V(96.6)); g.lineTo(U(115.4), V(103.6)); g.lineTo(U(116.6), V(103.6)); g.closePath(); g.fill(); g.fillRect(U(115.2), V(104.6), 1.2, 7.6);
+    F.replace('.', '').split('').forEach((c, i, A) => sm(c, 161.4 - (A.length - 1 - i) * 10.7)); g.beginPath(); g.arc(U(155.3), V(113.6), 1.1, 0, 7); g.fill();
+    g.lineWidth = 0.6; g.beginPath(); g.arc(U(169), V(101.4), 1.25, 0, 7); g.stroke(); digit(g, 'F', U(172.4), V(108.3), 3.6, 9.6, 1.0, { gap: 0.3 });
   };
-  const draw = () => {
-    const q = L.createLinearGradient(0, 0, 150, 40); q.addColorStop(0, '#77755f'); q.addColorStop(1, '#68684e'); L.fillStyle = q; L.fillRect(0, 0, 150, 92.5);
-    L.save(); L.translate(0.55, 0.75); L.filter = 'blur(3px)'; segs('rgba(34,36,26,0.34)'); L.restore(); L.filter = 'none'; segs('#232a27');
-    const e = (x0, y0, x1, y1, a) => { const k = L.createLinearGradient(x0, y0, x1, y1); k.addColorStop(0, `rgba(12,12,8,${a})`); k.addColorStop(1, 'rgba(12,12,8,0)'); L.fillStyle = k; L.fillRect(0, 0, 150, 92.5); }; e(0, 0, 0, 3.4, 0.62); e(0, 0, 3.6, 0, 0.5); e(150, 0, 148.6, 0, 0.3);   // the frame's own shadow
-    s.t.needsUpdate = true;
+  /**
+   * The display, or the part of it that lies on the canvas of `g` (box: which, in millimetres; blur: in its pixels). From the front to the back: the digits, then under them their shadow, the same
+   * shape once more, blurred as a whole and in one go, then the film.
+   */
+  const paint = (g, now, [x, y, w, h], blur) => {
+    const under = (f) => { g.save(); g.globalCompositeOperation = 'destination-over'; f(); g.restore(); };
+    g.clearRect(x, y, w, h); segs(g, '#232a27', now);
+    under(() => { g.globalAlpha = 0.34; g.filter = `blur(${blur}px)`; g.drawImage(g.canvas, x + 0.55, y + 0.75, w, h); });
+    under(() => { const q = g.createLinearGradient(0, 0, 150, 40); q.addColorStop(0, '#77755f'); q.addColorStop(1, '#68684e'); g.fillStyle = q; g.fillRect(0, 0, 150, 92.5); });
+    const e = (x0, y0, x1, y1, a) => { const k = g.createLinearGradient(x0, y0, x1, y1); k.addColorStop(0, `rgba(12,12,8,${a})`); k.addColorStop(1, 'rgba(12,12,8,0)'); g.fillStyle = k; g.fillRect(0, 0, 150, 92.5); }; e(0, 0, 0, 3.4, 0.62); e(0, 0, 3.6, 0, 0.5); e(150, 0, 148.6, 0, 0.3);   // the frame's own shadow
   };
   registerInteractable([body, scr, silver], { id: 'dinette.clock', label: 'Northern Lite clock', group: 'Dinette', action: () => playSfx('beep', ck, { zone: 'camper', volume: 0.2 }), state: () => `${clockStr(app)} · ${(Math.round(sys.cabinF * 10) / 10).toFixed(1)}°F`, verb: () => 'Snooze / light' });
-  let acc = 1, sec = -1, temp = ''; app.onUpdate((dt) => { // once a second; up to five times while the time of day is being dragged
-    acc += dt; const n = Math.floor(app.timeOfDay * 86400); if (acc < (n === sec ? 1 : 0.2)) return;
-    const F = sys.cabinF.toFixed(1); if (n !== sec || F !== temp) { sec = n; temp = F; draw(); } acc = 0;
+  const renew = renewer(app, s, 150, 92.5, paint);
+  let acc = 0, now = reads(); const shown = [...now], due = []; paint(L, now, [0, 0, 150, 92.5], 3); s.t.needsUpdate = true;
+  app.onUpdate((dt) => { // five times a second it is looked at what it should show; of what has changed one field is renewed in every picture
+    if ((acc += dt) > 0.2) { acc = 0; now = reads(); now.forEach((v, i) => { if (v !== shown[i] && !due.includes(i)) due.push(i); }); }
+    if (due.length) { const i = due.shift(); if (shown[i] !== now[i]) { shown[i] = now[i]; renew(now, FIELDS[i]); } }
   });
-  draw();
 }
 
 // =====================================================================================
@@ -242,22 +266,25 @@ function thermostat({ app }, th) {
     extra: [{ label: 'Temp +', action: () => { sys.thermostat.setF = Math.min(85, sys.thermostat.setF + 1); tdial.rotation.z -= 0.25; } }, { label: 'Temp −', action: () => { sys.thermostat.setF = Math.max(50, sys.thermostat.setF - 1); tdial.rotation.z += 0.25; } }],
   });
   const BLUE = '#6f8cff', U = (v) => v - 16.8, V = (v) => v - 16.4;
-  const draw = (c, on, run) => {
+  const reads = () => { const c = sys.thermostat, on = has12V(); return { mode: c.mode, F: String(c.mode === 'off' ? Math.round(sys.cabinF) : c.setF), on, run: !!(sys.acRunning || sys.furnaceRunning) }; };      // the room's temperature only where it shows it
+  const paint = (L, { mode, F, on, run }) => {
     L.fillStyle = '#000'; L.fillRect(0, 0, 43.6, 34);
     if (on) {
-      const F = String(c.mode === 'off' ? Math.round(sys.cabinF) : c.setF);
-      text(L, c.mode === 'off' ? 'ROOM TEMPERATURE' : 'SET TEMPERATURE', U(37.2), V(21.2), 1.5, BLUE, { sx: 0.92 });
+      text(L, mode === 'off' ? 'ROOM TEMPERATURE' : 'SET TEMPERATURE', U(37.2), V(21.2), 1.5, BLUE, { sx: 0.92 });
       L.fillStyle = BLUE; [...F].forEach((d, i) => digit(L, d, U(33.0 + i * 9.4), V(31.4), 7.6, 17, 1.45, { slant: 0.02, gap: 0.3 })); text(L, '°F', U(47.6), V(23.8), 1.7, BLUE);
       L.strokeStyle = BLUE; L.lineWidth = 0.28; const tab = (a, b) => { L.beginPath(); L.moveTo(U(a), V(48.2)); L.lineTo(U(a), V(44.4)); L.quadraticCurveTo(U(a), V(43.4), U(a + 1), V(43.4)); L.lineTo(U(b - 1), V(43.4)); L.quadraticCurveTo(U(b), V(43.4), U(b), V(44.4)); L.lineTo(U(b), V(48.2)); L.stroke(); }; tab(17.6, 41.2); tab(41.9, 57.5);
       L.lineWidth = 0.34; for (let k = 0; k < 3; k++) { L.beginPath(); L.moveTo(U(19.0), V(44.6 + k * 0.75)); L.bezierCurveTo(U(19.9), V(44.0 + k * 0.75), U(20.4), V(45.6 + k * 0.75), U(21.4), V(45.0 + k * 0.75)); L.stroke(); }
       for (let k = 0; k < 4; k++) { L.save(); L.translate(U(43.9), V(45.3)); L.rotate(k * Math.PI / 2 + 0.4); L.beginPath(); L.ellipse(0.1, -0.75, 0.42, 0.62, 0.3, 0, 7); L.fill(); L.restore(); }
       text(L, 'MODE', U(20.0), V(47.7), 0.95, BLUE, { weight: 'bold' }); text(L, 'FAN', U(43.6), V(47.7), 0.95, BLUE, { weight: 'bold' });
-      text(L, name[c.mode], U(22.9), V(47.0), 2.1, BLUE, { align: 'left', sx: 0.9 }); text(L, run ? 'On' : 'Off', U(45.7), V(47.0), 2.1, BLUE, { align: 'left', sx: 0.9 });
+      text(L, name[mode], U(22.9), V(47.0), 2.1, BLUE, { align: 'left', sx: 0.9 }); text(L, run ? 'On' : 'Off', U(45.7), V(47.0), 2.1, BLUE, { align: 'left', sx: 0.9 });
     }
-    s.t.needsUpdate = true;
   };
-  let tacc = 1, last = '';
-  app.onUpdate((dt) => { tl.material.emissiveIntensity = has12V() ? glow(app, 0.85) : 0; tacc += dt; if (tacc < 0.25) return; tacc = 0; const c = sys.thermostat, on = has12V(), run = !!(sys.acRunning || sys.furnaceRunning), k = [c.mode, c.setF, Math.round(sys.cabinF), on, run].join(); if (k !== last) { last = k; draw(c, on, run); } });
+  const renew = renewer(app, s, 43.6, 34, paint), DIGITS = [11.5, 5.5, 19.5, 19]; let tacc = 1, shown = {};
+  app.onUpdate((dt) => {
+    tl.material.emissiveIntensity = has12V() ? glow(app, 0.85) : 0; tacc += dt; if (tacc < 0.25) return; tacc = 0;
+    const now = reads(), other = Object.keys(now).filter((k) => now[k] !== shown[k]); if (!other.length) return; shown = now;
+    if (other.join() === 'F' && now.F.length === 2) renew(now, DIGITS); else { paint(L, now); s.t.needsUpdate = true; }      // a key was pressed: all of it
+  });
 }
 
 function clockStr(app, short = false) {
