@@ -19,7 +19,7 @@ const NIGHT_EV = 2.4;       // at night the camera opens up this much more, so l
 export const dayness = (elev) => THREE.MathUtils.smoothstep(elev, -6, 10);
 export const eveningExposure = (elev) => THREE.MathUtils.lerp(1.5 * NIGHT_EV, 0.5, dayness(elev));
 /** palette at a sun height in degrees: { zenith, mid, horizon, glow, forest } */
-export function eveningPalette(elev) {
+function eveningPalette(elev) {
   let i = 0; while (i < KEYS.length - 2 && elev < KEYS[i + 1][0]) i++;
   const a = KEYS[i], b = KEYS[i + 1], t = clamp01((a[0] - elev) / (a[0] - b[0])), dim = THREE.MathUtils.lerp(1.5, 0.5, dayness(elev)) / eveningExposure(elev), mixK = (k) => a[k].map((v, c) => dim * Math.exp(Math.log(v + 1e-5) * (1 - t) + Math.log(b[k][c] + 1e-5) * t));
   return { zenith: mixK(1), mid: mixK(2), horizon: mixK(3), glow: mixK(4), forest: mixK(5) };

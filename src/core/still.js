@@ -39,7 +39,7 @@ export function installStill(app) {
     for (const [u, e] of unis) { who = e.mats && e.mats.length < 60 ? e.mats : null; value(u.value, 'value ' + e.name); } who = null;
     return reason;
   };
-  const px = new Uint8Array(4 * 64 * 64); let before = null; const check = params.has('stillcheck');
+  let before = null; const check = params.has('stillcheck');
   const grab = () => { const c = r.domElement, o = document.createElement('canvas'); o.width = Math.min(960, c.width); o.height = Math.round(c.height * o.width / c.width); const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, o.width, o.height); return g.getImageData(0, 0, o.width, o.height).data; };
   const enough = () => (app.sharp?.done ? 6 : 40);                   // once the sharp picture stands (sharp.js) there is nothing left to wait for
   const st = {

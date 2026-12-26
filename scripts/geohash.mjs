@@ -1,10 +1,10 @@
 // Is the rig still the same, bit for bit? For changes that may only make the building of it faster. Opens builds that are being served, takes a fingerprint of every object
 // (order, matrix, shape with every attribute and its index, material, every picture's pixels, the forest's and the baked light) just before the first picture would be drawn, and prints what differs.
 //   node scripts/geohash.mjs [--kind=pc|phone] [--qs=…] URL_BEFORE URL_AFTER       or one URL and --save=file.json / --with=file.json
-import { chromium, devices } from 'playwright-core'; import fs from 'node:fs';
+import { devices } from 'playwright-core'; import { chrome } from './lib.mjs'; import fs from 'node:fs';
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, kind = opt('kind', 'pc'), urls = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const take = async (url) => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+  const b = await chrome();
   try {
     const p = await (await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error') console.log('ERROR', m.text().slice(0, 300)); });

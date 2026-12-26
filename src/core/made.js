@@ -9,8 +9,7 @@ import * as THREE from 'three';
 const here = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, OFF = !here || here.has('nomade'), SOME = here?.get('made')?.split(',');      // ?made=a,b: only these, to find out which one is not what it should be
 const turn = new Map(), kept = new Map(); let deep = 0, tape = null, shut = false; const arrays = new Map(); export const shelf = { had: 0, computed: 0, wrong: 0, late: 0, open: false };
 /** scripts/shapes.mjs and scripts/madecost.mjs: write everything down */
-export const record = (list) => { tape = list; };
-if (typeof window !== 'undefined' && window.__tape) record(window.__tape);
+if (typeof window !== 'undefined' && window.__tape) tape = window.__tape;
 
 /** a number for the numbers in `v` (rounded: the last digits differ between browsers) */
 function sum(v, h = 7, d = 0) {

@@ -2,7 +2,7 @@
 // dissolves the content itself at an edge, only while there is more past that edge.
 const SLACK_Y = 4, SLACK_X = 1;   // px: a sub-pixel remainder is not "more"
 
-export function updateFades(el, axis = 'y') {
+function updateFades(el, axis = 'y') {
   el.classList.add('scroll-fades');
   const y = axis !== 'x', x = axis !== 'y';
   el.classList.toggle('fade-top', y && el.scrollTop > SLACK_Y);

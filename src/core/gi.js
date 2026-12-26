@@ -2,14 +2,14 @@
 // into three irradiance volumes (outside, camper, truck cab); each probe stores an L1 spherical-
 // harmonic irradiance per light "basis" (photo day, plain sky, and every lamp on its own).
 // At runtime the active bases are summed on the CPU whenever a lamp or the time of day changes,
-// uploaded as one 3D texture, and sampled per pixel by the patch in lightzones.js in place of the
+// uploaded as one 3D texture, and sampled per pixel by the patch in lightshader.js in place of the
 // un-occluded environment light. Without public/gi/gi.json the app falls back to the old look.
 import { halves } from './fetcher.js';
 import * as THREE from 'three';
 import { CAMPER, TRUCK, ZONES } from '../layout.js';
 import { getLight } from './lights.js';
 
-/** probe grids in rig space; zone ids match lightzones.js (0 outside, 1 camper, 2 cab) */
+/** probe grids in rig space; zone ids match zones.js (0 outside, 1 camper, 2 cab) */
 export function giVolumes() {
   const I = CAMPER.interior, C = CAMPER, T = TRUCK;
   const grid = (zone, name, a, b, cell) => ({ zone, name, min: a, cell, dims: a.map((v, i) => Math.ceil((b[i] - v) / cell) + 1) });
@@ -22,7 +22,7 @@ export function giVolumes() {
 export function giZone(app, p) { return app.zoneOf(p); }   // provided by installLightZones
 
 // Daylight indoors is physically ~1-2 % of outdoors (small, tinted windows). Part of that gap is
-// closed here and the rest by auto-exposure (lightzones.js), like a phone camera would.
+// closed here and the rest by auto-exposure (exposure.js), like a phone camera would.
 const LIFT = { 0: 0.32, 1: 0.45, 2: 0.45 };   // shadow lift per zone, 0 = none (see combine)
 const DAYLIGHT = { 0: 1, 1: 30, 2: 5 };      // 30: with the oak as dark as it is, half as much daylight is left in the cabin as with the pale wood before (16); the picture stays as bright, and the eye has no longer way to go at the door
 const BOUNCE = { 0: 1, 1: 2.4, 2: 1 }, BATH = 1.4;        // by lamplight a phone also lifts the ceiling and the walls in the shade, which only get light thrown back by floor and furniture (5576, 3085, 2796); the bath is white all round and bright enough (3073, 3074)
@@ -37,7 +37,7 @@ export const giUniforms = {
   giSize: { value: new THREE.Vector3(1, 1, 1) },
 };
 
-/** GLSL: vec3 giIrradiance(worldPos, worldNormal, zone) — uses lzWorldToRig from lightzones.js */
+/** GLSL: vec3 giIrradiance(worldPos, worldNormal, zone) — uses lzWorldToRig from zones.js */
 export const GI_GLSL = /* glsl */`
 uniform float giOn;
 uniform highp sampler3D giTex;

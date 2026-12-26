@@ -62,12 +62,11 @@ function solve(P, pts, guess) {
 
 // ---------------------------------------------------------------- the simulator
 async function openSim(q = opt.q || 'high') {
-  const { createServer } = await import('vite'), { chromium } = await import('playwright-core');
-  const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' }); await server.listen();
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'] });
+  const { chrome, fromSources } = await import('./lib.mjs'), server = await fromSources();
+  const browser = await chrome();
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } }); page.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 300))); page.on('console', (m) => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 300)); });
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window), held = []; window.__hold = (on) => { window.__held = on; if (!on) held.splice(0).forEach((f) => raf(f)); }; window.requestAnimationFrame = (f) => (window.__held ? held.push(f) : raf(f)); });      // `serve`: no drawing while nobody asks
-  await page.goto(`${server.resolvedUrls.local[0]}?nohud&q=${q}${opt.only ? '&only=' + opt.only : ''}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 200000 });
+  await page.goto(`${server.url}?nohud&q=${q}${opt.only ? '&only=' + opt.only : ''}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 200000 });
   await page.evaluate(() => { const a = window.__app, prev = a.beforeFrame; a.beforeFrame = () => { const c = window.__cam; if (c) { a.camera.position.fromArray(c.pos); a.camera.quaternion.fromArray(c.quat); a.camera.fov = c.fov; a.camera.updateProjectionMatrix(); a.camera.updateMatrixWorld(true); } prev?.call(a); }; });
   const look = async (cam, P, size) => { const k = size / Math.max(P.w, P.h); await page.setViewportSize({ width: Math.round(P.w * k), height: Math.round(P.h * k) }); await page.evaluate(({ pos, quat, f, h }) => { const a = window.__app; window.__cam = { pos, quat, fov: 2 * Math.atan(h / 2 / f) * 180 / Math.PI }; a.setMode('seat', { pos, target: [pos[0] + 1, pos[1], pos[2]] }); }, { ...cam, h: P.h }); };
   return { page, look, close: async () => { await browser.close(); await server.close(); } };

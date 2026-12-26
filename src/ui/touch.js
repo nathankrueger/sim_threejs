@@ -4,6 +4,8 @@
 //                on the scene to look around, tap a thing to use it.
 //   Buttons    : Crouch / Stand (walking, lowest), Get in / Get out of the truck (shown near a truck door or when seated),
 //                and toggles for the Controls and Systems panels.
+import { nearestTruckDoor } from '../core/truckseat.js';
+
 export function buildTouch(app, hud) {
   document.body.classList.add('is-touch');
   const el = document.createElement('div');
@@ -51,7 +53,7 @@ export function buildTouch(app, hud) {
   let last = '';
   app.onUpdate(() => {
     const walk = app.mode === 'walk', seated = app.mode === 'seat' && !!app._seat;
-    const near = walk && app._nearestTruckDoor?.();
+    const near = walk && nearestTruckDoor(app);
     const state = `${walk}|${seated}|${!!near}|${!!app.walk.crouch}`;
     if (state === last) return;
     last = state;

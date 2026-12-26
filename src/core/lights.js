@@ -29,7 +29,7 @@ const MAX_REAL_LIGHTS = 40; // budget guard (forward renderer cost)
  *  clickTargets              Object3D[] clickable to toggle (defaults to lenses)
  *  register                  false to skip HUD/click registration (e.g. brake lights driven by code)
  *  on                        initial state
- *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightzones.js, tracer.c)
+ *  soft                      wide lens facing down: little light goes up, no hot spot right beside it (lightshader.js, tracer.c)
  *  signal                    signal lamp outside: lensGlow is how bright the lens looks on the picture, whatever the exposure (tickSignals)
  *  halves                    two lenses, one push button: off, one lens, both, off … (user). [x, y, z]: middle of the first lens, where the light sits then
  *  stowed                    () => true while the lamp is packed away and dark although it is switched on (awnings: setDim)
@@ -111,7 +111,3 @@ export function tickSignals() {
 
 export function getLight(id) { return fixtures.get(id); }
 export function allLights() { return [...fixtures.values()]; }
-export function setAllLights(prefix, on) {
-  for (const f of fixtures.values()) if (f.id.startsWith(prefix)) f.set(on);
-}
-export function realLightsUsed() { return realLightCount; }

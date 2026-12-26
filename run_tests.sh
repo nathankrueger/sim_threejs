@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Run the test suites, side by side in three groups (about a minute and a half for all of them).
+# Run the test suites, side by side in four groups.
 #
 #   ./run_tests.sh                  every suite
 #   ./run_tests.sh walk lamps       only the suites whose name contains one of these words
+#   ./run_tests.sh --plain          only those that need no browser (half a minute)
 #   ./run_tests.sh --list           names of the suites
 #   ./run_tests.sh -v               also print the full output of suites that pass
 #
-# All but `walker` open the simulator in headless Chrome on the GPU. A suite that hangs is stopped after 4 minutes.
+# Most open the simulator in headless Chrome on the GPU; the last group below does not. A suite that hangs is stopped after 4 minutes.
 # Exits 1 if anything fails.
 set -uo pipefail
 
 cd "$(dirname "$0")" || exit 1
 
-# suites in one group run one after another, so at most three browsers are open at once
-GROUPS_OF_SUITES=("walker walk-rig picking intrusions swing" "black-frames exposure openings-out joints touch keys" "lamps evening openings-in openings-push rest")
+# suites in one group run one after another, so at most three browsers are open at once (the last group needs none)
+PLAIN="attempt comments doorseams geomfast governor names preheat serve shell systems walker windshield-edge zones"
+GROUPS_OF_SUITES=("walk-rig picking intrusions swing" "black-frames exposure openings-out joints touch keys" "lamps evening openings-in openings-push rest" "$PLAIN")
 
 for f in tests/*.test.mjs; do                       # a suite nobody put in a group still runs
   n="$(basename "$f" .test.mjs)"
@@ -25,7 +27,8 @@ LIMIT=240                                            # seconds one suite may tak
 WORDS=()
 for arg in "$@"; do
   case "$arg" in
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    --plain) GROUPS_OF_SUITES=("$PLAIN") ;;
     --list) printf '%s\n' ${GROUPS_OF_SUITES[*]}; exit 0 ;;
     -v|--verbose) VERBOSE=1 ;;
     -*) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;

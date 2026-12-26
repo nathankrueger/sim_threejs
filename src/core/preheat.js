@@ -60,7 +60,7 @@ export async function preheat(app) {
   try { if (localStorage.getItem('noPreheat') === stamp) return; } catch { /* private window */ }
   globalThis.__readyProgram = (g, v, f, a) => { if (g !== gl) return undefined; heat.asked++; const k = fingerprint(v, f, a), p = ready.get(k); if (p) { ready.delete(k); heat.had++; heat.used.add(p.program); if (!heat.compiling) early.add(p.program); } return p; };
   let list; try { list = await getJSON(`/shaders/${kind}.json`, { init: { cache: 'no-cache' }, tries: 2 }); } catch { return; }
-  if (list.build !== stamp) return;
+  if (list.build !== stamp || heat.compiling) return;      // compiling: on a slow line the list can come after the rig stands, and three compiles everything by itself already. Twice would take an old computer minutes
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
   heat.listed = list.programs.length; if (attempt.level) for (const q of list.states || []) for (const T of q[0] || []) T[2] = 0;      // no smoothed edges there: other surfaces than those written down

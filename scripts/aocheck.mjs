@@ -4,14 +4,13 @@
 // none. Printed per build and view, in steps of 255 on a white wall: the grain (how far one picture is from the mean of its own 64, root of the mean square), the worst hundredth of all
 // pixels, how far the build's mean is from the first build's (another look: sharper, softer, wrong), and the chip's time.
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { chromium } from 'playwright-core';
+import { UNHURRIED, chrome, fromBuild } from './lib.mjs';
 const VIEWS = { kitchen: '-1.2,2.35,0.05@0.4,2.0,0.6', cab: '2.2,1.75,-0.4@4,1.5,-0.3', bed: '1.75,2.95,0.1@-1,2.35,0.3', exterior: '6.5,1.7,6@1.5,1.6,0', close: '-0.35,2.75,0.3@-0.05,2.3,0.7' }, dirs = process.argv.slice(2).filter((a) => !a.startsWith('--')), want = (process.argv.find((a) => a.startsWith('--views='))?.slice(8) || 'kitchen,cab,bed,exterior,close').split(',');
-const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-frame-rate-limit', '--disable-gpu-vsync'] }), truth = {};
+const b = await chrome(...UNHURRIED), truth = {};
 for (const dir of dirs) {
-  const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', [new URL('serve.py', import.meta.url).pathname, String(port), path.resolve(dir), '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 700));
+  const server = await fromBuild(dir);
   try {
-    const p = await b.newPage({ viewport: { width: 1440, height: 806 } }); p.on('pageerror', (e) => console.log('error on the page:', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 300))); await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && window.__app.batch.sorted && window.__app.loadNotes?.cost, null, { timeout: 400000 });
+    const p = await b.newPage({ viewport: { width: 1440, height: 806 } }); p.on('pageerror', (e) => console.log('error on the page:', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 300))); await p.goto(`${server.url}?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && window.__app.batch.sorted && window.__app.loadNotes?.cost, null, { timeout: 400000 });
     for (const v of want) {
       const r = await p.evaluate(async ({ cam, truth }) => {
         const a = window.__app, R = a.renderer, gl = R.getContext(), T = gl.getExtension('EXT_disjoint_timer_query_webgl2'), G = a.gtao, [e, t] = cam.split('@').map((q) => q.split(',').map(Number)), raf = () => new Promise((k) => requestAnimationFrame(k)); a._governRes = () => {}; if (a.still) a.still.on = false; R.setPixelRatio(1.5); a.composer.setPixelRatio(1.5); a.setTimeOfDay(0.5); a.setMode('orbit', { pos: e, target: t }); a.orbit.update(); const end = performance.now() + 2500; while (performance.now() < end) await raf();
@@ -28,6 +27,6 @@ for (const dir of dirs) {
       truth[v] ||= r.text; delete r.text; console.log(`${path.basename(dir).padEnd(18)} ${v.padEnd(9)} chip ${String(r.ms).padStart(5)} ms · grain ${r.rms} (worst hundredth ${r.worst}) · its mean differs from the first build's by ${r.other} · invalid ${r.invalid}`);
     }
     await p.close();
-  } finally { server.kill(); }
+  } finally { server.close(); }
 }
 await b.close();

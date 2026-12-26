@@ -1,6 +1,6 @@
 // Writes down the shapes a finished build computes (src/core/made.js), for a computer and a phone, so the page finds them ready.
 //   node scripts/shapes.mjs DIR        after every build that is going to be served; without it the page still works, it only opens later
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 import { unpack } from '../src/core/unpack.js';
 
 const zig = (d) => ((d << 1) ^ (d >> 31)) >>> 0;
@@ -29,12 +29,12 @@ export async function takeTape(p) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { chromium, devices } = await import('playwright-core'), dir = path.resolve(process.argv[2] || 'dist'), port = 20000 + Math.floor(Math.random() * 20000), out = path.join(dir, 'shapes'); process.chdir(new URL('..', import.meta.url).pathname);
-  fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); const server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 700)); let bad = 0;
+  const { devices } = await import('playwright-core'), { chrome, fromBuild } = await import('./lib.mjs'), dir = path.resolve(process.argv[2] || 'dist'), out = path.join(dir, 'shapes'); process.chdir(new URL('..', import.meta.url).pathname);
+  fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); const server = await fromBuild(dir); let bad = 0;
   for (const [kind, o] of [['high', { viewport: { width: 1280, height: 720 } }], ['mobile', { ...devices['Pixel 7'] }]]) {
-    const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+    const b = await chrome();
     try {
-      const p = await (await b.newContext(o)).newPage(); await p.addInitScript(() => { window.__tape = []; }); await p.goto(`http://127.0.0.1:${port}/`); await p.waitForFunction(() => window.__ready, null, { timeout: +(process.env.PATIENCE || 110000) });
+      const p = await (await b.newContext(o)).newPage(); await p.addInitScript(() => { window.__tape = []; }); await p.goto(server.url); await p.waitForFunction(() => window.__ready, null, { timeout: +(process.env.PATIENCE || 110000) });
       const build = await p.evaluate(() => window.__build), tape = await takeTape(p), odd = tape.filter((e) => e.bad); if (odd.length) throw new Error(`cannot be stored: ${odd.map((e) => e.key + ' (' + e.bad + ')').slice(0, 5).join(', ')}`);
       // In about twenty files, cut where the content says so (a shape's own numbers decide), not after so many bytes: when one shape changes, only its file does, and a visitor of the last version has all the others
       const cuts = [[]]; let size = 0; for (const [i, e] of tape.entries()) { cuts.at(-1).push(e); const p = pack([e]); size += p.body.length; const h = crypto.createHash('sha1').update(e.key).digest(); if (i + 1 < tape.length && size > 2.5e5 && (h[0] % 5 === 0 || size > 3e6)) { cuts.push([]); size = 0; } }
@@ -46,5 +46,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(`${kind}: ${tape.length} shapes ready-made, ${tape.reduce((n, e) => n + e.ms, 0).toFixed(0)} ms of computing, ${(orig.reduce((n, a) => n + a.byteLength, 0) / 1e6).toFixed(1)} → ${(bytes / 1e6).toFixed(2)} MB in ${files.length} files, the first ${first} for the ${part}`);
     } catch (e) { console.log(kind, 'FAILED', e.message.split('\n')[0]); bad = 1; } finally { await b.close(); }
   }
-  server.kill(); process.exit(bad);
+  server.close(); process.exit(bad);
 }

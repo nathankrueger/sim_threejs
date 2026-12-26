@@ -5,6 +5,7 @@
 // On a quick connection everything is there before the rig is built, and the small copies are never used.
 import Loader from './loadworker.js?worker&inline';      // inside the page's own file: no extra way to the server before the first picture
 import { fetched, UPLOAD } from './fetcher.js';
+import { recall, remember } from './remember.js';
 
 const files = [], clock = () => performance.timeOrigin + performance.now(); let lastByte = clock();
 
@@ -26,8 +27,8 @@ function hire() {
 const FILES = typeof __FILES__ !== 'undefined' ? __FILES__ : {}, plain = (url) => url.split('?')[0].slice(1);
 // Which of the big ones does this browser have? Noted when they have arrived. With them in hand the page takes the full pictures at once; and a line cannot be judged by files that came from the browser's own store
 const BIG = ['env/forest_slope_8k.webp', 'env/forest_4k.hi', 'gi/gi_rest.bin', ...['forrest_ground_03', 'forest_ground_04'].flatMap((b) => ['Diffuse', 'nor_gl'].map((m) => `tex/${b}_${m}_2k.jpg`))], WOOD = Object.keys(FILES).filter((f) => /^mat\/[^/]+$/.test(f));
-const mine = (() => { try { return new Set(JSON.parse(localStorage.getItem('files') || '[]')); } catch { return new Set(); } })(), have = (list) => list.length > 0 && list.every((f) => FILES[f] && mine.has(FILES[f]));
-const noted = () => { try { localStorage.setItem('files', JSON.stringify(files.filter((f) => f.done && !f.failed).map((f) => FILES[plain(f.url)]).filter(Boolean).concat([...mine].filter((n) => Object.values(FILES).includes(n))))); } catch { /* private window */ } };
+const mine = new Set([].concat(recall('files', []))), have = (list) => list.length > 0 && list.every((f) => FILES[f] && mine.has(FILES[f]));
+const noted = () => remember('files', files.filter((f) => f.done && !f.failed).map((f) => FILES[plain(f.url)]).filter(Boolean).concat([...mine].filter((n) => Object.values(FILES).includes(n))));
 
 /** one file, as `as` (fetcher.js: blob, json, bytes, bitmap, light); tries again when the line drops. `hold`: a promise; the file arrives, but stays packed until then */
 function get(url, as, { opening = false, hold, ...o } = {}) {
@@ -38,7 +39,7 @@ function get(url, as, { opening = false, hold, ...o } = {}) {
     .then(async (r) => { if (!whole) return r; await hold; lastByte = clock(); as = whole; return ask(url, { file: r }); }).then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = rec.failed = true; rec.total = rec.got; throw e; });
 }
 export const getJSON = (url, o) => get(url, 'json', o);
-export const getBytes = (url, o) => get(url, 'bytes', o);
+const getBytes = (url, o) => get(url, 'bytes', o);
 // A picture as an <img> is unpacked once more when it goes to the graphics chip, in the middle of the page's own work: 0.6 s for the forest, 1 s for the wood. As a bitmap it is
 // unpacked by other threads, and already upside down, the way the chip wants it. The pixels are the same. Asked first: does this browser really turn it over (red over blue)?
 // Safari does all of it on the page's own thread anyway, so it keeps the <img>.

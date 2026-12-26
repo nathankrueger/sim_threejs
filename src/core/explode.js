@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 
 const K = new Float32Array(1);                                       // shared by every material: typed arrays are passed on by reference
-export const lzExplode = { value: 0 };                               // lightzones.js: parts out of the rig are lit as outdoors
+export const lzExplode = { value: 0 };                               // zones.js: parts out of the rig are lit as outdoors
 
 THREE.ShaderChunk.uv_pars_vertex += '\n#define EX_DECL\nattribute vec4 exDir;\nuniform float exK[ 1 ];\n';
 { const a = 'vec3 transformed = vec3( position );', b = THREE.ShaderChunk.begin_vertex;

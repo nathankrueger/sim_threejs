@@ -9,16 +9,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
-import { chromium, devices } from 'playwright-core';
+import { devices } from 'playwright-core';
+import { chrome, fromBuild } from './lib.mjs';
 
 process.chdir(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist'), FILE = 'docs/bench/load.json';
 const LINKS = { 1.6: [150, 'slow mobile'], 3.5: [60, 'the public share link, measured'], 10: [50, 'ordinary mobile'], 50: [20, 'good home line'], 1000: [1, 'same house'] };
 const rates = (opt.rates ? String(opt.rates).split(',') : Object.keys(LINKS)).map(Number).sort((a, b) => b - a), kinds = String(opt.devices || 'phone,pc').split(',');
-const port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' });
-const launch = () => chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+const server = await fromBuild(dir), { port } = server;
+const launch = () => chrome('--disable-background-timer-throttling', '--disable-renderer-backgrounding');
 
 /** A line of so many Mbit/s and ms there and back, shared by all connections, that counts what comes through */
 async function line(rate, ms) {
@@ -44,11 +44,10 @@ async function visit(kind, rate) {
   } catch (e) { return { kind, rate, error: e.message.split('\n')[0].slice(0, 90) }; } finally { await b.close(); link.close(); }
 }
 
-await new Promise((r) => setTimeout(r, 700));
 const jobs = kinds.flatMap((k) => rates.map((r) => [k, r])), out = [], quick = jobs.filter(([, r]) => r >= 40), slow = jobs.filter(([, r]) => r < 40);
 for (const j of quick) out.push(await visit(...j));                                            // the computer's own speed counts here: one at a time
 await Promise.all(Array.from({ length: Math.min(+opt.jobs || 3, slow.length) }, async () => { while (slow.length) out.push(await visit(...slow.shift())); }));
-server.kill();
+server.close();
 for (const r of out) if (!r.error && r.full == null) { const f = out.find((q) => q.kind === r.kind && q.fullMB); if (f) { r.fullMB = f.fullMB; r.full = Math.round(r.open + Math.max(0, f.fullMB - r.openMB) * 8 / r.rate); r.worked = true; } }
 out.sort((a, b) => a.kind.localeCompare(b.kind) || b.rate - a.rate);
 const old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : null; let bad = 0;

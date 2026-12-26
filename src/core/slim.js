@@ -3,7 +3,7 @@
 // once on the graphics chip.
 //   shrinkTextures   before anything is drawn: pictures are scaled to what a phone can show
 //   releaseCopies    once everything is on the chip: the page's own copies are let go
-//   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
+//   watchContext     (every device) if the graphics are taken away, the page loads itself again
 import * as THREE from 'three';
 import { attempt, stage } from './attempt.js';
 import { trueSize, painted } from './smallcanvas.js';
@@ -85,12 +85,24 @@ export function letGoOnLeave(app) {
     const drop = (a) => { const b = a?.buffer; if (!b || seen.has(b) || !(b instanceof ArrayBuffer)) return; seen.add(b); try { b.transfer?.(0); } catch { /* in use by another thread */ } };
     const shape = (g) => { if (!g || seen.has(g)) return; seen.add(g); for (const q of [g.index, ...Object.values(g.attributes || {})]) drop(q?.data?.array ?? q?.array); };
     const picture = (t) => { const i = t?.source?.data; if (!i || seen.has(i)) return; seen.add(i); try { if (isCanvas(i)) i.width = i.height = 0; else if (i.close) i.close(); else if (i.data) drop(i.data); else if (Array.isArray(i)) for (const q of i) drop(q?.data); } catch { /* gone already */ } };
-    try { r.setAnimationLoop(null); for (const root of [app.scene, app.envScene]) root?.traverse((o) => { shape(o.geometry); drop(o.instanceMatrix?.array); drop(o.instanceColor?.array); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) picture(m[k]); if (m.uniforms) for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) picture(m.uniforms[k].value); } }); } catch { /* what is left goes with the page */ }
+    const all = (o) => {
+      shape(o.geometry); drop(o.instanceMatrix?.array); drop(o.instanceColor?.array);
+      for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) picture(m[k]); if (m.uniforms) for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) picture(m.uniforms[k].value); }
+    };
+    try { r.setAnimationLoop(null); for (const root of [app.scene, app.envScene]) root?.traverse(all); } catch { /* what is left goes with the page */ }
     try { app.gi?.letGo?.(drop); r.forceContextLoss(); r.domElement.width = r.domElement.height = 1; } catch { /* no chip any more */ }
   });
 }
 
+/**
+ * The system can take the graphics away: a phone in the background, a computer whose graphics driver was restarted or updated, or that slept. What the batches and patches had put on the chip
+ * is gone then, and the page's own copies went long ago, so the page is loaded again, at the place where you were. Not while nobody looks: then as soon as somebody does. Taken away while loading
+ * or within 20 s of opening, it was too much for the device: that visit counts as failed, so the next one asks for less, and says so in the end (attempt.js).
+ */
 export function watchContext(app) {
-  const t0 = performance.now();
-  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { if (app.left) return; e.preventDefault(); stage(window.__ready ? 'open' : document.querySelector('#loading .what')?.textContent || 'loading', 'graphics taken away'); const again = () => { if (document.visibilityState === 'visible' && (!window.__ready || performance.now() - t0 > 20000)) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+  app.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    if (app.left) return; e.preventDefault(); const opened = window.__loadSeconds, settled = opened !== undefined && performance.now() / 1000 - opened > 20;
+    stage(settled ? 'open' : document.querySelector('#loading:not(.done) .what')?.textContent || 'first pictures', 'graphics taken away');
+    const again = () => { if (document.visibilityState === 'visible') location.reload(); }; again(); document.addEventListener('visibilitychange', again);
+  });
 }

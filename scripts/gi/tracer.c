@@ -161,7 +161,7 @@ static v3 lampE(const Lamp *l, v3 p, v3 n) { // irradiance at a surface point, m
   d = mul(d, 1 / r); float c = dot(n, d); if (c <= 0) return V(0, 0, 0);
   float f = powf(fmaxf(r, 0.14f), -l->decay);   /* no 1/r² spikes on the fixture itself */ if (l->dist > 0) { float q = r / l->dist, w = 1 - q * q * q * q; f *= w * w; }
   if (l->spot > 0.5f) { float k = -dot(d, l->dir), t = (k - l->cosOut) / fmaxf(1e-4f, l->cosIn - l->cosOut); if (t <= 0) return V(0, 0, 0); if (t < 1) f *= t * t * (3 - 2 * t); }
-  if (l->soft > 0.5f) { float k = d.y, t = (k - 0.10f) / 0.85f, s = fabsf(k - 0.06f) / 0.40f; t = t < 0 ? 0 : t > 1 ? 1 : t; s = s > 1 ? 1 : s; f *= (0.03f + 1.0f * t * t * (3 - 2 * t) + 0.13f * (1 - s * s * (3 - 2 * s))) * r2 / (r2 + 0.05f); }   // dome lamp: same lobe as lightzones.js LOBE (d points up at the lamp)
+  if (l->soft > 0.5f) { float k = d.y, t = (k - 0.10f) / 0.85f, s = fabsf(k - 0.06f) / 0.40f; t = t < 0 ? 0 : t > 1 ? 1 : t; s = s > 1 ? 1 : s; f *= (0.03f + 1.0f * t * t * (3 - 2 * t) + 0.13f * (1 - s * s * (3 - 2 * s))) * r2 / (r2 + 0.05f); }   // dome lamp: same lobe as LOBE in lightshader.js (d points up at the lamp)
   if (f * c < 1e-5f) return V(0, 0, 0);
   v3 v = shadow(p, d, r - 0.06f); return mul(had(l->col, v), f * c);
 }

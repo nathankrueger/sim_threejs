@@ -69,13 +69,16 @@ const readyPrograms = () => { let done = 0; return { name: 'ready-programs', app
   done++; return { code, map: null };
 }, buildEnd() { if (!done) this.warn('three.js was not changed: programs will not be ready early'); } }; };
 
+const sources = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(path.join(d, e.name)) : e.name.endsWith('.js') ? [fs.readFileSync(path.join(d, e.name), 'utf8')] : []));
+const ADDONS = [...new Set(sources('src').flatMap((s) => [...s.matchAll(/from '(three\/addons\/[^']+)'/g)].map((m) => m[1])))].sort();
+
 export default defineConfig(({ command }) => ({
   plugins: [packed(), readyPrograms(), partsEarly()],
   cacheDir: '.vite-cache',                                      // every working copy its own: copies that share node_modules spoiled each other's (504 Outdated Optimize Dep)
   define: { __BUILD_STAMP__: JSON.stringify(command === 'build' ? `build ${stamp}` : 'live dev'), __FILES__: JSON.stringify(command === 'build' ? Object.fromEntries(Object.keys(NAMED).map((f) => [f, named(f)])) : {}) },
   // every three.js module the app uses, so the dev server prepares them once at the start instead of discovering one mid-load
-  // (with several servers running, for tests and screenshots, that made page loads fail with 504)
-  optimizeDeps: { include: ['three', 'three/addons/controls/OrbitControls.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/loaders/HDRLoader.js', 'three/addons/math/OBB.js', 'three/addons/modifiers/TessellateModifier.js', 'three/addons/objects/Reflector.js', 'three/addons/postprocessing/EffectComposer.js', 'three/addons/postprocessing/GTAOPass.js', 'three/addons/postprocessing/OutlinePass.js', 'three/addons/postprocessing/OutputPass.js', 'three/addons/postprocessing/Pass.js', 'three/addons/postprocessing/RenderPass.js', 'three/addons/postprocessing/ShaderPass.js', 'three/addons/postprocessing/UnrealBloomPass.js', 'three/addons/utils/BufferGeometryUtils.js'] },
+  // (with several servers running, for tests and screenshots, that made page loads fail with 504). Looked up in the code: written down by hand, the list had lost one and kept two that had gone
+  optimizeDeps: { include: ['three', ...ADDONS] },
   build: { rollupOptions: { input: { main: 'index.html', about: 'about/index.html' } } },      // the simulator and the about page (/about/)
   server: { https },
   preview: { https },

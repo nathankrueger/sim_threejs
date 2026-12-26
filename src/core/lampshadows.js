@@ -1,7 +1,7 @@
 // Soft shadows for the camper's ceiling lamps (3096: the faucet and the paper roll shade the wall behind them; 3066: so do the clock and the remotes).
 // three's own point-light shadows would need a cube map and a texture unit per lamp. These lamps all shine down from
 // the ceiling, so each gets one wide downward view (156°) in a single shared picture, redrawn only when
-// something in the rig moves or the lamp is switched on. The lamp loop in lightzones.js asks lzLampShadow().
+// something in the rig moves or the lamp is switched on. The lamp loop in lightshader.js asks lzLampShadow().
 //
 // The picture holds, per direction, the nearness (1 / distance) of the first thing and its square (a "variance shadow map"): unlike plain depth, that may be
 // blurred. Nearness runs dead straight over anything flat, so how much of the spread in a blurred patch is only the slant of the lit surface itself is known

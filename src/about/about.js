@@ -6,7 +6,7 @@ import corrections from '../../docs/CORRECTIONS.md?raw';
 
 const DIAGRAMS = import.meta.glob('../../docs/diagrams/*.svg', { query: '?raw', import: 'default', eager: true });
 const PAGES = { overview, effort, corrections }, main = document.querySelector('article'), html = {};
-const link = (h) => { const f = /([A-Z]+)\.md$/.exec(h)?.[1].toLowerCase(); return f in PAGES ? '#' + f : /^https?:/.test(h) ? h : null; };
+const link = (h) => { const f = /([A-Z]+)\.md$/.exec(h)?.[1].toLowerCase(); return Object.hasOwn(PAGES, f) ? '#' + f : /^https?:/.test(h) ? h : null; };
 const image = (h, alt) => { const svg = DIAGRAMS['../../docs/' + h]; return svg ? `<span class="figure" tabindex="0">${svg}</span>` : alt; };
 document.querySelector('.stamp').textContent = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
 
@@ -19,7 +19,7 @@ function searchable(table) {
   table.closest('.table').before(bar);
 }
 function show() {
-  const id = location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'overview';
+  const wish = location.hash.slice(1), id = Object.hasOwn(PAGES, wish) ? wish : 'overview';
   main.innerHTML = html[id] ||= markdown(PAGES[id], { link, image }); main.querySelectorAll('table').forEach(searchable);
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.hash === '#' + id);
   scrollTo(0, 0);

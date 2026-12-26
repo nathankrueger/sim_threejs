@@ -31,24 +31,18 @@ export const RECIPES = {
     return { col, nor, glow };
   },
   /** pebble grain; `long`: letters in its name, the seed; `fine`: upholstery vinyl */
-  leatherette(long, hex, perforated, fine) {
+  leatherette(long, hex, fine) {
     const n = makeNoise(51 + long), n2 = makeNoise(57);
     const base = hexToRgb(hex);
     if (fine) return pixels(512, 512, (u, v) => {
       const peb = Math.min(1, Math.abs(fbm(n, u, v, { freqX: 44, freqY: 44, octaves: 2 })) * 3.4), t = 0.965 + peb * 0.05;
       return [base[0] * t, base[1] * t, base[2] * t, peb * 0.045, 0.5];                              // height in mm
     }, { normalStrength: 512 / 160, roughness: false });
-    return pixels(512, 512, (u, v, x, y) => {
+    return pixels(512, 512, (u, v) => {
       const cell = Math.abs(fbm(n, u, v, { freqX: 96, freqY: 96, octaves: 2 }));
       const broad = fbm(n2, u, v, { freqX: 4, freqY: 4, octaves: 3 });
-      let hgt = 1 - Math.min(1, cell * 3.2);
-      let t = 0.97 + broad * 0.04 + hgt * 0.025;
-      let rough = 0.62 - hgt * 0.1;
-      if (perforated) {
-        const cx = (x % 16) - 8, cy = (y % 16) - 8;
-        if (cx * cx + cy * cy < 5) { t *= 0.35; hgt = 0; rough = 0.9; }
-      }
-      return [base[0] * t, base[1] * t, base[2] * t, hgt, rough];
+      const hgt = 1 - Math.min(1, cell * 3.2), t = 0.97 + broad * 0.04 + hgt * 0.025;
+      return [base[0] * t, base[1] * t, base[2] * t, hgt, 0.62 - hgt * 0.1];
     }, { normalStrength: 0.9 });
   },
   /** Baltic birch, the drawers' boxes and the raw boards: pale yellow, a soft cloudy figure along the grain (u), fine fibres, here and there a short dark pore (3108, 2818, 3115) */

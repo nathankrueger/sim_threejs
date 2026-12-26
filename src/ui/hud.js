@@ -1,14 +1,19 @@
-// HUD: view switcher, time of day, sound, grouped control list, tooltip,
-// crosshair, toasts and a live systems readout.
+// The buttons and lists over the picture. buildHUD(app) is called once, by main.js (?nohud: not at all); every function below it looks after one of them:
+// views · time of day · walk / orbit · zoom label · Explode · sound · help · the list of all controls · systems readout · tooltip and crosshair · toasts.
+// The app tells it what happens through app._onHover, _onHoverMove, _onLock, _onMode and onZoom; parts of the rig speak through interact.js (flash) and systems.js.
 import { allInteractables, onInteractablesChanged, activate, setFlashHandler } from '../core/interact.js';
 import { sys, onSystems, level } from '../core/systems.js';
 import { setAudioEnabled, isAudioEnabled, resumeAudio } from '../core/audio.js';
+import { typing } from '../core/input.js';
+import { recall, remember } from '../core/remember.js';
 import { VIEWS } from '../layout.js';
 import { buildTouch } from './touch.js';
 import { watchFades } from './scroll-fades.js';
 import { dragScroll } from './drag-scroll.js';
 
 const GROUP_ORDER = ['Truck', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
+
+const onMode = new Set();      // what has to know that you walk, sit or go round it from outside
 
 export function buildHUD(app) {
   const root = document.createElement('div');
@@ -55,7 +60,19 @@ export function buildHUD(app) {
     </div>`;
   document.body.appendChild(root);
 
-  // Views
+  for (const part of [viewButtons, timeOfDay, walkButton, zoomLabel, explodePanel, soundButton, helpBox, controlList, systemsReadout, pointerLabels, toasts]) part(app, root);
+  // panels hang below the top bar, however tall it gets (it wraps and grows with the browser's text size)
+  { const bar = root.querySelector('.bar.top'), fit = () => root.style.setProperty('--bar', `${Math.ceil(bar.getBoundingClientRect().bottom)}px`); new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
+  app._onMode = (mode) => { for (const f of onMode) f(mode); };
+  // a slider or button that was just used gives the keyboard back to walking
+  root.addEventListener('change', (e) => { if (e.target.type === 'range') e.target.blur(); });
+  root.addEventListener('click', (e) => { e.target.closest?.('button')?.blur(); });
+  if (app.isTouch) buildTouch(app, root);
+  return root;
+}
+
+/** places to look from: a row of buttons, on phones a drop-down */
+function viewButtons(app, root) {
   const views = root.querySelector('.views'), vsel = root.querySelector('.viewsel');
   for (const [k, v] of Object.entries(VIEWS)) {
     const b = document.createElement('button');
@@ -68,57 +85,71 @@ export function buildHUD(app) {
   // one scrolling row whose buttons dissolve at whichever edge has more past it
   watchFades(views, 'x');
   dragScroll(views);
+}
 
-  // Time of day
+/** the hour of the day: a slider and what it says */
+function timeOfDay(app, root) {
   const tod = root.querySelector('.tod input'), todl = root.querySelector('.todlbl');
-  const fmt = (f) => { const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
-  todl.textContent = fmt(app.timeOfDay);
-  tod.oninput = () => { app.setTimeOfDay(parseFloat(tod.value)); todl.textContent = fmt(app.timeOfDay); };
+  const fmt = (f) => { const h = Math.floor(f * 24) % 24, m = Math.floor((f * 24) % 1 * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  const showTime = () => { todl.textContent = fmt(app.timeOfDay); if (document.activeElement !== tod) tod.value = app.timeOfDay; };
+  tod.oninput = () => app.setTimeOfDay(parseFloat(tod.value));
+  app.onTimeOfDay(showTime); showTime();      // whoever sets it: the slider, a page that comes back to where you were (new-build.js), ?time=
   root.querySelector('.todbtn').onclick = () => root.querySelector('.tod').classList.toggle('show');   // small screens: slider drops down
+}
 
-  // Walk toggle
+/** on foot, or round the rig from outside */
+function walkButton(app, root) {
   const walkBtn = root.querySelector('.walkbtn');
   walkBtn.onclick = () => { resumeAudio(); app.toggleWalk(); };
-  // a slider or button that was just used gives the keyboard back to walking
-  root.addEventListener('change', (e) => { if (e.target.type === 'range') e.target.blur(); }); root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) b.blur(); });
-  const syncWalk = () => { walkBtn.innerHTML = app.mode === 'walk' ? '🛰<span class="lbl"> Orbit</span>' : '🚶<span class="lbl"> Walk</span>'; };
-  syncWalk();
+  const sync = () => { walkBtn.innerHTML = app.mode === 'walk' ? '🛰<span class="lbl"> Orbit</span>' : '🚶<span class="lbl"> Walk</span>'; };
+  onMode.add(sync); sync();
+}
 
-  // how far the picture is zoomed: shows while the wheel turns, then fades
-  { const z = root.querySelector('.zoomlbl'); let off = 0; app.onZoom = (k) => { z.textContent = `${k < 9.95 ? k.toFixed(1) : Math.round(k)}×`; z.classList.add('on'); clearTimeout(off); off = setTimeout(() => z.classList.remove('on'), 900); }; }
+/** how far the picture is zoomed: shows while the wheel turns, then fades */
+function zoomLabel(app, root) {
+  const label = root.querySelector('.zoomlbl'); let off = 0;
+  app.onZoom = (k) => { label.textContent = `${k < 9.95 ? k.toFixed(1) : Math.round(k)}×`; label.classList.add('on'); clearTimeout(off); off = setTimeout(() => label.classList.remove('on'), 900); };
+}
 
-  // Explode demo: the button opens and closes, the slider holds it anywhere in between
-  { const X = app.explode, btn = root.querySelector('.boombtn'), box = root.querySelector('.boom'), txt = box.querySelector('.btxt'), sl = box.querySelector('input'), back = box.querySelector('.bback'), n = (v) => v.toLocaleString('en-US');
-    if (!X) btn.remove(); else {
-      btn.onclick = () => { resumeAudio(); if (X.active) X.close(true); else X.toggle(); };
-      back.onclick = () => { resumeAudio(); X.toggle(); }; box.querySelector('.bx').onclick = () => X.close(true);
-      addEventListener('keydown', (e) => { if (e.code === 'Escape' && X.active) X.close(true);
-        if (e.code === 'KeyX' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !X.busy && !e.target?.matches?.('textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]')) btn.onclick(); });      // X does what the button does (user), except while typing in the search box      // Esc or the button up top leaves the mode; the slider never does (user)
-      sl.oninput = () => X.set(parseFloat(sl.value));
-      X.onChange = () => {
-        const on = X.busy || (X.active && !X.fast); box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy); document.body.classList.toggle('apart', on);
-        txt.textContent = X.busy ? `Counting the shapes… ${Math.round((X.progress || 0) * 100)}%` : `${n(X.parts)} separate shapes, made of ${n(X.tris)} triangles`;
-        if (document.activeElement !== sl) sl.value = X.k; back.textContent = X.to > 0 ? 'Put it back together' : 'Take it apart';
-      };
-    } }
+/** Explode: the button opens and closes, the slider holds it anywhere in between */
+function explodePanel(app, root) {
+  const X = app.explode, btn = root.querySelector('.boombtn'); if (!X) { btn.remove(); return; }
+  const box = root.querySelector('.boom'), txt = box.querySelector('.btxt'), slider = box.querySelector('input'), back = box.querySelector('.bback'), n = (v) => v.toLocaleString('en-US');
+  btn.onclick = () => { resumeAudio(); if (X.active) X.close(true); else X.toggle(); };
+  back.onclick = () => { resumeAudio(); X.toggle(); };
+  box.querySelector('.bx').onclick = () => X.close(true);
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && X.active) X.close(true);                   // Esc or the button up top leaves the mode; the slider never does (user)
+    if (e.code === 'KeyX' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !X.busy && !typing(e)) btn.onclick();      // X does what the button does (user), except while typing in the search box
+  });
+  slider.oninput = () => X.set(parseFloat(slider.value));
+  X.onChange = () => {
+    const on = X.busy || (X.active && !X.fast);
+    box.classList.toggle('hidden', !on); btn.classList.toggle('on', on); box.classList.toggle('busy', X.busy); document.body.classList.toggle('apart', on);
+    txt.textContent = X.busy ? `Counting the shapes… ${Math.round((X.progress || 0) * 100)}%` : `${n(X.parts)} separate shapes, made of ${n(X.tris)} triangles`;
+    if (document.activeElement !== slider) slider.value = X.k; back.textContent = X.to > 0 ? 'Put it back together' : 'Take it apart';
+  };
+}
 
-  // Sound
+/** sound on and off */
+function soundButton(app, root) {
   const snd = root.querySelector('.snd');
   snd.onclick = () => { resumeAudio(); setAudioEnabled(!isAudioEnabled()); snd.textContent = isAudioEnabled() ? '🔊' : '🔇'; };
+}
 
-  // Help
+/** how to use it: by itself at the first visit, then behind the question mark */
+function helpBox(app, root) {
   const helpbox = root.querySelector('.helpbox');
   root.querySelector('.help').onclick = () => helpbox.classList.toggle('hidden');
   root.querySelector('.closehelp').onclick = () => helpbox.classList.add('hidden');
-  if (!localStorage.getItem('helpSeen')) { helpbox.classList.remove('hidden'); localStorage.setItem('helpSeen', '1'); }
+  if (!recall('helpSeen')) { helpbox.classList.remove('hidden'); remember('helpSeen', 1); }
+}
 
-  // Controls list
+/** every control of the rig, by area, with a search box: starts hidden on every device, the gear in the top bar shows and hides it */
+function controlList(app, root) {
   const plist = root.querySelector('.plist'), search = root.querySelector('.search');
   watchFades(plist);
-  const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
-  // panels hang below the top bar, however tall it gets (it wraps and grows with the browser's text size)
-  { const bar = root.querySelector('.bar.top'), fit = () => root.style.setProperty('--bar', `${Math.ceil(bar.getBoundingClientRect().bottom)}px`); new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
-  // starts hidden on every device: the gear in the top bar shows and hides the list
+  const openGroups = new Set([].concat(recall('openGroups', ['Kitchen'])));
   const cpanel = root.querySelector('.controls'), cbtn = root.querySelector('.ctlbtn'), folded = () => cpanel.classList.contains('min');
   new MutationObserver(() => { const on = !folded(); cbtn.classList.toggle('on', on); cbtn.setAttribute('aria-expanded', String(on)); if (on) schedule(); }).observe(cpanel, { attributes: true, attributeFilter: ['class'] });
   cbtn.onclick = () => cpanel.classList.toggle('min'); root.querySelector('.collapse').onclick = () => cpanel.classList.add('min');
@@ -161,7 +192,7 @@ export function buildHUD(app) {
   plist.onpointerdown = (ev) => {
     if (ev.button !== 0) return;
     const gh = ev.target.closest('.gh');
-    if (gh) { const g = gh.parentElement.dataset.g; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); localStorage.setItem('openGroups', JSON.stringify([...openGroups])); schedule(); return; }
+    if (gh) { const g = gh.parentElement.dataset.g; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); remember('openGroups', [...openGroups]); schedule(); return; }
     const b = ev.target.closest('button[data-id]');
     if (b) { resumeAudio(); activate(b.dataset.id, b.dataset.x != null ? +b.dataset.x : -1); schedule(); }
   };
@@ -169,15 +200,16 @@ export function buildHUD(app) {
   onInteractablesChanged(schedule);
   setInterval(schedule, 700); // states that change over time (temps, levels)
   schedule();
+}
 
-  // Systems readout: the bars button in the top bar shows / hides it; it starts hidden (user) and what you choose is remembered on this device
-  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems.shown'; let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
-    const show = (on, keep = true) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (keep) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } };
-    show(saved === '1', false);
-    btn.onclick = () => show(panel.classList.contains('off')); root.querySelector('.syshide').onclick = () => show(false); }
+/** tanks, battery, propane, temperatures. The bars button in the top bar shows and hides it; it starts hidden (user), and what you choose is remembered on this device */
+function systemsReadout(app, root) {
+  const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems.shown';
+  const show = (on) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (on) write(); }, choose = (on) => { show(on); remember(KEY, on ? 1 : 0); };
+  btn.onclick = () => choose(panel.classList.contains('off')); root.querySelector('.syshide').onclick = () => choose(false);
   const grid = root.querySelector('.sysgrid');
   const bar = (name, frac, txt, cls = '') => `<div class="sb ${cls}"><span>${name}</span><i style="--f:${Math.round(frac * 100)}%"></i><em>${txt}</em></div>`;
-  onSystems(() => {
+  const write = () => {
     grid.innerHTML =
       bar('Fresh', level('fresh'), `${sys.fresh.toFixed(1)} gal`) +
       bar('Grey', level('grey'), `${sys.grey.toFixed(1)} gal`, 'warn') +
@@ -187,9 +219,13 @@ export function buildHUD(app) {
       `<div class="kv"><span>Water heater</span><em>${Math.round(sys.waterHeater.tempF)}°F ${sys.waterHeater.burning ? '🔥' : ''}</em></div>` +
       `<div class="kv"><span>Cabin</span><em>${Math.round(sys.cabinF)}°F ${sys.acRunning ? '❄︎' : ''}${sys.furnaceRunning ? '♨︎' : ''}</em></div>` +
       `<div class="kv"><span>Pump</span><em>${sys.pumpOn ? (sys.pumpRunning ? 'running' : 'on') : 'off'}</em></div>`;
-  });
+  };
+  onSystems(() => { if (!panel.classList.contains('off')) write(); });      // four times a second, but not for nobody
+  show(recall(KEY) === 1);
+}
 
-  // Tooltip + crosshair
+/** what the mouse points at and what a click would do; the cross in the middle while the mouse is caught */
+function pointerLabels(app, root) {
   const tip = root.querySelector('.tip'), cross = root.querySelector('.cross');
   app._onHover = (e) => {
     if (!e) { tip.classList.add('hidden'); return; }
@@ -202,9 +238,11 @@ export function buildHUD(app) {
     else tip.classList.add('center');
   };
   app._onLock = (locked) => cross.classList.toggle('hidden', !locked);
-  app._onMode = (mode) => { cross.classList.toggle('hidden', !(app.locked && mode !== 'orbit')); syncWalk(); };
+  onMode.add((mode) => cross.classList.toggle('hidden', !(app.locked && mode !== 'orbit')));
+}
 
-  // Toasts
+/** short messages (interact.js, flash) */
+function toasts(app, root) {
   const toasts = root.querySelector('.toasts');
   setFlashHandler((msg, seconds = 2.6) => {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
@@ -212,8 +250,7 @@ export function buildHUD(app) {
     setTimeout(() => t.classList.add('out'), seconds * 1000);
     setTimeout(() => t.remove(), seconds * 1000 + 600);
   });
-  if (app.isTouch) buildTouch(app, root);
-  return root;
 }
 
-function safe(f) { try { return typeof f === 'function' ? f() : f; } catch (e) { return ''; } }
+/** what a control says about itself; one that fails says nothing */
+function safe(f) { try { return typeof f === 'function' ? f() : f; } catch { return ''; } }

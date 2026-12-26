@@ -1,5 +1,5 @@
 // ?bench: how fast is this very device, and what holds it up? Four views, each drawn in several ways; the table on the screen is meant to be photographed.
-//   now: as always    single: without batches (batch.js)    order: the other drawing order (app.js, tiled)    small: a quarter of the pixels (much faster = the graphics
+//   now: as always    single: without batches (batch.js)    order: the other drawing order (renderer.js, tiled)    small: a quarter of the pixels (much faster = the graphics
 //   chip is the limit, hardly faster = the processor is)    no corners: without the shadows in corners    2x, 1x: two samples a pixel, or one, instead of four
 // The numbers also go into the time log of the server the page came from (report.js): Apple's chips do not say how long a single step takes, so leaving things out is the only way to know.
 import { tell } from './report.js';

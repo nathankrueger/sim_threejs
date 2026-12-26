@@ -3,8 +3,7 @@
 // 1. loads the app headless and dumps world-space triangles, average albedos, glass tint, lamps
 // 2. compiles and runs tracer.c   3. writes the volumes the app loads (src/core/gi.js)
 // Re-run after geometry, material colours or lamps change (about a minute).
-import { createServer } from 'vite';
-import { chromium } from 'playwright-core';
+import { chrome, fromSources } from '../lib.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,13 +12,12 @@ import path from 'node:path';
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gi-'));
 const t0 = Date.now(), lap = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s  ${m}`);
-const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const server = await fromSources();
+const browser = await chrome();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, acceptDownloads: true });
 page.on('pageerror', (e) => console.error('[page]', e.message));
 // q=low, not q=mobile: a phone lets go of its pictures once they are on the chip, and every surface would count as white (the light came out four times too strong)
-await page.goto(server.resolvedUrls.local[0] + '?nohud&noprobe&nomirror&nogi&q=low', { waitUntil: 'load' });
+await page.goto(server.url + '?nohud&noprobe&nomirror&nogi&q=low', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true && window.__photoReady, null, { timeout: 300000 });
 if (await page.evaluate(() => window.__photoReady) !== true) throw new Error('photo environment missing: run scripts/fetch_assets.sh');
 const dl = page.waitForEvent('download', { timeout: 300000 });

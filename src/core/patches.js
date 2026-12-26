@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { F } from './patchsplit.js';
 import { attempt } from './attempt.js';
-import { simplest, simplify } from './lod.js';
+import { simplest } from './lodpick.js';
 
 const WORTH = 2500, GAP = 350;                                              // triangles: parts below WORTH stay whole; a hidden stretch shorter than GAP between two shown ones is drawn along, which costs less than another piece
 /** One part's patches, ready to be asked. `start` of the part in its batch's list of triangles. */
@@ -83,7 +83,7 @@ export function patchUp(app) {
   if (!jobs.length) { B.sorted = B.thin = true; return; } const w = new Worker(new URL('./patchworker.js', import.meta.url), { type: 'module' });
   // copies are made while the page has nothing else to do, a few milliseconds at a time; answers come back in the same order
   const tasks = jobs.flatMap((j) => j.big.map((x) => x)), idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 200 }) : (f) => setTimeout(f, 20); let sent = 0, back = 0;
-  const end = (say) => { w.terminate(); B.sorted = true; if (!B.thin) { B.slimming = true; simplify(app); } console.info(`[patches] ${say || `${(tris / 1e6).toFixed(2)} million triangles in ${patches} patches`} after ${((performance.now() - t0) / 1000).toFixed(1)} s`); };
+  const end = (say) => { w.terminate(); B.arranged(); console.info(`[patches] ${say || `${(tris / 1e6).toFixed(2)} million triangles in ${patches} patches`} after ${((performance.now() - t0) / 1000).toFixed(1)} s`); };
   const next = () => {
     const until = performance.now() + 4; while (sent < tasks.length && sent - back < (attempt.level ? 3 : 24) && performance.now() < until) {
       const { g, flip, count } = tasks[sent++], P = g.attributes.position, ix = new Uint32Array(g.index.array.subarray(0, count)); if (flip) for (let t = 0; t + 2 < count; t += 3) { const x = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = x; }

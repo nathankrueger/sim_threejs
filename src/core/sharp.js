@@ -7,6 +7,7 @@
 // Which frames are free for it is known from still.js: nothing that could be seen has changed for a few frames. A clock that goes on in view keeps the sharp picture and has its tiles redrawn.
 // ?sharp: also in tests   ?nosharp: never
 import { attempt } from './attempt.js';
+import { unwarp } from './lens.js';
 
 const CALM = 6, EDGE = 0.09, MOST = 8.4e6;
 
@@ -35,7 +36,7 @@ export function installSharp(app, now = false, tell = null) {
    *  little of it) a part of the screen shows another part of the picture under it: that one is drawn, and the fisheye is told both */
   const fish = app.fisheye?.uniforms, aim = (c, q, W, H, w, h) => {
     if (!app.fisheye?.enabled) { c.setViewOffset(W, H, q.x, q.y, w, h); return H; }
-    const x0 = q.x / W * 2 - 1, x1 = (q.x + w) / W * 2 - 1, y0 = 1 - (q.y + h) / H * 2, y1 = 1 - q.y / H * 2, B = [9, -9, 9, -9]; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const [a, b] = app._unwarp(x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * j / 12); B[0] = Math.min(B[0], a); B[1] = Math.max(B[1], a); B[2] = Math.min(B[2], b); B[3] = Math.max(B[3], b); }
+    const x0 = q.x / W * 2 - 1, x1 = (q.x + w) / W * 2 - 1, y0 = 1 - (q.y + h) / H * 2, y1 = 1 - q.y / H * 2, B = [9, -9, 9, -9]; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const [a, b] = unwarp(app, x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * j / 12); B[0] = Math.min(B[0], a); B[1] = Math.max(B[1], a); B[2] = Math.min(B[2], b); B[3] = Math.max(B[3], b); }
     const mx = (B[1] - B[0]) * 0.004 + 4 / W, my = (B[3] - B[2]) * 0.004 + 4 / H; B[0] -= mx; B[1] += mx; B[2] -= my; B[3] += my; const FW = w / ((B[1] - B[0]) / 2), FH = h / ((B[3] - B[2]) / 2); c.setViewOffset(FW, FH, (B[0] + 1) / 2 * FW, (1 - B[3]) / 2 * FH, w, h);
     fish.part.value.set((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); fish.from.value.set((B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[1] - B[0]) / 2, (B[3] - B[2]) / 2); return FH;
   };

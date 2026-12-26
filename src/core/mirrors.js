@@ -5,6 +5,7 @@
 // slide. Each mirror re-renders the scene from the reflected camera at most
 // once per frame, only when it is on screen and the camera is close.
 import * as THREE from 'three';
+import { colliderBox } from './colliders.js';
 import { likeScene } from './sceneformat.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
@@ -16,7 +17,7 @@ export const mirrorState = { frozen: false, depth: 0, list: [] };
  * so its texture has to match the screen's resolution, whatever the mirror's own size. Only the part of
  * the screen the mirror covers is actually drawn (scissor), which keeps small mirrors cheap.
  */
-export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
+function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = likeScene(app.renderer, m.getRenderTarget()), wp = new THREE.Vector3(), c = new THREE.Vector3();
@@ -40,7 +41,11 @@ export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = u
     pic.value = rt.texture;
     // nothing has moved and you stand still: the last picture is still right. The moment anything moves it is drawn again: only the part of the screen
     // under the glass is ever filled in, so an older picture seen from a new place showed leftover memory in neon colours (user)
-    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; for (let i = 0; i < 3; i++) if (camera.projectionMatrix.elements[LENS[i]] !== seen[32 + i]) same = false; if (same) return; seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = camera.projectionMatrix.elements[LENS[i]]; drawn = now; }
+    const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, lens = camera.projectionMatrix.elements, now = performance.now(); let same = !app.moving && now - drawn < 700;
+    for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false;
+    for (let i = 0; i < 3; i++) if (lens[LENS[i]] !== seen[32 + i]) same = false;
+    if (same) return;
+    seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = lens[LENS[i]]; drawn = now;
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
     if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
@@ -63,7 +68,7 @@ function occluded(app, from, to) {
   _ray.origin.copy(from); _ray.direction.subVectors(to, from).normalize();
   for (const c of app.colliders || []) {
     if (!c.solid || (c.enabled && !c.enabled())) continue;
-    const b = app._colliderBox(c);
+    const b = colliderBox(c);
     if (b.containsPoint(from)) continue;
     if (_grow.copy(b).expandByScalar(0.06).containsPoint(to)) continue;   // the wall the mirror hangs on
     if (_ray.intersectBox(b, _hit) && _hit.distanceTo(from) < dist - 0.1) return true;

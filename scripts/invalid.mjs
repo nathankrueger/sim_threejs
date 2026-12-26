@@ -3,8 +3,6 @@
 // black but for the brightest things: user, 2026-12-24). So the scene is looked at before any filter, with everything running that can run, by day, at dusk and at night, from ten places
 // in all directions, and with everything open. Not one invalid pixel is allowed. Each hour starts with new reflections, so the room must also stay as bright as it was.
 //   node scripts/invalid.mjs [DIR] [--phone]       DIR: a finished build (default dist/). scripts/release-check.mjs runs the same on every device
-import path from 'node:path';
-import { spawn } from 'node:child_process';
 
 /** runs in the page; gives { looked, bad: [[state, place, direction, pixels, what is to blame]], dark: [state] } */
 export async function invalidPixels({ quick = false } = {}) {
@@ -38,12 +36,12 @@ export async function invalidPixels({ quick = false } = {}) {
 }
 
 if (process.argv[1]?.endsWith('invalid.mjs')) {
-  const { chromium, devices } = await import('playwright-core'), dir = path.resolve(process.argv.slice(2).find((q) => !q.startsWith('--')) || 'dist'), port = 20000 + Math.floor(Math.random() * 20000), server = spawn('python3', [new URL('serve.py', import.meta.url).pathname, String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((q) => setTimeout(q, 700));
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+  const { devices } = await import('playwright-core'), { chrome, fromBuild } = await import('./lib.mjs'), server = await fromBuild(process.argv.slice(2).find((q) => !q.startsWith('--')) || 'dist');
+  const browser = await chrome();
   try {
     const page = await (await browser.newContext(process.argv.includes('--phone') ? { ...devices['Pixel 7'], viewport: { width: 844, height: 390 } } : { viewport: { width: 800, height: 600 } })).newPage(); page.on('pageerror', (e) => console.log('error on the page:', e.message)); await page.addInitScript(() => localStorage.setItem('helpSeen', '1'));
-    await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 240000 });
+    await page.goto(`${server.url}`); await page.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady, null, { timeout: 240000 });
     const R = await page.evaluate(invalidPixels, { quick: process.argv.includes('--quick') }); for (const [s, p, d, n, w] of R.bad.slice(0, 20)) console.log(`  ✗ ${s}, ${p} → ${d}: ${n} invalid pixels ${w && '· ' + w}`); for (const d of R.dark) console.log('  ✗ ' + d);
     console.log(R.bad.length || R.dark.length ? `${R.bad.length} of ${R.looked} pictures hold invalid pixels` : `ok: ${R.looked} pictures, not one invalid pixel`); process.exitCode = R.bad.length || R.dark.length ? 1 : 0;
-  } finally { await browser.close(); server.kill(); }
+  } finally { await browser.close(); server.close(); }
 }

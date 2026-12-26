@@ -14,7 +14,7 @@ const meshes = []; app.root.traverse((o) => { if (drawn(o)) meshes.push(o); });
 const name = (o) => { for (let p = o; p; p = p.parent) if (p.name && !/^merged/.test(p.name)) return p.name; return o.name; }, st = (e) => String(e.state?.() ?? '');
 
 /** The drawn triangles near a number of points, sorted into 10 cm cells: how far is a point from the nearest surface, does a line cross one? */
-export class Near {
+class Near {
   constructor(points, list = meshes, place = (m) => m.matrixWorld) {
     const box = (this.box = new THREE.Box3().setFromPoints(points).expandByScalar(0.25)), S = box.getSize(V()), [nx, ny, nz] = (this.n = [S.x, S.y, S.z].map((v) => Math.ceil(v / 0.1) + 1)), used = (this.used = new Uint8Array(nx * ny * nz)), { min: lo, max: hi } = box; this.cells = new Map(); this.T = []; this.of = [];
     for (const p of points) { const i = Math.floor((p.x - lo.x) / 0.1), j = Math.floor((p.y - lo.y) / 0.1), k = Math.floor((p.z - lo.z) / 0.1); if (used[this._key(i, j, k)] === 2) continue; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) used[this._key(i + a, j + b, k + c)] ||= 1; used[this._key(i, j, k)] = 2; }
@@ -82,7 +82,7 @@ export function cavity(o) {
   if (k && Math.abs(d[k]) > 0.04) { if (d[k] > 0) b.min[k] -= 0.5; else b.max[k] += 0.5; } return b;
 }
 
-const HEAD = 0.102;      // no surface nearer to the eye than this: in its corners the picture's front plane lies up to 10.25 cm ahead (app.js _applyFov)
+const HEAD = 0.102;      // no surface nearer to the eye than this: in its corners the picture's front plane lies up to 10.25 cm ahead (core/lens.js, fitLens)
 /** One walk: from a place toward a point, crouching or not, looking up, down or level; then stand up, stand still, and walk back out. Returns the eye's way and what went wrong with it so far. */
 export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
   const p = app.camera.position, way = [], up = [], bad = [], how = `from ${from.map((v) => +v.toFixed(2))} ${crouch ? 'crouched' : 'standing'}, ${Math.round(1 / dt)} pictures a second${run ? ', running' : ''}`, eye = feet > 2 ? 0.45 : w.eye;
@@ -97,7 +97,7 @@ export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
 /** a claw, a screw head: the map leaves out what is under 3 cm; it may stick out of its door by up to 2 cm */
 const tiny = (m) => Math.max(...boxOf(m).getSize(q2).toArray()) < 0.03;
 /** Did the eye on its way go through anything, come too close to a surface, or get behind the face of the opening? The first such thing, or null; false if the walk began in something. */
-export function judge(near, { id, way, how }, cav = null, min = HEAD) {
+function judge(near, { id, way, how }, cav = null, min = HEAD) {
   for (let i = 0; i < way.length; i++) { const p = way[i], say = (what) => `${id}: ${what} at ${f2(p)}; ${how}`; if (i && p.distanceToSquared(way[i - 1]) < 1e-10) continue;
     const h = i ? near.cross(way[i - 1], p) : null; if (h) return say(`goes through ${name(h)}`); const d = near.dist(p, min); if (d && !(d.d > min - 0.02 && tiny(d.mesh))) return i ? say(`${(d.d * 100).toFixed(1)} cm from ${name(d.mesh)}`) : false; if ([cav].flat().some((c) => c?.containsPoint(p))) return i ? say('behind the face of its opening') : false; }
   return null;
@@ -167,7 +167,7 @@ export function shutAll() { for (const o of (window.OPEN || []).reverse()) undo(
 /** Places the walker is put to rather than walks to: out of the truck on either side, and back from the orbit view, or from a page loaded again, to a spot where something stands by now. */
 export function landings() {
   const bad = [], p = app.camera.position, free = (what) => { const near = new Near([p.clone()]), d = near.dist(p, HEAD); if (d) bad.push(`${what}: ${(d.d * 100).toFixed(1)} cm from ${name(d.mesh)} at ${f2(p)}`); };
-  for (const seat of ['driver', 'passenger']) { app.setMode('seat', { pos: [2.64, 1.88, seat === 'driver' ? -0.42 : 0.42], target: [8, 1.6, 0] }); app._seat = seat; app.toggleTruckSeat(); w.joy = null; const door = `truck.door.${seat === 'driver' ? 'fl' : 'fr'}`; for (let i = 0; i < 240; i++) { if (i === 84 && /^open/i.test(st(getInteractable(door)))) activate(door); tickActuators(1 / 60); app._updateWalk(1 / 60); app.root.updateMatrixWorld(true); if (i % 6 === 0) free(`out of the ${seat}'s seat, ${(i / 60).toFixed(1)} s`); } settle(); for (const d of ['truck.door.fl', 'truck.door.fr']) if (/^open/i.test(st(getInteractable(d)))) { activate(d); settle(); } }
+  for (const seat of ['driver', 'passenger']) { app.setMode('seat', { pos: [2.64, 1.88, seat === 'driver' ? -0.42 : 0.42], target: [8, 1.6, 0] }); app.toggleTruckSeat(); w.joy = null; const door = `truck.door.${seat === 'driver' ? 'fl' : 'fr'}`; for (let i = 0; i < 240; i++) { if (i === 84 && /^open/i.test(st(getInteractable(door)))) activate(door); tickActuators(1 / 60); app._updateWalk(1 / 60); app.root.updateMatrixWorld(true); if (i % 6 === 0) free(`out of the ${seat}'s seat, ${(i / 60).toFixed(1)} s`); } settle(); for (const d of ['truck.door.fl', 'truck.door.fr']) if (/^open/i.test(st(getInteractable(d)))) { activate(d); settle(); } }
   app.setMode('walk', { pos: [1.06, 1.62, 1.72], target: [1.06, 1.6, 0] }); w.feet = 0; for (let i = 0; i < 60; i++) app._updateWalk(1 / 60); const stood = p.clone(); app.toggleWalk(); openAll(['hatch.propane', 'propane.tray']); app.toggleWalk(); app._updateWalk(1 / 60); free('back from the orbit view, the propane tray is out now'); if (p.distanceTo(stood) > 1.2) bad.push(`moved ${p.distanceTo(stood).toFixed(2)} m from where you stood`);
   shutAll(); return bad;
 }
