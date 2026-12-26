@@ -25,6 +25,9 @@ import { tickSystems } from './systems.js';
 import { toggleTruckSeat, truckSeatAt } from './truckseat.js';
 import { WALK } from './walker.js';
 
+/** the orbit view: flattest angle (a touch above level with the point one turns round), lowest place of the camera in metres above the ground */
+const FLAT = Math.PI * 0.495, LOWEST = 0.15;
+
 export class App {
   constructor(container) {
     this.container = container;
@@ -89,9 +92,20 @@ export class App {
     c.target.set(...VIEWS.exterior.target);
     c.enableDamping = true; c.dampingFactor = 0.08;
     c.minDistance = 0.4; c.maxDistance = 60;
-    c.maxPolarAngle = Math.PI * 0.495;
+    c.maxPolarAngle = FLAT;
     let was = 0; c.addEventListener('change', () => { const d = c.getDistance(); if (this.isTouch && was && Math.abs(d / was - 1) > 0.004) tellZoom(this); was = d; });      // pinching in the outside view
     c.update();
+  }
+
+  /**
+   * One step of the orbit view, always above the ground: from below it cannot be seen, and half the picture was black (owner, 2026-12-26, in Explode "all the way flat"). Level with the point one turns round
+   * is not enough of a limit, because that point sinks too: the wheel draws it to whatever the pointer is on, two fingers push it down. So where the camera would go under, the whole view rises with it: one
+   * can still turn all the way flat, and distance and direction stay as the hand wants them. A point under the ground comes nearer along the line of sight, which does not change the picture.
+   */
+  _stepOrbit() {
+    const o = this.orbit, t = o.target, p = this.camera.position, lift = (d) => { p.y += d; t.y += d; }; o.update();
+    if (p.y < LOWEST) lift(LOWEST - p.y);
+    if (t.y < 0) { const k = p.y / (p.y - t.y); if (k > 0.5 && k * p.distanceTo(t) > o.minDistance) t.lerpVectors(p, t, k); else lift(-t.y); }      // almost level it would come right up to the eye: then the view rises here too
   }
 
   /** Switch camera mode: 'orbit' | 'walk' | 'seat'. */
@@ -217,7 +231,7 @@ export class App {
       }
       tickSignals();
       tickSystems(dt, { sunElevation: this.sunElevation });
-      if (this.mode === 'orbit') this.orbit.update(); else this._updateWalk(dt);
+      if (this.mode === 'orbit') this._stepOrbit(); else this._updateWalk(dt);
       setListenerZone(this._listenerZone());
       updateAudio(this.camera);
       updateHover(this);

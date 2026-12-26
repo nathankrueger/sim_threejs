@@ -72,3 +72,20 @@ test('loading screen: ring, words and seconds stand on one middle line, however 
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}_${width}.png` }); await page.close();
   }
 });
+
+test('orbit view: never under the ground, however it is turned, zoomed and pushed', { timeout: 150000 }, async (t) => {
+  // Explode, zoomed in on the pointer and then turned all the way flat: the camera was under the ground, and the lower half of the picture black (owner, 2026-12-26)
+  const rig = await openRig(FEW, { width: 900, height: 600 }); t.after(() => rig.close()); const { page } = rig, m = page.mouse;
+  await page.evaluate(() => { const a = window.__app, step = a.composer.render, low = (window.__low = { eye: 9, point: 9, jump: 0 }); let was = null;
+    a.composer.render = function (...z) { const p = a.camera.position, now = p.clone(); low.eye = Math.min(low.eye, p.y); low.point = Math.min(low.point, a.orbit.target.y); if (was) low.jump = Math.max(low.jump, now.distanceTo(was)); was = now; return step.apply(this, z); }; });
+  const drag = async (x0, y0, x1, y1, button = 'left') => { await m.move(x0, y0); await m.down({ button }); for (let i = 1; i <= 12; i++) { await m.move(x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await wait(16); } await m.up({ button }); await wait(150); };
+  const low = async (name) => { const r = await page.evaluate(() => { const a = window.__app, r = { ...window.__low }; r.eye = Math.min(r.eye, a.camera.position.y); r.point = Math.min(r.point, a.orbit.target.y); window.__low.eye = window.__low.point = 9; window.__low.jump = 0; return r; }); assert.ok(r.eye > 0.149, `${name}: the camera came down to ${r.eye.toFixed(3)} m`); assert.ok(r.point > -0.001, `${name}: the point one turns round to ${r.point.toFixed(3)} m`); assert.ok(r.jump < 4, `${name}: the picture jumped by ${r.jump.toFixed(1)} m`); return r; };
+  for (const how of ['exterior', 'explode']) {
+    await page.evaluate(async (h) => { const a = window.__app; a.setView('exterior'); if (h === 'explode') { await a.explode.toggle(); a.explode.set(1); } }, how); await wait(1200); await page.evaluate(() => { Object.assign(window.__low, { eye: 9, point: 9, jump: 0 }); });
+    await drag(450, 200, 450, 560); for (let i = 0; i < 14; i++) { await m.move(300 + 20 * i, 520); await m.wheel(0, -240); await wait(30); } await wait(300); await low(`${how}: zoomed in on the ground`);
+    await drag(450, 560, 450, 60); await drag(450, 560, 450, 60); await low(`${how}: turned all the way flat`); const level = async (name) => { const y = await page.evaluate(() => { const a = window.__app, p = a.camera.position; return (a.orbit.target.y - p.y) / p.distanceTo(a.orbit.target); }); assert.ok(Math.abs(y) < 0.03, `${name}: one still looks down (${y.toFixed(3)})`); }; await level(how);
+    await drag(450, 560, 450, 60, 'right'); await drag(450, 560, 450, 60, 'right'); await drag(450, 560, 430, 60); await drag(450, 560, 450, 60); await low(`${how}: pushed down`); await level(`${how}, pushed down`);
+    for (let i = 0; i < 20; i++) { await m.wheel(0, 300); await wait(20); } await drag(450, 560, 450, 60); await low(`${how}: far away and flat`);
+  }
+  assert.deepEqual(rig.errors, []);
+});
