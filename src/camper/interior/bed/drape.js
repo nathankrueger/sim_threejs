@@ -97,6 +97,8 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
       pos.setXYZ(i, x + (k % 2 ? depth : -depth) * 0.5, (yTop + yBot) / 2 + y, zStow + u * width);
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
+    // pale cloth: a fold in the shade gets light from its neighbour and through the weave, so in the photos it is only a little darker (3119 to 3121). Shaded by its true slant it was brown
+    { const nor = g.attributes.normal; for (let i = 0; i < nor.count; i++) { const nx = nor.getX(i), nz = nor.getZ(i) * 0.42, l = Math.hypot(nx, nz) || 1; nor.setXYZ(i, nx / l, 0, nz / l); } }
     askew(stile, zStow + width + POST / 2, Math.max(0, 1 - 12 * t));
     { const q = eg.attributes.position, n = eb.count; EN.forEach((k, j) => { const z = zStow + (k + 0.5) / (N * 2) * width, e = (k % 2 ? 1 : -1) * 0.0016; for (let i = 0; i < n; i++) q.setXYZ(j * n + i, x + e + eb.getX(i), yTop - 0.017 + eb.getY(i), z + eb.getZ(i)); }); q.needsUpdate = true; eg.computeBoundingSphere(); eg.computeBoundingBox(); }
   }

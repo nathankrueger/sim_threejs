@@ -21,6 +21,7 @@ import { plumbing } from './plumbing-bay.js';
 import { waterHeater } from './water-heater.js';
 import { battery } from './battery.js';
 import { fridgeAccess } from './fridge-back.js';
+import { trayGoods } from './tray-goods.js';
 
 const OC = OPENINGS.compartments;
 
@@ -192,11 +193,11 @@ function underStairs(app, group) {
   // under the passenger-side lock a white moulded tab to lift the lid by (5813, 3058)
   { const t = new THREE.Shape(); t.moveTo(-0.0110, 0); t.lineTo(0.0110, 0); t.quadraticCurveTo(0.0095, -0.0120, 0.0070, -0.0235); t.lineTo(-0.0070, -0.0235); t.quadraticCurveTo(-0.0095, -0.0120, -0.0110, 0); const g = new THREE.ExtrudeGeometry(t, { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1, curveSegments: 6 }), P = g.attributes.position;
     for (let k = 0; k < P.count; k++) P.setZ(k, P.getZ(k) + 0.0010 + 0.0090 * Math.sin(Math.min(1, -P.getY(k) / 0.020) * 1.35)); g.computeVertexNormals(); const tab = new THREE.Mesh(g, mat('plasticWhite')); tab.position.set(0.2195, -h / 2 + 0.0280, 0.0106); tab.castShadow = true; H.door.add(tab); }
-  // moulded tub, 1.40 m long, in the passenger half of the hold (3058, 3059): walls leaning in toward the bottom, a rolled rim all round, a loop of black webbing to pull it by. Slid out it tips
+  // moulded tub, 1.40 m long, in the passenger half of the hold (3058, 3059): walls leaning in toward the bottom, a rolled rim all round; the loop of black webbing over its end is the handle of the bag in it (tray-goods.js). Slid out it tips
   // until it lies on the front edge of the deck and its end hangs 14 cm lower
   const LEN = 1.40, TH = 0.175, X0 = 0.1465, sill = -h / 2 + 0.012, OUT = 1.31, TILT = 0.125, EDGE = 0.548, deckY = CAMPER.bumper.topY + 0.004 - (s.y[0] + 0.012);
   const P = markDynamic(new THREE.Group()), T = markDynamic(new THREE.Group()); P.position.y = sill; H.tub.add(P); P.add(T);
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0x36373a, roughness: 0.6 }), web = new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.95, side: THREE.DoubleSide });
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x4b4b4c, roughness: 0.6 }), web = new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.95, side: THREE.DoubleSide });
   const at = (y, d) => roundQuad(-LEN / 2 + d, LEN / 2 - d, 0.247 - d, 0.247 - d, Math.max(0.012, 0.040 - d * 0.6), Math.max(0.012, 0.040 - d * 0.6), { arc: 5, side: 1, end: 1 }).map(([a, b]) => [X0 - b, y, a - LEN / 2 - 0.022]), lean = (y) => 0.0235 + 0.0165 * (1 - y / TH);
   const skin = [at(0, 0.20).map(([, y, z]) => [X0, y, z]), at(0, lean(0) + 0.010), at(0.0030, lean(0) + 0.003), at(0.012, lean(0)), at(TH - 0.028, lean(TH - 0.028)), at(TH - 0.028, 0.0030), at(TH - 0.024, 0), at(TH - 0.006, 0), at(TH, 0.0060), at(TH, 0.0200), at(TH - 0.005, 0.0260), at(0.012, lean(0) + 0.0040), at(0.0055, lean(0) + 0.012)];
   const front = new THREE.Mesh(softEdges(ringLoft(skin, { crown: 0, capSteps: 1 }), 0.8), trayMat); front.name = 'underStairsTray'; front.castShadow = front.receiveShadow = true; T.add(front);
@@ -215,8 +216,8 @@ function underStairs(app, group) {
       return true;
     },
   });
-  // in it a coiled black power cable (3059). The driver half is empty hold with an upright post a little way in (3058)
-  { const p = []; for (let k = 0; k <= 84; k++) { const a = k / 84 * Math.PI * 7, e = 1 + 0.06 * Math.sin(a * 0.83); p.push(new THREE.Vector3(X0 + Math.cos(a) * 0.145 * e, 0.0180 + k / 84 * 0.040 + 0.010 * Math.sin(a * 2.3), -0.62 + Math.sin(a) * 0.225 * e)); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 150, 0.0068, 7), new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.6 })); m.castShadow = m.receiveShadow = true; T.add(m); }
+  T.add(trayGoods({ x0: X0, rim: TH, web }));
+  // the driver half is empty hold with an upright post a little way in (3058)
   { const post = rbox(0.045, h - 0.004, 0.090, new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.9 }), { r: 0.002, seg: 1 }); post.position.set(-0.2430, 0, -0.145); H.tub.add(post); }
   return H;
 }
