@@ -214,7 +214,7 @@ function rearAwning(app, group) {
   const root = new THREE.Group(); root.name = 'awning.rear';
   group.add(root);
   const white = mat('powderWhite'), vinyl = whiteVinyl();
-  const Rst = 0.053, Rout = 0.045;                 // roller radius wound / unwound
+  const Rst = 0.049, Rout = 0.045;                 // roller radius wound (both edges of it through the cameras of 5813 and 8489) / unwound
 
   // linkage (side plane: u outward, y up). T fixed, S slides, X = scissor pivot. Lengths from the joints in 8330; folded, the same lengths end where 5813, 5683 and 2824 show them
   const U0 = 0.070, yT = 3.022, a1 = 0.715, b1 = 0.700, LA = 1.460, LB = 1.158, LC = 1.406, OFF = 0.033;
@@ -258,7 +258,7 @@ function rearAwning(app, group) {
   const rollMesh = markDynamic(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, W, 32, 1), rollMat));
   rollMesh.rotation.x = Math.PI / 2; rollMesh.position.z = zc; rollMesh.castShadow = rollMesh.receiveShadow = true; roller.add(rollMesh);
   zA.forEach((z, k) => { const s = k ? 1 : -1, e = zc + s * W / 2, cyl = (r, l, m, d) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 26).rotateX(Math.PI / 2), m); o.position.z = e + s * d; roller.add(o); return o; };      // beside the cloth 2.7 cm of bare steel tube, then a white collar with a screw
-    cyl(0.0485, 0.030, mat('trimAluminum'), 0.0130); const w = Math.abs(z - s * 0.060 - e) - 0.026; cyl(0.0510, w, vinyl, 0.026 + w / 2); const sc = new THREE.Mesh(boltGeo(0.0052, 0.005).rotateY(Math.PI), steel); sc.position.set(-0.0505, 0.004, e + s * 0.040); roller.add(sc); });
+    cyl(0.0440, 0.030, mat('trimAluminum'), 0.0130); const w = Math.abs(z - s * 0.060 - e) - 0.026; cyl(0.0460, w, vinyl, 0.026 + w / 2); const sc = new THREE.Mesh(boltGeo(0.0052, 0.005).rotateY(Math.PI), steel); sc.position.set(-0.0455, 0.004, e + s * 0.040); roller.add(sc); });
   // valance: hangs on the camper's side of the roller, its lower edge a little curled and wavy; dark outside, daylight comes through on the inside (8330, 5603)
   const flap = new Sheet(28, 5, valance()); { const o = new THREE.Mesh(flap.geo, charcoal()); o.castShadow = true; o.frustumCulled = false; flap.mesh.add(o); } root.add(markDynamic(flap.mesh));
   // arm heads: smooth cast housings, straight on the wall's side, round over the roller and tapering into the arm (5683, 2824, 5813)
@@ -290,7 +290,7 @@ function rearAwning(app, group) {
   let ext = 0, rollAngle = 0, lastLen = 0, light = null;
   const pose = (e, wob = 0) => {
     const k = link(Math.max(0, e + wob * 0.012));
-    const hx = xw - U0 - k.H[0], hy = k.H[1];
+    const hx = xw - U0 - k.H[0] + 0.012 * (1 - seg(e, 0, 0.2)), hy = k.H[1];      // wound, the roll sits a little nearer to the wall than the arms' ends (5813, 8489) and hides the tape on the rail from a few steps behind
     const place = (g, q, dir, z) => { g.position.copy(at(U0 + q[0], q[1], z)); g.rotation.z = Math.atan2(dir[0], dir[1]); };
     for (const A of arms) {
       place(A.outer, k.E, k.d, A.z); place(A.slides, k.S, k.d, A.z); place(A.brace, [0, yT], k.b, A.z); place(A.link, k.Pk, k.b, A.z);

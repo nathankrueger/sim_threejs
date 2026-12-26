@@ -90,7 +90,7 @@ export function buildLights(app, group) {
   for (const [t, z] of [[0.940, -0.23], [0.940, 0], [0.940, 0.23], [0.906, -1.045], [0.906, 1.045]]) {
     const m = markerLens(), at = noseAt(t, z); at.add(m.g); halo.at(at, Math.abs(z) > 0.9 ? 0.24 : 0.46); amber.push(m.lens);
   }
-  // --- rear: 3 red ID lamps on the upright rear face of the roof's gable, above the rolled-up awning; tall red corner lamps
+  // --- rear: 3 red ID lamps on the upright rear face of the roof's gable, whole above the rolled-up awning (y 3.376 to 3.380 in 5813, 8489, 5597); tall red corner lamps
   // outboard of the awning arms, red side markers (photos 5813, 2824) ---
   const redLamp = (w, h, d = 0.022) => { // rounded lens, a white base showing as a thin rim round it (5813, 5597)
     const g = new THREE.Group(), r = Math.min(w, h) * 0.42, quad = (e, z) => roundQuad(-w / 2 - e, w / 2 + e, h / 2 + e, h / 2 + e, r + e, r + e, { arc: 5, side: 1, end: 1 }).map(([x, y]) => [x, z, y]);
@@ -99,7 +99,7 @@ export function buildLights(app, group) {
     const lens = part([quad(0, 0.0045), quad(0, d * 0.72), quad(-0.0022, d * 0.92), quad(-0.0070, d)], 0.0010, mat('redLens')), P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); red.push(lens);      // only the lens lights up, not the plate it sits on
     for (let i = 0; i < P.count; i++) { const x = P.getX(i) / w, y = P.getY(i) / h; uv.set(w > h ? [0.5 + x, 0.375 + y * 0.24] : [0.5 - y, 0.125 + x * 0.24], i * 2); } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
   };
-  for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.384, 0); w.add(redLamp(0.1, 0.050, 0.024)); group.add(w); }
+  for (const z of [-0.230, 0, 0.230]) { const w = onWall('rear', z, 3.377, 0); w.add(redLamp(0.1, 0.050, 0.024)); group.add(w); }
   for (const z of [-1.058, 1.054]) { const w = onWall('rear', z, 3.154, 0); w.add(redLamp(0.0515, 0.106)); group.add(w); }
   for (const wall of ['right', 'left']) { // side markers: a deep rounded box lens in white sealant on a white base, its face in two fields, the socket showing dark through the middle (5662, 3060)
     const w = onWall(wall, -1.905, 1.545, 0), W = 0.110, h = 0.052, flip = wall === 'left' ? -1 : 1;      // the prism field is the rear one, the tab sits at the front end
