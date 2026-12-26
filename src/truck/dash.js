@@ -53,7 +53,7 @@ export function buildDash(root, screens, out) {
     for (const [name, colour, la, lb, lampW, lampH] of lights) add(lamp(name, colour, lampW, lampH), k, la, lb, 0.0004, 'keyLamp'); return k;
   };
   /** fold everything in `list` (children of F) along the kinks of f(a) */
-  const bend = (list, f) => { for (const o of list) o.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); let ax = 0; for (let p = m; p !== F && p !== K; p = p.parent) ax += p.position.x; m.geometry = fold(m.geometry, f.P.map(([x, v]) => [x - ax, v])); }); };
+  const bend = (list, f) => { for (const o of list) o.traverse((m) => { if (!m.isMesh) return; m.updateMatrix(); let ax = 0, back = 0; for (let p = m; p !== F && p !== K; p = p.parent) { ax += p.position.x; back += p.userData.back || 0; } m.geometry = fold(m.geometry, f.P.map(([x, v]) => [x - ax, v - back])); }); };      // userData.back: a hinge that already stands on the bent face
   let K = null;
 
   // ================================================================== the pod
@@ -159,8 +159,10 @@ export function buildDash(root, screens, out) {
   {
     const seg = (a, b, x0, x1, y) => Math.hypot(a - Math.max(x0, Math.min(x1, a)), b - y), trough = (d, r, w) => ss(r + w, r, d);
     const nf = (a, b) => { const u = trough(seg(a, b, KV[0] - 0.003, KV[1] + 0.003, YU + 0.001), 0.0175, 0.0075), l = trough(seg(a, b, KD[0], KD[1], YL + 0.001), 0.0210, 0.0065), f = ss(0.0535, 0.0600, a) * ss(0.0930, 0.0860, a) * Math.max(0, 1 - Math.abs(b - (YU - 0.0035)) / 0.0052) ** 0.8 * ss(0.095, 0.062, a) * 1.6, field = ss(-0.1440, -0.1330, a + (b < -0.045 ? (b + 0.045) * -0.55 : 0)) * ss(0.1260, 0.1160, a - (b < -0.050 ? (b + 0.050) * 0.55 : 0)) * ss(-0.098, -0.092, b); return -0.0045 * Math.max(u, l) - 0.0016 * field - 0.0045 * Math.min(1, f) * (1 - u) - sideFall(a); };
+    // where the face bends: the slopes of both troughs, the groove beside the tuning knob, the edge of the field, the left side
+    const on = (d, w) => d > -0.0085 && d < w + 0.0085, bends = (a, b) => on(seg(a, b, KV[0] - 0.003, KV[1] + 0.003, YU + 0.001) - 0.0175, 0.0075) || on(seg(a, b, KD[0], KD[1], YL + 0.001) - 0.0210, 0.0065) || (a > 0.048 && a < 0.100 && Math.abs(b - YU + 0.0035) < 0.0125) || (b > -0.104 && (Math.abs(a - 0.121) < 0.008 || Math.abs(a + 0.1385) < 0.008)) || Math.abs(a - SIDE_A) < 0.006;
     const o = fillet([[-0.2012, -0.1355], [-0.1470, -0.1375], [-0.1190, -0.1060], [0.0900, -0.1060], [0.1260, -0.1340], [0.2060, -0.1340], [0.2060, -0.0050], [0.1200, -0.0062], [-0.1420, -0.0050], [-0.2012, 0.0010]], [0.010, 0.006, 0.012, 0.012, 0.012, 0.010, 0.002, 0, 0.010, 0.002], 6);      // the side panel reaches lower than the stack: a slanting edge joins the two (7875, 668). Its top tucks under the band's lower edge, whose whole front shows (7874, 7875)
-    tk(add(new THREE.Mesh(toFront(relief(o, COVERS.map(sunk), nf, { cell: 0.0105, k: 3, roll: 0.0030, rollOuter: 0.0030, holeSkirt: () => -0.0080, skirt: (a) => (a < -0.152 ? -0.078 : -0.030), fine: (a, b) => (a < 0.125 && a > -0.135 && b > -0.106) || Math.abs(a - SIDE_A) < 0.006 })), DM.satin()), K, 0, 0, 0, 'stackPanel'));
+    tk(add(new THREE.Mesh(toFront(relief(o, COVERS.map(sunk), nf, { cell: 0.0105, k: 5, roll: 0.0030, rollOuter: 0.0030, holeSkirt: () => -0.0080, skirt: (a) => (a < -0.152 ? -0.078 : -0.030), fine: bends })), DM.satin()), K, 0, 0, 0, 'stackPanel'));
   }
   const KC = 0.0002;                                              // key faces
   const kn = (a, b, r, id, draw) => { const k = keys[id] = knob(r, 0.0240, { bevel: 0.13 }); k.position.set(a, b, -0.0040); k.name = 'hvacKnob'; K.add(k); decal(label(id, 160, 160, draw), r * 1.66, r * 1.66, a, b, 0.0199, 'knobCap', K); return k; };
@@ -182,7 +184,7 @@ export function buildDash(root, screens, out) {
     const s = box(0.1340, 0.2010, -0.1260, -0.0072, 0.007), f = box(0.1346, 0.2004, -0.1254, -0.0078, 0.0064); for (const q of COVERS) for (const h of [s, f]) h.holes.push(poly(sunk(q)));
     tk(plate(s, 0.0006, 0.004, 0.0003, DM.seam(), 'outletSurround', K)); tk(plate(f, 0.0009, 0.004, 0.0003, DM.satin(), 'outletField', K)); out.outlets = {};
     for (const q of COVERS) {
-      const [id, b0, b1, t] = q, a = 0.16775, b = (b0 + b1) / 2, L = sunk(q), H = out.outlets[id] = new THREE.Group(); H.name = id + 'Cover'; H.position.set(a, b1, 0.0010); K.add(H); L.push(L[0]);
+      const [id, b0, b1, t] = q, a = 0.16775, b = (b0 + b1) / 2, L = sunk(q), H = out.outlets[id] = new THREE.Group(); H.name = id + 'Cover'; H.userData.back = TURN(a); H.position.set(a, b1, 0.0010 + TURN(a)); K.add(H); L.push(L[0]);
       tk(plate(box(-0.02775, 0.02775, b0 - b1, 0, 0.0040), 0.0036, 0.0060, 0.0026, DM.key(), 'outletCover', H, 3)); tk(decal(label(id, 230, 100, (c, W, h) => { c.fillStyle = '#c6c9cd'; c.font = '600 32px Arial'; t.forEach((w, i) => c.fillText(w, W / 2, h / 2 + (i - (t.length - 1) / 2) * 38)); }, false), 0.0330, 0.0143, 0, b - b1 - 0.001, 0.0039, 'outletLabel', H));
       tk(surf(L.map(([x, y]) => [[x, y, 0.0004], [x, y, -0.0130], [a, b, -0.0130]]), [0, 0, 1], DM.key(), 'outletWell', K));
       const turned = (P, m, name) => { const g = new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), 32); g.rotateX(Math.PI / 2); tk(add(new THREE.Mesh(g, m), K, a, b, -0.0130, name)); };
