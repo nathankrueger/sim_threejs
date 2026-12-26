@@ -4,6 +4,7 @@ import { matTiled } from '../../../core/materials.js';
 import { boxProjectUV } from '../../../core/geom.js';
 import { toCreasedNormals } from '../../../core/geomfast.js';
 import { K, lmat, liftDoor, slab, solid, boxGeo, mergeAt } from '../kit.js';
+import { vnoise } from '../soft.js';
 import { NX0, P, zW, CLOSET_X, CUBBY_X, CUBBY_TOP, LEDGE_TOP, LEDGE_Z, mTop, ledgeOak, place } from './common.js';
 
 // One board of the darker oak (measured in 3083: 0.46 of the lids' light, the same brown) from the cabinet at the foot of the bed to the nose, two openings in it, each edged with a strip of the same wood 8 mm wide and 34 mm deep. The two
@@ -40,8 +41,22 @@ export function buildLedges(ctx) {
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, side * LZ[1]); root.add(holder);            // hinge line: the lids' wall edge on the board
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)
     lids.forEach(([a, b], i) => {
-      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: LZ[0] - LZ[1], y1: 0, t: 0.02, drop: 0.009, hingeDeep: 0.016, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: 'Bed', maxAngle: THREE.MathUtils.degToRad(95), pull: { len: 0.140, fromBottom: 0.023 } });      // handle 15.6 cm over its feet, 2.3 cm behind the lid's edge (3079, 3088)
+      const lid = liftDoor({ run: holder, x0: side > 0 ? -b : a, x1: side > 0 ? -a : b, y0: LZ[0] - LZ[1], y1: 0, t: 0.02, over: LZ[1] - HZ[1], drop: 0.009, hingeDeep: 0.016, strut: false, id: `bed.ledge${side > 0 ? 'R' : 'L'}${i + 1}`, label: `Cabover ledge lid (${side > 0 ? 'passenger' : 'driver'} ${i ? 'front' : 'rear'})`, group: 'Bed', maxAngle: THREE.MathUtils.degToRad(95), pull: { len: 0.140, fromBottom: 0.023 } });      // handle 15.6 cm over its feet, 2.3 cm behind the lid's edge (3079, 3088)
       solid(app, ...at(a, P, zLedge, b, nsTop + 0.022, zW - 0.003), { enabled: () => lid.act.value < 0.05 }); (ctx.ledgeLids ||= {})[side * (i + 1)] = lid;
     });
+  }  coaster(root, [1.981, nsTop, 0.912]);
+}
+
+/** The owner's round coaster on the passenger's ledge beside the cubby (3079, 3080, 3083, 3087, 3088): 10 cm across, 4 mm thick, marbled in white, blue and plum with a dark edge. Its veins are painted after 3083, not copied. */
+function coaster(root, [x, y, z]) {
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+  const n = (a, b) => vnoise(a, b) * 0.58 + vnoise(a * 2.7 + 7, b * 2.7) * 0.30 + vnoise(a * 7.1, b * 7.1 + 3) * 0.12, step = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, over = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+  const white = [222, 226, 234], sky = [140, 160, 200], blue = [54, 64, 134], plum = [58, 38, 66], pink = [118, 52, 108];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {      // veins that run aslant and wander: pale blue smoke, darker blue in it, streaks of plum, pink among them at one edge
+    const u = i / N, v = j / N, a = (u * 0.85 + v * 0.5) * 3, b = (v * 0.85 - u * 0.5) * 3, w = vnoise(a * 1.3 + 1.7, b * 1.3) * 0.7 + vnoise(a * 3.5, b * 3.5) * 0.3 - 0.5, smoke = n(a * 1.5 + w * 2.2, b * 3.4 + w * 3 + 9), dark = n(a * 0.9 + w * 1.5 + 20, b * 2.9 + w * 3 + 4) + 0.16 * step(-v, -0.34, -0.05), r = Math.hypot(u - 0.5, v - 0.5) * N;
+    let q = over(over(white, sky, step(smoke, 0.40, 0.62)), blue, step(smoke, 0.58, 0.74)); q = over(q, over(plum, pink, step(-v, -0.26, -0.12) * step(smoke, 0.44, 0.60)), step(dark, 0.60, 0.68)); q = over(q, plum, step(r, N / 2 - 2.5, N / 2 - 1)); d.set([...q, 255], (j * N + i) * 4);
   }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const face = new THREE.CylinderGeometry(0.0505, 0.0510, 0.0036, 40, 1), uv = face.attributes.uv, nr = face.attributes.normal; for (let i = 0; i < uv.count; i++) if (nr.getY(i) < 0.5) uv.setXY(i, 0.5, 0.001);      // the edge takes the picture's dark rim
+  const m = place(root, face, new THREE.MeshStandardMaterial({ name: 'coaster', map: t, roughness: 0.32 }), 'coaster'); m.position.set(x, y + 0.0019, z); m.rotation.y = 0.5;
 }

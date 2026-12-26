@@ -19,7 +19,7 @@ export function buildNoseWall({ root }) {
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];
     const va = w.x[0] - 0.061, vb = Math.min(w.x[1] + 0.043, 2.716);        // its front corner meets the nose valance's upper edge for the eye; lower down a wedge of wallpaper shows between the two (3079, 3083)
-    hangValance(root, valance(vb - va, { depth: 0.125, hEnd: 0.113, hMid: 0.050, straight: true, roll: 0.0082 }), [(va + vb) / 2, w.y[1] + 0.077, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance', true);
+    hangValance(root, valance(vb - va, { depth: 0.125, hEnd: 0.113, hMid: 0.050, straight: true, roll: 0.0082, drop: 0.131 }), [(va + vb) / 2, w.y[1] + 0.077, side * (zW - 0.001)], side > 0 ? Math.PI : 0, 'windowValance', true);      // the grey board behind it ends at y 2.964: read in 3079, 3083 and 3088, 4 mm apart
   }
 }
 

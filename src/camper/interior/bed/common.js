@@ -16,7 +16,7 @@ export const TV_BOX = { x: E + 0.093, z: 0.780 };                       // front
 
 let _oak = null;
 /** the darkest oak: ledges, faces of closet and cubby, the TV's box. Read beside the light lids under the same lamp: 0.35 to 0.4 of their light and greyer (3079, 3083, 3088) */
-export const ledgeOak = () => { if (!_oak) { _oak = mat('greystokesDark').clone(); _oak.name = 'ledgeOak'; _oak.color.setRGB(0.38, 0.44, 0.55); } return _oak; };
+export const ledgeOak = () => { if (!_oak) { _oak = mat('greystokesDark').clone(); _oak.name = 'ledgeOak'; _oak.color.setRGB(0.35, 0.40, 0.50); } return _oak; };
 /** a mesh that throws and takes shadows, put into the camper */
 export const place = (root, geometry, material, name) => { const q = new THREE.Mesh(geometry, material); q.castShadow = q.receiveShadow = true; if (name) q.name = name; root.add(q); return q; };
 /** a rectangle with rounded corners, across the wall (z) and up it (y) */
