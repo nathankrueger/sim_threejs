@@ -7,24 +7,14 @@ import { TM } from './mats.js';
 import { mergeGeometries } from '../core/geomfast.js';
 import { buildExhaust } from './exhaust.js';
 import { buildMudflaps } from './mudflaps.js';
-import { buildUnderbody, UM } from './underbody.js';
+import { buildUnderbody } from './underbody.js';
 import { buildTiedowns } from './tiedowns.js';
 import { fillet, relief, wrapOn } from './sculpt.js';
-
-const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
 
 export function buildChassis(root) {
   const out = {};
   const g = new THREE.Group(); g.name = 'chassis'; root.add(g);
-  buildUnderbody(g);                                     // housings, frame, axles, springs, shocks, driveline, tank, spare
-  const axleMat = UM.cast();
-  // engine oil pan + transmission (10R140) + transfer case
-  box(0.55, 0.18, 0.4, axleMat, 4.275, 0.6, 0, g);      // ends behind the track bar and the drag link
-  box(1.0, 0.285, 0.38, axleMat, 3.2, 0.6425, 0, g);      // its top stays under the cab's floor: it used to stand 1 cm out of the carpet beside the console
-  box(0.36, 0.3, 0.42, axleMat, 2.55, 0.62, 0.05, g);
-  // DEF tank (driver side), on the frame rail, clear of the running board's arms
-  box(0.36, 0.25, 0.221, TM.texBlack(), 2.40, 0.57, -0.6195, g);
-
+  buildUnderbody(g);                                     // housings, frame, gearbox, axles, springs, shocks, driveline, tanks, spare
   // ------------------------------------------------------- exhaust (exhaust.js)
   out.tailpipe = buildExhaust(g).tip;
   out.boards = buildBoards(g);                           // power running boards
@@ -73,10 +63,17 @@ function buildBoards(g) {
     const links = AX.map((x) => { const link = mesh(arm, fb, 'boardArm', pivot); link.position.set(x, AY, s * AZ); return { link, x }; });
     // under the sill: cheeks that hold the arms' upper pins, the mounting plates with their big bolt, the motor ahead of the front arm (7811)
     const b = (w, h, dd, x, y, z, m = fb, n = 'boardMount') => mesh(new THREE.BoxGeometry(w, h, dd).translate(x, y, z), m, n, fix), bolt = (r, l, x, y, z, m) => mesh(new THREE.CylinderGeometry(r, r, l, 18).rotateX(Math.PI / 2).translate(x, y, z), m, 'boardMountBolt', fix);
+    const hexBolt = (x, y) => { bolt(0.0175, 0.004, x, y, 0.647, TM.exhaust()); const h = mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.012, 6).rotateX(Math.PI / 2).translate(x, y, 0.655), TM.exhaust(), 'boardMountBolt', fix); return h; };
+    // Beside the front arm a pressed plate, its lower edge in steps, with a raised field that ends round; further back a hanger of flat steel under the rail (both measured in 7811; the
+    // hanger's upper end is hidden there and inferred)
+    const pressed = (P, d, z, n) => mesh(new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y))), { depth: d, bevelEnabled: false }).translate(0, 0, z), fb, n, fix);
+    pressed([[3.358, 0.584], [3.358, 0.456], [3.387, 0.456], [3.394, 0.432], [3.432, 0.4215], [3.500, 0.4215], [3.500, 0.584]], 0.010, 0.635, 'boardMountPlate');
+    pressed([[3.356, 0.495], [3.356, 0.459], ...Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (i / 8 - 0.5); return [3.408 + 0.018 * Math.cos(a), 0.477 + 0.018 * Math.sin(a)]; })], 0.004, 0.645, 'boardMountPlate');
+    for (const x of [3.206, 3.288]) b(0.006, 0.088, 0.055, x, 0.476, 0.672, fb, 'railHanger'); b(0.088, 0.006, 0.055, 3.247, 0.434, 0.672, fb, 'railHanger'); b(0.088, 0.008, 0.190, 3.247, 0.516, 0.605, fb, 'railHanger');
     // All of it hangs on the frame rail: a plate from the rail's side out to the mounting plate, and from that, beside each arm, a bar to its upper pin (the bars are inferred, hidden behind the sill in 7811)
     for (const x of AX) { for (const e of [-1, 1]) b(0.006, 0.024, 0.052, x + e * 0.052, AY + 0.001, AZ + 0.002); }
-    for (const [pin, d, w, e] of [[AX[1], -0.145, 0.150, -1], [AX[0], 0.140, 0.120, 1]]) {
-      const x = pin + d; b(w, 0.108, 0.010, x, 0.530, 0.640); b(w, 0.012, 0.236, x, 0.578, 0.627); bolt(0.017, 0.012, x + 0.028, 0.505, 0.650, TM.exhaust());
+    for (const [pin, d, w, e] of [[AX[1], -0.066, 0.112, -1], [AX[0], 0.140, 0.120, 1]]) {
+      const x = pin + d, front = e < 0; b(w, 0.012, 0.236, x, 0.578, 0.627); hexBolt(front ? 3.450 : x + 0.028, front ? 0.466 : 0.505); if (!front) b(w, 0.108, 0.010, x, 0.530, 0.640);
       b(0.008, 0.022, 0.234, pin + e * 0.071, AY + 0.001, 0.751); b(0.012, 0.022, 0.010, pin + e * 0.076, AY + 0.001, 0.640); b(0.026, 0.012, 0.012, pin + e * 0.062, AY - 0.002, AZ);
     }
     b(0.130, 0.046, 0.070, AX[1] + 0.150, 0.512, 0.665); b(0.100, 0.012, 0.192, AX[1] + 0.150, 0.541, 0.604); bolt(0.024, 0.060, AX[1] + 0.105, 0.500, 0.690, fb); b(0.052, 0.030, 0.050, AX[1] + 0.235, 0.520, 0.670);

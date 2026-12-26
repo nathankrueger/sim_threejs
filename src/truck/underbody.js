@@ -96,6 +96,34 @@ function frame(root) {
   for (const s of [1, -1]) box(-1.262, -1.160, 0.462, 0.760, Math.min(s * 0.430, s * 0.442), Math.max(s * 0.430, s * 0.442), UM.frame(), 'hitchPlate', root);
 }
 
+/** Casting with cut-off corners through stations { x, y0, y1, z0, z1, c (corner) }, x falling, closed at both ends, flat shaded. */
+function hull(st, m, name, parent) {
+  const pos = [], ring = ({ x, y0, y1, z0, z1, c = 0.03 }) => [[y0, z0 + c], [y0, z1 - c], [y0 + c, z1], [y1 - c, z1], [y1, z1 - c], [y1, z0 + c], [y1 - c, z0], [y0 + c, z0]].map(([y, z]) => [x, y, z]), R = st.map(ring), tri = (...p) => pos.push(...p.flat());
+  for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < 8; k++) { const n = (k + 1) % 8, a = R[i], b = R[i + 1]; tri(a[k], b[n], b[k]); tri(a[k], a[n], b[n]); }
+  for (let k = 1; k < 7; k++) { const a = R[0], b = R[R.length - 1]; tri(a[0], a[k + 1], a[k]); tri(b[0], b[k], b[k + 1]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return put(g, m, name, parent);
+}
+
+/**
+ * Engine's pan, ten-speed gearbox, transfer case and the DEF tank, as far as one sees them from beside the running boards (7811 shows that something dark fills the space, not what). INFERRED:
+ * the overall shapes of such castings, at the places the driveshafts, the cross members and the cab's floor leave them. Tops stay under the floor, which they once came through.
+ */
+function gearbox(root) {
+  // pan, behind the track bar and the drag link: shallow in front, the sump behind; its flange with a row of bolts
+  hull([{ x: 4.545, y0: 0.560, y1: 0.690, z0: -0.170, z1: 0.170 }, { x: 4.420, y0: 0.552, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.360, y0: 0.512, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.030, y0: 0.510, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.005, y0: 0.530, y1: 0.690, z0: -0.175, z1: 0.175 }], UM.cast(), 'oilPan', root);
+  box(4.000, 4.550, 0.655, 0.667, -0.200, 0.200, UM.frame(), 'oilPanFlange', root);
+  // bell housing, drawn in to the case, which carries ribs and a flat pan of its own
+  hull([{ x: 3.700, y0: 0.500, y1: 0.785, z0: -0.190, z1: 0.190, c: 0.070 }, { x: 3.660, y0: 0.500, y1: 0.785, z0: -0.190, z1: 0.190, c: 0.070 }, { x: 3.500, y0: 0.555, y1: 0.780, z0: -0.150, z1: 0.150, c: 0.050 }, { x: 3.000, y0: 0.560, y1: 0.775, z0: -0.145, z1: 0.145, c: 0.045 }, { x: 2.860, y0: 0.580, y1: 0.740, z0: -0.115, z1: 0.115, c: 0.045 }, { x: 2.720, y0: 0.590, y1: 0.730, z0: -0.105, z1: 0.105, c: 0.045 }], UM.cast(), 'gearbox', root);
+  for (const x of [3.42, 3.30, 3.18, 3.06]) hull([{ x: x + 0.007, y0: 0.552, y1: 0.782, z0: -0.152, z1: 0.152, c: 0.047 }, { x: x - 0.007, y0: 0.552, y1: 0.782, z0: -0.152, z1: 0.152, c: 0.047 }], UM.cast(), 'gearboxRib', root);
+  hull([{ x: 3.480, y0: 0.505, y1: 0.562, z0: -0.135, z1: 0.135, c: 0.020 }, { x: 3.020, y0: 0.505, y1: 0.562, z0: -0.135, z1: 0.135, c: 0.020 }], UM.frame(), 'gearboxPan', root); box(3.005, 3.495, 0.552, 0.561, -0.148, 0.148, UM.frame(), 'gearboxPanFlange', root);
+  // transfer case: the shaft to the rear axle leaves it at z 0.05, the one to the front axle on the driver's side; the chain between them runs in a flat housing
+  hull([{ x: 2.720, y0: 0.485, y1: 0.715, z0: -0.300, z1: 0.165, c: 0.080 }, { x: 2.640, y0: 0.470, y1: 0.725, z0: -0.310, z1: 0.175, c: 0.085 }, { x: 2.565, y0: 0.485, y1: 0.710, z0: -0.295, z1: 0.160, c: 0.080 }], UM.cast(), 'transferCase', root);
+  taper([2.575, 0.560, 0.050], [2.420, 0.560, 0.050], 0.085, 0.052, 'transferCaseTail', root); taper([2.700, 0.545, -0.225], [2.765, 0.545, -0.225], 0.062, 0.050, 'transferCaseFront', root);
+  // DEF tank on the driver's rail, clear of the running board's arms
+  hull([{ x: 2.580, y0: 0.462, y1: 0.688, z0: -0.722, z1: -0.514, c: 0.030 }, { x: 2.566, y0: 0.446, y1: 0.695, z0: -0.730, z1: -0.510, c: 0.030 }, { x: 2.234, y0: 0.446, y1: 0.695, z0: -0.730, z1: -0.510, c: 0.030 }, { x: 2.220, y0: 0.462, y1: 0.688, z0: -0.722, z1: -0.514, c: 0.030 }], UM.tank(), 'defTank', root);
+  for (const x of [2.31, 2.49]) box(x - 0.016, x + 0.016, 0.4425, 0.4455, -0.700, -0.520, UM.frame(), 'defTankStrap', root);
+}
+
 /** Axle housing seen from every side: cover, ring-gear bulge, long nose to the pinion; axis along x, the cover at -dir. */
 function diff(x, y, z, k, dir, parent) {
   const P = [[0, -0.168], [0.070, -0.167], [0.118, -0.156], [0.148, -0.132], [0.158, -0.108], [0.174, -0.104], [0.174, -0.084], [0.163, -0.078], [0.166, -0.030], [0.152, 0.030], [0.118, 0.085], [0.088, 0.135], [0.074, 0.200], [0.070, 0.245], [0.052, 0.250], [0.052, 0.290], [0, 0.290]].map(([r, h]) => new THREE.Vector2(r * k, h * k));
@@ -177,6 +205,9 @@ function frontAxle(root) {
     hose([[FX - 0.13, WY + 0.08, 0.798], [FX - 0.17, WY + 0.24, 0.720], [FX - 0.14, 0.78, 0.640], [FX - 0.12, 0.80, 0.470]], 0.007, 'brakeHose', g);
     // inner wall of the housing below the engine bay's apron, ahead of the opening (0230: the moulded liner runs down to the bumper)
     sheet((u, v) => { const x = xc + 0.125 + (FX + 0.480 - xc - 0.125) * u, y = 0.560 + 0.285 * v; return [x, y, 0.700 - 0.028 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - 0.6 * v)]; }, 14, 4, UM.tub(), 'frontLinerLower', g);
+    // its front: a wall bulging toward the tyre from the bumper's end inward, two bolts at its outer edge (0230). Without it one saw the back of the chrome from the wheel
+    sheet((u, v) => { const z = 0.952 - 0.254 * u, y = 0.552 + 0.260 * v; return [FX + 0.484 - 0.034 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - 0.5 * v) - 0.010 * v, y, z]; }, 12, 4, UM.tub(), 'frontLinerNose', g);
+    for (const y of [0.590, 0.690]) rod([FX + 0.484, y, 0.934], [FX + 0.470, y, 0.934], 0.009, UM.cast(), 'linerBolt', g, { radialSegments: 6 });
     sheet((u, v) => [FX - 0.485 + 0.165 * u, 0.560 + 0.285 * v, 0.700 - 0.020 * Math.sin(Math.PI * u)], 8, 2, UM.tub(), 'frontLinerLower', g);
     box(FX - 0.33, xc + 0.13, 0.720, 1.020, 0.470, 0.476, UM.tub(), 'frontInnerWall', g);
   });
@@ -188,6 +219,6 @@ function frontAxle(root) {
 
 export function buildUnderbody(root) {
   const g = new THREE.Group(); g.name = 'underbody'; root.add(g);
-  wheelHousings(g); frame(g); rearAxle(g); tankAndSpare(g); frontAxle(g);
+  wheelHousings(g); frame(g); gearbox(g); rearAxle(g); tankAndSpare(g); frontAxle(g);
   return g;
 }
