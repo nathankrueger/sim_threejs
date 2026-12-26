@@ -18,7 +18,8 @@ export function buildMicrowave(ctx) {
   const W = 0.440, H = 0.240, D = Math.min(0.36, bay.depth - SET - 0.03), dW = W * 0.824, TK = 0.030, FOOT = 0.010;      // 44 x 24 cm: 4 cm of room on either side, where the door's struts are, 6 cm above it (3091)
   const cx = (bay.x[0] + bay.x[1]) / 2 + 0.002, y0 = bay.y0 + 0.0003 + FOOT;
   const g = new THREE.Group(); g.userData.mergeKids = true; g.position.set(cx, y0 + H / 2, -SET); run.add(g);
-  const steel = mat('stainless'), paint = lmat('blackMatte'), std = (o) => new THREE.MeshStandardMaterial(o);
+  const steel = mat('stainless').clone(), paint = lmat('blackMatte'), std = (o) => new THREE.MeshStandardMaterial(o);
+  steel.name = 'mwSteel'; steel.metalness = 0.72; steel.color.setRGB(0.80, 0.79, 0.77);      // brushed, it scatters the lamps' light: pale strips above and below the black glass even in a dim cabinet (3091)
   // ---- body behind the front: black painted shell, light enamel cavity, glass plate on its ring
   const zb = -TK, bw = W - 0.008, bh = H - 0.008, cavW = W * 0.665, cavH = H - 0.050, cavX = -W / 2 + 0.026 + cavW / 2, cavD = D - TK - 0.03;
   for (const [w, h, d, x, y, z] of [[bw, 0.008, D - TK, 0, bh / 2 - 0.004, zb - (D - TK) / 2], [bw, 0.008, D - TK, 0, -bh / 2 + 0.004, zb - (D - TK) / 2], [0.008, bh - 0.016, D - TK, -bw / 2 + 0.004, 0, zb - (D - TK) / 2], [0.008, bh - 0.016, D - TK, bw / 2 - 0.004, 0, zb - (D - TK) / 2], [bw - 0.016, bh - 0.016, 0.008, 0, 0, -D + 0.004]]) g.add(meshBox(w, h, d, paint, [x, y, z], { r: 0.0015 }));

@@ -15,11 +15,11 @@ import { concealedHinges, punch, panHead, panCross, strip } from './hinge.js';
 // Centered at origin, face toward +z, back at z = -t/2.
 // ---------------------------------------------------------------------------
 const PANEL_IN = 0.0095;
-export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null } = {}) {   // not cached: every door gets its own boards
+export function shakerGeo(w, h, t = 0.019, { rail = null, flat = false, mid = null, grain = w > h ? 'x' : 'y' } = {}) {   // not cached: every door gets its own boards
   const r = rail ?? Math.min(0.058, Math.min(w, h) * 0.2);
   let geo;
   if (flat || w < 0.12 || h < 0.09) {
-    geo = boxGeo(w, h, t, { grain: w > h ? 'x' : 'y', r: 0.0025 });
+    geo = boxGeo(w, h, t, { grain, r: 0.0025 });
   } else {
     const inset = PANEL_IN, back = 0.0045;      // the panel, 5 mm thick, sits deep in its frame (3122, 3068: 1 cm of the lower rail's upper edge shows) and lies a little back on the inside too (3070, 3083)
     const parts = [
@@ -250,7 +250,7 @@ export function drawer(o) {
   const z0 = o.z ?? FRONT_GAP;
   slide.position.set((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, z0);
   o.run.add(slide);
-  const front = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat ?? true }), o.material || wood());
+  const front = new THREE.Mesh(shakerGeo(w, h, t, { flat: o.flat ?? true, grain: 'x' }), o.material || wood());
   front.userData.front = { id: o.id, move: slide, w, h, t };
   front.position.z = t / 2;
   front.castShadow = true; front.receiveShadow = true;

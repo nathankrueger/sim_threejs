@@ -7,8 +7,8 @@ import { outline, Solid } from './outline.js';
 
 /** pin in the range's frame (y from the counter top); z of the panes' edges when shut; half their width; glass thickness */
 export const COVER = { pin: [-0.0110, -0.4625], z: [-0.4030, -0.2155, -0.2103, -0.0305], half: 0.2465, th: 0.0040, armX: [0.2310, 0.2455] };
-/** black bar along the front pane's front edge: an angle that closes the frame's front while the cover is shut, 38 mm deep and 25 high (3098, 3101, 6178). Folded over it stands up in front of the slotted rail and hides it (3099) */
-const BAR = { half: 0.2490, front: 0.0075, h: 0.0250, t: 0.0015 };
+/** black bar along the front pane's front edge: an angle that closes the frame's front while the cover is shut, 38 mm deep and 25 high, its front leaning out by `lean` toward the lower edge (3098, 3101, 6178). Folded over it stands up in front of the slotted rail and hides it (3099) */
+const BAR = { half: 0.2490, front: 0.0075, h: 0.0250, t: 0.0015, lean: 0.0030 };
 
 const ROUND = 0.0090;              // corners of the panes
 const SHUT = 0.70, UP = 0.46;      // what lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
@@ -35,7 +35,7 @@ export function buildCover(g, top) {
   const barrel = (s, k) => [new THREE.CylinderGeometry(0.0026, 0.0026, 0.0140, 14).rotateZ(Math.PI / 2), [s * (X - 0.0265) + k * 0.0155, 0, 0]], link = (s, k, dir) => box(s * (X - 0.0265) + k * 0.0155 - 0.0070, s * (X - 0.0265) + k * 0.0155 + 0.0070, -AX - th - 0.0011, 0, dir > 0 ? 0.0010 : -0.0022, dir > 0 ? 0.0022 : -0.0010);
   const at = ([q, p]) => [q, [p[0], p[1] + up + AX, p[2] + zm - pz]], add = (to, list, name) => { const m = new THREE.Mesh(mergeAt(list), black); m.name = name; m.castShadow = m.receiveShadow = true; to.add(m); return m; };
   add(rear, [...parts, ...[-1, 1].flatMap((s) => [...leaf(s, -1, -AX), barrel(s, -1), barrel(s, 1), link(s, -1, -1), link(s, 1, -1)].map(at))], 'cooktopCoverPlate');
-  const bar = (() => { const { half, front, h, t } = BAR, y = -AX, z0 = b1 - zm, z1 = front - zm, c = 0.0007, side = new THREE.Shape([[z0 - 0.0060, y - th - t], [z0 - 0.0060, y - th - 0.0002], [z0, y - th - 0.0002], [z0, y], [z1 - c, y], [z1, y - c], [z1, y - h], [z1 - t, y - h], [z1 - t, y - th - t]].map((q) => new THREE.Vector2(...q)));      // a lip under the glass, the flat top, the turned-down front
+  const bar = (() => { const { half, front, h, t, lean } = BAR, y = -AX, z0 = b1 - zm, z1 = front - zm, c = 0.0007, side = new THREE.Shape([[z0 - 0.0060, y - th - t], [z0 - 0.0060, y - th - 0.0002], [z0, y - th - 0.0002], [z0, y], [z1 - c, y], [z1, y - c], [z1 + lean, y - h + c], [z1 + lean - 0.0004, y - h], [z1 + lean - t, y - h], [z1 - t, y - th - t]].map((q) => new THREE.Vector2(...q)));      // a lip under the glass, the flat top, the turned-down front
     return new THREE.ExtrudeGeometry(side, { depth: 2 * half, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(half, 0, 0); })();
   const front = add(mid, [...[-1, 1].flatMap((s) => [...leaf(s, 1, -AX), barrel(s, 0), link(s, 0, 1)]), [bar]], 'cooktopCoverHinge');
   let print = null;

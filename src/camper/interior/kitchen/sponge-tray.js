@@ -4,7 +4,7 @@ import { mat } from '../../../core/materials.js';
 import { boxGeo, lmat, mergeAt } from '../kit.js';
 
 export function spongeTray(run, pivot, h, w, [cx, yLow]) {
-  const L = w - 0.008, D = 0.052, H = 0.078, t = 0.0022, y0 = 0.0290, yT = y0 + H, white = new THREE.MeshStandardMaterial({ name: 'trayPlastic', color: 0xeef1f3, roughness: 0.32 });
+  const L = w - 0.008, D = 0.052, H = 0.078, t = 0.0022, y0 = 0.0255, yT = y0 + H, white = new THREE.MeshStandardMaterial({ name: 'trayPlastic', color: 0xeef1f3, roughness: 0.32 });
   // one thin moulding: its back upright on the front's inner side, the bottom rounded into both walls, the inner wall lower and leaning out, a rolled lip all round; the ends are closed (owner, 722: as wide as the opening)
   const sec = [[-0.0008, yT], [-0.0008, y0 + 0.010], ...Array.from({ length: 6 }, (_, i) => { const a = (i + 1) / 6 * Math.PI / 2; return [-0.0008 - 0.010 * (1 - Math.cos(a)), y0 + 0.010 - 0.010 * Math.sin(a)]; }), ...Array.from({ length: 6 }, (_, i) => { const a = i / 5 * 1.25; return [-D + 0.016 - 0.010 * Math.sin(a), y0 + 0.010 - 0.010 * Math.cos(a)]; }), [-D - 0.002, y0 + H * 0.66]];
   const off = (k) => sec.map(([z, y], i) => { const a = sec[Math.max(0, i - 1)], b = sec[Math.min(sec.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [z + (b[1] - a[1]) / l * k, y - (b[0] - a[0]) / l * k]; }), ring = [...off(0), ...off(t).reverse()], sh = new THREE.Shape(ring.map(([z, y]) => new THREE.Vector2(z, y)));

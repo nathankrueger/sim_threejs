@@ -42,7 +42,7 @@ function weave() {
   const N = 256, T = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N); let q = 9; const rnd = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
   const threads = () => Array.from({ length: T }, () => ({ k: (rnd() ** 2) * (rnd() < 0.5 ? -9 : 9), p: rnd() * 6.283, f: 1 + (rnd() * 2 | 0) })), warp = threads(), weft = threads(), tone = (t, along) => t.k * (0.55 + 0.45 * Math.sin(along / N * 6.283 * t.f + t.p));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const over = ((x >> 2) + (y >> 2)) & 1, t = over ? (y & 3) : (x & 3), v = 243 - (t === 0 || t === 3 ? 13 : 0) - over * 5 + (over ? 1 : 0.35) * tone(weft[y >> 2], x) + (over ? 0.35 : 1) * tone(warp[x >> 2], y), k = (y * N + x) * 4;
+    const over = ((x >> 2) + (y >> 2)) & 1, t = over ? (y & 3) : (x & 3), v = 243 - (t === 0 || t === 3 ? 13 : 0) - over * 5 + (over ? 1 : 0.35) * tone(weft[y >> 2], x) + (over ? 0.15 : 0.40) * tone(warp[x >> 2], y), k = (y * N + x) * 4;
     im.data[k] = v; im.data[k + 1] = v - 2; im.data[k + 2] = v - 6; im.data[k + 3] = 255;
   }
   g.putImageData(im, 0, 0); weaveTex = new THREE.CanvasTexture(c); weaveTex.colorSpace = THREE.SRGBColorSpace; weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping; weaveTex.anisotropy = 8;
