@@ -17,7 +17,7 @@ export const BODY = {
   draft: 0.042,             // lower mold draft
   crown: 0.005,             // outward bow of the upper side panel
   rRear: 0.106, rNose: 0.105, rSlope: 0.095, rRoof: 0.088, rBottom: 0.05, rLow: 0.022, rFront: 0.028,   // edge radii
-  roof: { edge: 1.10, soft: 0.03, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable
+  roof: { edge: 1.10, soft: 0.03, side: 0.19, step: [0.64, 0.68], stepH: [0.040, 0.004], gable: 0.055, rearEdge: 0.010 },   // above the side edge: shoulder slope, step (it dies out at the top of the nose: 1518), gable, radius of its rear edge
   front: { crease: 1.05, mid: [1.326, 1.367], side: [1.290, 1.360] },                             // x of the lower front wall at the wing's underside and at the cabover's: middle, outer corner
   rearProud: 0.018,
   belt: { from: 0.033, to: 0.057, flush: 3.05, deep: 0.75, back: 0.007 },
@@ -235,7 +235,10 @@ export function buildBodyGeometry(corners, cornerRadii, edgeRadii, { nPhi = 15, 
   // The rear wall's proud outer zones: wall, both rolled edges and all move straight back, and the flat roof takes up the difference. `rear`: how much of it in the lower corner, where
   // it runs out round the column. Faded out inside the roundings it left creases and a notch, below (22 mm roll) as well as above (user, 2026-12-24)
   // x: straight forward · y: straight up (roof: from the nose, where the rise sets in above the ledge, to the rounded rear edge)
-  const relief = (p, z, [e, i1, t], i) => ({ x: (p.rear ?? +(i1 === 9)) * -rearOut(z, p.y) + (swept[i] ? front(p.y, z) : 0), y: e >= 6 && e <= 8 ? roofRise(p.x, z) * (e === 6 ? ss(p.y, C.seam.frontY + 0.066, C.seam.frontY + 0.24) : 1) : 0 });
+  // The raised middle of the roof ends over the rear wall in an upright face with a tight edge, 1 cm (5813, 8489, 8330 and 5597: seen from below the edge stands at y 3.44 in all four, within 5 mm); the shoulders
+  // beside it keep the wide one. The rounding is drawn in toward its own corner, and lets go where the step ends the middle
+  const [Ix, Iy] = corners[9], tight = (e, i1, z) => (e === 8 && i1 === 9 ? (BODY.roof.rearEdge / cornerRadii[9] - 1) * (1 - ss(Math.abs(z), 0.61, BODY.roof.step[1])) : 0);      // 0.61: let go at the step's own start, the two bends met in a crease
+  const relief = (p, z, [e, i1, t], i) => ({ x: tight(e, i1, z) * (p.x - Ix) + (p.rear ?? +(i1 === 9)) * -rearOut(z, p.y) + (swept[i] ? front(p.y, z) : 0), y: tight(e, i1, z) * (p.y - Iy) + (e >= 6 && e <= 8 ? roofRise(p.x, z) * (e === 6 ? ss(p.y, C.seam.frontY + 0.066, C.seam.frontY + 0.24) : 1) : 0) });
   for (let i = 0; i < N; i++) {
     const [e0, e1, t] = base.edge[i], R = edgeRadii[e0] + (edgeRadii[e1] - edgeRadii[e0]) * ss(t, 0, 1);      // eased: in a straight line from one radius to the other it left a kink where the bend begins
     const side = (s, k) => {
