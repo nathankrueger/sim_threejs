@@ -35,7 +35,7 @@ export function catchGeo() {
 }
 /** the tongue under the bar; pressing the button draws it in by TONGUE metres */
 export const TONGUE = 0.012, tongueGeo = () => plain(rbox(0.0220, 0.0070, 0.038, null, { r: 0.0022 }).geometry.clone().translate(-WALL.x + 0.0240, 0.0276, 0));
-export const BUTTON = { at: [-WALL.x + 0.0250, -0.0072, 0], tilt: -0.35 };
+export const BUTTON = { at: [-WALL.x + 0.0235, -0.0068, 0], tilt: -0.35 };
 /** the button, its face toward +x: a flat cap with a rounded edge and five ribs for the thumb */
 export function buttonGeo() {
   const cap = new THREE.LatheGeometry([[0, 0.0050], [0.0108, 0.0050], [0.0128, 0.0042], [0.0138, 0.0026], [0.0138, -0.0060]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 32).rotateZ(-Math.PI / 2);

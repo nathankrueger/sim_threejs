@@ -13,7 +13,7 @@ test('it stays shut, at 15, 30 and 45 degrees; freed by the button it hangs only
 test('the bar comes past the button and stays above the blinds and within the shaft', () => {
   for (const t of ways) { const q = bowAt(t), [x, y] = middle(q, BAR.mid);
     assert.ok(y - BAR.r > -0.0625, `at ${t} the bar is at the blinds (${y.toFixed(4)})`); assert.ok(x - BAR.r > -WALL.x + 0.005 && q.peg[0] < WALL.x - 0.03, `at ${t} it touches a wall`);
-    // the button leans forward: its collar reaches 29.5 mm from the wall and up to 11 mm, its face 34.5 mm and up to 4 mm (heki-bow.js, catchGeo, buttonGeo)
-    for (const [out, up] of [[0.0295, 0.0110], [0.0345, 0.0045]]) if (y - BAR.r * 0.92 < up && y > -0.030) assert.ok(x - BAR.r > -WALL.x + out + 0.0005, `at ${t} it runs into the button (${x.toFixed(4)}, ${y.toFixed(4)})`); }
+    // the button leans forward: its collar reaches 29.5 mm from the wall and up to 11 mm, its face 33 mm and up to 4.5 mm (heki-bow.js, catchGeo, buttonGeo)
+    for (const [out, up] of [[0.0295, 0.0110], [0.0330, 0.0048]]) if (y - BAR.r * 0.92 < up && y > -0.030) assert.ok(x - BAR.r > -WALL.x + out + 0.0005, `at ${t} it runs into the button (${x.toFixed(4)}, ${y.toFixed(4)})`); }
   for (const [x, y] of HOOKED) assert.ok(ways.some((s) => Math.hypot(guideAt(s)[0] - x, guideAt(s)[1] - y) < 0.0095), 'a hook branches off the guide');
 });

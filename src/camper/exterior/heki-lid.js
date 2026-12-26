@@ -44,9 +44,9 @@ export function hekiInner(glass, y) {
 }
 /** The grey rim between the two panes, all round, with small ribs along the short sides (the owner's picture from above, 2026-12-26); the bow's rails are screwed to it from below. */
 export function hekiRim(y) {
-  const outer = (v) => ring(RIM, CREST, 0.36 * (y - Y_RIM) / 0.054, 0.0034, () => v), inner = (v) => roundQuad(-0.2050, 0.2900, 0.3335, 0.3335, 0.016, 0.016, N).map(([x, z]) => [x, v, z]), flat = ringLoft([outer(y), inner(y), inner(y - 0.0022), outer(y - 0.0022)], open);
+  const outer = (v) => ring(RIM, CREST, 0.36 * (y - Y_RIM) / 0.054, 0.0034, () => v), inner = (v) => roundQuad(-0.2050, 0.2900, 0.3335, 0.3335, 0.016, 0.016, N).map(([x, z]) => [x, v, z]), thin = () => inner(y - 0.0011), flat = [ringLoft([outer(y), thin()], open), ringLoft([thin(), outer(y - 0.0022)], open)];      // it tapers to nothing: an edge of 2 mm caught the sky in a row of dashes
   const ribs = [-1, 1].flatMap((s) => [-0.150, -0.040, 0.070, 0.180].map((x) => new THREE.BoxGeometry(0.0016, 0.0100, 0.0260).translate(x, y + 0.0045, s * 0.3520)));
-  return mesh(mergeGeometries([flat, ...ribs].map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; })), new THREE.MeshStandardMaterial({ name: 'hekiRim', color: 0xbfc6c4, roughness: 0.45 }), 'hekiRim');
+  return mesh(mergeGeometries([...flat, ...ribs].map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; })), new THREE.MeshStandardMaterial({ name: 'hekiRim', color: 0xbfc6c4, roughness: 0.45 }), 'hekiRim');
 }
 /** The shaft's wall from outside, 4 mm thick: seen from the roof over the open lid's edge. Its inner face belongs to the room's light (heki-inside.js). */
 export function hekiWall({ x, z }, top) {
