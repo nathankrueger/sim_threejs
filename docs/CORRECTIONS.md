@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 474** · screenshots sent: **305** · videos sent: **4** · as of message 746, 2026-12-26 10:24
+**Fixes suggested by human: 480** · screenshots sent: **310** · videos sent: **4** · as of message 755, 2026-12-26 13:06
 
-That is 474 corrections in 746 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 424 of the 746 messages, or 57%, contain at least one.
+That is 480 corrections in 755 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 429 of the 755 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 458 |
+| fixed: the code, the notes or a commit shows it | 464 |
 | fixed?: probably, but nothing on record proves it | 15 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **474** |
+| **Total** | **480** |
 
 ## By day
 
@@ -30,24 +30,24 @@ How things are counted:
 | Wed 23 Dec | 363 | 152 | 245 |
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
-| Sat 26 Dec (until 10:24) | 7 | 6 | 5 |
-| **Total** | **746** | **305** | **474** |
+| Sat 26 Dec (until 13:06) | 16 | 11 | 11 |
+| **Total** | **755** | **310** | **480** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
+| Camper shell, roof and trim | 50 | – |
 | Cabinets and drawers | 49 | – |
-| Camper shell, roof and trim | 49 | – |
 | Truck body | 47 | – |
-| Camera, walking, performance | 40 | 1 |
+| Camera, walking, performance | 41 | 1 |
 | Lights and lighting | 37 | – |
 | Kitchen | 34 | – |
-| Bed and cabover | 28 | – |
+| Bed and cabover | 30 | – |
 | Truck cab | 27 | – |
+| Buttons and controls (UI) | 24 | – |
 | Entry and screen door | 24 | – |
-| Buttons and controls (UI) | 23 | – |
-| Windows and skylight | 20 | – |
+| Windows and skylight | 21 | – |
 | Bath | 17 | – |
 | Dinette | 17 | – |
 | Propane and outside hatches | 16 | – |
@@ -56,7 +56,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **474** | **1** |
+| **Total** | **480** | **1** |
 
 ## Repeat offenders
 
@@ -81,7 +81,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-36 of the 474 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+37 of the 480 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -107,6 +107,7 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "OK this is pretty goddamn impressive Claude" (23 December, message 428: not a correction, kept for morale)
 - "model is looking beuatiful … you should now be proud … and you did blow opus 5.5 out of the water" (23 December, messages 451 to 453: morale again)
 - "it fucks up when i light the stove" (24 December, message 642)
+- "it was sharp and now it looks like ass" (26 December, message 755)
 
 ## The log
 
@@ -588,9 +589,15 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 472 | 12-26 09:37 | 742 | if i go all the way flat, this should not happen | Camera, walking, performance | fixed |
 | 473 | 12-26 10:08 | 743 | please imporve the accuracy of the skylight handle. there is a litle button you press to free it, then pull down on the handle to make the light go up. | Windows and skylight | fixed |
 | 474 | 12-26 10:08 | 743 | the toilet paper cover does not move, its fixed in place | Bath · invented | fixed |
+| 475 | 12-26 12:37 | 747 | the gap between the white and the roof carpet with wood peeking throuhg is wrong. | Bed and cabover | fixed |
+| 476 | 12-26 12:37 | 747 | whatever that black thing is, it should not be there | Bed and cabover · invented | fixed |
+| 477 | 12-26 12:38 | 748 | why is only one of these butons selectable | Buttons and controls (UI) | fixed |
+| 478 | 12-26 12:45 | 749 | the button looks like this, not whatever you made. the handle comes under the button after it's depressed | Windows and skylight | fixed |
+| 479 | 12-26 13:03 | 750 | the blue light ont he backup camera should be a little more noticable | Camper shell, roof and trim | fixed |
+| 480 | 12-26 13:06 | 752 | why does the resolution drop with time? | Camera, walking, performance | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=746` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=755` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **746** (2026-12-26 10:24).
+Last message covered: **755** (2026-12-26 13:06).
