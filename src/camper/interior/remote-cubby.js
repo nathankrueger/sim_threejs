@@ -24,7 +24,9 @@ export function buildRemoteCubby(ctx) {
   add(edging(x, y, 0.0088, 0.0340), wood(), 'cubbyEdging', run);      // always there: the door's hinges are screwed to it
   const brown = new THREE.MeshStandardMaterial({ name: 'catchBrown', color: 0x4a2a1c, roughness: 0.5 }), top = y[1] - 0.0012;
   add(mergeAt([[boxGeo(0.0290, 0.0030, 0.0150, { r: 0.0008, tile: 1 }), [1.6000, top - 0.0015, -0.0440]], ...[-1, 1].map((s) => [boxGeo(0.0112, 0.0150, 0.0120, { r: 0.0026, tile: 1 }), [1.6000 + s * 0.0072, top - 0.0100, -0.0440]])]), brown, 'cubbyCatch');
-  { const s = add(mergeAt([[boxGeo(0.0300, 0.0100, 0.0012, { tile: 1 }), [0, 0, -0.0006]], [boxGeo(0.0036, 0.0060, 0.0110, { r: 0.0010, tile: 1 }), [0, 0, -0.0062]]]), lmat('hingeNickel'), 'cubbyStrike', door.pivot); s.position.set(1.6000 - 1.4007, 1.9235 - 1.78675, 0); }
+  { // on the door the dark tongue that snaps between the rollers, held by one bright pan-head screw toward the door's free edge
+    const at = [1.6000 - 1.4007, 1.9235 - 1.78675, 0], tongue = add(mergeAt([[boxGeo(0.0290, 0.0110, 0.0014, { r: 0.0005, tile: 1 }), [0.0070, 0, -0.0007]], [boxGeo(0.0036, 0.0084, 0.0100, { r: 0.0010, tile: 1 }), [0, 0, -0.0060]], [boxGeo(0.0062, 0.0084, 0.0036, { r: 0.0016, tile: 1 }), [0, 0, -0.0104]]]), lmat('black'), 'cubbyStrike', door.pivot); tongue.position.set(...at);
+    add(new THREE.LatheGeometry([[0.0043, 0], [0.0040, 0.0013], [0.0028, 0.0023], [0, 0.0027]].map((q) => new THREE.Vector2(...q)), 18).rotateX(-Math.PI / 2), lmat('hingeNickel'), 'cubbyStrikeScrew', door.pivot).position.set(at[0] + 0.0145, at[1], at[2] - 0.0014); }
 
   const rc = jackRemote(ctx.app); g.add(rc.group);
   // It lies on its back along the opening, its head to the rear, its right side with the clip toward you, the front edge 9 cm behind the wood; 11.2 cm long, 2.55 high (3070)
