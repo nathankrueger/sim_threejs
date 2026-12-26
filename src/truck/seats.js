@@ -47,7 +47,7 @@ function frontCushion() {
     add(panel(b, { A: m(insF), B: m(seamR), edges: ['seam', 'stitch', 'cut', 'seam'], puff: 0.005, size: [0.030, 0.020] }), TAN, 'cushionStrip');
     add(panel(b, { A: m(seamB), B: m(line(low, turn)), E: m(line(rim(th1, th2))), soft: ([u, v]) => [u, Math.sign(v) * Math.max(Math.abs(v), hook(u))], edges: ['stitch', 'seam', 'cut', 'cut'], puff: 0.004, size: [0.020, 0.015] }), BLK, 'cushionBolster');
     add(panel(b, { A: m(lowL), B: m(hem), C: m(sideEnd), E: m(turnL), edges: ['stitch', 'cut', 'cut', 'stitch'], puff: 0.002, size: [0.030, 0.030] }), BLK, 'cushionFlank');
-    add(threads(b, m(seamR), 0.0070 * s, { t0: 0.01, t1: 0.975 }), LT, 'stitch'); add(threads(b, m(seamR), -0.0060 * s, { t0: 0.01, t1: 0.95, puff: 0.005 }), DK, 'stitch');
+    add(threads(b, m(seamR), 0.0046 * s, { t0: 0.01, t1: 0.995 }), LT, 'stitch'); add(threads(b, m(seamR), -0.0038 * s, { t0: 0.01, t1: 0.985, puff: 0.005 }), DK, 'stitch');
     add(threads(b, m(line(low, turn)), 0.0055 * s, { t1: 0.97, puff: 0.002 }), LT, 'stitch');
   }
   return out;
@@ -86,7 +86,7 @@ function frontBack() {
     add(panel(b, { A: m(line(leaf, shoulder)), B: m(sideA), E: m(cap), soft: ([u, v]) => [u, Math.sign(v) * Math.max(Math.abs(v), neckline(u))], edges: ['stitch', 'seam', 'cut', 'pipe'], puff: 0.004, size: [0.024, 0.014] }), BLK, 'backSide');
     add(panel(b, { A: m(sideA), B: m(join(line(sideB), line(rear), line(up).len / sideA.len)), edges: ['stitch', 'seam', 'cut', 'pipe'], puff: 0.003, size: [0.018, 0.030] }), BLK, 'backFlank');
     add(panel(b, { A: m(line(sideB)), B: m(line(rearLow)), edges: ['stitch', 'pipe', 'cut', 'pipe'], puff: 0.003, size: [0.020, 0.035] }), BLK, 'backFlankLow');
-    add(threads(b, m(line(leaf)), 0.0070 * s, { t0: 0.10, t1: 0.985 }), LT, 'stitch'); add(threads(b, m(line(leaf)), -0.0060 * s, { t0: 0.10, t1: 0.96, puff: 0.006 }), DK, 'stitch');
+    add(threads(b, m(line(leaf)), 0.0050 * s, { t0: 0.10, t1: 0.997 }), LT, 'stitch'); add(threads(b, m(line(leaf)), -0.0034 * s, { t0: 0.10, t1: 0.985, puff: 0.006 }), DK, 'stitch');
     add(threads(b, m(sideA), 0.0055 * s, { t0: 0.06, t1: 0.97, puff: 0.003 }), LT, 'stitch'); add(threads(b, m(line(sideB)), 0.0055 * s, { t0: 0.06, t1: 0.96, puff: 0.003 }), LT, 'stitch');
   }
   const shellRim = line(rearLow, rear, [tip, P(0.7), P(0.5), P(0.25), P(0)], [P(0), [top, 0.12]]);
@@ -156,10 +156,10 @@ const mesh = (parent, g, m, name) => { const o = new THREE.Mesh(g, typeof m === 
 const put = (parent, o, x, y, z, name) => { o.position.set(x, y, z); o.name = name; parent.add(o); return o; };
 const fill = (parent, parts) => { for (const [g, m, name] of parts) mesh(parent, g, m, name); };
 
-/** guide of a headrest post: a flat pad 6 × 3.4 cm, 1.4 cm high, its front sloping down */
+/** guide of a headrest post: a flat pad 4.3 × 3.0 cm, 1.4 cm high, its front sloping down (5488) */
 let _guide = null; const guideGeo = () => (_guide ||= (() => {
   const ring = (x0, x1, w, y) => Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 0.55; return [(x0 + x1) / 2 + Math.sign(c) * Math.abs(c) ** e * (x1 - x0) / 2, y, Math.sign(s) * Math.abs(s) ** e * w / 2]; });
-  return skinOf([ring(-0.0290, 0.0330, 0.0350, -0.0090), ring(-0.0290, 0.0330, 0.0350, 0.0010), ring(-0.0282, 0.0300, 0.0340, 0.0045), ring(-0.0265, 0.0190, 0.0320, 0.0082), ring(-0.0230, 0.0130, 0.0280, 0.0098), ring(-0.0050, 0.0010, 0.0060, 0.0102)], [0, -0.02, 0]);
+  return skinOf([ring(-0.0190, 0.0240, 0.0300, -0.0090), ring(-0.0190, 0.0240, 0.0300, 0.0010), ring(-0.0184, 0.0224, 0.0292, 0.0045), ring(-0.0170, 0.0145, 0.0274, 0.0082), ring(-0.0145, 0.0100, 0.0240, 0.0098), ring(-0.0040, 0.0010, 0.0060, 0.0102)], [0, -0.02, 0]);
 })());
 /** Belt buckle: slim black body with a groove under its cap and a recessed field of raised lettering, red push button sunk between dark rims, flat strap below (7874, 5488). Origin at the top centre; `len`: its height. */
 function buckle(parent, x, y, z, lean, stalk = 0.16, len = 0.072, foot = 0) {      // foot: how far its anchor reaches over to the seat's side, out of sight
@@ -222,7 +222,7 @@ function buildFrontSeats(root, floorY) {
     }
     const h = new THREE.Group(); h.name = 'headrest'; h.position.set(0.0700, 0.621, 0); h.rotation.z = -0.2825; b.add(h); fill(h, hd);
     for (const z of [-0.069, 0.069]) {                           // polished posts, each in a low black guide lying on the shoulder panel (5488)
-      let u = 0.50; while (u < 0.75 && BACK(u, z)[0] > 0.004) u += 0.002; const P = BACK(u, z), N = BACK.normal(u, z), q = put(b, new THREE.Mesh(guideGeo(), TM.satinBlack()), P[0] + N.x * 0.0040, P[1] + N.y * 0.0040, z, 'headrestGuide'); q.rotation.z = Math.atan2(-N.x, N.y) * 0.75; q.castShadow = q.receiveShadow = true;
+      let u = 0.50; while (u < 0.75 && BACK(u, z)[0] > 0.010) u += 0.002; const P = BACK(u, z), N = BACK.normal(u, z), q = put(b, new THREE.Mesh(guideGeo(), TM.satinBlack()), P[0] + N.x * 0.0012, P[1] + N.y * 0.0012, z, 'headrestGuide'); q.rotation.z = Math.atan2(-N.x, N.y) * 1.15; q.castShadow = q.receiveShadow = true;
       const t = cylinderBetween([P[0] - 0.017, P[1] - 0.05, z], [P[0] + 0.032, P[1] + 0.095, z], 0.0068, TM.postChrome(), { radialSegments: 18 }); t.name = 'headrestPost'; b.add(t);
     }
     buckle(g, -0.092, Y0 + 0.043, -0.2350, -0.44, 0.13, 0.072, 0.040);
