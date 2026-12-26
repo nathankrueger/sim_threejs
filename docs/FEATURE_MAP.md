@@ -172,7 +172,7 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 ## Corrections from the user and the photos, 2026-12-23
 - Fuse panel door: hinged on its rear edge, next to the furnace grille, swings sideways (3105, 3106).
 - Removable step: hangs behind two small catches that stay on the camper wall (3057; user).
-- Bed opening: low only in the middle; the sill steps up on both sides, over the counter end and over the dinette bench (3105, 3085; user).
+- Bed opening: low only in the middle; the sill steps up on both sides, over the counter end and over the dinette bench, each step with a short slanting board in its corner (3105, 3085, 3103; user). One file for each part of the bed: `interior/bed/`.
 - Toilet: white ball with a thin black seal; flushing leaves a full round black hole (3074; user).
 - Toilet paper: under a white curved splash hood on the rear corner of the bath (3073, 3074; user).
 - Entry door windows: dark pleated cloth shades that slide up and down, wide folds at the top, gathered at the bottom (3092, 3093; user).

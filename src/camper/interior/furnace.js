@@ -1,22 +1,16 @@
-// 20,000 BTU auto-light furnace under the rear dinette bench: two round floor
-// registers on the bench face (5576), ignition sequence (blower purge → igniter
-// → burner whoosh), blower + burner sound, and a warm air shimmer while
-// sys.furnaceRunning (driven by the thermostat in panels.js).
+// The 20,000 BTU furnace in the front dinette bench: louvred grille in the bench's face, left half of the converter's one-piece plate (converter.js → ctx.furnaceGrille), a round vent to the right of it
+// and one in the rear bench (3104, 3105, 3102, 2818). Runs as the thermostat asks (sys.furnaceRunning, panels.js): blower, igniter, burner, their sounds, and a shimmer of warm air before the outlets.
 import * as THREE from 'three';
 import { registerInteractable } from '../../core/interact.js';
 import { noiseLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { Smoother } from '../../core/anim.js';
-import { K, lmat, roundVent } from './kit.js';
+import { roundVent } from './kit.js';
 import { DINETTE } from './dinette.js';
 
 export function buildFurnace(ctx) {
   const { app, root } = ctx;
-  // front-bench aisle face (3104/3105): the louvered grille is the left half of the one-piece
-  // converter faceplate (dinette.js → ctx.furnaceGrille); the round vent sits to its right
-  const z = DINETTE.zA + 0.002;
-  let grille = ctx.furnaceGrille;
-  if (!grille) { grille = new THREE.Group(); grille.position.set(0.58, K.F + 0.17, z); grille.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.01), lmat('black'))); root.add(grille); }
+  const z = DINETTE.zA + 0.002, grille = ctx.furnaceGrille;
   const register = (x, y, r) => { const v = roundVent(r, { slant: -0.75, screws: false }); v.name = 'furnaceVent'; v.position.set(x, y, z - 0.002); root.add(v); return [v, v.children[0]]; };
   const [vent, vf] = register(1.2035, 1.8680, 0.069);
   register(-0.172, 1.5500, 0.067);      // both of one size, their places from 3104, 3105, 3102 and 2818
