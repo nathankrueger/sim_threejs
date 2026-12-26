@@ -66,7 +66,7 @@ const wireMesh = (over) => { const w = 0.1815, h = 0.1310, o = labelPlane(w, h +
 
 export function waterHeater(app, group) {
   // tones against the wall beside them: door 0.75 to 0.85 and of the same hue (8489, 5683), the pan's rim a third, its bottom and the burner's cover a fifth (3062)
-  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xd4d2cb), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xa9abaa, metalness: 0.45, roughness: 0.36, side: THREE.DoubleSide }), { name: 'galvanised' }));
+  const s = OPENINGS.compartments.waterHeater, paint = skinOf(0xd4d2cb), white = std(0xe4e3de, 0.42), galv = boxMat(Object.assign(new THREE.MeshStandardMaterial({ map: bareAluMat().map, color: 0xd2d4d3, metalness: 0.82, roughness: 0.27, side: THREE.DoubleSide }), { name: 'galvanised' }));
   const HX = 0.1830, HY = 0.1310, hx = 0.0605, hy = 0.0968;                            // the hole with the mesh: size and middle in the door
   let clicks = null, poseBail = null;
   const H = buildHatch(app, group, s, { id: 'waterHeater', label: 'Water heater door (Suburban)', hinge: 'bottom', depth: 0.10, r: 0.05, cutDepth: 0.075, noLiner: true, openAngle: 3.08, onMove: (t) => poseBail?.(t), bounce: 0.42, duration: 1.1,
@@ -102,7 +102,7 @@ export function waterHeater(app, group) {
   { // pan and flange, drawn from one sheet; the bottom is dented a little round the holes
     const bot = new THREE.ShapeGeometry(roundedRectShape(PW - 0.050, PH - 0.050, PR - 0.0250), 10).translate(0, 0, ZB);
     seen.add(mesh(uvs(joined([bot, ringSweep(PW, PH, PR, [[-0.0250, ZB], [-0.0150, ZB + 0.0016], [-0.0085, ZB + 0.0075], [-0.0060, ZB + 0.0170], [-0.0030, -0.0120], [-0.0008, -0.0040], [0.0030, 0.0002], [0.0085, 0.0014], [0.0255, 0.0014], [0.0262, 0.0008], [0.0262, -0.0010]], 9, 0.9)])).translate(PX, PY, 0), galv, 'heaterPan')); }
-  const K = new Kit(), S = new Kit(), steel = std(0x9ea3a5, 0.40, 0.55), dull = std(0x9a9d9b, 0.44, 0.50), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.6, rr * 0.6, 0.0003), [x, y, z + 0.0020]); };
+  const K = new Kit(), S = new Kit(), steel = std(0xc6cacc, 0.26, 0.85), dull = std(0xbdc0be, 0.32, 0.80), dark = std(0x141516, 0.62), tarnish = std(0x6e6a5e, 0.52, 0.45), screwAt = (k, x, y, z, rr = 0.0042) => { k.add(steel, turned([[0, 0.0020], [rr * 0.55, 0.0018], [rr, 0.0006], [rr, 0]].reverse(), 14), stand([x, y, z], OUT)); k.add(dark, new THREE.BoxGeometry(rr * 0.6, rr * 0.6, 0.0003), [x, y, z + 0.0020]); };
   for (const [x, y] of [[-0.130, 0.187], [-0.0118, 0.187], [0.1062, 0.188], [-0.1945, 0.1165], [-0.1910, -0.0020], [-0.1850, -0.1185], [0.1745, 0.1210], [0.1755, 0.0028], [0.1762, -0.1145]].map(([x, y]) => [THREE.MathUtils.clamp(x, -0.1810, 0.1650), Math.min(y, 0.1800)])) screwAt(K, x, y, 0.0013);
   // folded burner cover under its open hood; a second sheet with two screws lies along the joint
   const flat = (x0, x1, y0, y1, z, t = 0.001) => new THREE.BoxGeometry(x1 - x0, y1 - y0, t).translate((x0 + x1) / 2, (y0 + y1) / 2, z);
