@@ -1,79 +1,100 @@
 {
- "made": "2026-12-24",
+ "made": "2026-12-26",
  "visits": [
   {
    "kind": "pc",
+   "rate": 1000,
+   "open": 11,
+   "openMB": 45.2,
+   "full": 11.1,
+   "fullMB": 45.2,
+   "files": 31
+  },
+  {
+   "kind": "pc",
    "rate": 50,
-   "open": 25.3,
-   "openMB": 27.5,
-   "full": 28,
-   "fullMB": 44.2,
-   "files": 81
+   "open": 11,
+   "openMB": 48.1,
+   "full": 11.4,
+   "fullMB": 48.1,
+   "files": 31
   },
   {
    "kind": "pc",
    "rate": 10,
-   "open": 41.3,
-   "openMB": 16.9,
-   "full": 63,
-   "fullMB": 44.2,
-   "files": 72,
+   "open": 14.7,
+   "openMB": 18.2,
+   "full": 36,
+   "fullMB": 45.2,
+   "files": 31,
    "worked": true
   },
   {
    "kind": "pc",
    "rate": 3.5,
-   "open": 47.3,
+   "open": 32.7,
    "openMB": 14.4,
-   "full": 115,
-   "fullMB": 44.2,
-   "files": 72,
+   "full": 103,
+   "fullMB": 45.2,
+   "files": 31,
+   "worked": true
+  },
+  {
+   "kind": "pc",
+   "rate": 1.6,
+   "open": 69.4,
+   "openMB": 14,
+   "full": 225,
+   "fullMB": 45.2,
+   "files": 31,
    "worked": true
   },
   {
    "kind": "phone",
+   "rate": 1000,
+   "open": 8.6,
+   "openMB": 17.5,
+   "full": 8.6,
+   "fullMB": 17.5,
+   "files": 52
+  },
+  {
+   "kind": "phone",
    "rate": 50,
-   "open": 18.7,
-   "openMB": 13.2,
-   "full": 18.8,
-   "fullMB": 13.2,
-   "files": 69
+   "open": 9.1,
+   "openMB": 17.5,
+   "full": 9.1,
+   "fullMB": 17.5,
+   "files": 52
   },
   {
    "kind": "phone",
    "rate": 10,
-   "open": 29.8,
-   "openMB": 13.2,
-   "full": 30,
-   "fullMB": 13.2,
-   "files": 69
+   "open": 14.7,
+   "openMB": 17.5,
+   "full": 14.8,
+   "fullMB": 17.5,
+   "files": 52
   },
   {
    "kind": "phone",
    "rate": 3.5,
-   "open": 34,
-   "openMB": 13.2,
-   "full": 34.1,
-   "fullMB": 13.2,
-   "files": 69
-  },
-  {
-   "kind": "pc",
-   "rate": 1000,
-   "open": 19,
-   "openMB": 41.2,
-   "full": 19.1,
-   "fullMB": 41.2,
-   "files": 70
+   "open": 25.8,
+   "openMB": 11.2,
+   "full": 40,
+   "fullMB": 17.5,
+   "files": 53,
+   "worked": true
   },
   {
    "kind": "phone",
-   "rate": 1000,
-   "open": 12.4,
-   "openMB": 13.2,
-   "full": 12.5,
-   "fullMB": 13.2,
-   "files": 70
+   "rate": 1.6,
+   "open": 54.1,
+   "openMB": 10.8,
+   "full": 88,
+   "fullMB": 17.5,
+   "files": 53,
+   "worked": true
   }
  ]
 }
