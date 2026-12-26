@@ -12,44 +12,23 @@
 // Nothing below the wing floor may poke outside the basement walls (|z| ≤ 0.582
 // + wall thickness), so carcasses are split: shallow below CAMPER.wingFloorY.
 import * as THREE from 'three';
-import { mat, matTiled } from '../../../core/materials.js';
+import { matTiled } from '../../../core/materials.js';
 import { boxProjectUV } from '../../../core/geom.js';
-import { K, lmat, wood, woodDark, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
-import { worldUV } from '../soft.js';
+import { K, lmat, wood, woodDark, charcoal, makeRun, faceFrame, hollowBox, hingedDoor, liftDoor, tipDoor, drawer, slab, solid, roundVent, mergeAt, ceilWall } from '../kit.js';
 import { RANGE_BOTTOM } from './range-dims.js';
+import { LOW_DEPTH, KITCHEN } from './plan.js';
+import { buildCounter, mosaicStrip } from './counter.js';
+import { spongeTray } from './sponge-tray.js';
+import { buildTowelHolder } from './towel-holder.js';
 import { wardrobeGoods, pantryGoods, midUpperGoods, hoodUpperGoods } from './cabinet-goods.js';
 
+export { KITCHEN };
 const L = (a, b) => [-b, -a];               // world x range → kitchen run local x range
-export const LOW_DEPTH = K.basement - K.KF - 0.004;   // max carcass depth below the wing floor (stays inside the basement wall)
-
-// Rear → front (3076, 3091, 5576, 6178): wardrobe · pantry · fridge | wallpapered partition | 4.5 cm of
-// counter · range · sink base (doors, drawer over them, WH switch beside the drawer) · wide forward drawer
-export const KITCHEN = {
-  // places along the wall: docs/MEASURES.md
-  hoodDoorL: 0.142,                         // left edge of the small door over the hood (6178)
-  ctlX: [K.xR, -1.385],
-  wardX: [-1.958, -1.385],                  // the wardrobe's doors end a hand's breadth in front of the rear wall
-  pantryX: [-1.385, -1.057],                // 30 cm door and drawers
-  fridgeX: [-1.057, K.partX[0]],            // 61 cm
-  stripX: [K.partX[1], -0.365],             // sliver of counter between the partition and the range (2817, 3098)
-  rangeX: [-0.365, 0.168],                  // Furrion 21": its photos make the frame 57 cm wide (-0.386 to 0.191); range.js draws 53, middle and all fronts are right
-  // counter front, rear to front: door pair 52 cm, tray front 43, switch panel 8.5, forward drawer 45
-  sinkDoorsX: [0.228, 0.729], sinkTrayX: [0.232, 0.640],
-  sinkX: [0.254, 0.664],                    // bowl cutout; faucet lines up with the window's forward edge (3091, 3096)
-  sinkZ: [0.640, 1.010],
-  stileX: [0.662, 0.757],                   // water-heater switch panel, beside the sink drawer (2338, 6178)
-  fwdX: [0.813, 1.238],                     // opening of the forward drawer
-  ctlTopY: K.F + 0.828,                     // control panel; the wardrobe doors end 84 cm above the floor (3092, 5603)
-  cubby: { x: [-1.632, -1.4146], y: [1.652, 1.936] },   // the hole in the panel; its oak edging leaves 20 x 26.6 cm (3070)
-  uppers: { U3: [K.partX[1], 0.197], U2: [0.197, 0.705], U1: [0.705, K.bulkX] },
-};
-
 /** Carcass that stays inside the basement below the wing floor. */
 function carcass(run, x0, x1, y0, y1, depth, shelves = [], opts = {}) {
   if (y0 < K.W) hollowBox(run, x0, x1, y0, Math.min(y1, K.W), LOW_DEPTH, opts);
   if (y1 > K.W) hollowBox(run, x0, x1, Math.max(y0, K.W), y1, depth, { shelves, ...opts });
 }
-const lowDepth = (y1) => (y1 <= K.W + 0.02 ? LOW_DEPTH - 0.012 : null);
 
 export function buildKitchenCabinets(ctx) {
   const { app, root } = ctx;
@@ -92,17 +71,17 @@ export function buildKitchenCabinets(ctx) {
   drawer({ run: base, x0: fx0 - 0.012, x1: fx1 + 0.012, y0: drawerY[0] - 0.027, y1: drawerY[1] + 0.012, depth: 0.43, boxX: [fx0 + 0.013, fx1 - 0.013], boxY: [2.1580, drawerY[1] - 0.004], id: 'kitchen.drawerFwd', label: 'Forward drawer', group: G });
   // range bay: the drawer under the oven and, in the panel below it, a round register (3101, 3103)
   const [rx0, rx1] = L(...KITCHEN.rangeX);
-  const rangeBottom = K.CT + RANGE_BOTTOM, ovenY = [K.F + 0.206, rangeBottom - 0.016];
+  const rangeBottom = K.CT + RANGE_BOTTOM, ovenY = [K.F + 0.206, K.F + 0.416];      // 12 cm of plain panel between the range and the drawer (5576, 3101, 2817)
   // one board from the sink's to the partition: it carries the drawer and goes on up beside the range (3101, 5576). It meets the sink's board under the range's
   // forward edge: a fine dark seam, no gap (3103; user)
   const st = L(...KITCHEN.stripX);
   faceFrame(base, rx0, st[1] + 0.002, yFoot, yUnder, [[rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1]]], { material: charcoal(), step: [rx1 - 0.003, rangeBottom + 0.002] }).name = 'rangeBayFace';
   slab(base, [rx0 - 0.0009, yFoot, -0.004], [rx0 + 0.0009, rangeBottom, 0.0004], lmat('edgeDark'), { tile: 0.5, cast: false }).name = 'boardJoint';
   carcass(base, rx0 + 0.022, rx1 - 0.022, ovenY[0], ovenY[1], 0.44);
-  drawer({ run: base, x0: rx0 + 0.010, x1: rx1 - 0.010, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.41, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
+  drawer({ run: base, x0: rx0 - 0.0045, x1: rx1 + 0.0075, y0: ovenY[0] - 0.012, y1: ovenY[1] + 0.012, depth: 0.41, boxY: [Math.max(ovenY[0] + 0.006, K.W + 0.006 - 0.0), ovenY[1] - 0.006], id: 'kitchen.drawerOven', label: 'Drawer under oven', group: G });
   // two of the same 12.5 cm floor registers in the panel at the floor: under the oven's drawer, and under the left sink door near where the two
   // doors meet (measured on 3103 from the doors' corners: 12.9 cm wide, middle 24.5 cm behind the left door's front edge)
-  for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.025, 0.104], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
+  for (const [x, y] of [[-(KITCHEN.rangeX[0] + KITCHEN.rangeX[1]) / 2 + 0.0055, 0.082], [-(KITCHEN.sinkDoorsX[1] + 0.012 - 0.245), 0.104]]) { const v = roundVent(0.0625); v.position.set(x, K.F + y, 0); base.add(v); }
   // the panels' lower edge shows as a thin brown line: over the strip of floor in front of the low part (3101), over the carpet's pile along the column (3122, 3070)
   const footLine = (run, a, b, y) => { slab(run, [a, K.F + 0.004, -0.004], [b, y, 0.0008], wood(), { grain: 'x', cast: false }).name = 'footLine'; }; footLine(base, bx0, bx1, K.F + 0.0092); footLine(base, rx0, st[1], K.F + 0.0092);
 
@@ -206,89 +185,9 @@ export function buildKitchenCabinets(ctx) {
   ctx.radioMount = { z: 0.970, y: K.CT + 0.292 };               // 3091: 0.831 to 1.104, 2.566 to 2.686
 
   buildCounter(root);
-  paperTowel(root);
+  buildTowelHolder(root);
 
   solid(app, [K.partX[1], K.F, K.KB - 0.03], [K.bulkX, K.CT, K.zR]);
   solid(app, [K.xR, K.F, K.KF - 0.02], [K.partX[1], K.CEIL, K.zR]);
   return { base, col, up };
-}
-
-// -------------------------------------------------------------------- counter
-// One piece of laminate from the partition to the front wall, notched around the drop-in range (3098),
-// laminate front edge with the thin wood line along its top corner (2338, 3107).
-function buildCounter(root) {
-  const front = K.KB - 0.028, back = K.zR - 0.002, th = 0.036;
-  const x0 = K.partX[1] + 0.0005, x1 = K.bulkX - 0.0005, g0 = 0.0015;
-  const r0 = KITCHEN.rangeX[0] - g0, r1 = KITCHEN.rangeX[1] + g0, rb = K.KF + 0.495 + g0;
-  const s = new THREE.Shape();
-  [[x0, front], [r0, front], [r0, rb], [r1, rb], [r1, front], [x1, front], [x1, back], [x0, back]].forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
-  s.closePath();
-  const [sx0, sx1] = [KITCHEN.sinkX[0] - 0.003, KITCHEN.sinkX[1] + 0.003], [sz0, sz1] = [KITCHEN.sinkZ[0] - 0.003, KITCHEN.sinkZ[1] + 0.003];   // the bowl hangs in it, rim covers the edge
-  const hole = new THREE.Path(), r = 0.03;
-  hole.moveTo(sx0 + r, -sz0); hole.lineTo(sx1 - r, -sz0); hole.quadraticCurveTo(sx1, -sz0, sx1, -sz0 - r);
-  hole.lineTo(sx1, -sz1 + r); hole.quadraticCurveTo(sx1, -sz1, sx1 - r, -sz1); hole.lineTo(sx0 + r, -sz1);
-  hole.quadraticCurveTo(sx0, -sz1, sx0, -sz1 + r); hole.lineTo(sx0, -sz0 - r); hole.quadraticCurveTo(sx0, -sz0, sx0 + r, -sz0);
-  s.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 6 });
-  g.rotateX(-Math.PI / 2); g.translate(0, K.CT - th, 0);
-  worldUV(g, 0.40);
-  const counter = new THREE.Mesh(g, mat('counterMontanaDusk')); counter.name = 'counter';
-  counter.castShadow = true; counter.receiveShadow = true;
-  root.add(counter);
-  const line = lmat('birchEdge');
-  for (const [a, b] of [[x0, r0], [r1, x1]]) slab(root, [a, K.CT - 0.0042, front - 0.0004], [b, K.CT + 0.0003, front + 0.0014], line, { cast: false });
-}
-
-// mosaic strip on the partition: 26 tiles of an inch from the wood trim to the wall, six courses, no profile on top, only a thin line of white caulk all round (5576, 7879)
-function mosaicStrip(root) {
-  const U = 0.0259, h = 0.1530, z0 = K.KF + 0.0050, z1 = Math.min(K.zR - 0.001, z0 + 26 * U), y = K.CT + 0.0028, x = K.partX[1], m = mat('mosaic').clone();
-  for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = m[k] = m[k].clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; const n = (z1 - z0) / U / 9; t.repeat.set(n, 1); t.offset.set(1 - n % 1, 0); t.needsUpdate = true; }      // counted from the aisle's end
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, h), m); s.rotation.y = Math.PI / 2; s.position.set(x + 0.0032, y + h / 2, (z0 + z1) / 2); s.receiveShadow = true; s.name = 'mosaicStrip'; root.add(s);
-  slab(root, [x - 0.001, K.CT, z0], [x + 0.0030, y + h, z1], lmat('blackMatte'), { cast: false });
-  const caulk = lmat('jointBead'), bead = (a, b) => slab(root, a, b, caulk, { cast: false, tile: 0.5 }); bead([x - 0.001, y + h, z0 - 0.0026], [x + 0.0036, y + h + 0.0030, z1]); bead([x - 0.001, K.CT - 0.001, z0 - 0.0026], [x + 0.0044, y, z1]); bead([x - 0.001, y - 0.001, z0 - 0.0026], [x + 0.0036, y + h + 0.001, z0]);
-}
-
-// -------------------------------------------------------------------- sink tilt-out: white tray as wide as the opening, in it a sponge and the sink's basket strainer; under each end a small steel hinge (3107)
-function spongeTray(run, pivot, h, w, [cx, yLow]) {
-  const L = w - 0.008, D = 0.052, H = 0.078, t = 0.0022, y0 = 0.0290, yT = y0 + H, white = new THREE.MeshStandardMaterial({ name: 'trayPlastic', color: 0xeef1f3, roughness: 0.32 });
-  // one thin moulding: its back upright on the front's inner side, the bottom rounded into both walls, the inner wall lower and leaning out, a rolled lip all round; the ends are closed (owner, 722: as wide as the opening)
-  const sec = [[-0.0008, yT], [-0.0008, y0 + 0.010], ...Array.from({ length: 6 }, (_, i) => { const a = (i + 1) / 6 * Math.PI / 2; return [-0.0008 - 0.010 * (1 - Math.cos(a)), y0 + 0.010 - 0.010 * Math.sin(a)]; }), ...Array.from({ length: 6 }, (_, i) => { const a = i / 5 * 1.25; return [-D + 0.016 - 0.010 * Math.sin(a), y0 + 0.010 - 0.010 * Math.cos(a)]; }), [-D - 0.002, y0 + H * 0.66]];
-  const off = (k) => sec.map(([z, y], i) => { const a = sec[Math.max(0, i - 1)], b = sec[Math.min(sec.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [z + (b[1] - a[1]) / l * k, y - (b[0] - a[0]) / l * k]; }), ring = [...off(0), ...off(t).reverse()], sh = new THREE.Shape(ring.map(([z, y]) => new THREE.Vector2(z, y)));
-  const skin = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).rotateY(Math.PI / 2).scale(1, 1, -1), I = skin.index; if (I) skin.setIndex(I); skin.translate(-L / 2, 0, 0);
-  { const p = skin.attributes.position; for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]); p.setXYZ(i + 1, ...v[2]); p.setXYZ(i + 2, ...v[1]); } skin.computeVertexNormals(); }
-  const endShape = new THREE.Shape(sec.map(([z, y]) => new THREE.Vector2(z, y))), end = (x) => { const g = new THREE.ExtrudeGeometry(endShape, { depth: t, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x + t / 2, 0, 0); return g; };
-  const lip = (a, b, r = 0.0018) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CapsuleGeometry(r, A.distanceTo(B), 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); return g.translate(...A.add(B).multiplyScalar(0.5).toArray()); };
-  const zB = -0.0012, zI = -D - 0.002, yI = y0 + H * 0.66, X = L / 2 - t / 2, at0 = [0, 0, 0];
-  const m = new THREE.Mesh(mergeAt([[skin, at0], [end(-X), at0], [end(X), at0], [lip([-X, yT, zB], [X, yT, zB]), at0], [lip([-X, yI, zI], [X, yI, zI]), at0], [lip([-X, yT, zB], [-X, yI, zI]), at0], [lip([X, yT, zB], [X, yI, zI]), at0]]), white); m.name = 'sinkTiltTray'; m.castShadow = m.receiveShadow = true; pivot.add(m);
-  // it hangs on two screws in slots near its upper corners
-  const steel = mat('stainless'), dark = lmat('blackMatte'), pan = new THREE.SphereGeometry(0.0042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).rotateX(-Math.PI / 2), slot = new THREE.CapsuleGeometry(0.0030, 0.009, 4, 10).scale(1, 1, 0.06);
-  for (const s of [-1, 1]) pivot.add(new THREE.Mesh(mergeAt([[pan, [s * (L / 2 - 0.022), yT - 0.015, -0.0032]]]), steel), new THREE.Mesh(mergeAt([[slot, [s * (L / 2 - 0.022), yT - 0.0185, -0.0031]]]), dark));
-  // sponge: a cellulose cloth full of holes, stood up against the back
-  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); let q = 5; const rnd = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; }; g.fillStyle = '#58aee4'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1500; i++) { const r = 1 + 6.5 * rnd() ** 4, x = rnd() * 256, y = rnd() * 256, e = 0.6 + rnd() * 0.5, a = rnd() * 3; for (const [u, v] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { g.fillStyle = `rgba(20,70,125,${0.25 + 0.4 * rnd()})`; g.beginPath(); g.ellipse(x + u, y + v, r, r * e, a, 0, 7); g.fill(); g.strokeStyle = 'rgba(190,228,250,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(x + u, y + v + 0.7, r, r * e, a, 0.3, 2.6); g.stroke(); } }
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
-    const geo = new THREE.BoxGeometry(0.112, 0.070, 0.024, 28, 18, 6), P = geo.attributes.position, U = geo.attributes.uv, N = geo.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), r = 0.006, k = [[x, 0.056], [y, 0.035], [z, 0.012]].map(([v, e]) => Math.max(0, Math.abs(v) - e + r) * Math.sign(v)), l = Math.hypot(...k), f = l > r ? r / l - 1 : 0; const nx = Math.abs(N.getX(i)) > 0.5, ny = Math.abs(N.getY(i)) > 0.5; U.setXY(i, (nx ? z : x) / 0.055, (ny ? z : y) / 0.055);
-      P.setXYZ(i, x + k[0] * f, y + k[1] * f + 0.0015 * Math.sin(x * 60), z + k[2] * f + 0.0035 * Math.sin(x * 38 + 0.6) + 0.0012 * Math.sin(y * 90)); } geo.computeVertexNormals();
-    const sp = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'sponge', map, roughness: 1 })); sp.name = 'sponge'; sp.position.set(0.062, y0 + 0.040, -0.024); sp.rotation.set(0.20, 0.05, 0.06); sp.castShadow = sp.receiveShadow = true; pivot.add(sp); }
-  // the sink's basket strainer, put away beside it: a steel cup with slots round it, a wide flange, a black rubber washer on its foot and the pull knob on its post
-  { const g = new THREE.Group(); g.name = 'spareStrainer'; const V2 = (p) => p.map(([r, y]) => new THREE.Vector2(r, y)), cup = new THREE.LatheGeometry(V2([[0, -0.0200], [0.0170, -0.0198], [0.0215, -0.0180], [0.0240, -0.0130], [0.0258, -0.0030], [0.0275, -0.0006], [0.0360, 0.0002], [0.0385, 0.0010], [0.0388, 0.0020], [0.0370, 0.0018], [0.0270, 0.0008], [0.0250, -0.0010], [0.0232, -0.0125], [0.0205, -0.0165], [0, -0.0180]]), 40), slots = Array.from({ length: 14 }, (_, i) => [new THREE.BoxGeometry(0.0010, 0.0095, 0.0012).rotateX(0.18).translate(0, -0.0082, 0.0250).rotateY(i / 14 * Math.PI * 2), at0]);
-    const post = new THREE.LatheGeometry(V2([[0, 0.0200], [0.0055, 0.0195], [0.0068, 0.0170], [0.0055, 0.0145], [0.0024, 0.0130], [0.0022, -0.0180]]), 18), foot = new THREE.LatheGeometry(V2([[0.0022, -0.0200], [0.0022, -0.0300], [0.0050, -0.0305], [0.0050, -0.0330], [0, -0.0335]]).reverse(), 18), washer = new THREE.TorusGeometry(0.0165, 0.0032, 10, 36).rotateX(Math.PI / 2).translate(0, -0.0225, 0);
-    const shiny = mat('satinNickel').clone(); shiny.side = THREE.DoubleSide; shiny.name = 'strainerSteel'; for (const [geo, mt] of [[mergeAt([[cup, at0], [post, at0], [foot, at0]]), shiny], [mergeAt([[washer, at0], ...slots]), dark]]) { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = true; g.add(o); }
-    g.position.set(-0.052, y0 + 0.0415, -0.0245); g.rotation.set(-1.30, 0, 0.10); pivot.add(g); }
-  // the two hinges, seen when it is open: a bent steel strip under each end of the tray, one leaf on the front, one on the lower edge of the opening, two screws in each
-  for (const s of [-1, 1]) { const x = s * (w / 2 - 0.026), a = new THREE.Mesh(mergeAt([[boxGeo(0.040, 0.0125, 0.0012, { r: 0.0004 }), [x, 0.0195, -0.0007]], ...[-1, 1].map((k) => [pan, [x + k * 0.0125, 0.0200, -0.0013]])]), steel), b = new THREE.Mesh(mergeAt([[boxGeo(0.040, 0.0012, 0.0150, { r: 0.0004 }), [0, 0.0007, -0.0095]], ...[-1, 1].map((k) => [new THREE.SphereGeometry(0.0034, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1), [k * 0.0125, 0.0012, -0.0100]])]), steel);
-    a.name = b.name = 'tiltHinge'; pivot.add(a); b.position.set(cx + x, yLow, 0); b.receiveShadow = a.receiveShadow = true; run.add(b); }
-}
-
-// -------------------------------------------------------------------- props
-function paperTowel(root) {
-  // wall-mounted under the cabinet, forward of the window: two wood plates, bronze arms, wood dowel (2338, 6178)
-  const x0 = 0.761, x1 = 1.177, y = 2.838, wz = K.zR + 0.0032, z = wz - 0.075;      // wz: the wall's paper
-  for (const x of [x0, x1]) {
-    slab(root, [x - 0.022, y - 0.055, wz - 0.016], [x + 0.022, y + 0.055, wz], wood(), { grain: 'y', r: 0.003 });
-    root.add(meshBox(0.018, 0.03, 0.064, lmat('pull'), [x, y, wz - 0.047], { r: 0.006 }));
-  }
-  const cyl = (r, l, m, seg = 28) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg).rotateZ(Math.PI / 2), m); c.position.set((x0 + x1) / 2, y, z); c.castShadow = c.receiveShadow = true; root.add(c); return c; };
-  cyl(0.011, x1 - x0, wood(), 14); cyl(0.056, 0.279, new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.95 }), 40);
-  cyl(0.02, 0.286, lmat('birchEdge'), 20);
 }

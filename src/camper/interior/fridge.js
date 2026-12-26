@@ -10,9 +10,8 @@ import { playSfx } from '../../core/audio.js';
 import { has12V, has120V, hasPropane, setLoad, setPropaneDraw } from '../../core/systems.js';
 import { darkGlass } from '../../core/mirrors.js';
 import { stockFridge, stockDoor } from './fridge-food.js';
-import { K, lmat, makeRun, meshBox, boxGeo, mergeAt, slab, plate } from './kit.js';
-import { ZONES } from '../../layout.js';
-import { KITCHEN } from './kitchen/cabinets.js';
+import { K, lmat, makeRun, meshBox, boxGeo, mergeAt, plate } from './kit.js';
+import { KITCHEN } from './kitchen/plan.js';
 
 const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 /** corner points of a rounded rectangle, counter-clockwise seen from the front */

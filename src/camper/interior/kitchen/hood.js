@@ -7,8 +7,8 @@ import { registerInteractable } from '../../../core/interact.js';
 import { createLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop, toneLoop } from '../../../core/audio.js';
 import { has12V, setLoad } from '../../../core/systems.js';
-import { K, lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
-import { KITCHEN } from './cabinets.js';
+import { K, meshBox, boxGeo, mergeAt } from '../kit.js';
+import { KITCHEN } from './plan.js';
 import { furrion } from './furrion.js';
 
 export function buildHood(ctx) {

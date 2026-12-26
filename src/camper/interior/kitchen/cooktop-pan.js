@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { openness, GRATE } from './grate.js';
 import { outline, Solid, rolled, rect } from './outline.js';
 import { COVER } from './cooktop-cover.js';
-import { lmat, meshBox, mergeAt } from '../kit.js';
+import { FRAME } from './range-dims.js';
+import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 
 const HOLE_R = 0.047, LIP = 0.018, FOOT_R = 0.0645, UNDER = -0.025;            // burner hole, its height over the floor, where the dome meets the floor, floor of the box below
 const X = [1, 0], UP = [0, 1];
@@ -37,14 +38,16 @@ export function buildPan(g, { hole, pan, burners, back }) {
   for (const b of burners) for (const a of [0.5, 2.6, 4.7]) { const m = meshBox(0.014, 0.003, 0.040, lmat('blackMatte'), [b.x + Math.sin(a) * 0.034, pan + UNDER + 0.006, b.z + Math.cos(a) * 0.034], { cast: false }); m.rotation.y = a; g.add(m); }   // arms that carry the burner
 }
 
-/** Black top frame with the slotted vent rail at the back (32 slots, 3098), its lip, the louvres in the ledges and the cover's springs. */
-export function buildFrame(g, { hole, half, back, z0, z1, top }) {
-  const S = new Solid(), r = 0.0011, nx = 0.2175, nd = 0.0560, black = lmat('black'), pale = new THREE.MeshStandardMaterial({ name: 'louvreMetal', color: 0x3c4448, metalness: 0.3, roughness: 0.5 });
-  const spring = new THREE.MeshStandardMaterial({ name: 'coverSpring', color: 0x77787a, metalness: 0.85, roughness: 0.4 });
-  const O = outline(rect(-half, z0, half, z1, 0.002)), hz = hole.z0, H = [outline([[-hole.x, hz - nd, 0.002], [-nx, hz - nd, 0.002], [-nx, hz, 0.0015], [nx, hz, 0.0015], [nx, hz - nd, 0.002], [hole.x, hz - nd, 0.002], [hole.x, hole.z1, 0.002], [-hole.x, hole.z1, 0.002]])];
+/** Black top frame with the slotted vent rail at the back (32 slots, 3098), its lip, the louvres in the ledges and the cover's springs; in front the low ledge the cover's bar stands on. */
+export function buildFrame(g, { hole, back }) {
+  const { half, rail, back: z0, seam, front, top, h, ledge, ledgeZ } = FRAME, low = top - h, S = new Solid(), r = 0.0011, nx = 0.2175, nd = 0.0460, black = lmat('black'), pale = new THREE.MeshStandardMaterial({ name: 'louvreMetal', color: 0x7b868c, metalness: 0.3, roughness: 0.5 });
+  const spring = new THREE.MeshStandardMaterial({ name: 'coverSpring', color: 0x77787a, metalness: 0.85, roughness: 0.4 }), hz = hole.z0, H = [];
+  const O = outline([[-half, z0, 0.002], [half, z0, 0.002], [half, seam, 0.0011], [hole.x, seam, 0.0011], [hole.x, hz - nd, 0.002], [nx, hz - nd, 0.002], [nx, hz, 0.0015], [-nx, hz, 0.0015], [-nx, hz - nd, 0.002], [-hole.x, hz - nd, 0.002], [-hole.x, seam, 0.0011], [-half, seam, 0.0011]]);
   for (let i = 0; i < 32; i++) { const x = (i - 15.5) * 0.0127; H.push(outline(rect(x - 0.0028, hz - 0.0345, x + 0.0028, hz - 0.0065, 0.00275), Math.PI / 6)); }
-  S.wall(O, rolled(-0.02, top, r, 0, 3), false); for (const h of H) S.wall(h, rolled(-0.02, top, r, 0, 2), true); S.face(O, H, r, top).face(O, H, 0, -0.02, -1);
+  S.wall(O, rolled(low, top, r, 0, 3), false); for (const q of H) S.wall(q, rolled(low, top, r, 0, 2), true); S.face(O, H, r, top).face(O, H, 0, low, -1);
   const f = new THREE.Mesh(S.geometry(), black); f.name = 'cooktopFrame'; f.castShadow = f.receiveShadow = true; g.add(f);
+  { const len = front - seam - 0.0003, m = new THREE.Mesh(mergeAt([...[-1, 1].map((q) => [boxGeo(rail, h, len, { r: 0.0007, tile: 1 }), [q * (half - rail / 2), top - h / 2, front - len / 2]]), [boxGeo(2 * hole.x + 0.0010, ledge - low, ledgeZ - hole.z1 + 0.0020, { tile: 1 }), [0, (ledge + low) / 2, (ledgeZ + hole.z1 - 0.0020) / 2]]]), black);
+    m.name = 'cooktopFrameFront'; m.castShadow = m.receiveShadow = true; g.add(m); }      // blocks at the rails' ends, and the ledge
   const box = (w, h, d, m, p, o = {}) => { const b = meshBox(w, h, d, m, p, { cast: false, ...o }); g.add(b); return b; };
   box(2 * nx - 0.002, 0.005, 0.005, black, [0, top - 0.003, hz + 0.0008], { r: 0.0022 });                                        // rolled lip of the rail
   box(2 * hole.x - 0.004, 0.003, 0.057, lmat('blackMatte'), [0, -0.0245, hz - 0.0300]);                                         // dark duct under the slots, its ends closed up to the frame
