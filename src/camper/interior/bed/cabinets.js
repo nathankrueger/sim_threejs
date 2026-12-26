@@ -38,7 +38,7 @@ export function buildCloset({ root }) {
   const slot = 0.862, t = 0.012, side = (a, b, m, o) => ceilWall(root, [a[0], P, -b[1]], [b[0], -a[1]], m, o);                       // sides given as [x, |z|] of two corners; slot: |z| of its end, 3 cm past the parked drape (inferred)
   side([x0, zs], [x0 + t, slot + t], wood, { tile: 0.6 }).name = 'closetBack'; side([E, slot], [x0 + t, slot + t], wood, { tile: 0.6 }).name = 'closetBack';
   side([x0 + t, zs], [x0 + t + 0.001, slot + t + 0.001], wp).name = 'closetPaper'; side([E, slot + t], [x0 + t + 0.001, slot + t + 0.001], wp).name = 'closetPaper';
-  side([x1 - 0.014, zs], [x1, zW - 0.003], wp).name = 'closetSide';      // papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
+  side([x1 - 0.014, zs - 0.0040], [x1 - 0.0006, zW - 0.003], wp).name = 'closetSide';      // its end sits inside the wood: flush with it, it shone past the edge as a dotted line. Papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   const bead = lmat('jointBead');
   place(root, mergeAt([[boxGeo(x1 - E - 0.014, 0.0105, 0.0050, { r: 0.0018, tile: 0.5 }), [(E + x1 - 0.014) / 2, 2.536, -zW + 0.0022]], [boxGeo(0.0095, 2.531 - P, 0.0030, { tile: 0.5 }), [E + 0.0060, (P + 2.531) / 2, -zW + 0.0012]]]), bead, 'closetMoulding').castShadow = false;
   { // the pale bead where face and side meet the ceiling (3081, 3085; user)

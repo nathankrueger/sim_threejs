@@ -89,10 +89,10 @@ export function castIron() {
   worn(-75, 152, 75, 152, 420, 0.2); worn(-28, 153, 30, 153, 220, 0.28); for (const m of [-1, 1]) { worn(m * 37, 60, m * 37, 187, 260, 0.2); worn(m * 37, 187, m * 25, 208, 150, 0.35); worn(m * 87, 165, m * 87, 340, 260, 0.16); worn(m * 60, 276, m * 120, 276, 110, 0.16); worn(m * 60, 219, m * 130, 219, 130, 0.16); worn(m * 37, 311, m * 37, 366, 80, 0.16); }
   worn(24, 291, 34, 306, 60, 0.4, '214,186,160'); worn(44, 269, 62, 275, 50, 0.4, '214,186,160'); worn(-26, 293, -34, 306, 34, 0.3, '214,186,160');                        // burnt-on spots at the front fingers
   const edges = (g, k, o) => { for (const p of openings(true)) { g.beginPath(); outline(p).forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] + q[2] * o + W / 2) * k, (q[1] + q[3] * o) * k)); g.closePath(); g.stroke(); } };
-  g.lineWidth = 1.5 * k; g.strokeStyle = 'rgba(235,235,232,0.3)'; edges(g, k, 1.5);                                                                                      // rolled edges are rubbed a little lighter
-  const e = document.createElement('canvas'); e.width = 512; e.height = 396; const h = e.getContext('2d'), j = 512 / W; h.fillStyle = '#626262'; h.fillRect(0, 0, 512, 396); h.strokeStyle = '#c4c4c4'; h.lineWidth = 1.6 * j; edges(h, j, 1.3);   // the black flats hardly mirror the room, the rolled edges do
+  g.lineWidth = 1.5 * k; g.strokeStyle = 'rgba(235,235,232,0.42)'; edges(g, k, 1.5);                                                                                      // rolled edges are rubbed a little lighter
+  const e = document.createElement('canvas'); e.width = 512; e.height = 396; const h = e.getContext('2d'), j = 512 / W; h.fillStyle = '#626262'; h.fillRect(0, 0, 512, 396); h.strokeStyle = '#dcdcdc'; h.lineWidth = 1.8 * j; edges(h, j, 1.3);   // the black flats hardly mirror the room, the rolled edges do
   const ao = new THREE.CanvasTexture(e); ao.flipY = false; ao.anisotropy = 8;
   const map = new THREE.CanvasTexture(c); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const N = 256, a = grain(N, 1), b = grain(N, 5, 23), n = normalTexture(a.map((v, i) => v + b[i] * 0.15), N, 0.36, true); n.repeat.set(W / 44, D / 44);
-  return new THREE.MeshPhysicalMaterial({ name: 'castGrate', map, aoMap: ao, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x32312f, roughness: 0.42, specularIntensity: 1, clearcoat: 0.55, clearcoatRoughness: 0.24 });
+  return new THREE.MeshPhysicalMaterial({ name: 'castGrate', map, aoMap: ao, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x3d3c3a, roughness: 0.38, specularIntensity: 1, clearcoat: 0.45, clearcoatRoughness: 0.24 });
 }

@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { roundedRectShape } from '../../../core/geom.js';
 import { lmat, boxGeo, mergeAt } from '../kit.js';
-import { outline, rect, rolled, Solid } from './outline.js';
-import { DOOR, HINGE_X } from './range-dims.js';
+import { edgesLikeFront, outline, rect, rolled, Solid } from './outline.js';
+import { DOOR, HINGE_X, MOUTH } from './range-dims.js';
 
 /** handle for a door of width w. Origin: middle of the bar's back, +z away from the door. gap: bar's back to the door */
 export function ovenHandle({ w, gap = 0.024 }) {
@@ -43,12 +43,12 @@ export function ovenHinges({ foot, face }) {
  * shaded like its face: 1 mm of rounded, mirror-bright edge was narrower than a pixel and drew a dashed line above and below (user) */
 export function footStrip({ w, z }) {
   const m = mat('stainless').clone(); m.name = 'ovenFootStrip'; m.roughness = 0.40;
-  const g = boxGeo(w, 0.0480, 0.0060, { tile: 0.4 }), N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getZ(i) < 0.5) N.setXYZ(i, N.getX(i) * 0.15, N.getY(i) * 0.15, 0.989);      // a hair off the front's own direction: the brushed grain needs that much to lie on these faces, without it they turn to noise
+  const g = edgesLikeFront(boxGeo(w, 0.0480, 0.0060, { tile: 0.4 }));
   const o = new THREE.Mesh(g, m); o.position.set(0, 0.0236, z - 0.0011); o.castShadow = o.receiveShadow = true; o.name = 'ovenFootStrip'; return o;
 }
 
-/** the porcelain of door and front: black with a trace of blue (3101, 5576; the owner calls the inside very dark blue) */
-let porcelain; export const ovenBlack = () => (porcelain ||= new THREE.MeshPhysicalMaterial({ name: 'ovenPorcelain', color: 0x0b0d13, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }));
+/** the porcelain of door and front: a warm, wet-looking black (3101, 5576). Very dark blue (owner) is the inside: oven-inside.js */
+let porcelain; export const ovenBlack = () => (porcelain ||= new THREE.MeshPhysicalMaterial({ name: 'ovenPorcelain', color: 0x0d0c0b, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.10 }));
 
 /** the pan's raised frame, the inner glass and the clear part in its middle: [half width, foot, top]. The outer pane is clear in the same place */
 const FRAME = [0.2120, 0.0320, 0.2380], GLASS = [0.1920, 0.0440, 0.2060], CLEAR = [0.1800, 0.0560, 0.1950], area = ([x, y0, y1], r) => rect(-x, y0, x, y1, r);
@@ -87,7 +87,10 @@ export function doorInside() {
   for (const s of [-1, 1]) { for (const y of [0.1230, 0.2390]) steel.push([screw, [s * 0.2410, y, DOOR.back]]); }
   add(mergeAt(steel), lmat('pull'), 'ovenDoorScrews'); add(mergeAt([-1, 1].map((s) => [boxGeo(0.0056, 0.0420, 0.0006, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0004]])), mat('steelGalv'), 'ovenDoorChannels');
   add(mergeAt(steel.flatMap(([, [x, y]]) => [0, Math.PI / 2].map((a) => [new THREE.PlaneGeometry(0.0042, 0.0010).rotateY(Math.PI), [x, y, DOOR.back - 0.0034], [0, 0, a + 0.5]]))), lmat('black'), 'ovenDoorScrewCrosses');
-  const sign = hotSign(); shut.add(sign); return { shut, open, pan, sign };
+  // While the door is shut neither the pan nor the front behind it is drawn. From the side one looked past the pane right into the oven, at the pizza (from the bed and from the entry): a plain black skirt in the pan's
+  // outline, from the pane to the front, stands for both
+  const skirt = add(turn(new Solid().wall(edge, [[0, back, 1, 0], [0, -MOUTH.z - 0.0003, 1, 0]], false)), ovenBlack(), 'ovenDoorSkirt', new THREE.Group()); skirt.userData.noMerge = true; skirt.castShadow = true;
+  const sign = hotSign(); shut.add(sign); return { shut, open, pan, sign, skirt };
 }
 /** white sign low in the window, on the outer pane: a triangle with rising heat over three short lines. It reads right from outside; with the door open one sees it from behind (3101): then it is mirrored across its own plane (oven.js), which costs one draw where a two-sided picture takes two */
 function hotSign() {

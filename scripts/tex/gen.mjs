@@ -149,19 +149,19 @@ const gen = {
     for (let i = 0; i < S * S; i++) { const l = L[i] / mean, k = clamp01(1 - l) * 0.22; [1.052 + k, 1, 0.885 - k * 0.8].forEach((t, c) => { col[i * 3 + c] = 255 * Math.min(1, l * M * t) ** (1 / 2.2); }); }
     save('linen', col, h, ro, 1.0, { mean: [0.6056, 0.5723, 0.5159], quality: 80 });
   },
-  // the knitted cloth on ceiling, soffits, nose and over the door (3067, 3093, 3121, 3079): little fat loops in offset rows, 5.7 mm apart along a row and 2.7 mm from
-  // row to row, no two alike, with dark gaps between them, so that one sees the loops in flat light too; a thin nap on top. One tile = 0.40 m
+  // the knitted cloth on ceiling, soffits, nose and over the door (3067, 3088, 3092, 3093, 3121): little fat loops in offset rows, 5.7 mm apart along a row and 2.7 mm from
+  // row to row, so even that one sees them in slanting lines both ways (3092 over the door, 3088 beside the lamp), with small dark gaps between them; a thin nap on top. One tile = 0.40 m
   felt() {
     const R = rng(44), C = 70, Q = 148, mm = S / 400, loop = new Float32Array(S * S), nap = new Float32Array(S * S), n = [41, 42, 43, 44, 45].map(makeNoise), base = hex('#c9beab');
     for (let k = 0; k < 260000; k++) stroke(nap, R() < 0.5 ? 0 : 1, R() * S, R() * S, 4 + 12 * R(), 0.6, 0.2 + 0.8 * R(), R, 1.6);
     for (let j = 0; j < Q; j++) for (let i = 0; i < C; i++) {
-      const cx = (i + (j & 1) / 2 + 0.25) * S / C + (R() - 0.5) * 1.7 * mm, cy = (j + 0.5) * S / Q + (R() - 0.5) * 1.3 * mm, a = Math.PI / 4 + (R() - 0.5) * 1.5, ca = Math.cos(a), sa = Math.sin(a), la = (1.15 + 0.6 * R()) * mm, lb = (0.95 + 0.3 * R()) * mm, top = 0.62 + 0.76 * R(), r = Math.ceil(la * 2.2);
+      const cx = (i + (j & 1) / 2 + 0.25) * S / C + (R() - 0.5) * 1.0 * mm, cy = (j + 0.5) * S / Q + (R() - 0.5) * 0.8 * mm, a = (j & 1 ? 1 : -1) * 0.5 + (R() - 0.5) * 1.1, ca = Math.cos(a), sa = Math.sin(a), la = (1.35 + 0.40 * R()) * mm, lb = (1.02 + 0.24 * R()) * mm, top = 0.72 + 0.58 * R(), r = Math.ceil(la * 2.2);
       for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const dx = x - cx, dy = y - cy, p = (dx * ca + dy * sa) / la, q = (-dx * sa + dy * ca) / lb; loop[wrap(y) * S + wrap(x)] += top * Math.exp(-p * p - q * q); }
     }
     const col = new Uint8ClampedArray(S * S * 3), h = new Float32Array(S * S), ro = new Float32Array(S * S).fill(0.95);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const u = x / S, v = y / S, X = wrap(Math.round(x + 9 * fbm(n[3], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), Y = wrap(Math.round(y + 9 * fbm(n[4], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), i = y * S + x;      // frayed outlines
-      const f = fbm(n[0], u, v, { freqX: 260, freqY: 260, octaves: 2 }), g = fbm(n[1], u, v, { freqX: 80, freqY: 80, octaves: 3 }), l = 1 - Math.exp(-1.7 * loop[Y * S + X]), t = l + g * 0.20 + f * 0.16 + (nap[i] - 0.3) * 0.10;
+      const u = x / S, v = y / S, X = wrap(Math.round(x + 6 * fbm(n[3], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), Y = wrap(Math.round(y + 6 * fbm(n[4], u, v, { freqX: 110, freqY: 110, octaves: 2 }))), i = y * S + x;      // frayed outlines
+      const f = fbm(n[0], u, v, { freqX: 260, freqY: 260, octaves: 2 }), g = fbm(n[1], u, v, { freqX: 80, freqY: 80, octaves: 3 }), l = 1 - Math.exp(-1.9 * loop[Y * S + X]), t = l + g * 0.12 + f * 0.13 + (nap[i] - 0.3) * 0.10;
       const m = 0.96 * (0.73 + 0.32 * t); for (let c = 0; c < 3; c++) col[i * 3 + c] = Math.min(255, base[c] * m); h[i] = 0.60 * t;
     }
     save('felt', col, h, ro, 1.8, { small: true, mean: [0.5194, 0.4578, 0.3642] });
@@ -206,7 +206,7 @@ const gen = {
       for (let c = 0; c < 3; c++) col[i * 3 + c] = lerp(lerp(lerp(base[c], deep[c], dk), wash[c], c1) * (1 + grain * 0.07) * (jd < 5 ? 0.90 + 0.02 * jd : 1), line[c], joint * 0.80);
       h[i] = 0.6 + streak * 0.05 + grain * 0.05 + saws * 0.10 + c1 * 0.04 - joint * 0.30; ro[i] = 0.50 + (1 - c1) * 0.05 + joint * 0.1;
     } }
-    save('plank', col, h, ro, 1.1, { mean: [0.3800, 0.3620, 0.3260], quality: 82 });
+    save('plank', col, h, ro, 1.1, { mean: [0.3300, 0.3040, 0.2640], quality: 82 });      // darker and a trace warmer than the wallpaper beside it, which it outshone by a quarter (in the photos it throws back 0.73 to 1.02 of the paper's light: 3103, 3104, 3115)
   },
 };
 const which = process.argv.slice(2);

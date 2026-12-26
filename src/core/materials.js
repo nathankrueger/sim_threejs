@@ -63,8 +63,8 @@ const defs = {
   brass: () => new THREE.MeshStandardMaterial({ color: 0xc09a4a, metalness: 1, roughness: 0.3 }),
 
   // ---------------- camper interior ----------------
-  // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m
-  greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.4, 0.4), roughness: 1 }), T.surface('oak'), 0.5, 0.5),
+  // solid oak of the doors, drawer fronts and frames; tile 1.2 × 1.2 m. Varnished: where a lamp mirrors in it the grain stands out in relief (2802, 3103, 3091); the picture's 0.50 times 0.80
+  greystokes: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.80 }), T.surface('oak'), 0.5, 0.5),
   // the same oak stained darker: the trim round the bed opening, the rail over it (3085)
   greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.48, 0.55, 0.56); m.userData = { ...m.userData, room: 1 }; return m; },      // room: always the camper's; the cabinet side beside the hood runs into the leaning wall, past the light zone's edge, and had a pale outdoor corner
   // charcoal-stained veneer behind them and on the big walls, satin; tile 2.4 × 1.2 m

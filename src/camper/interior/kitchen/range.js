@@ -24,6 +24,7 @@ import { buildKnobs, buildSwitch, DIAL } from './knobs.js';
 import { buildCover } from './cooktop-cover.js';
 import { RANGE_BOTTOM, RANGE_SINK, MOUTH, FRAME, HOLE, FRONT_HALF, PANEL } from './range-dims.js';
 import { TUBE } from './oven-inside.js';
+import { edgesLikeFront } from './outline.js';
 import { buildOven, OVEN, OVEN_Z } from './oven.js';
 
 const BODY = 0.2655;                // half the width of what stands in the cabinet, 21" together
@@ -69,7 +70,7 @@ export function buildRange(ctx) {
 
   // knob panel of brushed stainless, its upper edge bent back to the ledge
   const panel = new THREE.Group(), ph = PANEL.h / 2, blk = lmat('black'); panel.position.set(0, PANEL.y, PANEL.z); panel.rotation.x = PANEL.tilt; g.add(panel);
-  slab(panel, [-FRONT_HALF, -ph, -0.006], [FRONT_HALF, ph, 0], steel, { tile: 0.4 }); slab(panel, [-FRONT_HALF, 0.001 - ph, -0.0110], [FRONT_HALF, ph - 0.001, -0.006], blk, { cast: false, tile: 0.5 }).name = 'rangeCheek';
+  edgesLikeFront(slab(panel, [-FRONT_HALF, -ph, -0.006], [FRONT_HALF, ph, 0], steel, { tile: 0.4 }).geometry); slab(panel, [-FRONT_HALF, 0.001 - ph, -0.0110], [FRONT_HALF, ph - 0.001, -0.006], blk, { cast: false, tile: 0.5 }).name = 'rangeCheek';
 
   // ---------------------------------------------------------------- grate (one piece cast iron)
   const gg = grateGeometry(); gg.translate(0, GRATE_Y, BACK + GRATE.D / 2);

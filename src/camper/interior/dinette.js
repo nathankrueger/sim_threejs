@@ -34,7 +34,7 @@ export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, s
   const g = new THREE.Group(); g.userData.mergeKids = true; const low = under === 'tan' ? 0.010 : 0;
   const { sheet, side } = channelCushion(w, h - low, len, { channels, flip, seed, rEnd });
   const tone = ['black', 'grey', 'black'], put = (geo, m) => { if (low) geo.translate(0, low / 2, 0); geo.rotateZ(turn); const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
-  if (low) { const b = boxGeo(w - 0.008, low + 0.010, len, { r: 0.0022, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x6a593a, roughness: 0.95 })).name = 'cushionUnderside'; }
+  if (low) { const b = boxGeo(w - 0.008, low + 0.010, len, { r: 0.0022, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x574a37, roughness: 0.95 })).name = 'cushionUnderside'; }
   if (under === 'cream') { const b = boxGeo(w - 0.050, 0.0016, len - 0.050, { r: 0.0007, tile: 0.4 }).translate(0, -h / 2 - 0.0001, 0); g.userData.back = put(b, _cream ||= new THREE.MeshStandardMaterial({ name: 'cushionBack', color: 0xcbbd99, roughness: 0.55 })); g.userData.back.name = 'cushionBack'; g.userData.back.visible = false; }
   sheet.forEach((b, i) => put(b, cushionVinyl(tone[i]))); side.forEach((b, i) => put(b, cushionVinyl(tone[i])));
   parent.add(g); return g;
@@ -123,7 +123,7 @@ export function buildDinette(ctx) {
   { // the raw wood frame round the opening that carries it, 4.5 cm high, less over the breakers' bay (3115-3117)
     const y1 = base - LT, y0 = y1 - 0.045, [x0, x1, z0, z1] = [Fr.x0 + 0.0192, X1 - 0.0010, ZS - 0.0360, zA - 0.0192], [ix0, ix1, iz0, iz1] = [0.7640, 1.2660, ZS + 0.0020, -0.2360];
     for (const [a, b, lift] of [[[x0, z0], [x1, iz0], 0], [[x0, iz1], [x1, z1], 0.0165], [[x0, iz0], [ix0, iz1], 0], [[ix1, iz0], [x1, iz1], 0]]) slab(root, [a[0], y0 + lift, a[1]], [b[0], y1, b[1]], lmat('birch'), { cast: false }).name = 'frontSeatFrame'; }
-  const BL = 0.945, backs = [cushion(root, BH, BT, BL, { channels: 5, turn: -Math.PI / 2, seed: 8, under: 'cream', rEnd: 0.030 }), cushion(root, BH, BT, BL, { channels: 5, turn: Math.PI / 2, seed: 11, under: 'cream', rEnd: 0.030 })];      // five channels each, their ends boxier than the seats' (3102, 3104)
+  const BL = 0.945, backs = [cushion(root, BH, BT, BL, { channels: 5, turn: -Math.PI / 2, seed: 8, under: 'cream', rEnd: 0.038 }), cushion(root, BH, BT, BL, { channels: 5, turn: Math.PI / 2, seed: 11, under: 'cream', rEnd: 0.038 })];      // five channels each, their ends boxier than the seats' (3102, 3104)
   const upY = K.seatTop + BH / 2 - 0.012;
   const up = [{ x: R.x0 + 0.078, y: upY, rz: 0.11 }, { x: X1 - 0.078, y: upY, rz: -0.11 }];
   const tableW = tableX[1] - tableX[0];

@@ -2,7 +2,7 @@
 // the galvanised box below, the slotted vent rail behind, louvres along the front and back ledges. Range frame: +x right, +z to the aisle.
 import * as THREE from 'three';
 import { openness, GRATE } from './grate.js';
-import { outline, Solid, rolled, rect } from './outline.js';
+import { edgesLikeFront, outline, Solid, rolled, rect } from './outline.js';
 import { COVER } from './cooktop-cover.js';
 import { FRAME } from './range-dims.js';
 import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
@@ -20,7 +20,7 @@ function keyhole(b, o = 0) {
 }
 /** Porcelain pan. hole: opening of the frame { x, z0, z1 }, pan: floor height, back: z of the grate's back edge. */
 export function buildPan(g, { hole, pan, burners, back }) {
-  const enamel = new THREE.MeshPhysicalMaterial({ name: 'panEnamel', color: 0x101011, roughness: 0.2, specularIntensity: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.14, aoMap: openness() }), uv = (x, y, z) => [x / GRATE.W + 0.5, (z - back) / GRATE.D];
+  const enamel = new THREE.MeshPhysicalMaterial({ name: 'panEnamel', color: 0x0c0c0d, roughness: 0.22, specularIntensity: 0.35, clearcoat: 0.06, clearcoatRoughness: 0.14, aoMap: openness() }), uv = (x, y, z) => [x / GRATE.W + 0.5, (z - back) / GRATE.D];
   const S = new Solid(uv), x = hole.x - 0.0012, z0 = hole.z0 + 0.0012, z1 = hole.z1 - 0.0012, ledge = pan + 0.012, tub = outline(rect(-x, z0, x, z1, 0.002)), rec = outline(rect(-0.215, back + 0.002, 0.215, back + 0.345, 0.02));
   S.wall(tub, [[0, ledge, ...X], [0, -0.019, ...X]], true).face(tub, [rec], 0, ledge);
   // pressed floor, 12 mm deep, and a dome round every burner hole that ends in a rolled rim
@@ -40,13 +40,13 @@ export function buildPan(g, { hole, pan, burners, back }) {
 
 /** Black top frame with the slotted vent rail at the back (32 slots, 3098), its lip, the louvres in the ledges and the cover's springs; in front the low ledge the cover's bar stands on. */
 export function buildFrame(g, { hole, back }) {
-  const { half, rail, back: z0, seam, front, top, h, ledge, ledgeZ } = FRAME, low = top - h, S = new Solid(), r = 0.0011, nx = 0.2175, nd = 0.0460, black = lmat('black'), pale = new THREE.MeshStandardMaterial({ name: 'louvreMetal', color: 0x7b868c, metalness: 0.3, roughness: 0.5 }), slit = new THREE.MeshStandardMaterial({ name: 'louvreSlit', color: 0x3f4549, roughness: 0.5 });
+  const { half, rail, back: z0, seam, front, top, h, ledge, ledgeZ } = FRAME, low = top - h, S = new Solid(), r = 0.0011, nx = 0.2175, nd = 0.0460, black = lmat('black'), pale = new THREE.MeshStandardMaterial({ name: 'louvreMetal', color: 0x7b868c, metalness: 0.3, roughness: 0.5 });
   const spring = new THREE.MeshStandardMaterial({ name: 'coverSpring', color: 0x77787a, metalness: 0.85, roughness: 0.4 }), hz = hole.z0, H = [];
   const O = outline([[-half, z0, 0.002], [half, z0, 0.002], [half, seam, 0.0011], [hole.x, seam, 0.0011], [hole.x, hz - nd, 0.002], [nx, hz - nd, 0.002], [nx, hz, 0.0015], [-nx, hz, 0.0015], [-nx, hz - nd, 0.002], [-hole.x, hz - nd, 0.002], [-hole.x, seam, 0.0011], [-half, seam, 0.0011]]);
   for (let i = 0; i < 32; i++) { const x = (i - 15.5) * 0.0127; H.push(outline(rect(x - 0.0028, hz - 0.0345, x + 0.0028, hz - 0.0065, 0.00275), Math.PI / 6)); }
   S.wall(O, rolled(low, top, r, 0, 3), false); for (const q of H) S.wall(q, rolled(low, top, r, 0, 2), true); S.face(O, H, r, top).face(O, H, 0, low, -1);
   const f = new THREE.Mesh(S.geometry(), black); f.name = 'cooktopFrame'; f.castShadow = f.receiveShadow = true; g.add(f);
-  { const len = front - seam - 0.0003, m = new THREE.Mesh(mergeAt([...[-1, 1].map((q) => [boxGeo(rail, h, len, { r: 0.0007, tile: 1 }), [q * (half - rail / 2), top - h / 2, front - len / 2]]), [boxGeo(2 * hole.x + 0.0010, 0.0060, ledgeZ - hole.z1 + 0.0020, { tile: 1 }), [0, ledge - 0.0030, (ledgeZ + hole.z1 - 0.0020) / 2]]]), black);
+  { const len = front - seam - 0.0003, m = new THREE.Mesh(mergeAt([...[-1, 1].map((q) => [edgesLikeFront(boxGeo(rail, h, len, { r: 0.0007, tile: 1 }), true), [q * (half - rail / 2), top - h / 2, front - len / 2]]), [edgesLikeFront(boxGeo(2 * hole.x + 0.0010, 0.0060, ledgeZ - hole.z1 + 0.0020, { tile: 1 })), [0, ledge - 0.0030, (ledgeZ + hole.z1 - 0.0020) / 2]]]), black);
     m.name = 'cooktopFrameFront'; m.castShadow = m.receiveShadow = true; g.add(m); }      // blocks at the rails' ends, and the ledge
   const box = (w, h, d, m, p, o = {}) => { const b = meshBox(w, h, d, m, p, { cast: false, ...o }); g.add(b); return b; };
   box(2 * nx - 0.002, 0.005, 0.005, black, [0, top - 0.003, hz + 0.0008], { r: 0.0022 });                                        // rolled lip of the rail
@@ -57,8 +57,8 @@ export function buildFrame(g, { hole, back }) {
     const [py, pz] = COVER.pin, x = s * (COVER.armX[0] + COVER.armX[1]) / 2, tab = box(0.0105, 0.0010, 0.0150, spring, [x, py - 0.0040, pz + 0.0105]); tab.rotation.x = 0.5;                        // steel tab and spring round the pin of the cover, in the corner beside the rail (3100)
     const c = [], hook = (y0, z0, y1, z1, q) => { const d = Math.hypot(y1 - y0, z1 - z0); c.push([new THREE.CylinderGeometry(0.0006, 0.0006, d, 6).rotateX(Math.atan2(z1 - z0, y1 - y0)), [x + q * 0.0045, (y0 + y1) / 2, (z0 + z1) / 2]]); }; for (let i = 0; i < 7; i++) c.push([new THREE.TorusGeometry(0.0030, 0.0006, 5, 14).rotateY(Math.PI / 2), [x + (i - 3) * 0.0014, py, pz]]); for (const q of [-1, 1]) hook(py, pz - 0.003, py + 0.004, pz - 0.020, q); g.add(new THREE.Mesh(mergeAt(c), spring));
   }
-  // ledges behind and in front of the grate with their rows of louvres
-  const dash = (z, o) => { for (let i = 0; i < 18; i++) box(0.0165, 0.0006, 0.0009, slit, [(i - 8.5) * 0.0262 + o, -0.0168, z]); };
+  // ledges behind and in front of the grate with their rows of louvres: slits, black in black, hardly to be seen (3098, 3099). In grey they looked like two white dashed lines
+  const dash = (z, o) => { for (let i = 0; i < 18; i++) box(0.0165, 0.0006, 0.0009, lmat('blackMatte'), [(i - 8.5) * 0.0262 + o, -0.0168, z]); };
   { const z0 = hz + 0.0017; box(2 * hole.x - 0.006, 0.002, back - z0, black, [0, -0.018, (z0 + back) / 2]); } dash(back - 0.0055, 0);
   box(2 * hole.x - 0.006, 0.002, 0.017, black, [0, -0.018, hole.z1 - 0.0100]); dash(hole.z1 - 0.0062, 0); dash(hole.z1 - 0.0034, 0.0131);
 }

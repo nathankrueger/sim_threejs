@@ -3,19 +3,19 @@
 // shut and stands behind them when up. The front one carries a black bar along its front edge. The panes are joined by two small black hinges whose leaves are bolted to their undersides.
 import * as THREE from 'three';
 import { lmat, boxGeo, mergeAt } from '../kit.js';
-import { outline, Solid } from './outline.js';
+import { edgesLikeFront, outline, Solid } from './outline.js';
 
 /** pin in the range's frame (y from the counter top); z of the panes' edges when shut; half their width; glass thickness */
 export const COVER = { pin: [-0.0110, -0.4625], z: [-0.4030, -0.2155, -0.2103, -0.0305], half: 0.2465, th: 0.0040, armX: [0.2310, 0.2455] };
 /** black bar along the front pane's front edge: an angle that closes the frame's front while the cover is shut, 38 mm deep and 25 high, its front leaning out by `lean` toward the lower edge (3098, 3101, 6178). Folded over it stands up in front of the slotted rail and hides it (3099) */
-const BAR = { half: 0.2490, front: 0.0075, h: 0.0250, t: 0.0015, lean: 0.0030 };
+const BAR = { half: 0.2500, front: 0.0075, h: 0.0250, t: 0.0015, lean: 0.0030 };
 
 const ROUND = 0.0090;              // corners of the panes
-const SHUT = 0.70, UP = 0.46;      // what lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
+const SHUT = 0.60, UP = 0.40;      // clear, hardly tinted glass: the holes of the grate stay black and its edges show (3098). What lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
 /** top = height of the shut glass. Returns { rear, handles, pose }: what one can take hold of, and pose(fold, raise), each 0 to 1, folds the front pane back over the rear one and stands both up */
 export function buildCover(g, top) {
   const { pin: [py, pz], z: [a0, a1, b0, b1], half: X, th, armX } = COVER, up = top - py, zm = (a1 + b0) / 2, AX = 0.0029, black = lmat('black');       // AX: the hinge's axis over the glass, so that the folded panes lie 6 mm apart, bolt heads between them
-  const glass = new THREE.MeshPhysicalMaterial({ name: 'cooktopGlass', color: 0x191c1c, roughness: 0.04, transparent: true, opacity: SHUT, specularIntensity: 0.6, clearcoat: 0, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ name: 'cooktopGlass', color: 0x0b0c0c, roughness: 0.04, transparent: true, opacity: SHUT, specularIntensity: 1, clearcoat: 0, depthWrite: false });
   const rear = new THREE.Group(); rear.name = 'cooktopCover'; rear.position.set(0, py, pz); g.add(rear); const mid = new THREE.Group(); mid.position.set(0, up + AX, zm - pz); rear.add(mid);
   // a pane: its two faces, corners rounded by 9 mm, and round it the ground edge that catches the light: a fine grey-green line (3098, 3100)
   const rimM = new THREE.MeshStandardMaterial({ name: 'cooktopGlassEdge', color: 0x4b4f4d, roughness: 0.35 }), pane = (to, z0, z1, y, square = 0) => {
@@ -36,7 +36,7 @@ export function buildCover(g, top) {
   const at = ([q, p]) => [q, [p[0], p[1] + up + AX, p[2] + zm - pz]], add = (to, list, name) => { const m = new THREE.Mesh(mergeAt(list), black); m.name = name; m.castShadow = m.receiveShadow = true; to.add(m); return m; };
   add(rear, [...parts, ...[-1, 1].flatMap((s) => [...leaf(s, -1, -AX), barrel(s, -1), barrel(s, 1), link(s, -1, -1), link(s, 1, -1)].map(at))], 'cooktopCoverPlate');
   const bar = (() => { const { half, front, h, t, lean } = BAR, y = -AX, z0 = b1 - zm, z1 = front - zm, c = 0.0007, side = new THREE.Shape([[z0 - 0.0060, y - th - t], [z0 - 0.0060, y - th - 0.0002], [z0, y - th - 0.0002], [z0, y], [z1 - c, y], [z1, y - c], [z1 + lean, y - h + c], [z1 + lean - 0.0004, y - h], [z1 + lean - t, y - h], [z1 - t, y - th - t]].map((q) => new THREE.Vector2(...q)));      // a lip under the glass, the flat top, the turned-down front
-    return new THREE.ExtrudeGeometry(side, { depth: 2 * half, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(half, 0, 0); })();
+    return edgesLikeFront(new THREE.ExtrudeGeometry(side, { depth: 2 * half, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(half, 0, 0), true); })();
   const front = add(mid, [...[-1, 1].flatMap((s) => [...leaf(s, 1, -AX), barrel(s, 0), link(s, 0, 1)]), [bar]], 'cooktopCoverHinge');
   let print = null;
   { // white print near the front edge of the front pane (3098): four lines in the middle, a hot-surface sign in the left corner. It is on the pane's underside: bright and mirrored when the pane is folded over (3099), dim behind both panes when they stand (3100)
