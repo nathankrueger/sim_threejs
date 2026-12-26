@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { D, mono } from './dims.js';
 import { TM, fordOvalMat } from './mats.js';
 import { farSet } from '../core/textures.js';
+import { treadLine } from '../core/recipes.js';
 import { mergeGeometries } from '../core/geomfast.js';
 
 const TR = D.tire.radius, TW = D.tire.width;
@@ -14,9 +15,8 @@ let shared = null;
 const made = {}, once = (k, f) => (made[k] ||= f());
 
 const PITCH = 60, LUG_Y = 0.352;                                // blocks round the tyre (4.2 cm each: 0232, 6271); where the shoulder lugs begin, in tyre widths from the middle
-/** what the picture of the tread (core/recipes.js) and the real blocks on its shoulders share: how far the grooves lean out there (pitches per tyre width), where they begin, by how much the far side is turned on */
-const TREAD = { LEAN: 2.2, START: 0.118, TURN: 0.454 };
-const treadTiles = () => farSet('treadLTX', 1024, 512, 'tread', [LUG_Y, TREAD.LEAN, TREAD.START, TREAD.TURN], { roughness: false });
+const TURN = 0.09;                                              // the inner half of the tread stands this far on, in pitches (0232)
+const treadTiles = () => farSet('treadLTX', 1024, 512, 'tread', [TURN], { roughness: false });
 function sharedGeo() {
   if (shared) return shared;
   const T = treadTiles(); for (const t of [T.map, T.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(PITCH / 10, 1); t.anisotropy = 16; t.needsUpdate = true; }
@@ -32,7 +32,7 @@ function sharedGeo() {
     if (!sides.length) return band;
     const pos = [], nor = [], uv = [], idx = [];
     const lug = (sd, k) => {      // turned so that its groove lies on the one in the picture. The two sides are each other turned over, not mirrored: both wind the same way
-      const at = (f, i, deep, n) => { const [r, y, d] = ROW[i], [nr, ny] = N[i], a = (k + f + TREAD.START - 0.1 + (sd < 0 ? TREAD.TURN : 0) + (y - LUG_Y) * TREAD.LEAN) * A * sd, c = Math.cos(a), s = Math.sin(a), R = r - (deep ? DEEP * d * nr : 0), Y = y * TW - (deep ? DEEP * d * ny : 0); pos.push(R * c, sd * Y, R * s); if (n) nor.push(-s * n * sd, 0, c * n * sd); else nor.push(nr * c, sd * ny, nr * s); uv.push(0.25 - a / (Math.PI * 2), across(sd * y)); };
+      const at = (f, i, deep, n) => { const [r, y, d] = ROW[i], [nr, ny] = N[i], a = (k + f - 0.1 - treadLine(y) + (sd < 0 ? TURN : 0)) * A * sd, c = Math.cos(a), s = Math.sin(a), R = r - (deep ? DEEP * d * nr : 0), Y = y * TW - (deep ? DEEP * d * ny : 0); pos.push(R * c, sd * Y, R * s); if (n) nor.push(-s * n * sd, 0, c * n * sd); else nor.push(nr * c, sd * ny, nr * s); uv.push(0.25 - a / (Math.PI * 2), across(sd * y)); };
       const strip = (f0, d0, f1, d1, n) => { const b = pos.length / 3; for (let i = 0; i < ROW.length; i++) { at(f0, i, d0, n); at(f1, i, d1, n); } for (let i = 0; i + 1 < ROW.length; i++) { const q = b + i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } };
       strip(0.20, 0, 1.0, 0, 0); strip(0.015, 1, 0.185, 1, 0); strip(0.185, 1, 0.20, 0, -1); strip(0, 0, 0.015, 1, 1);
     };

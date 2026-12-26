@@ -8,6 +8,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (x, y, t) => (1 -
 /** where the door mat's fingers stand, C to a side: x, y = middle (0 to 1 in its own cell), a = lean, t = shade, h = height, l, w = half length and width. The mat's edge is cut round the same ones (soft.js). */
 export function chenilleCells(C) { const R = rng(73), tones = ['#767574', '#6e6d6c', '#7d7c7b', '#727170'].map(hexToRgb); return Array.from({ length: C * C }, () => ({ x: 0.5 + (R() - 0.5) * 0.46, y: 0.5 + (R() - 0.5) * 0.44, a: (R() - 0.5) * 0.9, t: tones[R() * 4 | 0], h: 0.80 + 0.20 * R(), l: 0.82 + 0.24 * R(), w: 0.62 + 0.11 * R() })); }
 
+/**
+ * Course of the wide grooves across half a tyre, in pitches (4.2 cm), a from the middle in tyre widths: over the middle rib level, over the outer one leaning ever less, past the edge of the tread (0.44) a little on
+ * in the same direction (0232, laid out flat). The picture of the tread and the real blocks on its shoulders (truck/wheels.js) both follow it. Bent back there, the rows had looked like scales.
+ */
+export function treadLine(a) { const G = 0.175, E = 0.44; return a < G ? -0.30 - 0.065 * (1 - a / G) : a < E ? -0.30 * (1 - (a - G) / (E - G)) ** 1.7 : 0.22 * ((a - E) / 0.0635) ** 1.3; }
+
 export const RECIPES = {
   /** the awnings' cloth, both sides of the picture in metres (camper/exterior/awning-cloth.js); `long`: metres of the longer side */
   awningCloth(long) {
@@ -179,22 +185,20 @@ export const RECIPES = {
     }, { normalStrength: W / 512 });
   },
   /**
-   * Tread of a Michelin LTX A/T2 (truck/wheels.js), read off 0230 at full resolution: three main grooves, nearly straight; across all ribs wide grooves in turn with narrow kinked cuts, half a pitch apart; in the
-   * outer ribs the grooves are arched and flare where they run into the main groove, and short cuts lengthwise stand staggered. One half is the other turned round by 180 degrees. Ten pitches to the picture.
-   * y, a: from the middle, in tyre widths; f: place within a pitch, 0 in the wide groove. TREAD in truck/wheels.js has the numbers the real blocks on the shoulders share with this picture.
+   * Tread of a Michelin LTX A/T2 (truck/wheels.js), read off 0232, where the rear tyre was laid out flat through the photo's camera (1957 and 0230 agree): three main grooves, nearly straight; across all ribs wide
+   * grooves in turn with narrow cuts, half a pitch apart, down to the end of the shoulder; in the outer ribs a fine cut lengthwise falls off from one wide groove to the next. One half is the other turned round
+   * by 180 degrees. Ten pitches to the picture. y, a: from the middle, in tyre widths; f: place within a pitch, 0 in the wide groove; TURN: by how much the inner half is turned on (truck/wheels.js).
    */
-  tread(LUG_Y, LEAN, START, TURN) {
+  tread(TURN) {
     const G = 0.175, PITCH = 0.171, cl = (x) => Math.min(1, Math.max(0, x)), frac = (x) => x - Math.floor(x);
-    // course of the wide groove: level across the middle ribs, climbing in an arch over the outer one, then leaning out down the shoulder
-    const line = (a) => { if (a < G) return -START - 0.20 + 0.11 * (1 - a / G); const out = -START - (a - LUG_Y) * LEAN, up = -START - 0.20 + 0.215 * (1 - cl(1 - (a - G) / (LUG_Y - G)) ** 1.6); return -0.02 * Math.log(Math.exp(-out / 0.02) + Math.exp(-up / 0.02)); };
-    const kink = (a) => (a > G ? 0.045 * (1 - Math.abs((a - 0.30) / 0.125)) : 0.030 * Math.sin((a / G) * Math.PI * 2));                                                 // what the narrow cut has besides
+    const kink = (a) => (a > G ? 0.022 : 0.028) * Math.sin((a / G) * Math.PI * 2);                                                 // what the narrow cut has besides
     const dirt = makeNoise(245);
     return pixels(1024, 512, (u, v) => {
-      const y = 0.5 - v, a = Math.abs(y), f = frac((y >= 0 ? u * 10 : TURN - u * 10) - line(a)), dw = Math.min(f, 1 - f) * PITCH, mouth = Math.exp(-(((a - G) / 0.022) ** 2));
+      const y = 0.5 - v, a = Math.abs(y), f = frac((y >= 0 ? u * 10 : TURN - u * 10) - treadLine(a)), dw = Math.min(f, 1 - f) * PITCH, mouth = Math.exp(-(((a - G) / 0.022) ** 2));
       const wide = cl((dw - (a > G ? 0.0070 : 0.0034) - 0.012 * mouth * (a > G ? 1 : 0.35)) / 0.0050), main = cl((Math.min(Math.abs(a - G - 0.003 * Math.sin(f * 6.2832)) - 0.0135, Math.abs(y - 0.0045 * (Math.abs(f * 2 - 1) * 2 - 1)) - 0.0100)) / 0.0055);
-      const cut = (d, half, deep) => 1 - deep * (1 - cl((d - half) / 0.0022)), narrow = cut(Math.abs(f - 0.5 - kink(a)) * PITCH, 0.0024, 0.8 * cl((0.480 - a) / 0.02));
-      const off = f < 0.5 ? 0.13 + 0.02 * (1 - 4 * f) : 0.09 + 0.013 * (3 - 4 * f), along = a > G + 0.02 ? cut(Math.abs(a - G - off), 0.0017, 0.7) : 1;
-      const h = Math.min(wide, main, narrow, along), d = 0.5 + 0.5 * fbm(dirt, u, v, { freqX: 60, freqY: 12, octaves: 3 }), t = 12 + (50 + 14 * d) * h ** 1.4;      // the dust of the road lies on the blocks and wears off in patches (0232, 0230, 6070); clean rubber, as black as it was painted at first, hides the whole pattern
+      const cut = (d, half, deep) => 1 - deep * (1 - cl((d - half) / 0.0024)), narrow = cut(Math.abs(f - 0.5 - kink(a)) * PITCH, 0.0032 + 0.0030 * cl((a - 0.36) / 0.08), 0.9);
+      const off = 0.135 - 0.084 * Math.min(f, 0.5) - 0.066 * Math.max(0, f - 0.5), along = a > G + 0.02 ? cut(Math.abs(a - G - off), 0.0015, 0.7) : 1;
+      const h = Math.min(wide, main, narrow, along), d = 0.5 + 0.5 * fbm(dirt, u, v, { freqX: 60, freqY: 12, octaves: 3 }), t = 12 + (50 + 24 * d) * h ** 1.4;      // the dust of the road lies on the blocks and wears off in patches (0232, 0230, 6070); clean rubber, as black as it was painted at first, hides the whole pattern
       return [t, t * (0.965 - 0.035 * d), t * (0.925 - 0.085 * d), h, 0.94];
     }, { normalStrength: 7, roughness: false });
   },
