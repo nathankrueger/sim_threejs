@@ -117,7 +117,8 @@ export function installMirrors(app, root = app.root) {
     const b = g.boundingBox, sz = b.getSize(new THREE.Vector3());
     if (sz.x < 0.05 || sz.y < 0.05) continue;
     const inset = sz.z > 0.004 ? 0.004 : 0;      // rounded edges of a slab mirror
-    const r = makeMirror(app, sz.x - inset * 2, sz.y - inset * 2);
+    // the reflector lays its tint over the picture (0.5 in linear light = nothing taken away): silvered glass keeps nine tenths, with the usual trace of green. In 3073 and 3074 a wall is as light in the mirror as beside it
+    const r = makeMirror(app, sz.x - inset * 2, sz.y - inset * 2, { tint: 0xb4b8b6 });
     r.position.set((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z + 0.002);
     o.add(r);
     // the glass edge / backing: dark silvered glass instead of a forest-reflecting chrome
