@@ -25,6 +25,7 @@ const PARS = `uniform float trick;
 uniform vec3 trickA;
 varying vec3 vTrick;
 #ifndef USE_CLEARCOAT
+#define LZ_CHROME      // getIBLRadiance knows chrome (lightshader.js)
 float threads( float x, float w ) {
 	float f = max( length( vec2( dFdx( x ), dFdy( x ) ) ) * 1.25, 1e-4 ), a = x - 0.5 * f, b = x + 0.5 * f;
 	float s = ( floor( b ) * w + min( fract( b ), w ) - floor( a ) * w - min( fract( a ), w ) ) / f;
