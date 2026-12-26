@@ -47,6 +47,7 @@ function sheet(f, nu, nv, m, name, parent) {
 }
 const sides = (g, name, f) => { for (const s of [1, -1]) { const h = new THREE.Group(); h.name = name; if (s < 0) h.scale.z = -1; g.add(h); f(h, s); } };
 
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CEIL = 0.934, ZI = 0.885;                 // underside of the bed floor; inner face of the double-walled bed side
 const RA = D.rearArch, FX = D.frontAxleX, WY = D.wheelY, ZF = D.frameHalfW + 0.035;
 /** Frame rail: bottom and top edge. Level under the cab, up over the rear axle and on to the bumper, whose deck lies over their low ends. */
@@ -206,12 +207,13 @@ function frontAxle(root) {
     // ahead of the coil the liner turns down from the arch into the housing's inner side in one soft bend and ends at the tower plate (0230): rows run along the arch, columns from the
     // liner's edge over the bend toward the axle
     { const M0 = [FX, 0.550], X0 = FX + 0.115, ZO = 0.800, ZI2 = 0.716, BEND = ZO - ZI2, f0 = Math.asin((X0 - FX) / 0.486);
-      sheet((u, v) => { const x = FX + 0.486 * Math.sin(f0 + (Math.PI / 2 - f0) * u), y = archSE(x, FX, 0.489, D.frontArch.top - 0.014, 0.600, 2.4), l = Math.hypot(x - M0[0], y - M0[1]), q = Math.min(1, v / 0.45) * Math.PI / 2, side = Math.max(0, (v - 0.45) / 0.55);
+      sheet((u, v) => { const x = FX + 0.486 * Math.sin(f0 + (Math.PI / 2 - f0) * u), y = archSE(x, FX, 0.489, D.frontArch.top - 0.0125, 0.600, 2.4), l = Math.hypot(x - M0[0], y - M0[1]), q = Math.min(1, v / 0.45) * Math.PI / 2, side = Math.max(0, (v - 0.45) / 0.55);
         const kEnd = Math.min(1, (X0 - FX) / (x - FX)), kBend = Math.max(kEnd, 1 - BEND * (1 - Math.cos(q)) / l), k = kBend + (kEnd - kBend) * side; return [M0[0] + (x - M0[0]) * k, M0[1] + (y - M0[1]) * k, ZO - BEND * Math.sin(q)]; }, 22, 12, UM.tub(), 'frontLinerSide', g); }
     // inner wall of the housing behind the wheel, below the engine bay's apron
     // its front: a wall bulging toward the tyre from the bumper's end inward, two bolts at its outer edge (0230). Without it one saw the back of the chrome from the wheel
-    sheet((u, v) => { const z = 0.952 - 0.254 * u, y = 0.552 + 0.260 * v; return [FX + 0.484 - 0.034 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - 0.5 * v) - 0.010 * v, y, z]; }, 12, 4, UM.tub(), 'frontLinerNose', g);
-    for (const y of [0.590, 0.690]) rod([FX + 0.484, y, 0.934], [FX + 0.470, y, 0.934], 0.009, UM.cast(), 'linerBolt', g, { radialSegments: 6 });
+    // (the bumper leans in toward its top edge, so the wall's outer edge does as well: upright it came out through the chrome's corner)
+    sheet((u, v) => { const y = 0.552 + 0.260 * v, zo = 0.952 - 0.075 * smooth(0.690, 0.775, y), z = zo + (0.698 - zo) * u; return [FX + 0.487 - 0.034 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - 0.5 * v) - 0.010 * v, y, z]; }, 12, 4, UM.tub(), 'frontLinerNose', g);
+    for (const y of [0.590, 0.690]) rod([FX + 0.487, y, 0.930], [FX + 0.470, y, 0.930], 0.009, UM.cast(), 'linerBolt', g, { radialSegments: 6 });
     sheet((u, v) => [FX - 0.485 + 0.165 * u, 0.560 + 0.285 * v, 0.700 - 0.020 * Math.sin(Math.PI * u)], 8, 2, UM.tub(), 'frontLinerLower', g);
     box(FX - 0.33, xc + 0.13, 0.720, 1.020, 0.470, 0.476, UM.tub(), 'frontInnerWall', g);
   });

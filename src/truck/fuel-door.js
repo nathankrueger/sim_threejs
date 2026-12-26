@@ -27,13 +27,13 @@ export function buildFuelDoor(root) {
   const loop = (P) => resample([...P, P[0]], 73).slice(0, -1), toward = (L, c, k) => L.map(([x, y]) => [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]);
   // the door, pressed to the bed side's own curve, with a black inner side
   const door = place('fuelDoorHinge'), D = left(door), panel = put(D, wrapOn(relief(outline(0), [], () => 0.0034, { cell: 0.016, k: 2, roll: 0.0012, skirt: -0.0040, step: 0.012 }), skin), TM.paint(), 'fuelDoor');
-  { const L = loop(outline(-0.0016)), c = [(DOOR.x0 + DOOR.x1) / 2, 0]; put(D, strips([1, 0.66, 0.33, 0.001].map((k) => toward(L, c, k)), -0.0034), TM.texBlackDS(), 'fuelDoorInside'); }
+  { const L = loop(outline(-0.0006)), c = [(DOOR.x0 + DOOR.x1) / 2, 0]; put(D, strips([1, 0.66, 0.33, 0.001].map((k) => toward(L, c, k)), -0.0034), TM.texBlackDS(), 'fuelDoorInside'); }
   // round the opening a black frame, which also draws the dark line round the shut door
   const [x0, x1, y0, y1] = FILLER, mouth = fillet([[x0 + 0.003, y0 + 0.003], [x1 - 0.003, y0 + 0.003], [x1 - 0.003, y1 - 0.003], [x0 + 0.003, y1 - 0.003]].map(([x, y]) => [x - HINGE[0], y - HINGE[1]]), 0.022, 6);
   put(left(place('fuelFrame')), strips([loop(outline(0.005)), loop(outline(-0.004)), loop(mouth)], 0.0008), TM.satinBlack(), 'fuelPocket');
   // the recess: walls that draw in a little toward a flat back
   const recess = place('fuelRecess'), R = left(recess), mid = mouth.reduce((s, p) => [s[0] + p[0] / mouth.length, s[1] + p[1] / mouth.length], [0, 0]), n = mouth.length, pos = [], idx = [];
-  mouth.forEach(([x, y]) => { const q = skin(x, y); pos.push(q[0], q[1], q[2] - 0.0015, x + (mid[0] - x) * 0.05, y + (mid[1] - y) * 0.06, -DEEP); });
+  mouth.forEach(([x, y]) => { const q = skin(x, y); pos.push(q[0], q[1], q[2] + 0.0004, x + (mid[0] - x) * 0.05, y + (mid[1] - y) * 0.06, -DEEP); });
   for (let i = 0; i < n; i++) { const a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, b, a + 1, b, b + 1, a + 1); }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); put(R, g, TM.texBlackDS(), 'fuelRecessWall'); }
   const back = new THREE.ShapeGeometry(new THREE.Shape(mouth.map(([x, y]) => new THREE.Vector2(x + (mid[0] - x) * 0.05, y + (mid[1] - y) * 0.06)))).translate(0, 0, -DEEP); put(R, back, TM.texBlack(), 'fuelRecessBack');
