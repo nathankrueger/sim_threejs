@@ -47,8 +47,8 @@ export function footStrip({ w, z }) {
   const o = new THREE.Mesh(g, m); o.position.set(0, 0.0236, z - 0.0011); o.castShadow = o.receiveShadow = true; o.name = 'ovenFootStrip'; return o;
 }
 
-/** the porcelain of door and front: black with a trace of blue (3101, 5576; the owner calls the inside very dark blue) */
-let porcelain; export const ovenBlack = () => (porcelain ||= new THREE.MeshPhysicalMaterial({ name: 'ovenPorcelain', color: 0x0b0d13, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.18 }));
+/** the porcelain of door and front: a warm, wet-looking black (3101, 5576). Very dark blue (owner) is the inside: oven-inside.js */
+let porcelain; export const ovenBlack = () => (porcelain ||= new THREE.MeshPhysicalMaterial({ name: 'ovenPorcelain', color: 0x0d0c0b, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.10 }));
 
 /** the pan's raised frame, the inner glass and the clear part in its middle: [half width, foot, top]. The outer pane is clear in the same place */
 const FRAME = [0.2120, 0.0320, 0.2380], GLASS = [0.1920, 0.0440, 0.2060], CLEAR = [0.1800, 0.0560, 0.1950], area = ([x, y0, y1], r) => rect(-x, y0, x, y1, r);
