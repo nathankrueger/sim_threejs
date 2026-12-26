@@ -7,7 +7,8 @@ import { openRig } from './rig.mjs';
 
 const OVERHANG = {          // hang over the roof on purpose, and what carries them
   acShroud: 'the cover ends 1 to 3 cm above the roof all round (6251); the base under it closes the gap',
-  rayzarBase: 'the bowl stands on its four feet (6251)',
+  rayzarBase: 'the bowl stands on its feet (6251)',
+  rayzarBracket: 'the feet reach out from the bowl, 2 to 5 cm over the roof, and end on straps and plates that lie on it (6251, 5614)',
   solarFrame: 'a panel stands on its Z-brackets, 1 to 8 cm over the roof; the long ones hang down over the shoulder (5614, 5683, 9458). The brackets themselves are looked at',
 };
 

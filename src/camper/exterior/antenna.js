@@ -42,9 +42,9 @@ function lettering(white) {
 /** One foot, reaching out along +x: two gussets with a recessed floor between them, moulded on the bowl (5614, the maker's picture). */
 const bracket = () => { const s = new THREE.Shape([[0.160, 0.052], [0.184, 0.068], [0.199, 0.064], [0.235, 0.045], [0.235, 0.028], [0.206, 0.024], [0.152, 0.024]].map(([r, y]) => V(r, y)));
   return mergeGeometries([...[-0.0230, 0.0190].map((z) => new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false }).translate(0, 0, z)), new THREE.BoxGeometry(0.066, 0.004, 0.040).rotateZ(-0.26).translate(0.202, 0.0400, 0)].map((g) => (g.index ? g.toNonIndexed() : g))); };
-/** Its plate with a round end, three screws under a smear of clear sealant; y: its underside. */
+/** Its plate with a round end, three screws under a smear of clear sealant that runs down to the roof round it (`lift`: from its rim up to the plate); y: its underside. */
 const plate = (y) => { const s = new THREE.Shape(); s.moveTo(0.234, -0.0215); s.lineTo(0.258, -0.0215); s.absarc(0.258, 0, 0.0215, -Math.PI / 2, Math.PI / 2, false); s.lineTo(0.234, 0.0215); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 12 }).rotateX(-Math.PI / 2).translate(0, y, 0); };
-const smear = (y) => { const g = new THREE.SphereGeometry(1, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), k = 1 + 0.07 * Math.sin(3 * a + 1) + 0.05 * Math.sin(5 * a); P.setXYZ(i, 0.257 + P.getX(i) * 0.031 * k, y + P.getY(i) * 0.0045, P.getZ(i) * 0.030 * k); } g.computeVertexNormals(); return g; };
+const smear = (y, k = 1, lift = 0) => { const g = new THREE.SphereGeometry(1, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), f = k * (1 + 0.07 * Math.sin(3 * a + 1) + 0.05 * Math.sin(5 * a)); P.setXYZ(i, 0.257 + P.getX(i) * 0.031 * f, y + P.getY(i) * 0.0045 + lift * THREE.MathUtils.smoothstep(P.getY(i), 0, 0.62), P.getZ(i) * 0.030 * f); } g.computeVertexNormals(); return g; };
 
 /** Stands at (x, z) of its parent; `place` sets it on the roof, leaning with it. Everything that touches the roof is bent to it here. */
 export function rayzar(place) {
@@ -54,8 +54,8 @@ export function rayzar(place) {
   put(mergeGeometries(RIBS.map((a) => new THREE.CylinderGeometry(0.0042, 0.0042, 0.0010, 10).translate(Math.cos(a * deg) * 0.2003, 0.1112 + LIFT, Math.sin(a * deg) * 0.2003))), mat('plasticBlack'), 'rayzarHoles');
   FEET.forEach((a, k) => {
     const f = new THREE.Group(), onBlock = k === 1, y = onBlock ? 0.0435 : 0.0008; f.rotation.y = -a * deg; g.add(f); put(bracket(), grey, 'rayzarBracket', f);
-    const parts = [put(plate(y), mat('trimAluminum'), 'rayzarFoot', f), put(smear(y + 0.0036), clear, 'rayzarSealant', f), put(mergeGeometries([[0.244, 0.011], [0.244, -0.011], [0.268, 0]].map(([r, z]) => new THREE.SphereGeometry(0.0042, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(r, y + 0.0070, z))), screw, 'rayzarScrews', f)];
-    if (!onBlock) { put(new THREE.BoxGeometry(0.0030, 0.0340, 0.0390).translate(0.2355, 0.0190, 0), mat('trimAluminum'), 'rayzarStrap', f); for (const p of parts) p.userData.foot = true; return; }
+    const parts = [put(plate(y), mat('trimAluminum'), 'rayzarFoot', f), put(onBlock ? smear(y + 0.0036, 0.62) : smear(0.0004, 1, 0.0036), clear, 'rayzarSealant', f), put(mergeGeometries([[0.244, 0.011], [0.244, -0.011], [0.268, 0]].map(([r, z]) => new THREE.SphereGeometry(0.0042, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(r, y + 0.0070, z))), screw, 'rayzarScrews', f)];
+    if (!onBlock) { put(new THREE.BoxGeometry(0.0030, 0.0340, 0.0390).translate(0.2355, 0.0190, 0), mat('trimAluminum'), 'rayzarStrap', f).userData.foot = true; for (const p of parts) p.userData.foot = true; return; }
     const block = rbox(0.0460, 0.0670, 0.0460, mat('plasticWhite'), { r: 0.0060, seg: 2 }); block.position.set(0.2570, 0.0100, 0); block.name = 'rayzarBlock'; f.add(block); put(smear(0), clear, 'rayzarSealant', f).userData.foot = true;
   });
   return lieOnRoof(g, { full: 0.012, none: 0.030, only: (o) => o.userData.foot });

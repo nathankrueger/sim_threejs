@@ -194,13 +194,16 @@ function wrinkles() {
 /** What the arm hangs on: a sheet 15 cm wide on the wall, narrower over the roof's rounded edge and 9 cm forward on the roof, where four screws and its front edge lie under sealant (5614; 8489 shows its
  * outer bolts, 5813 the inner one). Seen whole on the driver's side; that the other one is its mirror image is inferred from its edge beside the head (5813). */
 function rearPlate(put, xw, s, steel) {
-  const xF = -2.0290, rows = [[3.1780, 0.8850, 1.0350], [3.2560, 0.8850, 1.0350]], P = [], I = [], M = (g, m) => new THREE.Mesh(g, m);
-  for (const [y, a, b] of rows) for (const z of [a, b]) P.push([xw - 0.0032, y, z]);
-  for (const x of [-2.1215, -2.1190, -2.1130, -2.1040, -2.0920, -2.0780, -2.0560, xF]) { const k = Math.min(1, (x + 2.1215) / 0.018); for (const z of [0.8850 + 0.027 * k, 1.0350 - 0.023 * k]) P.push([x - 0.0026 * (1 - k), roofYAt(x, s * z) + 0.0026, z]); }
-  for (let r = 0; r + 3 < P.length; r += 2) I.push(...(s > 0 ? [r, r + 1, r + 2, r + 1, r + 3, r + 2] : [r, r + 2, r + 1, r + 1, r + 2, r + 3]));
+  const xF = -2.0290, rows = [[3.1780, 0.8850, 1.0350], [3.2560, 0.8850, 1.0350]], P = [], Q = [], I = [], M = (g, m) => new THREE.Mesh(g, m);      // P: the sheet's face; Q: under it, just inside wall and roof
+  for (const [y, a, b] of rows) for (const z of [a, b]) { P.push([xw - 0.0032, y, z]); Q.push([xw + 0.0010, y, z]); }
+  for (const x of [-2.1215, -2.1190, -2.1130, -2.1040, -2.0920, -2.0780, -2.0560, xF]) { const k = Math.min(1, (x + 2.1215) / 0.018); for (const z of [0.8850 + 0.027 * k, 1.0350 - 0.023 * k]) { const y = roofYAt(x, s * z); P.push([x - 0.0026 * (1 - k), y + 0.0026, z]); Q.push([x, y - 0.0010, z]); } }
+  const n = P.length, tri = (a, b, c) => I.push(...(s > 0 ? [a, b, c] : [a, c, b])), edge = (i, j) => { const k = P.length; P.push(P[i], Q[i], P[j], Q[j]); tri(k, k + 1, k + 2); tri(k + 1, k + 3, k + 2); };
+  for (let r = 0; r + 3 < n; r += 2) { tri(r, r + 1, r + 2); tri(r + 1, r + 3, r + 2); }
+  for (let r = 0; r + 3 < n; r += 2) { edge(r + 1, r + 3); edge(r + 2, r); } edge(0, 1); edge(n - 1, n - 2);      // its cut edges all round, down to the roof: without them it hovered 3 mm over it (roof test)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(([x, y, z]) => [x, y, s * z]), 3)); g.setIndex(I); g.computeVertexNormals(); put(M(g, mat('powderWhite')), 0, 0, 0).name = 'awningRoofPlate';
   for (const [y, z] of [[3.1940, 0.8980], [3.2145, 1.0080], [3.2500, 0.9900]]) put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, y, s * z);
-  const dab = (x, z, a, b) => new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(a, 0.0045, b).translate(x, roofYAt(x, s * z) + 0.0024, s * z), dabs = [dab(xF, 0.962, 0.0065, 0.050)]; for (const x of [-2.0450, -2.0800]) for (const z of [0.9350, 0.9900]) dabs.push(dab(x, z, 0.0130, 0.0095));
+  const dab = (x, z, a, b) => { const o = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), p = o.attributes.position; for (let i = 0; i < p.count; i++) { const u = x + p.getX(i) * a, w = s * z + p.getZ(i) * b; p.setXYZ(i, u, roofYAt(u, w) + p.getY(i) * 0.0045 + (p.getY(i) > 0.2 ? 0.0026 : 0.0004), w); } o.computeVertexNormals(); return o; },      // each runs with the roof, which falls 19 cm per metre here
+    dabs = [dab(xF, 0.962, 0.0065, 0.050)]; for (const x of [-2.0450, -2.0800]) for (const z of [0.9350, 0.9900]) dabs.push(dab(x, z, 0.0130, 0.0095));
   put(M(mergeGeometries(dabs), sealantMat()), 0, 0, 0).name = 'sealant';
 }
 function rearAwning(app, group) {

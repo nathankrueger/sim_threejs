@@ -69,7 +69,7 @@ export function buildHeki(app, group) {
   const pane = lidAt(hekiInner(lidMat, 0.059), 0, 0.059);
   // two flat stays carry the open lid (inferred: no photo shows it open). Each is pinned to the side of the lid's frame halfway back and slides with its foot
   // on the curb; it keeps its length (tests/stays.test.mjs)
-  const SL = 0.225, SZ = 0.3950, PIN = [0.107, 0.071], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
+  const SL = 0.225, SZ = 0.4045, PIN = [0.107, 0.050], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
   for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0380, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(PIN[0] - HINGE.x, PIN[1] - HINGE.y, s * SZ) }); }
 
   // interior frame on the (sloped) ceiling
@@ -174,7 +174,7 @@ export function buildHeki(app, group) {
       }
     },
   });
-  for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * 0.3975], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
+  for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * 0.4070], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
   const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
   const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
   const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };
