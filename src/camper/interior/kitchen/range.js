@@ -59,7 +59,7 @@ export function buildRange(ctx) {
 
   // ---------------------------------------------------------------- body
   // hollow: walls round the oven's cavity, in front of them the enamelled front with the mouth
-  { const y0 = RANGE_BOTTOM + 0.0015, y1 = PAN - 0.026, cx = OVEN.w / 2 + 0.002, cy0 = OVEN.y - 0.002, cy1 = OVEN.y + OVEN.h + 0.002, blk = lmat('black'), zf = MOUTH.z - 0.0050, zb = OVEN_Z - OVEN.d - 0.004;
+  { const y0 = RANGE_BOTTOM + 0.0015, y1 = PAN - 0.026, cx = OVEN.w / 2 + 0.002, cy0 = OVEN.y - 0.002, cy1 = OVEN.y + OVEN.h + 0.002, blk = lmat('black'), zf = MOUTH.z - 0.0045, zb = OVEN_Z - OVEN.d - 0.004;
     for (const [a, b] of [[[-BODY, y0, -DEPTH], [-cx, y1, zf]], [[cx, y0, -DEPTH], [BODY, y1, zf]], [[-cx, y0, -DEPTH], [cx, cy0, zf]], [[-cx, cy1, -DEPTH], [cx, y1, zf]], [[-cx, cy0, -DEPTH], [cx, cy1, zb]]]) slab(g, a, b, blk, { cast: false }).name = 'rangeBody';
     // the range stands 4 cm proud of the wood beside it (2338, 3101): black cheeks close it there from the body up to the top frame and forward to the knob panel
     for (const [a, b] of [[[-FRONT_HALF, -0.0865, -0.02], [FRONT_HALF, -0.0205, 0.0004]], [[-FRONT_HALF, y1, -0.06], [0.018 - FRONT_HALF, -0.0205, -0.02]], [[FRONT_HALF - 0.018, y1, -0.06], [FRONT_HALF, -0.0205, -0.02]]]) slab(g, a, b, blk, { cast: false, tile: 0.5 }).name = 'rangeCheek'; }
