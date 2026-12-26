@@ -111,10 +111,10 @@ export function buildControls(app, root, parts) {
     action: () => act.hood.toggle(), state: () => (act.hood.isOpen ? 'Open' : 'Closed'), verb: () => (act.hood.isOpen ? 'Close' : 'Open'),
   });
   // -------------------------------------------------------------- fuel door
-  act.fuel = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { bed.fuelDoor.rotation.y = -t * 0.80; } });      // as far as the front turnbuckle beside it allows (at 1.3 it stood in its rod)
-  registerInteractable(bed.fuelPanel, {
+  act.fuel = new Actuator({ duration: 0.5, ease: ease.out, apply: (t) => { bed.fuel.door.rotation.y = -t * 0.80; bed.fuel.recess.visible = t > 0.002; } });      // as far as the front turnbuckle beside it allows (at 1.3 it stood in its rod)
+  registerInteractable(bed.fuel.panel, {
     id: 'truck.fuelDoor', label: 'Fuel door', group: G,
-    action: () => { playSfx('click', bed.fuelPanel, { zone: 'any' }); act.fuel.toggle(); }, state: () => (act.fuel.isOpen ? 'Open' : 'Closed'), verb: () => (act.fuel.isOpen ? 'Close' : 'Open'),
+    action: () => { playSfx('click', bed.fuel.panel, { zone: 'any' }); act.fuel.toggle(); }, state: () => (act.fuel.isOpen ? 'Open' : 'Closed'), verb: () => (act.fuel.isOpen ? 'Close' : 'Open'),
   });
   // --------------------------------------------------- rear sliding window
   const slider = cab.rearPanes[1];
