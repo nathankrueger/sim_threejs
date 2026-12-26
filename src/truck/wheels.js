@@ -107,7 +107,7 @@ const DISH = [0.0690, 0.0600];                                                  
 const capZ = (r) => { const t = Math.min(1, Math.max(0, (r - 0.1180) / 0.0068)), d = Math.min(1, Math.max(0, (DISH[0] - r) / (DISH[0] - DISH[1]))); return -0.0085 * (1 - Math.sqrt(1 - t * t)) - 0.0110 * d * d * (3 - 2 * d) + 0.0022 * Math.max(0, 1 - (r / DISH[1]) ** 2); };
 function rearCap(z) {
   const NA = 96, R = [0.1248, 0.12465, 0.1241, 0.1230, 0.1212, 0.1180, 0.1100, 0.0900, 0.0705, DISH[0], 0.0668, 0.0645, 0.0622, DISH[1], 0.0400, 0.0200], pos = [], idx = [], M = R.length;
-  R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, q = r - 0.0012 * Math.cos(8 * a) * Math.min(1, Math.max(0, (r - 0.110) / 0.012)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z + capZ(R[j])); } });
+  R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, q = r - 0.0004 * Math.cos(8 * a) * Math.min(1, Math.max(0, (r - 0.110) / 0.012)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z + capZ(R[j])); } });
   const c = pos.length / 3; pos.push(0, 0, z + capZ(0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx.push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx.push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
