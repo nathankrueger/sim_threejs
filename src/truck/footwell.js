@@ -48,6 +48,13 @@ function grooves() {
   for (const L of [false, true]) { draw(L, [[3.300, 0.7205], [3.524, 0.7205]], 0.0150); for (const [x, a, r, w] of L ? [[3.300, 0.665, 0.0235, 0.003], [3.300, 0.665, 0.006, 0.004], [3.366, 0.352, 0.018, 0.002]] : []) draw(L, Array.from({ length: 41 }, (_, i) => [x + r * Math.cos(i / 40 * 2 * Math.PI), a + r * Math.sin(i / 40 * 2 * Math.PI)]), w, 1); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
+/** The light of the lamps under the dash as it falls on both liners, painted on the same sheet: brightest under the dash's lower edge, gone at the seat (0119). A glow in the liner's own surface, no lamp: every
+ *  real lamp of the rig makes the shaders of all surfaces longer. */
+function footLight(sheet) {
+  const N = 256, c = document.createElement('canvas'); c.width = 2 * N; c.height = N; const g = c.getContext('2d'); g.drawImage(sheet, 0, 0, 2 * N, N); g.globalCompositeOperation = 'multiply';
+  for (const [i, x, a] of [[0, 3.60, 0.45], [1, 3.57, 0.48]]) { const X = i * N + (x - U0) / UL * N, Y = N - (a - V0) / VL * N, q = g.createRadialGradient(X, Y, 0, X, Y, N * 0.66); for (const [k, v] of [[0, 255], [0.25, 226], [0.5, 142], [0.75, 52], [1, 0]]) q.addColorStop(k, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(i * N, 0, N, N); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 /** heights over the carpet that only the driver's liner has: foot rest and block (5490, 5491) */
 const extra = (x, a) => 0.011 * on(3.555, 3.90, 0.006, x) * on(0.6475, 0.90, 0.006, a) + ss(3.602, 3.660, x) * ss(0.642, 0.606, a) * ss(0.374, 0.414, a) * (0.010 + 0.015 * ss(3.64, 3.74, x)) + 0.0020 * on(0.0, 0.025, 0.0015, Math.hypot(x - 3.300, a - 0.665));
 /** one liner; `s`: -1 the driver's */
@@ -65,10 +72,11 @@ function liner(s) {
   const g = skin(rows, [0, 1, 0]), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.min(0.9995, (along(p.getX(i)) - U0) / UL) + (L ? 1 : 0)) / 2, (Math.abs(p.getZ(i)) - V0) / VL); return g;
 }
 
-/** all of it, in the truck's own coordinates */
+/** all of it, in the truck's own coordinates; returns the liners' material, whose glow stands for the lamps under the dash */
 export function buildFootwells(g, { floorY, carpet, print }) {
   const put = (geo, m, name, cast = false) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; }, felt = DM.felt(); carpet.userData.room = INSIDE;      // the toe board reaches past the light zone of the cab
   const lm = std('matLiner', { color: 0x38383a, roughness: 0.62, bumpScale: 3.2 }); lm.map = lm.bumpMap = grooves();      // the sheet darkens the grooves as well: in the shade of the footwell relief alone hardly showed (5491). Its plain grey (0.6) is allowed for in the colour
+  lm.emissiveMap = footLight(lm.map.image); lm.emissive.set(0x9fdcec); lm.emissiveIntensity = 0;      // set in controls.js
   for (const s of [-1, 1]) {
     const L = s < 0, k = L ? 'L' : 'R', f = S[k], at = (x) => f.skin(x, f.low(x)), wall = wallN[k];
     // carpet: from under the console's skirt down the tunnel's side, over the floor, up the toe board
@@ -87,4 +95,5 @@ export function buildFootwells(g, { floorY, carpet, print }) {
     const q = print('super', 0.2120, 0.0283, 12), lx = 3.412, y = (x) => carpetAt(x, 0.7, s < 0), p = q.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, y(lx + s * p.getX(i)) - y(lx));
     q.name = 'linerLogo'; q.rotation.set(-Math.PI / 2, 0, s > 0 ? 0 : Math.PI); q.position.set(lx, y(lx) + 0.0052, s * 0.7205); g.add(q);      // 21 cm long, read from the door
   }
+  return lm;
 }
