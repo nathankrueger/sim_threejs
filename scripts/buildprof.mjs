@@ -4,12 +4,12 @@
 // Two numbers per stage: the time on the clock, and behind it the time the page's own thread really worked (Chrome notes it with every mark). On a computer that is busy with other
 // things only the second one says anything about the code; what the clock says on top is waiting, for others or for the graphics chip.
 // --top=N adds the N busiest functions (needs a build with --minify false to be readable), --save=NAME keeps the profile for the browser's own tools. Prints the median of the runs, in ms.
-import { chromium, devices } from 'playwright-core'; import fs from 'node:fs';
+import { devices } from 'playwright-core'; import { chrome } from './lib.mjs'; import fs from 'node:fs';
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, all = process.argv.includes('--all');
 const urls = process.argv.slice(2).filter((a) => !a.startsWith('--')), kind = opt('kind', 'pc'), runs = +opt('runs', 3), slow = +opt('slow', 1), top = +opt('top', 0);
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 const once = async (url) => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+  const b = await chrome();
   try {
     const p = await (await b.newContext(kind === 'phone' ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } })).newPage(), c = await p.context().newCDPSession(p); if (slow > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: slow });
     p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));

@@ -3,10 +3,10 @@
 // Spec: view[:timeOfDay[:id+id+…]]  — ids are interactables to activate (in order) before the shot.
 // Custom camera: cam=x,y,z@tx,ty,tz instead of a view name (seat=… looks any way, also up).
 // Starts its own Vite dev server; uses the system Chrome via playwright-core.
-import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fromSources } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const s = a.slice(2), i = s.indexOf('='); return i < 0 ? [s, true] : [s.slice(0, i), s.slice(i + 1)]; }));
@@ -16,9 +16,7 @@ const W = +(opt.w || 1600), H = +(opt.h || 900), Q = opt.q || 'high', OUT = opt.
 const settle = +(opt.settle || 2500);
 fs.mkdirSync(OUT, { recursive: true });
 
-const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
-const url = server.resolvedUrls.local[0];
+const server = await fromSources(), { url } = server;
 const browser = await chromium.launch({
   executablePath: opt.chrome || '/usr/bin/google-chrome',
   args: [...(opt.cpu ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu']), '--ignore-gpu-blocklist', '--enable-webgl', '--autoplay-policy=no-user-gesture-required'],

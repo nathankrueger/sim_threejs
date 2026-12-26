@@ -24,3 +24,7 @@ test('the time log is kept only where it is asked for, and nothing else can be w
   const s = await serve(t, '--reports', 'DIR/log'); r = await post(s, '{"when":"open"}'); assert.equal(r.status, 204); assert.equal(r.h['x-kept'], '1'); assert.equal((await post(s, 'no json')).status, 204); assert.equal((await post(s, '{"b":2}', '/other')).status, 404); assert.equal((await post(s, `{"c":"${'x'.repeat(40000)}"}`).catch(() => ({ status: 404 }))).status, 404);
   const log = fs.readFileSync(`${s.dir}/log`, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); assert.equal(log.length, 1); assert.deepEqual(Object.keys(log[0]), ['time', 'when']);
 });
+test('the scripts get their build from a server that really stands (scripts/lib.mjs)', async (t) => {
+  const { fromBuild } = await import('../scripts/lib.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serve-')); fs.writeFileSync(`${dir}/index.html`, 'this very build'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await fromBuild(dir); t.after(() => s.close()); assert.equal(await (await fetch(s.url)).text(), 'this very build', 'at once, without waiting');
+});

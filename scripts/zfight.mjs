@@ -2,15 +2,12 @@
 //   node scripts/zfight.mjs [--only=camperInterior,camperExterior] [--samples=24]
 // Prints mesh pairs (module: path) with hit counts and a world position; writes shots/zfight.json.
 // Exit code 1 if any pairs are found.
-import { createServer } from 'vite';
-import { chromium } from 'playwright-core';
+import { chrome, fromSources } from './lib.mjs';
 import fs from 'node:fs';
 
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const s = a.slice(2), i = s.indexOf('='); return i < 0 ? [s, true] : [s.slice(0, i), s.slice(i + 1)]; }));
-const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
-const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu'] });
+const server = await fromSources(), { url } = server;
+const browser = await chrome();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 await page.goto(`${url}?nohud&q=low&noao${opt.only ? '&only=' + opt.only : ''}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });

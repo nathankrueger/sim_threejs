@@ -32,12 +32,12 @@ const PAGE = new Set(`undefined NaN Infinity globalThis window self document loc
   Object Array String Number Boolean Symbol BigInt Math Date JSON RegExp Error TypeError RangeError Promise Proxy Reflect Map Set WeakMap WeakSet WeakRef Function Intl eval parseInt parseFloat isNaN isFinite atob btoa structuredClone encodeURIComponent decodeURIComponent
   ArrayBuffer SharedArrayBuffer DataView Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float32Array Float64Array TextDecoder TextEncoder
   setTimeout clearTimeout setInterval clearInterval requestAnimationFrame cancelAnimationFrame requestIdleCallback queueMicrotask addEventListener removeEventListener dispatchEvent postMessage onmessage scrollTo getComputedStyle innerWidth innerHeight
-  Event CustomEvent KeyboardEvent MessageChannel Worker Blob URL URLSearchParams fetch Response Request Headers AbortController Image ImageData ImageBitmap createImageBitmap OffscreenCanvas Path2D DOMMatrix DOMException FontFace
+  isSecureContext Event CustomEvent KeyboardEvent MessageChannel Worker Blob URL URLSearchParams fetch Response Request Headers AbortController Image ImageData ImageBitmap createImageBitmap OffscreenCanvas Path2D DOMMatrix DOMException FontFace
   Element HTMLElement HTMLCanvasElement HTMLImageElement CanvasRenderingContext2D WebGL2RenderingContext MutationObserver ResizeObserver IntersectionObserver AudioContext AudioWorkletNode AudioWorkletProcessor registerProcessor sampleRate currentTime
-  __BUILD_STAMP__ __FILES__ arguments`.split(/\s+/));
+  __BUILD_STAMP__ __FILES__ arguments`.split(/\s+/)), NODE = new Set(['process', 'Buffer', 'setImmediate', 'PerformanceObserver', 'Document']);      // NODE: scripts and tests only
 test('no name is used that is declared nowhere', async () => {
-  const { parseAst } = await import('vite'), wrong = [];
-  for (const { f, s } of code) {
+  const { parseAst } = await import('vite'), wrong = [], mjs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? mjs(path.join(d, e.name)) : /\.mjs$/.test(e.name) ? [path.join(d, e.name)] : [])), tools = ['scripts', 'tests', 'src'].flatMap(mjs).map((f) => ({ f, s: fs.readFileSync(f, 'utf8') }));
+  for (const { f, s } of [...code, ...tools]) {
     const known = new Set(), used = new Map();
     const bind = (n) => { if (!n) return; if (n.type === 'Identifier') known.add(n.name); else if (n.type === 'ObjectPattern') n.properties.forEach((p) => bind(p.value || p.argument)); else if (n.type === 'ArrayPattern') n.elements.forEach(bind); else if (n.type === 'AssignmentPattern') bind(n.left); else if (n.type === 'RestElement') bind(n.argument); };
     const walk = (n, up, key) => {
@@ -46,7 +46,7 @@ test('no name is used that is declared nowhere', async () => {
       if (n.type === 'Identifier') { const name = up && ((up.type === 'MemberExpression' && key === 'property' && !up.computed) || (/^(Property|MethodDefinition|PropertyDefinition)$/.test(up.type) && key === 'key' && !up.computed && !up.shorthand) || (/^(Break|Continue|Labeled)Statement$/.test(up.type) && key === 'label') || up.type === 'MetaProperty'); if (!name && !used.has(n.name)) used.set(n.name, s.slice(0, n.start).split('\n').length); return; }
       for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') walk(n[k], n, k);
     };
-    walk(parseAst(s), null, ''); for (const [n, line] of used) if (!known.has(n) && !PAGE.has(n)) wrong.push(`${n} (${f}:${line})`);
+    walk(parseAst(s), null, ''); for (const [n, line] of used) if (!known.has(n) && !PAGE.has(n) && !(NODE.has(n) && f.endsWith('.mjs'))) wrong.push(`${n} (${f}:${line})`);
   }
   assert.deepEqual(wrong, []);
 });

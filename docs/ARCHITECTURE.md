@@ -264,7 +264,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
 | `touch` | parts that float: every connected piece of every mesh must hang on the shell, the truck or the ground through pieces that touch (1 mm), at rest and with each of the 129 movements at its other end. What may hang free, and why, and what is still open stands in `scripts/touch/allowed.mjs` |
 
-### Tools for looking by hand (each says at its top how to use it)
+### Tools for looking by hand (each says at its top how to use it; they start with `scripts/lib.mjs`: Chrome, the sources or a finished build)
 | Script | Finds |
 |---|---|
 | `alias.mjs`, `sundots.mjs`, `dots.py` | lines that break up into dots and dashes; stray bright dots; specks in pictures that are there already |

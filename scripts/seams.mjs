@@ -3,8 +3,7 @@
 //   node scripts/seams.mjs camperExterior   → checks the camper shell
 //   [--step=0.03 --jump=0.09 --out=shots/seams --shots]  (--shots saves marked screenshots per side)
 // Exit code 1 if any seams/holes are found. Fix until it reports 0.
-import { createServer } from 'vite';
-import { chromium } from 'playwright-core';
+import { chrome, fromSources } from './lib.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,10 +13,8 @@ const part = args.find((a) => !a.startsWith('--')) || 'truck';
 const OUT = opt.out || 'shots/seams';
 fs.mkdirSync(OUT, { recursive: true });
 
-const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
-const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu'] });
+const server = await fromSources(), { url } = server;
+const browser = await chrome();
 const page = await browser.newPage({ viewport: { width: 1400, height: 700 }, ignoreHTTPSErrors: true });
 const logs = [];
 page.on('pageerror', (e) => logs.push(e.message));

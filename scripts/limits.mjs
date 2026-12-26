@@ -1,11 +1,11 @@
 // Will the shaders run on every phone? WebGL 2 only promises 224 values (vec4) per fragment shader, 256 per vertex shader, 16 pictures and 15 varyings.
 // A chip that offers no more refuses a bigger shader, and everything drawn with it is missing (a friend's Android, 2026-12-23: only the photo was left).
 //   node scripts/limits.mjs [phone|pc]     lists the programs closest to the limits; exit code 1 when one is over
-import { createServer } from 'vite'; import { chromium } from 'playwright-core';
-const phone = (process.argv[2] ?? 'phone') === 'phone', server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' }); await server.listen();
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'] });
+import { chrome, fromSources } from './lib.mjs';
+const phone = (process.argv[2] ?? 'phone') === 'phone', server = await fromSources();
+const browser = await chrome();
 const page = await browser.newPage({ viewport: { width: 390, height: 700 } }); page.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
-await page.goto(server.resolvedUrls.local[0] + `?nohud&debug&q=${phone ? 'mobile' : 'high'}`); page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); }); await page.waitForFunction(() => window.__ready, null, { timeout: 280000 }); await page.waitForTimeout(1500);
+await page.goto(server.url + `?nohud&debug&q=${phone ? 'mobile' : 'high'}`); page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); }); await page.waitForFunction(() => window.__ready, null, { timeout: 280000 }); await page.waitForTimeout(1500);
 const rows = await page.evaluate(() => {
   const r = window.__app.renderer, gl = r.getContext(), size = { 0x1406: [1, 1], 0x8b50: [2, 1], 0x8b51: [3, 1], 0x8b52: [4, 1], 0x8b5a: [2, 2], 0x8b5b: [3, 3], 0x8b5c: [4, 4], 0x1404: [1, 1], 0x8b56: [1, 1], 0x8b53: [2, 1], 0x8b54: [3, 1], 0x8b55: [4, 1] };
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

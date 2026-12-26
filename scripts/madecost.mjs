@@ -1,8 +1,8 @@
 // What would it bring to have a shape ready-made (src/core/made.js)? Per function: calls, time saved, size. Worth it is what takes long and is small.
 //   node scripts/madecost.mjs URL [--phone]
-import { chromium, devices } from 'playwright-core'; import zlib from 'node:zlib'; import { pack } from './shapes.mjs';
+import { devices } from 'playwright-core'; import zlib from 'node:zlib'; import { chrome } from './lib.mjs'; import { pack } from './shapes.mjs';
 const url = process.argv.slice(2).find((q) => !q.startsWith('--')), phone = process.argv.includes('--phone');
-const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-webgl'] });
+const b = await chrome();
 try {
   const p = await (await b.newContext(phone ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 300)));
   await p.addInitScript(() => { window.__tape = []; }); await p.goto(url); await p.waitForFunction(() => window.__ready, null, { timeout: 110000 });

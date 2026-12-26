@@ -7,17 +7,16 @@
 // (measured again once before it counts), gives exit code 1.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { chromium } from 'playwright-core';
+import { UNHURRIED, chrome, fromBuild } from './lib.mjs';
 
 process.chdir(new URL('..', import.meta.url).pathname);
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
-const dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist'), FILE = 'docs/bench/frames.json', port = 20000 + Math.floor(Math.random() * 20000);
+const dir = path.resolve(args.find((a) => !a.startsWith('--')) || 'dist'), FILE = 'docs/bench/frames.json';
 const VIEWS = { exterior: '6.5,1.7,6@1.5,1.6,0', stern: '-6,1.7,-3@-2,1.8,0', nose: '9,1.8,-3@4,1.4,0', kitchen: '-1.2,2.35,0.05@0.4,2.0,0.6', aisle: '-1.9,2.55,0@1.5,2.2,0', bed: '1.75,2.95,0.1@-1,2.35,0.3', cab: '2.2,1.75,-0.4@4,1.5,-0.3', night: '-1.2,2.35,0.05@0.4,2.0,0.6:0.95' };
 const want = opt.views ? String(opt.views).split(',') : Object.keys(VIEWS), old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : null;
-const server = spawn('python3', ['scripts/serve.py', String(port), dir, '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 600));
-const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
-const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(`http://127.0.0.1:${port}/?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && (window.__app.batch?.sorted ?? true), null, { timeout: 400000 });
+const server = await fromBuild(dir);
+const b = await chrome(...UNHURRIED);
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(`${server.url}?nohud&q=high`); await p.waitForFunction(() => window.__ready && window.__photoReady && window.__giReady && (window.__app.batch?.sorted ?? true), null, { timeout: 400000 });
 const load = () => +fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0];
 async function measure(v) {
   const [cam, time = '0.5'] = VIEWS[v].split(':');
@@ -42,6 +41,6 @@ for (const v of want) {
   }
   out[v] = q; console.log(`${v.padEnd(10)} ${String(q.ms).padStart(10)} ${String(q.calls).padStart(7)} ${String(q.ktris).padStart(9)}${note}`);
 }
-await b.close(); server.kill();
+await b.close(); server.close();
 if (opt.save) { fs.mkdirSync('docs/bench', { recursive: true }); fs.writeFileSync(FILE, JSON.stringify({ made: new Date().toISOString().slice(0, 10), views: { ...(old?.views || {}), ...out } }, null, 1) + '\n'); console.log('saved', FILE); }
 process.exit(bad ? 1 : 0);
