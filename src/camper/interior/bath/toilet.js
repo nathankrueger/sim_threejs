@@ -8,7 +8,7 @@ import { Actuator, ease, seg } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
 import { sys, has12V, addToTank, useFresh } from '../../../core/systems.js';
-import { lmat, meshBox } from '../kit.js';
+import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { loft, join } from './parts.js';
 
 const RISE = 0.087;      // all heights below are those of the bowl: the pedestal reaches this much further down
@@ -45,8 +45,8 @@ export function buildToilet(ctx, { x, z, floorY }) {
   ]), porcelain);
   ped.castShadow = ped.receiveShadow = true;
   g.add(ped);
-  // a slot in the pedestal's side toward the aisle, right under the bowl (3072, 3073, 3092)
-  const slot = meshBox(0.0012, 0.056, 0.036, cream(lmat('whitePlastic'), 'toiletSlot'), [-0.0778, 0.082, -0.020], { tile: 1, cast: false }); slot.material.color.setHex(0x7b7972); slot.name = 'toiletSlot'; g.add(slot);
+  // in shade: a slot in the pedestal's side toward the aisle, right under the bowl (3072, 3073, 3092), and the seam round the plate over the hinges (3074)
+  const slot = new THREE.Mesh(mergeAt([[boxGeo(0.0012, 0.056, 0.036, { tile: 1 }), [-0.0778, 0.082, -0.020]], [boxGeo(0.2192, 0.0010, 0.0688, { tile: 1 }), [0, 0.3718, -0.1948]]]), cream(lmat('whitePlastic'), 'toiletShade')); slot.material.color.setHex(0x7b7972); slot.name = 'toiletShade'; slot.receiveShadow = true; g.add(slot);
   // ball valve (3074): closed, a white dished disc fills the round outlet with a thin black seal round it; the pedal swings it
   // out of the way and the whole outlet is one round black hole
   const OY = 0.1700, OZ = -0.012, OR = 0.0425, PY = 0.112;
@@ -78,7 +78,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
   const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.3708, HZ); g.add(lidPivot);
   const lid = new THREE.Mesh(lidGeo, plastic); lid.castShadow = lid.receiveShadow = true; lidPivot.add(lid);
   { // the plate over the hinges, let into the seat, and the maker's round sticker inside the lid, its words upright while the lid is up (3074)
-    const bar = meshBox(0.216, 0.0130, 0.0660, plastic, [0, 0.3680, -0.1950], { r: 0.0022 }); bar.name = 'toiletHingeBar'; g.add(bar);
+    const bar = meshBox(0.216, 0.0233, 0.0672, plastic, [0, 0.36115, -0.1956], { r: 0.0015, tile: 1 }); bar.name = 'toiletHingeBar'; g.add(bar);      // through the seat down to the bowl: it carries both
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f7f7f4'; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill(); x.textAlign = 'center'; x.fillStyle = '#17181b'; x.font = 'italic 900 34px Arial'; x.fillText('THETFORD', 128, 76); x.fillStyle = '#3a3b3e'; x.font = '700 14px Arial'; x.fillText('Learn more about your new', 128, 112); x.fillText('Thetford toilet!', 128, 134); for (const [y, w] of [[92, 188], [146, 176], [212, 104]]) x.fillRect(128 - w / 2, y, w, 2);
     let q = 9; for (let i = 0; i < 144; i++) { q = (q * 16807) % 2147483647; if (q % 2) x.fillRect(104 + (i % 12) * 4, 156 + Math.floor(i / 12) * 4, 4, 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const st = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.125).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'toiletSticker', map: t, transparent: true, alphaTest: 0.5, roughness: 0.6 })); st.position.set(0, 0.0036, 0.235); st.name = 'toiletSticker'; lidPivot.add(st); }

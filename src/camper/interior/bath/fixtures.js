@@ -43,15 +43,15 @@ export function buildFixtures(ctx) {
   const spoutTip = V(F.x - 0.110, CT + 0.045, F.z);
 
   // ---------------------------------------------------------------- hand shower on the front corner's chamfer, corrugated hose hanging in front of the vanity
-  const clipP = V(-0.893, 3.039, -1.022), headP = V(-0.986, 3.201, -0.952);
+  const clipP = V(-0.8860, 3.039, -1.0135), headP = V(-0.986, 3.201, -0.952);
   const hc = V(-0.910, 2.628, -1.036);
   { // the holder: a chrome fork on the chamfer, two tapered cheeks 4.6 cm deep with the hose's end between them in a short cone; further down a flat strip with two screws whose open band holds the hose (3073, 3074, 3075)
     const out = V(-1, 0, 1).normalize(), up = V(0, 1, 0), along = out.clone().cross(up), wall = (p) => p.clone().addScaledVector(out, -((M.xR - M.zB - M.chR) - (p.x - p.z)) / Math.SQRT2);      // the point of the chamfer right behind p
-    const frame = (g, o) => g.applyMatrix4(new THREE.Matrix4().makeBasis(out, up, along).setPosition(o)), W = wall(clipP), CHEEK = 0.0042, GAP = 0.0128;      // x out of the wall, y up, z along it
+    const frame = (g, o) => g.applyMatrix4(new THREE.Matrix4().makeBasis(out, up, along).setPosition(o)), W = wall(clipP), CHEEK = 0.0042, GAP = 0.0146;      // x out of the wall, y up, z along it; clipP: the handle's axis between the cheeks
     const side = new THREE.Shape([[-0.002, 0.0205], [0.0420, 0.0235], [0.0455, 0.0210], [0.0460, 0.0165], [0.0385, -0.0070], [0.0300, -0.0215], [0.0240, -0.0245], [0.0130, -0.0240], [-0.002, -0.0150]].map((q) => new THREE.Vector2(...q)));
     const cheek = (z) => frame(new THREE.ExtrudeGeometry(side, { depth: CHEEK - 0.0016, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelOffset: -0.0008, bevelSegments: 2 }).translate(0, 0, z), W), H = wall(hc);
     const band = lathe([[0.0092, -0.0050], [0.0106, -0.0050], [0.0106, 0.0050], [0.0092, 0.0050], [0.0092, -0.0050]], 24), screw = new THREE.SphereGeometry(0.0030, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 1).rotateZ(-Math.PI / 2);
-    add(join([cheek(GAP + 0.0008), cheek(-GAP - CHEEK + 0.0008), frame(new THREE.BoxGeometry(0.0120, 0.0340, GAP * 2 + 0.002).translate(0.0045, 0.0020, 0), W), aim(lathe([[0.0118, -0.0200], [0.0140, 0.0060], [0.0126, 0.0066], [0.0108, -0.0200]].reverse(), 20), V(0.0065, 1, 0), clipP.clone().add(V(0.0045, -0.012, 0.0045))),
+    add(join([cheek(GAP + 0.0008), cheek(-GAP - CHEEK + 0.0008), frame(new THREE.BoxGeometry(0.0120, 0.0340, GAP * 2 + 0.002).translate(0.0045, 0.0020, 0), W), aim(lathe([[0.0118, -0.0200], [0.0140, 0.0060], [0.0126, 0.0066], [0.0108, -0.0200]].reverse(), 20), V(0.0065, 1, 0), clipP.clone().add(V(0.0008, -0.012, -0.0002))),
       frame(new THREE.BoxGeometry(0.0016, 0.0115, 0.0620).translate(0.0008, 0, 0), H), frame(new THREE.BoxGeometry(0.0140, 0.0096, 0.0030).translate(0.0070, 0, 0), H), at(band, hc.x, hc.y, hc.z), ...[-0.0235, 0.0235].map((z) => frame(screw.clone().translate(0.0016, 0, z), H))]), chrome, 'bathShowerClips'); }
   const neck = V(-0.925, 3.189, -0.989), hand = [V(-0.885, 3.015, -1.014), V(-0.887, 3.054, -1.013), V(-0.893, 3.109, -1.009), V(-0.905, 3.155, -1.002), neck, V(-0.961, 3.211, -0.966)];
   const n = V(-0.80, -0.38, 0.46).normalize(), headG = new THREE.Group(); headG.name = 'bathHandShower'; root.add(headG);
