@@ -1,6 +1,6 @@
 // Cloth simulation of the rumpled duvet (IMG_3085, 3088, 3083). Run offline: node scripts/cloth/duvet.mjs [preview.ppm]
 // Drops an oversized cover on the mattress, drags it around by a few pinches the way a sleeper does, lets
-// it settle and writes the resting shape to src/camper/interior/duvet.data.js (bed.js draws it).
+// it settle and writes the resting shape to src/camper/interior/duvet.data.js (bed/bedding.js draws it).
 //
 // Frame: x = 0 at the mattress foot face, + toward the nose; y = 0 on the mattress top; z = passenger side.
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const NU = 150, NV = 156;                         // cells along (foot → head) and across the bed
 const LEN = 1.50, HALF = 0.752;                   // footprint on the mattress
 const EXL = 1.065, EXW = 1.075;                  // how much larger the cover is than its footprint
-// room around it, from bed.js / kit.js: opening jambs, notch over the counter end, rail, side ledges
+// room around it, from bed/opening.js, bed/ledges.js, kit.js: opening jambs, notch over the counter end, rail, side ledges
 const OZ0 = -0.700, OZ1 = 0.640, NZ = 0.420, NZL = -0.150, NY = 0.0126, RAIL = -0.1404, WALL_BED = -0.018, WALL_ROOM = -0.048, SIDE = 0.774;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;

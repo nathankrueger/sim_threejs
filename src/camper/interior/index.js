@@ -12,7 +12,7 @@ import { buildMicrowave } from './kitchen/microwave.js';
 import { buildFridge } from './fridge.js';
 import { buildDinette } from './dinette.js';
 import { buildFurnace } from './furnace.js';
-import { buildBed } from './bed.js';
+import { buildBed } from './bed/index.js';
 import { buildBath } from './bath/index.js';
 import { buildTV } from './tv.js';
 import { buildRadio } from './radio.js';
