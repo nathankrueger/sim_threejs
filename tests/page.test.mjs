@@ -83,7 +83,8 @@ test('orbit view: never under the ground, however it is turned, zoomed and pushe
   for (const how of ['exterior', 'explode']) {
     await page.evaluate(async (h) => { const a = window.__app; a.setView('exterior'); if (h === 'explode') { await a.explode.toggle(); a.explode.set(1); } }, how); await wait(1200); await page.evaluate(() => { Object.assign(window.__low, { eye: 9, point: 9, jump: 0 }); });
     await drag(450, 200, 450, 560); for (let i = 0; i < 14; i++) { await m.move(300 + 20 * i, 520); await m.wheel(0, -240); await wait(30); } await wait(300); await low(`${how}: zoomed in on the ground`);
-    await drag(450, 560, 450, 60); await drag(450, 560, 450, 60); await low(`${how}: turned all the way flat`); const level = async (name) => { const y = await page.evaluate(() => { const a = window.__app, p = a.camera.position; return (a.orbit.target.y - p.y) / p.distanceTo(a.orbit.target); }); assert.ok(Math.abs(y) < 0.03, `${name}: one still looks down (${y.toFixed(3)})`); }; await level(how);
+    await drag(450, 560, 450, 60); await drag(450, 560, 450, 60); await low(`${how}: turned all the way flat`); const level = async (name) => { const tilt = () => page.evaluate(() => { const a = window.__app, p = a.camera.position; return (a.orbit.target.y - p.y) / p.distanceTo(a.orbit.target); }); let y = await tilt(); for (let was = 9, i = 0; i < 40 && Math.abs(y - was) > 1e-4; i++) { was = y; await wait(150); y = await tilt(); }      // it glides to a stop
+      assert.ok(Math.abs(y) < 0.03, `${name}: one still looks down (${y.toFixed(3)})`); }; await level(how);
     await drag(450, 560, 450, 60, 'right'); await drag(450, 560, 450, 60, 'right'); await drag(450, 560, 430, 60); await drag(450, 560, 450, 60); await low(`${how}: pushed down`); await level(`${how}, pushed down`);
     for (let i = 0; i < 20; i++) { await m.wheel(0, 300); await wait(20); } await drag(450, 560, 450, 60); await low(`${how}: far away and flat`);
   }
