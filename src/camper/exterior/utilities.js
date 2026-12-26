@@ -158,17 +158,19 @@ export function buildUtilities(app, group) {
       for (let i = 0; i < NU; i++) for (let j = 0; j + 1 < n; j++) { const a = i * n + j, b = a + n; s > 0 ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, a + 1, b, a + 1, b + 1, b); } const c = pos.length / 3; pos.push(x + s * 0.0305, y, 1.2330); for (let j = 0; j + 1 < n; j++) { const a = NU * n + j; s > 0 ? idx.push(a, c, a + 1) : idx.push(a, a + 1, c); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, cream); m.castShadow = m.receiveShadow = true; m.name = 'seamEnd'; m.userData.exPart = 'seam'; group.add(m); }
   }
-  // ---- range hood's outlet above the kitchen window: a smooth wedge, almost flush at the top, 4.5 cm deep at its lower edge, and under it the box it covers, set back (9458, 5546, 2824 agree within 1 cm)
+  // ---- range hood's outlet above the kitchen window: a smooth wedge with rounded upper corners, almost flush at the top; its front bulges: at the lower edge 4.5 cm deep in the middle, 3 cm at the ends (3128, from
+  // below). Under it the box it covers, set back (9458, 5546, 2824 agree within 1 cm)
   {
     const w = onWall('right', -0.110, 3.008, 0), X = 0.1625, Y = 0.0755; w.name = 'rangeHoodVent'; group.add(w);
-    const xs = [-X, -0.1615, -0.1590, -0.1550, -0.1500, -0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12, 0.1500, 0.1550, 0.1590, 0.1615, X], ys = [-Y, -0.04, 0, 0.030, 0.046, 0.056, 0.063, 0.0685, 0.0725, 0.0745, Y], pos = [], idx = [], n = xs.length;
-    const deep = (x, y) => { const r = 0.017 + 0.013 * (x / X) ** 2, q = Math.min(1, (Y - y) / r), e = Math.min(1, (X - Math.abs(x)) / 0.012); return -0.002 + (0.020 + 0.027 * (0.5 - y / (2 * Y))) * Math.sqrt(1 - (1 - q) ** 2) * Math.sqrt(1 - (1 - e) ** 2); };
-    for (const y of ys) for (const x of xs) pos.push(x, y, deep(x, y)); for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+    const xs = [-X, -0.1615, -0.1590, -0.1550, -0.1500, -0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12, 0.1500, 0.1550, 0.1590, 0.1615, X], ys = [-Y, -0.04, 0, 0.030, 0.046, 0.056, 0.063, 0.0685, 0.0725, 0.0745, Y], pos = [], idx = [], n = xs.length, R = 0.034;
+    const slim = (y) => y > Y - R ? 1 - (R - Math.sqrt(Math.max(0, R * R - (y - Y + R) ** 2))) / X : 1;      // how much narrower it is where the upper corners are rounded
+    const deep = (x, y) => { const r = 0.017 + 0.013 * (x / X) ** 2, q = Math.min(1, (Y - y) / r), e = Math.min(1, (X - Math.abs(x)) / 0.012); return -0.002 + (0.020 + 0.027 * (0.5 - y / (2 * Y))) * (1 - 0.33 * (x / X) ** 2) * Math.sqrt(1 - (1 - q) ** 2) * Math.sqrt(1 - (1 - e) ** 2); };
+    for (const y of ys) for (const x of xs) pos.push(x * slim(y), y, deep(x, y)); for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
     const c = pos.length / 3; for (const x of xs) pos.push(x, -Y, deep(x, -Y), x, -Y, -0.002); for (let i = 0; i + 1 < n; i++) { const a = c + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // its underside
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); w.add(new THREE.Mesh(g, mat('hatchPlastic')));
-    // the flap that shuts it from inside looks out below: a pale strip under a dark slot, on two clips (3128, 9458)
+    // the flap that shuts it from inside looks out below: a pale strip in the shade of its edge, on two clips (3128, 9458)
     const part = (bw, bh, bd, x, y, z, m = mat('hatchPlastic')) => { const o = rbox(bw, bh, bd, m, { r: 0.002, seg: 1 }); o.position.set(x, -Y - y, z); w.add(o); };
-    part(0.316, 0.026, 0.026, -0.004, 0.0125, 0.012); part(0.300, 0.0060, 0.0040, -0.004, 0.0032, 0.0245, mat('plasticBlack')); for (const x of [-0.108, 0.100]) { part(0.036, 0.0130, 0.0080, x, 0.0068, 0.0270); part(0.0030, 0.0190, 0.0070, x + 0.022, 0.0098, 0.0255); }
+    part(0.306, 0.026, 0.022, -0.004, 0.0125, 0.010); part(0.304, 0.0090, 0.0040, -0.004, 0.0045, 0.0200, mat('plasticGrey')); for (const x of [-0.108, 0.100]) { part(0.036, 0.0130, 0.0070, x, 0.0068, 0.0215); part(0.0030, 0.0190, 0.0060, x + 0.022, 0.0098, 0.0205); }
     w.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   }
   return {};

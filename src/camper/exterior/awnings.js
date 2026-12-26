@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, tube, mergeGeometries } from '../../core/geom.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
@@ -121,7 +122,7 @@ function sideAwning(app, group) {
   // arms: folded, the elbows leave a gap of 8 cm above the kitchen window (9458)
   // Folded, the two pieces of an arm lie side by side; all pins stand so that they are parallel then, SIDE to either side of the elbow's, and both run on past it. The outer one is a shell: a high flat face in
   // front, rounded off inward below, so that from below only a narrow foot with the tape is level (3128, 6070, 9458)
-  const SIDE = 0.0128, PAST = 0.024, shell = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.0113, 0.0325], [0.0335, 0.0325], [0.0345, 0.0310], [0.0345, -0.0100], [0.0320, -0.0180], [0.0250, -0.0255], [0.0120, -0.0325], [-0.0113, -0.0325]].map(([o, h]) => new THREE.Vector2(o, -h))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateX(-Math.PI / 2);
+  const SIDE = 0.0128, PAST = 0.024, shell = toCreasedNormals(new THREE.ExtrudeGeometry(new THREE.Shape([[-0.0113, 0.0325], [0.0335, 0.0325], [0.0345, 0.0310], [0.0345, -0.0100], [0.0320, -0.0180], [0.0250, -0.0255], [0.0120, -0.0325], [-0.0113, -0.0325]].map(([o, h]) => new THREE.Vector2(o, -h))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateX(-Math.PI / 2), 0.55);
   const inner = new Bars(2, new THREE.BoxGeometry(0.0235, 1, 0.064), white), outer = new Bars(2, shell, white);
   // where the tape changes over from one piece to the other it hangs down in a loop (3128, 6070, 9458)
   const loops = markDynamic(new THREE.InstancedMesh(new THREE.TorusGeometry(SIDE + 0.0030, 0.0030, 6, 22).rotateX(Math.PI / 2), mat('rubberBlack'), 2)); loops.name = 'awningLoops'; loops.frustumCulled = false; root.add(loops);
