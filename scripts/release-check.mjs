@@ -12,7 +12,7 @@
 //      graphics chip gets (governor.js) come and go without a trace; no picture is asked for again after it was sent to the chip and let go (slim.js)
 //   9. a newer build on the server is announced, and loading again brings you back to where you were, at the same hour (ui/new-build.js; only a finished build can show it: for two days neither worked)
 //   6. with everything running that can run (stove, oven, engine, every lamp), by day and by night, no pixel is an invalid number (scripts/invalid.mjs)
-// "apple" draws in the order used on Apple's chips (app.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
+// "apple" draws in the order used on Apple's chips (core/renderer.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';

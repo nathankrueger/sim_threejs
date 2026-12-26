@@ -82,7 +82,7 @@ export function cavity(o) {
   if (k && Math.abs(d[k]) > 0.04) { if (d[k] > 0) b.min[k] -= 0.5; else b.max[k] += 0.5; } return b;
 }
 
-const HEAD = 0.102;      // no surface nearer to the eye than this: in its corners the picture's front plane lies up to 10.25 cm ahead (app.js _applyFov)
+const HEAD = 0.102;      // no surface nearer to the eye than this: in its corners the picture's front plane lies up to 10.25 cm ahead (core/lens.js, fitLens)
 /** One walk: from a place toward a point, crouching or not, looking up, down or level; then stand up, stand still, and walk back out. Returns the eye's way and what went wrong with it so far. */
 export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
   const p = app.camera.position, way = [], up = [], bad = [], how = `from ${from.map((v) => +v.toFixed(2))} ${crouch ? 'crouched' : 'standing'}, ${Math.round(1 / dt)} pictures a second${run ? ', running' : ''}`, eye = feet > 2 ? 0.45 : w.eye;

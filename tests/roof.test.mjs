@@ -13,7 +13,7 @@ const OVERHANG = {          // hang over the roof on purpose, and what carries t
 
 let rig; test.before(async () => { rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior'); }, { timeout: 100000 }); test.after(() => rig?.close());
 
-test('no part of the outer skin counts as indoors', { timeout: 100000 }, async () => {      // it would be lit like the room and turn black: core/lightzones.js, lzShell
+test('no part of the outer skin counts as indoors', { timeout: 100000 }, async () => {      // it would be lit like the room and turn black: core/zones.js, lzShell
   const bad = await rig.page.evaluate(async () => {
     const app = window.__app, { Vector3 } = await import('/tests/three.mjs'), q = new Vector3(), { CAMPER: C } = await import('/src/layout.js'), out = []; app.root.updateMatrixWorld(true);
     app.parts.camperExterior.group.traverse((o) => { if (o.name !== 'camperShell') return; const p = o.geometry.attributes.position;

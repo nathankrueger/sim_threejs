@@ -38,7 +38,7 @@ export function buildPostChain(app) {
   // Sanitize: one NaN pixel (degenerate normal) or an Inf (a sun glint overflowing half-float)
   // gets smeared over the whole screen by the bloom blur and the screen goes black. Bit-level
   // checks so GPU fast-math can't optimise them away: NaN -> 0, +Inf/huge -> 30000.
-  // `whiteBalance`: per-channel gain, set by lightzones.js indoors (what a phone camera does under warm bounced light).
+  // `whiteBalance`: per-channel gain, set by exposure.js indoors (what a phone camera does under warm bounced light).
   app.whiteBalance = new THREE.Vector4(1, 1, 1, 0);      // w: below this light level shadows are lifted, 0 = not at all
   const P = new URLSearchParams(location.search), ao = !app.lite && !P.has('noao');
   if (!ao) {

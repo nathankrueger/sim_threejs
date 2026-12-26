@@ -10,7 +10,7 @@ import * as T from './textures.js';
 import { gelGloss } from './gloss.js';
 
 const noSun = (m) => { m.userData.noSun = true; return m; };
-const inCamper = (m) => { m.userData.room = 1; return noSun(m); };      // right under the roof's rounded edge the light zones' boxes are too small (lightzones.js)
+const inCamper = (m) => { m.userData.room = 1; return noSun(m); };      // right under the roof's rounded edge the light zones' boxes are too small (zones.js)
 const lib = new Map();
 /** Repeats per authored UV tile, so each offline surface lands at its real size (scripts/tex/gen.mjs): walls and ceiling are mapped at 0.9 / 0.8 m per tile, planks at 2.4 m, wood at 0.6 m. */
 const DENSITY = { wallpaper: 0.9 / 0.40, ceilingFelt: 0.8 / 0.40, vinylPlank: 2.4 / 1.24 };
@@ -124,7 +124,7 @@ const defs = {
     const s = T.mosaic();
     return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalness: 0.35 });
   },
-  fiberglassBath: () => new THREE.MeshPhysicalMaterial({ color: 0xf6f5f1, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.11 }),   // keep above 0.1: lightzones.js treats smoother surfaces in the bath as chrome
+  fiberglassBath: () => new THREE.MeshPhysicalMaterial({ color: 0xf6f5f1, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.11 }),   // keep above 0.1: lightshader.js treats smoother surfaces in the bath as chrome
   porcelain: () => new THREE.MeshPhysicalMaterial({ color: 0xfbfbf9, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }),
   mirror: () => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.0, envMapIntensity: 1.6 }),
   mattress: () => new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.95 }),
