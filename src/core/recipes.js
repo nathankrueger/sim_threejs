@@ -64,7 +64,7 @@ export const RECIPES = {
   /** cut pile: every twisted tuft its own little dome. Light grey-beige with thin dark gaps, its tones close together: contrast by size of detail 0.22 at 1 mm, 0.15 at 5 mm, as in 3098 and 3104 */
   carpet() {
     const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
-    const tones = ['#b9b0a7', '#afa599', '#9c938a', '#857c73', '#b2a9a0'].map(hexToRgb);
+    const tones = ['#bbb0a4', '#b1a597', '#9e9387', '#877c70', '#b4a99d'].map(hexToRgb);
     const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
     return pixels(S, S, (u, v, x, y) => {
       const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy), t = [0, 0, 0]; let best = 9, at = null, w = 0;
