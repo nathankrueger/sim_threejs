@@ -1,10 +1,11 @@
-// The bow that opens the skylight, as on the real Midi Heki with a lever (four pictures of the owner, 2026-12-26; 3078 shows arm and guides through the flyscreen): a round bar bent to a U lies under the
-// pane, its middle caught over a round button on the rear wall. The button frees it; pulled down, its two pegs run forward in a guide in each side wall, and its arms, hinged to the lid, push the lid up.
+// The bow that opens the skylight, as on the real Midi Heki with a lever (the owner's pictures, 2026-12-26; 3078 shows arm and guides through the flyscreen): a round bar bent to a U lies under the pane, its
+// middle on a big round knob that stands out of a long leaf-shaped housing on the rear wall. Pressed in, the knob lets the bar drop under it; pulled on, its two pegs run forward in a guide in each side
+// wall, and its arms, hinged to the lid, push the lid up.
 // Here are its shapes; how it moves: heki-motion.js. Lengths in the skylight's own frame: x forward, y off the roof, z to the passenger's side.
 import * as THREE from 'three';
 import { mergeGeometries, rbox } from '../../core/geom.js';
 import { insideMat } from './fan-parts.js';
-import { ARM_LENGTH as ARM, BAR, HOOKED, HOOK_AT, WALL, guideAt } from './heki-motion.js';
+import { ARM_LENGTH as ARM, BAR, FREE, KNOB, POCKETS, WALL, guideAt, hookAt } from './heki-motion.js';
 
 // ------------------------------------------------------------------ shapes
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), plain = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
@@ -16,7 +17,7 @@ export function barGeo() {
   const NS = 132, NR = 14, pos = [], idx = [], P = V3(), T = V3();
   for (let i = 0; i <= NS; i++) {
     const u = i / NS; path.getPointAt(u, P); path.getTangentAt(u, T); const e = Math.min(u, 1 - u), k = Math.sqrt(1 - (1 - Math.min(1, e / 0.006)) ** 2), r = BAR.r * (0.80 + 0.20 * THREE.MathUtils.smoothstep(e, 0.01, 0.06)) * Math.max(0.02, k);      // a little thinner toward the joints, closed ends
-    for (let j = 0; j <= NR; j++) { const a = j / NR * Math.PI * 2, c = Math.cos(a) * r; pos.push(P.x - T.z * c, Math.sin(a) * r * 0.92, P.z + T.x * c); }
+    for (let j = 0; j <= NR; j++) { const a = j / NR * Math.PI * 2, c = Math.cos(a) * r; pos.push(P.x - T.z * c, Math.sin(a) * r * BAR.h / BAR.r, P.z + T.x * c); }
   }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -25,34 +26,34 @@ export function barGeo() {
   return mergeGeometries([g, ...pegs].map(plain));
 }
 
-/** On the rear wall in the middle: a drop-shaped housing. The button sits in it, round, ribbed, facing forward and down; over it a tongue comes out under the bar and holds it. */
-export function catchGeo() {
-  const dome = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI), P = dome.attributes.position;
-  for (let i = 0; i < P.count; i++) { const y = P.getY(i), k = y < 0 ? 1 - 0.28 * y * y : 1; P.setXYZ(i, Math.max(0, P.getX(i)) * 0.0215, y * 0.034 + 0.003, P.getZ(i) * 0.031 * k); } dome.computeVertexNormals();      // flat side to the wall, narrower below
-  const collar = new THREE.CylinderGeometry(0.0168, 0.0185, 0.010, 32).rotateZ(-Math.PI / 2 - 0.35).translate(0.0190, -0.0050, 0);
-  const block = rbox(0.0180, 0.0120, 0.046, null, { r: 0.0025 }).geometry.clone().translate(0.0090, 0.0245, 0), lip = rbox(0.0050, 0.0170, 0.046, null, { r: 0.0018 }).geometry.clone().translate(0.0110, 0.0335, 0);
-  return mergeGeometries([dome, collar, block, lip].map(plain)).translate(-WALL.x, 0, 0);
+/** On the rear wall in the middle, along the wall: a leaf-shaped housing, pointed at both ends, that rises to a round collar about the knob. */
+export function housingGeo() {
+  const NZ = 56, NA = 28, L = 0.054, U = 0.0255, pos = [], idx = [];
+  for (let i = 0; i <= NZ; i++) {
+    const u = -Math.cos(i / NZ * Math.PI), k = Math.max(1e-3, 1 - Math.abs(u) ** 2.3), h = U * k ** 0.62, d = 0.0190 * k ** 0.58;      // closer together toward the points
+    for (let j = 0; j <= NA; j++) { const a = (j / NA - 0.5) * Math.PI; pos.push(d * Math.cos(a) ** 0.72, h * Math.sin(a), u * L); }
+  }
+  for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); leaf.setIndex(idx); leaf.computeVertexNormals();
+  const r = KNOB.r, top = KNOB.out - KNOB.travel - 0.0008, collar = new THREE.LatheGeometry([[r + 0.0062, 0.0120], [r + 0.0040, 0.0166], [r + 0.0030, 0.0200], [r + 0.0026, top - 0.0008], [r + 0.0018, top], [r + 0.0010, top - 0.0004], [r + 0.0007, top - 0.0014], [r + 0.0007, 0.0120]].map(([a, y]) => new THREE.Vector2(a, y)), 48).rotateZ(-Math.PI / 2);
+  return mergeGeometries([leaf, collar].map(plain)).translate(-WALL.x, KNOB.y, 0);
 }
-/** the tongue under the bar; pressing the button draws it in by TONGUE metres */
-export const TONGUE = 0.012, tongueGeo = () => plain(rbox(0.0220, 0.0070, 0.038, null, { r: 0.0022 }).geometry.clone().translate(-WALL.x + 0.0240, 0.0276, 0));
-export const BUTTON = { at: [-WALL.x + 0.0235, -0.0068, 0], tilt: -0.35 };
-/** the button, its face toward +x: a flat cap with a rounded edge and five ribs for the thumb */
-export function buttonGeo() {
-  const cap = new THREE.LatheGeometry([[0, 0.0050], [0.0108, 0.0050], [0.0128, 0.0042], [0.0138, 0.0026], [0.0138, -0.0060]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 32).rotateZ(-Math.PI / 2);
-  const ribs = [-2, -1, 0, 1, 2].map((k) => rbox(0.0014, 0.0016, 2 * Math.sqrt(0.0104 ** 2 - (k * 0.0040) ** 2), null, { r: 0.0006, seg: 1 }).geometry.clone().translate(0.0052, k * 0.0040, 0));
+/** the knob, its axis level, its face toward +x at the origin: a rounded edge and fine level ribs for the thumb */
+export function knobGeo() {
+  const r = KNOB.r, cap = new THREE.LatheGeometry([[0, -0.0010], [r - 0.0030, -0.0010], [r - 0.0022, 0], [r - 0.0012, -0.0002], [r - 0.0003, -0.0010], [r, -0.0024], [r, -0.0260]].reverse().map(([a, y]) => new THREE.Vector2(a, y)), 56).rotateZ(-Math.PI / 2), R = r - 0.0030;
+  const ribs = Array.from({ length: 9 }, (_, i) => (i - 4) * 0.0036).map((y) => rbox(0.0016, 0.0019, 2 * Math.sqrt(R * R - y * y), null, { r: 0.0007, seg: 1 }).geometry.clone().translate(-0.0010, y, 0));
   return mergeGeometries([cap, ...ribs].map(plain));
 }
-/** On each side wall between the hooks a small oval plate on two legs, which closes them when the lid is shut by hand; on the lid the rail the arms are hinged to, with a pin and a spring. */
+/** On each side wall over the hooks a small oval plate on two legs, which reach down to the hooks' ends and close them when the lid is shut by hand. */
 export function wallPlates() {
-  const oval = new THREE.Shape(); { const w = 0.026, h = 0.0095; oval.moveTo(-w + h, -h); oval.lineTo(w - h, -h); oval.absarc(w - h, 0, h, -Math.PI / 2, Math.PI / 2, false); oval.lineTo(-w + h, h); oval.absarc(-w + h, 0, h, Math.PI / 2, 1.5 * Math.PI, false); }
-  const [a, b] = HOOKED, cx = (a[0] + b[0]) / 2, cy = Math.max(a[1], b[1]) + 0.0215;
-  const one = (s) => { const face = s * (WALL.z - 0.0002), at = (g, x, y, out) => plain(g.translate(x, y, face - s * out));
+  const [a, b] = POCKETS, cx = (a[0] + b[0]) / 2, w = (b[0] - a[0]) / 2 + 0.002, h = 0.0095, cy = 0.0385, oval = new THREE.Shape(); oval.moveTo(-w + h, -h); oval.lineTo(w - h, -h); oval.absarc(w - h, 0, h, -Math.PI / 2, Math.PI / 2, false); oval.lineTo(-w + h, h); oval.absarc(-w + h, 0, h, Math.PI / 2, 1.5 * Math.PI, false);
+  const one = (s) => { const face = s * (WALL.z - 0.0002), at = (g, x, y, out) => plain(g.translate(x, y, face - s * out)), low = Math.max(a[1], b[1]);
     return [at(new THREE.ExtrudeGeometry(oval, { depth: 0.0026, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelSegments: 1, curveSegments: 10 }).translate(0, 0, -0.0013), cx, cy, 0.0022),
-      at(rbox(0.030, 0.0085, 0.0016, null, { r: 0.0008, seg: 1 }).geometry.clone(), cx, cy, 0.0046), ...[a, b].map(([x, y]) => at(rbox(0.0042, cy - y - 0.004, 0.0024, null, { r: 0.0008, seg: 1 }).geometry.clone(), x + 0.0015, (cy + y) / 2, 0.0018)),
-      ...[-1, 1].map((k) => at(new THREE.CylinderGeometry(0.0022, 0.0022, 0.004, 10).rotateX(Math.PI / 2), cx + k * 0.0205, cy, 0.0042))]; };
+      at(rbox(2 * w - 0.022, 0.0085, 0.0016, null, { r: 0.0008, seg: 1 }).geometry.clone(), cx, cy, 0.0046), at(new THREE.CylinderGeometry(0.0012, 0.0012, b[0] - a[0], 8).rotateZ(Math.PI / 2), cx, low + 0.0095, 0.0020),
+      ...[a, b].flatMap(([x, y]) => [at(rbox(0.0050, cy - y - 0.004, 0.0026, null, { r: 0.0008, seg: 1 }).geometry.clone(), x + 0.0075, (cy + y) / 2, 0.0020), at(new THREE.CylinderGeometry(0.0022, 0.0022, 0.004, 10).rotateX(Math.PI / 2), x + 0.0075, cy, 0.0042)])]; };
   return mergeGeometries([...one(-1), ...one(1)]);
 }
-/** origin on the joint's axis, shut */
+/** On the lid the rails the arms are hinged to, each with a pin and a spring; origin on the joint's axis, shut */
 export function lidRails() {
   const light = [], dark = [];
   for (const s of [-1, 1]) {
@@ -70,8 +71,11 @@ export function lidRails() {
 export function wallPicture() {
   const W = 1024, SH = 224, HH = 56, X = 0.216, Y0 = -0.042, Y1 = 0.054, Z = 0.316, HY = 0.0375, c = document.createElement('canvas'); c.width = W; c.height = SH + HH; const g = c.getContext('2d'); g.fillStyle = '#eae0cd'; g.fillRect(0, 0, W, SH + HH);
   const px = (x) => (x + X) / (2 * X) * W, py = (y) => (Y1 - y) / (Y1 - Y0) * SH, mm = W / (2 * X) / 1000;
-  const line = (dy) => { g.beginPath(); for (let i = 0; i <= 60; i++) { const [x, y] = guideAt(i / 60); g[i ? 'lineTo' : 'moveTo'](px(x), py(y) + dy); } for (const [i, [x, y]] of HOOKED.entries()) { const [ax, ay] = guideAt(HOOK_AT[i] + 0.035); g.moveTo(px(ax), py(ay) + dy); g.quadraticCurveTo(px(x + 0.001), py(ay) + dy, px(x), py(y) + dy); } g.stroke(); };
-  g.lineCap = g.lineJoin = 'round'; for (const [w, dy, col] of [[10.4, 0.9, '#f7f0e2'], [10.0, -0.5, '#bdb3a0'], [8.8, 0, '#443f37'], [5.4, 1.2, '#6d6558']]) { g.lineWidth = w * mm; g.strokeStyle = col; line(dy * mm); }
+  const draw = (f, n, dy) => { for (let i = 0; i <= n; i++) { const [x, y] = f(i / n); g[i ? 'lineTo' : 'moveTo'](px(x), py(y) + dy); } }, line = (dy) => { g.beginPath(); draw(guideAt, 120, dy); for (const i of [0, 1]) draw((k) => hookAt(i, k), 24, dy); g.stroke(); };
+  g.lineCap = g.lineJoin = 'round'; for (const [w, dy, col] of [[10.6, 0.9, '#f7f0e2'], [10.2, -0.5, '#bdb3a0'], [9.0, 0, '#6b6355'], [6.6, 1.1, '#9d937f']]) { g.lineWidth = w * mm; g.strokeStyle = col; line(dy * mm); }
+  // the slot straight down goes through the wall, and so do the hooks' ends: dark
+  const [, y0] = guideAt(0), dark = g.createLinearGradient(0, py(y0), 0, py(guideAt(FREE)[1])); dark.addColorStop(0, '#1d1b18'); dark.addColorStop(0.7, '#2a2722'); dark.addColorStop(1, 'rgba(60,55,47,0)'); g.strokeStyle = dark; g.lineWidth = 8.6 * mm; g.beginPath(); draw((k) => guideAt(k * FREE), 20, 0); g.stroke();
+  for (const [x, y] of POCKETS) { g.fillStyle = '#1f1d19'; g.beginPath(); g.arc(px(x), py(y), 4.6 * mm, 0, Math.PI * 2); g.fill(); }
   const hx = (z) => (z + Z) / (2 * Z) * W, hm = W / (2 * Z) / 1000; for (let i = 0; i < 63; i++) { if (i === 22 || i === 29 || i === 34) continue; const z = (i - 31) * 0.0097, y = SH + HH / 2 + (i % 2 ? 1 : -1) * 3.0 * hm, r = 3.0 * hm; g.fillStyle = '#6f685d'; g.beginPath(); g.moveTo(hx(z), y + 2.0 * r); g.quadraticCurveTo(hx(z) - r * 1.05, y + r * 0.5, hx(z) - r, y - r * 0.2); g.arc(hx(z), y - r * 0.2, r, Math.PI, 0); g.quadraticCurveTo(hx(z) + r * 1.05, y + r * 0.5, hx(z), y + 2.0 * r); g.fill(); g.strokeStyle = '#f7f0e2'; g.lineWidth = 0.5 * hm; g.beginPath(); g.arc(hx(z), y + r * 0.4, r * 1.2, 0.35, Math.PI - 0.35); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const V = (y) => 1 - y / (SH + HH), quad = (P, u, v) => { const q = new THREE.PlaneGeometry(1, 1), p = q.attributes.position, w = q.attributes.uv; P.forEach((c3, i) => p.setXYZ(i, ...c3)); [[u[0], v[0]], [u[1], v[0]], [u[0], v[1]], [u[1], v[1]]].forEach(([a, b], i) => w.setXY(i, a, b)); q.computeVertexNormals(); return q; };      // corners: upper left, upper right, lower left, lower right as seen from within the shaft

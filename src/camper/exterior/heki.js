@@ -1,5 +1,5 @@
-// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: a press on the round button
-// frees it, pulled down it pushes the lid up to 15, 30 or 45 degrees (owner and their four pictures of 2026-12-26; how it moves: heki-motion.js, its shapes: heki-bow.js).
+// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on a round
+// knob; pressed in, that lets it drop under the knob, pulled on it pushes the lid up to 15, 30 or 45 degrees (owner and their pictures of 2026-12-26; how it moves: heki-motion.js, its shapes: heki-bow.js).
 // What one sees of the skylight from the bed, frame, blackout blind and flyscreen: heki-inside.js.
 import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
@@ -11,8 +11,8 @@ import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { lieOnRoof } from './roof-bed.js';
 import { hekiLid, hekiInner, hekiFoot, hekiRim, hekiWall } from './heki-lid.js';
-import { FREE, HINGE, JOINT, STOPS, WALL, bowAt } from './heki-motion.js';
-import { BUTTON, TONGUE, barGeo, buttonGeo, catchGeo, lidRails, tongueGeo, wallPicture, wallPlates } from './heki-bow.js';
+import { FORKS, FREE, HINGE, JOINT, KNOB, WALL, bowAt, pushed } from './heki-motion.js';
+import { barGeo, housingGeo, knobGeo, lidRails, wallPicture, wallPlates } from './heki-bow.js';
 import { markDynamic } from './merge.js';
 import { buildHekiInside } from './heki-inside.js';
 
@@ -40,35 +40,39 @@ export function buildHeki(app, group) {
   const { inner, fixed, moving, blindAct, flyAct, setBlind, setFly, label: blindLabel } = buildHekiInside(app, root, { y: ceilAt - yR, yGlass: 0.0565 });
   // the bow and what holds it, all of the frame's cream plastic; the bow alone carries the open lid
   const cream = fixed[0].material, part = (geo, name, m = cream) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = true; root.add(o); return o; };
-  const bar = part(barGeo(), 'hekiBar'), housing = part(catchGeo(), 'hekiCatch'), plates = part(wallPlates(), 'hekiPlates'), tongue = part(tongueGeo(), 'hekiTongue'), button = part(buttonGeo(), 'hekiButton'), walls = wallPicture(); root.add(walls, hekiWall(WALL, 0.0568));
-  button.rotation.z = BUTTON.tilt; const rails = lidRails(), rail = lidAt(new THREE.Mesh(rails.light, mat('plasticWhite')), ...JOINT), railDark = lidAt(new THREE.Mesh(rails.dark, mat('plasticBlack')), ...JOINT); rail.name = 'hekiRails'; railDark.name = 'hekiRailsDark'; rail.castShadow = true;
-  markDynamic(hinge, bar, button, tongue, moving);
-  let locked = true, stop = 0, was = 0;      // is the bar held by the button? which of the STOPS is it on or on its way to, and from which?
-  const hooked = (t) => Math.max(...[stop, was].map((i) => (i === 1 || i === 2 ? THREE.MathUtils.smoothstep(0.03 - Math.abs(t - STOPS[i]), 0, 0.03) : 0)));      // the pegs slip into their hook at the end of the way, and out of it at the beginning
-  const buttonAct = new Actuator({ duration: 0.12, ease: ease.inOut, apply: (t) => { const d = -0.0035 * t; button.position.set(BUTTON.at[0] + d * Math.cos(BUTTON.tilt), BUTTON.at[1] + d * Math.sin(BUTTON.tilt), 0); }, onArrive: (t) => { if (t) buttonAct.set(0); } });
-  const tongueAct = new Actuator({ duration: 0.10, ease: ease.inOut, apply: (t) => { tongue.position.x = -TONGUE * t; } });
-  const lidAct = new Actuator({
-    duration: 2.2, ease: ease.linear,
-    apply: (t) => {
-      const q = bowAt(t, hooked(t));
-      hinge.rotation.z = -q.lid; bar.position.set(q.joint[0], q.joint[1], 0); bar.rotation.z = q.arm;
-    },
-    onArrive: (t) => { if (t > 0) return; locked = true; tongueAct.set(0); playSfx('latch', inner, { zone: 'camper', volume: 0.5 }); },      // pushed up again it snaps in over the tongue
-  });
-  const press = () => { buttonAct.set(1); playSfx('click', inner, { zone: 'camper' }); }, free = () => { press(); if (!locked) return; locked = false; tongueAct.set(1); stop = 0; lidAct.set(FREE); };
-  const go = (i) => { if (locked && i) free(); if (i !== stop) was = stop; stop = i; lidAct.set(STOPS[i]); if (i) { playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); } };
-  const NAMES = ['Closed', 'Vent 15°', '30°', 'Open 45°'], next = () => (stop >= 3 ? 0 : stop + 1), how = () => (stop >= 3 ? 'Push the bar back up: closes' : `Pull the bar down: ${['15°', '30°', '45°'][stop]}`);
-  registerInteractable([button, housing, tongue], {
+  const bar = part(barGeo(), 'hekiBar'), housing = part(housingGeo(), 'hekiHousing'), plates = part(wallPlates(), 'hekiPlates'), knob = part(knobGeo(), 'hekiKnob'), walls = wallPicture(); root.add(walls, hekiWall(WALL, 0.0568));
+  knob.position.y = KNOB.y; const rails = lidRails(), rail = lidAt(new THREE.Mesh(rails.light, mat('plasticWhite')), ...JOINT), railDark = lidAt(new THREE.Mesh(rails.dark, mat('plasticBlack')), ...JOINT); rail.name = 'hekiRails'; railDark.name = 'hekiRailsDark'; rail.castShadow = true;
+  markDynamic(hinge, bar, knob, moving);
+  // The way of the bar: down under the knob, forward along the guide, and at 15 and 30 degrees back into a hook. `goal`: -1 hanging free under the knob, 0 shut, 1 and 2 the hooks, 3 the end.
+  let locked = true, goal = 0, hook = 0, finger = 0, past = 0;      // does the bar lie on the knob? which hook do the pegs stand in, if any? how far do a finger and the bar on its way past press the knob in?
+  const pose = (t, h = null) => { const q = bowAt(t, h); hinge.rotation.z = -q.lid; bar.position.set(q.joint[0], q.joint[1], 0); bar.rotation.z = q.arm; };
+  const setKnob = () => { knob.position.x = -WALL.x + KNOB.out - KNOB.travel * Math.max(finger, past); };
+  const latch = () => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), click = () => playSfx('click', inner, { zone: 'camper' });
+  const lidAct = new Actuator({ duration: 2.6, ease: ease.linear, apply: (t) => { pose(t); past = pushed(t); setKnob(); }, onArrive: () => onward() });
+  const hookAct = new Actuator({ duration: 0.45, apply: (k) => { if (hook) pose(0, [hook - 1, k]); }, onArrive: (k) => (k ? latch() : onward()) });
+  const buttonAct = new Actuator({ duration: 0.13, apply: (k) => { finger = k; setKnob(); }, onArrive: (k) => { if (!k) return; if (locked && goal) { locked = false; onward(); } buttonAct.set(0); } });
+  /** the next piece of the way to `goal` */
+  function onward() {
+    if (hook) { hookAct.set(hook === goal ? 1 : 0); if (hook === goal || hookAct.raw) return; hook = 0; }      // out of the hook first
+    if (locked) { if (goal) buttonAct.set(1); return; }
+    lidAct.set(goal < 0 ? FREE : goal === 0 ? 0 : FORKS[goal - 1] ?? 1); if (lidAct.moving) return;
+    if (goal === 0) { locked = true; latch(); }      // pushed up again it lies on the knob, which comes out under it
+    else if (goal === 1 || goal === 2) { hook = goal; hookAct.set(1); }
+  }
+  const go = (i) => { if (i === goal) return; goal = i; click(); onward(); };
+  const press = () => { if (locked) go(-1); else { click(); buttonAct.set(1); } };
+  const NAMES = ['Closed', 'Vent 15°', '30°', 'Open 45°'], free = () => goal < 0, next = () => (goal >= 3 ? 0 : Math.max(0, goal) + 1), how = () => (goal >= 3 ? 'Push the bar back up: closes' : `Pull the bar: opens to ${['15°', '30°', '45°'][Math.max(0, goal)]}`);
+  registerInteractable([knob, housing], {
     id: 'heki.button', label: 'Skylight: release button', group: 'Bed',
-    action: () => { if (!locked && !stop) go(0); else free(); }, state: () => (locked ? 'Holds the bar' : stop ? 'The bar is down' : 'The bar is free'), verb: () => (locked ? 'Press: frees the bar' : stop ? 'Press' : 'Push the bar back in'),
+    action: () => { if (free()) go(0); else press(); }, state: () => (locked ? 'Holds the bar' : free() ? 'The bar hangs under it' : 'The bar is down'), verb: () => (locked ? 'Press: the bar drops under it' : free() ? 'Push the bar back up onto it' : 'Press'),
   });
   registerInteractable([bar, plates, walls], {
     id: 'heki.bar', label: 'Skylight: bow handle', group: 'Bed', enabled: () => !locked || 'Press the round button first',
-    action: () => go(next()), state: () => (locked ? 'Held by the button' : stop ? NAMES[stop] : 'Free'), verb: how,
+    action: () => go(next()), state: () => (locked ? 'Rests on the button' : free() ? 'Free, under the button' : NAMES[goal]), verb: how,
   });
   registerInteractable([lid, lidFrame, pane, rim, curb, clips, rail, railDark, ...fixed], {      // the skylight as a whole: does both, the button too
     id: 'heki', label: 'Heki skylight (over bed)', group: 'Bed',
-    action: () => go(next()), state: () => `${lidAct.moving ? 'Moving…' : NAMES[stop]} · ${blindLabel()}`, verb: () => (locked ? 'Press the button and pull the bar down: 15°' : how()),
+    action: () => go(next()), state: () => `${lidAct.moving || hookAct.moving ? 'Moving…' : free() ? 'Closed, bar free' : NAMES[goal]} · ${blindLabel()}`, verb: () => (locked ? 'Press the button and pull the bar down: 15°' : how()),
     extra: [
       ...['Close', '15°', '30°', '45°'].map((label, i) => ({ label, action: () => go(i) })),
       { label: 'Blackout', action: () => setBlind(blindAct.target > 0.5 ? 0 : 1) },

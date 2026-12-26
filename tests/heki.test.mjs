@@ -1,19 +1,23 @@
-// The skylight's bow (src/camper/exterior/heki-motion.js): arms that keep their length push the lid up while the pegs run in their guide. In plain numbers, without a browser.
+// The skylight's bow (src/camper/exterior/heki-motion.js): it rests on a knob, drops under it, and arms that keep their length push the lid up while the pegs run in their guide. In plain numbers, without a browser.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ARM_LENGTH, BAR, FREE, HOOKED, JOINT, STOPS, WALL, bowAt, guideAt } from '../src/camper/exterior/heki-motion.js';
-const deg = (a) => a * 180 / Math.PI, ways = Array.from({ length: 401 }, (_, i) => i / 400), middle = (q, d) => [0, 1].map((i) => q.peg[i] - (q.joint[i] - q.peg[i]) * d / ARM_LENGTH);
+import { ARM_LENGTH, BAR, FORKS, FREE, JOINT, KNOB, POCKETS, WALL, bowAt, guideAt, hookAt, middleOf, pushed } from '../src/camper/exterior/heki-motion.js';
+const deg = (a) => a * 180 / Math.PI, mm = (v) => (1000 * v).toFixed(1), ways = Array.from({ length: 801 }, (_, i) => i / 800), hooks = [0, 1].flatMap((i) => ways.filter((_, n) => n % 8 === 0).map((k) => [i, k]));
 
-test('the arms keep their length, and the lid only ever rises while the bar is pulled', () => {
-  let was = -1e-9; for (const t of ways) { const q = bowAt(t); assert.ok(Math.abs(Math.hypot(q.joint[0] - q.peg[0], q.joint[1] - q.peg[1]) - ARM_LENGTH) < 1e-4, `at ${t} the arm is stretched`); assert.ok(q.lid >= was - 1e-9, `at ${t} the lid sinks`); was = q.lid; }
+test('the arms keep their length, and pulled along the guide the lid only ever rises', () => {
+  const same = (q, at) => assert.ok(Math.abs(Math.hypot(q.joint[0] - q.peg[0], q.joint[1] - q.peg[1]) - ARM_LENGTH) < 1e-4, `at ${at} the arm is stretched`);
+  let was = -1e-9; for (const t of ways) { const q = bowAt(t); same(q, t); assert.ok(q.lid >= was - 1e-9, `at ${t} the lid sinks`); was = q.lid; } for (const h of hooks) same(bowAt(0, h), `hook ${h}`);
 });
-test('it stays shut, at 15, 30 and 45 degrees; freed by the button it hangs only a little lower', () => {
-  assert.deepEqual(STOPS.map((t, i) => Math.round(deg(bowAt(t, i === 1 || i === 2 ? 1 : 0).lid) * 10) / 10), [0, 15, 30, 45]); assert.deepEqual(bowAt(0).joint.map((v) => +v.toFixed(4)), JOINT);
-  const drop = middle(bowAt(0), BAR.mid)[1] - middle(bowAt(FREE), BAR.mid)[1]; assert.ok(drop > 0.001 && drop < 0.008, `freed it drops by ${(1000 * drop).toFixed(1)} mm`); assert.ok(deg(bowAt(FREE).lid) < 2.5, 'the lid is hardly off its seal');
+test('it stays shut, in the hooks at 15 and 30 degrees, at the end at 45', () => {
+  assert.deepEqual([bowAt(0), bowAt(0, [0, 1]), bowAt(0, [1, 1]), bowAt(1)].map((q) => Math.round(deg(q.lid) * 10) / 10), [0, 15, 30, 45]); assert.deepEqual(bowAt(0).joint.map((v) => +v.toFixed(4)), JOINT);
+  for (const i of [0, 1]) { const [f, p] = [guideAt(FORKS[i]), POCKETS[i]]; assert.ok(Math.hypot(hookAt(i, 0)[0] - f[0], hookAt(i, 0)[1] - f[1]) < 1e-9, 'a hook leads off the guide'); assert.ok(p[0] < f[0] - 0.03 && p[1] > f[1] + 0.015, 'its end lies further back and higher'); assert.ok(bowAt(FORKS[i]).lid > bowAt(0, [i, 1]).lid, 'the weight of the lid draws the pegs in'); }
 });
-test('the bar comes past the button and stays above the blinds and within the shaft', () => {
-  for (const t of ways) { const q = bowAt(t), [x, y] = middle(q, BAR.mid);
-    assert.ok(y - BAR.r > -0.0625, `at ${t} the bar is at the blinds (${y.toFixed(4)})`); assert.ok(x - BAR.r > -WALL.x + 0.005 && q.peg[0] < WALL.x - 0.03, `at ${t} it touches a wall`);
-    // the button leans forward: its collar reaches 29.5 mm from the wall and up to 11 mm, its face 33 mm and up to 4.5 mm (heki-bow.js, catchGeo, buttonGeo)
-    for (const [out, up] of [[0.0295, 0.0110], [0.0330, 0.0048]]) if (y - BAR.r * 0.92 < up && y > -0.030) assert.ok(x - BAR.r > -WALL.x + out + 0.0005, `at ${t} it runs into the button (${x.toFixed(4)}, ${y.toFixed(4)})`); }
-  for (const [x, y] of HOOKED) assert.ok(ways.some((s) => Math.hypot(guideAt(s)[0] - x, guideAt(s)[1] - y) < 0.0095), 'a hook branches off the guide');
+test('shut the bar lies on the knob; freed it hangs under it with the lid still shut', () => {
+  const [, rest] = middleOf(bowAt(0)), [, free] = middleOf(bowAt(FREE)), top = KNOB.y + KNOB.r, low = KNOB.y - KNOB.r;
+  assert.ok(rest - BAR.h > top - 1e-4 && rest - BAR.h < top + 0.001, `the bar's lower edge ${mm(rest - BAR.h)} mm on the knob's top ${mm(top)} mm`); assert.ok(free + BAR.h < low - 0.005, `freed its upper edge is at ${mm(free + BAR.h)} mm, the knob ends at ${mm(low)} mm`);
+  assert.ok(middleOf(bowAt(0))[0] - BAR.r < -WALL.x + KNOB.out - 0.008, 'the knob reaches well under the bar'); assert.equal(deg(bowAt(FREE).lid), 0); assert.equal(pushed(0), 0); assert.equal(pushed(FREE), 0); assert.equal(pushed(1), 0);
+});
+test('on its way the bar never runs into the knob, the blinds or a wall', () => {
+  for (const [q, press, at] of [...ways.map((t) => [bowAt(t), pushed(t), t]), ...hooks.map((h) => [bowAt(0, h), 0, `hook ${h}`])]) { const [x, y] = middleOf(q);
+    assert.ok(y - BAR.h > -0.0625, `at ${at} the bar is at the blinds (${mm(y)} mm)`); assert.ok(x - BAR.r > -WALL.x + 0.005 && q.peg[0] < WALL.x - 0.03, `at ${at} it touches a wall`);
+    const beside = y - BAR.h < KNOB.y + KNOB.r - 0.0012 && y + BAR.h > KNOB.y - KNOB.r - 0.001; if (beside) assert.ok(x - BAR.r > -WALL.x + KNOB.out - KNOB.travel * press, `at ${at} it runs into the knob (${mm(x)}, ${mm(y)} mm; knob in by ${press.toFixed(2)})`); }
 });
