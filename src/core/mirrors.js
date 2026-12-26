@@ -5,7 +5,7 @@
 // slide. Each mirror re-renders the scene from the reflected camera at most
 // once per frame, only when it is on screen and the camera is close.
 import * as THREE from 'three';
-import { colliderBox } from './onfoot.js';
+import { colliderBox } from './colliders.js';
 import { likeScene } from './sceneformat.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 

@@ -1,20 +1,15 @@
 // Walking through this very rig: the floors, walls and rails you walk on and against, the room there is for the head, and one step for every picture. The rules of walking themselves are in
 // walker.js (plain arithmetic), the map of everything that could be in the way in headspace.js; here both are handed what they need to know of the camper.
 //   walk(app, dt)              every frame, by app.js: looks where walk.yaw and walk.pitch point, and on foot moves the camera
-//   colliderBox(c)             where a collider is right now, in the world (mirrors.js asks as well)
 //   headSpaceBeside(app)       main.js, behind the loading screen: works out the map while the page only waits
 import * as THREE from 'three';
 import { CAMPER, OPENINGS, ZONES, ceilingYAt } from '../layout.js';
+import { colliderBox } from './colliders.js';
 import { HeadSpace } from './headspace.js';
 import { pause } from './pace.js';
 import { WALK, stepWalker } from './walker.js';
 
 const _rigInv = new THREE.Matrix4(), _rigP = new THREE.Vector3();
-
-export function colliderBox(c) {
-  if (c.object) { c.world.copy(c.box).applyMatrix4(c.object.matrixWorld); return c.world; }
-  return c.box;
-}
 
 /** Walk aids, added once (rig-local, so they follow the rig):
  *  - a floor under the whole camper interior, under the builders' own walkable boxes: a gap in

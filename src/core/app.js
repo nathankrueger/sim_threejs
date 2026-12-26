@@ -11,6 +11,7 @@ import { adapt, setLight } from './adapt.js';
 import { tickActuators } from './anim.js';
 import { attempt, beginAttempt } from './attempt.js';
 import { setListenerZone, updateAudio } from './audio.js';
+import { makeCollider } from './colliders.js';
 import { buildDaylight, refreshEnvironment, setHour } from './daylight.js';
 import { listenToKeys, listenToPointer, requestLock, updateHover } from './input.js';
 import { Picker } from './interact.js';
@@ -164,12 +165,8 @@ export class App {
     this.setMode('walk', { pos: [-4.6, this.walk.eye, -4.9], target: [0.5, 1.75, 0] }); this.walk.feet = 0;
   }
 
-  /** Register a collider box (world space unless `local` object given). */
-  addCollider(box3, { walkable = true, solid = true, enabled = null, object = null, name = '', climb = false } = {}) {
-    const c = { box: box3, walkable, solid, enabled, object, name, climb, world: new THREE.Box3() };
-    this.colliders.push(c);
-    return c;
-  }
+  /** Register a box to walk on or against (colliders.js) */
+  addCollider(box, opts) { const c = makeCollider(box, opts); this.colliders.push(c); return c; }
 
   // ======================================================================
   // Size and loop
