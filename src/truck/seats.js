@@ -84,8 +84,8 @@ function frontBack() {
     const m = (f) => (s > 0 ? f : flip(f));
     add(panel(b, { A: m(line(ins, neck)), B: m(line(leaf)), edges: ['seam', 'stitch', 'cut', 'seam'], puff: 0.006, size: [0.028, 0.020] }), TAN, 'backBolster');
     add(panel(b, { A: m(line(leaf, shoulder)), B: m(sideA), E: m(cap), soft: ([u, v]) => [u, Math.sign(v) * Math.max(Math.abs(v), neckline(u))], edges: ['stitch', 'seam', 'cut', 'pipe'], puff: 0.004, size: [0.024, 0.014] }), BLK, 'backSide');
-    add(panel(b, { A: m(sideA), B: m(join(line(sideB), line(rear), line(up).len / sideA.len)), edges: ['stitch', 'seam', 'cut', 'pipe'], puff: 0.003, size: [0.030, 0.030] }), BLK, 'backFlank');
-    add(panel(b, { A: m(line(sideB)), B: m(line(rearLow)), edges: ['stitch', 'pipe', 'cut', 'pipe'], puff: 0.003, size: [0.050, 0.035] }), BLK, 'backFlankLow');
+    add(panel(b, { A: m(sideA), B: m(join(line(sideB), line(rear), line(up).len / sideA.len)), edges: ['stitch', 'seam', 'cut', 'pipe'], puff: 0.003, size: [0.018, 0.030] }), BLK, 'backFlank');
+    add(panel(b, { A: m(line(sideB)), B: m(line(rearLow)), edges: ['stitch', 'pipe', 'cut', 'pipe'], puff: 0.003, size: [0.020, 0.035] }), BLK, 'backFlankLow');
     add(threads(b, m(line(leaf)), 0.0070 * s, { t0: 0.10, t1: 0.985 }), LT, 'stitch'); add(threads(b, m(line(leaf)), -0.0060 * s, { t0: 0.10, t1: 0.96, puff: 0.006 }), DK, 'stitch');
     add(threads(b, m(sideA), 0.0055 * s, { t0: 0.06, t1: 0.97, puff: 0.003 }), LT, 'stitch'); add(threads(b, m(line(sideB)), 0.0055 * s, { t0: 0.06, t1: 0.96, puff: 0.003 }), LT, 'stitch');
   }
@@ -137,7 +137,7 @@ function headrest({ W = 0.137, T = 0.187, lo = false } = {}) {
     const m = (f) => (s > 0 ? f : flip(f));
     add(panel(b, { A: m(P), B: m(G), C: m(line([[c0, vp - 0.004], diag])), E: m(line(arc(thP, 0.80, 1))), fade: [null, out2], edges: ['stitch', 'fine', 'fine', 'fine'], puff: 0.002, size: sz(0.015, 0.013), inset }), TAN, 'headGusset');
     add(panel(b, { A: m(G), B: m(line(rearUp)), C: m(line([diag, foot])), fade: [out2], edges: ['fine', 'fine', 'fine', 'cut'], puff: 0.001, size: sz(0.016, 0.014), inset }), TAN, 'headSide');
-    add(threads(b, m(P), 0.0058 * s, { t0: 0.02, t1: 0.92, pitch: lo ? 0.0060 : 0.0046, puff: 0.002 }), DK, 'stitch');
+    add(threads(b, m(P), 0.0058 * s, { t0: lo ? 0.05 : 0.02, t1: 0.92, pitch: lo ? 0.0060 : 0.0046, puff: 0.002 }), DK, 'stitch');
   }
   add(threads(b, chin, 0.0050, { t0: 0.03, t1: 0.97, pitch: lo ? 0.0060 : 0.0046, puff: 0.002 }), DK, 'stitch');
   add(backPanel(b, { quarter: (end) => arc(0, HP, end, lo ? 8 : 14), sides: us.map(side), cv, us, nv: lo ? 4 : 6, base, um, hu: T * 0.62, inset, rolls: lo ? 4 : 6, flats: 2 }), TAN, 'headBack');
