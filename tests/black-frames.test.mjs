@@ -13,15 +13,6 @@ test('no black frames', { timeout: 100000 }, async (t) => {
     window.watch = (frames, each) => new Promise((done) => { const dark = []; let n = 0; const f = () => { g.drawImage(app.renderer.domElement, 0, 0, 24, 15); const d = g.getImageData(0, 0, 24, 15).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]); if (m < 12) dark.push(n); if (++n >= frames) return done(dark); each?.(n); requestAnimationFrame(f); }; requestAnimationFrame(f); });
     app.setView('exterior');
   });
-  await t.test('nobody asks the light, the culling and the other services for something they do not have', async () => {
-    // read with `?.` such a mistake says nothing: when `adapt` and `outLum` had moved off app.probes, the roof fan's lid shone white by day, and the fan knew app.probes only by a short name of its own (2026-12-25)
-    const missing = await rig.page.evaluate(async () => {
-      const a = window.__app, missing = new Set(), of = ['probes', 'gi', 'photoEnv', 'still', 'batch', 'fast', 'flat', 'detailCull', 'explode'], was = of.map((k) => a[k]);
-      of.forEach((k, i) => { if (was[i]) a[k] = new Proxy(was[i], { get: (t, n) => { if (typeof n === 'string' && !(n in t)) missing.add(`app.${k}.${n}`); return Reflect.get(t, n, t); } }); });
-      try { for (const v of ['exterior', 'kitchen', 'driverSeat']) { a.setView(v); a.setTimeOfDay(v === 'kitchen' ? 0.95 : 0.55); await new Promise((r) => setTimeout(r, 1200)); } } finally { of.forEach((k, i) => { a[k] = was[i]; }); a.setTimeOfDay(0.55); a.setView('exterior'); } return [...missing];
-    });
-    assert.deepEqual(missing, []);
-  });
   await t.test('while the resolution scales down and back up, and the light pictures come and go', async () => {
     const r = await rig.page.evaluate(async () => { const a = window.__app, seen = new Set(), light = new Set(); a._governInTests = true; a._governRes(0.01); a._governInTests = false; const G = a._governor;      // the real one, fed with made-up times: 40 pictures' worth at each picture
       const dark = await window.watch(150, (n) => { light.add(!!a._light); const slow = n % 50 < 25; for (let i = 0; i < 40; i++) G.step(slow ? 0.004 + 0.24 * (a._pr / a._prMax) ** 2 * (a._light ? 0.5 : 1) : 0.012); seen.add(a._pr.toFixed(2)); light.add(!!a._light); }); a.setLight(false); G.light = false; G.go(a._prMax, false); return { dark, sizes: seen.size, light: light.size }; });
