@@ -501,7 +501,7 @@ export function liftDoor(o) {
   }
   // open it stands straight out under the padded roof roll (3091): the concealed hinges drop it by its own thickness as it swings
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.drop ?? (o.hingeOnFace ? 0 : t + 0.005), zc = o.z ?? FRONT_GAP;
-  const places = [-1, 1].map((q) => q * (w / 2 - Math.min(0.11, Math.max(w * 0.2, 0.076)))), hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, places, { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1 }), behind = hinges?.back ?? pivot;
+  const places = [-1, 1].map((q) => q * (w / 2 - Math.min(0.11, Math.max(w * 0.2, 0.076)))), hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, places, { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, over: o.over }), behind = hinges?.back ?? pivot;
   if (hinges) punch(door, places.map((k) => [k, h / 2 - 0.0225]), -t / 2);
   if (o.pull !== false && !o.hingeOnFace) pullScrews(behind, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
   if (o.catches) { const [e, d] = o.catches; rollerCatch(o.run, behind, { x: o.x1 - e, y: o.y0 + 0.050, at: [w / 2 - e, -h + 0.050, 0], wall: [d, 0] }); }      // one, low on the viewer's right (3091, 3109): so far from the door's end, and from there to the opening's edge
