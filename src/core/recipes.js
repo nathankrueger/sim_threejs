@@ -61,10 +61,10 @@ export const RECIPES = {
       const C = end ? [192, 160, 110] : [221, 200, 153]; return [0, 1, 2].map((m) => (C[m] * t) * (1 - glue * 0.6) + [122, 88, 54][m] * glue * 0.6).concat(0, 0.75);
     }, { roughness: false });
   },
-  /** cut pile: every twisted tuft its own little dome. Light grey-beige with thin dark gaps, its tones close together: contrast by size of detail 0.22 at 1 mm, 0.15 at 5 mm, as in 3098 and 3104 */
+  /** cut pile: every twisted tuft its own little dome. Light grey-beige with thin dark gaps, its tones close together: contrast by size of detail 0.27 at 1 mm, 0.17 at 5 mm (0.23 and 0.15 in the bright 3098 and 3104, twice that in the dark 3092 and 3094) */
   carpet() {
     const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
-    const tones = ['#bbb0a4', '#b1a597', '#9e9387', '#877c70', '#b4a99d'].map(hexToRgb);
+    const tones = ['#c3b8ab', '#b5a99b', '#9b9084', '#7b7064', '#bbb0a3'].map(hexToRgb);
     const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
     return pixels(S, S, (u, v, x, y) => {
       const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy), t = [0, 0, 0]; let best = 9, at = null, w = 0;
@@ -72,7 +72,7 @@ export const RECIPES = {
         const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b, g = Math.exp(-5 * d);
         if (d < best) { best = d; at = q; } w += g; for (let c = 0; c < 3; c++) t[c] += g * q.t[c];      // neighbouring tufts run into each other: no hard edge between two tones
       }
-      const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.535 + 0.49 * Math.sqrt(dome) + yarn) / w;
+      const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.520 + 0.505 * Math.sqrt(dome) + yarn) / w;
       return [t[0] * k, t[1] * k, t[2] * k, dome + yarn, 1];
     }, { normalStrength: 1.5, roughness: false });
   },
