@@ -5,18 +5,18 @@ import { Actuator, ease } from '../../../core/anim.js';
 import { registerInteractable } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
 import { toCreasedNormals } from '../../../core/geomfast.js';
-import { K, woodDark, slab, mergeAt } from '../kit.js';
+import { K, wood, slab, mergeAt } from '../kit.js';
 import { E, TV_BOX } from './common.js';
 
-const [oz0, oz1] = K.bedOpenZ, oT = K.bedOpenTop;
+const oz0 = -0.699, oz1 = 0.661, oT = 3.280;          // behind the wood of the opening: where the drape starts and ends, the middle of its track (2802, 3081)
 
 // bed side of the wall above the opening (2802): a wood rail with its screw holes, the drape's ivory track along its lower edge, one short
 // post from the rail up to the ceiling, three screws in the wallpaper. All placed by
 // working out where 2802 was taken from: post 48 mm wide on the driver side of the middle, holes every 35 cm, rail 30 mm above a 25 mm track
 export function buildDrapeRail({ root }) {
   const ivory = new THREE.MeshPhysicalMaterial({ name: 'trackIvory', color: 0xe2ddcf, roughness: 0.42, specularIntensity: 0.6 }), za = oz0 - 0.138, zb = TV_BOX.z - 0.002, yR = oT + 0.0185, yT = yR + 0.030;
-  slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], woodDark(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
-  slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.ceil(E, 0.135) + 0.004, -0.111], woodDark(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
+  slab(root, [E - 0.003, yR, za], [E + 0.0190, yT, zb], wood(), { grain: 'z', r: 0.002 }).name = 'drapeRail';
+  slab(root, [E - 0.003, yT - 0.002, -0.159], [E + 0.0185, K.ceil(E, 0.135) + 0.004, -0.111], wood(), { grain: 'y', r: 0.0015 }).name = 'headerPost';
   const tr = new THREE.Shape([[0, 0.0185], [0.021, 0.0185], [0.021, 0.0155], [0.0245, 0.0142], [0.0245, -0.0050], [0.0215, -0.0065], [0.0215, 0.0030], [0.0145, 0.0030], [0.0145, -0.0055], [0, -0.0055]].map(([x, y]) => new THREE.Vector2(x, y)));
   const tg = new THREE.ExtrudeGeometry(tr, { depth: zb - za - 0.004, bevelEnabled: false }), tm = new THREE.Mesh(tg, ivory); tm.name = 'drapeTrack'; tm.position.set(E + 0.0010, oT, za + 0.002); tm.castShadow = tm.receiveShadow = true; root.add(tm);
   // sunk screws: a shallow brown hole, shaded at the top, with a dull screw at the bottom; small round-head screws in the wallpaper, no brighter than the paper
@@ -80,6 +80,8 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
   const strap = (pts, drop, at, rot) => { const q = new THREE.Group(); q.userData.mergeKids = true; const f = put(ribbon(pts, drop), film, 'drapeStrap'); f.castShadow = false; f.renderOrder = 3; q.add(f, put(mergeAt([[snap, at, rot]]), mat('brass'), 'drapeSnap')); root.add(q); return q; };
   const xr = x - 0.0175, strapOpen = strap(Array.from({ length: 24 }, (_, i) => [xr + 0.0022 * Math.sin(i * 1.9), trim + 0.137 * i / 23]), 0.016, [xr - 0.0004, sy - 0.0150, trim + 0.131], [0, 0, Math.PI / 2]);
   const z0 = zStow - 0.0015, z1 = zStow + PW + POST + 0.0012, a0 = x - 0.0160, a1 = x + 0.0160, strapParked = strap([[a0, z1 - 0.045], [a0, z1 - 0.011], [a0 + 0.004, z1 - 0.003], [a0 + 0.011, z1], [a1 - 0.011, z1], [a1 - 0.004, z1 - 0.003], [a1, z1 - 0.011], [a1, z0 + 0.028]], 0.014, [a1 + 0.0002, sy - 0.0140, z0 + 0.034], [0, 0, -Math.PI / 2]);
+  // parked it hangs a little askew from its track: behind the trim the white post shows at the top and is gone lower down (3085). LEAN: 14 mm at its lower end
+  const LEAN = 0.021, askew = (o, z, k) => { o.rotation.x = LEAN * k; o.position.z = z - yTop * Math.sin(LEAN * k); }; askew(strapParked, 0, 1); stack.rotation.x = LEAN; stack.position.z -= H / 2 * LEAN;
   root.add(mesh, stack, stile, eyes);
   const full = zFull - zStow - POST, pleat = full / N;
   function pose(t) {
@@ -91,7 +93,7 @@ function accordion(root, { x, yTop, yBot, zStow, zFull, trim }) {
       pos.setXYZ(i, x + (k % 2 ? depth : -depth) * 0.5, (yTop + yBot) / 2 + y, zStow + u * width);
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
-    stile.position.z = zStow + width + POST / 2;
+    askew(stile, zStow + width + POST / 2, Math.max(0, 1 - 12 * t));
     { const q = eg.attributes.position, n = eb.count; EN.forEach((k, j) => { const z = zStow + (k + 0.5) / (N * 2) * width, e = (k % 2 ? 1 : -1) * 0.0016; for (let i = 0; i < n; i++) q.setXYZ(j * n + i, x + e + eb.getX(i), yTop - 0.017 + eb.getY(i), z + eb.getZ(i)); }); q.needsUpdate = true; eg.computeBoundingSphere(); eg.computeBoundingBox(); }
   }
   pose(0);

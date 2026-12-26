@@ -1,11 +1,12 @@
 // The bed: platform, mattress, the rumpled striped cover and the pillows (3083, 3085, 3088, 3103).
 import * as THREE from 'three';
-import { lmat, slab, boxGeo, mergeAt } from '../kit.js';
+import { matTiled } from '../../../core/materials.js';
+import { slab, boxGeo, mergeAt } from '../kit.js';
 import { duvet, pillow, clothMat } from '../soft.js';
 import { E, P, zW, mW, mT, mTop, mx0, mx1, place } from './common.js';
 
 export function buildBedding({ root }) {
-  slab(root, [E, P - 0.06, -zW + 0.002], [3.262, P, zW - 0.002], lmat('birch'), { cast: false });
+  slab(root, [E, P - 0.06, -zW + 0.002], [3.262, P, zW - 0.002], matTiled('wallpaper', 1, 1), { cast: false, tile: 0.9 }).name = 'bedPlatform';      // papered like the walls: a strip of it shows between the rail and the mattress (3085, 3105)
   const mattress = new THREE.Mesh(boxGeo(mx1 - mx0, mT - 0.004, mW, { r: 0.045, tile: 1 }), clothMat('sheet'));   // light mauve-grey fitted sheet (3085, 3103)
   mattress.position.set((mx0 + mx1) / 2, P + mT / 2, 0); mattress.castShadow = mattress.receiveShadow = true; root.add(mattress);
   // rumpled striped cover, spilling over the foot inside the opening (scripts/cloth/duvet.mjs)
