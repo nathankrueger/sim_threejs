@@ -46,3 +46,10 @@ test('back after loading again, in the truck, and when the graphics are gone', {
   });
   assert.deepEqual(rig.errors, []);
 });
+
+test('as a phone: no picture goes to the graphics chip after its canvas was emptied', { timeout: 130000 }, async (t) => {
+  // a phone lets go of a painted canvas as soon as it is on the chip. The stripes' colour and relief share one: it was emptied after the first, and the relief stayed away (2026-12-26, stopped by the release check)
+  const rig = await openRig('&q=mobile&nophoto&nogi&noprobe', undefined, undefined, () => { window.__empty = []; window.__said = []; const say = console.error; console.error = (...a) => { window.__said.push(a.map(String).join(' ').slice(0, 200)); say(...a); }; for (const n of ['texSubImage2D', 'texImage2D']) { const G = WebGL2RenderingContext.prototype, f = G[n]; G[n] = function (...a) { const c = a.at(-1); if (c instanceof HTMLCanvasElement) { window.__sent = (window.__sent || 0) + 1; if (!(c.width * c.height)) window.__empty.push(n); } return f.apply(this, a); }; } }); t.after(() => rig.close());
+  await wait(1500); const r = await rig.page.evaluate(() => ({ empty: window.__empty.length, sent: window.__sent, late: window.__late(), said: window.__said }));
+  console.log('   ' + JSON.stringify(r)); assert.ok(r.sent > 100, 'the painted pictures were sent'); assert.equal(r.empty, 0, `${r.empty} emptied canvases sent`); assert.equal(r.late, 0); assert.deepEqual([...r.said, ...rig.errors], []);
+});

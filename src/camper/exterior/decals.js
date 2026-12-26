@@ -40,8 +40,8 @@ let carbon = null;
 export function carbonMat() {
   if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, v = 140 + 72 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.5, 0.9); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
-  g.putImageData(d, 0, 0); const tex = (space) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = space; t.anisotropy = 8; return t; };
-  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map: tex(THREE.SRGBColorSpace), bumpMap: tex(THREE.NoColorSpace), bumpScale: 0.45, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+  g.putImageData(d, 0, 0); const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1 / 0.0141, 1 / 0.0141); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map, bumpMap: Object.assign(map.clone(), { colorSpace: THREE.NoColorSpace }), bumpScale: 0.45, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
 }
 
 // where the rear wall's skin has its corners across the two steps (zFix in contour.js), counted from the leaning step (stepAt there): cut there, a decal lies on it exactly

@@ -32,9 +32,10 @@ export function shrinkTextures(root, { picture = PICTURE(), surface = 256 * 1024
  *  would be blurred, not black (`window.__late` counts them; scripts/release-check.mjs wants none). */
 const gone = new WeakSet();
 export function sendPictures(app) {
-  const by = new Map(), live = new Set(); eachTexture(app.root, (t) => { const s = t.source; if (t.userData.live) live.add(s); if (isCanvas(s.data) && !gone.has(s)) (by.get(s) || by.set(s, []).get(s)).push(t); }); let n = 0;
-  for (const [s, list] of by) { const c = s.data, [w, h] = trueSize(c); if (live.has(s) || w * h < 16384) continue; painted(c); try { for (const t of list) app.renderer.initTexture(t); } catch { continue; }
-    const q = document.createElement('canvas'), k = 64 / Math.max(w, h); q.full = true; q.width = Math.max(1, Math.round(w * k)); q.height = Math.max(1, Math.round(h * k)); q.getContext('2d').drawImage(c, 0, 0, q.width, q.height); s.data = q; c.width = c.height = 0; gone.add(s); n++; }
+  // counted by canvas, not by three's `source`: two textures painted on one canvas have two of those, and the second found it empty (the stripes' relief, 2026-12-26)
+  const by = new Map(), live = new Set(); eachTexture(app.root, (t) => { const s = t.source, c = s.data; if (t.userData.live) live.add(c); if (isCanvas(c) && !gone.has(s)) (by.get(c) || by.set(c, []).get(c)).push(t); }); let n = 0;
+  for (const [c, list] of by) { const [w, h] = trueSize(c); if (live.has(c) || w * h < 16384) continue; painted(c); try { for (const t of list) app.renderer.initTexture(t); } catch { continue; }
+    const q = document.createElement('canvas'), k = 64 / Math.max(w, h); q.full = true; q.width = Math.max(1, Math.round(w * k)); q.height = Math.max(1, Math.round(h * k)); q.getContext('2d').drawImage(c, 0, 0, q.width, q.height); for (const t of list) { t.source.data = q; gone.add(t.source); } c.width = c.height = 0; n++; }
   return n;
 }
 if (typeof window !== 'undefined') window.__late = () => { let n = 0; const seen = new Set(); eachTexture(window.__app.scene, (t) => { if (seen.has(t)) return; seen.add(t); if (gone.has(t.source) && t.version > 0 && window.__app.renderer.properties.get(t).__version !== t.version) n++; }); return n; };
@@ -58,8 +59,8 @@ export function plainMaterials(root) {
 /** For warmUp(): as soon as every texture made from a picture is on the chip, the page's own copy of it goes. Waiting with that until the end meant that a
  *  phone held everything twice just when it needed most. */
 export function freeAsSent(app) {
-  const left = new Map(), live = new Set(); eachTexture(app.scene, (t) => { if (t.userData.live) live.add(t.source); left.set(t.source, (left.get(t.source) || 0) + 1); });
-  return (t) => { const s = t.source, n = (left.get(s) || 0) - 1; left.set(s, n); if (n === 0 && !live.has(s) && isCanvas(s.data) && s.data.width * s.data.height > 65536) s.data.width = s.data.height = 0; };
+  const left = new Map(), live = new Set(); eachTexture(app.scene, (t) => { const c = t.source.data; if (t.userData.live) live.add(c); left.set(c, (left.get(c) || 0) + 1); });
+  return (t) => { const c = t.source.data, n = (left.get(c) || 0) - 1; left.set(c, n); if (n === 0 && !live.has(c) && isCanvas(c) && c.width * c.height > 65536) c.width = c.height = 0; };
 }
 
 /** Everything the chip needs is put there now, then the copies in the page go. Moving geometry and live screens keep theirs. */
