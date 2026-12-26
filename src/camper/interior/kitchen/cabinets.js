@@ -83,7 +83,7 @@ export function buildKitchenCabinets(ctx) {
     for (const [x, y, z] of [[0, top - 0.02, 0.004], [0, low + 0.012, f], [2 * r, low + 0.014, f]]) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.018, 12), abs); nut.position.set(px + x, y, pz + z); base.add(nut); } }
   // not a drawer: a tilt-out sink front, hinged along its bottom edge, with a sponge tray on its back (user, 3107)
   const tilt = tipDoor({ run: base, x0: sd0 - 0.012, x1: sd1 + 0.012, y0: trayY[0] - 0.012, y1: trayY[1] + 0.012, id: 'kitchen.sinkDrawer', label: 'Sink tilt-out tray (sponge)', group: G, maxAngle: THREE.MathUtils.degToRad(40), flat: true, pull: { centered: true } });
-  spongeTray(tilt.pivot, trayY[1] - trayY[0] + 0.024, sd1 - sd0);
+  spongeTray(base, tilt.pivot, trayY[1] - trayY[0] + 0.024, sd1 - sd0, [(sd0 + sd1) / 2, trayY[0]]);
   const sw = (sx1 - sx0) / 2, dh = doorY[1] - doorY[0];
   const doorL = hingedDoor({ run: base, x0: sx0 - 0.012, x1: sx0 + sw - 0.002, y0: doorY[0] - 0.012, y1: doorY[1] + 0.012, hinge: 'left', over: 0.012, box: well, maxAngle: THREE.MathUtils.degToRad(80), id: 'kitchen.sinkDoorL', label: 'Under-sink door (left)', group: G, pull: { vertical: true, x: sw + 0.010 - 0.028, y: dh / 2 + 0.012 - 0.287 } });
   // the box reaches out under the wing, where from outside only the basement's flat wall shows (camper/exterior/shell.js): out there it is drawn only while one of its fronts is open
@@ -248,21 +248,36 @@ function mosaicStrip(root) {
   const caulk = lmat('jointBead'), bead = (a, b) => slab(root, a, b, caulk, { cast: false, tile: 0.5 }); bead([x - 0.001, y + h, z0 - 0.0026], [x + 0.0036, y + h + 0.0030, z1]); bead([x - 0.001, K.CT - 0.001, z0 - 0.0026], [x + 0.0044, y, z1]); bead([x - 0.001, y - 0.001, z0 - 0.0026], [x + 0.0036, y + h + 0.001, z0]);
 }
 
-// -------------------------------------------------------------------- sink tilt-out: white tray + sponge + scissor hinges (3107)
-function spongeTray(pivot, h, w) {
-  const L = Math.min(0.275, w - 0.05), D = 0.05, H = 0.07, t = 0.0025, y0 = h / 2 - H / 2 - 0.004, white = lmat('whitePlastic');
-  const m = new THREE.Mesh(mergeAt([
-    [boxGeo(L, t, D, { r: 0.001 }), [0, y0 + t / 2, -D / 2]],
-    [boxGeo(L, H, t, { r: 0.001 }), [0, y0 + H / 2, -t / 2 - 0.0005]], [boxGeo(L, H * 0.72, t, { r: 0.001 }), [0, y0 + H * 0.36, -D + t / 2]],
-    [boxGeo(t, H * 0.86, D - t, { r: 0.001 }), [-L / 2 + t / 2, y0 + H * 0.43, -D / 2]], [boxGeo(t, H * 0.86, D - t, { r: 0.001 }), [L / 2 - t / 2, y0 + H * 0.43, -D / 2]],
-    [boxGeo(L + 0.004, 0.003, 0.006, { r: 0.001 }), [0, y0 + H * 0.72, -D]],                       // rolled lip
-  ]), white); m.name = 'sinkTiltTray'; m.castShadow = m.receiveShadow = true; pivot.add(m);
-  const sp = meshBox(0.112, 0.068, 0.026, new THREE.MeshStandardMaterial({ name: 'sponge', color: 0x3f8fc4, roughness: 1 }), [-0.045, y0 + 0.039, -0.027], { r: 0.006 }); sp.rotation.set(0.12, 0, 0.05); pivot.add(sp);
-  for (const s of [-1, 1]) {                                                                       // scissor hinge arms at both ends
-    const x = s * (w / 2 - 0.012), st = mat('stainless');
-    const a = meshBox(0.0022, 0.074, 0.010, st, [x, 0.047, -0.020], { cast: false }); a.rotation.x = 0.55; const b = meshBox(0.0022, 0.066, 0.010, st, [x - s * 0.003, 0.050, -0.022], { cast: false }); b.rotation.x = -0.5;
-    pivot.add(a, b, meshBox(0.004, 0.012, 0.03, st, [x, 0.012, -0.015], { cast: false }));
-  }
+// -------------------------------------------------------------------- sink tilt-out: white tray as wide as the opening, in it a sponge and the sink's basket strainer; under each end a small steel hinge (3107)
+function spongeTray(run, pivot, h, w, [cx, yLow]) {
+  const L = w - 0.008, D = 0.052, H = 0.078, t = 0.0022, y0 = 0.0290, yT = y0 + H, white = new THREE.MeshStandardMaterial({ name: 'trayPlastic', color: 0xeef1f3, roughness: 0.32 });
+  // one thin moulding: its back upright on the front's inner side, the bottom rounded into both walls, the inner wall lower and leaning out, a rolled lip all round; the ends are closed (owner, 722: as wide as the opening)
+  const sec = [[-0.0008, yT], [-0.0008, y0 + 0.010], ...Array.from({ length: 6 }, (_, i) => { const a = (i + 1) / 6 * Math.PI / 2; return [-0.0008 - 0.010 * (1 - Math.cos(a)), y0 + 0.010 - 0.010 * Math.sin(a)]; }), ...Array.from({ length: 6 }, (_, i) => { const a = i / 5 * 1.25; return [-D + 0.016 - 0.010 * Math.sin(a), y0 + 0.010 - 0.010 * Math.cos(a)]; }), [-D - 0.002, y0 + H * 0.66]];
+  const off = (k) => sec.map(([z, y], i) => { const a = sec[Math.max(0, i - 1)], b = sec[Math.min(sec.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [z + (b[1] - a[1]) / l * k, y - (b[0] - a[0]) / l * k]; }), ring = [...off(0), ...off(t).reverse()], sh = new THREE.Shape(ring.map(([z, y]) => new THREE.Vector2(z, y)));
+  const skin = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).rotateY(Math.PI / 2).scale(1, 1, -1), I = skin.index; if (I) skin.setIndex(I); skin.translate(-L / 2, 0, 0);
+  { const p = skin.attributes.position; for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]); p.setXYZ(i + 1, ...v[2]); p.setXYZ(i + 2, ...v[1]); } skin.computeVertexNormals(); }
+  const endShape = new THREE.Shape(sec.map(([z, y]) => new THREE.Vector2(z, y))), end = (x) => { const g = new THREE.ExtrudeGeometry(endShape, { depth: t, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x + t / 2, 0, 0); return g; };
+  const lip = (a, b, r = 0.0018) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CapsuleGeometry(r, A.distanceTo(B), 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); return g.translate(...A.add(B).multiplyScalar(0.5).toArray()); };
+  const zB = -0.0012, zI = -D - 0.002, yI = y0 + H * 0.66, X = L / 2 - t / 2, at0 = [0, 0, 0];
+  const m = new THREE.Mesh(mergeAt([[skin, at0], [end(-X), at0], [end(X), at0], [lip([-X, yT, zB], [X, yT, zB]), at0], [lip([-X, yI, zI], [X, yI, zI]), at0], [lip([-X, yT, zB], [-X, yI, zI]), at0], [lip([X, yT, zB], [X, yI, zI]), at0]]), white); m.name = 'sinkTiltTray'; m.castShadow = m.receiveShadow = true; pivot.add(m);
+  // it hangs on two screws in slots near its upper corners
+  const steel = mat('stainless'), dark = lmat('blackMatte'), pan = new THREE.SphereGeometry(0.0042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).rotateX(-Math.PI / 2), slot = new THREE.CapsuleGeometry(0.0030, 0.009, 4, 10).scale(1, 1, 0.06);
+  for (const s of [-1, 1]) pivot.add(new THREE.Mesh(mergeAt([[pan, [s * (L / 2 - 0.022), yT - 0.015, -0.0032]]]), steel), new THREE.Mesh(mergeAt([[slot, [s * (L / 2 - 0.022), yT - 0.0185, -0.0031]]]), dark));
+  // sponge: a cellulose cloth full of holes, stood up against the back
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); let q = 5; const rnd = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; }; g.fillStyle = '#58aee4'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1500; i++) { const r = 1 + 6.5 * rnd() ** 4, x = rnd() * 256, y = rnd() * 256, e = 0.6 + rnd() * 0.5, a = rnd() * 3; for (const [u, v] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { g.fillStyle = `rgba(20,70,125,${0.25 + 0.4 * rnd()})`; g.beginPath(); g.ellipse(x + u, y + v, r, r * e, a, 0, 7); g.fill(); g.strokeStyle = 'rgba(190,228,250,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(x + u, y + v + 0.7, r, r * e, a, 0.3, 2.6); g.stroke(); } }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+    const geo = new THREE.BoxGeometry(0.112, 0.070, 0.024, 28, 18, 6), P = geo.attributes.position, U = geo.attributes.uv, N = geo.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), r = 0.006, k = [[x, 0.056], [y, 0.035], [z, 0.012]].map(([v, e]) => Math.max(0, Math.abs(v) - e + r) * Math.sign(v)), l = Math.hypot(...k), f = l > r ? r / l - 1 : 0; const nx = Math.abs(N.getX(i)) > 0.5, ny = Math.abs(N.getY(i)) > 0.5; U.setXY(i, (nx ? z : x) / 0.055, (ny ? z : y) / 0.055);
+      P.setXYZ(i, x + k[0] * f, y + k[1] * f + 0.0015 * Math.sin(x * 60), z + k[2] * f + 0.0035 * Math.sin(x * 38 + 0.6) + 0.0012 * Math.sin(y * 90)); } geo.computeVertexNormals();
+    const sp = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'sponge', map, roughness: 1 })); sp.name = 'sponge'; sp.position.set(0.062, y0 + 0.040, -0.024); sp.rotation.set(0.20, 0.05, 0.06); sp.castShadow = sp.receiveShadow = true; pivot.add(sp); }
+  // the sink's basket strainer, put away beside it: a steel cup with slots round it, a wide flange, a black rubber washer on its foot and the pull knob on its post
+  { const g = new THREE.Group(); g.name = 'spareStrainer'; const V2 = (p) => p.map(([r, y]) => new THREE.Vector2(r, y)), cup = new THREE.LatheGeometry(V2([[0, -0.0200], [0.0170, -0.0198], [0.0215, -0.0180], [0.0240, -0.0130], [0.0258, -0.0030], [0.0275, -0.0006], [0.0360, 0.0002], [0.0385, 0.0010], [0.0388, 0.0020], [0.0370, 0.0018], [0.0270, 0.0008], [0.0250, -0.0010], [0.0232, -0.0125], [0.0205, -0.0165], [0, -0.0180]]), 40), slots = Array.from({ length: 14 }, (_, i) => [new THREE.BoxGeometry(0.0010, 0.0095, 0.0012).rotateX(0.18).translate(0, -0.0082, 0.0250).rotateY(i / 14 * Math.PI * 2), at0]);
+    const post = new THREE.LatheGeometry(V2([[0, 0.0200], [0.0055, 0.0195], [0.0068, 0.0170], [0.0055, 0.0145], [0.0024, 0.0130], [0.0022, -0.0180]]), 18), foot = new THREE.LatheGeometry(V2([[0.0022, -0.0200], [0.0022, -0.0300], [0.0050, -0.0305], [0.0050, -0.0330], [0, -0.0335]]).reverse(), 18), washer = new THREE.TorusGeometry(0.0165, 0.0032, 10, 36).rotateX(Math.PI / 2).translate(0, -0.0225, 0);
+    const shiny = mat('satinNickel').clone(); shiny.side = THREE.DoubleSide; shiny.name = 'strainerSteel'; for (const [geo, mt] of [[mergeAt([[cup, at0], [post, at0], [foot, at0]]), shiny], [mergeAt([[washer, at0], ...slots]), dark]]) { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = true; g.add(o); }
+    g.position.set(-0.052, y0 + 0.0415, -0.0245); g.rotation.set(-1.30, 0, 0.10); pivot.add(g); }
+  // the two hinges, seen when it is open: a bent steel strip under each end of the tray, one leaf on the front, one on the lower edge of the opening, two screws in each
+  for (const s of [-1, 1]) { const x = s * (w / 2 - 0.026), a = new THREE.Mesh(mergeAt([[boxGeo(0.040, 0.0125, 0.0012, { r: 0.0004 }), [x, 0.0195, -0.0007]], ...[-1, 1].map((k) => [pan, [x + k * 0.0125, 0.0200, -0.0013]])]), steel), b = new THREE.Mesh(mergeAt([[boxGeo(0.040, 0.0012, 0.0150, { r: 0.0004 }), [0, 0.0007, -0.0095]], ...[-1, 1].map((k) => [new THREE.SphereGeometry(0.0034, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1), [k * 0.0125, 0.0012, -0.0100]])]), steel);
+    a.name = b.name = 'tiltHinge'; pivot.add(a); b.position.set(cx + x, yLow, 0); b.receiveShadow = a.receiveShadow = true; run.add(b); }
 }
 
 // -------------------------------------------------------------------- props

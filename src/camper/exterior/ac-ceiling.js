@@ -13,9 +13,9 @@ import { markDynamic } from './merge.js';
 
 export const PLACE = { x: 0.349, z: 0.0 };                      // centre of the unit in the room
 const mm = 0.001, DEEP = 72, DOOR = 82, VENT = [-94, 77], SHARE = THREE.MathUtils.smoothstep;
-// the wall between ceiling and underside: [share of the way in, depth]; ends stand up steeply, sides bulge out, dip and climb to the underside
-const END = [[0, -1], [0, 4], [0.01, 8], [0.04, 14], [0.09, 20], [0.13, 28], [0.19, 38], [0.27, 48], [0.36, 56], [0.47, 62], [0.59, 66.5], [0.72, 69.6], [0.85, 71.3], [0.94, 71.9], [1, DEEP]];
-const FLANK = [[0, -1], [0, 7], [0, 16], [0.03, 26], [0.09, 36], [0.18, 45], [0.28, 52], [0.40, 57], [0.53, 60], [0.65, 61], [0.735, 60.6], [0.82, 62.5], [0.90, 67], [0.96, 71], [1, DEEP]];
+// the wall between ceiling and underside: [share of the way in, depth], begun inside the ceiling, which falls away on both sides of the ridge (a square piece closed that gap before, and its corners stood out like ears: owner, 730); ends stand up steeply, sides bulge out, dip and climb to the underside
+const END = [[0, -24], [0, 4], [0.01, 8], [0.04, 14], [0.09, 20], [0.13, 28], [0.19, 38], [0.27, 48], [0.36, 56], [0.47, 62], [0.59, 66.5], [0.72, 69.6], [0.85, 71.3], [0.94, 71.9], [1, DEEP]];
+const FLANK = [[0, -24], [0, 7], [0, 16], [0.03, 26], [0.09, 36], [0.18, 45], [0.28, 52], [0.40, 57], [0.53, 60], [0.65, 61], [0.735, 60.6], [0.82, 62.5], [0.90, 67], [0.96, 71], [1, DEEP]];
 const DR = [2, 9], VR = [1, 9];                                    // rows covered by the end doors and by the side flaps
 
 const outer = { half: (y) => 268 - 0.000251 * y * y + 0.0254 * y, end: (x, s) => (s > 0 ? 300 - 9 * (x / 200) ** 2 : -300 + 14 * (x / 200) ** 2), r: 62 };

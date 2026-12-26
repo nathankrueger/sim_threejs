@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 454** · screenshots sent: **286** · videos sent: **4** · as of message 716, 2026-12-25 17:17
+**Fixes suggested by human: 469** · screenshots sent: **299** · videos sent: **4** · as of message 739, 2026-12-25 22:00
 
-That is 454 corrections in 716 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 405 of the 716 messages, or 57%, contain at least one.
+That is 469 corrections in 739 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 420 of the 739 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 384 |
+| fixed: the code, the notes or a commit shows it | 399 |
 | fixed?: probably, but nothing on record proves it | 69 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **454** |
+| **Total** | **469** |
 
 ## By day
 
@@ -29,33 +29,33 @@ How things are counted:
 | Tue 22 Dec | 59 | 23 | 38 |
 | Wed 23 Dec | 363 | 152 | 245 |
 | Thu 24 Dec | 100 | 54 | 55 |
-| Fri 25 Dec (until 17:17) | 29 | 13 | 16 |
-| **Total** | **716** | **286** | **454** |
+| Fri 25 Dec (until 22:00) | 52 | 26 | 31 |
+| **Total** | **739** | **299** | **469** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Cabinets and drawers | 48 | – |
+| Cabinets and drawers | 49 | – |
+| Camper shell, roof and trim | 49 | – |
 | Truck body | 47 | – |
-| Camper shell, roof and trim | 46 | – |
 | Camera, walking, performance | 39 | 1 |
 | Lights and lighting | 37 | – |
-| Kitchen | 32 | – |
-| Bed and cabover | 25 | – |
+| Kitchen | 34 | – |
+| Bed and cabover | 27 | – |
+| Truck cab | 27 | – |
 | Entry and screen door | 24 | – |
-| Truck cab | 23 | – |
 | Buttons and controls (UI) | 22 | – |
 | Windows and skylight | 19 | – |
 | Dinette | 17 | – |
-| Bath | 15 | – |
+| Bath | 16 | – |
+| Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
-| Propane and outside hatches | 14 | – |
 | Build and hosting | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **454** | **1** |
+| **Total** | **469** | **1** |
 
 ## Repeat offenders
 
@@ -80,7 +80,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-33 of the 454 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+35 of the 469 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -567,9 +567,24 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 452 | 12-25 17:09 | 713 | why does the surface of this look flat and textureless and a diff color? | Dinette | fixed |
 | 453 | 12-25 17:13 | 715 | hood looks pretty good from the top, but goofy underneath | Truck body | fixed |
 | 454 | 12-25 17:17 | 716 | cap is in the wall | Propane and outside hatches | fixed |
+| 455 | 12-25 21:23 | 717 | the buttons on the drivers side control the passenger side and vice versa | Truck cab | fixed |
+| 456 | 12-25 21:25 | 719 | back of the headrests look a little off | Truck cab | fixed |
+| 457 | 12-25 21:28 | 720 | plz fix | Bath | fixed |
+| 458 | 12-25 21:31 | 721 | these should all be the same size of course | Bed and cabover | fixed |
+| 459 | 12-25 21:32 | 722 | the width of this should be the size of the cavity, the little x supports on the side aren't real ditch them | Cabinets and drawers · invented | fixed |
+| 460 | 12-25 21:33 | 723 | the surface of this plastic cutting board is porous, it has a sandpapery finish | Kitchen | fixed |
+| 461 | 12-25 21:34 | 724 | plz fix | Kitchen | fixed |
+| 462 | 12-25 21:36 | 725 | with the camera on there should be a blue led here | Camper shell, roof and trim | fixed |
+| 463 | 12-25 21:37 | 726 | looks a little rough | Bed and cabover | fixed |
+| 464 | 12-25 21:45 | 728 | speaker looks bad | Camper shell, roof and trim | fixed |
+| 465 | 12-25 21:46 | 729 | too much texture on this door, it looks similar to the fiberglass body | Propane and outside hatches | fixed |
+| 466 | 12-25 21:47 | 730 | no ears | Camper shell, roof and trim · invented | fixed |
+| 467 | 12-25 21:50 | 731 | (picture only: the driver's door panel seen from its open end) | Truck cab | fixed |
+| 468 | 12-25 21:50 | 732 | some funk in this region | Truck cab | fixed |
+| 469 | 12-25 21:52 | 733 | this outlet is the rectangle type with GFCI in the middle | Propane and outside hatches | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=716` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=739` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **716** (2026-12-25 17:17).
+Last message covered: **739** (2026-12-25 22:00).

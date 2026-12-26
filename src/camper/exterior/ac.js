@@ -58,7 +58,6 @@ export function buildAC(app, group) {
 
   // ---- ceiling unit (ac-ceiling.js): stands 7 cm ahead of the roof unit's middle, measured in 3076 ----
   const cx = 0.6, cz = 0.536, ceil = new THREE.Group(); ceil.position.set(PLACE.x, C.ceilingY - 0.012, PLACE.z); root.add(ceil);
-  { const q = rbox(cx - 0.012, 0.024, cz - 0.012, mat('plasticWhite'), { r: 0.003 }); q.position.y = 0.011; q.name = 'acCeilingSkirt'; q.castShadow = false; ceil.add(q); }      // the ceiling falls away on both sides of the ridge: this closes the gap round the level unit
   const unit = buildCeilingUnit(ceil);
   // cold-air mist particles
   const N = 60;

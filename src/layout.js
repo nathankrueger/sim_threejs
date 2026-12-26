@@ -152,9 +152,11 @@ const noseLine = (a) => 3.160 - 0.032 * (Math.min(a, NOSE_END.z) / NOSE_END.z) *
 const S01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const nearLift = (x, a) => { const w = S01(2.64, 2.77, x) * (1 - S01(2.785, 2.86, x)), y = w && noseLine(a);
   return 0.013 * S01(0.62, 1.0, a) * S01(1.6, 2.1, x) * (1 - S01(2.64, 2.77, x)) + (w && w * (y - plainCeil(2.776 + 0.36 * (3.157 - y), a))); };
-// along the wall the joint runs straight from beside the window into the valance's corner (3079): without this it dipped 2 cm just before it
+// along the wall the joint runs straight from beside the window into the valance's corner (3079): without this it dipped 2 cm just before it. Along the wall as it stands, leaning in at the end: measured at
+// one distance from the middle, the joint still went up and down by 4 mm there, and the pale bead with it (owner, 726)
+const wallAt = (x) => CAMPER.interior.zRight - (CAMPER.interior.zRight - NOSE_END.z + 0.0012) * 0.965 * S01(2.63, 2.745, x);
 const J0 = 2.1, J1 = 2.79, sideLift = (x, a) => { if (x < 1.6 || x > 2.86) return 0; const l = nearLift(x, a), k = x > J0 && x < J1 && S01(0.75, 1.10, a); if (!k) return l;
-  const at = (q) => plainCeil(q, NOSE_END.z) + nearLift(q, NOSE_END.z), a0 = at(J0); return l + k * (a0 + (at(J1) - a0) * (x - J0) / (J1 - J0) - at(x)); };
+  const at = (q) => plainCeil(q, wallAt(q)) + nearLift(q, wallAt(q)), a0 = at(J0); return l + k * (a0 + (at(J1) - a0) * (x - J0) / (J1 - J0) - at(x)); };
 function plainCeil(x, a) {
   const E = CEIL, q = Math.min(1, Math.max(0, (x - 2.55) / 0.12)), w = 0.25 * q * q * (3 - 2 * q), a0 = E.fold[0] - w, t = Math.min(1, Math.max(0, (a - a0) / (E.fold[1] + w - a0))), k = t * t * (3 - 2 * t), f = Math.max(0, x - E.x0);
   const y = CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * a - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose

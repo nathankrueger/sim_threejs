@@ -26,11 +26,14 @@ const TIP = 3.5530, boxN = (y) => 0.1455 + 0.0115 * ss(1.206, 1.104, y) + 0.007 
 export function flank(L) {
   const u = L ? back : (x) => x, low = L ? lowY.L : lowY.R, sN = (x) => seamN(x) - leanN(u(x)), sY = (x) => stripY(u(x)), lY = (x) => lipY(u(x));
   const topY = (x) => (u(x) < TIP ? lY(x) : sY(x));
+  // Toward its point the mouth's lip draws in under the strip; on the driver's side the skirt runs on ahead of it as one calm surface, up to the knee panel, and the lip only gives way as far as the strip needs (5490;
+  // owner, 732: drawn in like the passenger's it left a dent and a crease there)
+  const inward = (x) => ss(3.484, 3.549, u(x)) * (L ? 0.45 : 1);
   /** the mouth's lip: on the skirt's face, but toward the point it draws in under the strip */
-  const lipN = (x) => lerp(skirtN(x) - 0.0004, sN(x) - 0.0006, ss(3.484, 3.549, u(x)));
+  const lipN = (x) => lerp(skirtN(x) - 0.0004, sN(x) - 0.0006, inward(x));
   /** skin of box and skirt: under the mouth a soft slope leads out to the face, which draws in a little toward the carpet (5490); ahead of the mouth it lies level with the strip */
   const skin = (x, y) => {
-    const q = u(x), d = Math.max(0, topY(x) - y), top = lerp(skirtN(x), sN(x) - 0.0006, ss(3.545, 3.582, q)), out = skirtN(x) + 0.0060 * (1 - ss(3.44, 3.58, q)), face = lerp(top, out, ss(0, 0.024, d)) - 0.014 * Math.min(1, Math.max(0, d - 0.02) / 0.15) ** 1.4;
+    const q = u(x), d = Math.max(0, topY(x) - y), top = lerp(skirtN(x), sN(x) - 0.0006, ss(3.545, L ? 3.640 : 3.582, q) * (L ? ss(0.030, 0.004, d) : 1)), out = skirtN(x) + 0.0060 * (1 - ss(3.44, 3.58, q)), face = lerp(top, out, ss(0, 0.024, d)) - 0.014 * Math.min(1, Math.max(0, d - 0.02) / 0.15) ** 1.4;
     return lerp(boxN(y), face, ss(3.000, 3.100, x) * lerp(ss(1.050, 1.000, y), 1, ss(3.060, 3.110, x)));
   };
   return { u, low, sN, sY, lY, lipN, skin };

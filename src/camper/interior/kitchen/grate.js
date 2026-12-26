@@ -8,6 +8,7 @@ import { outline, Solid, rolled, rect, normalTexture, grain } from './outline.js
 const W = 478, D = 370, R = 7, RS = 8.8;                                   // corner radius of the openings; the side slots end almost round
 const SLOT = [209.9, 228.9], C1 = [160, 199.5], C2 = [93.3, 149.2], C3 = [43.3, 81.5], MID = 30.8, MIDF = 32.7;   // columns, |x|
 const ROW = [[9.3, 50], [60.5, 106.1], [116.4, 145.8], [158.4, 214.1], [224.3, 270.8], [281.1, 320.1], [330, 358.5]];
+const STEP = [168, 231.6], DROP = 3.6, RAMP = 5;                            // the side bars' lower stretch (3100): from, to, how much lower, length of the slopes
 const F = 5.3, EDGE = 2.8, DEEP = 11;                                       // half width of a finger, rolled top edge, depth of the bars
 export const WELLS = { rear: { x: 120.3, d: 85.7 }, front: { x: 0, d: 249.2 } };
 export const GRATE = { W: W / 1000, D: D / 1000 };
@@ -26,16 +27,29 @@ function well(c, x0, z0, x1, z1, g) {
   const sideF = (s, k) => finger([s < 0 ? x0 : x1, c.d + k * g.s[k < 0 ? 0 : 1]], [X(s, s * c.x < 0 ? 58 : 61.5), c.d + k * g.s[k < 0 ? 0 : 1]], [X(s, 43), c.d + k * (k < 0 ? 21 : 19.3)], [0, s]);
   return [[x0, z0, R], ...top(-1), ...top(1), [x1, z0, R], ...sideF(1, -1), ...sideF(1, 1), [x1, z1, R], ...bot(1), ...bot(-1), [x0, z1, R], ...sideF(-1, 1), ...sideF(-1, -1)];
 }
-function openings() {
+/** whole: with the side bars drawn through, for everything that is painted along the edges */
+function openings(whole = false) {
   const H = [], both = (p) => { H.push(p, p.map(([x, z, r]) => [-x, z, r]).reverse()); }, box = (c, r, k = R) => both(rect(c[0], ROW[r][0], c[1], ROW[r][1], k)), mid = (h, z0, z1) => H.push(rect(-h, z0, h, z1, R));
   for (const r of [0, 1, 2, 5, 6]) box(SLOT, r, RS); for (const r of [5, 6]) box(C1, r); for (const r of [3, 4, 5, 6]) box(C2, r); box(C3, 6);
   mid(MID, ROW[0][0], 68.7); mid(MID, 79.4, ROW[1][1]); mid(MID, ...ROW[2]); mid(MIDF, ...ROW[6]);
   both(well(WELLS.rear, C3[0], ROW[0][0], C1[1], ROW[2][1], { t: [33.6, 59], b: [36.8, 0], s: [30.5, 25.5] }));
   H.push(well(WELLS.front, -C3[1], ROW[3][0], C3[1], ROW[5][1], { t: [37, 62], b: [37.2, 61.5], s: [29.9, 26.8] }));
   // rows 4 and 5 beside the front burner are one opening; the bar between them and the side slot is stepped down there for the hinge of the glass cover
-  const [a, b] = SLOT, [c, d] = C1, z0 = ROW[3][0], z1 = ROW[4][1], s0 = 169.6, s1 = 231.6, q = 3.1;
+  const [a, b] = SLOT, [c, d] = C1, z0 = ROW[3][0], z1 = ROW[4][1], s0 = STEP[0], s1 = STEP[1], q = 3.1;
+  if (whole) { both(rect(c, z0, d, z1, R)); both(rect(a, z0, b, z1, RS)); return H; }
   both([[c, z0, R], [d, z0, R], [d, s0, q], [a, s0, q], [a, z0, RS], [b, z0, RS], [b, z1, RS], [a, z1, RS], [a, s1, q], [d, s1, q], [d, z1, R], [c, z1, R]]);
   return H;
+}
+
+/** The lower stretch of a side bar: the same bar, as wide and as round as the rest, that slopes down, runs on lower and comes up again (3100; owner, 724). Both ends reach into the bar they continue, a hair higher, and cover its cut. */
+function lowBar(S, x, w) {
+  const [a, b] = STEP, e = 3.4, soft = (t) => t * t * (3 - 2 * t), h = (d) => 0.03 - (DROP + 0.03) * Math.min(soft(Math.min(1, Math.max(0, (d - a) / RAMP))), soft(Math.min(1, Math.max(0, (b - d) / RAMP)))), D0 = [a - e, a]; for (let i = 1; i <= 8; i++) D0.push(a + RAMP * i / 8); for (let i = 0; i <= 8; i++) D0.push(b - RAMP + RAMP * i / 8); D0.push(b + e);
+  const half = rolled(-DEEP, 0, EDGE, 0.5).map(([o, y, c, v]) => [w - o, y, c, v]), sec = [...half, ...half.map(([o, y, c, v]) => [-o, y, -c, v]).reverse()];                                  // from the foot of one side over the top to the other's
+  const row = (d) => { const m = (h(d + 0.2) - h(d - 0.2)) / 0.4; return sec.map(([o, y, c, v]) => { const l = Math.hypot(1, v * m); return { p: [x + o, y > -EDGE - 0.01 ? y + h(d) : y, d - D / 2], n: [c / l, v / l, -v * m / l] }; }); };
+  const uv = S.uv; S.uv = (px, y, z) => uv(px, Math.min(0, y - h(z + D / 2)), z);                                                  // painted like the bar it continues, whatever its height
+  for (let i = 0; i + 1 < D0.length; i++) { const A = row(D0[i]), B = row(D0[i + 1]); for (let j = 0; j + 1 < sec.length; j++) { const [p, q, r, t] = [A[j], A[j + 1], B[j + 1], B[j]]; S.tri(p.p, q.p, r.p, p.n, q.n, r.n); S.tri(p.p, r.p, t.p, p.n, r.n, t.n); }
+    const N = [0, -1, 0], u = A[0].p, v = A[A.length - 1].p, y = B[B.length - 1].p, z = B[0].p; S.tri(u, v, y, N, N, N); S.tri(u, y, z, N, N, N); }
+  S.uv = uv;
 }
 
 /** Lies flat: top at y = 0, x across, z from the back edge (−D/2) to the front. */
@@ -46,7 +60,7 @@ function grateGeometryNow() {
   S.wall(O, rolled(-DEEP, 0, EDGE), false); for (const h of H) S.wall(h, rolled(-DEEP, 0, EDGE, 0.5), true);
   S.face(O, H, EDGE, 0); { const B = H.map((h) => h.map((q) => [q[0] + q[2] * 0.5, q[1] + q[3] * 0.5, q[2], q[3]])); S.face(O, B, 0, -DEEP, -1); }
   for (const s of [-1, 1]) {
-    const x = s * (SLOT[0] + C1[1]) / 2, L = at(rect(x - 4.95, 155, x + 4.95, 274, 1)); S.wall(L, rolled(-DEEP + 0.6, -3.6, 2.4), false).face(L, [], 2.4, -3.6).face(L, [], 0, -DEEP + 0.6, -1);   // the stepped-down bar, its ends inside the cross bars
+    const x = s * (SLOT[0] + C1[1]) / 2; lowBar(S, x, (SLOT[0] - C1[1]) / 2 + 0.02);
     for (const d of [5.2, D - 6]) { const f = at(rect(x - 5, d - 3.4, x + 5, d + 3.4, 2)); S.wall(f, rolled(-49.6, -DEEP + 1, 0.5), false); }                                                            // feet on the pan
   }
   const plate = (pts, d, t) => { const sh = new THREE.Shape(outline(pts).map((q) => new THREE.Vector2(q[0], q[1]))), g = new THREE.ExtrudeGeometry(sh, { depth: t - 1.6, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelOffset: -0.8, bevelSegments: 2 }); g.translate(0, 0, d - D / 2 - t + 0.8); S.add(g, (x, y) => [x / W + 0.5, (68.5 + y) / D]); };   // painted from the empty middle of an opening: no edges in it
@@ -74,7 +88,7 @@ export function castIron() {
   const worn = (x0, d0, x1, d1, n, a, rgb = '235,233,230') => { const L = Math.hypot(x1 - x0, d1 - d0), ux = (x1 - x0) / L, uz = (d1 - d0) / L; for (let i = 0; i < n; i++) { const t = rnd() * L, o = (rnd() + rnd() - 1) * 4.2, l = 0.6 + rnd() * rnd() * 7, x = (x0 + ux * t - uz * o + W / 2) * k, y = (d0 + uz * t + ux * o) * k; g.strokeStyle = `rgba(${rgb},${a * (0.3 + 0.7 * rnd())})`; g.lineWidth = 0.6 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + ux * l * k, y + uz * l * k); g.stroke(); } };
   worn(-75, 152, 75, 152, 420, 0.2); worn(-28, 153, 30, 153, 220, 0.28); for (const m of [-1, 1]) { worn(m * 37, 60, m * 37, 187, 260, 0.2); worn(m * 37, 187, m * 25, 208, 150, 0.35); worn(m * 87, 165, m * 87, 340, 260, 0.16); worn(m * 60, 276, m * 120, 276, 110, 0.16); worn(m * 60, 219, m * 130, 219, 130, 0.16); worn(m * 37, 311, m * 37, 366, 80, 0.16); }
   worn(24, 291, 34, 306, 60, 0.4, '214,186,160'); worn(44, 269, 62, 275, 50, 0.4, '214,186,160'); worn(-26, 293, -34, 306, 34, 0.3, '214,186,160');                        // burnt-on spots at the front fingers
-  const edges = (g, k, o) => { for (const p of openings()) { g.beginPath(); outline(p).forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] + q[2] * o + W / 2) * k, (q[1] + q[3] * o) * k)); g.closePath(); g.stroke(); } };
+  const edges = (g, k, o) => { for (const p of openings(true)) { g.beginPath(); outline(p).forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] + q[2] * o + W / 2) * k, (q[1] + q[3] * o) * k)); g.closePath(); g.stroke(); } };
   g.lineWidth = 1.5 * k; g.strokeStyle = 'rgba(235,235,232,0.3)'; edges(g, k, 1.5);                                                                                      // rolled edges are rubbed a little lighter
   const e = document.createElement('canvas'); e.width = 512; e.height = 396; const h = e.getContext('2d'), j = 512 / W; h.fillStyle = '#626262'; h.fillRect(0, 0, 512, 396); h.strokeStyle = '#c4c4c4'; h.lineWidth = 1.6 * j; edges(h, j, 1.3);   // the black flats hardly mirror the room, the rolled edges do
   const ao = new THREE.CanvasTexture(e); ao.flipY = false; ao.anisotropy = 8;

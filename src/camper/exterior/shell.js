@@ -218,14 +218,14 @@ function buildInnerSkin(app, group) {
       if (j) c += Math.hypot(q[1] - r[j - 1][1], q[2] - r[j - 1][2]); run[j] = i ? run[j] + Math.hypot(q[0] - P[i - 1][j][0], q[1] - P[i - 1][j][1]) : q[0]; v.push(...q); uv.push(run[j] / tile, c / tile); }); }); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
-  const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.0, 1.07, 1.11, 1.135, NOSE_END.z, zC], keep = (p) => { p[2] = Math.sign(p[2]) * Math.min(Math.abs(p[2]), skinZ(p[0], p[1]) - 0.003); return p; }, cy = (x, z) => keep([x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z]), half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
+  const zf = CEIL.fold[0], nr = CEIL.roll.length, out = [0.80, 0.9, 1.0, 1.07, 1.11, 1.135, NOSE_END.z, 1.163, 1.170, 1.177, zC], keep = (p) => { p[2] = Math.sign(p[2]) * Math.min(Math.abs(p[2]), skinZ(p[0], p[1]) - 0.003); return p; }, cy = (x, z) => keep([x, ceilingYAt(x, z) + 0.003 - tuck(x, z), z]), half = [0.035, 0.3, 0.46, zf, 0.66, 0.70, ...out], zs = [...half.map((z) => -z).reverse(), 0, ...half];
   const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
     const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { const p = j >= nr ? cy(x, s * out[j - nr]) : rollAt(x)[j]; if (j < nr) { p[1] += 0.003; p.splice(0, 2, x, p[1], s * p[0]); }
       if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return keep(p); };      // over the bath the roll stays above the white moulded ceiling (3073; user)
     return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
   };
   add(cloth([xR - 0.012, xR - 0.003, xK, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
-  add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.66, 2.70, 2.74, 2.78, CEIL.end]), inside(feltMat), 'ceilingSlope', 0);
+  add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.635, 2.65, 2.665, 2.68, 2.695, 2.71, 2.725, 2.74, 2.76, 2.78, CEIL.end]), inside(feltMat), 'ceilingSlope', 0);
   add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);
 

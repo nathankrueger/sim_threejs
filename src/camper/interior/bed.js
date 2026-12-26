@@ -221,8 +221,13 @@ export function buildBed(ctx) {
     root.add(new THREE.Mesh(mergeAt(hz.map((z) => [hole, [E + 0.0194, yR + 0.016, z]])), new THREE.MeshStandardMaterial({ name: 'screwHole', map: ht, roughness: 0.9 })));
     root.add(new THREE.Mesh(mergeAt(sz.map((z) => [head, [E + 0.0004, yT + 0.006, z]])), new THREE.MeshStandardMaterial({ name: 'wallScrew', color: 0x8a857b, roughness: 0.5, metalness: 0.4 }))); }
   // and along both side walls: under the ceiling as far as the nose valance, and down the joint with the nose's slope to the ledge (3079, 3083; owner, 662)
-  for (const side of [1, -1]) { const x0 = side > 0 ? E + 0.004 : cxc, zc = (x) => zW - noseLean(x, 3.12) - 0.002, up = Array.from({ length: 25 }, (_, i) => x0 + (2.768 - x0) * i / 24);
-    wallBead(root, side, up.map((x) => [x, K.ceil(x, zc(x)) + 0.003]), noseLean); wallBead(root, side, [2.985, 2.503].map((y) => [noseX(y) - 0.0095, y])); }
+  // Beside the nose the wall leans in and the cloth bends down, both in flat pieces: there the bead follows the pieces as they are, or the cloth swallowed bits of it (owner, 726)
+  const corner = (() => {
+    const L = { c: [], w: [] }, ray = new THREE.Raycaster(); app.root.updateMatrixWorld(true); app.root.traverse((o) => { if (o.isMesh && /^(innerWall(Nose|Right)|ceilingSlope)$/.test(o.name)) L[o.name[0] === 'c' ? 'c' : 'w'].push(o); });
+    const hit = (k, p, d) => { ray.set(root.localToWorld(new THREE.Vector3(...p)), new THREE.Vector3(...d)); ray.far = 0.4; const h = ray.intersectObjects(L[k], false)[0]; return h && root.worldToLocal(h.point.clone()); }, wall = (x, y) => zW - (hit('w', [x, y, 0.90], [0, 0, 1])?.z ?? zW - noseLean(x, y)), at = new Map();
+    return (x) => { if (!at.has(x)) { let y = K.ceil(x, zW - noseLean(x, 3.12) - 0.002) + 0.003; for (let k = 0; k < 3; k++) y = hit('c', [x, y - 0.10, zW - wall(x, y - 0.005) - 0.003], [0, 1, 0])?.y ?? y; const a = wall(x, y - 0.014), b = wall(x, y - 0.004); at.set(x, { y, lean: (v) => b + (b - a) * (v - y + 0.004) / 0.010 }); } return at.get(x); }; })();
+  for (const side of [1, -1]) { const x0 = side > 0 ? E + 0.004 : cxc, n0 = 2.56, flat = Array.from({ length: 13 }, (_, i) => x0 + (n0 - x0) * i / 12), bend = Array.from({ length: 28 }, (_, i) => n0 + (2.776 - n0) * i / 27), ys = bend.map((x) => corner(x).y); for (let k = 0; k < 12; k++) for (let i = 1; i < 27; i++) ys[i] = (ys[i - 1] + 2 * ys[i] + ys[i + 1]) / 4;      // one calm line over the pieces
+    wallBead(root, side, [...flat.map((x) => [x, K.ceil(x, zW - 0.002) + 0.003]), ...bend.slice(1).map((x, i) => [x, ys[i + 1]])], (x, y) => (x <= n0 + 0.004 ? 0 : corner(bend.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))).lean(y))); wallBead(root, side, [2.985, 2.503].map((y) => [noseX(y) - 0.0095, y])); }
   ceilBead(root, E, 0.004, -zW + 0.004, zW - 0.004); ceilBead(root, WX - 0.0005, -0.0035, K.DUF - 0.010, K.UF + 0.010);
   const drape = accordion(root, { x: E + 0.018, yTop: trackY - 0.0015, yBot: 2.614, zStow: oz0 - 0.1305, zFull: oz1 + 0.056, trim: oz0 });      // closes past the trim, onto the strip of wall; parks in the slot behind the left trim, only the edge of its post shows (3085)
   const drapeAct = new Actuator({ duration: 1.6, ease: ease.inOutCubic, value: 0, apply: (t) => drape.pose(t), onStart: () => playSfx('whoosh', drape.mesh, { zone: 'camper', volume: 0.25 }), onArrive: (t) => { if (t) playSfx('latch', drape.mesh, { zone: 'camper', volume: 0.4 }); } });
@@ -313,19 +318,22 @@ function curtainPanel(root, { side, x, yTop, yBot, zMeet, tieY }) {
   // the rail runs past the last glider on both sides: 2 cm toward the driver, 4 cm toward the kitchen, where one of its screws shows beside the cloth (3105, 3107; owner, 712)
   // the outer edge's place at the track, at the tie, at the hem, and how wide it is there (3105, 3107)
   const [zt, zk, zh] = side < 0 ? [-0.1110, -0.133, -0.170] : [0.3900, 0.427, 0.482], [wt, wk, wh] = [0.0820, 0.064, 0.138], vk = (yTop - tieY) / H, dir = -side, full = Math.abs(zMeet - zt), pos = g.attributes.position;
-  const rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0045, 0.0024, 0.0095).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = true; root.add(gl);
+  // the gliders are all alike (owner, 721): the cloth comes to them, not they to the cloth. Each stands 9 mm out of the track, and the top of the curtain runs through their ends
+  const TIP = K.bulkX - 0.0180, rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0105, 0.0024, 0.0085).translate(TIP + 0.0042, 0, 0).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = true; root.add(gl);
   const mix = THREE.MathUtils.lerp;
   function pose(t) {
     const o = 1 - t, edge = (v) => mix(v < vk ? mix(zt, zk, smooth(0.02, vk - 0.02, v)) : mix(zk, zh, smooth(vk + 0.02, 1.0, v)), zt, t), wide = (v) => mix(v < vk ? mix(wt, wk, smooth(0.04, vk - 0.03, v)) : mix(wk, wh, smooth(vk + 0.02, 0.98, v)), full, t);
+    const fold = (u, v, n) => Math.sin(u * Math.PI * 2 * 6 + 1.2 * n) * mix(0.0075, 0.0150, o) * (1 - smooth(0.05, 0.50, v) * 0.72 * o), rough = (u, v) => 0.0030 * (vnoise(u * 9 + 3, v * 6) - 0.5);
+    const off = rider.map((u) => { const n = vnoise(u * 3.1 + side * 7 + 20, 0); return x + 0.010 + fold(u, 0, n) + rough(u, 0) - TIP; }), pull = (u) => { let k = 0; while (k < rider.length - 2 && u > rider[k + 1]) k++; return mix(off[k], off[k + 1], smooth(rider[k], rider[k + 1], u)); };      // how far the cloth would hang from each glider's end
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, pinch = o * Math.exp(-(((v - vk) / 0.10) ** 2)), low = smooth(vk, 1, v);
       const lift = o * low * (0.046 * smooth(0.36, 0, u) + 0.022 * smooth(0.78, 1, u)), y = yTop - v * H + lift;                       // u = 0: the outer edge
-      const n = vnoise(u * 3.1 + side * 7 + 20, v * 1.6), fine = Math.sin(u * Math.PI * 2 * 6 + 1.2 * n) * mix(0.0075, 0.0150, o) * (1 - smooth(0.05, 0.50, v) * 0.72 * o), broad = Math.sin(u * Math.PI * 2 * 2.5 + 2.2 * n + v * 1.4) * mix(0.0060, 0.0150, o);
-      const d = (fine * (1 - 0.6 * low * o) + broad * smooth(0, 0.2, v)) * (1 - 0.62 * pinch) + 0.0030 * (vnoise(u * 9 + 3, v * 6) - 0.5);
-      pos.setXYZ(j * (nu + 1) + i, x + 0.0060 * o * low + 0.010 * Math.exp(-((v / 0.05) ** 2)) + d, y, edge(v) + dir * u * wide(v));
+      const n = vnoise(u * 3.1 + side * 7 + 20, v * 1.6), fine = fold(u, v, n), broad = Math.sin(u * Math.PI * 2 * 2.5 + 2.2 * n + v * 1.4) * mix(0.0060, 0.0150, o);
+      const d = (fine * (1 - 0.6 * low * o) + broad * smooth(0, 0.2, v)) * (1 - 0.62 * pinch) + rough(u, v), near = Math.exp(-((v / 0.09) ** 2)), X = x + 0.0060 * o * low + 0.010 * Math.exp(-((v / 0.05) ** 2)) + d - pull(u) * near, most = K.bulkX - 0.0125;      // it never goes into the track or the window's frame
+      pos.setXYZ(j * (nu + 1) + i, X > most - 0.008 ? most - 0.008 * Math.exp(-(X - most + 0.008) / 0.008) : X, y, edge(v) + dir * u * wide(v));
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
-    rider.forEach((u, k) => { const cx = pos.getX(Math.round(u * nu)); for (let i = k * tn; i < (k + 1) * tn; i++) gp.setXYZ(i, base[i * 3] < 0 ? cx - 0.0040 : Math.max(cx + 0.0030, K.bulkX - 0.0085), base[i * 3 + 1] + yTop + 0.0015, base[i * 3 + 2] + zt + dir * u * wide(0)); }); gp.needsUpdate = true; gl.geometry.computeBoundingSphere(); gl.geometry.computeBoundingBox();      // from the cloth into the track
+    rider.forEach((u, k) => { for (let i = k * tn; i < (k + 1) * tn; i++) gp.setXYZ(i, base[i * 3], base[i * 3 + 1] + yTop + 0.0015, base[i * 3 + 2] + zt + dir * u * wide(0)); }); gp.needsUpdate = true; gl.geometry.computeBoundingSphere(); gl.geometry.computeBoundingBox();      // from the cloth into the track
   }
   pose(0);
   return { mesh, pose };

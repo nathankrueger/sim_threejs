@@ -112,19 +112,27 @@ export function buildUtilities(app, group) {
   buildDriverFittings(app, group);
 
   // ---- exterior speakers (passenger side; positions rectified from photo 2824) ----
-  for (const { x: sx, y: sy } of OPENINGS.speakers) {
-    const w = onWall('right', sx, sy, 0);
-    const grey = new THREE.MeshStandardMaterial({ color: 0xc9cbcc, roughness: 0.55 });
-    // a slim rounded rim, 15.4 cm across; in it a flat plate with thirteen slots, a round pattern in the middle and four screws: one picture, for bars this thin break up into dots from a few metres (2824, 9458)
-    const ring = lathe([[0.0660, 0.002], [0.0660, 0.0122], [0.0675, 0.0140], [0.0715, 0.0140], [0.0755, 0.0105], [0.0770, 0.005], [0.0770, -0.0035]], grey, { segments: 40 });
-    ring.rotation.x = Math.PI / 2; ring.position.z = 0.003; w.add(ring);
-    const plate = labelPlane(0.134, 0.134, (g, W, H) => {
-      const k = W / 0.134, disc = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(W / 2, H / 2, r * k, 0, 7); g.fill(); }; disc(0.0668, '#d3d5d6'); g.fillStyle = '#2b2f3c'; g.lineCap = 'round';
-      for (let i = -6; i <= 6; i++) { const y = i * 0.0092, L = Math.sqrt(0.0590 ** 2 - y * y); g.fillRect((0.067 - L) * k, (0.067 + y - 0.0025) * k, 2 * L * k, 0.0050 * k); }
-      g.strokeStyle = '#d3d5d6'; g.lineWidth = 0.0020 * k; for (const r of [0.0235, 0.0110]) { g.beginPath(); g.arc(W / 2, H / 2, r * k, 0, 7); g.stroke(); }
-      for (const q of [0.785, 2.356, 3.927, 5.498]) { g.fillStyle = '#d3d5d6'; g.beginPath(); g.arc(W / 2 + Math.cos(q) * 0.0600 * k, H / 2 + Math.sin(q) * 0.0600 * k, 0.0056 * k, 0, 7); g.fill(); g.fillStyle = '#555a62'; g.beginPath(); g.arc(W / 2 + Math.cos(q) * 0.0605 * k, H / 2 + Math.sin(q) * 0.0605 * k, 0.0028 * k, 0, 7); g.fill(); } }, { pxPerM: 2400, pad: 0.010 });
-    plate.position.z = 0.0150; w.add(plate);
-    group.add(w);
+  // a wide sloping ring, 15.4 cm across, in it a flat grille with twelve slots, two round bars in the middle of it, and four dark screws in bosses that grow out of the ring (2824, 5546, 9458). Close by the
+  // grille is a real one with the dark cone behind it; from a few metres bars this thin break up into dots, and a picture of the same grille stands in for it
+  {
+    const grey = new THREE.MeshStandardMaterial({ name: 'speakerGrey', color: 0xc4c6c7, roughness: 0.50 }), dark = new THREE.MeshStandardMaterial({ name: 'speakerDark', color: 0x15161a, roughness: 0.85 }), RG = 0.0600, PITCH = 0.0096, HALF = 0.0023, RINGS = [0.0235, 0.0110], BAR = 0.0011, ZG = 0.0122;
+    const cuts = []; for (let i = 0; i < 12; i++) { const y = (i - 5.5) * PITCH, L = Math.sqrt(0.0580 ** 2 - (Math.abs(y) + HALF) ** 2), x = [[-L, L]]; for (const r of RINGS) for (const k of [-1, 1]) { const e = r * r - y * y; if (e <= -0.00002) continue; const c = Math.sqrt(Math.max(0, e)), w = BAR * Math.min(3, r / Math.max(c, r / 3)); for (let q = x.length - 1; q >= 0; q--) { const [a, b] = x[q], u = k * c - w, v = k * c + w; if (v <= a || u >= b) continue; x.splice(q, 1, ...[[a, u], [v, b]].filter(([m, n]) => n - m > 0.0025)); } } for (const [a, b] of x) cuts.push([a, b, y]); }
+    const slot = ([a, b, y], T = THREE.Path) => { const p = new T(), r = Math.min(0.0014, (b - a) / 2 - 0.0002); p.moveTo(a + r, y - HALF); p.lineTo(b - r, y - HALF); p.quadraticCurveTo(b, y - HALF, b, y - HALF + r); p.lineTo(b, y + HALF - r); p.quadraticCurveTo(b, y + HALF, b - r, y + HALF); p.lineTo(a + r, y + HALF); p.quadraticCurveTo(a, y + HALF, a, y + HALF - r); p.lineTo(a, y - HALF + r); p.quadraticCurveTo(a, y - HALF, a + r, y - HALF); return p; };
+    const lat = (P, n = 64) => new THREE.LatheGeometry(P.map((q) => new THREE.Vector2(...q)), n).rotateX(Math.PI / 2), corner = [0.785, 2.356, 3.927, 5.498].map((q) => [Math.cos(q) * 0.0655, Math.sin(q) * 0.0655]);
+    const body = [lat([[0.0770, -0.0060], [0.0770, 0.0022], [0.0764, 0.0040], [0.0745, 0.0058], [0.0710, 0.0080], [0.0670, 0.0100], [0.0638, 0.0116], [0.0618, 0.0128], [0.0606, 0.0130], [0.0600, ZG - 0.0002]])];
+    for (const [x, y] of corner) body.push(lat([[0.0072, -0.001], [0.0068, 0.0110], [0.0060, 0.0126], [0.0050, 0.0130], [0.0040, 0.0126], [0.0036, 0.0112]], 20).translate(x, y, 0));
+    const screw = corner.flatMap(([x, y]) => [lat([[0.0037, 0.0100], [0.0036, 0.0112], [0.0026, 0.0120], [0, 0.0122]], 16).translate(x, y, 0)]);
+    const sh = new THREE.Shape(Array.from({ length: 72 }, (_, i) => new THREE.Vector2(Math.cos(i / 36 * Math.PI) * 0.0606, Math.sin(i / 36 * Math.PI) * 0.0606))); for (const c of cuts) sh.holes.push(slot(c));
+    const real = new THREE.ExtrudeGeometry(sh, { depth: 0.0024, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0004, bevelOffset: -0.0004, bevelSegments: 1, curveSegments: 3 }).translate(0, 0, ZG - 0.0029), cone = lat([[0.0602, 0.0072], [0.0560, 0.0070], [0.0280, 0.0026], [0.0240, 0.0028], [0.0140, 0.0058], [0, 0.0066]], 36);
+    const ringG = joined(body), screwG = joined(screw), nears = [], fars = [], at = [];
+    for (const { x: sx, y: sy } of OPENINGS.speakers) {
+      const w = onWall('right', sx, sy, 0), put = (g, m, name, to = w) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+      put(ringG, grey, 'speakerRing'); put(screwG, dark, 'speakerScrews');
+      const near = new THREE.Group(); near.name = 'speakerNear'; w.add(near); put(real, grey, 'speakerGrille', near); put(cone, dark, 'speakerCone', near).castShadow = false; near.visible = false; markDynamic(near);
+      const far = labelPlane(0.1212, 0.1212, (g, W) => { const k = W / 0.1212, X = (v) => (v + 0.0606) * k, Y = (v) => (0.0606 - v) * k; g.fillStyle = '#e2e3e4'; g.beginPath(); g.arc(W / 2, W / 2, 0.0604 * k, 0, 7); g.fill(); for (const [a, b, y] of cuts) { g.fillStyle = '#26272b'; g.beginPath(); g.roundRect(X(a), Y(y + HALF), (b - a) * k, 2 * HALF * k, 0.0012 * k); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(X(a) + 0.001 * k, Y(y - HALF), (b - a - 0.002) * k, 0.0005 * k); } }, { pxPerM: 2600, pad: 0.010 });
+      far.material.color.copy(grey.color); far.position.z = ZG; far.name = 'speakerFar'; w.add(far); markDynamic(far); nears.push(near); fars.push(far); at.push(w); group.add(w);
+    }
+    const p = new THREE.Vector3(); app.onUpdate(() => { at.forEach((w, i) => { const d = w.getWorldPosition(p).distanceTo(app.camera.position), on = nears[i].visible ? d < 2.3 : d < 2.1; if (on !== nears[i].visible) { nears[i].visible = on; fars[i].visible = !on; } }); });
   }
   buildOutlet(app, group);
   // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, the white backing plate of the rear tie-down with two bolts and a red warning. All in the

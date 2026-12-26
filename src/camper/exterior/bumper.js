@@ -176,7 +176,7 @@ export function buildBumper(app, group) {
   buildLadder(root, yT); grabAct = buildGrabHandle(app, root); buildLicenceLamp(root);
 
   // ---------- backup camera left of the door's top corner: 66 mm outside the frame, 50 mm below its top (5813, 5597) ----------
-  { const w = onWall('rear', D.frameZ[0] - 0.066, D.frameTopY - 0.050, 0); w.add(backupCamera()); root.add(w); }
+  { const w = onWall('rear', D.frameZ[0] - 0.066, D.frameTopY - 0.050, 0); const cam = backupCamera(); w.add(cam); root.add(w); app.devices.backupCamera = { power: cam.userData.power }; app.onUpdate(() => cam.userData.update(app.renderer.toneMappingExposure)); }
 
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return { stepAct, hangAct };

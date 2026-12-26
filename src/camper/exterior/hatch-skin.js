@@ -1,5 +1,5 @@
-// The painted aluminium of the hatch doors and their frames (6070, 2824, 9458): cooler than the cream wall, as glossy, with the fine orange peel of
-// sprayed paint. All of them share one material and one small picture.
+// The painted aluminium of the hatch doors and their frames (6070, 2824, 9458): cooler than the cream wall, as glossy, and as calm: it looks like the fibreglass body beside it (owner, 729). Of the orange
+// peel of sprayed paint only a trace is left. All of them share one material and one small picture.
 //
 // The picture holds nothing but tones along one direction: white, the shadow in the gap round a door, and one louvre from top to bottom. Every thin dark
 // line on a door is a piece of it. Drawn as black shapes those lines were thinner than a pixel from a few metres and broke into dashes and dots (user);
@@ -32,7 +32,7 @@ function picture() {
 }
 /** The paint in another shade: the same shader and draw call. */
 export function skinOf(color) {
-  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.09 }), { peel: 0.0065 }));
+  if (!skins.has(color)) skins.set(color, gelGloss(new THREE.MeshPhysicalMaterial({ name: 'hatchSkin', map: picture(), color, roughness: 0.5, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 }), { peel: 0.0006 }));
   return skins.get(color);
 }
 export const skinMat = () => skinOf(0xe8ebea);

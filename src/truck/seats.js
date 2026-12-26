@@ -5,7 +5,7 @@
 // plain tan shoulder panel, perforated insert, leaf-shaped plain tan bolsters, black sides with two stitched seams;
 // one-colour headrest (pad, gusset, chin) on two bright posts in flat black guides; black plastic side valance; red-topped
 // buckle on a stalk by the console; belt hanging from the B-pillar.
-// Not in any photo, so inferred: the back of the front seats with its map pocket, the switch pod on the valance, the
+// Not in any photo, so inferred: the back of the front seats with its map pocket, the back panel of the headrests, the switch pod on the valance, the
 // floor rails, and the whole rear bench except the tan front corner of its cushion (5488).
 //
 // How the skins work: each body (cushion, backrest, headrest) has a base surface over a flat pattern plane (u along the
@@ -61,6 +61,7 @@ function padBody({ ua, ub, cv, rc, Rf, Rs, H, zs = (u, z) => z, tuckF = 0, tuckS
   };
   /** pattern point on the wall round corner `side`: angle th from the u axis, wall depth dn below the rim */
   pt.pol = (th, dn, side = 1, end = 1) => { const a = Math.cos(th), b = Math.sin(th), R = Rs + (Rf - Rs) * a * a, t = dn <= 0 ? dn : dn < R ? R * Math.acos(1 - dn / R) : R * HP + dn - R; return [(end > 0 ? ub : ua) + end * a * (rc + t), side * (cv + b * (rc + t))]; };
+  pt.zs = zs;
   pt.normal = (u, v, out = new THREE.Vector3()) => { const e = 0.0006, a = pt(u + e, v), b = pt(u - e, v), c = pt(u, v + e), d = pt(u, v - e); const x1 = a[0] - b[0], y1 = a[1] - b[1], z1 = a[2] - b[2], x2 = c[0] - d[0], y2 = c[1] - d[1], z2 = c[2] - d[2]; return out.set(y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2).normalize(); };   // toward +n on the crown
   return pt;
 }
@@ -212,26 +213,53 @@ function frontBack() {
   return out;
 }
 
-/** Headrest: pad that wraps over the top, stitched gussets, chin strip, rounded back; u up from its lower edge. */
+/**
+ * Back panel of a headrest: one closed piece, sewn all round to a rim that lies in a plane, so nothing gapes and nothing ripples. From the seam it rolls over and then lies almost flat.
+ * loop: [rim point, core point] pairs of the pattern, once round; the last ring is the edge of the core grid (nu × nv cells). base(u): the rim's plane.
+ */
+function backPanel(body, { quarter, sides, cv, us, nv, base, depth = 0.013, roll = 0.034, dome = 0.004, um, hu, inset = INSET, rolls = 6, flats = 3 }) {
+  const nu = us.length - 1, W = nv + 1, pos = [], uv = [], idx = [], core = (i, j) => i * W + j, loop = [];                                     // core grid first: rows up, columns from left to right
+  const bulge = (u, z) => dome * Math.max(0, 1 - (z / 0.135) ** 2) * Math.max(0, 1 - ((u - um) / hu) ** 2);
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = us[i], z = body.zs(u, lerp(-cv, cv, j / nv)); pos.push(base(u) - depth - bulge(u, z), u, z); uv.push(z, u); }
+  const low = quarter(-1), high = quarter(1), add = ([u, v], c) => loop.push({ r: body(u, v), c }), m = ([u, v]) => [u, -v];                    // quarters: from the middle's edge (th 0) round to the side (th 90°)
+  for (let j = 0; j <= nv; j++) add([low[0][0], lerp(-cv, cv, j / nv)], core(0, j)); for (const q of low.slice(1)) add(q, core(0, nv)); for (let i = 1; i <= nu; i++) add(sides[i], core(i, nv)); for (const q of high.slice(0, -1).reverse()) add(q, core(nu, nv));
+  for (let j = nv - 1; j >= 0; j--) add([high[0][0], lerp(-cv, cv, j / nv)], core(nu, j)); for (const q of high.slice(1)) add(m(q), core(nu, 0)); for (let i = nu - 1; i >= 0; i--) add(m(sides[i]), core(i, 0)); for (const q of low.slice(1, -1).reverse()) add(m(q), core(0, 0));
+  // profile inward from the seam: [inward, back, normal outward, normal back, way along the skin]
+  const arc = [[0, 0, 1, 0, 0]]; for (let i = 1; i <= 90; i++) { const f = (i / 90) * HP, d = roll * (1 - Math.cos(f)), h = depth * Math.sin(f), l = Math.hypot(depth * Math.cos(f), roll * Math.sin(f)), q = arc[i - 1]; arc.push([d, h, (depth * Math.cos(f)) / l, (roll * Math.sin(f)) / l, q[4] + Math.hypot(d - q[0], h - q[1])]); }
+  const len = arc[90][4], rows = [[...arc[0], 0.003], ...inset.map((a) => [...arc.find((q) => q[4] >= a - 1e-9), 0]), ...Array.from({ length: rolls }, (_, i) => { const a = lerp(inset[inset.length - 1], len, (i + 1) / rolls); return [...arc.find((q) => q[4] >= a - 1e-9), 0]; })], M = loop.length, first = pos.length / 3;
+  const ring = (d, h, no, nb, a, lip, k = 0) => { for (const { r, c } of loop) {
+    const cu = pos[c * 3 + 1], cz = pos[c * 3 + 2], D = Math.hypot(r[1] - cu, r[2] - cz), ou = (r[1] - cu) / D, oz = (r[2] - cz) / D, in_ = k ? lerp(roll, D, k) : d, u = r[1] - ou * in_, z = r[2] - oz * in_, drop = EDGE.fine(a) + lip, far = k ? D - in_ : D - roll + len - a;
+    pos.push(base(u) - h - (h / depth) * bulge(u, z) + nb * drop, u - ou * no * drop, z - oz * no * drop); uv.push(cz + oz * far, cu + ou * far); } };
+  for (const q of rows) ring(...q); for (let k = 1; k < flats; k++) ring(roll, depth, 0, 1, 1, 0, k / flats);
+  const R = rows.length + flats - 1, at = (i, j) => (i < R ? first + i * M + (j % M) : loop[j % M].c), tri = (a, b, c) => { if (a !== b && b !== c && a !== c) idx.push(a, b, c); };
+  for (let i = 0; i < R; i++) for (let j = 0; j < M; j++) { tri(at(i, j), at(i, j + 1), at(i + 1, j)); tri(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)); }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = core(i, j), b = core(i, j + 1), c = core(i + 1, j), d = core(i + 1, j + 1); tri(a, b, c); tri(b, d, c); }
+  const g = geo(pos, uv, idx); if (g.attributes.normal.getX(core(nu >> 1, nv >> 1)) > 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); } return g;
+}
+
+/** Headrest: pad that wraps over the top, stitched gussets, chin strip; its back edge is straight and sewn (5488), the panel behind it inferred. u up from its lower edge. */
 function headrest({ W = 0.133, T = 0.235, lo = false } = {}) {
   const out = [], add = adder(out, upright), g = lo ? 1.45 : 1, sz = (a, c) => [a * g, c * g], inset = lo ? INSET_LO : INSET, k = T / 0.235, Hc = curve1([[0, 0.004], [0.045 * k, 0.026], [0.10 * k, 0.034], [0.15 * k, 0.026], [0.19 * k, 0.008], [0.235 * k, -0.018]]);
   const R = 0.042, rc = 0.020, wC = curve1([[0, 0.955], [0.06 * k, 1], [0.13 * k, 0.985], [0.19 * k, 0.945], [0.235 * k, 0.885]]), cv = W - R - rc;
   const b = padBody({ ua: 0.050, ub: T - 0.062, cv, rc, Rf: R, Rs: R, lo: true, tuckF: 0.06, tuckS: 0.05, zs: (u, z) => z * wC(clamp(u, 0, T)), H: (u, v) => Hc(clamp(u, 0, T)) - 0.10 * Math.max(0, Math.abs(v) - 0.03) ** 1.6 });
-  const back0 = -0.112, wallTo = (th, end) => { const p = b.pol(th, 0, 1, end), q = b(p[0], p[1])[0]; return b.pol(th, q - back0 + (end > 0 ? -0.006 : 0.004), 1, end); }, side = (u) => { const q = b(u, cv + rc)[0]; return [u, b.pol(HP, q - back0)[1]]; };
+  // the back seam lies in one plane, leaning forward toward the top
+  const um = T / 2, base = (u) => -0.112 + 0.0425 * (u - um), rimAt = (th, end, u = null) => { const at = (dn) => { const p = b.pol(th, dn, 1, end); return u === null ? p : [u, p[1]]; }; let dn = 0.1; for (let i = 0; i < 8; i++) { const q = b(...at(dn)); dn += q[0] - base(q[1]); } return at(dn); };
+  const wallTo = (th, end) => rimAt(th, end), side = (u) => rimAt(HP, 1, u), arc = (a, z, end, n = 8) => Array.from({ length: n + 1 }, (_, i) => wallTo(lerp(a, z, i / n), end)), us = Array.from({ length: (lo ? 3 : 5) + 1 }, (_, i, A) => lerp(0.050, T - 0.062, i / (lo ? 3 : 5)));
   const vp = b.pol(HP, 0.0045)[1], c0 = b.pol(0.0, 0.012, 1, -1)[0], chin = line([[c0, -vp + 0.004], [c0 - 0.0015, 0], [c0, vp - 0.004]]), top = wallTo(0, 1)[0];
-  const pad = [[c0, vp - 0.004], [c0 + 0.02, vp], [0.10 * k, vp], [T - 0.075, vp - 0.001], [T - 0.045, vp - 0.006], [T - 0.015, vp - 0.012], [top, vp - 0.016]];
+  let thP = 0, hi = 0.5; for (let i = 0; i < 24; i++) { const m = (thP + hi) / 2; if (wallTo(m, 1)[1] < vp - 0.016) thP = m; else hi = m; }                       // where the pad's side seam meets the back seam
+  const pad = [[c0, vp - 0.004], [c0 + 0.02, vp], [0.10 * k, vp], [T - 0.075, vp - 0.001], [T - 0.045, vp - 0.006], [T - 0.015, vp - 0.012], wallTo(thP, 1)];
   const diag = b.pol(0.80, 0.046, 1, -1), foot = wallTo(0.62, -1), g2 = [diag, b.pol(1.25, 0.050, 1, -1), [0.07 * k, b.pol(HP, 0.052)[1]], [0.12 * k, b.pol(HP, 0.056)[1]], [0.160 * k, b.pol(HP, 0.066)[1]], b.pol(1.35, 0.078), b.pol(1.05, 0.094), wallTo(0.80, 1)];
-  const rearUp = [foot, wallTo(0.95, -1), wallTo(1.3, -1), side(0.055), side(0.09), side(0.13), side(T - 0.066), wallTo(1.3, 1), wallTo(1.05, 1), wallTo(0.80, 1)], P = line(pad), G = line(g2), out2 = (u) => 1 - ss(0.150 * k, 0.185 * k, u);   // the gusset's rear seam runs out below the top
-  add(panel(b, { A: flip(P), B: P, C: chin, edges: ['pipe', 'pipe', 'seam', 'cut'], puff: 0.004, size: sz(0.012, 0.030), inset }), TAN, 'headPad');
-  add(panel(b, { A: line([[c0, -vp + 0.004], [diag[0], -diag[1]], [foot[0], -foot[1]]]), B: line([[c0, vp - 0.004], diag, foot]), C: chin, E: line([[foot[0], -foot[1]], [wallTo(0, -1)[0], -cv]], [[wallTo(0, -1)[0], -cv], [wallTo(0, -1)[0], cv]], [[wallTo(0, -1)[0], cv], foot]), edges: ['fine', 'fine', 'stitch', 'cut'], puff: 0.002, size: sz(0.012, 0.028), inset }), TAN, 'headChin');
+  const rearUp = [...arc(0.62, HP, -1), ...us.slice(1).map(side), ...arc(HP, 0.80, 1).slice(1)], mir = (K) => K.map(([u, v]) => [u, -v]).reverse(), over = (th, end) => { const K = arc(0, th, end, 5), u = K[0][0]; return line(mir(K), [[u, -cv], [u, cv]], K); }, P = line(pad), G = line(g2), out2 = (u) => 1 - ss(0.150 * k, 0.185 * k, u);   // the gusset's rear seam runs out below the top
+  add(panel(b, { A: flip(P), B: P, C: chin, E: over(thP, 1), edges: ['pipe', 'pipe', 'seam', 'fine'], puff: 0.004, size: sz(0.012, 0.030), inset }), TAN, 'headPad');
+  add(panel(b, { A: line([[c0, -vp + 0.004], [diag[0], -diag[1]], [foot[0], -foot[1]]]), B: line([[c0, vp - 0.004], diag, foot]), C: chin, E: over(0.62, -1), edges: ['fine', 'fine', 'stitch', 'fine'], puff: 0.002, size: sz(0.012, 0.028), inset }), TAN, 'headChin');
   for (const s of [1, -1]) {
     const m = (f) => (s > 0 ? f : flip(f));
-    add(panel(b, { A: m(P), B: m(G), C: m(line([[c0, vp - 0.004], diag])), E: m(line([[top, vp - 0.016], [top, cv]], [[top, cv], wallTo(0.4, 1), wallTo(0.80, 1)])), fade: [null, out2], edges: ['stitch', 'fine', 'fine', 'cut'], puff: 0.002, size: sz(0.015, 0.013), inset }), TAN, 'headGusset');
-    add(panel(b, { A: m(G), B: m(line(rearUp)), C: m(line([diag, foot])), fade: [out2], edges: ['fine', 'cut', 'fine', 'cut'], puff: 0.001, size: sz(0.016, 0.014), inset }), TAN, 'headSide');
+    add(panel(b, { A: m(P), B: m(G), C: m(line([[c0, vp - 0.004], diag])), E: m(line(arc(thP, 0.80, 1))), fade: [null, out2], edges: ['stitch', 'fine', 'fine', 'fine'], puff: 0.002, size: sz(0.015, 0.013), inset }), TAN, 'headGusset');
+    add(panel(b, { A: m(G), B: m(line(rearUp)), C: m(line([diag, foot])), fade: [out2], edges: ['fine', 'fine', 'fine', 'cut'], puff: 0.001, size: sz(0.016, 0.014), inset }), TAN, 'headSide');
     add(threads(b, m(P), 0.0058 * s, { t0: 0.02, t1: 0.92, pitch: lo ? 0.0060 : 0.0046, puff: 0.002 }), DK, 'stitch');
   }
   add(threads(b, chin, 0.0050, { t0: 0.03, t1: 0.97, pitch: lo ? 0.0060 : 0.0046, puff: 0.002 }), DK, 'stitch');
-  const w0 = wallTo(0, -1)[0]; add(rearShell(b, line([[w0, 0.02], [w0, cv]], [[w0, cv], wallTo(0.3, -1), foot], rearUp, [wallTo(0.80, 1), wallTo(0.4, 1), wallTo(0, 1)], [[top, cv], [top, 0.02]]), { dome: 0.018, rows: lo ? 16 : 26, cols: lo ? 10 : 14, flat: 3 }), TAN, 'headBack');
+  add(backPanel(b, { quarter: (end) => arc(0, HP, end, lo ? 8 : 14), sides: us.map(side), cv, us, nv: lo ? 4 : 6, base, um, hu: T * 0.62, inset, rolls: lo ? 4 : 6, flats: 2 }), TAN, 'headBack');
   return out;
 }
 

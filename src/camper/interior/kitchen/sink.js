@@ -13,6 +13,7 @@ import { roundedRectShape } from '../../../core/geom.js';
 import { worldUV } from '../soft.js';
 import { KITCHEN } from './cabinets.js';
 import { bowlGeometry, ring, strainer } from './bowl.js';
+import { outline, Solid, rolled, rect, normalTexture, grain } from './outline.js';
 
 function rrPath(x0, x1, z0, z1, r, path = false) {
   // rounded rect in the (x, -z) plane for horizontal extrusion
@@ -57,36 +58,45 @@ export function buildSink(ctx) {
   const basket = strainer({ steel: cupSteel, dark: pipeDark, y: B.drainY }); basket.position.x = cx; basket.position.z = dz; root.add(basket);
 
   // ---------------------------------------------------------------- cutting-board cover
-  // black composite board: chamfered edge, a raised field whose front line dips around the finger hole (3096, 3107)
-  const bw = x1 - x0 + 0.044, bd = z1 - z0 + 0.044, holeY = bd / 2 - 0.032;     // shape +y = aisle side
-  const finger = () => roundedRectShape(0.052, 0.022, 0.011, { path: true, cx: 0, cy: holeY });
-  const coverShape = roundedRectShape(bw - 0.006, bd - 0.006, 0.036); coverShape.holes.push(finger());
-  const cg = new THREE.ExtrudeGeometry(coverShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 10 });
-  cg.rotateX(-Math.PI / 2); cg.translate(0, 0.003, 0);
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1b, roughness: 0.55 });
-  const board = new THREE.Mesh(cg, boardMat);
-  { const f = new THREE.Shape(), X = bw / 2 - 0.013, Y = bd / 2 - 0.013, r = 0.026, d = holeY - 0.026;
-    f.moveTo(-X + r, -Y); f.lineTo(X - r, -Y); f.quadraticCurveTo(X, -Y, X, -Y + r); f.lineTo(X, Y - r); f.quadraticCurveTo(X, Y, X - r, Y);
-    f.lineTo(0.092, Y); f.bezierCurveTo(0.066, Y, 0.066, d, 0.040, d); f.lineTo(-0.040, d); f.bezierCurveTo(-0.066, d, -0.066, Y, -0.092, Y);
-    f.lineTo(-X + r, Y); f.quadraticCurveTo(-X, Y, -X, Y - r); f.lineTo(-X, -Y + r); f.quadraticCurveTo(-X, -Y, -X + r, -Y);
-    const fg = new THREE.ExtrudeGeometry(f, { depth: 0.0012, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0014, bevelSegments: 2, curveSegments: 10 });
-    fg.rotateX(-Math.PI / 2); fg.translate(0, 0.0148, 0);
-    const field = new THREE.Mesh(fg, boardMat); field.castShadow = field.receiveShadow = true; board.add(field); }
-  board.castShadow = true; board.receiveShadow = true;
+  // black board of cast plastic, 523 x 440 mm and 13.5 thick (one rectangle fitted to its edges in 3096, 2338 and 2796). Its flat faces are porous, like fine sandpaper (owner, 723); what was milled is smooth and
+  // shines: the rounded edge, the slot for the fingers and the groove, 10 mm wide and 14.5 mm inside the edge, that swings round the slot in a wide bow
+  const BW = 523, BD = 440, TH = 13.5, GR = 14.5, GW = 5, board = new THREE.Group(); board.name = 'cuttingBoard';      // millimetres here, front edge at z = -BD / 2
+  {
+    const uvAt = (x, y, z) => [x / 60, z / 60], flat = new Solid(uvAt), cut = new Solid(uvAt), O = outline(rect(-BW / 2, -BD / 2, BW / 2, BD / 2, 40)), slotO = outline(rect(-24.5, -BD / 2 + 33.5, 24.5, -BD / 2 + 60.5, 13));
+    // the groove's middle line: a rounded rectangle whose front side has the bow in it (distances from the front edge, both halves alike)
+    const bow = [[0, 78], [12, 77.4], [24, 74], [38, 64], [52, 49], [66, 36], [80, 25.5], [97, 17.2], [114, GR]], r = 40 - GR, X = BW / 2 - GR, Z = BD / 2 - GR, P = [], front = [...bow.slice(1).reverse().map(([x, d]) => [-x, d]), ...bow], B = new THREE.CatmullRomCurve3([[-150, GR], ...front, [150, GR]].map(([x, d]) => new THREE.Vector3(x, 0, d - BD / 2)), false, 'centripetal');
+    const arc = (cx, cz, a0) => { for (let i = 0; i <= 8; i++) { const a = a0 + i / 8 * Math.PI / 2; P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } };
+    for (const p of B.getSpacedPoints(64)) P.push([p.x, p.z]); arc(X - r, -Z + r, -Math.PI / 2); arc(X - r, Z - r, 0); arc(-X + r, Z - r, Math.PI / 2); arc(-X + r, -Z + r, Math.PI);
+    const L = P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0], p[1], (b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), side = (k) => L.map(([x, z, u, v]) => [x + u * k, z + v * k, u, v]);
+    flat.face(O, [side(GW), slotO], 1.8, TH).face(side(-GW), [], 0, TH); flat.face(O, [slotO], 1.4, 0, -1);
+    // Solid.face() insets the holes too: the rim's face ends 1.8 mm outside the groove and the slot, where their rounded edges begin
+    cut.wall(O, [[1.4, 0, 0.6, -0.8], [0.4, 0.7, 0.9, -0.44], ...rolled(1.6, TH, 1.8)], false); cut.wall(slotO, [[1.4, 0, 0.6, -0.8], [0.3, 1.0, 1, 0], ...rolled(2, TH, 1.8)], true);
+    // under it a narrower black layer, 4 mm: the dark band all round it (3096), and the floor one looks at through the slot
+    cut.wall(outline(rect(-BW / 2 + 3, -BD / 2 + 3, BW / 2 - 3, BD / 2 - 3, 37)), [[0, -3.6, 1, 0], [0, 0.2, 1, 0]], false); cut.face(slotO, [], -2, 0.6);
+    const G = []; for (let i = 0; i <= 12; i++) { const t = -1 + i / 6, lip = i === 0 ? 1.8 : 0, y = TH - 2.9 * Math.cos(t * Math.PI / 2) ** 0.8; G.push([t * GW + 0, y]); } G.push([GW + 0.9, TH + 0], [GW + 1.8, TH]);      // cross-section from the field to the rim
+    G[0] = [-GW, TH]; const nor = G.map((g, i) => { const a = G[Math.max(0, i - 1)], b = G[Math.min(G.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }); nor[0] = nor[G.length - 1] = [0, 1];
+    L.forEach((p, i) => { const q = L[(i + 1) % L.length]; for (let k = 0; k + 1 < G.length; k++) { const at = (c, [o, y]) => [c[0] + c[2] * o, y, c[1] + c[3] * o], n = (c, [h, v]) => [c[2] * h, v, c[3] * h], A = at(p, G[k]), E = at(q, G[k]), C = at(q, G[k + 1]), D = at(p, G[k + 1]), a = n(p, nor[k]), e = n(q, nor[k]), c = n(q, nor[k + 1]), d = n(p, nor[k + 1]); cut.tri(A, E, C, a, e, c); cut.tri(A, C, D, a, c, d); } });
+    // the pores: a fine irregular grain with pits in it, 0.8 mm across, and the same grain a little lighter on its tips, where it is rubbed
+    const n = 512, f = grain(n, 1, 3), m = grain(n, 2, 11), w = grain(n, 7, 29), hgt = f.map((v, i) => { const h = v * 0.55 + m[i] * 0.75; return h - 0.9 * Math.max(0, -h - 0.18) + w[i] * 0.10; }), nm = normalTexture(hgt, n, 1.5, true), cv = document.createElement('canvas'); cv.width = cv.height = n; const g2 = cv.getContext('2d'), im = g2.createImageData(n, n);
+    for (let i = 0; i < n * n; i++) { const k = ((n - 1 - ((i / n) | 0)) * n + i % n) * 4, v = Math.max(0, Math.min(255, 168 + hgt[i] * 88 + w[i] * 10)); im.data[k] = im.data[k + 1] = im.data[k + 2] = v; im.data[k + 3] = 255; } g2.putImageData(im, 0, 0);
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+    const porous = new THREE.MeshStandardMaterial({ name: 'boardPorous', color: 0x3b3a3b, map, normalMap: nm, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.62 }), milled = new THREE.MeshStandardMaterial({ name: 'boardMilled', color: 0x131314, roughness: 0.22 });
+    for (const [q, mt, name] of [[flat, porous, 'boardFaces'], [cut, milled, 'boardEdges']]) { const o = new THREE.Mesh(q.geometry().scale(0.001, 0.001, 0.001), mt); o.name = name; o.castShadow = o.receiveShadow = true; board.add(o); }
+  }
   const boardG = new THREE.Group();
   boardG.add(board);
   root.add(boardG);
-  const homeB = new THREE.Vector3(cx, K.CT + RIM + 0.0006, cz), awayB = new THREE.Vector3(0.964, K.CT + 0.0006, 0.79);      // just short of the wooden box under the radio
+  const homeB = new THREE.Vector3(0.487, K.CT + RIM + 0.0006, 0.805), awayB = new THREE.Vector3(0.930, K.CT + RIM + 0.0006, 0.79);      // just short of the wooden box under the radio, its near edge on the sink's rim
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {
       boardG.position.lerpVectors(homeB, awayB, t);
       boardG.position.y += Math.sin(t * Math.PI) * 0.09;
-      boardG.rotation.y = t * 0.12;
+      boardG.rotation.y = t * 0.02;
     },
     onArrive: () => playSfx('thunk', boardG, { zone: 'camper', volume: 0.4 }),
   });
-  registerInteractable(board, {
+  registerInteractable(board.children, {
     id: 'kitchen.sinkCover', label: 'Sink cutting-board cover', group: G,
     action: () => cover.toggle(),
     state: () => (cover.target > 0.5 ? 'Off (on counter)' : 'Covering sink'),

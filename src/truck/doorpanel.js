@@ -65,7 +65,7 @@ function perfTex() {
   t.repeat.set(1 / (2.5 * N * 0.003), 1 / (2.5 * N * 0.003 * Math.sqrt(3) / 2)); return t;   // uv = metres × 2.5
 }
 
-const YT = 1.266, YB = 1.250, YL = 1.192;                       // armrest top, bridge rim, hidden lower end of the black upper
+const YT = 1.266, YB = 1.250, YL = 1.192, FLANGE = 1.2247;      // armrest top, bridge rim, hidden lower end of the black upper; behind the armrest that ends higher, on the tan flange (level with the armrest's seam, 5488)
 const LEAN = 0.17, LEAN2 = 0.32;                                  // the switch deck rises toward the wood; its climbing part turns further to the cabin
 const SPEC = {
   front: {
@@ -137,14 +137,15 @@ function buildKit(kind, S, x1) {
   const scoop = (x, y) => 0.026 * sq(S.recess[0], S.recess[1], 0.007, x) * ss(1.274, 1.262, y);   // open downward: it runs into the finger cup (7875, 5490)
   const nU = (x, y) => { const d = seamD(x, y); return nField(x, y) - 0.0030 * ss(-0.001, 0.006, d) - 0.0014 * Math.exp(-((d / 0.0016) ** 2)) - scoop(x, y); };
   const upperT = [0.05, 0.12, 0.24, 0.40, 0.58, 0.78, 1], levels = [1.2745, 1.2715, 1.2690, 1.2665, 1.2640, 1.2610, 1.255, 1.245, 1.232, 1.218, 1.205, 1.196, YL];      // from the seam down to 1.279, then level: close together where the lever's recess begins
+  const lowU = (x) => lerp(FLANGE, YL, ss(S.arm[0] + 0.004, S.arm[0] + 0.030, x));
   const colU = (x, wood = false) => {
     const b = belt(x), g = gn(x), k = RS(x), f = wood ? nField : nU, c = [];
     for (const [q, n] of roll) c.push([x, b - (q > 0 && n > 0 ? q * k : q), g + n * (0.0874 + sill(x) - g) / 0.0874]);   // from the glass over a 4 to 5 cm sill to the panel's face
     const y0 = b - SEAM(x) + 0.003;
     for (const t of [0, 0.0015, 0.003, 0.0045]) c.push([x, y0 - t, f(x, y0 - t)]);
-    for (const t of upperT) { const y = lerp(y0 - 0.0045, 1.279, t); c.push([x, y, f(x, y)]); } for (const y of levels) c.push([x, y, f(x, y)]);
+    for (const t of upperT) { const y = lerp(y0 - 0.0045, 1.279, t); c.push([x, y, f(x, y)]); } const yl = lowU(x); for (const v of levels) { const y = 1.2745 - (1.2745 - v) * (1.2745 - yl) / (1.2745 - YL); c.push([x, y, f(x, y)]); }
     if (wood) { const s = 0.42 * ss(S.wood.rt + 0.01, -0.32, x); for (const p of c) if (p[2] > g) p[2] -= (p[2] - g) * s; }   // the wood lies flatter than the leather roll beside it (5490)
-    const e = c[c.length - 1]; c.push([x, YL - 0.004, e[2] - 0.0015], [x, YL - 0.0065, e[2] - 0.006], [x, YL - 0.007, 0.012]);
+    const e = c[c.length - 1]; c.push([x, yl - 0.004, e[2] - 0.0015], [x, yl - 0.0065, e[2] - 0.006], [x, yl - 0.007, 0.012]);
     return c;
   };
   const back = (y, x) => Math.max(-0.004, base - skin(y, x) + 0.024);     // where the trim's edges end: just inside the outer skin, which leans in
@@ -186,11 +187,12 @@ function buildKit(kind, S, x1) {
   // ------------------------------------------------------------ padded armrest
   const [ar, af] = S.arm;
   const sec = [[-0.014, 0.056, 0], [-0.0055, 0.070, 0], [0, 0.082, 0], [0.0022, 0.096, 0], [0.0022, 0.108, 0], [0, 0.1190, 0], [-0.0045, 0.1285, 0], [-0.0115, 0.1365, 0], [-0.020, 0.1415, 0], [-0.029, 0.1440, 0], [-0.0342, 0.1448, 0], [-0.0364, 0.1440, 0], [-0.0378, 0.1427, 0], [-0.0392, 0.1440, 0], [-0.0416, 0.1449, 0],
-    [-0.052, 0.1456, 1], [-0.064, 0.1454, 1], [-0.076, 0.1440, 1], [-0.087, 0.1415, 1], [-0.0955, 0.1380, 1], [-0.1020, 0.1335, 1], [-0.1065, 0.1270, 1], [-0.1085, 0.1190, 1], [-0.1080, 0.1080, 1], [-0.1050, 0.0950, 1]];
+    [-0.052, 0.1456, 1], [-0.064, 0.1454, 1], [-0.076, 0.1440, 1], [-0.087, 0.1415, 1], [-0.0955, 0.1380, 1], [-0.1020, 0.1335, 1], [-0.1065, 0.1270, 1], [-0.1085, 0.1190, 1], [-0.1080, 0.1080, 1], [-0.1050, 0.0950, 1], [-0.1036, 0.0800, 1], [-0.1030, 0.0640, 1], [-0.1028, 0.0480, 1]];      // the underside goes on in behind the lower panel: seen from the open door's end there was a hole (owner, 731)
   const low = (x) => lerp(0.40, 1, Math.min(1, Math.max(0, (x - ar - 0.004) / 0.100)));    // the underside climbs diagonally at the rear, with a corner at its foot (5488, 7874)
   const armCol = (x) => {
     const dr = x - ar, df = af - x, eR = edge(dr, 0.020), eT = edge(df, 0.012), eF = edge(df, 0.005), L = low(x);
-    return sec.map(([y, n, k]) => { const Y = k ? -0.0416 + (y + 0.0416) * L : y, t = ss(-0.042, 0.002, y); return [x + 0.013 * t * ss(0.115, 0.085, n) * ss(af - 0.05, af, x), YT + Y - t * eT * 1.05 - t * eR * 0.5, Math.max(0.045, n - eR - eF - (front ? 0 : 0.012 * ss(0.085, 0.130, n)))]; });   // the rear doors' pad is 12 mm flatter: it has to clear the bench
+    const P = sec.map(([y, n, k]) => [k ? -0.0416 + (y + 0.0416) * L : y, n]), up = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; return (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]); });      // up: 1 on top, -1 underneath; the rear end is rounded over on every side
+    return sec.map(([y, n], i) => { const t = ss(-0.042, 0.002, y); return [x + 0.013 * t * ss(0.115, 0.085, n) * ss(af - 0.05, af, x), YT + P[i][0] - t * eT * 1.05 - up[i] * eR * 0.45, Math.max(0.045, n - eR * ss(0.045, 0.100, n) - eF - (front ? 0 : 0.012 * ss(0.085, 0.130, n)))]; });   // the rear doors' pad is 12 mm flatter: it has to clear the bench
   };
   {
     const xs = [0, 0.0005, 0.002, 0.0045, 0.008, 0.0125, 0.018, 0.024].map((d) => ar + d), m = front ? 26 : 16; for (let i = 1; i < m; i++) xs.push(lerp(ar + 0.024, af - 0.016, i / m)); for (const d of [0.016, 0.012, 0.008, 0.005, 0.0025, 0.0008, 0]) xs.push(af - d);
@@ -246,7 +248,7 @@ function buildKit(kind, S, x1) {
   const nC = (x, y) => 0.0270 - 0.070 * Math.max(0, 0.790 - y);
   const bar = (x, y) => { const d = 0.930 - y, k = 1 - Math.exp(-(d + Math.sqrt(d * d + 0.000016)) / 0.068); return 0.024 + 0.060 * k + 0.004 * k * ss(-0.108, -0.150, x - dx); };
   const nA = (x, y) => { const w = ss(-0.250, -0.156, x - dx) * ss(0.990, 0.950, y); return lerp(0.0900 + 0.0190 * ss(1.00, 1.22, y) - 0.022 * ss(0.90, 0.64, y) - 0.0045 * ss(0.170, 0, Math.hypot(x - tip[0], y - tip[1])), w && bar(x, y), w); };      // (at the tip 95 mm off the door, hardly prouder than the field)
-  const nFl = (x, y) => lerp(0.0110, nA(ar + 0.004, y) - 0.022 - 0.017 * ss(1.06, 1.19, y), ss(YU - 0.012, YU + 0.030, y));                               // recessed flange behind the panel's rear edge (5488)
+  const nFl = (x, y) => lerp(0.0110, nA(ar + 0.004, y) - 0.022 - 0.017 * ss(1.06, 1.19, y) - 0.012 * ss(1.185, 1.215, y), ss(YU - 0.012, YU + 0.030, y));                               // recessed flange behind the panel's rear edge (5488)
   const barIn = [[-0.1375 + dx, 0.915], [-0.1490 + dx, YW]], rBar = [0.05, 0.024], onStep = (x, y) => y < tip[1] - 0.0004 && y > cr[1] + 0.0004 && Math.abs(x - lerp(tip[0], cr[0], (tip[1] - y) / (tip[1] - cr[1]))) < 0.0012;
   const A = arcs([[ar - 0.002, 1.196], [ar - 0.002, YU], [-0.1085 + dx, YU], [-0.1070 + dx, 0.868], [-0.1008 + dx, 0.924], [-0.0995 + dx, 0.948], [-0.1360 + dx, 0.948], ...barIn, m0, m1, cr, tip, pb, pr, [pr[0], 1.196]],
     [0.004, 0.010, 0.026, 0.060, 0.05, 0.003, 0.003, ...rBar, 0.024, 0.018, 0.0028, 0.0024, S.pocketR[1], 0.012, 0.004]);
@@ -263,7 +265,7 @@ function buildKit(kind, S, x1) {
   const rollA = (x, y) => (x < ar + 0.001 ? 0.008 : outside(x, y) ? 0.006 : EA), yC = front ? 0.876 : 0.850, overC = (x, y) => y < yC - 0.020;
   add(mould(A, [], nA, { roll: rollA, skirt: (x, y) => (outside(x, y) ? (x < ar + 0.016 ? nFl(x, y) - 0.0004 : overC(x, y) ? nC(x, y) - 0.0004 : shellN(x, y) - 0.0010) : x < ar + 0.001 ? nFl(x, y) - 0.0004 : onStep(x, y) ? nB(x, y) - 0.0004 : nA(x, y) - EA - DEEP) }), PM.tan(), 'doorPanelMain');
   add(mould(arcs([[ar - 0.002, YU + 0.0018], [ar - 0.002, YBOT], [xl, YBOT], [xl, 0.785], [-0.1120 + dx, yC], [-0.1250 + dx, yC], [-0.1250 + dx, YU + 0.0018]], [0.016, 0.018, 0.100, 0.060, 0.004, 0.003, 0.002]), [], nC, { roll: (x, y) => (y > YU || x < -0.1100 + dx ? 0.0004 : 0.006), skirt: (x, y) => (x < ar + 0.001 ? nFl(x, y) : shellN(x, y)) - 0.0010 }), PM.tan(), 'doorPanelFoot');
-  add(mould(arcs([[xr + 0.0016, YBOT + 0.0040], [ar + 0.016, YBOT + 0.0040], [ar + 0.016, YL + 0.006], [xr + 0.0016, YL + 0.006]], [0.022, 0.003, 0.003, 0.004]), [], nFl, { roll: (x, y) => (y > YL ? 0.004 : 0.010), skirt: (x, y) => shellN(x, y) - 0.0010, turn: 0.3, tol: 0.0002 }), PM.tan(), 'doorPanelFlange');
+  add(mould(arcs([[xr + 0.0016, YBOT + 0.0040], [ar + 0.016, YBOT + 0.0040], [ar + 0.016, FLANGE + 0.0075], [xr + 0.0016, FLANGE + 0.0075]], [0.022, 0.003, 0.003, 0.004]), [], nFl, { roll: (x, y) => (y > FLANGE ? 0.004 : 0.010), skirt: (x, y) => shellN(x, y) - 0.0010, turn: 0.3, tol: 0.0002 }), PM.tan(), 'doorPanelFlange');
   const inn = (i, d) => { const p = wrap[i], a = wrap[Math.max(0, i - 1)], b = wrap[Math.min(wrap.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * d, p[1] + ((b[0] - a[0]) / l) * d]; };   // wrap line moved under the bridge
   {
     const under = front ? wrap.map((_, i) => inn(i, 0.011)).filter((p, i) => i % 4 === 0 && p[1] > 1.19 && p[1] < 1.334) : [[-0.262, 1.206]], top = front ? [...sailB.slice(0, 3).map(([x, y]) => [x, y - 0.0012]), [-0.2230, 1.3480], [-0.2460, 1.3400]] : [[xf, 1.206]];
@@ -365,7 +367,7 @@ export function buildDoorPanel(key, d) {
   };
   if (driver) {
     // two rows of window switches with a gap between them, the front windows' ahead; each opens its own window (1524: rows at 3.27 and 3.31, mirror control at 3.37, key at 3.42)
-    const x2 = -0.4815, x1 = -0.4415, nA2 = 0.1035, nB2 = 0.0805, a = rocker(x1, nA2, 'windowSwitch_fl'), b = rocker(x1, nB2, 'windowSwitch_fr'), c = rocker(x2, nA2, 'windowSwitch_rl'), e = rocker(x2, nB2, 'windowSwitch_rr');
+    const x2 = -0.4815, x1 = -0.4415, own = 0.0805, far = 0.1035, a = rocker(x1, own, 'windowSwitch_fl'), b = rocker(x1, far, 'windowSwitch_fr'), c = rocker(x2, own, 'windowSwitch_rl'), e = rocker(x2, far, 'windowSwitch_rr');      // the row beside the door is for the driver's side, the inner one for the passenger's (owner, 717: they were the wrong way round)
     d.windowSwitch = a; d.windowSwitches = { fr: b, rl: c, rr: e };
     // mirror control: a shallow dial with four arrows in one plate, a key in each of its corners, a bright crescent round the dial
     const m = new THREE.Group(); m.position.set(-0.3850, V(0.0910), 0); deck.add(m); const W = 0.0262, H = 0.0200, R = 0.0172, G = 0.0006;

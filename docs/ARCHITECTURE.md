@@ -228,6 +228,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `joints` | open slots between boards along the aisle, and strips that end above the floor (`JOINTS=all` lists every hole); the TV off its arm, or air in one of the arm's joints |
 | `stays` | gas struts and stays (list in `src/core/stays.js`): each end within 2 mm of the part it is fastened to over the whole movement, no stretching, nothing passed through |
 | `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield; anything of the cab that comes through the pane's inner face (`behindPane`, `PANE`), the mirror's foot not touching it, the Ford oval cut off (builds the cab in plain node with `tests/fake-page.mjs`, no browser, 4 s) |
+| `sides` | controls beside each other that work the wrong side: every control is pressed once, and of two of one kind within 12 cm the one nearer the driver's side must work what is on the driver's side (the window switches in the driver's door were swapped) |
 | `doorseams` | the truck's door panels: parts that come through each other at a flat angle, places one can look through, surfaces bent more sharply than their triangles, bare paint where the tan panel belongs (no browser, 15 s; `DOORS=all` prints every number and place) |
 | `labels` | lettering in the cab that is cut off at the edge of its picture or lies under the part it is printed on |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |

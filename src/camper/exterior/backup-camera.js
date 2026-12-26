@@ -5,12 +5,14 @@
 //   measured: 161 mm from tip to tip, 70 mm high at the wall, foot 80 mm wide. The lip's depth (56 mm in the middle, 26 at 60 mm
 //   from it) and the slant of the face (40 degrees) come from setting 5813, 5911 and 1370 against each other; so do the
 //   lens left of the middle, the bright screw heads beside the block, the antenna 31 mm up, 26 out and 74 along.
-//   inferred: the number of infrared LEDs (5911 only shows light dots both sides of the lens) and the lens glass itself.
+//   A small blue light at the module's right edge shows that it has power (owner, 725).
+//   inferred: the number of infrared LEDs (5911 only shows light dots both sides of the lens), the lens glass itself, and the blue light's exact size.
 // Origin at the middle on the wall, +x = right seen from behind the truck, +z out. No maker's name can be read, so none is printed.
 import * as THREE from 'three';
 import { toCreasedNormals } from '../../core/geomfast.js';
 import { mergeGeometries } from '../../core/geom.js';
 import { arcs, moulded, rrect, inset } from '../../core/moulded.js';
+import { markDynamic } from './merge.js';
 
 const mm = 0.001, HALF = 80.5;
 // right half of the outline on the wall (mm): the arch over the top, and the wing's hollow lower edge down to where the block takes over
@@ -32,6 +34,7 @@ function hood() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return toCreasedNormals(g, 1.0);
 }
 
+/** Returns the camera; userData.power(on) lights its blue light. */
 export function backupCamera() {
   const g = new THREE.Group(); g.name = 'backupCamera';
   const black = new THREE.MeshPhysicalMaterial({ color: 0x111213, roughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.4 }), dull = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: 0xb8babc, metalness: 0.9, roughness: 0.3 });
@@ -51,6 +54,10 @@ export function backupCamera() {
   on(lathe([[5.0, 1.7], [4.0, 2.7], [2.6, 3.4], [1.2, 3.7], [0, 3.8]]), new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }));
   const led = [], rim = []; for (const s of [-1, 1]) for (const [x, y] of [[14.8, 11.2], [17.6, 3.9], [17.6, -3.9], [14.8, -11.2]]) { const p = [s * x * mm, y * mm, 0]; led.push(new THREE.SphereGeometry(0.0021, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.7).translate(p[0], p[1], 0.0004)); rim.push(lathe([[3.1, 0], [2.9, 0.7], [2.2, 0.6]], 18).translate(...p)); }
   on(mergeGeometries(led), new THREE.MeshPhysicalMaterial({ color: 0x34333a, roughness: 0.18, clearcoat: 1 })); on(mergeGeometries(rim), dull);
+
+  // the light that says it is on: a 2 mm blue one between the infrared LEDs and the module's right edge
+  const blue = new THREE.MeshStandardMaterial({ name: 'cameraLed', color: 0x0d1630, roughness: 0.2, emissive: 0x1f63ff, emissiveIntensity: 0 }), lamp = on(new THREE.SphereGeometry(0.0013, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0.0268, 0.0014, 0.0004), blue); lamp.name = 'cameraLed'; markDynamic(lamp); on(lathe([[1.9, 0], [1.8, 0.5], [1.3, 0.5]], 18).translate(0.0268, 0.0014, 0), dull);
+  let live = false; g.userData.power = (v) => { live = v; }; g.userData.update = (exposure) => { blue.emissiveIntensity = live ? 1.6 / Math.max(0.05, exposure) : 0; };
 
   // a pan-head screw through each wing, close beside the block
   const head = [], slot = [], lean = 0.62; for (const s of [-1, 1]) { const at = (geo) => geo.rotateX(lean).translate(s * 0.0490, -0.0105, 0.0135); head.push(at(lathe([[2.8, -3.5], [2.8, 0.2], [2.5, 0.8], [1.5, 1.2], [0, 1.4]], 20))); for (const r of [0.4, 0.4 + Math.PI / 2]) slot.push(at(new THREE.BoxGeometry(0.0030, 0.0006, 0.0004).rotateZ(r).translate(0, 0, 0.0013))); }

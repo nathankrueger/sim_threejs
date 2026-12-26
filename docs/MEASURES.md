@@ -137,6 +137,9 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Solar panels, top of the frame | across: x -1.10 to -0.43, y 3.502; the long ones x -0.35 to 1.13, inner edge (z 0.46) y 3.505 at the rear and 3.530 in front, outer edge (z 1.105) 3.348 and 3.373 | 5546, 9458, 5683 within 2 cm | A |
 | Range hood's outlet | x -0.272 to 0.053, y 2.933 to 3.084, 4.5 cm deep at its lower edge, under it a box down to 2.910 | 9458, 5546, 2824 within 1 cm | A |
 | 120 V outlet on the passenger's wall | middle x 0.015, y 1.612; 12 x 7.7 cm; stands out 25 to 31 mm along its top edge, 14 to 22 mm at the lower one (one reading of 27) | 3128, 6070, 9458, 5546 | A |
+| Speaker outside, both alike | ring 15.4 cm across, grille 12 cm with twelve slots 9.6 mm apart, round bars at 23.5 and 11 mm from the middle, screws 65 mm from it | 2824 (slots counted), 5546, 9458 | A |
+| Cutting board on the sink | 523 x 440 mm, 13.5 thick on a dark layer of 4, corners 40 round; groove 10 wide, its middle 14.5 inside the edge, round the slot in a bow up to 78 from the front edge; slot 49 x 27, its middle 47 from the front edge | one rectangle fitted to 3096, 2338 and 2796, 8 mm rms (it lay a little differently each time) | B |
+| Cooktop grate, side bars' lower stretch | from 168 to 231.6 mm behind the back edge, 3.6 lower, slopes 5 long | 3100 | B |
 | Badge "Limited Edition" | 30.4 x 10.1 cm, middle x -1.257, y 2.593 | 2824 | A |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |
 | Ledges beside the bed | top y 2.495, front edge at z 0.812; lids 44.5 x 27 cm and 2 cm thick, lying on it: x 2.067 to 2.512 and 2.564 to 3.009, z 0.834 to 1.104 | 3079, 3083, 3088, 3089 within 1 cm | A |

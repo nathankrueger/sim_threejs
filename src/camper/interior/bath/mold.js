@@ -40,6 +40,7 @@ const cove = (a, b, r) => { const u = r - a, v = r - b; return u > 0 && v > 0 ? 
 const round = (a, b, r) => { const u = r + a, v = r + b; return u > 0 && v > 0 ? Math.min(-r, Math.max(a, b)) + Math.sqrt(u * u + v * v) : Math.max(a, b); };
 const box2 = (x, z, x0, x1, z0, z1, r) => { const qx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r, qz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r; return Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - r; };
 const S2 = Math.SQRT1_2;
+const smooth01 = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
 export function tubDistance(x, y, z, door) {
   const low = Math.min(1, Math.max(0, (M.ledge + 0.05 - y) / (M.ledge + 0.052 - M.pan))), lean = 0.040 * low * low * (3 - 2 * low);          // the pan's front side slopes in
@@ -51,13 +52,15 @@ export function tubDistance(x, y, z, door) {
   w = cove(w, round(M.zD - z, -open, 0.008), M.rc);
   // floor: the pan inside the L-shaped platform
   const dn = Math.min(1, Math.max(0, (M.ledge - y) / (M.ledge - M.pan))), p = box2(x, z, M.panX0 + 0.024 * dn, -0.70, M.panZ0 + 0.016 * dn, -0.10, 0.062);
-  const base = cove(round(y - M.ledge, -p, 0.024), y - M.pan, 0.034);
+  const beside = Math.abs(x - (door[0] + door[1]) / 2) - (door[1] - door[0]) / 2;                 // how far beside the doorway, below 0 in it
+  // toward the aisle the unit ends in an upright face right behind the wood, a quarter round over its edge: beside the door's rear post you look straight at the end of the platform (3092, 3094; owner, 720: it was open there)
+  const base = round(cove(round(y - M.ledge, -p, 0.024), y - M.pan, 0.034), z - M.zD + 0.0025 - 0.02 * smooth01((beside + 0.002) / 0.008), 0.006);
   // vanity: counter slab with a fat rolled lip over a skirt that drifts rearward toward its foot
   const t = Math.min(1, Math.max(0, (M.counter - y) / (M.counter - M.ledge)));
   const top = round(round(edgeD(x, z), y - M.counter, 0.024), M.counter - 0.062 - y, 0.022);
   const skirt = round(edgeD(x + 0.050 * t, z) + 0.015, y - M.counter + 0.03, 0.01);
   let f = cove(base, cove(top, skirt, 0.014), 0.055);
-  return cove(f, w, 0.040);       // (the sink hole is trimmed out of the mesh, see cutSink)
+  return cove(f, w, 0.040 - 0.039 * smooth01((z - M.zD + 0.030) / 0.024) * smooth01(-beside / 0.002));       // (the sink hole is trimmed out of the mesh, see cutSink)
 }
 
 /** Mesh the zero surface of f: naive surface nets, only near the surface, vertices snapped onto it, exact normals. */
@@ -131,7 +134,8 @@ function sweep(pts, prof, closed = false) {
 
 export function buildMold(ctx, { door, doorTop, fan }) {
   const { root } = ctx, fg = mat('fiberglassBath'), add = (g, m, name) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = false; q.receiveShadow = true; root.add(q); return q; };
-  const tub = cutSink(meshSurface((x, y, z) => tubDistance(x, y, z, door), [M.xL - 0.02, M.pan - 0.02, M.zB - 0.02], [M.xR + 0.02, M.strip + 0.004, M.zD + 0.010], 0.0155));
+  const tub = cutSink(meshSurface((x, y, z) => tubDistance(x, y, z, door), [M.xL - 0.02, M.pan - 0.02, M.zB - 0.02], [M.xR + 0.02, M.strip + 0.004, M.zD + 0.030], 0.0155));
+  { const P = tub.attributes.position, I = tub.index.array, keep = []; for (let i = 0; i < I.length; i += 3) if (Math.max(P.getZ(I[i]), P.getZ(I[i + 1]), P.getZ(I[i + 2])) < M.zD + 0.012) keep.push(I[i], I[i + 1], I[i + 2]); tub.setIndex(keep); }      // the door wall's reveal stops inside the wood
   // two meshes split at the wing floor: only the pan part goes down into the basement
   { const P = tub.attributes.position, I = tub.index.array, up = [], lo = []; for (let i = 0; i < I.length; i += 3) (Math.min(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) < K.W + 0.001 ? lo : up).push(I[i], I[i + 1], I[i + 2]);
     for (const [ix, name] of [[up, 'bathTub'], [lo, 'bathPan']]) { const m = new Map(), pos = [], nor = [], id = ix.map((q) => { if (!m.has(q)) { m.set(q, pos.length / 3); pos.push(P.getX(q), P.getY(q), P.getZ(q)); const N = tub.attributes.normal; nor.push(N.getX(q), N.getY(q), N.getZ(q)); } return m.get(q); }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(id); add(worldUV(g, 1), fg, name); } }
