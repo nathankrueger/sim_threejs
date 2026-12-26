@@ -78,7 +78,7 @@ export function doorInside() {
   S.face(inset(frame, R), [glass], 0, TOP).wall(glass, [[0, TOP - 0.0022, 1, 0], [0, TOP, 1, 0]], true); for (const c of holes) S.wall(round(c, 0.0085), [[0, BASE - 0.0050, 1, 0], [0, BASE, 1, 0]], true);
   const pan = add(turn(S), ovenBlack(), 'ovenDoorPan'); pan.castShadow = true;
   // black: the glass's printed border, the dark sides of the space between the two panes, the ground of the round holes, the slots
-  const D = new Solid(), clear = outline(area(CLEAR, 0.006)); D.face(glass, [clear], 0, TOP - 0.0020).wall(clear, [[0, back, 1, 0], [0, TOP - 0.0020, 1, 0]], true); add(turn(D), mat('glassBlack'), 'ovenDoorGlassBorder', shut);
+  const D = new Solid(), clear = outline(area(CLEAR, 0.006)); D.face(glass, [clear], 0, TOP - 0.0020).wall(clear, [[0, back, 1, 0], [0, TOP - 0.0020, 1, 0]], true); add(turn(D), mat('glassBlack'), 'ovenDoorGlassBorder', shut).castShadow = true;      // like the pane in front of it, so that both share a draw
   const slots = holes.map(([x, y]) => [new THREE.CircleGeometry(0.0090, 18).rotateY(Math.PI), [x, y, -BASE + 0.0045]]); for (const s of [-1, 1]) { slots.push([boxGeo(0.0100, 0.0480, 0.0004, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0001]]); for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0004, 0.0046, 0.0150, { r: 0.0001, tile: 1 }), [s * W / 2, DOOR.h - 0.0220 - i * 0.0092, -0.0045]]); }
   add(mergeAt(slots), lmat('blackMatte'), 'ovenDoorSlots');
   add(new THREE.PlaneGeometry(CLEAR_W, CLEAR_H).rotateY(Math.PI).translate(0, CLEAR_Y, -TOP + 0.0022), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }), 'ovenInnerGlass', shut);
@@ -87,12 +87,12 @@ export function doorInside() {
   for (const s of [-1, 1]) { for (const y of [0.1230, 0.2390]) steel.push([screw, [s * 0.2410, y, DOOR.back]]); }
   add(mergeAt(steel), lmat('pull'), 'ovenDoorScrews'); add(mergeAt([-1, 1].map((s) => [boxGeo(0.0056, 0.0420, 0.0006, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0004]])), mat('steelGalv'), 'ovenDoorChannels');
   add(mergeAt(steel.flatMap(([, [x, y]]) => [0, Math.PI / 2].map((a) => [new THREE.PlaneGeometry(0.0042, 0.0010).rotateY(Math.PI), [x, y, DOOR.back - 0.0034], [0, 0, a + 0.5]]))), lmat('blackMatte'), 'ovenDoorScrewCrosses');
-  shut.add(hotSign()); return { shut, open, pan };
+  const sign = hotSign(); shut.add(sign); return { shut, open, pan, sign };
 }
-/** white sign low in the window, on the outer pane: a triangle with rising heat over three short lines. It reads right from outside; with the door open one sees it from behind (3101) */
+/** white sign low in the window, on the outer pane: a triangle with rising heat over three short lines. It reads right from outside; with the door open one sees it from behind (3101): then it is mirrored across its own plane (oven.js), which costs one draw where a two-sided picture takes two */
 function hotSign() {
   const c = document.createElement('canvas'); c.width = 192; c.height = 256; const q = c.getContext('2d'); q.strokeStyle = q.fillStyle = '#d9dcde'; q.lineJoin = 'round'; q.lineWidth = 11; q.beginPath(); q.moveTo(96, 14); q.lineTo(182, 150); q.lineTo(10, 150); q.closePath(); q.stroke();
   q.lineWidth = 8; for (const x of [70, 96, 122]) { q.beginPath(); q.moveTo(x, 132); q.bezierCurveTo(x - 16, 112, x + 16, 100, x, 78); q.stroke(); } q.textAlign = 'center'; q.textBaseline = 'middle'; for (const [t, y, px] of [['CAUTION', 178, 38], ['HOT SURFACE', 210, 25], ['SAFETY GLASS', 238, 25]]) { q.font = `700 ${px}px Arial, Helvetica, sans-serif`; q.fillText(t, 96, y, 178); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0220, 0.0293).translate(-0.0740, 0.1300, DOOR.front - 0.0012), new THREE.MeshStandardMaterial({ name: 'ovenHotSign', map: t, transparent: true, roughness: 0.6, depthWrite: false, side: THREE.DoubleSide })); m.name = 'ovenHotSign'; m.userData.noPick = true; return m;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0220, 0.0293), new THREE.MeshStandardMaterial({ name: 'ovenHotSign', map: t, transparent: true, roughness: 0.6, depthWrite: false })); m.position.set(-0.0740, 0.1300, DOOR.front - 0.0012); m.name = 'ovenHotSign'; m.userData.noPick = m.userData.noMerge = true; return m;
 }

@@ -59,6 +59,6 @@ export function buildFrame(g, { hole, back }) {
   }
   // ledges behind and in front of the grate with their rows of louvres
   const dash = (z, o) => { for (let i = 0; i < 18; i++) box(0.0165, 0.0006, 0.0009, slit, [(i - 8.5) * 0.0262 + o, -0.0168, z]); };
-  box(2 * hole.x - 0.006, 0.002, 0.021, black, [0, -0.018, hz + 0.0122]); dash(back - 0.0055, 0);
+  { const z0 = hz + 0.0017; box(2 * hole.x - 0.006, 0.002, back - z0, black, [0, -0.018, (z0 + back) / 2]); } dash(back - 0.0055, 0);
   box(2 * hole.x - 0.006, 0.002, 0.017, black, [0, -0.018, hole.z1 - 0.0100]); dash(hole.z1 - 0.0062, 0); dash(hole.z1 - 0.0034, 0.0131);
 }

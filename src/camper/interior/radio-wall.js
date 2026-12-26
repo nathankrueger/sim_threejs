@@ -20,10 +20,10 @@ export const screwCap = () => lathe([[0.0070, 0], [0.0069, 0.0012], [0.0060, 0.0
 let hole; const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'socketHole', color: 0x050505, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 
 /** the wall's own frame: x = the world's z, y = its y, z out of the wall into the room */
-export function buildRadioWall({ root }, gloss) {
+export function buildRadioWall({ root }) {
   const wall = new THREE.Group(); wall.name = 'radioWall'; wall.userData.static = true; wall.position.x = K.bulkX - 0.001; wall.rotation.y = -Math.PI / 2; root.add(wall);
   const add = (to, g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-  outlet(at(wall, 'outlet120', 0.8340, 2.4995), add, gloss);
+  outlet(at(wall, 'outlet120', 0.8340, 2.4995), add);
   station(at(wall, 'usbStation', 0.9420, 2.5255), add);
   rack(at(wall, 'counterRack', 0, 0), add);
 }
@@ -32,7 +32,8 @@ const at = (wall, name, x, y) => { const g = new THREE.Group(); g.name = name; g
 // ---------------------------------------------------------------- 120 V outlet
 /** 4465: glossy cover with a rounded rim, in it a dull face of 33 x 66.6 mm; both sockets have their round earth hole below, the left slot is the longer one; between them two wide buttons, the
  * upper one standing out a little further. Which of them is TEST cannot be read; like on the outlet outside it is the first one (inferred) */
-function outlet(g, add, gloss) {
+function outlet(g, add) {
+  const gloss = new THREE.MeshStandardMaterial({ name: 'outletGloss', color: 0x0c0c0d, roughness: 0.16 });      // plain, so that it goes into one draw with other plain parts
   const FACE = 0.0068, B = [0.0166, 0.0076];
   const plate = add(g, pad(0.070, 0.114, 0.0055, 0.0030, 0.0042, 4), gloss, 'outletPlate');
   const dull = new THREE.MeshStandardMaterial({ name: 'outletFace', color: 0x212426, roughness: 0.62 }), face = add(g, pad(0.0331, 0.0666, FACE, 0.0016, 0.0007, 2), dull, 'outletFace');

@@ -55,7 +55,7 @@ export function wardrobeGoods(run, x0, x1, y0, y1, depth) {
   put(run, bin(LONG, HIGH, SHORT).translate(L[0], top, L[1]), grey, 'wardrobeBin0'); put(run, bin(SHORT, HIGH, LONG).translate(Q[0], y, Q[1]), grey, 'wardrobeBin1');
   put(run, coil(L[0], top + 0.0098, L[1], 0.078, 0.052, 0.105, 9, 0.0052, 5), std('cordOrange', 0xd9551d, 0.5), 'extensionCord');
   // in the right bin a crumpled bag of tan net, grey cable round it, black cable on top
-  put(run, softBag(0.112, 0.120, 0.150, 17).translate(Q[0] - 0.006, y + 0.0665, Q[1] - 0.004), std('netTan', 0x9a8068, 0.95), 'netBag');
+  put(run, softBag(0.112, 0.120, 0.150, 17).translate(Q[0] - 0.006, y + 0.0645, Q[1] - 0.004), std('netTan', 0x9a8068, 0.95), 'netBag');
   put(run, coil(Q[0], y + 0.090, Q[1], 0.064, 0.086, 0.026, 4, 0.0030, 9), grey, 'cableGrey'); put(run, coil(Q[0] + 0.012, y + 0.126, Q[1] + 0.030, 0.030, 0.034, 0.022, 4, 0.0042, 13), black, 'cordBlack');
   // cooler bag: a boxy black cloth case, its handle on the front
   const bx = x0 + 0.158, by = top + 0.1605, bz = -0.4120; put(run, softBag(0.300, 0.322, 0.250, 3, 12).translate(bx, by, bz), black, 'coolerBag');

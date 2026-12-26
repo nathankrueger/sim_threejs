@@ -43,7 +43,7 @@ export function buildFaucet() {
   const g = new THREE.Group(), chrome = mat('chromeIndoor'), parts = [], add = (geo, m, { to = g, y = 0, cast = true } = {}) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = cast; to.add(o); parts.push(o); return o; };
   // long rounded plate on the rim, 258 x 63 mm (3097)
   const plate = new THREE.ExtrudeGeometry(roundedRectShape(0.253, 0.058, 0.0288), { depth: 0.003, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 4, curveSegments: 14 }).rotateX(-Math.PI / 2).translate(0, 0.0002, 0.0035);
-  add(plate, chrome).receiveShadow = true;
+  add(plate, chrome);
   // foot, cone, at its upper end the fine seam above which the neck turns (3097)
   add(new THREE.LatheGeometry(V2([[0.0290, 0.005], [0.0286, 0.010], [0.0274, 0.018], [0.0252, 0.044], [0.0222, 0.081], [0.0184, 0.118], [0.0163, 0.1385], [0.0157, 0.1412], [0.0150, 0.1418], [0.0150, 0.1426], [0.0156, 0.1432], [0.0149, 0.161], [0.0140, 0.193], [0.0133, 0.223]]), 40), chrome);
   const { path, joint } = neckPath(); add(new THREE.TubeGeometry(path, 72, 0.0130, 20, false), chrome);
@@ -55,7 +55,7 @@ export function buildFaucet() {
   const head = add(mergeAt([[barrel], [key]]), chrome, { to: spray, y: -0.0015 - HALF });
   add(new THREE.CircleGeometry(0.0128, 24).rotateX(Math.PI / 2), dark(0x2a2a2a), { to: spray, y: -0.0021 - HEAD, cast: false });
   // barrel, a thin gold ring, the turning cap with the lever
-  add(barrelGeometry(), chrome, { y: BARREL_Y, cast: false }); const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0160, 0.0160, 0.0022, 32, 1, true).rotateZ(Math.PI / 2), mat('brass')); ring.position.set(-0.0530, BARREL_Y, 0); g.add(ring);
+  add(barrelGeometry(), chrome, { y: BARREL_Y }); const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0160, 0.0160, 0.0022, 32, 1, true).rotateZ(Math.PI / 2), mat('brass')); ring.position.set(-0.0530, BARREL_Y, 0); g.add(ring);
   const pivot = new THREE.Group(); pivot.position.set(-0.0540, BARREL_Y, 0); g.add(pivot); add(leverGeometry(), chrome, { to: pivot });
   return {
     g, parts, outlet: (v) => head.localToWorld(v.set(0, -HALF, 0)),

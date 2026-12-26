@@ -89,7 +89,7 @@ export function buildRadio(ctx) {
   // round power key over the wheel: silver, a red glow while the radio waits, white when it plays (4465, 3101, 3091)
   const pwr = new THREE.Mesh(new THREE.LatheGeometry([[0.0088, 0], [0.0088, 0.0022], [0.0080, 0.0031], [0.0048, 0.0032], [0.0044, 0.0026], [0, 0.0024]].map((q) => new THREE.Vector2(...q)), 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.3, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }));
   pwr.position.set(px, py, 0.0100); g.add(pwr);
-  buildRadioWall(ctx, gloss);
+  buildRadioWall(ctx);
 
   // ---- speakers per zone (real places in the photos)
   const zone1 = ctx.dinetteSpeakers;                       // two round speakers on the front bench's table side (3095)

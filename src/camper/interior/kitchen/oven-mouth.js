@@ -22,7 +22,7 @@ export function ovenMouth(range, lip) {
   S.face(outline(rect(-HALF - r, -TOP - r, HALF + r, -RANGE_BOTTOM + r, r)), [mouth, ...recess, ...holes.map(([x, y]) => hole(x, y, HOLES.r - r + 0.0010))], r, F);
   S.wall(mouth, rolled(F - lip, F, r, 0, 4), true); for (const [x, y] of holes) S.wall(hole(x, y, HOLES.r), [[0, F - 0.0040, 1, 0], [0, F - 0.0010, 1, 0], [0.0004, F - 0.0002, 0.6, 0.8], [0.0010, F, 0, 1]], true);
   for (const O of recess) S.wall(O, [[-r, F - 0.0032, 0, 1], [-0.0010, F - 0.0028, 0.5, 0.86], [0.0008, F - 0.0010, 0.7, 0.7], [r, F, 0, 1]], true).face(O, [], r, F - 0.0032);
-  add(S.geometry().rotateX(Math.PI / 2), ovenBlack(), 'ovenFront');
+  add(S.geometry().rotateX(Math.PI / 2), ovenBlack(), 'ovenFront').castShadow = true;      // like the door's pan: one draw for both
   const black = lmat('black'), box = (x0, x1, y0, y1, z0, z1) => [new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]], [a, b] = FLANGE.x;
   add(mergeAt([-1, 1].map((s) => box(Math.min(s * a, s * b), Math.max(s * a, s * b), RANGE_BOTTOM, FLANGE.y1, ...FLANGE.z))), black, 'rangeFlanges', range).castShadow = true;
   add(new THREE.PlaneGeometry(HOLES.n * HOLES.step, 0.0250).translate(HOLES.x0 + (HOLES.n - 1) / 2 * HOLES.step, HOLES.y, F - 0.0040), mat('plasticBlack'), 'ovenSillDark');

@@ -18,7 +18,7 @@ function makersMark(root, at) {
   g.save(); g.translate(128, 40); g.scale(1.28, 1); g.font = '900 60px Arial Black, Arial, sans-serif'; g.fillText('ONEX', 0, 0, 190); g.restore(); g.lineWidth = 7; g.beginPath(); g.arc(112, 112, 27, 0.6, 5.7); g.stroke(); g.font = '700 28px Arial, sans-serif'; g.fillText('SA', 114, 113); g.font = '700 18px Arial, sans-serif'; g.fillText('C', 72, 128); g.fillText('US', 156, 134);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0260, 0.0163), new THREE.MeshStandardMaterial({ name: 'sinkMark', map: t, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'sinkMark'; m.userData.noPick = true;
-  m.position.copy(at); m.lookAt(at.x, at.y + 0.286, at.z - 1); root.add(m);      // the wall leans back by 16 degrees
+  m.position.copy(at); m.lookAt(at.x, at.y + 0.286, at.z - 1); m.visible = false; root.add(m); return m;      // the wall leans back by 16 degrees. Shown while the board is off
 }
 
 export function buildSink(ctx) {
@@ -43,7 +43,7 @@ export function buildSink(ctx) {
   const cupSteel = mat('satinNickel').clone(); cupSteel.side = THREE.DoubleSide; cupSteel.name = 'strainerSteel';
   const basket = strainer({ steel: cupSteel, dark: pipeDark, y: B.drainY }); basket.position.x = dx; basket.position.z = dz; root.add(basket);
 
-  makersMark(root, new THREE.Vector3(0.4895, K.CT - 0.0165, z1 - 0.0100));
+  const mark = makersMark(root, new THREE.Vector3(0.4895, K.CT - 0.0165, z1 - 0.0100));
 
   // ---------------------------------------------------------------- cutting-board cover
   // black board of cast plastic, 523 x 440 mm and 13.5 thick (one rectangle fitted to its edges in 3096, 2338 and 2796). Its flat faces are porous, like fine sandpaper (owner, 723); what was milled is smooth and
@@ -79,6 +79,7 @@ export function buildSink(ctx) {
   const cover = new Actuator({
     duration: 1.1, ease: ease.inOutCubic, value: 0,
     apply: (t) => {
+      mark.visible = t > 0.02;
       boardG.position.lerpVectors(homeB, awayB, t);
       boardG.position.y += Math.sin(t * Math.PI) * 0.065;
       boardG.rotation.y = THREE.MathUtils.smoothstep(t, 0.37, 1) * Math.PI / 2;

@@ -23,13 +23,13 @@ function cavity(g) {
   inside.traverse((o) => { if (o.isMesh || o === shelf) o.userData.noMerge = true; }); return inside;
 }
 
-/** the door on its pivot. Returns { pivot, pose(t), grips, window, open }: open = what is only to be seen while it is not shut */
+/** the door on its pivot. Returns { pivot, pose(t), grips, window, sign, open }: open = what is only to be seen while it is not shut */
 function door(g) {
   const pivot = new THREE.Group(); pivot.position.set(0, DOOR.foot, 0); g.add(pivot);
   const { pane, window } = doorPane(), back = doorInside(), handle = ovenHandle({ w: BAR.w }), towels = ovenTowels(), hinges = ovenHinges({ foot: DOOR.foot, face: MOUTH.z });
   handle.position.set(0, BAR.y, BAR.z); towels.position.set(0, BAR.y + 0.001, BAR.z + 0.0100); pivot.add(pane, window, handle, footStrip({ w: DOOR.w - 0.002, z: DOOR.front }), back.shut, back.open, towels); g.add(hinges.g);
   const pose = (t) => { const a = t * DOOR.open; pivot.rotation.x = a; hinges.pose(a); towels.rotation.x = -a; };      // the towels go on hanging straight down (3101)
-  return { pivot, pose, window, grips: [pane, ...handle.children, back.pan], open: [back.open, hinges.g] };
+  return { pivot, pose, window, sign: back.sign, grips: [pane, ...handle.children, back.pan], open: [back.open, hinges.g] };
 }
 
 /** sw: the round switch { cap, rock } on the knob panel; spark: material of the igniter's spark */
@@ -46,7 +46,7 @@ export function buildOven(app, g, { spark, knobSwitch: sw }) {
   // behind the shut door nothing of its inner side and of the front is drawn (hidden from the start: core/headspace.js then knows that it comes and goes)
   const hidden = [...D.open, front]; for (const o of hidden) { o.visible = false; o.userData.bakeShow = true; }
   const act = new Actuator({
-    duration: 0.8, ease: ease.inOutCubic, apply: (t) => { D.pose(t); for (const o of hidden) o.visible = t > 0.0005; },
+    duration: 0.8, ease: ease.inOutCubic, apply: (t) => { const ajar = t > 0.0005; D.pose(t); D.sign.scale.z = ajar ? -1 : 1; for (const o of hidden) o.visible = ajar; },
     onStart: () => playSfx('click', g, zone), onArrive: (to) => { if (to === 0) playSfx('thunk', g, zone); },
   });
   D.pivot.userData.entry = registerInteractable(D.grips, {
