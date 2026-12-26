@@ -31,17 +31,17 @@ export function shapesFrom(polys, f) {
 }
 const asShape = (s) => { const sh = new THREE.Shape(s.pts); s.holes.forEach((h) => sh.holes.push(new THREE.Path(h))); return sh; };
 
-let vinyl = null, gloss = null;
-export const vinylMat = () => (vinyl ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylBlack' }));
+let gloss = null;
 const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.16 }), { name: 'letterGloss' }));
 
 let carbon = null;
-/** The rear stripe's film has a woven look: diagonal lines every 5 mm, only a little lighter than the black between them (5813). Texture coordinates are metres; from afar the lines average out in the smaller copies. */
+/** The stripes' film has a woven look: glossy ribs running aslant every 5 mm, which catch the light one by one close by (3129, 3128, 5965) and are only a little lighter than the black between them from
+ * a few steps away (5813). Texture coordinates are metres; from afar the ribs average out in the smaller copies. */
 export function carbonMat() {
   if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, k = ((x - y + N) / N * 6) % 1, v = 150 + 66 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.2, 0.9) * (0.75 + 0.25 * Math.sin(k * Math.PI * 2)); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
-  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x212326, map: t, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, v = 140 + 72 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.5, 0.9); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
+  g.putImageData(d, 0, 0); const tex = (space) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = space; t.anisotropy = 8; return t; };
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map: tex(THREE.SRGBColorSpace), bumpMap: tex(THREE.NoColorSpace), bumpScale: 1.6, roughness: 0.36, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
 }
 
 // where the rear wall's skin has its corners across the two steps (zFix in contour.js), counted from the leaning step (stepAt there): cut there, a decal lies on it exactly
