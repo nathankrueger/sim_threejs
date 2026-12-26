@@ -98,12 +98,13 @@ void main() {
 			ivec2 q[ 4 ] = ivec2[ 4 ]( ivec2( min( p.x + 1, size.x ), p.y ), ivec2( max( p.x - 1, 0 ), p.y ), ivec2( p.x, min( p.y + 1, size.y ) ), ivec2( p.x, max( p.y - 1, 0 ) ) );
 			vec4 far = abs( vec4( texelFetch( tNormal, q[ 0 ], 0 ).w, texelFetch( tNormal, q[ 1 ], 0 ).w, texelFetch( tNormal, q[ 2 ], 0 ).w, texelFetch( tNormal, q[ 3 ], 0 ).w ) ); far = mix( far, vec4( 2.0 * z ), equal( far, vec4( 0.0 ) ) );      // the sky is far away
 			float lo = min( z, min( min( far.x, far.y ), min( far.z, far.w ) ) ), hi = max( z, max( max( far.x, far.y ), max( far.z, far.w ) ) );
-			float mid = 0.5 * ( lo + hi ), n = 0.0, away = - 1.0, front = 1.0, back = 0.0; vec3 B = vec3( 0.0 ), F = vec3( 0.0 ), k[ 4 ];
-			for ( int i = 0; i < 4; i ++ ) { k[ i ] = seenAt( q[ i ] ); if ( far[ i ] > mid ) { B += k[ i ]; back += abs( texelFetch( tAO, q[ i ], 0 ).r ); n += 1.0; } }
-			if ( n > 0.0 ) { B /= n; back = z > mid ? ao : back / n;
-				for ( int i = 0; i < 4; i ++ ) if ( far[ i ] <= mid ) { vec3 d = k[ i ] - B; float e = dot( d, d ); if ( e > away ) { away = e; F = k[ i ]; front = abs( texelFetch( tAO, q[ i ], 0 ).r ); } }      // of what stands in front, the pixel least like the back: the others may be mixtures themselves
-				if ( z <= mid ) front = ao;
-				float r = away >= 0.0 ? dot( c - F, B - F ) / max( away, 1.0e-9 ) : dot( c, B ) / max( dot( B, B ), 1.0e-9 ); ao = mix( front, back, away >= 0.0 ? clamp( r, 0.0, 1.0 ) : min( r, 1.0 / max( r, 1.0e-3 ) ) ); }      // a wire: nothing of its own colour near it
+			float mid = 0.5 * ( lo + hi ), n = 0.0, away = - 1.0, back = 0.0; vec3 B = vec3( 0.0 ), F = vec3( 0.0 ), k[ 4 ];
+			if ( z <= mid ) { // only where the depth is that of the front and the front is darker than the back: that draws the dashes. Beside something white every other mixture is smooth as it is, and dots appeared along the ladder
+				for ( int i = 0; i < 4; i ++ ) { k[ i ] = seenAt( q[ i ] ); if ( far[ i ] > mid ) { B += k[ i ]; back += abs( texelFetch( tAO, q[ i ], 0 ).r ); n += 1.0; } }
+				if ( n > 0.0 ) { B /= n; for ( int i = 0; i < 4; i ++ ) if ( far[ i ] <= mid ) { vec3 d = k[ i ] - B; float e = dot( d, d ); if ( e > away ) { away = e; F = k[ i ]; } }      // of what stands in front, the pixel least like the back: the others may be mixtures themselves
+					float r = away >= 0.0 ? dot( c - F, B - F ) / max( away, 1.0e-9 ) : dot( c, B ) / max( dot( B, B ), 1.0e-9 );      // (a wire has no pixel of its own colour beside it: away < 0, F = 0)
+					if ( dot( B - F, vec3( 1.0 ) ) > 0.0 ) ao = mix( ao, min( ao, back / n ), clamp( r, 0.0, 1.0 ) ); }
+			}
 		}
 	}
 	gl_FragColor = vec4( develop( c, wb ) * mix( 1.0, ao, intensity ), 1.0 );
