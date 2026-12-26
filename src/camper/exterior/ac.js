@@ -4,7 +4,6 @@
 // sound, cold-air mist from the vents.
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
-import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';

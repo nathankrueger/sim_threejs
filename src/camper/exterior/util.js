@@ -9,7 +9,6 @@
 // and raycasts through holes pass through. Rig-space coordinates.
 import * as THREE from 'three';
 import { trick, SEALANT } from '../../core/tricks.js';
-import { CAMPER } from '../../layout.js';
 import { wallPoint } from './contour.js';
 
 const CUT_MAX = 40;
@@ -296,35 +295,11 @@ export function sweep(frames, cross, { closed = false } = {}) {
   return g;
 }
 
-/** Rounded rectangle cross-section points (for sweeps), CCW. */
-export function roundRectPts(w, h, r, seg = 4) {
-  const pts = [];
-  const cx = [w / 2 - r, -w / 2 + r, -w / 2 + r, w / 2 - r], cy = [h / 2 - r, h / 2 - r, -h / 2 + r, -h / 2 + r];
-  for (let c = 0; c < 4; c++) for (let s = 0; s <= seg; s++) { const a = (c * Math.PI) / 2 + (s / seg) * (Math.PI / 2); pts.push([cx[c] + Math.cos(a) * r, cy[c] + Math.sin(a) * r]); }
-  return pts;
-}
-
 // ---------------------------------------------------------------------------
 // Small hardware
 // ---------------------------------------------------------------------------
 const _hw = {};
 export function hwMat(key, make) { return (_hw[key] ||= make()); }
-
-export function screwHead(mat, r = 0.004) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-  m.rotation.x = Math.PI / 2;
-  return m;
-}
-
-/** Keyed compartment latch: round chrome barrel + key slot (as seen on Northern Lite hatches). */
-export function keyLatch(chrome, black) {
-  const g = new THREE.Group();
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.012, 20), chrome);
-  barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.006; g.add(barrel);
-  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.012, 0.002), black);
-  slot.position.z = 0.0125; g.add(slot);
-  return g;
-}
 
 /** Text drawn onto a transparent plane (stickers, labels). `pad`: clear margin in metres round the drawing that belongs to the picture but not to the plane:
  * lettering without a ground needs it, or its neighbours in the shared atlas show as a faint outline from far away. */

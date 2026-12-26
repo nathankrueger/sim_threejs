@@ -10,7 +10,6 @@
 // measured against a door frame drawn 3.5 % too large; the joint solve of all photos (docs/MEASURES.md) puts the whole unit at K of that.
 import * as THREE from 'three';
 import { mat } from '../../core/materials.js';
-import { rbox } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { playSfx } from '../../core/audio.js';
 import { labelPlane } from './util.js';

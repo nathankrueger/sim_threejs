@@ -2,7 +2,6 @@
 // inner legs drive down to the ground (foot pads), motor whine while moving.
 import * as THREE from 'three';
 import { CAMPER } from '../../layout.js';
-import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';

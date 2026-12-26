@@ -1,7 +1,7 @@
 // Exterior compartments and their real contents (photos 5965, 5662, 6070,
 // 1370, 8489, 5421, 5813, 8330). The plumbing bay has its own file.
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, IN } from '../../layout.js';
+import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
