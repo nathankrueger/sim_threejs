@@ -5,6 +5,7 @@
 // slide. Each mirror re-renders the scene from the reflected camera at most
 // once per frame, only when it is on screen and the camera is close.
 import * as THREE from 'three';
+import { colliderBox } from './onfoot.js';
 import { likeScene } from './sceneformat.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
@@ -63,7 +64,7 @@ function occluded(app, from, to) {
   _ray.origin.copy(from); _ray.direction.subVectors(to, from).normalize();
   for (const c of app.colliders || []) {
     if (!c.solid || (c.enabled && !c.enabled())) continue;
-    const b = app._colliderBox(c);
+    const b = colliderBox(c);
     if (b.containsPoint(from)) continue;
     if (_grow.copy(b).expandByScalar(0.06).containsPoint(to)) continue;   // the wall the mirror hangs on
     if (_ray.intersectBox(b, _hit) && _hit.distanceTo(from) < dist - 0.1) return true;

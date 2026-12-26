@@ -6,6 +6,7 @@ import './core/geomfast.js';
 import './core/raychunks.js';
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
+import { headSpaceBeside } from './core/onfoot.js';
 import { buildScenery } from './core/scenery.js';
 import { buildHUD } from './ui/hud.js';
 import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/qa.js';
@@ -126,7 +127,7 @@ await new Promise((r) => setTimeout(r, 30)); lap('slim');
 if (!params.has('nosplit')) try { splitTwoSided(app); } catch (e) { console.error('[twosided] failed', e); } lap('twosided');
 if (!params.has('nobatch')) try { installBatches(app); } catch (e) { console.error('[batch] failed', e); } lap('batches');
 if (!params.has('nolz')) try { shareShaders(app); evenCorners(app); } catch (e) { console.error('[one] failed', e); } lap('one shader');
-const heads = app.headSpaceBeside().catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
+const heads = headSpaceBeside(app).catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
 const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
 allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
