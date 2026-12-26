@@ -61,15 +61,15 @@ export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0038, FLOOR = 0.0068;
 const LIP_T = 0.0045, PEBBLE = 0.16;                                         // thickness of the frame's inner lip; one tile of the pebbled plate (its lumps are 3 to 5 mm across: 5662)
 /**
  * White frame on the wall: a flat face `fw` wide, rounded off outside, with a fine groove along the opening (3129, 6070, 9458), sealant round it; behind the door a jamb down to a ledge the closed
- * door rests on, with black rubber on the ledge's inner lip. Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
+ * door rests on, with black rubber on the ledge's inner lip; in two pieces (`split`) it is drawn over the lip's edge, which shows only between them (5662). Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
  */
 export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1, rubber = Math.min(0.0055, ledge * 0.60) }) {
-  const front = [], inner = [], zL = -0.014, q = rubber, seat = split ? -ledge + q * 0.7 : -ledge + q + 0.0012, skin = skinMat();
+  const front = [], inner = [], zL = -0.014, q = rubber, seat = split ? -ledge - 0.0003 : -ledge + q + 0.0012, zSeat = split ? zL - LIP_T * 0.45 : zL + q * 0.55, skin = skinMat();
   front.push(mesh(satin(joined([ringSweep(w, h, r, [...[[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST], [0.0056, CREST - 0.0004], [0.0072, CREST], [0.0092, CREST]].map(([d, z]) => [d, z, bandV(d)]), [0.0092, CREST], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
     ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), creaseV(1))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
   inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - LIP_T], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));      // the lip's edge is a narrow white line inside the rubber (3129, 3058, 3063)
-  inner.push(mesh(joined([ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL - LIP_T]], 9), ...(split ? [-1, 1].map((s) => openBead(w, h, r, seat, zL + q * 0.55, q, s, split)) : [beadGeometry(w, h, r, seat, zL + q * 0.55, q)])]), mat('rubberBlack')));      // behind it dark, back to the box
+  inner.push(mesh(joined([ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL - LIP_T]], 9), ...(split ? [-1, 1].map((s) => openBead(w, h, r, seat, zSeat, q, s, split)) : [beadGeometry(w, h, r, seat, zSeat, q)])]), mat('rubberBlack')));      // behind it dark, back to the box
   if (ledge > 0.0075) for (const [x, y] of [[-w * 0.22, h / 2], [w * 0.22, h / 2], [-w * 0.22, -h / 2], [w * 0.22, -h / 2], [-w / 2, h * 0.2], [w / 2, -h * 0.2]]) {   // screws through the jamb
     const s = mesh(new THREE.CylinderGeometry(0.0032, 0.0036, 0.0016, 12), mat('steelGalv')), sx = Math.abs(x) > w / 2 - 1e-6;
     if (sx) s.rotation.z = Math.PI / 2; s.position.set(sx ? x - Math.sign(x) * 0.0007 : x, sx ? y : y - Math.sign(y) * 0.0007, -0.007); inner.push(s);
