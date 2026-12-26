@@ -233,7 +233,7 @@ function buildFrontSeats(root, floorY) {
 /** One rear cushion or squab body, half width W. Low crown, soft edges; tan field between black ends. */
 function rearCushion(W) {
   const out = [], add = adder(out, lying), Hc = curve1([[-0.26, -0.006], [-0.12, 0], [0.02, 0.012], [0.12, 0.018], [0.18, 0.015]]), cv = W - 0.062;
-  const b = padBody({ ua: -1, ub: 0.150, cv, rc: 0.028, Rf: 0.055, Rs: 0.034, tuckF: 0.25, tuckS: 0.05, H: (u, v) => Hc(clamp(u, -0.26, 0.18)) + 0.014 * ss(W - 0.135, W - 0.05, Math.abs(v)) });
+  const b = padBody({ ua: -1, ub: 0.150, cv, rc: 0.028, Rf: 0.055, Rs: 0.034, tuckF: 0.80, tuckS: 0.05, H: (u, v) => Hc(clamp(u, -0.26, 0.18)) + 0.014 * ss(W - 0.135, W - 0.05, Math.abs(v)) });
   const U0 = -0.29, DN = 0.115, vt = W - 0.058, vb = b.pol(HP, DN)[1], ue = b.pol(0, DN)[0], th = 0.30, S = line([[U0, vt - 0.012], [-0.10, vt - 0.006], [0.05, vt - 0.003], [0.150, vt], b.pol(th, 0), b.pol(th, 0.03), b.pol(th, DN)]);
   const cx = line([[0.020, -vt + 0.0036], [0.030, 0], [0.020, vt - 0.0036]]), at = (u0, u1) => { const Q = []; for (let i = 0; i <= 200; i++) { const q = S(i / 200); if (q[0] >= u0 - 1e-6 && q[0] <= u1 + 1e-6) Q.push(q); } return line(Q); }, r = at(U0, 0.020), f = at(0.020, 9), A = [0, 0.1, 0.2, th].map((a) => b.pol(a, DN));
   add(panel(b, { inset: INSET_LO, A: flip(r), B: r, E: cx, edges: ['seam', 'seam', 'cut', 'seam'], puff: 0.006, size: [0.050, 0.060] }), TAN, 'rearCushionField');
@@ -269,11 +269,11 @@ function rearSquab(W, fields) {
   return out;
 }
 function buildRearBench(root, floorY) {
-  const X = D.seats.rearBench.x, Y = D.seats.rearBench.y - 0.080, hd = headrest({ W: 0.128, T: 0.190, lo: true }), hc = headrest({ W: 0.112, T: 0.120, lo: true });
+  const X = D.seats.rearBench.x, Y = D.seats.rearBench.y - 0.110, hd = headrest({ W: 0.128, T: 0.190, lo: true }), hc = headrest({ W: 0.112, T: 0.120, lo: true });
   // 60 % behind the driver with the folded armrest in the middle place, 40 % behind the passenger
   for (const [zc, W, fields, heads] of [[-0.320, 0.462, [[-0.408, 0.128], [0.164, 0.420]], [[-0.120, hd], [0.292, hc]]], [0.466, 0.312, [[-0.262, 0.258]], [[0.0, hd]]]]) {
     const g = new THREE.Group(); g.name = 'rearBench' + (W > 0.4 ? '60' : '40'); g.position.set(X, 0, zc); root.add(g);
-    const c = new THREE.Group(); c.position.set(0.030, Y, 0); g.add(c); fill(c, rearCushion(W));
+    const c = new THREE.Group(); c.position.set(0, Y, 0); g.add(c); fill(c, rearCushion(W));      // its front corner stands as in 5488
     const b = new THREE.Group(); b.position.set(-0.188, Y - 0.035, 0); b.rotation.z = 0.135; g.add(b); fill(b, rearSquab(W, fields));
     for (const [z, h] of heads) {
       const low = h === hc, q = new THREE.Group(); q.name = 'headrest'; q.position.set(-0.004, low ? 0.576 : 0.592, z); q.rotation.z = -0.06; b.add(q); fill(q, h);
