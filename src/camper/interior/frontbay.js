@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { rng } from '../../core/noise.js';
 import { K, boxGeo, mergeAt } from './kit.js';
 import { tint, join, at } from './bath/parts.js';
+import { farSet } from '../../core/textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), W = K.zL, FL = K.F + 0.006, WING = 1.5975;                   // WING: top of the plywood on the wing's floor
 const curve = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, 'centripetal');
@@ -21,6 +22,12 @@ function foil(pts, r, seed) {
   const n = 104, m = 34, g = new THREE.TubeGeometry(curve(pts), n, r, m), P = g.attributes.position, c = curve(pts), R = rng(seed), o = V(0, 0, 0), p = V(0, 0, 0);
   for (let i = 0; i <= n; i++) { c.getPointAt(i / n, o); for (let j = 0; j <= m; j++) { const k = i * (m + 1) + j, q = j === m ? null : (i % 6 === 0 ? 1.0 : 0.945) + (R() - 0.5) * 0.055; if (q === null) { const f = i * (m + 1); P.setXYZ(k, P.getX(f), P.getY(f), P.getZ(f)); continue; } p.fromBufferAttribute(P, k).sub(o).multiplyScalar(q).add(o); P.setXYZ(k, p.x, p.y, p.z); } }
   g.computeVertexNormals(); return g;
+}
+
+/** the foil's skin: crumpled all over, in creases of a few millimetres (3116, 3117), with the relief of the bedding's soft creases in small */
+function foilSkin() {
+  const n = farSet('clothCrumple', 256, 256, 'clothCrumple', [], { roughness: false }).normalMap.clone(); n.repeat.set(9, 4); n.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ name: 'foilDuct', color: new THREE.Color(1.25, 1.25, 1.22), metalness: 0.75, roughness: 0.30, normalMap: n }); m.normalScale.set(4, 4); return m;
 }
 
 export function buildFrontBay(root, { x0, x1, zA, base }) {
@@ -53,7 +60,7 @@ export function buildFrontBay(root, { x0, x1, zA, base }) {
   cable([[0.888, 1.614, -0.710], [0.960, 1.606, -0.705], [1.010, 1.604, -0.720], [1.040, 1.610, -0.770]]); cable([[0.888, 1.614, -0.670], [0.970, 1.606, -0.664], [1.090, 1.604, -0.650], [1.180, 1.612, -0.700]]);
   cable([[0.799, 1.612, -0.626], [0.798, 1.602, -0.585], [0.795, 1.560, -0.556], [0.800, 1.500, -0.535], [0.835, 1.480, -0.480], [0.850, 1.520, -0.440], [0.820, 1.560, -0.455], [0.812, 1.600, -0.470], [0.840, 1.625, -0.440], [0.830, 1.660, -0.420], [0.802, 1.700, -0.420], [0.796, 1.780, -0.424], [0.790, 1.838, -0.426]]);
   // ---- the converter's back: a low deep box behind the louvres, the ribbed cooler, a high box, all black
-  L.push(box(0.8350, 0.9280, 1.7720, 1.9450, -0.3450, -0.2130, 0x161618, 0.003), box(0.9280, 1.0030, 1.7740, 1.9300, -0.2920, -0.2230, 0x2b2c2f, 0.002), box(1.0030, 1.0960, 1.7740, 1.9450, -0.3180, -0.2230, 0x121214, 0.003), box(1.0180, 1.0300, 1.7800, 1.9400, -0.3360, -0.3180, 0x18181b, 0.002)); for (let i = 0; i < 6; i++) L.push(box(0.9300 + i * 0.0125, 0.9330 + i * 0.0125, 1.7800, 1.9240, -0.3080, -0.2900, 0x36373a));
+  L.push(box(0.8350, 0.9280, 1.7720, 1.9450, -0.3450, -0.2130, 0x0c0c0e, 0.003), box(0.9280, 1.0030, 1.7740, 1.9300, -0.2920, -0.2230, 0x2b2c2f, 0.002), box(1.0030, 1.0960, 1.7740, 1.9450, -0.3180, -0.2230, 0x0a0a0b, 0.003), box(1.0180, 1.0300, 1.7800, 1.9400, -0.3360, -0.3180, 0x0e0e10, 0.002)); for (let i = 0; i < 6; i++) L.push(box(0.9300 + i * 0.0125, 0.9330 + i * 0.0125, 1.7800, 1.9240, -0.3080, -0.2900, 0x36373a));
   L.push(box(0.9200, 0.9460, 1.7900, 1.8120, -0.3500, -0.2980, 0x2f78b8, 0.003));
   { const from = [[0.935, 1.800, -0.350], [0.950, 1.805, -0.335], [0.965, 1.812, -0.330], [0.940, 1.818, -0.342]], to = [[0.930, 1.445, -0.500], [1.010, 1.430, -0.460], [0.980, 1.440, -0.520], [0.900, 1.440, -0.480]], R = rng(9);      // bundle of coloured wires and the coiled red and black leads
     [0x17171a, 0xd9791f, 0x1f9f83, 0xd8b22a, 0xb02a2a, 0x17171a, 0xe8e6de, 0x2a4f9a].forEach((c, i) => { const a = from[i % 4], b = to[(i * 3) % 4], j = () => (R() - 0.5) * 0.050; cable([a, [0.930 + j(), 1.700 + j(), -0.400 + j()], [0.940 + j(), 1.600 + j(), -0.440 + j()], b], c, 0.0026 + 0.0008 * (i % 3)); });
@@ -68,8 +75,9 @@ export function buildFrontBay(root, { x0, x1, zA, base }) {
   for (const [c, d] of [[0xd8b22a, 0], [0xc24a20, 0.007], [0x17171a, 0.014]]) cable([[XW - 0.010, 1.640 + d, -0.900], [XW - 0.010, 1.655 + d, -0.600], [XW - 0.010, 1.640 + d, -0.400], [XW - 0.012, 1.560 + d, -0.300]], c, 0.0024);
   // ---- the backs of the two speakers
   for (const y of [1.8765, 1.7205]) { const z = zA - 0.112, X = xi + 0.0025, cone = new THREE.CylinderGeometry(0.030, 0.064, 0.026, 28).rotateZ(-Math.PI / 2).translate(X + 0.013, y, z), mag = new THREE.CylinderGeometry(0.0360, 0.0360, 0.0200, 32).rotateZ(-Math.PI / 2).translate(X + 0.036, y, z); L.push(tint(cone, 0x161618), tint(mag, 0x3c3d40), tint(new THREE.CylinderGeometry(0.0325, 0.0340, 0.0020, 32).rotateZ(-Math.PI / 2).translate(X + 0.047, y, z), 0x85878a)); }
-  put(join(L), new THREE.MeshStandardMaterial({ name: 'cabinetGoods', vertexColors: true, roughness: 0.62 }), 'frontBayGoods');
-  put(mergeAt([[foil([[1.2035, 1.8680, zA - 0.0150], [1.2030, 1.8640, -0.285], [1.1950, 1.7900, -0.365], [1.1700, 1.6400, -0.395], [1.1300, 1.4900, -0.390], [1.0800, 1.4450, -0.370]], 0.0470, 3)], [foil([[0.7900, 1.4480, -0.4650], [0.8800, 1.4480, -0.4400], [0.9700, 1.4450, -0.3700], [1.0700, 1.4450, -0.3300]], 0.0440, 8)]]), new THREE.MeshStandardMaterial({ name: 'foilDuct', color: 0xc9c9c5, metalness: 0.75, roughness: 0.36 }), 'frontBayFoil');
+  // the baked light is too coarse to look into the open bench and takes it for a closed box: what lies in it gets half as much light again (3115 to 3117)
+  const LIT = 1.55; put(join(L), new THREE.MeshStandardMaterial({ name: 'frontBayGoods', color: new THREE.Color(LIT, LIT, LIT), vertexColors: true, roughness: 0.55 }), 'frontBayGoods');
+  put(mergeAt([[foil([[1.2035, 1.8680, zA - 0.0150], [1.2030, 1.8640, -0.285], [1.1950, 1.7900, -0.365], [1.1700, 1.6400, -0.395], [1.1300, 1.4900, -0.390], [1.0800, 1.4450, -0.370]], 0.0470, 3)], [foil([[0.7900, 1.4480, -0.4650], [0.8800, 1.4480, -0.4400], [0.9700, 1.4450, -0.3700], [1.0700, 1.4450, -0.3300]], 0.0440, 8)]]), foilSkin(), 'frontBayFoil');
   { // HOT and COLD, and the heater's small print, which cannot be read
     const c = document.createElement('canvas'); c.width = 256; c.height = 256; const q = c.getContext('2d'); q.fillStyle = '#eceae3'; q.fillRect(0, 0, 256, 256); q.textAlign = 'center'; for (const [x, col, t, f] of [[64, '#c4241c', 'HOT', 42], [192, '#2f72b8', 'COLD', 36]]) { q.fillStyle = col; q.beginPath(); q.arc(x, 64, 62, 0, 7); q.fill(); q.fillStyle = '#f4f3ee'; q.font = `600 ${f}px Arial`; q.fillText(t, x, 78); }
     q.fillStyle = '#8d8b85'; const R = rng(4); for (let y = 138; y < 250; y += 7) for (let x = 4; x < 252;) { const l = 6 + R() * 22; q.fillRect(x, y, Math.min(l, 252 - x), 3); x += l + 4; }
