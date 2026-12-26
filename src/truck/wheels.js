@@ -14,8 +14,9 @@ let shared = null;
 const made = {}, once = (k, f) => (made[k] ||= f());
 
 const PITCH = 60, LUG_Y = 0.352;                                // blocks round the tyre (4.2 cm each: 0232, 6271); where the shoulder lugs begin, in tyre widths from the middle
-/** Tread of a Michelin LTX A/T2, ten blocks of the round per tile: five rows, zigzag grooves between them, cross grooves, thin wavy sipes, neighbouring rows half a block apart (6271, 0232). */
-const treadTiles = () => farSet('treadAT2', 1024, 512, 'tread', [], { roughness: false });
+/** what the picture of the tread (core/recipes.js) and the real blocks on its shoulders share: how far the grooves lean out there (pitches per tyre width), where they begin, by how much the far side is turned on */
+const TREAD = { LEAN: 2.2, START: 0.118, TURN: 0.454 };
+const treadTiles = () => farSet('treadLTX', 1024, 512, 'tread', [LUG_Y, TREAD.LEAN, TREAD.START, TREAD.TURN], { roughness: false });
 function sharedGeo() {
   if (shared) return shared;
   const T = treadTiles(); for (const t of [T.map, T.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(PITCH / 10, 1); t.anisotropy = 16; t.needsUpdate = true; }
@@ -23,14 +24,15 @@ function sharedGeo() {
   // ---- tread, axis Y (rotated to Z later): five blocks wide, falling a little toward the shoulders. ROW: the shoulder, [r, y in tyre widths, share of the groove's depth], leaning over and running out 3.5 cm down the sidewall
   const A = Math.PI * 2 / PITCH, ROW = [[TR - 0.0025, LUG_Y, 0.10], [TR - 0.0052, 0.444, 0.94], [TR - 0.0155, 0.486, 0.70], [TR - 0.0380, 0.5035, 0.0]], DEEP = 0.0085, MID = [[TR - 0.0025, -LUG_Y], [TR - 0.0006, -0.2], [TR, 0], [TR - 0.0006, 0.2], [TR - 0.0025, LUG_Y]];
   const N = ROW.map((q, i) => { const a = ROW[Math.max(0, i - 1)], b = ROW[Math.min(ROW.length - 1, i + 1)], dr = b[0] - a[0], dy = (b[1] - a[1]) * TW, l = Math.hypot(dr, dy); return [dy / l, -dr / l]; });
+  const across = (y) => Math.min(0.997, Math.max(0.003, 0.5 + y));      // place across the picture; the last millimetres of the shoulders would read the other side's pattern
   /** `sides`: where the shoulder has real blocks, so that the outline is toothed (9458, 6271). Elsewhere (between the twin tyres, toward the truck, the spare) it is round and the picture alone shows its grooves. */
   const treadGeo = (sides) => {
     const plain = [1, -1].filter((q) => !sides.includes(q)), far = ROW.slice(1).map(([r, y]) => [r, y]), tuck = [TR - 0.0045, LUG_Y + 0.012], prof = [...(plain.includes(-1) ? far.map(([r, y]) => [r, -y]).reverse() : [[tuck[0], -tuck[1]]]), ...MID, ...(plain.includes(1) ? far : [tuck])];      // tuck: runs on a little under the blocks, whose edge has other corners
-    const band = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y * TW)), sides.length ? 90 : 72), bp = band.attributes.position, bu = band.attributes.uv; for (let i = 0; i < bp.count; i++) bu.setY(i, 0.5 + bp.getY(i) / TW);      // the picture lies on band and shoulder in one piece
+    const band = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y * TW)), sides.length ? 90 : 72), bp = band.attributes.position, bu = band.attributes.uv; for (let i = 0; i < bp.count; i++) bu.setY(i, across(bp.getY(i) / TW));      // the picture lies on band and shoulder in one piece
     if (!sides.length) return band;
     const pos = [], nor = [], uv = [], idx = [];
     const lug = (sd, k) => {      // turned so that its groove lies on the one in the picture. The two sides are each other turned over, not mirrored: both wind the same way
-      const at = (f, i, deep, n) => { const [r, y, d] = ROW[i], [nr, ny] = N[i], a = (k + f + 0.018 + (y - LUG_Y) * 2.2) * A * sd, c = Math.cos(a), s = Math.sin(a), R = r - (deep ? DEEP * d * nr : 0), Y = y * TW - (deep ? DEEP * d * ny : 0); pos.push(R * c, sd * Y, R * s); if (n) nor.push(-s * n * sd, 0, c * n * sd); else nor.push(nr * c, sd * ny, nr * s); uv.push(0.25 - a / (Math.PI * 2), 0.5 + sd * y); };
+      const at = (f, i, deep, n) => { const [r, y, d] = ROW[i], [nr, ny] = N[i], a = (k + f + TREAD.START - 0.1 + (sd < 0 ? TREAD.TURN : 0) + (y - LUG_Y) * TREAD.LEAN) * A * sd, c = Math.cos(a), s = Math.sin(a), R = r - (deep ? DEEP * d * nr : 0), Y = y * TW - (deep ? DEEP * d * ny : 0); pos.push(R * c, sd * Y, R * s); if (n) nor.push(-s * n * sd, 0, c * n * sd); else nor.push(nr * c, sd * ny, nr * s); uv.push(0.25 - a / (Math.PI * 2), across(sd * y)); };
       const strip = (f0, d0, f1, d1, n) => { const b = pos.length / 3; for (let i = 0; i < ROW.length; i++) { at(f0, i, d0, n); at(f1, i, d1, n); } for (let i = 0; i + 1 < ROW.length; i++) { const q = b + i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } };
       strip(0.20, 0, 1.0, 0, 0); strip(0.015, 1, 0.185, 1, 0); strip(0.185, 1, 0.20, 0, -1); strip(0, 0, 0.015, 1, 1);
     };
@@ -38,17 +40,17 @@ function sharedGeo() {
     const lugs = new THREE.BufferGeometry(); lugs.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lugs.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); lugs.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); lugs.setIndex(idx);
     return mergeGeometries([band, lugs]);
   };
-  // ---- sidewall lathe (one side, +Y). Profile (r, y): a raised ring just under the lugs and one by the rim. The rubber runs out level with the rim's lip (0230, 6271, 2824): it
+  // ---- sidewall lathe (one side, +Y). Profile (r, y): begins behind the blocks' ends, a raised ring just under them and one by the rim. The rubber runs out level with the rim's lip (0230, 6271, 2824): it
   // used to sink 3 cm there, and a black ring stood round every wheel
   const prof = [
-    [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4940], [0.283, TW * 0.4840],
+    [TR - 0.0290, TW * 0.4870], [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4940], [0.283, TW * 0.4840],
     [0.2720, TW * 0.4715], [0.2700, TW * 0.4760], [0.2665, TW * 0.4720], [0.2645, TW * 0.4645], [0.2560, TW * 0.4500], [0.2490, TW * 0.4340], [0.2445, TW * 0.4170], [0.2398, TW * 0.360],      // the bead sits on the rim's flange
   ];
   const sideGeo = (P0, seg) => { const side = new THREE.LatheGeometry(P0.map(([r, y]) => new THREE.Vector2(r, y)), seg);
     const P = side.attributes.position, w = side.attributes.uv;      // u around, v radial (for sidewall lettering)
-    for (let i = 0; i < P.count; i++) w.setY(i, (Math.hypot(P.getX(i), P.getZ(i)) - (RIM_R + 0.006)) / (TR - RIM_R - 0.006)); return side; };
+    for (let i = 0; i < P.count; i++) w.setXY(i, 1 - w.getX(i), (Math.hypot(P.getX(i), P.getZ(i)) - (RIM_R + 0.006)) / (TR - RIM_R - 0.006)); return side; };      // (1 - u: or the lettering stands there mirrored)
   // the far sides (toward the truck, between the twins, the spare) keep the outline without its fine rings
-  shared = { tread: { front: treadGeo([1]), rearOuter: treadGeo([1, -1]), rearInner: treadGeo([]) }, treadMat, side: sideGeo(prof, 84), far: sideGeo([0, 2, 4, 6, 9, 12, 15].map((i) => prof[i]), 60) };
+  shared = { tread: { front: treadGeo([1]), rearOuter: treadGeo([1, -1]), rearInner: treadGeo([]) }, treadMat, side: sideGeo(prof, 84), far: sideGeo([1, 3, 5, 7, 10, 13, 16].map((i) => prof[i]), 60) };
   return shared;
 }
 

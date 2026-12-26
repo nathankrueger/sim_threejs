@@ -178,15 +178,22 @@ export const RECIPES = {
       return [base[0] * t, base[1] * t, base[2] * t, peb * 0.35 * (1 - h) - h * 0.55, kind === 'black' ? 0.50 + 0.06 * (1 - peb) : 0.60 + 0.05 * (1 - peb) + 0.3 * h];
     }, { normalStrength: W / 512 });
   },
-  /** Michelin LTX A/T2 (truck/wheels.js) */
-  tread() {
-    const GR = [-0.215, -0.072, 0.072, 0.215], zig = (u, k) => 0.015 * (Math.abs(((u * 10 + k * 0.5) % 1) * 2 - 1) * 2 - 1), cl = (x) => Math.min(1, Math.max(0, x));
+  /**
+   * Tread of a Michelin LTX A/T2 (truck/wheels.js), read off 0230 at full resolution: three main grooves, nearly straight; across all ribs wide grooves in turn with narrow kinked cuts, half a pitch apart; in the
+   * outer ribs the grooves are arched and flare where they run into the main groove, and short cuts lengthwise stand staggered. One half is the other turned round by 180 degrees. Ten pitches to the picture.
+   * y, a: from the middle, in tyre widths; f: place within a pitch, 0 in the wide groove. TREAD in truck/wheels.js has the numbers the real blocks on the shoulders share with this picture.
+   */
+  tread(LUG_Y, LEAN, START, TURN) {
+    const G = 0.175, PITCH = 0.171, cl = (x) => Math.min(1, Math.max(0, x)), frac = (x) => x - Math.floor(x);
+    // course of the wide groove: level across the middle ribs, climbing in an arch over the outer one, then leaning out down the shoulder
+    const line = (a) => { if (a < G) return -START - 0.20 + 0.11 * (1 - a / G); const out = -START - (a - LUG_Y) * LEAN, up = -START - 0.20 + 0.215 * (1 - cl(1 - (a - G) / (LUG_Y - G)) ** 1.6); return -0.02 * Math.log(Math.exp(-out / 0.02) + Math.exp(-up / 0.02)); };
+    const kink = (a) => (a > G ? 0.045 * (1 - Math.abs((a - 0.30) / 0.125)) : 0.030 * Math.sin((a / G) * Math.PI * 2));                                                 // what the narrow cut has besides
     return pixels(1024, 512, (u, v) => {
-      const y = 0.5 - v; let row = 0, dg = 1; GR.forEach((g, k) => { const z = g + zig(u, k); if (y > z) row = k + 1; dg = Math.min(dg, Math.abs(y - z)); });                        // y, dg: in tyre widths
-      const mid = [-0.32, -0.143, 0, 0.143, 0.32][row], p = u * 10 + (row % 2) * 0.5 + (y - mid) * [2.2, 1.6, -1.6, 1.6, 2.2][row] + 0.05 * Math.sin((y - mid) * 40), f = ((p % 1) + 1) % 1, dc = Math.min(f, 1 - f) * 0.171;      // distance to the cross groove, in tyre widths
-      const g1 = cl((dg - 0.0165) / 0.006), g2 = cl((dc - 0.0105) / 0.006); let h = Math.min(g1, g2);
-      for (const c of [0.34, 0.66]) { const d = Math.abs(f - c - 0.0075 * Math.sin((y - mid) * 150 + c * 9)) * 0.171; if (d < 0.0024) h = Math.min(h, 0.80); }
-      const t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
+      const y = 0.5 - v, a = Math.abs(y), f = frac((y >= 0 ? u * 10 : TURN - u * 10) - line(a)), dw = Math.min(f, 1 - f) * PITCH, mouth = Math.exp(-(((a - G) / 0.022) ** 2));
+      const wide = cl((dw - (a > G ? 0.0070 : 0.0034) - 0.012 * mouth * (a > G ? 1 : 0.35)) / 0.0050), main = cl((Math.min(Math.abs(a - G - 0.003 * Math.sin(f * 6.2832)) - 0.0135, Math.abs(y - 0.0045 * (Math.abs(f * 2 - 1) * 2 - 1)) - 0.0100)) / 0.0055);
+      const cut = (d, half, deep) => 1 - deep * (1 - cl((d - half) / 0.0022)), narrow = cut(Math.abs(f - 0.5 - kink(a)) * PITCH, 0.0024, 0.8 * cl((0.480 - a) / 0.02));
+      const off = f < 0.5 ? 0.13 + 0.02 * (1 - 4 * f) : 0.09 + 0.013 * (3 - 4 * f), along = a > G + 0.02 ? cut(Math.abs(a - G - off), 0.0017, 0.7) : 1;
+      const h = Math.min(wide, main, narrow, along), t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
     }, { normalStrength: 7, roughness: false });
   },
   /** brushed metal of the instrument panel (truck/dash-kit.js grain): row y has tone L[y], fading in and out along its way as E[y] says */

@@ -95,12 +95,8 @@ export const TM = {
   capChrome: () => once('capChrome', () => silver(new THREE.MeshStandardMaterial({ name: 'capChrome', color: 0xf4f6f9, metalness: 1, roughness: 0.10 }), 1.4, 1.5, 0.08)),   // hub cap and lug covers inside that bowl
   mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
   aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
-  sidewall: () => once('sidewall', () => {
-    const t = michelinSidewall();
-    // black-on-black: no colour difference at all; ~0.5 mm relief (bump only) and a
-    // slightly glossier letter surface, so it reads only up close at a grazing angle
-    return new THREE.MeshStandardMaterial({ color: 0x33312e, roughness: 1, roughnessMap: t.rough, bumpMap: t.bump, bumpScale: 0.06, side: THREE.DoubleSide });
-  }),
+  // black on black: the lettering is a shade lighter than its field and hardly raised (6271, 0230; owner: "no white logos", "way too 3d and large")
+  sidewall: () => once('sidewall', () => { const t = michelinSidewall(); return new THREE.MeshStandardMaterial({ name: 'sidewall', color: 0x34322f, roughness: 0.90, map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) }); }),
   grilleMesh: () => once('grilleMesh', () => {
     const t = grilleTexture();
     return new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.4, metalness: 0.5, alphaMap: t, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -137,35 +133,32 @@ function webbingTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1, 40); return t;
 }
 
-/** Michelin LTX sidewall: U around the circumference, V radial (0 rim → 1 tread). Bump + roughness only. */
+/**
+ * Sidewall of the Michelin LTX A/T2, u once round, v from the rim (0) to the tread (1), after 6271 and 0230: twice the maker's name with his figure in a darker, finely ribbed field, between them twice LTX A/T2 in
+ * outlined letters, small print nearer to the rim, two fine rings. Half a millimetre to the point. All of it lies in the picture; its relief is worked out only where something is printed.
+ */
 function michelinSidewall() {
   return once('michelin', () => {
-    const W = 4096, H = 256;                           // ~0.5 mm/px around, 0.7 mm/px radially
-    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-    const b = mk(), r = mk();
-    const gb = b.getContext('2d'), gr = r.getContext('2d');
-    gb.fillStyle = '#000'; gb.fillRect(0, 0, W, H);
-    gr.fillStyle = 'rgb(219,219,219)'; gr.fillRect(0, 0, W, H);          // matte rubber (0.86)
-    for (const y of [22, 27, 236, 241]) { gb.fillStyle = '#666'; gb.fillRect(0, y, W, 2); }   // fine concentric ribs
-    gb.filter = 'blur(1px)';
-    const sx = 0.70 / 0.51;                            // undo the radial/circumferential texel aspect
-    const yc = H * 0.62;                               // upper sidewall, near the shoulder
-    const txt = (str, x, size, bump = '#fff') => {
-      for (const [ctx, col] of [[gb, bump], [gr, 'rgb(189,189,189)']]) {      // letters slightly glossier (0.74)
-        ctx.save(); ctx.translate(x, yc); ctx.scale(sx, 1);
-        ctx.font = `bold ${size}px "Arial Black", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = col; ctx.fillText(str, 0, 0); ctx.restore();
-      }
-    };
-    // MICHELIN ≈ 28 mm caps, LTX ≈ 20 mm, size/load line ≈ 8 mm
-    for (const u of [0.1, 0.6]) {
-      txt('MICHELIN', W * u, 56);
-      txt('LTX A/T2', W * (u + 0.17), 40, '#ddd');
-      txt('LT245/75R17  121/118R  LOAD RANGE E', W * (u + 0.33), 16, '#bbb');
+    const W = 4096, H = 256, SQUEEZE = 0.70 / 0.61, blank = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, tone = blank(), high = blank(), t = tone.getContext('2d'), h = high.getContext('2d', { willReadFrequently: true });      // SQUEEZE: a point is wider than high at the letters
+    t.fillStyle = '#e6e6e6'; t.fillRect(0, 0, W, H); h.fillStyle = '#404040'; h.fillRect(0, 0, W, H);
+    for (const y of [20, 27]) { t.fillStyle = '#cfcfcf'; t.fillRect(0, y, W, 2); }
+    const boxes = [], at = (v) => H * (1 - v), both = (f) => { f(t, 0); f(h, 1); };
+    const print = (u, v, str, size, { font = '"Arial Black", Arial, sans-serif', weight = 'bold', wide = 1, outline = false } = {}) => { const x = W * u, y = at(v); both((g, k) => { g.save(); g.translate(x, y); g.scale(SQUEEZE * wide, 1); g.font = `${weight} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (outline) { g.fillStyle = k ? '#4a4a4a' : '#dcdcdc'; g.fillText(str, 0, 0); g.lineWidth = 2.2; g.strokeStyle = k ? '#a0a0a0' : '#ffffff'; g.strokeText(str, 0, 0); } else { g.fillStyle = k ? '#a0a0a0' : '#ffffff'; g.fillText(str, 0, 0); } g.restore(); }); const w = t.measureText(str).width; boxes.push([x - size * str.length * 0.55 * wide, y - size * 0.7, size * str.length * 1.1 * wide, size * 1.4]); return w; };
+    for (const u of [0.13, 0.63]) {
+      const x0 = W * (u - 0.082), x1 = W * (u + 0.082), y0 = at(0.80), y1 = at(0.50);      // the field: ribs run toward the axle, its ends are cut at a slant
+      both((g, k) => { g.save(); g.beginPath(); g.moveTo(x0 + 14, y0); g.lineTo(x1, y0); g.lineTo(x1 - 14, y1); g.lineTo(x0, y1); g.closePath(); g.clip(); g.fillStyle = k ? '#303030' : '#b4b4b4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.fillStyle = k ? '#444444' : '#bebebe'; for (let x = x0; x < x1; x += 4) g.fillRect(x, y0, 2, y1 - y0); g.restore(); });
+      boxes.push([x0, y0 - 2, x1 - x0, y1 - y0 + 4]); print(u + 0.012, 0.645, 'MICHELIN', 47, { wide: 1.30 });
+      // the figure made of tyres, walking: a stack of rounds
+      both((g, k) => { g.save(); g.translate(W * (u - 0.060), at(0.65)); g.scale(SQUEEZE, 1); g.fillStyle = k ? '#a0a0a0' : '#ffffff'; for (const [x, y, a, b] of [[0, -21, 7, 7], [0, -10, 9, 5], [0, -2, 11, 5.5], [0, 7, 10, 5.5], [-12, -9, 5, 4], [-16, -16, 4, 5], [12, -3, 5, 4], [15, 4, 4, 4], [-6, 17, 5, 7], [7, 16, 5, 7]]) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); } g.restore(); });
     }
-    const bump = new THREE.CanvasTexture(b); bump.anisotropy = 8;
-    const rough = new THREE.CanvasTexture(r); rough.anisotropy = 8;
-    return { bump, rough };
+    for (const u of [0.38, 0.88]) { print(u, 0.66, 'LTX A/T', 58, { outline: true, wide: 1.30 }); print(u + 0.047, 0.71, '2', 34, { outline: true, wide: 1.2 }); }
+    for (const [u, str] of [[0.29, 'LT245/75R17'], [0.47, '121/118S  M+S'], [0.79, 'LT245/75R17'], [0.97, 'LOAD RANGE E']]) print(u, 0.33, str, 17, { font: 'Arial, sans-serif', weight: 'normal' });
+    // relief: slope of the height picture, only inside the printed places
+    const n = document.createElement('canvas'); n.width = W; n.height = H; const g = n.getContext('2d'); g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, W, H);
+    for (const [bx, by, bw, bh] of boxes) { const x = Math.max(1, Math.floor(bx)), y = Math.max(1, Math.floor(by)), w = Math.min(W - x - 1, Math.ceil(bw)), q = Math.min(H - y - 1, Math.ceil(bh)), A = h.getImageData(x - 1, y - 1, w + 2, q + 2).data, o = g.createImageData(w, q), s = (w + 2) * 4;
+      for (let j = 0, k = 0; j < q; j++) for (let i = 0; i < w; i++, k += 4) { const c = (j + 1) * s + (i + 1) * 4, dx = (A[c - 4] - A[c + 4]) / 160, dy = (A[c + s] - A[c - s]) / 160, l = 127 / Math.hypot(dx, dy, 1); o.data[k] = 128 + dx * l; o.data[k + 1] = 128 + dy * l; o.data[k + 2] = 128 + l; o.data[k + 3] = 255; } g.putImageData(o, x, y); }
+    const map = new THREE.CanvasTexture(tone), normalMap = new THREE.CanvasTexture(n); map.colorSpace = THREE.SRGBColorSpace; for (const q of [map, normalMap]) { q.wrapS = THREE.RepeatWrapping; q.anisotropy = 16; } return { map, normalMap };
   });
 }
 
