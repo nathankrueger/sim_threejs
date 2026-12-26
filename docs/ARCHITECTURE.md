@@ -77,7 +77,7 @@ Each file has one task and says at its top what it does, what it needs and who c
   - **Open truck doors:** the bake has them shut. `app.cabDoorways()` (truck/controls.js) lists the open ones; `doorLight` in gi.js lets the light that stands beside the truck fall in through each as a few bright patches. Once a door rests and you stand within 3.5 m, the cab's probe is captured once more, so the black leather mirrors what is outside. Looking in from under 3 m, the exposure opens for the cab (up to three quarters of the way to what it is inside; `cabSide` in exposure.js) while the woods stay as they are (`lzOutGain`), and the deepest shadows are lifted a little: black trim keeps its form (7874, 5490, 5491).
   - Where a side room is lit much brighter than the cabin the probe saw (bath lamp on), reflections blend to the room's own baked light.
   - `?nolz` disables zones and probes; `?noprobe` keeps zones but skips the probes.
-  - Status: `__app.probes.status()`; the eye: `__app.probes.eye` (`adapt`, `sky`, `settled`).
+  - Status: `__app.probes.status()`; how far the eye has opened and how bright it is outside: `adapt`, `outLum` (the lids of the roof fans read both).
 - **Walk aids (`addWalkAids` in `core/onfoot.js`):**
   - a walkable floor at `CAMPER.floorY` under the whole interior, so indoors you can never drop below the camper floor;
   - invisible rails along the folding rear stairs while they're deployed;

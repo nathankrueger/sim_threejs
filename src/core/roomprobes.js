@@ -2,7 +2,8 @@
 // own, taken from the middle of the room, one face a frame, and taken anew when lamps or the time of day change, now and then where you are, and after something has moved. The shader reads it as if its
 // walls were a box (PROBE_GLSL), so a reflection moves with you. Each new picture mirrors the last one, so a lamp's light is thrown back and forth a few times. Without baked light it is the ambient
 // light as well.
-//   installProbes(app)    lightzones.js (?noprobe: not at all); makes app.probes, with the eye (exposure.js), which needs to know how bright the rooms are. `busy()`: still.js, `status()`: for looking at
+//   installProbes(app)    lightzones.js (?noprobe: not at all); makes app.probes, with the eye (exposure.js), which needs to know how bright the rooms are. `busy()`: still.js, `status()`: for looking at,
+//                         `adapt`, `outLum`: the roof fans
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CAMPER, TRUCK } from '../layout.js';
@@ -196,5 +197,9 @@ export function installProbes(app) {
     eye.look(dt, here);
   });
   const status = () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo }));
-  return { probes, eye, status, busy: () => !eye.settled || probes.some((p) => p.todo > 0 || p.face >= 0) };
+  return {
+    probes, status, busy: () => !eye.settled || probes.some((p) => p.todo > 0 || p.face >= 0),
+    // for parts that have to look right through the opened eye (the lids of the roof fans, camper/exterior/fans.js): how far it has opened, and how bright the light outside is
+    get adapt() { return eye.adapt; }, get outLum() { return eye.outLum; },
+  };
 }

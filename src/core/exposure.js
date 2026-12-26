@@ -15,7 +15,7 @@ const DOOR = new THREE.Vector3(CAMPER.interior.xRear, CAMPER.floorY + 1.2, 0.07)
 
 export function makeEye(app, { measure, measureSoon }) {
   const r = app.renderer, at = new THREE.Vector3(), ahead = new THREE.Vector3();
-  let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, sky = 0, skyFrom = null, cabSide = 0;      // sky: how bright the light outside is; cabSide: 1 beside an open truck door, looking in
+  let adapt = 1, settled = false, base = r.toneMappingExposure, written = null, outLum = 0, outEnv = null, cabSide = 0;      // outLum: how bright the light outside is, measured on outEnv; cabSide: 1 beside an open truck door, looking in
   const byLamplight = () => app.photoEnv?.active === false;
 
   /** The exposure for a room (1 camper, 2 cab). Its typical level sets the base; the picture itself corrects it: a white ceiling by the skylight closes the iris, a dark corner opens it a little, so
@@ -46,7 +46,7 @@ export function makeEye(app, { measure, measureSoon }) {
 
   /** Outdoors: as the dark doorway fills the view, open up before stepping in, so nothing jumps at the threshold. In parts of the usual exposure b0 */
   const outdoors = (seen, b0) => {
-    const w = smoothstep(log((byLamplight() ? 0.10 : 0.20) * sky) - log(max(1e-5, seen)), 0, log(5));
+    const w = smoothstep(log((byLamplight() ? 0.10 : 0.20) * outLum) - log(max(1e-5, seen)), 0, log(5));
     // only near the entry door does "dark" mean "about to go in"; a black grille or an open cubby may brighten the picture a little, no more
     const door = 1 - smoothstep(at.distanceTo(DOOR), 2.6, 4.2), open = w > 0 ? exp(log(max(b0, forRoom(1, seen, false)) / b0) * w) : 1;
     const shade = clamp(Math.sqrt(0.10 / max(1e-4, seen * b0)), 1, 1.45);          // close to the camper's shady side the picture is lifted; ordinary outdoor views stay as they are (exposure test)
@@ -57,11 +57,11 @@ export function makeEye(app, { measure, measureSoon }) {
 
   /** how far the exposure wants to be from its usual value */
   const wanted = (here) => {
-    if (!app.gi) return here && here.captures ? clamp(Math.pow((sky + 1e-4) / (here.lum + 1e-4), 0.55), 0.6, 3.5) : 1;      // without the baked light: from the room's reflections
+    if (!app.gi) return here && here.captures ? clamp(Math.pow((outLum + 1e-4) / (here.lum + 1e-4), 0.55), 0.6, 3.5) : 1;      // without the baked light: from the room's reflections
     const zone = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = max(0.05, base), lo = zoneUniforms.lzBathMin.value, hi = zoneUniforms.lzBathMax.value;
     app.root.worldToLocal(at.copy(app.camera.position));
     if (zone) return forRoom(zone, seen, zone === 1 && at.x < hi.x && at.z < hi.z && at.x > lo.x) / b0;
-    return seen != null && sky > 0 ? outdoors(seen, b0) : 1;
+    return seen != null && outLum > 0 ? outdoors(seen, b0) : 1;
   };
 
   /** auto white balance: takes out most of the tint the room's own surfaces give the light; and how far the shadows are lifted */
@@ -76,7 +76,7 @@ export function makeEye(app, { measure, measureSoon }) {
 
   const look = (dt, here) => {
     const env = app.scene.environment;
-    if (env && env !== skyFrom) { skyFrom = env; const k = app.scene.environmentIntensity; if (!sky) sky = measure(env) * k; else measureSoon(env, (x) => { sky = x * k; }); }
+    if (env && env !== outEnv) { outEnv = env; const k = app.scene.environmentIntensity; if (!outLum) outLum = measure(env) * k; else measureSoon(env, (x) => { outLum = x * k; }); }
     let target = wanted(here);
     if (!Number.isFinite(target)) target = adapt; if (!Number.isFinite(adapt)) adapt = 1;      // a bad reading must never black out the picture
     // arrived: stays put until the light really changes (a quarter of one step of 255), so a still picture can rest (still.js)
@@ -90,5 +90,5 @@ export function makeEye(app, { measure, measureSoon }) {
     // glow is computed before exposure: scale it back when the camera has opened up for a dim room, or every lamp turns to fog
     if (app.bloom) app.bloom.strength = 0.2 / Math.pow(max(1, written / 0.74), 0.9);
   };
-  return { look, get settled() { return settled; }, get adapt() { return adapt; }, get sky() { return sky; } };
+  return { look, get settled() { return settled; }, get adapt() { return adapt; }, get outLum() { return outLum; } };
 }
