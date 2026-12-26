@@ -336,6 +336,12 @@ function patchChunks(lampShadows) {
   const irr = 'vec3 worldNormal = transformNormalByInverseViewMatrix( normal, viewMatrix );';
   const rad = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
   if (!ep.includes(irr) || !ep.includes(rad)) throw new Error('envmap_physical_pars_fragment layout changed');
+  // Chrome (tricks.js) says so with a roughness of 2 and more; what lies over 2 is how far its mirrored line of sight turns from this pixel to the next. It takes the picture of the room blurred by
+  // just that much (a lobe as wide as the turn: its width goes with the square of the roughness): looked up sharp, every pixel along the edge of a tap's neck met another spot of the room, in rows of dark and light dots (5576, 2796)
+  const head = 'const in vec3 normal, const in float roughness ) {', first = ep.indexOf(head, ep.indexOf('vec3 getIBLRadiance('));
+  if (first < 0) throw new Error('getIBLRadiance layout changed');
+  ep = ep.slice(0, first) + `const in vec3 normal, const in float lzRough ) {
+		bool lzShiny = lzRough < 0.1 || lzRough > 1.5; float roughness = lzRough > 1.5 ? clamp( sqrt( ( lzRough - 2.0 ) * 0.30 ), 0.05, 0.8 ) : lzRough;` + ep.slice(first + head.length);
   ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return lzHeld( giIrradiance( lzFragWorld, worldNormal, lzFragZone ) );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${LZ_MAX_LOD.toFixed(1)}, false );`);
   ep = ep.replace(rad, rad + `\n\t\t\tbool lzPr = lzUseProbe(); vec3 lzGr = giOn > 0.5 && ( ! lzPr || lzFragZone == 1 ) ? giIrradiance( lzFragWorld, reflectVec, lzFragZone ) : vec3( 0.0 );      // (looked up in one place: the text of it is long)\n\t\t\tif ( lzPr ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${LZ_MAX_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
@@ -343,12 +349,12 @@ function patchChunks(lampShadows) {
 					float lzQ = dot( lzG, vec3( 0.333 ) ) / max( lzA, 1e-4 );
 					// the wet bath is its own white room, which the probe in the cabin cannot see: its gloss mirrors its own walls, never the kitchen
 					vec3 lzp = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; bool lzb = all( greaterThan( lzp, lzBathMin ) ) && all( lessThan( lzp, lzBathMax ) );
-					float lzc = lzr < 0.1 ? 0.62 : 0.14;                  // chrome (roughness under 0.1) keeps the light and dark of its surroundings
+					float lzc = lzShiny ? 0.62 : 0.14;                  // chrome (roughness under 0.1) keeps the light and dark of its surroundings
 					lzR = lzb ? lzG * ( 1.0 - lzc + lzc * clamp( dot( lzR, vec3( 0.333 ) ) / max( lzA, 1e-4 ), 0.0, 2.5 ) ) : mix( lzR, lzG * ( 0.55 + 0.45 * clamp( lzR / max( lzA, 1e-4 ), 0.0, 2.5 ) ), smoothstep( 7.0, 16.0, lzQ ) );
 				}
 				// the window itself is held back like a phone's HDR (lzOutGain), but the probe saw it at full strength: a mirror image never outshines the thing itself.
 				// Seen edge-on even black plastic mirrors well, and thin rims by the windows broke up into white dashes
-				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzr < 0.1 ) { float lzn = mix( 1.0, min( 1.0, lzOutGain ), smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) ); lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
+				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzShiny ) { float lzn = mix( 1.0, min( 1.0, lzOutGain ), smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) ); lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
 				if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
 				return lzR; }
 			float lzOcc = 1.0;

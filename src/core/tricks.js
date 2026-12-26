@@ -53,8 +53,6 @@ if ( trick < 1.5 ) { // dust stains on the sealant
 // windshield's far edge broke up into fine streaks that flickered (three adds the bend to the roughness; the width of the mirrored patch goes with its square)
 if ( flake.w > 0.0 ) { float g = max( flake.z * 2.0, 0.0 ); material.roughness = mix( material.roughness, 0.24, 0.6 * flake.w ); material.specularColorBlended += vec3( 0.012, 0.045, 0.150 ) * flake.w * g * g * g; }      // a few flakes in a hundred lie just right and flash blue
 material.clearcoatRoughness = min( pow( pow4( max( clearcoatRoughness, 0.045 ) ) + 0.6 * geometryRoughness * geometryRoughness, 0.25 ), 1.0 );
-#else
-if ( trick > 8.5 ) material.roughness = min( material.roughness, 0.098 );      // three adds the bend within a pixel to the roughness, and at 0.1 the room's light takes a surface for something else than chrome: from two metres away a tap was one or the other from pixel to pixel, in dashed lines along its neck (2796)
 #endif`,
   normal_fragment_maps: `#include <normal_fragment_maps>
 #ifdef USE_CLEARCOAT
@@ -72,8 +70,11 @@ if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition )
 float gz = 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ); gz *= gz;
 if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * trickA.x; pr = mix( pr, vec3( dot( pr, vec3( 0.2126, 0.7152, 0.0722 ) ) ), trickA.y * smoothstep( 1.0, 1.6, pr.b / max( pr.g, 1e-4 ) ) ); clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * ( 0.06 + 0.9 * gz * gz ) ); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
 #else
+if ( trick > 8.5 || trick > 3.5 && trick < 4.5 && trickA.z > 0.0 ) { // a second look at the surroundings, one for both (its text is long): brightwork from straight ahead, chrome blurred by as much as its mirror image turns within the pixel (lightzones.js)
+	bool shiny = trick > 8.5; vec3 to = reflect( - geometryViewDir, geometryNormal ); float turn = max( length( dFdx( to ) ), length( dFdy( to ) ) );
+	vec3 more = getIBLRadiance( geometryViewDir, shiny ? geometryNormal : geometryViewDir, shiny ? 2.0 + turn : 0.75 ); radiance = shiny ? more : mix( radiance, more, trickA.z );
+}
 if ( trick > 3.5 && trick < 4.5 ) { // brightwork
-	if ( trickA.z > 0.0 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryViewDir, 0.75 ), trickA.z );
 	float sl = dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ); vec3 sn = mix( vec3( sl ) * vec3( 0.985, 1.0, 1.03 ), radiance, 0.12 );
 	float sk = max( sl, 1e-4 ) / 0.35; sn *= pow( sk, trickA.x ) * trickA.y; radiance = sn / ( 1.0 + dot( sn, vec3( 0.333 ) ) * 0.52 );   // soft shoulder: sky gaps stay below bloom
 } else if ( trick > 7.5 && trick < 8.5 ) radiance /= 1.0 + dot( radiance, vec3( 0.333 ) ) / trickA.y;      // coloured lens: seen edge-on it mirrors the white sky, but its own colour still shows (5911)
