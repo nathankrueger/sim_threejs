@@ -79,6 +79,29 @@ void main() {
 	gl_FragColor = vec4( sum / all );
 }`;
 
+/** Shadow times picture. Along the edge of a thing a pixel's colour is a mixture of what stands in front and what lies behind, but its depth, and with it its shadow, belongs to only one of the two: before a
+ *  wall in shadow every black edge (TV, closet) got a row of bright dashes. There the two shadows are mixed in the same parts as the two colours; what both look like is read from the four pixels around. */
+const APPLY = `varying vec2 vUv; uniform sampler2D tDiffuse, tAO; uniform highp sampler2D tNormal; uniform float intensity; uniform vec4 wb;
+${CLEAN}
+vec3 seenAt( ivec2 p ) { vec3 c = texelFetch( tDiffuse, p, 0 ).rgb; return vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ); }
+void main() {
+	ivec2 p = ivec2( gl_FragCoord.xy ), size = textureSize( tNormal, 0 ) - 1; vec3 c = seenAt( p ); float ao = 1.0;
+	if ( intensity > 0.0 ) {
+		ivec2 q[ 4 ] = ivec2[ 4 ]( ivec2( min( p.x + 1, size.x ), p.y ), ivec2( max( p.x - 1, 0 ), p.y ), ivec2( p.x, min( p.y + 1, size.y ) ), ivec2( p.x, max( p.y - 1, 0 ) ) );
+		float z = texelFetch( tNormal, p, 0 ).w; vec4 far = vec4( texelFetch( tNormal, q[ 0 ], 0 ).w, texelFetch( tNormal, q[ 1 ], 0 ).w, texelFetch( tNormal, q[ 2 ], 0 ).w, texelFetch( tNormal, q[ 3 ], 0 ).w );
+		float lo = min( z, min( min( far.x, far.y ), min( far.z, far.w ) ) ), hi = max( z, max( max( far.x, far.y ), max( far.z, far.w ) ) ); ao = texelFetch( tAO, p, 0 ).r;
+		if ( hi - lo > 0.012 * hi ) { // an edge: more than 1.2 % of the distance from one pixel to the next
+			float mid = 0.5 * ( lo + hi ), n = 0.0, away = - 1.0, front = 1.0, back = 0.0; vec3 B = vec3( 0.0 ), F = vec3( 0.0 ), k[ 4 ];
+			for ( int i = 0; i < 4; i ++ ) { k[ i ] = seenAt( q[ i ] ); if ( far[ i ] > mid ) { B += k[ i ]; back += texelFetch( tAO, q[ i ], 0 ).r; n += 1.0; } }
+			if ( n > 0.0 ) { B /= n; back = z > mid ? ao : back / n;
+				for ( int i = 0; i < 4; i ++ ) if ( far[ i ] <= mid ) { vec3 d = k[ i ] - B; float e = dot( d, d ); if ( e > away ) { away = e; F = k[ i ]; front = texelFetch( tAO, q[ i ], 0 ).r; } }      // of what stands in front, the pixel least like the back: the others may be mixtures themselves
+				if ( z <= mid ) front = ao;
+				float r = away >= 0.0 ? dot( c - F, B - F ) / max( away, 1.0e-9 ) : dot( c, B ) / max( dot( B, B ), 1.0e-9 ); ao = mix( front, back, away >= 0.0 ? clamp( r, 0.0, 1.0 ) : min( r, 1.0 / max( r, 1.0e-3 ) ) ); }      // a wire: nothing of its own colour near it
+		}
+	}
+	gl_FragColor = vec4( develop( c, wb ) * mix( 1.0, ao, intensity ), 1.0 );
+}`;
+
 export class AmbientPass extends GTAOPass {
   constructor(scene, camera, w, h, { depthTexture, whiteBalance, canFloat = false }) {
     super(scene, camera, w, h, { depthTexture });
@@ -92,10 +115,9 @@ export class AmbientPass extends GTAOPass {
     Object.assign(g, { name: 'aoSearch', fragmentShader: SEARCH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); if (canFloat) g.defines.FAR = 1; g.uniforms.tNormal.value = this.normalTarget.texture; g.uniforms.tFar = { value: this.far?.texture || null };
     Object.assign(p, { name: 'aoSmooth', fragmentShader: SMOOTH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); p.uniforms.tNormal.value = this.normalTarget.texture; p.uniforms.way = { value: new THREE.Vector2() }; p.uniforms.depthPhi = { value: 20 };      // 5 cm off the surface: not the same one
     this.rows = this.gtaoRenderTarget.clone();
-    this.lastMat = new THREE.ShaderMaterial({ ...quad, name: 'aoApply', uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse, tAO; uniform float intensity; uniform vec4 wb;\n${CLEAN}
-        void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( develop( vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ), wb ) * mix( 1.0, texture2D( tAO, vUv ).r, intensity ), 1.0 ); }` });
-    this.lastMat.uniforms.wb.value = whiteBalance; this.lastMat.uniforms.tAO.value = this.pdRenderTarget.texture; this.setSize(w, h);
+    this.lastMat = new THREE.ShaderMaterial({ ...quad, name: 'aoApply', uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, tNormal: { value: this.normalTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
+      fragmentShader: APPLY });
+    this.lastMat.uniforms.wb.value = whiteBalance; this.lastMat.uniforms.tAO.value = this.pdRenderTarget.texture; this.lastMat.uniforms.tNormal.value = this.normalTarget.texture; this.setSize(w, h);
   }
   /** the depth of the picture that is being worked on (it changes between two buffers) */
   set depth(t) { this.depthTexture = this.gtaoMaterial.uniforms.tDepth.value = this.normalMat.uniforms.tDepth.value = this.smallMat.uniforms.tDepth.value = t; }
