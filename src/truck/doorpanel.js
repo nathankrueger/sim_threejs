@@ -39,10 +39,10 @@ const SPEC = {
     grille: [[-0.270, 1.162], [-0.118, 1.142], [-0.130, 0.975], [-0.306, 0.984], [-0.340, 1.038]], strip: [[-0.284, 1.129], [-0.121, 1.113]], bo: [-0.254, 1.1435],
   },
   rear: {
-    xr: -0.984, xf: -0.074, arm: [-0.950, -0.694], recess: [-0.652, -0.567], seamR: -0.924, seam: [0.052, 0.052],
-    rim: [[-0.702, YB], [-0.236, YB]], rimR: 0, out: [[-0.702, 1.169], [-0.236, 1.169]], outR: 0,
-    deck: [-0.557, -0.262], cup: -0.688,
-    pocket: [[-0.766, 1.165], [-0.735, 1.062], [-0.318, 1.064], [-0.286, 1.170]], pocketR: [0.012, 0.03, 0.008, 0.01],
+    xr: -0.984, xf: -0.074, arm: [-0.950, -0.629], recess: [-0.587, -0.502], seamR: -0.924, seam: [0.052, 0.052],
+    rim: [[-0.637, YB], [-0.236, YB]], rimR: 0, out: [[-0.637, 1.169], [-0.236, 1.169]], outR: 0,
+    deck: [-0.492, -0.262], cup: -0.623,
+    pocket: [[-0.690, 1.165], [-0.659, 1.062], [-0.318, 1.064], [-0.286, 1.170]], pocketR: [0.012, 0.03, 0.008, 0.01],
     step: [[-0.318, 1.064], [-0.385, 0.968]], field: [[-0.334, 0.930], [-0.130, 0.926]],
     front: [[-0.092, 0.944], [-0.0785, 1.141], [-0.0755, 1.200]], mapR: [[-0.560, 0.836], [-0.612, 0.968]],
     grille: [[-0.232, 1.150], [-0.120, 1.136], [-0.128, 0.975], [-0.262, 0.982], [-0.288, 1.030]], strip: [[-0.246, 1.119], [-0.122, 1.106]], bo: [-0.216, 1.133],
@@ -274,7 +274,14 @@ function buildKit(kind, S, x1) {
     add(mould(arcs(pts, 0.03, true, 0.0002), [], shellN, { roll: 0.006, skirt: (x, y) => Math.max(-0.035, base - skin(y, x) + 0.012), cell: 0.05, tol: 0.0006, turn: 0.6, min: 0.006 }), TM.paint(), 'doorInnerShell');
     const q = 0.030, sp = arcs([[-len + q, y0 + q * 0.7], [-q, y0 + q * 0.7], [-q, belt(-q) - 0.03], [-len + q, belt(-len + q) - 0.03]], [0.05, 0.100, 0.05, 0.05], true, 0.00025); add(cord(dense(sp, 0.12, true).map(([x, y]) => [x, y, shellN(x, y) + 0.004]), 0.0075), PM.pocket(), 'doorSeal');
   }
+  if (!front) { for (const [geo, , name] of K.parts) if (!/InnerShell|Seal$/.test(name)) lift(geo); K.plate.y += RAISE; }
   return K;
+}
+/** In the rear doors armrest and grip lie 23 mm higher than in front (5488). Both kinds are drawn with the same heights; here the band from the pocket's top to the padded field moves up, the leather above it gives way. */
+const RAISE = 0.023;
+function lift(geo) {
+  const p = geo.attributes.position, n = geo.attributes.normal, up = (y) => RAISE * ss(1.150, 1.168, y) * ss(1.360, 1.285, y);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = up(y); if (!d) continue; p.setY(i, y + d); const k = 1 + (up(y + 0.0005) - up(y - 0.0005)) / 0.001, a = n.getX(i), b = n.getY(i) / k, c = n.getZ(i), l = Math.hypot(a, b, c); n.setXYZ(i, a / l, b / l, c / l); }
 }
 /** offset a convex polygon outward */
 function growPoly(P, d) { const n = P.length; let cx = 0, cy = 0; P.forEach((p) => { cx += p[0] / n; cy += p[1] / n; }); return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], N = (q, r) => { let x = r[1] - q[1], y = -(r[0] - q[0]); const l = Math.hypot(x, y); x /= l; y /= l; return x * (q[0] - cx) + y * (q[1] - cy) < 0 ? [-x, -y] : [x, y]; }, u = N(a, p), v = N(p, b), k = 1 / (1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + (u[0] + v[0]) * k * d, p[1] + (u[1] + v[1]) * k * d]; }); }
