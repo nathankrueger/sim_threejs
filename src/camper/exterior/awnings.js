@@ -12,104 +12,22 @@
 //    strut runs from the wall to the elbow. Light strips: along the roll and under the cloth's rail on the wall.
 // Motion is staged: motor spin-up + unlatch → eased travel → lock → fabric settle.
 import * as THREE from 'three';
-import { far } from '../../core/far.js';
 import { CAMPER } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, tube, mergeGeometries } from '../../core/geom.js';
 import { Actuator, ease, seg } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { toneLoop, noiseLoop, playSfx } from '../../core/audio.js';
-import { createLight, lampDaylight } from '../../core/lights.js';
-import { put as write, STRIP } from '../../core/shaderdata.js';
-import { signalGain } from '../../core/outgain.js';
 import { markDynamic } from './merge.js';
+import { twoSided, valance, charcoal, updateFabricGlow, Sheet, Settle, touch, WHITE, GREY, WRAP } from './awning-cloth.js';
+import { Strips } from './awning-strips.js';
 import { bodyHalfWidth, rearOut } from './contour.js';
-import { roundQuad, ringLoft } from './util.js';
+import { roundQuad, ringLoft, sealantMat } from './util.js';
+import { roofYAt } from './shell.js';
 import { pipe, boltGeo } from './rear-fittings.js';
 import { softEdges } from './rear-steps.js';
 
 const C = CAMPER;
-
-// ---------------------------------------------------------------------------
-// Fabric, both sides of the picture in metres: the tones and the ripple of the stripes' edges, 12 cm long and 8 mm high (they come off one loom), after 5603; where the stripes lie after
-// the owner's night photo of 2026-12-24, which shows both cloths whole: measured along the solved cloth, the two agree to 3 cm.
-const CLOTH = { wide: 1.2, long: 2.35 };
-let fabricTex = null;
-function fabricTexture() {
-  if (fabricTex) return fabricTex;
-  const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  far('awningCloth', [CLOTH.long], (px) => g.putImageData(new ImageData(px, W, H), 0, 0));                    // painted by another core
-  fabricTex = new THREE.CanvasTexture(c);
-  fabricTex.colorSpace = THREE.SRGBColorSpace; fabricTex.anisotropy = 8;
-  fabricTex.wrapS = THREE.RepeatWrapping;
-  return fabricTex;
-}
-const glowMats = [];
-/** The outside of the cloth is one dark grey, as on the unrolled roller and the valance (8330). */
-const DARK = 0x4e5157, WRAP = 0xf0efea, charcoal = () => (charcoal.m ||= new THREE.MeshStandardMaterial({ name: 'awningOutside', color: DARK, roughness: 0.88, side: THREE.BackSide }));
-/** Wound up, the roll shows white: its last turn, which lies next to the wall when the cloth is out (`wrap` metres; inferred from the white rolls in 2824 and 5813 and the picture in the maker's manual). */
-const WHITE = new THREE.Color(WRAP), GREY = new THREE.Color(DARK);
-function outside(wrap) {
-  const n = 256, d = new Uint8Array(n * 4), c = [WRAP, DARK].map((h) => [h >> 16, (h >> 8) & 255, h & 255, 255]); for (let i = 0; i < n; i++) d.set(c[(i + 0.5) / n * CLOTH.long < wrap ? 0 : 1], i * 4);
-  const t = new THREE.DataTexture(d, 1, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  return markDynamic(new THREE.MeshStandardMaterial({ name: 'awningOutside', map: t, roughness: 0.88, side: THREE.BackSide }));
-}
-function fabricMaterial(wide, glowMap = true) {
-  const t = fabricTexture().clone(); t.repeat.set(wide / CLOTH.wide, 1); t.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.FrontSide });
-  if (glowMap) { m.emissiveMap = t; m.emissive = new THREE.Color(0xfff6e8); m.emissiveIntensity = 0; glowMats.push(m); markDynamic(m); }
-  return m;
-}
-/** Two-sided fabric: underside (FrontSide, faces down) striped & sun-translucent; top charcoal, white next to the wall. `sheet.shown(m)`: metres of cloth off the roller, so that the stripes stay where they are woven. */
-function twoSided(sheet, wide, wrap) {
-  const under = fabricMaterial(wide); sheet.mesh.material = under;
-  const over = outside(wrap), top = new THREE.Mesh(sheet.geo, over);
-  top.castShadow = true; top.frustumCulled = false;
-  sheet.mesh.add(top);
-  sheet.top = top; sheet.shown = (m) => { under.map.repeat.y = over.map.repeat.y = Math.min(1, m / CLOTH.long); };
-  return sheet;
-}
-export function updateFabricGlow(sunElevation) {
-  const k = Math.max(0, Math.sin(sunElevation)) * 0.22;
-  for (const m of glowMats) m.emissiveIntensity = k;
-}
-
-/** Inside of the valance: the same cloth with the light behind it. */
-function valance() { const m = new THREE.MeshStandardMaterial({ color: 0x9a958b, roughness: 0.88, side: THREE.FrontSide }); m.emissive = new THREE.Color(0xa8a59d); m.emissiveIntensity = 0; glowMats.push(m); markDynamic(m); return m; }
-
-/** Grid fabric sheet updated each frame from a corner function. */
-class Sheet {
-  constructor(nu, nv, material) {
-    this.nu = nu; this.nv = nv;
-    this.geo = new THREE.PlaneGeometry(1, 1, nu, nv); for (const k of ['position', 'normal']) this.geo.attributes[k].usage = THREE.DynamicDrawUsage;
-    this.mesh = new THREE.Mesh(this.geo, material);
-    this.mesh.castShadow = true; this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
-  }
-  /** f(u,v) → [x,y,z] for u,v in [0,1]. */
-  update(f) {
-    const p = this.geo.attributes.position;
-    let i = 0;
-    for (let iv = 0; iv <= this.nv; iv++) {
-      for (let iu = 0; iu <= this.nu; iu++) {
-        const [x, y, z] = f(iu / this.nu, 1 - iv / this.nv);
-        p.setXYZ(i++, x, y, z);
-      }
-    }
-    p.needsUpdate = true;
-    this.geo.computeVertexNormals();
-  }
-}
-
-/** Where cloth drawn from A touches a roll round C from above: [across, up] all of them. Give it 1.5 mm less than the roll measures: a hairline of the lit underside showed over it, as a row of dots. */
-const touch = (A, C, r) => { const dx = A[0] - C[0], dy = A[1] - C[1], a = Math.atan2(dy, dx), b = Math.acos(Math.min(1, r / Math.hypot(dx, dy))), k = Math.sin(a + b) > Math.sin(a - b) ? a + b : a - b; return [C[0] + r * Math.cos(k), C[1] + r * Math.sin(k)]; };
-
-// Damped settle oscillator (fabric/arms bounce after locking)
-class Settle {
-  constructor() { this.t = 99; this.amp = 0; }
-  kick(amp = 1) { this.t = 0; this.amp = amp; }
-  tick(dt) { this.t += dt; return this.amp * Math.exp(-this.t * 3.2) * Math.sin(this.t * 13); }
-}
 
 function motorSound(object) {
   const whine = toneLoop({ type: 'sawtooth', frequency: 150, gain: 0.07, filter: { type: 'bandpass', frequency: 900, Q: 2 }, object, zone: 'any', refDistance: 1.4 });
@@ -119,13 +37,13 @@ function motorSound(object) {
   };
 }
 
-const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xe2dbc6, roughness: 0.40 })); // ivory ABS, clearly yellower than the shell beside it (1370, 9458, 5813)
+const creamMat = () => (creamMat.m ||= new THREE.MeshStandardMaterial({ color: 0xe3dfd1, roughness: 0.40 }));      // ivory ABS, a tenth less blue than the shell beside it (read in 9458, 2824, 8489 and 5911)
 const whiteVinyl = () => (whiteVinyl.m ||= new THREE.MeshStandardMaterial({ color: 0xf0efea, roughness: 0.62 }));
 
-/** N flat bars of one cross-section drawn as a single instanced mesh. */
+/** N bars of one cross-section, 1 m long along y, drawn as a single instanced mesh. */
 class Bars {
-  constructor(n, wide, thick, material) {
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(wide, 1, thick), material, n);
+  constructor(n, geometry, material) {
+    this.mesh = new THREE.InstancedMesh(geometry, material, n);
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     markDynamic(this.mesh);
     this.m = new THREE.Matrix4(); this.x = new THREE.Vector3(); this.y = new THREE.Vector3(); this.z = new THREE.Vector3(); this.c = new THREE.Vector3();
@@ -139,49 +57,6 @@ class Bars {
     this.mesh.setMatrixAt(i, this.m); this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
-
-/**
- * LED strips (night photo): a flat band of milky silicone, 14 mm wide (inferred), cool white, with a hint of its single LEDs, 30 to the metre. The pieces [end, end, where the light goes, light
- * per metre against the others, where the band faces] move with the arms; the same table tells every surface outdoors how much light arrives from them (lzStrips in core/lightzones.js). One lamp per awning.
- */
-const COOL = 0xaab0ff;                                                       // so that the white wall comes out as in the photo, 177 : 180 : 226
-class Strips {
-  constructor(n, row, side) {
-    this.n = n; this.row = STRIP + row; this.side = side; this.pieces = []; const idx = [], G = this.geo = new THREE.BufferGeometry();
-    for (const [k, m] of [['position', 3], ['normal', 3], ['uv', 2]]) G.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 8 * m), m).setUsage(THREE.DynamicDrawUsage));
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const o = i * 8 + k; idx.push(o, o + 1, o + 5, o, o + 5, o + 4); } G.setIndex(idx);
-    this.mesh = markDynamic(new THREE.Mesh(G, mat('powderWhite'))); this.mesh.name = 'awningStrips'; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
-    const g = new THREE.BufferGeometry(), uv = [], id = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 24), 3).setUsage(THREE.DynamicDrawUsage));
-    for (let i = 0; i < n; i++) { for (const x of [0, 0.5, 0.5, 1]) uv.push(x, 0, x, 1); for (let k = 0; k < 3; k++) { const o = i * 8 + k * 2; id.push(o, o + 2, o + 3, o, o + 3, o + 1); } } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 24).fill(1), 3)); g.setIndex(id);      // (normals only so that it shares the shader of the markers' glow, lights.js)
-    this.halo = markDynamic(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, map: softDot(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }))); Object.assign(this.halo, { name: 'awningGlare', frustumCulled: false, visible: false, raycast: () => {} }); this.halo.userData.noPick = true; this.mesh.add(this.halo);
-  }
-  set(pieces) {
-    this.pieces = pieces; this.moved = (this.moved ?? 0) + 1; const { position: P, normal: N, uv: U } = this.geo.attributes, t = new THREE.Vector3(), w = new THREE.Vector3(), f = new THREE.Vector3(), q = new THREE.Vector3();
-    pieces.forEach(([a, b, light, , face = light], i) => { t.subVectors(b, a); const L = t.length(); t.divideScalar(L); w.crossVectors(t, face).normalize(); f.crossVectors(w, t);
-      for (const e of [0, 1]) [[-0.0070, 0, -1.4], [-0.0048, 0.0062, -0.4], [0.0048, 0.0062, 0.4], [0.0070, 0, 1.4]].forEach(([x, y, n], k) => { const o = i * 8 + e * 4 + k; q.copy(e ? b : a).addScaledVector(w, x).addScaledVector(f, y); P.setXYZ(o, q.x, q.y, q.z); q.copy(f).addScaledVector(w, n).normalize(); N.setXYZ(o, q.x, q.y, q.z); U.setXY(o, k / 3, e * L * 30); }); });
-    P.needsUpdate = N.needsUpdate = U.needsUpdate = true;
-  }
-  /** Glare: a lit strip looks much wider than it is, and from far away a band 14 mm wide would break up into dashes. A soft ribbon 8 cm wide lies on each, always turned to the eye, its
-      brightness that of the exposure: a broad white band by night (photo), next to nothing by day. */
-  glare(app) {
-    const lit = this.halo.visible = this.fx.on && this.fx.dim > 0 && !app.explode?.active; if (!lit) return; this.halo.material.color.set(0xe6e9ff).multiplyScalar(Math.min(0.70, 2.3 * signalGain.value) * this.fx.dim * lampDaylight() ** 1.5);
-    const eye = this.mesh.worldToLocal(app.camera.getWorldPosition(new THREE.Vector3())), key = eye.toArray().join() + this.moved; if (key === this.key) return; this.key = key;
-    const P = this.halo.geometry.attributes.position, t = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), R = 0.040;
-    this.pieces.forEach(([a, b], i) => { t.subVectors(b, a).normalize(); n.copy(eye).sub(a).addScaledVector(t, -q.copy(eye).sub(a).dot(t)).normalize(); w.crossVectors(n, t);      // t along it, n toward the eye
-      [[a, -R], [a, 0], [b, 0], [b, R]].forEach(([e, d], k) => { for (const j of [0, 1]) { q.copy(e).addScaledVector(t, d).addScaledVector(n, 0.020).addScaledVector(w, j ? R : -R); P.setXYZ(i * 8 + k * 2 + j, q.x, q.y, q.z); } }); });
-    P.needsUpdate = true;
-  }
-  /** into the table the shaders read; before every picture, for the rig may have moved */
-  tell() { if (!this.fx?.on || !this.fx.dim) return; const M = this.mesh.matrixWorld, v = new THREE.Vector3(); this.pieces.forEach(([a, b, f, k = 1], i) => { v.copy(a).applyMatrix4(M); write(this.row + i, 0, v.x, v.y, v.z, k); v.copy(b).applyMatrix4(M); write(this.row + i, 1, v.x, v.y, v.z, this.side === 1 ? f.z : -f.x); }); }
-  lamp(app, o, stowed) {
-    const fx = createLight({ group: 'Lights', kind: 'spot', color: COOL, lensColor: 0xeef0ff, distance: 14, lenses: [this.mesh], lensGlow: GLOW, stowed, ...o }), u = fx.light.userData; this.fx = fx;
-    fx.lensMat.emissiveMap = ledRow(); u.strips = [this.row, this.n, this.side]; u.bounce = BOUNCE; app.onUpdate(() => { this.tell(); this.glare(app); }); return fx;
-  }
-}
-const GLOW = 5, BOUNCE = [5, 5, 5];                                  // what cloth, walls and ground throw back is in the baked light
-function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.10, 225], [0.22, 84], [0.45, 26], [0.72, 6], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-function ledRow() { if (ledRow.t) return ledRow.t; const n = 64, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) d.fill(255 * (0.62 + 0.38 * Math.exp(-((((i + 0.5) / n - 0.5) / 0.16) ** 2))), i * 4, i * 4 + 4);
-  const t = ledRow.t = new THREE.DataTexture(d, 1, n); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
 /** `at(t)`: puts the awning there at once, 0 in, 1 out (tests/awning.test.mjs). */
 function awningApi(app, id, act, motor, posed) {
@@ -203,7 +78,7 @@ function sideAwning(app, group) {
   const x0 = -1.725, x1 = 1.150, L = x1 - x0, xm = (x0 + x1) / 2;     // between the heads (5546, 2824, 9458, 1370)
   // Stowed, one flat unit 15 cm high: the roll from y 3.23 down to 3.15, a dark line, and right under it, almost flush, the folded arms down to 3.08. The range vent below it stays free (9458, 5546)
   const yRoll = 3.190, zRoll = 1.320, R0 = 0.040, R1 = 0.036;         // the roll's axis; wound, it reaches z 1.36
-  const yArm = 3.1135, zArm = 1.277, yRail = 3.247;                   // where the arms hinge on the wall; where the cloth hangs
+  const yArm = 3.1135, zArm = 1.300, yRail = 3.247;                   // where the arms hinge on the wall; where the cloth hangs
   const zW = bodyHalfWidth(0, yRoll), wall = (x) => bodyHalfWidth(x, yArm - 0.04);      // wall at the awning line; toward the front, where the seam lies higher, it stands 1.4 cm further out at the arms' height
   // Out, solved from the lit strips in the night photo (camera from 11 points of the rig, strips met within 2.4 px of 497): 2.15 m, 5.25 degrees down, the elbows 16 cm under the straight line, as in the manual's side view
   const P = 2.15, PITCH = THREE.MathUtils.degToRad(5.25), HANG = 0.16;
@@ -241,7 +116,12 @@ function sideAwning(app, group) {
   // valance: hangs in front of the roll, 24 cm (night photo: its lit inside shows beyond the roll)
   const flap = new Sheet(28, 5, valance()); { const o = new THREE.Mesh(flap.geo, charcoal()); o.castShadow = true; o.frustumCulled = false; flap.mesh.add(o); } root.add(markDynamic(flap.mesh));
   // arms: folded, the elbows leave a gap of 8 cm above the kitchen window (9458)
-  const inner = new Bars(2, 0.030, 0.064, white), outer = new Bars(2, 0.030, 0.066, white);
+  // Folded, the two pieces of an arm lie side by side; all pins stand so that they are parallel then, SIDE to either side of the elbow's, and both run on past it. The outer one is a shell: a high flat face in
+  // front, rounded off inward below, so that from below only a narrow foot with the tape is level (3128, 6070, 9458)
+  const SIDE = 0.0128, PAST = 0.024, shell = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.0113, 0.0325], [0.0335, 0.0325], [0.0345, 0.0310], [0.0345, -0.0100], [0.0320, -0.0180], [0.0250, -0.0255], [0.0120, -0.0325], [-0.0113, -0.0325]].map(([o, h]) => new THREE.Vector2(o, -h))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateX(-Math.PI / 2);
+  const inner = new Bars(2, new THREE.BoxGeometry(0.0235, 1, 0.064), white), outer = new Bars(2, shell, white);
+  // where the tape changes over from one piece to the other it hangs down in a loop (3128, 6070, 9458)
+  const loops = markDynamic(new THREE.InstancedMesh(new THREE.TorusGeometry(SIDE + 0.0030, 0.0030, 6, 22).rotateX(Math.PI / 2), mat('rubberBlack'), 2)); loops.name = 'awningLoops'; loops.frustumCulled = false; root.add(loops);
   const elbows = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.060, 18), white, 6);
   elbows.castShadow = true; elbows.frustumCulled = false; markDynamic(elbows);
   root.add(inner.mesh, outer.mesh, elbows);
@@ -267,15 +147,17 @@ function sideAwning(app, group) {
     flap.mesh.visible = d > 0.26; const drop = 0.235 * seg(d, 0.26, 0.85);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (L - 0.07), wv = Math.sin(a * 17) * 0.6 + Math.sin(a * 39 + 1) * 0.4; return [xm + a * (1 - 0.016 * q * q), ry + 0.004 - drop * q + 0.004 * q * wv, rz + r + 0.003 + 0.010 * q * q * wv]; });
     const fa = -0.50 - tilt, fy = -Math.cos(fa), fz = Math.sin(fa), lit = [[x0 + 0.036, x1 - 0.036].map((x) => new THREE.Vector3(x, ry + fy * (r - 0.0003), rz + fz * (r - 0.0003))).concat([new THREE.Vector3(0, fy, fz)])];
-    const by = yArm - yRoll, bz = 0.019;                                          // the arms' joints on the heads, under the roll
+    const by = yArm - yRoll, bz = zArm + 2 * SIDE - zRoll;                                          // the arms' joints on the heads, under the roll
     arms.forEach((a, i) => {
       const A = new THREE.Vector3(a.xa, yArm, zArm), B = new THREE.Vector3(a.xb, ry + by * Math.cos(tilt) - bz * Math.sin(tilt), rz + by * Math.sin(tilt) + bz * Math.cos(tilt));
       const dx = B.x - A.x, dz = B.z - A.z, h = Math.hypot(dx, dz), m = (a.la * a.la - a.lb * a.lb + h * h) / (2 * h), s = a.dir * Math.sqrt(Math.max(0, a.la * a.la - m * m));      // two circles round the hinges meet in the elbow
       const E = new THREE.Vector3(A.x + (dx * m + dz * s) / h, 0, A.z + (dz * m - dx * s) / h); E.y = THREE.MathUtils.lerp(A.y, B.y, THREE.MathUtils.clamp((E.z - A.z) / (B.z - A.z), 0, 1)) - HANG * d / P + wob * 0.02;
-      inner.set(i, A, E, UP); outer.set(i, E, B, UP); lit.push(under(A, E, 0.055, 0.042, 0.032), under(E, B, 0.042, 0.026, 0.033));
-      joint(i, E, 0.026); joint(2 + i, A, 0.022); joint(4 + i, B, 0.0148);
+      const along = (a1, b1) => b1.clone().sub(a1).setY(0).normalize(), t1 = along(A, E), t2 = along(E, B), off = (t) => new THREE.Vector3(t.z, 0, -t.x).multiplyScalar(SIDE * a.dir);
+      const E1 = E.clone().add(off(t1)).addScaledVector(t1, PAST), E2 = E.clone().add(off(t2)).addScaledVector(t2, -PAST);
+      inner.set(i, A, E1, UP); a.dir > 0 ? outer.set(i, B, E2, UP) : outer.set(i, E2, B, UP); lit.push(under(A, E1, 0.055, 0.044, 0.032), under(E2, B, 0.044, 0.026, 0.0325));      // (which way round: its face looks out)
+      loops.setMatrixAt(i, _m.makeTranslation(E.x + t1.x * 0.004, E.y - 0.0345, E.z + t1.z * 0.004)); joint(i, E, 0.0145); joint(2 + i, A, 0.022); joint(4 + i, B, 0.0148);
     });
-    elbows.instanceMatrix.needsUpdate = true; strips.set(lit); light?.setDim(seg(d, 0.03, 0.30)); strips.tell();
+    elbows.instanceMatrix.needsUpdate = loops.instanceMatrix.needsUpdate = true; strips.set(lit); light?.setDim(seg(d, 0.03, 0.30)); strips.tell();
   };
   const motor = motorSound(roll);
   light = strips.lamp(app, { id: 'ext.awningLed.side', label: 'Side awning LED lights', parent: front, position: [0, -0.036, -0.022], intensity: 1.25 }, () => ext < 0.02); light.light.userData.lensHalf = new THREE.Vector3(L / 2 - 0.04, 0.005, 0.005);
@@ -304,6 +186,18 @@ function wrinkles() {
   const w = 128, h = 512, L = 1.664, d = new Uint8Array(w * h * 4), H = (i, j) => { const u = i / w * Math.PI * 2, y = j / h * L, e = Math.min(y, L - y), a = Math.max(0, 1 - e / 0.32) ** 1.4 * Math.min(1, e / 0.02), t = (y < L / 2 ? y : L - y) * 24; return a * 0.0026 * (Math.sin(2 * u - t) + 0.55 * Math.sin(5 * u - t * 1.7 + 1) + 0.3 * Math.sin(9 * u - t * 2.3 + 2)); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const sx = (H(i + 1, j) - H(i - 1, j)) / (2 * 0.333 / w), sy = (H(i, Math.min(h - 1, j + 1)) - H(i, Math.max(0, j - 1))) / (2 * L / h), n = 1 / Math.hypot(sx, sy, 1); d.set([127.5 - 127.5 * sx * n, 127.5 - 127.5 * sy * n, 127.5 + 127.5 * n, 255], (j * w + i) * 4); }
   const t = new THREE.DataTexture(d, w, h); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+/** What the arm hangs on: a sheet 15 cm wide on the wall, narrower over the roof's rounded edge and 9 cm forward on the roof, where four screws and its front edge lie under sealant (5614; 8489 shows its
+ * outer bolts, 5813 the inner one). Seen whole on the driver's side; that the other one is its mirror image is inferred from its edge beside the head (5813). */
+function rearPlate(put, xw, s, steel) {
+  const xF = -2.0290, rows = [[3.1780, 0.8850, 1.0350], [3.2560, 0.8850, 1.0350]], P = [], I = [], M = (g, m) => new THREE.Mesh(g, m);
+  for (const [y, a, b] of rows) for (const z of [a, b]) P.push([xw - 0.0032, y, z]);
+  for (const x of [-2.1215, -2.1190, -2.1130, -2.1040, -2.0920, -2.0780, -2.0560, xF]) { const k = Math.min(1, (x + 2.1215) / 0.018); for (const z of [0.8850 + 0.027 * k, 1.0350 - 0.023 * k]) P.push([x - 0.0026 * (1 - k), roofYAt(x, s * z) + 0.0026, z]); }
+  for (let r = 0; r + 3 < P.length; r += 2) I.push(...(s > 0 ? [r, r + 1, r + 2, r + 1, r + 3, r + 2] : [r, r + 2, r + 1, r + 1, r + 2, r + 3]));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(([x, y, z]) => [x, y, s * z]), 3)); g.setIndex(I); g.computeVertexNormals(); put(M(g, mat('powderWhite')), 0, 0, 0).name = 'awningRoofPlate';
+  for (const [y, z] of [[3.1940, 0.8980], [3.2145, 1.0080], [3.2500, 0.9900]]) put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, y, s * z);
+  const dab = (x, z, a, b) => new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(a, 0.0045, b).translate(x, roofYAt(x, s * z) + 0.0024, s * z), dabs = [dab(xF, 0.962, 0.0065, 0.050)]; for (const x of [-2.0450, -2.0800]) for (const z of [0.9350, 0.9900]) dabs.push(dab(x, z, 0.0130, 0.0095));
+  put(M(mergeGeometries(dabs), sealantMat()), 0, 0, 0).name = 'sealant';
 }
 function rearAwning(app, group) {
   const zA = [-0.956, 0.961];                      // arm planes (5813 and 5597 agree)
@@ -339,8 +233,7 @@ function rearAwning(app, group) {
     put(box(0.0180, y1 - y0, 0.0620), xw - 0.0390, (y0 + y1) / 2, z); put(rbox(0.0100, y1 - y0, 0.0450, white, { r: 0.0035 }), xw - 0.0500, (y0 + y1) / 2, z); put(box(0.0290, 0.150, 0.0640), xw - 0.0425, 3.1700, z);
     for (const [ya, yb] of [[3.266, 3.232], [3.142, 3.166]]) { const a = [xw + (ya > 3.2 ? 0.010 : -0.001), ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     put(box(0.003, 0.070, 0.040), xw - 0.0290, 3.199, z); put(box(0.030, 0.050, 0.050), xw - 0.0155, 2.10, z);      // zigzag strap at the top, spacer block half way
-    // the strap's foot beside the roller, one bolt
-    put(box(0.004, 0.046, 0.036), xw - 0.002, 3.196, z - s * 0.062); put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, 3.194, z - s * 0.064);
+    rearPlate(put, xw, s, steel);
     // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
     { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
       put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.549, z - 0.047); }
