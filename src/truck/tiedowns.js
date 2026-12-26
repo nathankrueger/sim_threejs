@@ -15,12 +15,12 @@ const CORNERS = [
   { name: 'front', top: [1.188, 1.131], at: [1.364, 0.598, 1.121], end: 1 },      // solved: hook from 3061, 5683, 2824, 9458 (7 mm), plate from 5683, 8489, 1370, 2824, 9458 (15 mm)
   { name: 'rear', top: [-1.095, 1.105], at: [-1.148, 0.570, 1.150], end: -1 },
 ];
-const SLOT = 0.064;
+const SLOT = 0.064, TAB = 0.028;                                                                                   // TAB: half the width of the camper's tab (2824: 56 mm, 5683: 57, 3061: 54)
 
 export function buildTiedowns(root) {
   const td = new THREE.Group(); td.name = 'tiedowns'; root.add(td);
   const powder = outdoors(new THREE.MeshStandardMaterial({ name: 'torkliftBlack', color: 0x121213, metalness: 0.3, roughness: 0.55 })), steel = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownStainless', color: 0xc6c6c2, metalness: 0.85, roughness: 0.32 }));
-  const galv = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownTab', color: 0x9b9d9c, metalness: 0.6, roughness: 0.5 })), dark = TM.blackOut();
+  const white = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownTab', color: 0xd9d7cf, roughness: 0.5 })), dark = TM.blackOut();      // painted white like the camper (2824, 5683)
   // silver-vein powder coat of the FastGun: black with a fine silver mottle (6070)
   const vein = (() => { const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 520; i++) { const v = 52 + R() * 70 | 0, x = R() * n, y = R() * n, r = 1 + R() * 2.6; g.fillStyle = `rgba(${v},${v},${v + 3},0.55)`; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.6, i, 0, 7); g.fill(); } }
@@ -57,10 +57,10 @@ export function buildTiedowns(root) {
 
     // ---- camper: tab under the wing, screwed on through its flange
     const [tx, tz] = a.top, yT = a.end < 0 ? yW - (s < 0 ? 0.0006 : 0.0030) : yW, edge = a.end < 0 ? -0.0002 : 0.004, yH = yT - 0.024;      // at the passenger's rear a white backing plate lies between wing and tab (6070; utilities.js); the driver's side is on no photo and has none
-    { const r = 0.0115, sh = new THREE.Shape([[-0.040, edge], [-0.040, -0.026], [-0.024, -0.046], [0.024, -0.046], [0.040, -0.026], [0.040, edge]].map(([x, y]) => new THREE.Vector2(x, y))), h = new THREE.Path(); h.absarc(0, yH - yT, r, 0, Math.PI * 2, true); sh.holes.push(h);
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, galv, 'tiedownTab').position.set(tx, yT, tz);
-      const fl = rbox(0.080, 0.005, 0.050, galv, { r: 0.0015 }); fl.position.set(tx, yT - 0.0026, tz - 0.026); put(fl, 'tiedownTabFlange');
-      for (const dx of [-0.026, 0.026]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt').position.set(tx + dx, yT - 0.0076, tz - 0.030);
+    { const r = 0.0115, sh = new THREE.Shape([[-TAB, edge], [-TAB, -0.030], [-0.0165, -0.0440], [0.0165, -0.0440], [TAB, -0.030], [TAB, edge]].map(([x, y]) => new THREE.Vector2(x, y))), h = new THREE.Path(); h.absarc(0, yH - yT, r, 0, Math.PI * 2, true); sh.holes.push(h);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, white, 'tiedownTab').position.set(tx, yT, tz);
+      const fl = rbox(2 * TAB, 0.005, 0.050, white, { r: 0.0015 }); fl.position.set(tx, yT - 0.0026, tz - 0.026); put(fl, 'tiedownTabFlange');
+      for (const dx of [-0.0175, 0.0175]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt').position.set(tx + dx, yT - 0.0076, tz - 0.030);
       geo(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6).rotateX(Math.PI / 2), steel, 'tiedownBolt').position.set(tx + 0.027, yT - 0.016, tz + 0.004); }
 
     // ---- FastGun, in its own frame: origin where the hook bears in the tab, y up along the rod, z outboard, x along the truck
