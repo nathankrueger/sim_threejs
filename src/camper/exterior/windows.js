@@ -101,9 +101,9 @@ function buildS4(app, group, id, label, spec) {
   const greyFrame = new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.6 });      // the grey frame behind the pane's rounded corners (9458, 2824)
   const reveal = new THREE.Mesh(frameGeometry(W + 0.012, H + 0.012, 0.02, 0.019, { r: 0.026, rIn: 0.03 }), greyFrame);
   reveal.position.z = -0.0062; root.add(reveal);
-  // the step from the pane's size down to the smaller opening inside: a dark plate behind the sash; beside the opening it shows as the narrow black slot the blinds run in (3112, 3110)
+  // the step from the pane's size down to the smaller opening inside: a dark plate behind the sash. The white jamb covers its edge: the slot of 4 mm the blinds run in (3112, 3110) came and went in dashes
   const off = [((IN.x[0] + IN.x[1]) / 2 - a) * sideZ, (IN.y[0] + IN.y[1]) / 2 - yc];
-  { const sh = roundedRectShape(W + 0.008, H + 0.008, 0.026), hp = roundedRectShape(w - 0.012, h + 0.002, 0.018, { path: true, cx: off[0], cy: off[1] }); sh.holes.push(hp);
+  { const sh = roundedRectShape(W + 0.008, H + 0.008, 0.026), hp = roundedRectShape(w + 0.004, h + 0.004, 0.018, { path: true, cx: off[0], cy: off[1] }); sh.holes.push(hp);
     const m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 6), dark); m.name = 'windowStep.' + id; m.position.z = Math.max(0.0130, depthIn - 0.0214) - depthIn; m.receiveShadow = true; root.add(m); }
 
   // --- sash (top-hung) ---
@@ -148,8 +148,8 @@ function buildS4(app, group, id, label, spec) {
   fGeo.translate(0, 0, -0.006);
   // white jamb behind the blinds and the levers' hooks, up to the pane: a little narrower than the trim's opening, its corners rounded by 4 cm (3110, 3112, 3079); before it the wall's thickness, white too
   const jambX = w / 2 - 0.0120, jf = Math.max(0.0122, depthIn - 0.0222), ext = (S, z0, z1) => new THREE.ExtrudeGeometry(S, { depth: z1 - z0, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, z0);
-  const jS = roundedRectShape(w - 0.0080, h + 0.0060, 0.012), rS = roundedRectShape(w + 0.0120, h + 0.0120, 0.020); jS.holes.push(roundedRectShape(2 * jambX, h - 0.0300, 0.040, { path: true, cy: 0.0090 })); rS.holes.push(roundedRectShape(w + 0.0006, h + 0.0006, 0.016, { path: true }));
-  const jamb = ext(jS, jf, depthIn - 0.0126), wallEdge = ext(rS, 0.0040, jf - 0.0012);
+  const jS = roundedRectShape(w + 0.0060, h + 0.0060, 0.012), rS = roundedRectShape(w + 0.0120, h + 0.0120, 0.020); jS.holes.push(roundedRectShape(2 * jambX, h - 0.0300, 0.040, { path: true, cy: 0.0090 })); rS.holes.push(roundedRectShape(w + 0.0006, h + 0.0006, 0.016, { path: true }));
+  const jamb = ext(jS, jf, depthIn - 0.0126), wallEdge = ext(rS, 0.0040, jf + 0.0003);      // the two meet: a dark slit between them came and went from pixel to pixel (6178)
   // screw caps, 1.45 cm from the lower edge, 1.7 from the sides: exit window as in 3110 and 3112, the others as in 3079 (the kitchen's window is of the same size). What the valances hide is left out; the kitchen's has none, and its upper row is like the lower (3096)
   const caps = [], cy = 0.0145 - oh / 2, cx = ow / 2 - 0.0170;
   for (const x of spec.exit ? [-0.442, -0.232, -0.026, 0.233, 0.440] : [-0.276, -0.075, 0.075, 0.276]) { caps.push([-x, cy]); if (id === 'kitchen') caps.push([-x, -cy]); }
@@ -158,13 +158,13 @@ function buildS4(app, group, id, label, spec) {
   const frame = new THREE.Mesh(mergeGeometries([fGeo, jamb, wallEdge, ...caps.map(([x, y]) => capG.clone().translate(x, y, -0.0103))].map(plain)), trimMat);
   frame.name = 'windowInnerFrame.' + id; frame.castShadow = frame.receiveShadow = true; inner.add(frame);
   // slim cassette at the head, inside the opening; at the sill the shade's own rail lies on the trim (3110, 3112)
-  const bar = (yy, hh, m) => { const g = rbox(w - 0.004, hh, 0.014, m, { r: 0.0035 }); g.position.set(0, yy, 0.0030); g.castShadow = true; inner.add(g); return g; };
-  bar(h / 2 - 0.011, 0.016, trimMat);
-  const openH = h - 0.0245, travel = openH - 0.0290; // between the cassette and the sill; the cloth's way: less the two rails, which lie on each other wherever they meet (3113)
-  const top = h / 2 - 0.022, bottom = -h / 2 + 0.0025;
+  // It fills the opening from the trim's edge down to the screen's rail: slits of 3 mm above and below it broke up into dashes (6178)
+  { const g = rbox(w + 0.006, 0.0252, 0.014, trimMat, { r: 0.0035 }); g.position.set(0, h / 2 - 0.0096, 0.0030); g.castShadow = true; inner.add(g); }
+  const openH = h - 0.0215, travel = openH - 0.0290; // between the cassette and the sill; the cloth's way: less the two rails, which lie on each other wherever they meet (3113)
+  const top = h / 2 - 0.022, bottom = -h / 2 - 0.0005;      // the shade's rail sits on the trim: 2.5 mm above it the gap showed as a row of dark dots (5576)
 
   // flyscreen (pulls down)
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.004, 1), meshMat());
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.006, 1), meshMat());
   scr.position.z = 0.0005;      // screen and shade never lie over each other, so they run in one plane, close behind the trim
   scr.renderOrder = 3;
   inner.add(scr);
@@ -180,7 +180,7 @@ function buildS4(app, group, id, label, spec) {
   inner.add(scrRail);
 
   // shade (pulls up)
-  const shadeCloth = new RollerShade(w - 0.004, cabin);
+  const shadeCloth = new RollerShade(w + 0.006, cabin);      // both run in the frame's sides: 2 mm short of them, they left a dark dashed line (3096)
   shadeCloth.mesh.position.set(0, bottom, -0.0010);
   inner.add(shadeCloth.mesh);
   const shRail = railMesh([railG(0.0145, 0.012, 0.0036, w - 0.026), piece(0.092, 0.0065, 0.0045, 0, -0.0010, -0.0080), ...[-0.0440, 0.0440].map((x) => piece(0.0062, 0.0215, 0.0130, x, -0.0015, -0.0115)), piece(0.052, 0.0175, 0.0046, 0, -0.0045, -0.0092), piece(0.041, 0.0070, 0.0030, 0, -0.0010, -0.0118), piece(0.050, 0.0046, 0.0105, 0, -0.0132, -0.0125)], 'shadeRail');
