@@ -46,7 +46,7 @@ export function buildCloset({ root }) {
     bar(x1 - x0, (x0 + x1) / 2, -z + h / 2, true, Math.atan((K.ceil(x1, z) - K.ceil(x0, z)) / (x1 - x0))); bar(zW - z + h, x1 + h / 2, -(zW + z - h) / 2, false, -Math.atan(CEIL.side)); }
   { // a ribbed black corner piece behind the upper edge of the opening, pointing down (3081; what it holds is not to be seen)
     const s = new THREE.Shape([[-0.0085, 0.022], [-0.0085, 0], [-0.0015, -0.0310], [0.0015, -0.0310], [0.0085, 0], [0.0085, 0.022]].map((q) => new THREE.Vector2(...q))), rib = (a) => [new THREE.BoxGeometry(0.0014, 0.0300, 0.0120), [a * 0.0040, -0.0120, 0.0100], [-0.10, 0, a * -0.15]];
-    place(root, mergeAt([[new THREE.ExtrudeGeometry(s, { depth: 0.0040, bevelEnabled: false }), [0, 0, 0]], rib(-1), rib(1)]), lmat('black'), 'closetCorner').position.set(1.692, hole[3], -zs - 0.0160); }
+    place(root, mergeAt([[new THREE.ExtrudeGeometry(s, { depth: 0.0040, bevelEnabled: false }), [0, 0, 0]], rib(-1), rib(1)]), lmat('black'), 'closetCorner').position.set(1.692, hole[3], -zs - 0.0130); }
   hingedDoor({ run, x0: hole[0] - 0.010, x1: hole[1] + 0.010, y0: hole[2] - 0.010, y1: hole[3] + 0.010, hinge: 'right', over: 0.010, catches: 'side', id: 'bed.closet', label: 'Cabover closet (driver side)', group: 'Bed', pull: { vertical: true } });
 }
 

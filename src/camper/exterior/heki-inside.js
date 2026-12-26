@@ -10,7 +10,7 @@ import { insideMat, rrect, skin } from './fan-parts.js';
 
 // Built 8 mm further to the passenger's side than measured, so that the opening stays within the cut in the roof. From here on in the skylight's own frame: x forward along the ceiling's fall from the middle of the cut-out (x 2.180), y up from 4 mm under the ceiling
 const FRAME = { x: -0.0125, z: -0.0145, hx: 0.2725, hz: 0.381, r: 0.058 }, OPEN = { x: -0.0055, z: -0.0175, hx: 0.1865, hz: 0.323, r: 0.012 };
-const RIM = [[0, 0.004], [0.0035, -0.0080], [0.0095, -0.0150], [0.0180, -0.0195], [0.0265, -0.0215], [0.0340, -0.0222]];      // the frame's round edge: [in from outside, height]
+const RIM = [[0, 0.0100], [0.0035, -0.0080], [0.0095, -0.0150], [0.0180, -0.0195], [0.0265, -0.0215], [0.0340, -0.0222]];      // the frame's round edge: [in from outside, height], from within the ceiling's cloth
 const FACE = -0.0222, STEP = -0.0200, LIP = -0.0165;      // its flat underside, 2 mm higher in a band round the opening, and the upper side of its lip, on which the blinds run
 const RAIL = { b: 0.033, f: 0.030, h: 0.0080 }, TRAVEL = 2 * OPEN.hz - RAIL.b - RAIL.f;                                   // the two rails meet edge to edge
 const rim = (a) => { let i = 1; while (i < RIM.length - 1 && a > RIM[i][0]) i++; const [p, q] = [RIM[i - 1], RIM[i]]; return p[1] + (q[1] - p[1]) * Math.min(1, (a - p[0]) / (q[0] - p[0])); };
@@ -44,7 +44,7 @@ class Pleats {
   /** drawn out to width `w` from the side `z0` toward dir (1 or -1) */
   set(w, z0, dir) {
     const rows = 2 * this.n + 1, span = Math.max(0.004, w) / (2 * this.n), amp = Math.sqrt(Math.max(0, this.leg ** 2 - span ** 2));
-    for (let r = 0; r < rows; r++) { const z = z0 + dir * r * span, y = -0.0045 - (r % 2) * Math.min(amp, 0.0105); for (let c = 0; c < 2; c++) this.pos.set([OPEN.x + (c - 0.5) * this.h, y, z], (r * 2 + c) * 3); }
+    for (let r = 0; r < rows; r++) { const z = z0 + dir * r * span, y = -0.0072 - (r % 2) * Math.min(amp, 0.0085); for (let c = 0; c < 2; c++) this.pos.set([OPEN.x + (c - 0.5) * this.h, y, z], (r * 2 + c) * 3); }
     this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
   }
 }
@@ -56,7 +56,7 @@ function rails() {
   for (const y of [0, H]) { const x0 = px(0.186 - 0.047), w = px(0.094), y0 = y + 12, h = 24, s = g.createLinearGradient(0, y0, 0, y0 + h); s.addColorStop(0, '#b5ada0'); s.addColorStop(0.35, '#d9d2c4'); s.addColorStop(0.8, '#fbf6ec'); s.addColorStop(1, '#e6dfd1'); g.fillStyle = s; g.beginPath(); g.roundRect(x0, y0, w, h, 8); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = insideMat('hekiRail', { map: t, roughness: 0.5 }), L = 2 * OPEN.hx - 0.001;
   return [RAIL.b, RAIL.f].map((w, i) => {
-    const bar = rbox(L, RAIL.h, w, m, { r: 0.0012 }).geometry, tongue = new THREE.BoxGeometry(L + 0.012, 0.0050, w + 0.004).translate(0, 0.0045, 0), parts = [bar, tongue].map((q) => (q.index ? q.toNonIndexed() : q)); for (const q of parts) { const u = q.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, 0.99, 0.02); }
+    const bar = rbox(L, RAIL.h, w, m, { r: 0.0012 }).geometry, tongue = new THREE.BoxGeometry(L + 0.012, 0.0080, w + 0.004).translate(0, 0.0036, 0), parts = [bar, tongue].map((q) => (q.index ? q.toNonIndexed() : q)); for (const q of parts) { const u = q.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, 0.99, 0.02); }
     const face = new THREE.PlaneGeometry(L - 0.0024, w - 0.0024).rotateX(Math.PI / 2).translate(0, -RAIL.h / 2 - 0.0001, 0).toNonIndexed(), u = face.attributes.uv, P = face.attributes.position; for (let k = 0; k < u.count; k++) u.setXY(k, 0.5 + P.getX(k) / 0.372, 1 - (i + 0.5 + P.getZ(k) / w * (i ? -1 : 1)) / 2);
     const q = new THREE.Mesh(mergeGeometries([...parts, face]), m); q.name = 'hekiRail'; q.castShadow = q.receiveShadow = true; return q; });
 }
