@@ -36,8 +36,16 @@ function full(q, A) {
   if (q.box) g.computeBoundingBox(); if (q.ball) g.computeBoundingSphere(); return g;
 }
 
+/** Every list of numbers belongs to one shape. Whoever takes it off the shelf leaves nothing behind: kept until the rig stood, they were 27 MB too many just when a phone has the least room. */
+const taking = { get(i) { const a = arrays.get(i); arrays.delete(i); return a; } };
+const forget = (q) => { if (q === null || typeof q !== 'object') return; if (Array.isArray(q)) q.forEach(forget); else if (q.$ === 'a') arrays.delete(q.a); else if (q.$ === 'things') q.of.forEach(([, v]) => forget(v)); else if (q.$ === 'shape') { q.at.forEach(([, a]) => arrays.delete(a)); if (q.ix !== null) arrays.delete(q.ix); } };
+
 /** core/shelf.js: they have arrived. (What has been asked for already is no longer needed) */
-export function fill({ items, arrays: A, more }) { if (shut) return; for (const [i, a] of A) arrays.set(i, a); for (const [key, check, q] of items) { const [name, n] = key.split(' '); if (+n >= (turn.get(name) || 0)) kept.set(key, [check, q]); } shelf.open = true; if (!shelf.here) shelf.here = Math.round(performance.now()); if (!more) shelf.all = Math.round(performance.now()); }
+export function fill({ items, arrays: A, more }) {
+  if (shut) return; for (const [i, a] of A) arrays.set(i, a);
+  for (const [key, check, q] of items) { const [name, n] = key.split(' '); if (+n >= (turn.get(name) || 0)) kept.set(key, [check, q]); else forget(q); }
+  shelf.open = true; if (!shelf.here) shelf.here = Math.round(performance.now()); if (!more) shelf.all = Math.round(performance.now());
+}
 export const wanted = () => !OFF && !tape;
 /** the rig stands: what nobody asked for goes */
 export function closeShelf() { shelf.open = false; shelf.left = kept.size; kept.clear(); arrays.clear(); shut = true; }
@@ -50,6 +58,6 @@ function apart(a, b, at = '') {
 
 export function made(name, fn, args) {
   if (OFF || deep) return fn(...args); const n = turn.get(name) || 0, key = name + ' ' + n; turn.set(name, n + 1);
-  if (!tape && shelf.open) { const q = kept.get(key); if (q && SOME?.[0] === 'check') { deep++; const a = flat(fn(...args)), b = flat(full(q[1], arrays)); deep--; const d = apart(a, b); if (d) (shelf.apart ||= []).push(key + ': ' + d); shelf.had++; return full(q[1], arrays); } if (q && (!SOME || SOME.includes(name))) { kept.delete(key); if (q[0] === sum(args)) { shelf.had++; return full(q[1], arrays); } shelf.wrong++; } else shelf.late++; }
+  if (!tape && shelf.open) { const q = kept.get(key); if (q && SOME?.[0] === 'check') { deep++; const a = flat(fn(...args)), b = flat(full(q[1], arrays)); deep--; const d = apart(a, b); if (d) (shelf.apart ||= []).push(key + ': ' + d); shelf.had++; return full(q[1], arrays); } if (q && (!SOME || SOME.includes(name))) { kept.delete(key); if (q[0] === sum(args)) { shelf.had++; return full(q[1], taking); } shelf.wrong++; forget(q[1]); } else shelf.late++; }
   const check = tape && sum(args), t = tape && performance.now(); deep++; try { const r = fn(...args); shelf.computed++; if (tape) { const ms = performance.now() - t; try { tape.push({ key, check, ms, part: globalThis.__building, r: flat(r) }); } catch (e) { tape.push({ key, ms, bad: e.message }); } } return r; } finally { deep--; }
 }
