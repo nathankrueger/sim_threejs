@@ -72,9 +72,10 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     // from its hem a plain felt cover like the passenger's runs on to the toe board; the pedals' arms go up through it (nothing but black to be seen there in 5490, so inferred)
     put(g, skin([-0.768, -0.60, -0.42, -0.224].map((z) => { const x = xL(LOW.L, yCrease(z)); return [[x + 0.0215, LOW.L + 0.0060, z], [x + 0.034, LOW.L + 0.0085, z], [3.72, LOW.L + 0.0110, z], [3.932, LOW.L + 0.0190, z]]; }), [0, -1, 0]), DM.felt(), 'dashCoverL');
     // the ledge behind the lip, and the black space over it
+    // (it begins inside the opening: 0.2 mm beside it there is no wall to follow, and its first point stood 9 m high, a tan pole through dash and roof)
     // the ledge goes on where the opening's own wall ends, in the same line: laid over that wall as a sheet of its own the two cut through each other in waves (owner, 732)
     { const floor = (u) => { let y = 9; for (let i = 0; i < hole.length; i++) { const a = hole[i], b = hole[(i + 1) % hole.length], k = (u - a[0]) / (b[0] - a[0]); if (k >= 0 && k <= 1) y = Math.min(y, a[1] + (b[1] - a[1]) * k); } return y; };
-      put(g, skin(Array.from({ length: 25 }, (_, i) => { const u = lerp(0.5732, 0.3260, i / 24), y = floor(u); return [[3.5590, y, -u], [3.5680, y + 0.0004, -u], [3.5770, y + 0.0030, -u], [3.5850, y + 0.0085, -u], [3.5900, y + 0.0170, -u]]; }), [0, 1, 0]), tan, 'kneeLedge'); }
+      put(g, skin(Array.from({ length: 25 }, (_, i) => { const u = lerp(0.5728, 0.3260, i / 24), y = floor(u); return [[3.5590, y, -u], [3.5680, y + 0.0004, -u], [3.5770, y + 0.0030, -u], [3.5850, y + 0.0085, -u], [3.5900, y + 0.0170, -u]]; }), [0, 1, 0]), tan, 'kneeLedge'); }
     const cav = DM.cavity(); put(g, skin([[-0.600, 0], [-0.590, 1], [-0.300, 1], [-0.160, 1]].map(([z, k]) => [[3.5880, 1.172, z], [3.605 + 0.025 * k, 1.198, z], [3.64, 1.36, z], [3.50, 1.362, z]]), [-1, 0, 0]), cav, 'kneeCavity');
     put(g, skin([1.19, 1.355].map((y) => [[3.53, y, -0.5950], [3.64, y, -0.5950]]), [0, 0, 1]), cav, 'kneeCavity'); put(g, skin([1.19, 1.355].map((y) => [[3.535, y, -0.3000], [3.64, y, -0.2900]]), [0, 0, -1]), cav, 'kneeCavity');
 

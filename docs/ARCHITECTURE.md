@@ -250,6 +250,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `stays` | gas struts and stays (list in `src/core/stays.js`): each end within 2 mm of the part it is fastened to over the whole movement, no stretching, nothing passed through |
 | `windshield-edge` | zigzags and jumps in the line that headliner, pillar trims and the glass's black border share along the windshield; anything of the cab that comes through the pane's inner face (`behindPane`, `PANE`), the mirror's foot not touching it, the Ford oval cut off (builds the cab in plain node with `tests/fake-page.mjs`, no browser, 4 s) |
 | `sides` | controls beside each other that work the wrong side: every control is pressed once, and of two of one kind within 12 cm the one nearer the driver's side must work what is on the driver's side (the window switches in the driver's door were swapped) |
+| `outline` | a part that stands out of the rig: at rest every part lies inside a box round the truck, the camper from outside and its rooms (a ledge in the dash had one corner 9 m up: a pole through the roof) |
 | `doorseams` | the truck's door panels: parts that come through each other at a flat angle, places one can look through, surfaces bent more sharply than their triangles, bare paint where the tan panel belongs (no browser, 15 s; `DOORS=all` prints every number and place) |
 | `labels` | lettering in the cab that is cut off at the edge of its picture or lies under the part it is printed on |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
