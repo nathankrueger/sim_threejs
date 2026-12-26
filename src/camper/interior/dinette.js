@@ -25,17 +25,16 @@ export const DINETTE = {
 };
 const BZ = -K.basement;                    // basement wall line (inner face)
 
-/** three-band channel cushion as a group; `turn` rotates the stitched face (about z) from +y */
 /** rounded rectangle as a Shape, lower left corner at x, y */
 const roundedPath = (x, y, w, h, r) => { const p = new THREE.Shape(); p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.quadraticCurveTo(x + w, y, x + w, y + r); p.lineTo(x + w, y + h - r); p.quadraticCurveTo(x + w, y + h, x + w - r, y + h); p.lineTo(x + r, y + h); p.quadraticCurveTo(x, y + h, x, y + h - r); p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y); return p; };
 
 let _tan = null, _cream = null;
-/** `under`: 'tan' = the seats' cloth underside, which shows as a band a centimetre high below the vinyl (3104, 3105, 3106); 'cream' = the plain back of the seat backs inside its black border (3112) */
+/** Three-band channel cushion as a group; `turn` rotates the stitched face (about z) from +y. `under`: 'tan' = the seats' cloth underside, which shows as a band a centimetre high below the vinyl (3104, 3105, 3106); 'cream' = the plain back of the seat backs inside its black border (3112) */
 export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, seed = 1, under = null, rEnd }) {
   const g = new THREE.Group(); g.userData.mergeKids = true; const low = under === 'tan' ? 0.010 : 0;
   const { sheet, side } = channelCushion(w, h - low, len, { channels, flip, seed, rEnd });
   const tone = ['black', 'grey', 'black'], put = (geo, m) => { if (low) geo.translate(0, low / 2, 0); geo.rotateZ(turn); const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
-  if (low) { const b = boxGeo(w - 0.008, low + 0.010, len - 0.010, { r: 0.0050, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x6a593a, roughness: 0.95 })).name = 'cushionUnderside'; }
+  if (low) { const b = boxGeo(w - 0.008, low + 0.010, len - 0.002, { r: 0.0050, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x6a593a, roughness: 0.95 })).name = 'cushionUnderside'; }
   if (under === 'cream') { const b = boxGeo(w - 0.050, 0.0016, len - 0.050, { r: 0.0007, tile: 0.4 }).translate(0, -h / 2 - 0.0001, 0); g.userData.back = put(b, _cream ||= new THREE.MeshStandardMaterial({ name: 'cushionBack', color: 0xcbbd99, roughness: 0.55 })); g.userData.back.name = 'cushionBack'; g.userData.back.visible = false; }
   sheet.forEach((b, i) => put(b, cushionVinyl(tone[i], true))); side.forEach((b, i) => put(b, cushionVinyl(tone[i], true)));
   parent.add(g); return g;
@@ -56,6 +55,8 @@ export function buildDinette(ctx) {
   // a thin shelf with a full round nose, 4.4 cm lower than the step beside it and open underneath: the aisle's floor runs on below it (3104, 3095)
   layTiles(slab(root, [R.x1 - 0.015, deckY - 0.030, zW - 0.012], [Fr.x0 + 0.015, deckY, zA], vinyl, { tile: 2.4, r: 0.0149 }), 'x', [R.x1 - 0.3, zA - 0.208]).name = 'dinettePlatform';
   walkable(app, [R.x1, K.F, zW], [Fr.x0, deckY, zA]);
+  // at either end it stands on a short upright board fixed to the bench, 3.3 cm behind the bench's face (3104, 3095: measured on the floor, 3.5 and 3.4 cm wide or a little more; 2818)
+  const PROP = { w: 0.038, z: zA - 0.033, t: 0.019 }; for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) slab(root, [Math.min(x, x + q * PROP.w), K.F + 0.0055, PROP.z - PROP.t], [Math.max(x, x + q * PROP.w), deckY - 0.0295, PROP.z], ply(), { grain: 'y' }).name = 'platformProp';
 
   // ---------------------------------------------------------------- bench boxes: all Greystokes wood
   const aisle = makeRun(root, '+z', zA);
@@ -66,8 +67,8 @@ export function buildDinette(ctx) {
   slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
-    slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT, zA - 0.019], ply(), { grain: 'z' });
-    slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'z' });
+    slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT, zA - 0.019], ply(), { grain: 'y' });      // its grain stands upright (3095)
+    slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'y' });
     // seat deck: raw birch on both benches, a wood edge on its table side (3110, 3115); behind the front bench's lid it is fixed
     slab(root, [isR ? b.x0 + 0.001 : b.x0 + 0.0020, base - LT, zW + 0.002], [isR ? b.x1 - 0.019 : x1 - 0.001, base, isR ? zA - 0.019 : ZS - 0.0010], lmat('birch'), { cast: false, grain: 'z' }).name = 'benchDeck';
     if (!isR) slab(root, [b.x0, base - LT, zW + 0.002], [b.x0 + 0.0021, base - 0.0002, ZS - 0.0010], ply(), { cast: false, grain: 'z' });
@@ -81,6 +82,7 @@ export function buildDinette(ctx) {
     const along = (pts) => parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, 'centripetal'), pts.length > 2 ? 14 : 1, BR, 8), [0, 0, 0]]);
     along([[Fr.x0 + 0.0170, K.stepTop + 0.0018, zA + 0.0020], [WX - 0.0010, K.stepTop + 0.0018, zA + 0.0020]]);                                                                        // front bench on the step (3106)
     for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018; along([[X, deckY + 0.0018, zW + 0.006], [X, deckY + 0.0018, zA - 0.130], [X, deckY + 0.0018, zA - 0.020], [X, deckY - 0.0010, zA - 0.0060], [X, deckY - 0.0120, zA + 0.0020]]); up(X, zW + 0.0062, deckY, base - 0.051); }      // both benches on the platform and in the corners at the wall (3095, 3104, 3110)
+    for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018, Z = PROP.z + 0.0018, y = K.F + 0.0060; up(X, Z, y, deckY - 0.029); along([[X, y + 0.0018, Z], [x + q * PROP.w, y + 0.0018, Z]]); }      // in the corner beside the boards that carry the platform, and along their feet (3104, 3095)
     up(Fr.x0 + 0.0465, zA + 0.0020, K.F + 0.006, K.stepTop - 0.030); up(WX - 0.0020, zA + 0.0020, K.stepTop, base - LT);                                                              // beside the bench's corner from the floor to the step (3095); the bench's face at the front wall (3104)
     const m = new THREE.Mesh(mergeAt(parts), lmat('jointBead')); m.name = 'dinetteBeads'; m.receiveShadow = true; root.add(m);
     // short strips of tan webbing, stapled to both end walls behind the seat backs: they show when the backs lie in the bed (3102, 3109, 3105)
@@ -173,7 +175,7 @@ export function buildDinette(ctx) {
   // right down the plate stands on the platform (up it ends 1.977 above the ground, 35 cm higher; the way down to the benches is 35 cm, too). A leg from the frame's foot
   // to a slide under the table, held in its middle by a link from the plate's top, half as long as the leg: so the leg's end always stays right under the table and
   // travels outward in its rail while the table sinks (3095 shows all of it raised; owner: "the support slides down the part on the wall"). All places: 3095, 3102, 3104, 3110
-  const cream = new THREE.MeshStandardMaterial({ name: 'tableCream', color: 0xe6dcc4, roughness: 0.45, metalness: 0.3 });
+  const cream = new THREE.MeshStandardMaterial({ name: 'tableCream', color: 0xd9caae, roughness: 0.45, metalness: 0.1 });
   const W0 = zW + 0.0045, BOX = W0 + 0.044, FT = 2.1625, FH = 0.1973, LIP = 0.022, put = (g, m, name, to = root) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; to.add(o); return o; };      // W0: the wall's panel; BOX: front of the wooden box; FT: top of the frame; FH: half its width
   const B3 = (x0, x1, y0, y1, z0, z1) => [new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]], sheet = (sh, z, t = 0.0015) => [new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 6 }), [0, 0, z]];
   slab(root, [tcx - 0.2525, deckY, W0], [tcx + 0.2525, 2.1995, BOX], ply(), { grain: 'y' }).name = 'tableWallBox';
@@ -196,12 +198,15 @@ export function buildDinette(ctx) {
   { const sh = new THREE.Shape([[-CX, CB], [-0.0150, CB], [-0.0150, CB + 0.021], [0.0150, CB + 0.021], [0.0150, CB], [CX, CB], [CX, BB], [-CX, BB]].map(([x, y]) => new THREE.Vector2(tcx + x, y)));      // the notch in its lower edge goes over the leg's foot
     const u = (x0, x1, y0, y1, z0, z1) => B3(tcx + x0, tcx + x1, y0, y1, z0, z1), tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.004, zP + 0.500], [-0.040, zP + 0.505], [-0.062, zP + 0.525], [-0.064, zP + 0.60], [-0.064, tz1 - 0.066], [-0.058, tz1 - 0.040], [-0.038, tz1 - 0.032], [0.010, tz1 - 0.040], [0.080, tz1 - 0.056]].map(([x, z]) => new THREE.Vector3(tcx + x, BB - 0.0056, z)), false, 'centripetal'), 70, 0.0055, 8);
     put(mergeAt([sheet(sh, zPL - 0.0015), ...[-1, 1].map((q) => u(q * CX - 0.00075, q * CX + 0.00075, CB, BB, zPL - 0.0120, zPL)), u(-CX, CX, BB - 0.0015, BB, zPL - 0.001, zPL + 0.034), ...[-1, 1].map((q) => u(q * 0.0120 - 0.001, q * 0.0120 + 0.001, BB - 0.026, BB - 0.001, zPL - 0.001, zP + 0.010)),
-      u(-0.0165, 0.0165, BB - 0.0020, BB, ...RX), ...[-1, 1].map((q) => u(q * 0.0155 - 0.001, q * 0.0155 + 0.001, BB - 0.0150, BB, ...RX)), u(-0.0165, 0.0165, BB - 0.0150, BB, RX[1] - 0.0015, RX[1]), [tube, [0, 0, 0]], ...[tz1 - 0.14, zP + 0.66].map((z) => u(-0.0800, -0.0480, BB - 0.0118, BB, z - 0.005, z + 0.005)), u(-0.2180, -0.1420, BB - 0.0080, BB, tz1 - 0.147, tz1 - 0.133)]), cream, 'tableCarriage', lift); }
-  { const sh = new THREE.Shape([[-0.238, W0 + 0.0668], [0.238, W0 + 0.0668], [0.238, tz1 - 0.140], [0.173, tz1 - 0.032], [-0.173, tz1 - 0.032], [-0.238, tz1 - 0.140]].map(([x, z]) => new THREE.Vector2(tcx + x, -z))), g = new THREE.ExtrudeGeometry(sh, { depth: 0.0122, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BB, 0); boxProjectUV(g, 0.6); put(g, woodDark(), 'tableBoard', lift); }
+      u(-0.0165, 0.0165, BB - 0.0020, BB, ...RX), ...[-1, 1].map((q) => u(q * 0.0155 - 0.001, q * 0.0155 + 0.001, BB - 0.0150, BB, ...RX)), u(-0.0165, 0.0165, BB - 0.0150, BB, RX[1] - 0.0015, RX[1]), [tube, [0, 0, 0]], u(-0.2180, -0.1420, BB - 0.0080, BB, tz1 - 0.147, tz1 - 0.133)]), cream, 'tableCarriage', lift);
+    // the bar turns in two bright clips, each a strap over it with two screws; more screws in the knob's bracket and at the rail's front end (3095)
+    const CLIPS = [tz1 - 0.14, zP + 0.66], head = new THREE.LatheGeometry([[0, 0.0022], [0.0024, 0.0019], [0.0040, 0.0008], [0.0043, 0]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 14).rotateX(Math.PI), screws = [...CLIPS.flatMap((z) => [-0.0775, -0.0505].map((x) => [x, BB - 0.0012, z])), ...[-0.2120, -0.1480].map((x) => [x, BB - 0.0080, tz1 - 0.140]), [0, BB - 0.0020, tz1 - 0.056]];
+    put(mergeAt([...CLIPS.flatMap((z) => [u(-0.0820, -0.0460, BB - 0.0012, BB, z - 0.0050, z + 0.0050), [new THREE.CylinderGeometry(0.0072, 0.0072, 0.0100, 10, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), [tcx - 0.0640, BB - 0.0040, z]]]), ...screws.map(([x, y, z]) => [head, [tcx + x, y, z]])]), mat('steelGalv'), 'tableClips', lift); }
+  { const sh = new THREE.Shape([[-0.238, W0 + 0.0668], [0.238, W0 + 0.0668], [0.238, tz1 - 0.140], [0.173, tz1 - 0.032], [-0.173, tz1 - 0.032], [-0.238, tz1 - 0.140]].map(([x, z]) => new THREE.Vector2(tcx + x, -z))), g = new THREE.ExtrudeGeometry(sh, { depth: 0.0122, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BB, 0); boxProjectUV(g, 0.6); put(g, lmat('tableBoard'), 'tableBoard', lift); }      // plain and smooth, no figure (3095)
   put(mergeAt([[new THREE.CylinderGeometry(0.0078, 0.0078, 0.046, 14).rotateZ(Math.PI / 2).rotateY(0.228), [tcx + 0.093, BB - 0.0056, tz1 - 0.0590]], [new THREE.SphereGeometry(0.0160, 20, 14), [tcx - 0.180, BB - 0.0290, tz1 - 0.140]], [new THREE.CylinderGeometry(0.0070, 0.0085, 0.0120, 14), [tcx - 0.180, BB - 0.0120, tz1 - 0.140]]]), lmat('black'), 'tableGrips', lift);
   // ---- leg, link and the white slide: placed anew for every height
   const yF = deckY + 0.026, zF = zP, tY = BB - 0.0175, LEG = Math.hypot(0.52, tY - yF), chan = (w, d, y0, y1, t = 0.0018) => [B3(-w / 2, w / 2, y0, y1, d / 2 - t, d / 2), ...[-1, 1].map((q) => B3(q * (w / 2 - t / 2) - t / 2, q * (w / 2 - t / 2) + t / 2, y0, y1, -d / 2, d / 2))];
-  const leg = put(mergeAt(chan(0.0340, 0.0200, -0.0100, LEG + 0.0060)), cream, 'tableLeg'), bolt = new THREE.CylinderGeometry(0.0042, 0.0042, 0.0390, 12).rotateZ(Math.PI / 2), legPins = put(mergeAt([0, LEG / 2, LEG].map((y) => [bolt, [0, y, 0]])), mat('stainlessDark'), 'tableLegPins', leg);
+  const leg = put(mergeAt(chan(0.0340, 0.0200, -0.0100, LEG + 0.0060)), cream, 'tableLeg'), bolt = new THREE.LatheGeometry([[0, -0.0202], [0.0036, -0.0198], [0.0058, -0.0180], [0.0058, -0.0170], [0.0058, 0.0170], [0.0058, 0.0180], [0.0036, 0.0198], [0, 0.0202]].map(([x, y]) => new THREE.Vector2(x, y)), 12).rotateZ(Math.PI / 2), legPins = put(mergeAt([0, LEG / 2, LEG].map((y) => [bolt, [0, y, 0]])), mat('steelGalv'), 'tableLegPins', leg);
   const link = put(mergeAt([B3(-0.0095, 0.0095, -LEG / 2 - 0.0090, 0.0090, -0.0022, 0.0022)]), cream, 'tableLink'), slide = put(boxGeo(0.0260, 0.0300, 0.0340, { r: 0.003 }), lmat('whitePlastic'), 'tableSlide');
   for (const o of [leg, link, slide, legPins]) o.userData.noMerge = true;
   const tablePose = (y) => { const h = y - K.tableTop, dy = tY + h - yF, dz = Math.sqrt(LEG * LEG - dy * dy), a = Math.atan2(dz, dy); table.position.set(tcx, y - TT / 2, tzc); lift.position.y = h; leg.position.set(tcx, yF, zF); leg.rotation.x = a; link.position.set(tcx, tY + h, zF); link.rotation.x = -a; slide.position.set(tcx, tY + h, zF + dz); };
