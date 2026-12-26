@@ -408,24 +408,29 @@ export function buildFrontFace(root, out) {
   for (const s of [1, -1]) {
     add(wrapOn(relief(fillet([[0.250, 0.545], [0.402, 0.545], [0.402, 0.692], [0.250, 0.692]].map(([a, y]) => [-s * a, y]), 0.010, 4), [], () => 0, { cell: 0.03, roll: 0.006, skirt: -0.08 }), (q, y) => inPlan(q, 0.042, y)), M.plastic(), 'openingPanel');
     add(patch((u, v) => { const a = 0.402 + 0.225 * u; return inPlan(-s * a, 0.100 - 0.020 * ss(0.75, 1, u), 0.525 + 0.17 * v); }, 14, 2, { flip: s < 0 }), M.plastic(), 'hookRecess');
-    // forged tow hook: a flat loop lying level, reaching forward out of the recess
-    const c = 0.486, P = (a, d) => new THREE.Vector3(...inPlan(-s * a, d, 0.606)), pts = [[c - 0.026, 0.118], [c - 0.034, 0.080], [c - 0.040, 0.046], [c - 0.026, 0.022], [c, 0.014], [c + 0.026, 0.022], [c + 0.040, 0.046], [c + 0.034, 0.080], [c + 0.026, 0.118]].map(([a, d]) => P(a, d));
-    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0098, 12), gloss, 'towHook', g, true);
-    const hb = add(roundedBoxGeo(0.034, 0.040, 0.105, 0.006), gloss, 'towHookMount'), hp = P(c, 0.098); hb.position.copy(hp); hb.rotation.y = yaw(s * c);
+    // forged tow hook: one thick bar bent into a loop that lies level, its front end flush with the chrome, 445 mm from the middle (both hooks in 9575 agree)
+    const HOOK = { z: 0.447, w: 0.036, r: 0.0118, y: 0.609 }, P = (a, d) => new THREE.Vector3(...inPlan(-s * a, d, HOOK.y)), pts = [[-0.72, 0.112], [-0.92, 0.080], [-1, 0.050], [-0.78, 0.026], [0, 0.016], [0.78, 0.026], [1, 0.050], [0.92, 0.080], [0.72, 0.112]].map(([a, d]) => P(HOOK.z + a * HOOK.w, d));
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, HOOK.r, 12), gloss, 'towHook', g, true);
+    const hb = add(roundedBoxGeo(0.040, 0.050, 0.096, 0.006), gloss, 'towHookMount'), hp = P(HOOK.z, 0.098); hb.position.copy(hp); hb.rotation.y = yaw(s * HOOK.z);
   }
   for (let i = 0; i < 9; i++) { const sl = add(new THREE.BoxGeometry(0.02, 0.0035, 0.40), M.plastic(), 'intakeSlat'); sl.position.set(XB - 0.108, 0.560 + i * 0.0145, 0); sl.rotation.z = 0.35; }
   for (const z of [-0.200, 0.200]) add(new THREE.BoxGeometry(0.022, 0.150, 0.004), M.plastic(), 'intakeSlat').position.set(XB - 0.108, 0.6200, z);      // the posts that carry them (inferred)
-  // fog pockets: four flat walls slope in from the chrome like a funnel to a small lamp with three facets, set a little inboard of the middle (9575)
+  // fog pockets (9575, 9458): outboard a plain panel just behind the chrome, inboard of its upright edge a recess whose four flat walls slope in to a small lamp
+  const FOG = { a: 0.843, y: 0.632, w: 0.0400, h: 0.0300, deep: 0.058, edge: 0.897 };                  // lamp's middle, half size and depth; where panel and recess meet: distances along the plan curve
   for (const s of [1, -1]) {
-    const fp = fogP(s), C = [0.843, 0.632], HA = 0.0400, HY = 0.0345, P = dense(fp, 0.012, true), DL = 0.058, inner = P.map(([q, y]) => { const a = -s * q - C[0], b = y - C[1], k = Math.min(HA / Math.max(1e-6, Math.abs(a)), HY / Math.max(1e-6, Math.abs(b))); return [-s * (C[0] + a * k), C[1] + b * k]; });
-    const rings = [[P, (y) => -0.012 - V(y)], [P, () => 0.010], [P.map((p, i) => [p[0] + (inner[i][0] - p[0]) * 0.06, p[1] + (inner[i][1] - p[1]) * 0.06]), () => 0.0135], [inner, () => DL], [inner, () => DL + 0.030]], pos = [], n = P.length, pt = (r, i) => { const [q, y] = rings[r][0][i % n], d = rings[r][1](y); return r ? inPlan(q, V(y) + d, y) : onBumper(q, y, -0.012); };
-    for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const A = pt(r, i), B = pt(r, i + 1), c = pt(r + 1, i), e = pt(r + 1, i + 1); pos.push(...A, ...B, ...c, ...B, ...e, ...c); }
+    const P = dense(fogP(s), 0.012, true), n = P.length, at0 = ([q, y], d) => inPlan(q, V(y) + d, y), side = (f) => P.map(([q, y]) => { const [a, v] = f(-s * q, y); return [-s * a, v]; });
+    const frame = side((a, y) => [a + (FOG.a - a) * 0.05, y + (FOG.y - y) * 0.08]), panel = (k) => frame.map(([q, y]) => { const a = -s * q; return [-s * (a > FOG.edge ? FOG.edge + (a - FOG.edge) * (1 - k) : a), y]; }), mouth = panel(1);
+    const lamp = mouth.map(([q, y]) => { const a = -s * q - FOG.a, b = y - FOG.y, k = Math.min(FOG.w / Math.max(1e-6, Math.abs(a)), FOG.h / Math.max(1e-6, Math.abs(b))); return [-s * (FOG.a + a * k), FOG.y + b * k]; });
+    const rings = [P.map(([q, y]) => onBumper(q, y, -0.012)), P.map((p) => at0(p, 0.010)), frame.map((p) => at0(p, 0.0135)), ...[1 / 3, 2 / 3, 1].map((k) => panel(k).map((p) => at0(p, 0.0150))), lamp.map((p) => at0(p, FOG.deep)), lamp.map((p) => at0(p, FOG.deep + 0.030))], pos = [];
+    for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const A = rings[r][i], B = rings[r][(i + 1) % n], c = rings[r + 1][i], e = rings[r + 1][(i + 1) % n]; pos.push(...A, ...B, ...c, ...B, ...e, ...c); }
     { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.computeVertexNormals(); add(f, M.plastic(), 'fogBezel'); }
-    const n1 = planAt(s * (C[0] + 0.01)), m1 = planAt(s * (C[0] - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * C[0], V(C[1]) + DL, C[1])); F.rotation.y = Math.atan2((n1[0] - m1[0]) * s, (n1[1] - m1[1]) * s); g.add(F);
-    add(roundedBoxGeo(0.010, 0.072, 0.082, 0.004), gloss, 'fogBody', F).position.x = -0.004; add(new THREE.BoxGeometry(0.004, 0.060, 0.070), gloss, 'fogBack', F).position.x = -0.006;
-    // lens: a flat middle, both sides turned away, a dark line between them
-    const L3 = [[-0.0350, -0.0040], [-0.0170, 0.0036], [-0.0158, 0.0024], [0.0158, 0.0024], [0.0170, 0.0036], [0.0350, -0.0040]], pl = []; for (let i = 0; i < 5; i++) { const [z0, x0] = L3[i], [z1, x1] = L3[i + 1], y0 = -0.0300 + 0.0060 * (i === 0 || i === 4), A = [x0, y0, z0], B = [x1, y0, z1], c = [x1, -y0, z1], e = [x0, -y0, z0]; pl.push(...A, ...c, ...B, ...A, ...e, ...c); }
-    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3)); fg.computeVertexNormals(); const fl = add(fg, null, 'fogLens', F); fl.position.x = 0.0045; out.lamps.fog.push(fl);
+    const n1 = planAt(s * (FOG.a + 0.01)), m1 = planAt(s * (FOG.a - 0.01)), F = new THREE.Group(); F.position.set(...inPlan(-s * FOG.a, V(FOG.y) + FOG.deep, FOG.y)); F.rotation.y = Math.atan2((n1[0] - m1[0]) * s, (n1[1] - m1[1]) * s); g.add(F);
+    add(roundedBoxGeo(0.010, 0.064, 0.082, 0.004), gloss, 'fogBody', F).position.x = -0.004;
+    // clear lens: in the middle a field of small pyramids over the lamp, which is what lights up; either side a darker facet turned away, its corners cut off
+    const quad = (z0, x0, h0, z1, x1, h1) => { const A = [x0, -h0, z0], B = [x1, -h1, z1], c = [x1, h1, z1], e = [x0, h0, z0]; return [...A, ...c, ...B, ...A, ...e, ...c]; }, mesh = (p, m, name) => { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); f.computeVertexNormals(); const o = add(f, m, name, F); o.position.x = 0.0045; return o; };
+    mesh([...quad(-0.0385, -0.0062, 0.0150, -0.0225, 0.0010, 0.0250), ...quad(0.0225, 0.0010, 0.0250, 0.0385, -0.0062, 0.0150)], M.guideEdge(), 'fogLensSide');
+    const NZ = 5, NY = 5, W = 0.0225, H = 0.0268, pyr = []; for (let i = 0; i < NZ; i++) for (let j = 0; j < NY; j++) { const z0 = -W + 2 * W * i / NZ, z1 = z0 + 2 * W / NZ, y0 = -H + 2 * H * j / NY, y1 = y0 + 2 * H / NY, C = [[0.0018, y0, z0], [0.0018, y0, z1], [0.0018, y1, z1], [0.0018, y1, z0]], T = [0.0052, (y0 + y1) / 2, (z0 + z1) / 2]; for (let k = 0; k < 4; k++) pyr.push(...C[(k + 1) % 4], ...C[k], ...T); }
+    out.lamps.fog.push(mesh(pyr, null, 'fogLens'));
   }
   // parking sensors
   for (const [a, y] of [[0.321, 0.527], [0.890, 0.538]]) for (const s of [1, -1]) {
