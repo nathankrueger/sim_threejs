@@ -173,14 +173,15 @@ function buildKit(kind, S, x1) {
     }
   }
   const NP = ST.length, faceN = (x, y) => (front ? -0.017 * ss(-0.62, -0.26, x) - 0.006 * ss(1.27, 1.34, y) : -0.013);
-  const cupAt = (x, n) => { const r = 0.012 * (1 - Math.min(1, Math.abs((n - 0.090) / 0.032)) ** 2.2), e = S.deck[0]; return ss(S.cup - 0.004, S.cup + 0.050, x) * ss(e - 0.002 - r, e - 0.0125 - r, x); };   // the switch pod's round end, a ramp up to the armrest (5490, 7875)
+  const cupAt = (x) => ss(S.cup - 0.004, S.cup + 0.050, x) * ss(S.deck[0] - 0.002, S.deck[0] - 0.0125, x);   // a wall under the switch pod, a ramp up to the armrest (5490, 7875)
+  const round = (x, n) => 0.012 * (1 - Math.min(1, Math.abs((n - 0.090) / 0.032)) ** 2.2) * ss(S.deck[0] - 0.080, S.deck[0] - 0.018, x) * ss(S.deck[0] + 0.036, S.deck[0] + 0.004, x);   // the pod's end is round: the sections bend back with it, so the wall under it has no ripples
   const deckY = (n, x) => Math.tan(front ? lerp(LEAN, lerp(LEAN2, 0.19, ss(-0.272, -0.256, x)), ss(S.deck[1] + 0.004, -0.275, x)) : LEAN) * Math.max(0, 0.1245 - Math.max(front ? 0.060 : 0, n));   // how far the deck has risen toward the wood
   const gCol = (i) => {
     const [a, b] = ST[i], w = Math.hypot(a[0] - b[0], a[1] - b[1]), d = [(a[0] - b[0]) / w, (a[1] - b[1]) / w], endD = front ? 1 : S.rim[1][0] - a[0], e = edge(endD, 0.028), k = (1 - Math.exp(-w * 26)) / 0.876, flat = a[0] < S.deck[1], dn = faceN(...a), inCup = a[0] < S.deck[0] + 0.001, g = front ? 0 : e, top = 0.034 + (0.1236 + dn * 0.8 - 0.034), nose = (m) => 0.034 + (m - 0.034) * (1 - g / (top - 0.034));      // `nose`: at the rounded end of the rear doors' bridge the deck narrows with it
-    const nk = (0.1236 + dn * 0.8 - 0.034) / (0.1232 - 0.034), lift = (n, m) => { const c = inCup ? cupAt(a[0], m) : 0, sink = flat ? 0.0135 : 0.0035; return (deckY(m, a[0]) - lerp(sink, 0.047, c) * ss(0.1262, 0.1235, n)) * (0.4 + 0.6 * k); };
+    const nk = (0.1236 + dn * 0.8 - 0.034) / (0.1232 - 0.034), lift = (n, m) => { const c = inCup ? cupAt(a[0]) : 0, sink = flat ? 0.0135 : 0.0035; return (deckY(m, a[0]) - lerp(sink, 0.047, c) * ss(0.1262, 0.1235, n)) * (0.4 + 0.6 * k); };
     const lo = [[0.024, 0.030], [0.004, 0.036], [0, 0.046], [0, 0.112], [0.0010, 0.1215], [0.0036, 0.1285], [0.0085, 0.1322], [0.0170, 0.1342]], hi = [[0.0135, 0.1372], [0.0070, 0.1358], [0.0028, 0.1330], [0.0007, 0.1300], [0, 0.1272], [0.0004, 0.1258]];
     const P = [...lo.map(([p, n]) => [p * k, n > 0.1 ? n + dn : n]), ...[[0.4, 0.1362], [0.7, 0.1370]].map(([t, n]) => [lerp(0.0170 * k, w - 0.0135 * k, t), n + dn * lerp(1, 0.8, t)]), ...hi.map(([p, n]) => [w - p * k, n + dn * 0.8])]; for (const n of [0.1232, 0.1190, 0.1110, 0.1010, 0.0910, 0.0810, 0.0710, 0.0600, 0.0470, 0.0340]) { const m = nose(0.034 + (n - 0.034) * nk); P.push([w + lift(n, m), m, 1]); }
-    return P.map(([p, n, q], j) => [b[0] + d[0] * p, b[1] + d[1] * p, q || j <= 2 ? n : Math.max(0.05, n - g)]);
+    return P.map(([p, n, q], j) => [b[0] + d[0] * p - (q ? round(a[0], n) : 0), b[1] + d[1] * p, q || j <= 2 ? n : Math.max(0.05, n - g)]);
   };
   {
     const rows = []; for (let i = 0; i < NP; i++) rows.push(gCol(i));
