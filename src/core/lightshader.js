@@ -175,8 +175,13 @@ export function lightingText(lampShadows) {
   // just that much (a lobe as wide as the turn: its width goes with the square of the roughness): looked up sharp, every pixel along the edge of a tap's neck met another spot of the room, in rows of dark and light dots (5576, 2796)
   const head = 'const in vec3 normal, const in float roughness ) {', first = ep.indexOf(head, ep.indexOf('vec3 getIBLRadiance('));
   if (first < 0) throw new Error('getIBLRadiance layout changed');
+  // Only a shader that can draw chrome computes that (LZ_CHROME, tricks.js): in the text of all of them, every lit pixel of the picture paid for the taps
   ep = ep.slice(0, first) + `const in vec3 normal, const in float lzRough ) {
-		bool lzShiny = lzRough < 0.1 || lzRough > 1.5; float roughness = lzRough > 1.5 ? clamp( sqrt( ( lzRough - 2.0 ) * 0.30 ), 0.05, 0.8 ) : lzRough;` + ep.slice(first + head.length);
+	#ifdef LZ_CHROME
+		bool lzShiny = lzRough < 0.1 || lzRough > 1.5; float roughness = lzRough > 1.5 ? clamp( sqrt( ( lzRough - 2.0 ) * 0.30 ), 0.05, 0.8 ) : lzRough;
+	#else
+		bool lzShiny = lzRough < 0.1; float roughness = lzRough;
+	#endif` + ep.slice(first + head.length);
   ep = ep.replace(irr, irr + `\n\t\t\tif ( giOn > 0.5 ) return lzHeld( giIrradiance( lzFragWorld, worldNormal, lzFragZone ) );\n\t\t\tif ( lzUseProbe() ) return PI * lzProbe( worldNormal, ${PROBE_LOD.toFixed(1)}, false );`);
   ep = ep.replace(rad, rad + `\n\t\t\tbool lzPr = lzUseProbe(); vec3 lzGr = giOn > 0.5 && ( ! lzPr || lzFragZone == 1 ) ? giIrradiance( lzFragWorld, reflectVec, lzFragZone ) : vec3( 0.0 );      // (looked up in one place: the text of it is long)\n\t\t\tif ( lzPr ) { float lzr = clamp( roughness, 0.0, 1.0 ); vec3 lzR = lzProbe( reflectVec, ${PROBE_LOD.toFixed(1)} * lzr * ( 2.0 - lzr ), true );
 				if ( giOn > 0.5 && lzFragZone == 1 ) { // a side room lit much brighter than the cabin the probe saw (bath with its lamp on): chrome there reflects its own bright walls
@@ -189,7 +194,14 @@ export function lightingText(lampShadows) {
 				}
 				// the window itself is held back like a phone's HDR (lzOutGain), but the probe saw it at full strength: a mirror image never outshines the thing itself.
 				// Seen edge-on even black plastic mirrors well, and thin rims by the windows broke up into white dashes
-				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzShiny ) { float lzn = mix( 1.0, min( 1.0, lzOutGain ), smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) ); lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
+				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzShiny ) {
+					float lzG1 = min( 1.0, lzOutGain ), lzKn = lzReflCap * mix( 1.0, 0.35, smoothstep( 0.06, 0.20, lzr ) ), lzn = mix( 1.0, lzG1, smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) );
+					// Blurred by a tap's bend, a broad edge lies between wall and window, neither of them as bright as the window nor held back like it: it shone out as a white line beside the dark
+					// one (from the entrance). So from the knee on it goes over into the held-back window without ever growing brighter
+#ifdef LZ_CHROME
+					if ( lzRough > 1.5 && lzm > lzKn ) lzn = mix( mix( lzKn, lzm * lzG1, smoothstep( lzKn, lzReflCap * 3.6, lzm ) ) / lzm, lzn, smoothstep( 0.5, 1.0, lzG1 ) );      // (at night the window is not held back, and nothing changes)
+#endif
+					lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
 				if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
 				return lzR; }
 			float lzOcc = 1.0;

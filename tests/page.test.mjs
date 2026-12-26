@@ -33,10 +33,11 @@ test('back after loading again, in the truck, and when the graphics are gone', {
     assert.ok(r[0] > 5 && r[1] > 5, `${r}`); assert.deepEqual(rig.errors.splice(0), ['made to fail'], 'said once');
   });
   await t.test('a new build on the server is announced', async () => {
-    const root = (u) => u.pathname === '/' && !u.search, look = async () => { await ask(() => window.dispatchEvent(new Event('focus'))); await wait(1500); return ask(() => !!document.querySelector('#hud .stamp .newbuild')); };
-    assert.equal(await look(), false, 'the same build'); await wait(4000);      // (it does not look more often than every 5 s)
+    const root = (u) => u.pathname === '/' && !u.search, focus = () => ask(() => window.dispatchEvent(new Event('focus'))), told = () => ask(() => !!document.querySelector('#hud .stamp .newbuild'));
+    await wait(5200); await focus(); await wait(1000); assert.equal(await told(), false, 'the same build');
     await page.route(root, async (r) => { const a = await r.fetch(); await r.fulfill({ status: 200, contentType: 'text/html', body: (await a.text()).replace('/src/main.js', '/src/main-new.js') }); });
-    assert.equal(await look(), true); await page.unroute(root);
+    await focus(); let s = 0; while (!(await told()) && s < 80) { await wait(100); s++; } await page.unroute(root);      // asked again only a second after the last look: the answer comes when 5 s are over, not at the next round 40 s later
+    assert.ok(s < 80, 'announced within 8 s of coming back');
   });
   await t.test('the page loads itself again when the graphics are taken away, and brings you back to where you were', async () => {
     await ask(() => { const a = window.__app; a.setTimeOfDay(0.8); a.setMode('orbit', { pos: [5, 2, -6], target: [1, 1.5, 0] }); });
