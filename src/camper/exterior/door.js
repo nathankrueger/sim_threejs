@@ -208,13 +208,13 @@ export function buildDoor(app, group) {
   // screen mesh panels
   // grey fibreglass gauze, square mesh of 1.2 mm, threads a quarter of that (3123, 3126). Holes are really open: the threads catch the light and lay a grey haze over
   // what is black behind them. In the smaller copies for a distance the weave fades into its even average, so that it never shimmers
-  const GAUZE = 8 * 0.0012, gauze = (n) => { const px = n / 8, fade = [1, 0.35][Math.round(Math.log2(64 / n))] ?? 0, d = new Uint8Array(n * n * 4), lit = (i) => { let s = 0; for (let k = 0; k < 8; k++) { const q = ((i + (k + 0.5) / 8) / px) % 1; s += THREE.MathUtils.smoothstep(0.155 - Math.abs(q - 0.5), 0, 0.06) / 8; } return px < 1 ? 0.25 : s; };
+  const TILE = 8 * 0.0012, gauze = (n) => { const px = n / 8, fade = [1, 0.35][Math.round(Math.log2(64 / n))] ?? 0, d = new Uint8Array(n * n * 4), lit = (i) => { let s = 0; for (let k = 0; k < 8; k++) { const q = ((i + (k + 0.5) / 8) / px) % 1; s += THREE.MathUtils.smoothstep(0.155 - Math.abs(q - 0.5), 0, 0.06) / 8; } return px < 1 ? 0.25 : s; };
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = 1 - (1 - lit(x)) * (1 - lit(y)); d.set([255, 255, 255, 255 * (0.4375 + (a - 0.4375) * fade)], (y * n + x) * 4); } return { data: d, width: n, height: n }; };
   const gridT = new THREE.DataTexture(gauze(64).data, 64, 64); gridT.mipmaps = [64, 32, 16, 8, 4, 2, 1].map(gauze); gridT.generateMipmaps = false; gridT.minFilter = THREE.LinearMipmapLinearFilter; gridT.magFilter = THREE.LinearFilter; gridT.anisotropy = 8; gridT.colorSpace = THREE.SRGBColorSpace; gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping; gridT.needsUpdate = true;
   const mesh = new THREE.MeshStandardMaterial({ name: 'gauze', color: 0x484846, map: gridT, roughness: 1, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   // threads are round: one sees the side of them that faces the eye. Looking up at the top of the door that is their shaded underside, however close the lamp above it is (3123, 3108)
   trick(mesh, GAUZE);
-  const panel = (x, y, pw, ph) => { const pg = new THREE.PlaneGeometry(pw, ph), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw / GAUZE, uv.getY(i) * ph / GAUZE); const m = new THREE.Mesh(pg, mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
+  const panel = (x, y, pw, ph) => { const pg = new THREE.PlaneGeometry(pw, ph), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw / TILE, uv.getY(i) * ph / TILE); const m = new THREE.Mesh(pg, mesh); m.position.set(x, y, 0); m.renderOrder = 3; scr.add(m); return m; };
   // middle band (photos 5603 / 3123): latch side (driver, local -X) is the
   // slide panel's opening; the hinge-side half is screened (3123). The panel rides
   // in a track on the inside face and slides over the screened part.
@@ -222,7 +222,7 @@ export function buildDoor(app, group) {
   const bandY = (railL + railU) / 2, bandH = railU - railL - rb;
   const meshes = [
     (() => { const m = panel(0, (railU + sh) / 2, sw - 2 * bar, sh - railU - bar), W = sw / 2 - bar + 0.003, y0 = -(sh - railU - bar) / 2, y1 = (sh - railU) / 2 - bar + 0.003, r = 0.079, q = new THREE.Shape(); q.moveTo(-W, y0); q.lineTo(W, y0); q.lineTo(W, y1 - r); q.quadraticCurveTo(W, y1, W - r, y1); q.lineTo(-W + r, y1); q.quadraticCurveTo(-W, y1, -W, y1 - r); q.closePath();      // round at the top like the frame: its square corners stuck out as little ears (user)
-      const g = new THREE.ShapeGeometry(q, 16), P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / GAUZE, P.getY(i) / GAUZE); m.geometry = g; return m; })(),
+      const g = new THREE.ShapeGeometry(q, 16), P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / TILE, P.getY(i) / TILE); m.geometry = g; return m; })(),
     panel(0, (kickT + railL - rb / 2) / 2, sw - 2 * bar, railL - kickT - rb / 2),
   ];
   // black plastic beside the slide panel, toward the hinges (user; 3124 and 5603 show screen there)

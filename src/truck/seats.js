@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { D, ghZ } from './dims.js';
 import { TM } from './mats.js';
 import { rbox as roundBox, cylinderBetween } from '../core/geom.js';
-import { ss, lerp, edge } from './sculpt.js';
+import { ss, lerp } from './sculpt.js';
 import { HP, clamp, EDGE, INSET, INSET_LO, adder, back, curve1, flip, geo, join, line, lying, padBody, panel, rearShell, threads, upright } from './seat-kit.js';
 import { print } from './overhead.js';
 

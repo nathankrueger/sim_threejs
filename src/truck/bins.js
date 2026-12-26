@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
-import { rbox, roundedRectShape } from '../core/geom.js';
+import { rbox } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, skin } from './dash-kit.js';

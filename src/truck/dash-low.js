@@ -9,7 +9,7 @@ import { rbox, roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { TM } from './mats.js';
 import { bead, cap as fan, dense, fillet, gridOn, lerp, loft, relief, sdf, ss } from './sculpt.js';
-import { DM, knob, label, labelMesh, lamp, skin } from './dash-kit.js';
+import { DM, knob, label, lamp, skin } from './dash-kit.js';
 import { ICON } from './dash-icons.js';
 
 const X0 = 3.5, YT = 1.3335, CREASE = 1.1745, LOW = { L: 1.066, R: 1.004 };                                     // panel's top, crease and lower edge

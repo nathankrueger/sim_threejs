@@ -9,9 +9,9 @@ import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
 import { K, lmat, mergeAt, boxGeo } from './kit.js';
 import { twinDome, lensTextures } from './dome-light.js';
-import { OPENINGS, CEIL } from '../../layout.js';
+import { OPENINGS } from '../../layout.js';
 import { M, ceilAt } from './bath/mold.js';
-import { tube as gtube, rbox } from '../../core/geom.js';
+import { rbox } from '../../core/geom.js';
 
 const GLOW = 1.4;
 let _steel = null;

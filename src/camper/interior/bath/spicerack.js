@@ -6,7 +6,7 @@ import { mat } from '../../../core/materials.js';
 import { Actuator, ease } from '../../../core/anim.js';
 import { registerInteractable } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
-import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
+import { meshBox, boxGeo, mergeAt } from '../kit.js';
 import { tint, join, lathe, at } from './parts.js';
 
 /** Four labels of 256 x 128, one under the other: two cream ones of the squat jars, the blue one, the oil's. What cannot be read in 3072 stays lines. */

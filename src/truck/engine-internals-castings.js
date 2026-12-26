@@ -1,7 +1,7 @@
 // The standing parts of the 6.7 L Power Stroke: block, main caps, heads, gaskets, covers, pans, turbocharger housings, manifolds, fuel rails.
 // Shapes and proportions from the drawings in Ford's 6.7 L book of 2023 (pages 7-24, 42-45, 56-62) and the owner's picture of the engine out of the
 // truck (_assets/ref_engine_powerstroke.png). Millimetres, engine frame (engine-internals-motion.js). `move` says where a part goes when the engine opens.
-import { circle, rect, line, poly, any, all, not, cut, blend, iso, ring, hole, frame, use, look, shift, mul, move, lathe, stack, plate, block, sweep, skin, bolt, lid } from './engine-internals-kit.js';
+import { circle, rect, line, poly, any, all, not, cut, blend, iso, hole, frame, use, look, shift, mul, move, lathe, stack, plate, block, sweep, skin, bolt, lid } from './engine-internals-kit.js';
 import { E, CAMV, valves, lifterX, throwX } from './engine-internals-motion.js';
 
 /** how far crank and oil pump come down, camshaft and fuel pump go up (metres) */

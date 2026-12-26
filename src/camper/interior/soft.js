@@ -2,7 +2,7 @@
 // Geometry (plus UVs / grain direction) and the fabrics only used here. Carpet and mat: floor-pile.js, the dome lights: dome-light.js.
 import { made } from '../../core/made.js';
 import * as THREE from 'three';
-import { farSet, leatherette } from '../../core/textures.js';
+import { farSet } from '../../core/textures.js';
 import { mat } from '../../core/materials.js';
 import { hexToRgb } from '../../core/noise.js';
 import { mergeAt, boxGeo } from './kit.js';
@@ -92,20 +92,16 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
 
 const _vinyl = new Map();
 /**
- * Upholstery vinyl with ~1.3 mm pebble. `seam` = the channel sheet: one tile is one pitch square,
+ * Upholstery vinyl with ~1.3 mm pebble, in channels: one tile is one pitch square,
  * with the lock stitch at u = 0, pulled-in vinyl beside it and short puckers. The thread stays faint (user).
  */
-export function cushionVinyl(tone, seam) {
-  const key = tone + seam; if (_vinyl.has(key)) return _vinyl.get(key);
+export function cushionVinyl(tone) {
+  if (_vinyl.has(tone)) return _vinyl.get(tone);
   const [base, thread] = { black: ['#17181a', '#4e5053'], grey: ['#8c878a', '#625e63'] }[tone].map(hexToRgb);
-  let set, color = 0xffffff;
-  if (!seam) { set = { normalMap: leatherette('cushion', '#ffffff', { fine: true }).normalMap, map: null }; color = tone === 'black' ? 0x181818 : 0x8c878a; }
-  else {
-    set = farSet(`cushionSheet_${tone}`, 512, 512, 'cushionSheet', [base, thread], { roughness: false });
-  }
+  const set = farSet(`cushionSheet_${tone}`, 512, 512, 'cushionSheet', [base, thread], { roughness: false });
   // the gleam comes from the grain itself: a smooth clear coat over it mirrored the light from the bed's opening as one flat blue-grey sheet (owner, 713; 3085, 3102)
-  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${key}`, color, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.45 : 0.52, specularIntensity: tone === 'black' ? 0.62 : 0.8, clearcoat: 0.03, clearcoatRoughness: 0.5 });
-  m.normalScale.set(1.25, 1.25); _vinyl.set(key, m); return m;
+  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${tone}`, color: 0xffffff, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.45 : 0.52, specularIntensity: tone === 'black' ? 0.62 : 0.8, clearcoat: 0.03, clearcoatRoughness: 0.5 });
+  m.normalScale.set(1.25, 1.25); _vinyl.set(tone, m); return m;
 }
 
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)

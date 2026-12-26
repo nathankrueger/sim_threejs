@@ -1,6 +1,6 @@
 // Engine bay, passenger side, as the reference photo shows it: battery with its jacket, hold-down and cables, the grey ribbed cover and the connectors
 // behind it, painted inner fender, air filter box with mass-air sensor, bellows and intake elbow.
-import { V, Q, clamp, ss, bump, at, aim, box, lathe, rod, loft, pipe, sheet, soft, rrect, both, join } from './engine-bay-kit.js';
+import { V, Q, ss, bump, at, aim, box, lathe, rod, loft, pipe, sheet, soft, rrect, both, join } from './engine-bay-kit.js';
 import { K } from './engine-bay-bits.js';
 
 const PAINT = 0x141e33, up = V(0, 1, 0), lerp = (a, b, t) => a.clone().lerp(b, t);

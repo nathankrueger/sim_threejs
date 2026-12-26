@@ -3,7 +3,6 @@
 // two USB ports over the 12 V socket; below it the cover of the 120 V outlet.
 import * as THREE from 'three';
 import { roundedRectShape } from '../core/geom.js';
-import { TM } from './mats.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { DM, label, labelMesh, vent } from './dash-kit.js';
 import { boxN } from './console-flank.js';

@@ -8,8 +8,7 @@ import { Actuator, ease, lerp } from '../../core/anim.js';
 import { registerInteractable, flash } from '../../core/interact.js';
 import { playSfx, noiseLoop, toneLoop } from '../../core/audio.js';
 import { has12V, setLoad } from '../../core/systems.js';
-import { K, lmat, meshBox, boxGeo, mergeAt, lcd } from './kit.js';
-import { ZONES } from '../../layout.js';
+import { K, lmat, boxGeo, mergeAt, lcd } from './kit.js';
 import { roundedRectShape } from '../../core/geom.js';
 import { faces, tvBackGeo, printMat, stickGeo, STICK, Cable, ropeSkin, braidMat, CLAMP, HDMI2, BACK_DECK } from './tv-back.js';
 
