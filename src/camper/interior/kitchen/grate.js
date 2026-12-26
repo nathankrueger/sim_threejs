@@ -94,5 +94,5 @@ export function castIron() {
   const ao = new THREE.CanvasTexture(e); ao.flipY = false; ao.anisotropy = 8;
   const map = new THREE.CanvasTexture(c); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const N = 256, a = grain(N, 1), b = grain(N, 5, 23), n = normalTexture(a.map((v, i) => v + b[i] * 0.15), N, 0.36, true); n.repeat.set(W / 44, D / 44);
-  return new THREE.MeshPhysicalMaterial({ name: 'castGrate', map, aoMap: ao, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x3d3c3a, roughness: 0.38, specularIntensity: 1, clearcoat: 0.75, clearcoatRoughness: 0.24 });
+  return new THREE.MeshPhysicalMaterial({ name: 'castGrate', map, aoMap: ao, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x3d3c3a, roughness: 0.38, specularIntensity: 1, clearcoat: 0.45, clearcoatRoughness: 0.24 });
 }

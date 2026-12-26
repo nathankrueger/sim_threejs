@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { roundedRectShape } from '../../../core/geom.js';
 import { lmat, boxGeo, mergeAt } from '../kit.js';
-import { outline, rect, rolled, Solid } from './outline.js';
+import { edgesLikeFront, outline, rect, rolled, Solid } from './outline.js';
 import { DOOR, HINGE_X, MOUTH } from './range-dims.js';
 
 /** handle for a door of width w. Origin: middle of the bar's back, +z away from the door. gap: bar's back to the door */
@@ -43,7 +43,7 @@ export function ovenHinges({ foot, face }) {
  * shaded like its face: 1 mm of rounded, mirror-bright edge was narrower than a pixel and drew a dashed line above and below (user) */
 export function footStrip({ w, z }) {
   const m = mat('stainless').clone(); m.name = 'ovenFootStrip'; m.roughness = 0.40;
-  const g = boxGeo(w, 0.0480, 0.0060, { tile: 0.4 }), N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getZ(i) < 0.5) N.setXYZ(i, N.getX(i) * 0.15, N.getY(i) * 0.15, 0.989);      // a hair off the front's own direction: the brushed grain needs that much to lie on these faces, without it they turn to noise
+  const g = edgesLikeFront(boxGeo(w, 0.0480, 0.0060, { tile: 0.4 }));
   const o = new THREE.Mesh(g, m); o.position.set(0, 0.0236, z - 0.0011); o.castShadow = o.receiveShadow = true; o.name = 'ovenFootStrip'; return o;
 }
 

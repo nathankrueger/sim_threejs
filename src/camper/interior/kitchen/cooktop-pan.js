@@ -2,7 +2,7 @@
 // the galvanised box below, the slotted vent rail behind, louvres along the front and back ledges. Range frame: +x right, +z to the aisle.
 import * as THREE from 'three';
 import { openness, GRATE } from './grate.js';
-import { outline, Solid, rolled, rect } from './outline.js';
+import { edgesLikeFront, outline, Solid, rolled, rect } from './outline.js';
 import { COVER } from './cooktop-cover.js';
 import { FRAME } from './range-dims.js';
 import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
@@ -20,7 +20,7 @@ function keyhole(b, o = 0) {
 }
 /** Porcelain pan. hole: opening of the frame { x, z0, z1 }, pan: floor height, back: z of the grate's back edge. */
 export function buildPan(g, { hole, pan, burners, back }) {
-  const enamel = new THREE.MeshPhysicalMaterial({ name: 'panEnamel', color: 0x101011, roughness: 0.2, specularIntensity: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.14, aoMap: openness() }), uv = (x, y, z) => [x / GRATE.W + 0.5, (z - back) / GRATE.D];
+  const enamel = new THREE.MeshPhysicalMaterial({ name: 'panEnamel', color: 0x0c0c0d, roughness: 0.22, specularIntensity: 0.35, clearcoat: 0.06, clearcoatRoughness: 0.14, aoMap: openness() }), uv = (x, y, z) => [x / GRATE.W + 0.5, (z - back) / GRATE.D];
   const S = new Solid(uv), x = hole.x - 0.0012, z0 = hole.z0 + 0.0012, z1 = hole.z1 - 0.0012, ledge = pan + 0.012, tub = outline(rect(-x, z0, x, z1, 0.002)), rec = outline(rect(-0.215, back + 0.002, 0.215, back + 0.345, 0.02));
   S.wall(tub, [[0, ledge, ...X], [0, -0.019, ...X]], true).face(tub, [rec], 0, ledge);
   // pressed floor, 12 mm deep, and a dome round every burner hole that ends in a rolled rim
@@ -46,7 +46,7 @@ export function buildFrame(g, { hole, back }) {
   for (let i = 0; i < 32; i++) { const x = (i - 15.5) * 0.0127; H.push(outline(rect(x - 0.0028, hz - 0.0345, x + 0.0028, hz - 0.0065, 0.00275), Math.PI / 6)); }
   S.wall(O, rolled(low, top, r, 0, 3), false); for (const q of H) S.wall(q, rolled(low, top, r, 0, 2), true); S.face(O, H, r, top).face(O, H, 0, low, -1);
   const f = new THREE.Mesh(S.geometry(), black); f.name = 'cooktopFrame'; f.castShadow = f.receiveShadow = true; g.add(f);
-  { const len = front - seam - 0.0003, m = new THREE.Mesh(mergeAt([...[-1, 1].map((q) => [boxGeo(rail, h, len, { r: 0.0007, tile: 1 }), [q * (half - rail / 2), top - h / 2, front - len / 2]]), [boxGeo(2 * hole.x + 0.0010, 0.0060, ledgeZ - hole.z1 + 0.0020, { tile: 1 }), [0, ledge - 0.0030, (ledgeZ + hole.z1 - 0.0020) / 2]]]), black);
+  { const len = front - seam - 0.0003, m = new THREE.Mesh(mergeAt([...[-1, 1].map((q) => [edgesLikeFront(boxGeo(rail, h, len, { r: 0.0007, tile: 1 }), true), [q * (half - rail / 2), top - h / 2, front - len / 2]]), [edgesLikeFront(boxGeo(2 * hole.x + 0.0010, 0.0060, ledgeZ - hole.z1 + 0.0020, { tile: 1 })), [0, ledge - 0.0030, (ledgeZ + hole.z1 - 0.0020) / 2]]]), black);
     m.name = 'cooktopFrameFront'; m.castShadow = m.receiveShadow = true; g.add(m); }      // blocks at the rails' ends, and the ledge
   const box = (w, h, d, m, p, o = {}) => { const b = meshBox(w, h, d, m, p, { cast: false, ...o }); g.add(b); return b; };
   box(2 * nx - 0.002, 0.005, 0.005, black, [0, top - 0.003, hz + 0.0008], { r: 0.0022 });                                        // rolled lip of the rail

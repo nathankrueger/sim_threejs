@@ -61,3 +61,9 @@ export function grain(n, r, seed = 7) {
   }
   let m = 0; for (const v of h) m = Math.max(m, Math.abs(v)); return h.map((v) => v / m);
 }
+
+/** Shades a sheet's narrow edges like its front (+z). One to six millimetres deep and seen almost along them they mirrored the bright window or a lamp in a line thinner than a pixel: a row of white dashes (user).
+ *  A hair is left of their own directions, brushed grain needs it to lie on these faces. `ends`: only the two ends (±x), where two parts meet at a narrow joint. */
+export function edgesLikeFront(g, ends = false) {
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (ends ? Math.abs(N.getX(i)) > 0.7 : N.getZ(i) < 0.5) N.setXYZ(i, N.getX(i) * 0.15, N.getY(i) * 0.15, 0.989); return g;
+}
