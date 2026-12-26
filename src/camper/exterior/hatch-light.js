@@ -174,7 +174,7 @@ export function spangleMat() {
 let pebble = null;
 let lumpy = null;
 /** The same, coarser: the sheet across the battery door's back (5662) */
-export const lumpyMat = () => (lumpy ||= Object.assign(pebbleMat().clone(), { name: 'hatchLumpy', bumpScale: 11 }));
+export const lumpyMat = () => (lumpy ||= Object.assign(pebbleMat().clone(), { name: 'hatchLumpy', bumpScale: 7 }));
 /** White pebble-grained sheet on the back of the flat doors (3064). One tile = 6 cm. */
 export function pebbleMat() {
   if (pebble) return pebble;

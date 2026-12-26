@@ -58,17 +58,18 @@ export const joined = (list) => mergeGeometries(list.map((q) => { const f = q.in
 
 /** heights of the moulded kind, from the skin of the wall: the closed door's face, the crest of the frame's inner bead, the floor of the gap between them */
 export const FACE = 0.0130, CREST = 0.0104, GAP = 0.0038, FLOOR = 0.0068;
+const LIP_T = 0.0045, PEBBLE = 0.16;                                         // thickness of the frame's inner lip; one tile of the pebbled plate (its lumps are 3 to 5 mm across: 5662)
 /**
  * White frame on the wall: a flat face `fw` wide, rounded off outside, with a fine groove along the opening (3129, 6070, 9458), sealant round it; behind the door a jamb down to a ledge the closed
  * door rests on, with black rubber on the ledge's inner lip. Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
  */
-export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1, rubber = 0.0055 }) {
-  const front = [], inner = [], zL = -0.014, q = Math.min(rubber, ledge * 0.60), skin = skinMat();
+export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1, rubber = Math.min(0.0055, ledge * 0.60) }) {
+  const front = [], inner = [], zL = -0.014, q = rubber, seat = -ledge + q + 0.0012, skin = skinMat();
   front.push(mesh(satin(joined([ringSweep(w, h, r, [...[[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST], [0.0056, CREST - 0.0004], [0.0072, CREST], [0.0092, CREST]].map(([d, z]) => [d, z, bandV(d)]), [0.0092, CREST], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
     ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), creaseV(1))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
-  inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));
-  inner.push(mesh(split ? joined([-1, 1].map((s) => openBead(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q, s, split))) : beadGeometry(w, h, r, -ledge + q * 0.7, zL + q * 0.55, q), mat('rubberBlack')));
+  inner.push(mesh(satin(ringSweep(w, h, r, [[-ledge, zL - LIP_T], [-ledge, zL], [0, zL], [0, 0.0086]], 9)), skin, 'hatchJamb'));      // the lip's edge is a narrow white line inside the rubber (3129, 3058, 3063)
+  inner.push(mesh(joined([ringSweep(w, h, r, [[-ledge, zL - 0.0085], [-ledge, zL - LIP_T]], 9), ...(split ? [-1, 1].map((s) => openBead(w, h, r, seat, zL + q * 0.55, q, s, split)) : [beadGeometry(w, h, r, seat, zL + q * 0.55, q)])]), mat('rubberBlack')));      // behind it dark, back to the box
   if (ledge > 0.0075) for (const [x, y] of [[-w * 0.22, h / 2], [w * 0.22, h / 2], [-w * 0.22, -h / 2], [w * 0.22, -h / 2], [-w / 2, h * 0.2], [w / 2, -h * 0.2]]) {   // screws through the jamb
     const s = mesh(new THREE.CylinderGeometry(0.0032, 0.0036, 0.0016, 12), mat('steelGalv')), sx = Math.abs(x) > w / 2 - 1e-6;
     if (sx) s.rotation.z = Math.PI / 2; s.position.set(sx ? x - Math.sign(x) * 0.0007 : x, sx ? y : y - Math.sign(y) * 0.0007, -0.007); inner.push(s);
@@ -116,7 +117,7 @@ export function stampedBack(W, H, r, cols, { plate = null, plateMat = null } = {
   out.push(mesh(bare, boxMat(bareAluMat())));
   const holes = cols.flatMap((c) => Array.from({ length: c.n }, (_, i) => [-1, 1].map((k) => new THREE.CircleGeometry(0.0011, 8).rotateY(Math.PI).scale(1.3, 0.8, 1).translate(c.x + k * (c.w / 2 - 0.0032), c.lip - i * c.p + 0.0012, zp - 0.0003))).flat());
   out.push(mesh(joined([beadGeometry(W - 2 * rim, H - 2 * rim, ri, -0.0062, Z0 + 0.0036, 0.0058), ringSweep(W - 2 * rim, H - 2 * rim, ri, [[0, Z0 + 0.001], [-0.0125, Z0 + 0.004], [-0.0125, zp - 0.001]], 9), ...holes]), mat('rubberBlack')));      // hollow bulb seal
-  if (plate) { const q = 2 * (W / 2 - rim), g = new THREE.BoxGeometry(q, plate[1] - plate[0], 0.003).translate(0, (plate[0] + plate[1]) / 2, Z0 + 0.0022), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / 0.30, P.getY(i) / 0.30); out.push(mesh(g, plateMat)); }
+  if (plate) { const q = 2 * (W / 2 - rim), g = new THREE.BoxGeometry(q, plate[1] - plate[0], 0.003).translate(0, (plate[0] + plate[1]) / 2, Z0 + 0.0022), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / PEBBLE, P.getY(i) / PEBBLE); out.push(mesh(g, plateMat)); }
   out.push(mesh(joined([-1, 1].map((s) => new THREE.CylinderGeometry(0.0021, 0.0026, 0.0014, 10).rotateX(-Math.PI / 2).translate(s * 0.012, H / 2 - rim * 0.5, Z0 - 0.0005))), mat('steelGalv')));   // rivets at the joint of the frame
   return out;
 }
@@ -147,9 +148,9 @@ let _steel = null;
 export const lockSteel = () => (_steel ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0xb2b4b6, roughness: 0.30, metalness: 0.55 }), { name: 'lockSteel' }));
 /**
  * Keyed cam latch. Outside: a steel barrel on a flat rounded field, with a key slot or (tee) a flat bar across it, turned by `turn` from upright (2824, 3060). Inside: nut, washer
- * and the cam on its screw (3058, 3064). zf / zb = faces of the door there.
+ * and the cam on its screw (3058, 3064), pointing down or, `level`, to the viewer's left. zf / zb = faces of the door there.
  */
-export function camLatch(zf, zb, { pad = true, dir = 1, tee = false, turn = 0 } = {}) {
+export function camLatch(zf, zb, { pad = true, tee = false, turn = 0, level = false } = {}) {
   const front = new THREE.Group(), back = new THREE.Group(), zinc = mat('steelGalv'), steel = lockSteel();
   if (pad) { const w = 0.0400, h = 0.0420, r = 0.0130; front.add(mesh(joined([ringSweep(w, h, r, [[-0.0030, zf + 0.0012], [-0.0008, zf + 0.0009, creaseV(0)], [0, zf - 0.0002, creaseV(1)]], 5), toned(new THREE.ShapeGeometry(roundedRectShape(w - 0.006, h - 0.006, r - 0.003), 5).translate(0, 0, zf + 0.0012))]), skinMat())); }
   const zq = zf + (pad ? 0.0012 : 0);
@@ -161,7 +162,7 @@ export function camLatch(zf, zb, { pad = true, dir = 1, tee = false, turn = 0 } 
   back.add(mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.0042, 6).rotateX(Math.PI / 2).translate(0, 0, zb - 0.0033), zinc));
   back.add(mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.0045, 18).rotateX(Math.PI / 2).translate(0, 0, zb - 0.0072), zinc));
   const s = new THREE.Shape(); s.absarc(0, 0, 0.0082, 0, Math.PI, false); s.lineTo(-0.0068, -0.030); s.absarc(0, -0.034, 0.0068, Math.PI, Math.PI * 2, false); s.closePath();
-  const cam = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0022, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, zb - 0.0112), zinc); cam.scale.y = dir; back.add(cam);
+  const cam = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0022, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, zb - 0.0112), zinc); if (level) cam.rotation.z = -Math.PI / 2; back.add(cam);      // one only sees it unlocked: a quarter turn away from the edge it holds
   back.add(mesh(new THREE.CylinderGeometry(0.0048, 0.0052, 0.0028, 6).rotateX(Math.PI / 2).translate(0, 0, zb - 0.0126), steel));
   return { front, back };
 }
