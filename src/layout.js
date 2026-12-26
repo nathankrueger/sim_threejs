@@ -188,11 +188,11 @@ export const ZONES = {
   dinetteSeatY: 2.095,                          // cushion tops
   kitchenDepth: 22 * IN,                        // counter depth from passenger wall
   kitchenFaceZ: 0.50,                           // aisle face of kitchen cabinets (as built: lets low drawers fit inside the basement)
-  counterTopY: 2.335,                           // 93 cm above the aisle floor (3101, 5576)
+  counterTopY: 2.342,                           // 95 cm above the aisle floor (3096, 2338, 6178, 5576: its front edge; 2817, 7879, 3098: the mosaic's foot; 3097, 3091: the sink's rim)
   closetRear:{ x: [xr(0),  xr(22)] },
   fridge:    { x: [-1.046, -0.432], bottomY: 1.850, height: 1.430 },
   range:     { x: [-0.386, 0.191] },            // Furrion 3-burner + oven
-  sink:      { x: [0.229, 0.690] },
+  sink:      { x: [0.235, 0.757] },
   counterFwd:{ x: [xr(92), xr(121)] },
   tvMount:   { x: 1.28, y: CAMPER.floorY + 50 * IN, z: I.zRight - 0.02 },
   radio:     { x: 1.30, y: 2.62, z: I.zRight },

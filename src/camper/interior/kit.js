@@ -27,7 +27,7 @@ const I = CAMPER.interior;
 export const K = {
   F: CAMPER.floorY,                 // aisle floor 1.394
   W: CAMPER.wingFloorY,             // wing surface 1.585
-  CT: ZONES.counterTopY,            // counter top 2.335
+  CT: ZONES.counterTopY,            // counter top 2.342
   CEIL: CAMPER.ceilingY,            // 3.426, the ridge in the middle: ask ceil() for any other place
   ceil: ceilingYAt,                 // (x, z) → underside of the ceiling cloth
   PLAT: CAMPER.bedPlatformY,        // 2.220
