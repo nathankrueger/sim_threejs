@@ -11,11 +11,11 @@ export const COVER = { pin: [-0.0110, -0.4625], z: [-0.4030, -0.2155, -0.2103, -
 const BAR = { half: 0.2490, front: 0.0075, h: 0.0250, t: 0.0015, lean: 0.0030 };
 
 const ROUND = 0.0090;              // corners of the panes
-const SHUT = 0.70, UP = 0.46;      // what lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
+const SHUT = 0.60, UP = 0.40;      // clear, hardly tinted glass: the holes of the grate stay black and its edges show (3098). What lies under the shut glass is seen through it twice: the light goes in and comes out again. A raised pane is passed once
 /** top = height of the shut glass. Returns { rear, handles, pose }: what one can take hold of, and pose(fold, raise), each 0 to 1, folds the front pane back over the rear one and stands both up */
 export function buildCover(g, top) {
   const { pin: [py, pz], z: [a0, a1, b0, b1], half: X, th, armX } = COVER, up = top - py, zm = (a1 + b0) / 2, AX = 0.0029, black = lmat('black');       // AX: the hinge's axis over the glass, so that the folded panes lie 6 mm apart, bolt heads between them
-  const glass = new THREE.MeshPhysicalMaterial({ name: 'cooktopGlass', color: 0x191c1c, roughness: 0.04, transparent: true, opacity: SHUT, specularIntensity: 0.6, clearcoat: 0, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ name: 'cooktopGlass', color: 0x0b0c0c, roughness: 0.04, transparent: true, opacity: SHUT, specularIntensity: 1, clearcoat: 0, depthWrite: false });
   const rear = new THREE.Group(); rear.name = 'cooktopCover'; rear.position.set(0, py, pz); g.add(rear); const mid = new THREE.Group(); mid.position.set(0, up + AX, zm - pz); rear.add(mid);
   // a pane: its two faces, corners rounded by 9 mm, and round it the ground edge that catches the light: a fine grey-green line (3098, 3100)
   const rimM = new THREE.MeshStandardMaterial({ name: 'cooktopGlassEdge', color: 0x4b4f4d, roughness: 0.35 }), pane = (to, z0, z1, y, square = 0) => {
