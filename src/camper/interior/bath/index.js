@@ -10,11 +10,10 @@ import { getLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../../core/systems.js';
 import { K, lmat, wood, ply, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';
-import { valance } from '../soft.js';
-import { hangValance } from '../soft.js';
+import { valance, hangValance } from '../soft.js';
 import { buildToilet } from './toilet.js';
 import { buildSpiceRack } from './spicerack.js';
-import { buildMold, M, ceilAt } from './mold.js';
+import { buildMold, M, DOORWAY } from './mold.js';
 import { buildFixtures } from './fixtures.js';
 import { OPENINGS } from '../../../layout.js';
 
@@ -33,12 +32,17 @@ export function buildBath(ctx) {
   slab(root, [K.bathX1 - 0.012, K.F + 0.006, BZ], [K.bathX1, K.W, zP - 0.003], wp, { tile: 0.9, grain: 'y' }); ceilWall(root, [K.bathX1 - 0.012, K.W, K.zL], [K.bathX1, zP - 0.003], wp);      // dinette-facing wallpaper face, out to the pantry's front edge
   // aisle wall: dark wood panels either side of the opening and over it (3072, 3093)
   const zw = [B.z1 + 0.002, K.bathZ], woodWall = (xa, xb, ya, yb) => slab(root, [xa, ya, zw[0]], [xb, yb, zw[1]], ply(), { grain: 'y' });
-  const top = K.ceil(0, K.bathZ) + 0.005; woodWall(B.x0, B.door[0], K.F, top); woodWall(B.door[1], B.pantry[0], K.F, top); woodWall(B.door[0], B.door[1], B.doorTop, top);
+  const top = K.ceil(0, K.bathZ) + 0.005, IN = 0.0015; woodWall(B.x0, B.door[0] - IN, K.F, top); woodWall(B.door[1] + IN, B.pantry[0], K.F, top); woodWall(B.door[0], B.door[1], B.doorTop, top);
   slab(root, [B.door[1] + 0.036, K.F, K.bathZ], [B.pantry[0] + 0.001, top, zF], ply(), { grain: 'y' }).name = 'bathStrip';      // plain strip in front of the door, up to the spice cabinet
-  slab(root, [B.door[0] - 0.03, SILL, K.bathZ], [B.door[0] + 0.004, B.doorTop, K.bathZ + 0.003], wood(), { grain: 'y' }); slab(root, [B.door[1] - 0.002, K.F, K.bathZ], [B.door[1] + 0.036, top, zF - 0.004], wood(), { grain: 'y' }).name = 'bathPost';
+  slab(root, [B.door[0] - 0.03, SILL, K.bathZ], [B.door[0] + 0.004, B.doorTop, K.bathZ + 0.003], wood(), { grain: 'y' });
+  // the doorway's sides, from the white unit to the door: a flat strip, a slim bead standing out, a wider strip, all of oak (3073: 1.4, 0.9 and 2.3 cm; 3074, 3094)
+  { const zi = B.z1 + DOORWAY.back, y0 = SILL + 0.006, h = B.doorTop - y0; for (const [x, q] of [[B.door[0], 1], [B.door[1], -1]]) { const strips = [[0, 0.014, 0.0012], [0.014, 0.023, 0.0040], [0.023, K.bathZ - zi, 0.0020]].map(([a, b, out]) => [boxGeo(out + IN, h, b - a, { grain: 'y', r: out > 0.003 ? 0.0014 : 0 }), [x + q * (out - IN) / 2, y0 + h / 2, zi + (a + b) / 2]]), m = new THREE.Mesh(mergeAt(strips), wood()); m.name = 'bathJamb'; m.castShadow = m.receiveShadow = true; root.add(m); } }
+  // the front post, with the groove the door's edge runs into behind a thin lip (3094)
+  const zPost = zF - 0.004, lip = 0.0045;
+  slab(root, [B.door[1] + 0.010, K.F, K.bathZ], [B.door[1] + 0.036, top, zPost - lip], wood(), { grain: 'y' }).name = 'bathPost'; slab(root, [B.door[1], K.F, K.bathZ], [B.door[1] + 0.0102, top, K.bathZ + 0.0008], lmat('edgeDark'), { tile: 1, cast: false }).name = 'bathPost'; slab(root, [B.door[1] - 0.002, K.F, zPost - lip], [B.door[1] + 0.036, top, zPost], wood(), { grain: 'y', r: 0.0012 }).name = 'bathPost';
   // two-track wood sill just above the carpet: inner rail, groove the door rolls in, outer rail
   const sx1 = B.pantry[0] - 0.002, sx0 = B.x0 + 0.004;
-  slab(root, [B.door[0], K.F, B.z1 - 0.004], [B.door[1], SILL + 0.006, K.bathZ + 0.004], wood()).name = 'bathSillInner';
+  slab(root, [B.door[0], K.F, B.z1 + DOORWAY.back - 0.012], [B.door[1], SILL + 0.006, K.bathZ + 0.004], wood()).name = 'bathSillInner';
   slab(root, [sx0, K.F, K.bathZ + 0.0045], [sx1, K.F + 0.014, K.bathZ + 0.050], lmat('edgeDark')); slab(root, [sx0, K.F, K.bathZ + 0.050], [sx1, SILL - 0.010, K.bathZ + 0.066], wood()).name = 'bathSillOuter';
 
   // ---------------------------------------------------------------- the molded unit and everything mounted on it
@@ -63,10 +67,11 @@ export function buildBath(ctx) {
   // applied frame: stiles, a rail right under the mirror and one at the foot (3093)
   for (const s of [-1, 1]) slider.add(meshBox(0.056, dH - 0.004, 0.008, wood(), [s * (dW / 2 - 0.0285), 0, fz], { r: 0.002, grain: 'y' }));
   for (const [y, h] of [[dH / 2 - 0.0055, 0.010], [my0 - mh / 2 - 0.020, 0.038], [-dH / 2 + 0.05, 0.096]]) slider.add(meshBox(dW - 0.115, h, 0.008, wood(), [0, y, fz], { r: 0.002, grain: 'x' }));
-  slider.add(meshBox(dW - 0.02, dH - 0.02, 0.003, lmat('whitePlastic'), [0, 0, -0.0145], { cast: false }));
   // its only hardware: a small nickel turn latch on the forward stile, 3 cm lower than the mirror's edge, catching a keeper on the post (3093); no handle
   const latchY = my0 - mh / 2 - 0.030, nickel = lmat('hingeNickel'), latch = new THREE.Group(); latch.position.set(dW / 2 - 0.020, latchY, fz + 0.004); slider.add(latch);
-  const lp = new THREE.Mesh(mergeAt([[boxGeo(0.026, 0.052, 0.0020, { r: 0.0008 }), [0, 0, 0.0010]], [boxGeo(0.021, 0.024, 0.0110, { r: 0.0022 }), [0.0005, 0.013, 0.0070]], [boxGeo(0.018, 0.010, 0.0050, { r: 0.0012 }), [0.0085, 0.013, 0.0120]], ...[-0.0205, 0.0215].map((y) => [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [-0.007, y + 0.0002, 0.0022]])]), nickel); lp.castShadow = true; latch.add(lp);
+  const BUMP = [dW / 2, latchY - 0.012];      // a round pale bumper let into the door's front edge, held by a screw (3073, 3074)
+  { const m = new THREE.Mesh(mergeAt([[boxGeo(dW - 0.02, dH - 0.02, 0.003), [0, 0, -0.0145]], [new THREE.CylinderGeometry(0.0082, 0.0086, 0.0024, 24).rotateZ(-Math.PI / 2), [BUMP[0] + 0.0004, BUMP[1], 0]]]), lmat('whitePlastic')); m.name = 'bathDoorBack'; m.receiveShadow = true; slider.add(m); }
+  const lp = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0030, 0.0030, 0.0008, 12).rotateZ(Math.PI / 2), [0.0200 + 0.0017, BUMP[1] - latchY, -fz - 0.004]], [boxGeo(0.026, 0.052, 0.0020, { r: 0.0008 }), [0, 0, 0.0010]], [boxGeo(0.021, 0.024, 0.0110, { r: 0.0022 }), [0.0005, 0.013, 0.0070]], [boxGeo(0.018, 0.010, 0.0050, { r: 0.0012 }), [0.0085, 0.013, 0.0120]], ...[-0.0205, 0.0215].map((y) => [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [-0.007, y + 0.0002, 0.0022]])]), nickel); lp.castShadow = true; latch.add(lp);
   const turn = new THREE.Group(); turn.position.set(-0.0030, -0.0085, 0.0030); latch.add(turn);
   const knob = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0085, 0.0098, 0.0080, 28).rotateX(Math.PI / 2), [0, 0, 0.0045]], [new THREE.CylinderGeometry(0.0066, 0.0074, 0.0040, 28).rotateX(Math.PI / 2), [0, 0, 0.0102]], [boxGeo(0.0042, 0.026, 0.0050, { r: 0.0018 }), [0, -0.0070, 0.0126], [0.18, 0, 0]]]), nickel); knob.castShadow = true; turn.add(knob);
   { const c = document.createElement('canvas'); c.width = 640; c.height = 170; const g = c.getContext('2d'); g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, 640, 170); g.fillStyle = '#b3211c'; g.textAlign = 'center'; g.font = 'bold 118px Arial'; g.fillText('SLIDE', 320, 127); for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(320 + s2 * 300, 86); g.lineTo(320 + s2 * 238, 46); g.lineTo(320 + s2 * 238, 126); g.fill(); }
@@ -103,7 +108,7 @@ export function buildBath(ctx) {
 
   // ---------------------------------------------------------------- toilet on the platform's rear leg, facing forward (3073, 3074)
   buildToilet(ctx, { x: -1.580, z: -0.525, floorY: M.ledge });
-  solid(app, [M.xL, M.ledge, -0.70], [-1.37, M.ledge + 0.38, -0.35]);
+  solid(app, [M.xL, M.ledge, -0.70], [-1.37, M.ledge + 0.47, -0.35]);
 
   // ---------------------------------------------------------------- faucet (its hose feeds the hand shower) and water
   const fau = fx.faucet.group, SK = M.sink, sinkBot = M.counter - 0.108;

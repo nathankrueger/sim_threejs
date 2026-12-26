@@ -42,30 +42,32 @@ const box2 = (x, z, x0, x1, z0, z1, r) => { const qx = Math.abs(x - (x0 + x1) / 
 const S2 = Math.SQRT1_2;
 const smooth01 = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
-export function tubDistance(x, y, z, door) {
+// ---- the doorway: the white unit turns round its edges and runs on into it as far as the wood, which is only 4.5 cm deep between it and the door (3073, 3092, 3094)
+export const DOORWAY = { back: 0.027, r: 0.006 };
+
+/** `doorway`: how the unit goes on in the doorway, where it has no wall (its floor runs straight to the sill; only the pan rises to it in a hollow). Otherwise the door's wall is whole. */
+export function tubDistance(x, y, z, door, doorway) {
   const low = Math.min(1, Math.max(0, (M.ledge + 0.05 - y) / (M.ledge + 0.052 - M.pan))), lean = 0.040 * low * low * (3 - 2 * low);          // the pan's front side slopes in
   // walls and chamfered corners
-  const wl = x - M.xL, wr = (M.xR - lean - x), wb = z - M.zB;
+  const wl = x - M.xL, wr = (M.xR - lean - x), wb = z - M.zB, wd = M.zD - z;
   let w = cove(wl, wb, 0.02); w = cove(w, wr, 0.02);
   w = cove(w, (wl + wb - M.chL) * S2, M.rc * 0.26); w = cove(w, (wr + wb - M.chR) * S2, M.rc * 0.26);          // cove() is for square corners: 0.26 r gives the same fillet at 135°
-  const open = Math.max(Math.abs(x - (door[0] + door[1]) / 2) - (door[1] - door[0]) / 2, M.sill - y);
-  w = cove(w, round(M.zD - z, -open, 0.008), M.rc);
+  if (!doorway) w = cove(w, wd, M.rc);
   // floor: the pan inside the L-shaped platform
   const dn = Math.min(1, Math.max(0, (M.ledge - y) / (M.ledge - M.pan))), p = box2(x, z, M.panX0 + 0.024 * dn, -0.70, M.panZ0 + 0.016 * dn, -0.10, 0.062);
-  const beside = Math.abs(x - (door[0] + door[1]) / 2) - (door[1] - door[0]) / 2;                 // how far beside the doorway, below 0 in it
-  // toward the aisle the unit ends in an upright face right behind the wood, a quarter round over its edge: beside the door's rear post you look straight at the end of the platform (3092, 3094; owner, 720: it was open there)
-  const base = round(cove(round(y - M.ledge, -p, 0.024), y - M.pan, 0.034), z - M.zD + 0.0025 - 0.02 * smooth01((beside + 0.002) / 0.008), 0.006);
+  const base = cove(round(y - M.ledge, -p, 0.024), y - M.pan, 0.034);
   // vanity: counter slab with a fat rolled lip over a skirt that drifts rearward toward its foot
   const t = Math.min(1, Math.max(0, (M.counter - y) / (M.counter - M.ledge)));
   const top = round(round(edgeD(x, z), y - M.counter, 0.024), M.counter - 0.062 - y, 0.022);
   const skirt = round(edgeD(x + 0.050 * t, z) + 0.015, y - M.counter + 0.03, 0.01);
-  let f = cove(base, cove(top, skirt, 0.014), 0.055);
-  return cove(f, w, 0.040 - 0.039 * smooth01((z - M.zD + 0.030) / 0.024) * smooth01(-beside / 0.002));       // (the sink hole is trimmed out of the mesh, see cutSink)
+  const f = cove(base, cove(top, skirt, 0.014), 0.055);       // (the sink hole is trimmed out of the mesh, see cutSink)
+  if (doorway) return cove(cove(f, w, 0.040), Math.max(wd + DOORWAY.back, y - 1.436), 0.022);
+  const beside = Math.max(door[0] - x, x - door[1]);      // the hollow between floor and door wall gets narrower toward the doorway
+  return cove(f, w, 0.040 - 0.024 * smooth01((0.050 - wd) / 0.030) * (1 - smooth01(beside / 0.050)));
 }
 
 /** Mesh the zero surface of f: naive surface nets, only near the surface, vertices snapped onto it, exact normals. */
-function meshSurface(...a) { return made('mold.meshSurface', meshSurfaceNow, a); }
-function meshSurfaceNow(f, lo, hi, h) {
+function meshSurface(f, lo, hi, h) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h)), [nx, ny, nz] = n, sx = nx + 1, sy = ny + 1, sz = nz + 1, V = new Float32Array(sx * sy * sz).fill(NaN);
   const id = (i, j, k) => i + sx * (j + sy * k), B = 4, cells = [];
   const val = (i, j, k) => { const q = id(i, j, k); if (V[q] !== V[q]) V[q] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); return V[q]; };
@@ -96,6 +98,46 @@ function meshSurfaceNow(f, lo, hi, h) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
 
+/** Triangles as flat lists, nine numbers of place and nine of direction each. cutAt() divides them at a plane across `axis`: [this side, the far side]. */
+const soup = (g) => { const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) out.push([0, 1, 2].map((k) => { const q = I[i + k] * 3; return [P[q], P[q + 1], P[q + 2], N[q], N[q + 1], N[q + 2]]; })); return out; };
+function cutAt(tris, axis, at) {
+  const under = [], over = [];
+  for (const t of tris) {
+    const d = t.map((v) => v[axis] - at); if (d.every((x) => x <= 0)) { under.push(t); continue; } if (d.every((x) => x >= 0)) { over.push(t); continue; }
+    const A = [], B = [];
+    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, a = t[i], b = t[j]; if (d[i] <= 0) A.push(a); if (d[i] >= 0) B.push(a); if (d[i] * d[j] < 0) { const k = d[i] / (d[i] - d[j]), v = a.map((x, c) => x + (b[c] - x) * k), l = Math.hypot(v[3], v[4], v[5]); v[axis] = at; for (let c = 3; c < 6; c++) v[c] /= l; A.push(v); B.push(v); } }
+    for (const [poly, to] of [[A, under], [B, over]]) for (let i = 1; i + 1 < poly.length; i++) to.push([poly[0], poly[i], poly[i + 1]]);
+  }
+  return [under, over];
+}
+/** and back into a shape whose triangles share their corners */
+function welded(tris) {
+  const at = new Map(), pos = [], nor = [], idx = [];
+  for (const t of tris) for (const v of t) { const k = v.map((x) => Math.round(x * 1e5)).join(); if (!at.has(k)) { at.set(k, pos.length / 3); pos.push(v[0], v[1], v[2]); nor.push(v[3], v[4], v[5]); } idx.push(at.get(k)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+
+/**
+ * The tub: the unit with its door wall whole, and in the doorway (cut in exactly at its edges) the floor that runs on to the wood. Meshed in one go, the thin edges beside the doorway fell
+ * between the points of the grid and came out torn (3092, 3094; owner, 720). There the platform ends in an upright face with a round edge: beside the rear post one looks straight at it.
+ */
+function tubNow(door) {
+  const H = 0.0155, E = 0.005, lo = [M.xL - 0.02, M.pan - 0.02, M.zB - 0.02], hi = [M.xR + 0.02, M.strip + 0.004, M.zD + 0.030], x0 = door[0] - DOORWAY.r, x1 = door[1] + DOORWAY.r, z0 = M.zD - 0.056, zE = M.zD + DOORWAY.back - 0.001;
+  const [room, wall] = cutAt(soup(meshSurface((x, y, z) => tubDistance(x, y, z, door, false), lo, hi, H)), 2, z0), [rear, more] = cutAt(wall, 0, x0), front = cutAt(more, 0, x1)[1];
+  const cell = (k, v) => lo[k] + Math.floor((v - lo[k]) / H - 2) * H;      // the doorway's piece lies on the same grid, or the two do not meet along z0
+  const way = cutAt(cutAt(cutAt(soup(meshSurface((x, y, z) => tubDistance(x, y, z, door, true), [cell(0, x0), lo[1], cell(2, z0)], [x1 + 0.03, M.ledge + 0.03, zE + 0.03], H)), 2, z0)[1], 0, x0)[1], 0, x1)[0], floor = cutAt(way, 2, zE - E)[0];
+  // the end: the cut's own line, rolled over by 5 mm and carried down behind the sill
+  const line = [...new Map(floor.flat().filter((v) => v[2] === zE - E).map((v) => [Math.round(v[0] * 1e5), v])).values()].sort((a, b) => a[0] - b[0]), end = [];
+  const rows = [0, 1, 2, 3].map((k) => { const a = k / 3 * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return line.map(([x, y, z, nx, ny]) => { const l = Math.hypot(nx, ny); return [x - nx / l * E * (1 - c), y - ny / l * E * (1 - c), z + E * s, nx / l * c, ny / l * c, s]; }); }); rows.push(line.map(([x]) => [x, M.pan - 0.007, zE, 0, 0, 1]));
+  for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i + 1 < line.length; i++) { const [a, b, c, d] = [rows[k][i], rows[k][i + 1], rows[k + 1][i], rows[k + 1][i + 1]]; end.push([a, c, b], [b, c, d]); }
+  // beside the doorway one looks at the end of the hollow between floor and wall: closed with a flat piece
+  for (const [tris, x, side, y] of [[rear, x0, 1, M.ledge], [front, x1, -1, M.pan]]) {
+    const c = [x, y - 0.001, M.zD + 0.0005], n = [side, 0, 0], ring = [...new Map(tris.flat().filter((v) => v[0] === x && v[1] < y + 0.05).map((v) => [Math.round(v[1] * 1e5) + ' ' + Math.round(v[2] * 1e5), v])).values()].map((v) => ({ v, a: Math.atan2(v[1] - c[1], c[2] - v[2]) })).sort((p, q) => (p.a - q.a) * side);
+    for (let i = 0; i + 1 < ring.length; i++) end.push([c, ring[i].v, ring[i + 1].v].map((v) => [v[0], v[1], v[2], ...n]));
+  }
+  return cutSink(welded([...room, ...rear, ...front, ...floor, ...end]));
+}
+
 /** Cut the sink's oval out of the counter: drop the triangles inside, pull the edge onto one exact ellipse that the rim covers. */
 function cutSink(g) {
   const P = g.attributes.position, I = g.index.array, k = 0.93, S = M.sink, inside = new Uint8Array(P.count), out = [];
@@ -115,9 +157,9 @@ function plan(door) {
     const na = into(u), nb = into(v), cx = S[0] + na[0] * M.rc, cz = S[1] + na[1] * M.rc;
     for (let s = 0; s <= k; s++) { const f = s / k, w0 = Math.sin((1 - f) * ang) / Math.sin(ang), w1 = Math.sin(f * ang) / Math.sin(ang), q = [na[0] * w0 + nb[0] * w1, na[1] * w0 + nb[1] * w1]; out.push({ x: cx - q[0] * M.rc, z: cz - q[1] * M.rc, nx: q[0], nz: q[1] }); }
   }
-  // split the door wall at the opening
-  const jamb = (x) => ({ x, z: M.zD, nx: 0, nz: -1 });
-  return { loop: out, wall: [jamb(door[1]), ...out, jamb(door[0])] };
+  // the door wall is split at the opening; there the sheet turns round the edge and runs on to the wood (`turns`: front, rear)
+  const { r, back } = DOORWAY, flat = (x) => ({ x, z: M.zD, nx: 0, nz: -1 }), turn = (x, q) => [{ x, z: M.zD + back, nx: -q, nz: 0 }, ...[0, 1, 2, 3, 4].map((i) => { const a = i / 4 * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return { x: x + q * r * (1 - c), z: M.zD + r * (1 - s) - 0.0003 * s, nx: -q * c, nz: -s }; }), { x: x + q * (r + 0.004), z: M.zD - 0.0003, nx: 0, nz: -1 }];      // it lies over the wall's edge by 4 mm: two edges that only met showed a dotted line
+  return { loop: out, wall: [flat(door[1] + r), ...out, flat(door[0] - r)], turns: [turn(door[1], 1), turn(door[0], -1).reverse()] };
 }
 /** Sweep a profile [[offset into the room, y], …] along plan points. */
 function sweep(pts, prof, closed = false) {
@@ -134,17 +176,16 @@ function sweep(pts, prof, closed = false) {
 
 export function buildMold(ctx, { door, doorTop, fan }) {
   const { root } = ctx, fg = mat('fiberglassBath'), add = (g, m, name) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = false; q.receiveShadow = true; root.add(q); return q; };
-  const tub = cutSink(meshSurface((x, y, z) => tubDistance(x, y, z, door), [M.xL - 0.02, M.pan - 0.02, M.zB - 0.02], [M.xR + 0.02, M.strip + 0.004, M.zD + 0.030], 0.0155));
-  { const P = tub.attributes.position, I = tub.index.array, keep = []; for (let i = 0; i < I.length; i += 3) if (Math.max(P.getZ(I[i]), P.getZ(I[i + 1]), P.getZ(I[i + 2])) < M.zD + 0.012) keep.push(I[i], I[i + 1], I[i + 2]); tub.setIndex(keep); }      // the door wall's reveal stops inside the wood
+  const tub = made('mold.tub', tubNow, [door]);
   // two meshes split at the wing floor: only the pan part goes down into the basement
   { const P = tub.attributes.position, I = tub.index.array, up = [], lo = []; for (let i = 0; i < I.length; i += 3) (Math.min(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) < K.W + 0.001 ? lo : up).push(I[i], I[i + 1], I[i + 2]);
     for (const [ix, name] of [[up, 'bathTub'], [lo, 'bathPan']]) { const m = new Map(), pos = [], nor = [], id = ix.map((q) => { if (!m.has(q)) { m.set(q, pos.length / 3); pos.push(P.getX(q), P.getY(q), P.getZ(q)); const N = tub.attributes.normal; nor.push(N.getX(q), N.getY(q), N.getZ(q)); } return m.get(q); }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(id); add(worldUV(g, 1), fg, name); } }
 
   // liner sheets above the strip, coved into the ceiling
-  const { loop, wall } = plan(door), y0 = M.strip - 0.006, y1 = M.ceil - M.cove, arc = Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI / 2; return [M.cove * (1 - Math.cos(a)), y1 + M.cove * Math.sin(a)]; });
+  const { loop, wall, turns } = plan(door), y0 = M.strip - 0.006, y1 = M.ceil - M.cove, arc = Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI / 2; return [M.cove * (1 - Math.cos(a)), y1 + M.cove * Math.sin(a)]; });
   // everything near the ceiling leans with it: walls and coves are drawn for a level ceiling and pulled down toward the driver wall
   const lean = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (ceilAt(p.getZ(i)) - M.ceil) * Math.min(1, Math.max(0, (p.getY(i) - 2.9) / (M.ceil - 2.9)))); return g; };
-  add(worldUV(lean(sweep(wall, [[0, y0], [0, 2.9], [0, doorTop]])), 1), fg, 'bathLiner');
+  add(worldUV(lean(join([sweep(wall, [[0, y0], [0, 2.9], [0, doorTop]]), ...turns.map((t, i) => sweep(t, [[0, (i ? M.ledge : M.pan) - 0.006], [0, 2.9], [0, doorTop]]))])), 1), fg, 'bathLiner');
   add(worldUV(lean(sweep(loop, [[0, doorTop], ...arc], true)), 1), fg, 'bathLinerTop');
   const inner = loop.map((p) => new THREE.Vector2(p.x + p.nx * M.cove, -(p.z + p.nz * M.cove))).filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 1e-3), sh = new THREE.Shape(THREE.ShapeUtils.isClockWise(inner) ? inner.reverse() : inner), h = fan.half, fx = fan.x, fz = -fan.z;
   sh.holes.push(new THREE.Path([new THREE.Vector2(fx - h, fz - h), new THREE.Vector2(fx - h, fz + h), new THREE.Vector2(fx + h, fz + h), new THREE.Vector2(fx + h, fz - h)]));
@@ -154,7 +195,7 @@ export function buildMold(ctx, { door, doorTop, fan }) {
 
   // screwed aluminium strip over the joint
   const st = M.strip, strip = sweep(wall, [[-0.001, st - 0.0125], [0.0026, st - 0.012], [0.0040, st - 0.006], [0.0044, st], [0.0040, st + 0.006], [0.0026, st + 0.012], [-0.001, st + 0.0125]]), heads = [];
-  let run = 0.03; for (let i = 0; i < wall.length - 1; i++) { const a = wall[i], b = wall[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); while (run < l) { const f = run / l; heads.push(new THREE.SphereGeometry(0.0042, 10, 6).scale(1, 1, 1).translate(a.x + (b.x - a.x) * f + a.nx * 0.0032, st, a.z + (b.z - a.z) * f + a.nz * 0.0032)); run += 0.128; } run -= l; }
+  let run = 0.03; for (let i = 0; i < wall.length - 1; i++) { const a = wall[i], b = wall[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); while (run < l) { const f = run / l; heads.push(new THREE.SphereGeometry(0.0042, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).rotateY(Math.atan2(-a.nz, a.nx)).translate(a.x + (b.x - a.x) * f + a.nx * 0.0032, st, a.z + (b.z - a.z) * f + a.nz * 0.0032)); run += 0.128; } run -= l; }
   add(join([strip, ...heads]), mat('trimAluminum'), 'bathStrip');
 
   // soap ribs molded into the narrow ledge
