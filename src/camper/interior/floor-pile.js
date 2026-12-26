@@ -46,7 +46,7 @@ export function carpetGeo(outline, { base, top, tile = 0.42, wave = 0.0010, shad
  */
 export function chenilleGeo([x0, x1], [z0, z1], { base, top, pitch: P, tile, cells, hem = true }) {
   const pos = [], uv = [], col = [], idx = [], C = Math.round(tile / P), ox = (x1 - 0.76 * P) % P - P / 2, oz = (z1 - 0.76 * P) % P - P / 2, put = (x, y, z, k, u = x, v = z) => { pos.push(x, y, z); uv.push((u - ox) / tile, -(v - oz) / tile); col.push(k, k, k); return pos.length / 3 - 1; };      // −z: the picture's rows count downward
-  const lie = (x, z) => 1 + 0.16 * (vnoise(x * 9 + 5, z * 10) - 0.5) + 0.12 * (vnoise(x * 31, z * 27 + 5) - 0.5), up = (x, z) => top + 0.004 * (vnoise(x * 13, z * 13 + 5) - 0.5), H = top - base;      // how the pile lies
+  const lie = (x, z) => 1 + 0.24 * (vnoise(x * 9 + 5, z * 10) - 0.5) + 0.26 * (vnoise(x * 13 + z * 5, z * 36 - x * 9 + 5) - 0.5), up = (x, z) => top + 0.004 * (vnoise(x * 13, z * 13 + 5) - 0.5), H = top - base;      // how the pile lies: in short waves across it (3092, 3108)
   // the fingers of the two outermost rows all round, and the rectangle two rows further in where the field ends
   // (the pattern is shifted by ox, oz so that a full row ends at x1 and at z1, and at the very end everything is stretched by a hair, 1 % at most, so that one ends at x0 and z0 too)
   const i0 = Math.round((x0 - ox) / P + 0.26), i1 = Math.round((x1 - ox) / P - 1.26), j0 = Math.round((z0 - oz) / P + 0.26), j1 = Math.round((z1 - oz) / P - 1.26), F = [], mod = (i) => ((i % C) + C) % C;

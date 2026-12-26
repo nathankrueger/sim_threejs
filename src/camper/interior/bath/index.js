@@ -39,10 +39,10 @@ export function buildBath(ctx) {
   // the front post, with the groove the door's edge runs into behind a thin lip (3094)
   const zPost = zF - 0.004, lip = 0.0045;
   slab(root, [B.door[1] + 0.010, K.F, K.bathZ], [B.door[1] + 0.036, top, zPost - lip], wood(), { grain: 'y' }).name = 'bathPost'; slab(root, [B.door[1], K.F, K.bathZ], [B.door[1] + 0.0102, top, K.bathZ + 0.0008], lmat('edgeDark'), { tile: 1, cast: false }).name = 'bathPost'; slab(root, [B.door[1] - 0.002, K.F, zPost - lip], [B.door[1] + 0.036, top, zPost], wood(), { grain: 'y' }).name = 'bathPost';      // sharp-edged: a round edge left a slit beside the plain strip (test joints)
-  // two-track wood sill just above the carpet: inner rail, groove the door rolls in, outer rail
+  // two-track wood sill just above the carpet: inner rail, groove the door rolls in, right up to the wall behind the door (the pale floor looked through as a white line), outer rail
   const sx1 = B.pantry[0] - 0.002, sx0 = B.x0 + 0.004;
   slab(root, [B.door[0], K.F, B.z1 + DOORWAY.back - 0.012], [B.door[1], SILL + 0.006, K.bathZ + 0.004], wood()).name = 'bathSillInner';
-  slab(root, [sx0, K.F, K.bathZ + 0.0045], [sx1, K.F + 0.014, K.bathZ + 0.050], lmat('edgeDark')); slab(root, [sx0, K.F, K.bathZ + 0.050], [sx1, SILL - 0.010, K.bathZ + 0.066], wood()).name = 'bathSillOuter';
+  slab(root, [sx0, K.F, K.bathZ + 0.0003], [sx1, K.F + 0.014, K.bathZ + 0.050], lmat('edgeDark')); slab(root, [sx0, K.F, K.bathZ + 0.050], [sx1, SILL - 0.010, K.bathZ + 0.066], wood()).name = 'bathSillOuter';
 
   // ---------------------------------------------------------------- the molded unit and everything mounted on it
   const RF = OPENINGS.roof.bathFan;
