@@ -35,7 +35,7 @@ test('exposure: no dark step at the camper door, outdoor views unchanged', { tim
       await look();
       if (base) assert.ok(Math.abs(await exp() - base) < 0.12, `${v} at ${t}: exposure ${await exp()} should stay at ${base}`);
       else { // night: the picture itself stays dark, and the exposure stays at the night setting instead of opening up as for a doorway
-        const want = await p.evaluate(async () => (await import('/src/core/eveningsky.js')).eveningExposure(window.__app.sunElevDeg)), { mean } = picture(await p.screenshot());
+        const want = await p.evaluate(async () => (await import('/src/core/eveningsky.js')).eveningExposure(window.__app.sunElevation * 180 / Math.PI)), { mean } = picture(await p.screenshot());
         assert.ok(mean < 15, `${v} at night must stay night (mean brightness ${mean.toFixed(0)} of 255)`);
         assert.ok(Math.abs(await exp() / want - 1) < 0.16, `${v} at night: exposure ${await exp()} should stay at ${want}`);
       }

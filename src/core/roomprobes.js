@@ -147,7 +147,7 @@ export function installProbes(app) {
         p.face++;
       } else {
         p.pmremRT = pmrem.fromCubemap(p.rt.texture, p.pmremRT);
-        shared[p.uni].value = p.pmremRT.texture;
+        probeUniforms[p.uni].value = p.pmremRT.texture;
         probeUniforms.lzEnvOn.value[p.on] = 1;
         if (!p.lum) p.lum = measure(p.pmremRT.texture); else measureSoon(p.pmremRT.texture, (x) => { p.lum = x; });
         p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
