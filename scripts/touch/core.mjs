@@ -33,7 +33,7 @@ function pierces(P, p, q, R, a) {      // does the stretch p-q go through the tr
   const dp = (P[p] - R[a]) * nx + (P[p + 1] - R[a + 1]) * ny + (P[p + 2] - R[a + 2]) * nz, dq = (P[q] - R[a]) * nx + (P[q + 1] - R[a + 1]) * ny + (P[q + 2] - R[a + 2]) * nz; if (dp * dq >= 0) return false; const t = dp / (dp - dq), nn = nx * nx + ny * ny + nz * nz;
   const wx = P[p] + (P[q] - P[p]) * t - R[a], wy = P[p + 1] + (P[q + 1] - P[p + 1]) * t - R[a + 1], wz = P[p + 2] + (P[q + 2] - P[p + 2]) * t - R[a + 2], g = ((uy * wz - uz * wy) * nx + (uz * wx - ux * wz) * ny + (ux * wy - uy * wx) * nz) / nn, h = ((wy * vz - wz * vy) * nx + (wz * vx - wx * vz) * ny + (wx * vy - wy * vx) * nz) / nn; return g >= 0 && h >= 0 && g + h <= 1;
 }
-export function triDist2(P, a, R, b) {
+function triDist2(P, a, R, b) {
   for (let i = 0; i < 9; i += 3) { const j = (i + 3) % 9; if (pierces(P, a + i, a + j, R, b) || pierces(R, b + i, b + j, P, a)) return 0; }
   let m = Infinity; for (let i = 0; i < 9; i += 3) { m = Math.min(m, pointTri(P, a + i, R, b), pointTri(R, b + i, P, a)); for (let j = 0; j < 9; j += 3) m = Math.min(m, segSeg(P, a + i, a + (i + 3) % 9, R, b + j, b + (j + 3) % 9)); } return m;
 }

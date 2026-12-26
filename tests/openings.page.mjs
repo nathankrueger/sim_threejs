@@ -14,7 +14,7 @@ const meshes = []; app.root.traverse((o) => { if (drawn(o)) meshes.push(o); });
 const name = (o) => { for (let p = o; p; p = p.parent) if (p.name && !/^merged/.test(p.name)) return p.name; return o.name; }, st = (e) => String(e.state?.() ?? '');
 
 /** The drawn triangles near a number of points, sorted into 10 cm cells: how far is a point from the nearest surface, does a line cross one? */
-export class Near {
+class Near {
   constructor(points, list = meshes, place = (m) => m.matrixWorld) {
     const box = (this.box = new THREE.Box3().setFromPoints(points).expandByScalar(0.25)), S = box.getSize(V()), [nx, ny, nz] = (this.n = [S.x, S.y, S.z].map((v) => Math.ceil(v / 0.1) + 1)), used = (this.used = new Uint8Array(nx * ny * nz)), { min: lo, max: hi } = box; this.cells = new Map(); this.T = []; this.of = [];
     for (const p of points) { const i = Math.floor((p.x - lo.x) / 0.1), j = Math.floor((p.y - lo.y) / 0.1), k = Math.floor((p.z - lo.z) / 0.1); if (used[this._key(i, j, k)] === 2) continue; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) used[this._key(i + a, j + b, k + c)] ||= 1; used[this._key(i, j, k)] = 2; }
@@ -97,7 +97,7 @@ export function visit(id, { from, to, feet, crouch, dt, pitch, run }) {
 /** a claw, a screw head: the map leaves out what is under 3 cm; it may stick out of its door by up to 2 cm */
 const tiny = (m) => Math.max(...boxOf(m).getSize(q2).toArray()) < 0.03;
 /** Did the eye on its way go through anything, come too close to a surface, or get behind the face of the opening? The first such thing, or null; false if the walk began in something. */
-export function judge(near, { id, way, how }, cav = null, min = HEAD) {
+function judge(near, { id, way, how }, cav = null, min = HEAD) {
   for (let i = 0; i < way.length; i++) { const p = way[i], say = (what) => `${id}: ${what} at ${f2(p)}; ${how}`; if (i && p.distanceToSquared(way[i - 1]) < 1e-10) continue;
     const h = i ? near.cross(way[i - 1], p) : null; if (h) return say(`goes through ${name(h)}`); const d = near.dist(p, min); if (d && !(d.d > min - 0.02 && tiny(d.mesh))) return i ? say(`${(d.d * 100).toFixed(1)} cm from ${name(d.mesh)}`) : false; if ([cav].flat().some((c) => c?.containsPoint(p))) return i ? say('behind the face of its opening') : false; }
   return null;

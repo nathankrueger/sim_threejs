@@ -39,7 +39,7 @@ function get(url, as, { opening = false, hold, ...o } = {}) {
     .then(async (r) => { if (!whole) return r; await hold; lastByte = clock(); as = whole; return ask(url, { file: r }); }).then((r) => { rec.done = true; rec.total = rec.got; return r; }, (e) => { rec.done = rec.failed = true; rec.total = rec.got; throw e; });
 }
 export const getJSON = (url, o) => get(url, 'json', o);
-export const getBytes = (url, o) => get(url, 'bytes', o);
+const getBytes = (url, o) => get(url, 'bytes', o);
 // A picture as an <img> is unpacked once more when it goes to the graphics chip, in the middle of the page's own work: 0.6 s for the forest, 1 s for the wood. As a bitmap it is
 // unpacked by other threads, and already upside down, the way the chip wants it. The pixels are the same. Asked first: does this browser really turn it over (red over blue)?
 // Safari does all of it on the page's own thread anyway, so it keeps the <img>.

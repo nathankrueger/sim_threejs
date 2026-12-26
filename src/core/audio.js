@@ -25,7 +25,6 @@ export function audioCtx() {
   }
   return ctx;
 }
-export function masterOut() { audioCtx(); return master; }
 export function resumeAudio() { unlockAudio(); }
 
 // ---- iOS / mobile unlock -------------------------------------------------------------
@@ -40,7 +39,7 @@ function silentWavURL() { // 0.5 s of 8-bit silence
   v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
-export function unlockAudio() {
+function unlockAudio() {
   const c = audioCtx(); if (!c) return;
   try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
   if (c.state !== 'running') c.resume?.().catch?.(() => {});
@@ -60,7 +59,6 @@ if (typeof window !== 'undefined') {
 export function setAudioEnabled(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.05); }
 export function isAudioEnabled() { return enabled; }
 export function setListenerZone(z) { listenerZone = z; }
-export function getListenerZone() { return listenerZone; }
 
 /** Cached noise buffer: 'white' | 'pink' | 'brown'. */
 export function noiseBuffer(type = 'white', seconds = 4) {

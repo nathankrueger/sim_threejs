@@ -82,9 +82,6 @@ export class Picker {
     this.ray = new THREE.Raycaster();
     this.ray.far = 30;
     this.mouse = new THREE.Vector2();
-    this.hover = null;
-    this.hoverEntry = null;
-    this.pointerInside = false;
   }
   /** quick: with the lists of the last picture (flatwalk.js), for the look that follows the mouse. A click asks the plain way: what is there right now */
   pick(ndcX, ndcY, quick = false) {

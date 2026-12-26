@@ -205,4 +205,3 @@ export function emissiveMat(color = 0xfff4e0, { base = 0xf2f0ea, roughness = 0.3
   });
 }
 
-export { setRepeat };

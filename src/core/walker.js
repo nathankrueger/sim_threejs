@@ -25,7 +25,7 @@ const inXZ = (b, x, z, m = 0) => x >= b.min.x - m && x <= b.max.x + m && z >= b.
 const riseOf = (b) => (b.climb ? WALK.climbUp : WALK.stepUp);
 
 /** Highest top under (x,z) that feet at height y can stand on or step up to. */
-export function groundAt(boxes, x, z, y) {
+function groundAt(boxes, x, z, y) {
   let g = -Infinity;
   for (const b of boxes) if (b.max.y > g && b.max.y <= y + (b.walkable ? riseOf(b) : WALK.solidStep) && inXZ(b, x, z)) g = b.max.y;   // low furniture: you stand on it, never sink into it
   return g;

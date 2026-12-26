@@ -2,7 +2,7 @@
 // A reload (by that button or by the browser) brings you back to where you were, at the same time of day.
 const KEY = 'sim.place';
 
-export function savePlace(app) {
+function savePlace(app) {
   const w = app.walk, c = app.camera.position, o = app.orbit.target;
   try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), mode: app.mode, pos: c.toArray(), target: o.toArray(), yaw: w.yaw, pitch: w.pitch, feet: w.feet, eyeNow: w.eyeNow, crouch: !!w.crouch, time: app.timeOfDay })); } catch { /* private window: start at the usual place */ }
 }

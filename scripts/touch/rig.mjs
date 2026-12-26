@@ -53,7 +53,7 @@ export class Rig {
   nearest(group, list, top, lim = 0.15) { let best = lim, r = null; const own = new Set(group); for (const a of group) near(top, a.b, lim, (j) => { const b = list[j]; if (own.has(b) || boxGap(a.b, b.b) > best) return; const at = [0, 0], d = this.dist(a, b, best, 0, at); if (d < best) { best = d; r = { d, a, b, at }; } }); return r; }
   name(a) { const m = this.D.meshes[a.mesh], p = m.path.filter(Boolean); return `${p.slice(0, 3).reverse().join('/')}${m.mat.name && !p[0]?.includes(m.mat.name) ? ` (${m.mat.name})` : ''}`; }
 }
-export const boxGap = (a, b) => Math.hypot(Math.max(a[0] - b[3], b[0] - a[3], 0), Math.max(a[1] - b[4], b[1] - a[4], 0), Math.max(a[2] - b[5], b[2] - a[5], 0));
+const boxGap = (a, b) => Math.hypot(Math.max(a[0] - b[3], b[0] - a[3], 0), Math.max(a[1] - b[4], b[1] - a[4], 0), Math.max(a[2] - b[5], b[2] - a[5], 0));
 /** boxes of islands in a tree of their own */
 export function boxes(list) { const P = new Float32Array(list.length * 9); list.forEach(({ b }, i) => P.set([b[0], b[1], b[2], b[3], b[4], b[5], b[0], b[1], b[2]], i * 9)); return new Tree(P, 0, list.length, 4); }
 export function near(T, b, r, f) { const { B, C, ix } = T, st = [0]; while (st.length) { const k = st.pop(), q = k * 6; if (B[q] > b[3] + r || B[q + 3] < b[0] - r || B[q + 1] > b[4] + r || B[q + 4] < b[1] - r || B[q + 2] > b[5] + r || B[q + 5] < b[2] - r) continue; if (C[k * 2] >= 0) { st.push(C[k * 2], C[k * 2 + 1]); continue; } for (let i = -C[k * 2] - 1; i < C[k * 2 + 1]; i++) { const o = ix[i], P = T.P; if (P[o] > b[3] + r || P[o + 3] < b[0] - r || P[o + 1] > b[4] + r || P[o + 4] < b[1] - r || P[o + 2] > b[5] + r || P[o + 5] < b[2] - r) continue; f(o / 9); } } }

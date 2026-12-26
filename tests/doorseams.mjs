@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: () => ({ width: 1, height: 1, style: {}
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** triangles of a door's panel: corners, normal toward the visible side, and w = cosine of the largest angle between that normal and those of its corners */
-export function trianglesOf({ buildDoorPanel, SHELL }, D, key) {
+function trianglesOf({ buildDoorPanel, SHELL }, D, key) {
   const front = key[0] === 'f', d = { front, side: key[1] === 'r' ? 1 : -1, x1: (front ? D.frontDoor : D.rearDoor)[1], x0: (front ? D.frontDoor : D.rearDoor)[0], inner: new THREE.Group(), upper: new THREE.Group() }; buildDoorPanel(key, d); d.inner.updateMatrixWorld(true);
   const T = [], names = [], twoSided = [], v = new THREE.Vector3(), M = new THREE.Matrix3();
   d.trim.traverse((o) => { if (!o.isMesh || o.material.transparent) return; const g = o.geometry, p = g.attributes.position, q = g.attributes.normal, ix = g.index, id = names.push(o.name) - 1; twoSided.push(o.material.side === THREE.DoubleSide); M.getNormalMatrix(o.matrixWorld);

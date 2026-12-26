@@ -1,6 +1,6 @@
 // Environment: gravel campsite pad in a Montana pine forest with mountains.
 import * as THREE from 'three';
-import { matTiled, mat } from './materials.js';
+import { matTiled } from './materials.js';
 import { rng, makeNoise, fbm } from './noise.js';
 
 export function buildScenery(app) {

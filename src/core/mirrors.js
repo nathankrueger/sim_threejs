@@ -17,7 +17,7 @@ export const mirrorState = { frozen: false, depth: 0, list: [] };
  * so its texture has to match the screen's resolution, whatever the mirror's own size. Only the part of
  * the screen the mirror covers is actually drawn (scissor), which keeps small mirrors cheap.
  */
-export function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
+function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefined } = {}) {
   const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 64, textureHeight: 64, color: tint, clipBias: 0.002, multisample: 4, ...(shader && { shader }) });
   m.name = 'mirrorReflector';
   const render = m.onBeforeRender, rt = likeScene(app.renderer, m.getRenderTarget()), wp = new THREE.Vector3(), c = new THREE.Vector3();

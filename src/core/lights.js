@@ -111,7 +111,3 @@ export function tickSignals() {
 
 export function getLight(id) { return fixtures.get(id); }
 export function allLights() { return [...fixtures.values()]; }
-export function setAllLights(prefix, on) {
-  for (const f of fixtures.values()) if (f.id.startsWith(prefix)) f.set(on);
-}
-export function realLightsUsed() { return realLightCount; }
