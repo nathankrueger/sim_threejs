@@ -21,14 +21,14 @@ export function vnoise(x, y) {
 // ---------------------------------------------------------------- channel-stitched cushion (3102–3105, 3085)
 /**
  * One upholstered cushion centred at the origin: w (x) across the channels, h (y) thick, len (z) along
- * them. A foam slab in one top sheet that rolls over both ends (large radius) and is sewn to plain boxing
- * on the long sides; shallow channels at an ~8 cm pitch, narrower at the edges (8 panels on a seat, 6 on a
+ * them. A foam slab in one top sheet that rolls over both ends in one full curve from the top down to the hem, `rEnd` long (upright only just above
+ * the hem: the lamps' broad sheen lies across the whole front, 3104, 3105) and is sewn to plain boxing on the long sides; shallow channels at an ~8 cm pitch, narrower at the edges (8 panels on a seat, 6 on a
  * back: 3104, 3085); a light band across the middle third. `flip` puts the narrowest panel at +x.
  * Returns { sheet: [aisle, middle, wall], side: [..] }: sheets and sides wear the same vinyl.
  */
 export function channelCushion(...a) { return made('soft.channelCushion', channelCushionNow, a); }
-function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.042, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
-  const hw = w / 2, hh = h / 2, hl = len / 2, Rz = Math.min(rEnd, h * 0.42), Rb = 0.02, Re = rEdge;
+function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.060, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
+  const hw = w / 2, hh = h / 2, hl = len / 2, Rz = h * 0.40, Rb = 0.02, Re = rEdge, Ry = h - Rb - 0.004;      // Ry: how far down the curve over the ends reaches
   const pitch = w / (channels - 2 + 0.6 + 0.8), s0 = (flip ? 0.8 : 0.6) * pitch - hw, seams = Array.from({ length: channels - 1 }, (_, i) => s0 + i * pitch);
   // ---- stations across: packed at the seams and around the edge radius
   const off = [0, 0.0013, 0.0036, 0.008, 0.016, 0.027, 0.041], xs = [];
@@ -40,13 +40,14 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   // ---- profile around the thickness: bottom edge, up the end, over the top, down the other end
   const cuts = bands.map((b) => -hl + b * len), path = [], arc = (cz, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); path.push({ z: cz + r * Math.cos(a), y: cy + r * Math.sin(a), nz: Math.cos(a), ny: Math.sin(a) }); } };
   arc(-hl + Rb, -hh + Rb, Rb, -Math.PI / 2, -Math.PI, 3);
-  path.push({ z: -hl, y: (-hh + Rb + hh - Rz) / 2, nz: -1, ny: 0 });
-  arc(-hl + Rz, hh - Rz, Rz, -Math.PI, -Math.PI * 1.5, 8);
-  const zt = []; for (let i = 1; i < 13; i++) { const z = lerp(-hl + Rz, hl - Rz, i / 13); if (cuts.every((c) => Math.abs(z - c) > 0.02)) zt.push(z); }
+  path.push({ z: -hl, y: (Rb - Ry) / 2, nz: -1, ny: 0 });
+  const over = (s, n = 8, e = 2.25) => Array.from({ length: n + 1 }, (_, i) => { const a = (s < 0 ? i : n - i) / n * Math.PI / 2, c = Math.max(0, Math.cos(a)), d = Math.sin(a), nz = c ** (2 - 2 / e) / rEnd, ny = d ** (2 - 2 / e) / Ry, l = Math.hypot(nz, ny); return { z: s * (hl - rEnd + rEnd * c ** (2 / e)), y: hh - Ry + Ry * d ** (2 / e), nz: s * nz / l, ny: ny / l }; });      // a quarter of a slightly squarish ellipse
+  path.push(...over(-1));
+  const zt = []; for (let i = 1; i < 13; i++) { const z = lerp(-hl + rEnd, hl - rEnd, i / 13); if (cuts.every((c) => Math.abs(z - c) > 0.02)) zt.push(z); }
   for (const c of cuts) zt.push(c - 0.010, c - 0.004, c - 0.0014, c, c + 0.0014, c + 0.004, c + 0.010);
   zt.sort((p, q) => p - q).forEach((z) => path.push({ z, y: hh, nz: 0, ny: 1 }));
-  arc(hl - Rz, hh - Rz, Rz, Math.PI / 2, 0, 8);
-  path.push({ z: hl, y: (-hh + Rb + hh - Rz) / 2, nz: 1, ny: 0 });
+  path.push(...over(1));
+  path.push({ z: hl, y: (Rb - Ry) / 2, nz: 1, ny: 0 });
   arc(hl - Rb, -hh + Rb, Rb, 0, -Math.PI / 2, 3);
   let v = 0; path.forEach((q, i) => { if (i) v += Math.hypot(q.z - path[i - 1].z, q.y - path[i - 1].y); q.v = v; });
   // ---- surface
@@ -61,7 +62,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
       o += 0.005 * (1 - (x / hw) ** 2) * (1 - (q.z / hl) ** 4) + 0.0022 * (vnoise(x * 8 + seed * 7, q.z * 5 + seed) - 0.5);     // crowned foam, a little uneven
     } else o += 0.0024 * (vnoise(x * 11 + seed * 3, q.v * 9) - 0.5) * low;
     // the sewn corners pinch the round edge by a hair, no more (3085; user)
-    const cz = Math.max(0, q.nz * Math.sign(q.z)), ear = 0.0009 * Math.exp(-(((q.y - (hh - Rz * 0.35)) / 0.026) ** 2)) * Math.exp(-(((Math.abs(q.z) - hl + Rz * 0.35) / 0.026) ** 2)) * smooth(Math.abs(x), hw - 0.04, hw);
+    const cz = Math.max(0, q.nz * Math.sign(q.z)), ear = 0.0009 * Math.exp(-(((q.y - (hh - Ry * 0.30)) / 0.026) ** 2)) * Math.exp(-(((Math.abs(q.z) - hl + rEnd * 0.30) / 0.026) ** 2)) * smooth(Math.abs(x), hw - 0.04, hw);
     const m = o - k * lerp(0.12, 1, smooth(q.y, -hh + 0.002, hh - Rz)), a = (i * np + j) * 3;     // square at the bottom hem, rounded at the top seam
     pos[a] = x + Math.sign(x) * ear; pos[a + 1] = q.y + q.ny * m + ear; pos[a + 2] = q.z + q.nz * m + Math.sign(q.z) * ear * cz;
     uv[(i * np + j) * 2] = (x - s0) / pitch; uv[(i * np + j) * 2 + 1] = q.v / pitch;
@@ -73,7 +74,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   const pick = (list) => { const g = new THREE.BufferGeometry(), P = [], M = [], U = []; for (const k of list) { P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); M.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); U.push(uv[k * 2], uv[k * 2 + 1]); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; };
   const sheet = tri.map(pick);
   // ---- boxing on the long sides, padded and a little uneven, and a flat bottom. The same vinyl as the sheet, laid between two of its seams (a plain one-colour side looked flat beside it: owner, 713)
-  const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Rz - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], F = pitch, nr = j0 + 1;
+  const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Ry - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], F = pitch, nr = j0 + 1;
   const put = (b, A, B, C, N) => { for (const p of [A, B, C]) { side[b].push(...p); sN[b].push(...N(p)); sU[b].push(flat ? 0.5 + 0.35 * p[0] / hw : 0.13 + 0.74 * (p[1] + hh) / h, p[2] / F); } }; let flat = false;
   const pad = (t, z) => Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2 * smooth(hl - Math.abs(z), 0.015, 0.07) * (0.0062 + 0.0044 * (vnoise(z * 8 + seed * 5 + 40, t * 1.4 + seed) - 0.5) + 0.0016 * (vnoise(z * 23 + seed * 3 + 60, t * 4) - 0.5));
   for (const sg of [-1, 1]) {
@@ -97,11 +98,11 @@ const _vinyl = new Map();
  */
 export function cushionVinyl(tone) {
   if (_vinyl.has(tone)) return _vinyl.get(tone);
-  const [base, thread] = { black: ['#17181a', '#4e5053'], grey: ['#8c878a', '#625e63'] }[tone].map(hexToRgb);
+  const [base, thread] = { black: ['#171717', '#515254'], grey: ['#8c8786', '#625e60'] }[tone].map(hexToRgb);
   const set = farSet(`cushionSheet_${tone}`, 512, 512, 'cushionSheet', [base, thread], { roughness: false });
   // the gleam comes from the grain itself: a smooth clear coat over it mirrored the light from the bed's opening as one flat blue-grey sheet (owner, 713; 3085, 3102)
-  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${tone}`, color: 0xffffff, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.45 : 0.52, specularIntensity: tone === 'black' ? 0.62 : 0.8, clearcoat: 0.03, clearcoatRoughness: 0.5 });
-  m.normalScale.set(1.25, 1.25); _vinyl.set(tone, m); return m;
+  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${tone}`, color: 0xffffff, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.37 : 0.42, specularIntensity: tone === 'black' ? 0.95 : 0.9, clearcoat: 0.03, clearcoatRoughness: 0.5 });      // along the rounded front the lamps' sheen (3104, 3105). A stronger lacquer (ior 1.8) shone still more like the photos, but turned the black olive by day
+  m.normalScale.set(1, 1); _vinyl.set(tone, m); return m;
 }
 
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)
