@@ -191,7 +191,10 @@ Publish these from the owning module; call them with optional chaining (`app.dev
 | `fan.main`, `fan.bath` | exterior | `toggle()`, `setSpeed(0..3)`, `setLid(open)`, `state()` |
 | `awning.side`, `awning.rear` | exterior | `extend()`, `retract()`, `stop()`, `toggle()`, `state()` |
 | `jacks` | exterior | `extendAll()`, `retractAll()`, `stop()`, `state()` |
-| `door.entry` | exterior | `isOpen()` |
+| `door.entry` | exterior | `isOpen()`, `screenOpen()`, `open()`, `close()` |
+| `rear.steps`, `step.removable`, `rear.grabHandle` | exterior | `folded()`, `fold()`, `unfold()`; the loose step: `onBumper()`, `moving()` |
+| `underStairs` | exterior | `blocking()`: the compartment under the stairs is open |
+| `backupCamera` | exterior | `power(on)` |
 | `truck` | truck | `start()`, `stop()`, `isRunning()`, `rpm()` |
 | `tv`, `radio` | interior | `power(on)`, `isOn()` |
 
@@ -251,8 +254,10 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `labels` | lettering in the cab that is cut off at the edge of its picture or lies under the part it is printed on |
 | `evening` | an hour of the day that blacks out the light (NaN in the sky) |
 | `lamps` | lamp shadows blocked by the shell, missing tiles, GL errors |
+| `names` | a material, recipe, light or device asked for by a name that does not exist (no browser) |
 | `zones` | the shader and the page putting a place into different rooms: the shader's own text is read, turned into a script and asked about a million places (no browser) |
 | `systems` | tanks, pump, heaters and battery over hours of camp life: nothing below empty or over the brim, thermostats that go on and off all the time (no browser) |
+| `serve` | `scripts/serve.py`: what browsers may keep and for how long, compressed files, the key of a shared copy, the time log (no browser) |
 | `page` | the page round the rig: cookies blocked, the time slider, coming back after a reload, a new build on the server, graphics taken away, getting out of the truck on the right side, a part whose code fails |
 | `attempt`, `governor`, `geomfast` | which version a device gets after a visit that died; what is given up on slow graphics chips, against made-up ones; the quick shape functions against three's own (no browser) |
 | `awning` | awning arms coming through the cloth, awnings touching the wall, ladder, door or lamps, a gap between cloth and roll (40 steps from in to out) |

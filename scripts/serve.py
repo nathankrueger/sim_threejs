@@ -54,6 +54,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return hmac.compare_digest(given.encode("utf-8", "replace"), self.key.encode())
 
     def send_head(self):  # GET and HEAD both come through here
+        self.no_store = False  # one handler serves all requests of a connection: what was right for the last one (a key that was handed in) is not for this one
         if self.key:
             query = urllib.parse.parse_qs(self.path.partition("?")[2])
             if self.is_key(query.get("key", [""])[0]):
@@ -99,7 +100,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         f.write(line + "\n")
         self.no_store = True
         self.send_response(204)
-        self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")  # said, not only done: the browser would send its next request into a closed connection
         if self.reports:
             self.send_header("X-Kept", "1")  # src/core/measure.js measures only for a server that keeps the log
         self.end_headers()
