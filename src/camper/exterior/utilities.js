@@ -149,7 +149,7 @@ export function buildUtilities(app, group) {
     for (const z of [-1.108, -1.056]) bolts.push(down(joined([lat([[0.0100, 0], [0.0100, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0072, 0.0076, 0.0070, 6).translate(0, 0.0048, 0)]), -1.934, z, CAMPER.rearLowerBottomY));      // two bolts under the rear box, driver's side (5911)
     const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
     const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
-    tag.rotation.set(Math.PI / 2, 0, 0); tag.position.set(-1.062, Y - 0.0031, 1.1130);      // its small print toward the outside (6070)
+    tag.rotation.set(Math.PI / 2, 0, 0); tag.position.set(-1.062, Y - 0.0031, 1.1240);      // outboard of the tab, its small print toward the outside (6070)
     group.add(tag);
   }
   // ---- moulded end pieces where the seam's moulding runs into the frame of the fridge hatch: they flare from its height to 6 cm (3129, 2824)
