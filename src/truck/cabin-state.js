@@ -7,7 +7,7 @@ export const degrees = (t) => (t <= COLD ? 'LO' : t >= HOT ? 'HI' : `${t}°`);
 
 export function cabinState() {
   const climate = { on: true, left: 67, right: 67, dual: false, auto: true, fan: 2, ac: true, maxAc: false, recirc: false, maxDefrost: false, rearDefrost: false, air: 'auto', wheelHeat: false, heat: [0, 0], cool: [0, 0] };      // heat, cool: driver's and passenger's seat, 0 to 3
-  const S = { climate, drive: '2H', mode: 0, traction: true, descent: false, locker: false, gain: 5, dim: DIM, parkBrake: false, pedals: 0, page: 0, sound: { on: false, volume: 8, track: 0, playing: true }, locked: false, says: '', saysFor: 0, version: 0 };      // says: what the cluster reports for a few seconds
+  const S = { climate, drive: '2H', mode: 0, traction: true, descent: false, locker: false, cruise: false, gap: 4, lane: true, gain: 5, dim: DIM, parkBrake: false, pedals: 0, page: 0, sound: { on: false, volume: 8, track: 0, playing: true }, locked: false, says: '', saysFor: 0, version: 0 };      // says: what the cluster reports for a few seconds
   const did = () => { S.version++; }, say = (text, seconds = 4) => { S.says = text; S.saysFor = seconds; did(); };
   const wake = () => { if (!climate.on) { climate.on = true; climate.auto = true; } };
   /** maximum cooling and maximum defrost each take over the fan and give it back */
@@ -37,6 +37,7 @@ export function cabinState() {
     nextMode() { S.mode = (S.mode + 1) % MODES.length; say(`${MODES[S.mode]} mode`); },
     trailer(by) { S.gain = clamp(S.gain + by, 0, GAIN); say(`TBC gain ${S.gain.toFixed(1)}`); },
     tractionKey() { S.traction = !S.traction; say(S.traction ? 'AdvanceTrac on' : 'AdvanceTrac off'); },
+    cruiseKey() { S.cruise = !S.cruise; say(`Adaptive cruise ${S.cruise ? 'ready' : 'off'}`); }, gapKey() { S.gap = S.gap > 1 ? S.gap - 1 : 4; say(`Gap ${'▮'.repeat(S.gap)}${'▯'.repeat(4 - S.gap)}`); }, laneKey() { S.lane = !S.lane; say(`Lane-Keeping System ${S.lane ? 'on' : 'off'}`); },      // manual, p. 298, 299, 317
     lockerKey() { S.locker = !S.locker; say(`Rear axle ${S.locker ? 'locked' : 'unlocked'}`); },
     descentKey() { S.descent = !S.descent; say(`Hill descent ${S.descent ? 'on' : 'off'}`); },
     brakeKey() { S.parkBrake = !S.parkBrake; say(S.parkBrake ? 'Park brake applied' : 'Park brake released'); },
