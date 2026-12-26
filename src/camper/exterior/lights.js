@@ -54,6 +54,13 @@ const redGlow = () => {
   spot(0.5, 0.23, 0.17, 1, 0.9); spot(0.45, 0.625, 0.11, 1); spot(0.62, 0.625, 0.08, 0.6); for (const [x, k] of [[0.30, 0.9], [0.52, 0.7], [0.70, 1]]) spot(x, 0.875, 0.10, k);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 };
+/** Face of the amber nose markers (2772, 8450): a light bevel round a flat field with fine upright ribs, lines running from its corners to the lamp in the middle. */
+const amberFace = () => {
+  const W = 128, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.fillStyle = '#dcd2c8'; g.beginPath(); g.roundRect(14, 11, W - 28, H - 22, 7); g.fill();
+  g.fillStyle = 'rgba(120,70,40,0.10)'; for (let x = 16; x < W - 15; x += 4) g.fillRect(x, 12, 1.5, H - 24); g.strokeStyle = 'rgba(255,250,235,0.55)'; g.lineWidth = 1.2; for (const [x, y] of [[17, 14], [W - 17, 14], [17, H - 14], [W - 17, H - 14], [W / 2 - 14, 13], [W / 2 + 14, 13]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(W / 2, H / 2); g.stroke(); }
+  const q = g.createRadialGradient(W / 2, H / 2, 1, W / 2, H / 2, 17); q.addColorStop(0, 'rgba(255,248,225,1)'); q.addColorStop(0.16, 'rgba(255,240,205,0.85)'); q.addColorStop(0.30, 'rgba(150,85,45,0.26)'); q.addColorStop(1, 'rgba(150,85,45,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
 const lampSpot = () => radial(128, 64, [[0, '#ffffff'], [0.30, '#f0e6dc'], [0.75, '#a89a90'], [1, '#867a70']]);
 /** Light spilling from a lit marker onto the white shell round it: a soft patch that adds to the picture. */
 function spill() {
@@ -101,20 +108,20 @@ export function buildLights(app, group) {
     { const P = lens.geometry.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = 0.5 + flip * P.getX(i) / W * 0.98; uv[i * 2 + 1] = 0.77 + P.getY(i) / h * 0.43; } lens.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
     lens.position.z = 0.0030; lens.castShadow = lens.receiveShadow = true; w.add(lens); red.push(lens);
     const tab = rbox(0.0060, 0.0110, 0.0100, mat('redLens'), { r: 0.001 }); tab.position.set(flip * (W / 2 + 0.0012), 0, 0.0100); { const u = tab.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.02, 0.56); } w.add(tab); red.push(tab); group.add(w); }
-  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xdc7c0c });
+  const markers = createLight({ id: 'ext.markers', label: 'Clearance / marker lights', group: 'Lights', parent: group, kind: 'none', lenses: amber, lensColor: 0xff8a10, signal: true, lensGlow: 1.75, lensBase: 0xee9428 });      // unlit they are a clear orange, nearly as light as the wall in red and a third of it in green (2772, 8450)
   const markersRed = createLight({ id: 'ext.markers.red', label: 'Rear markers', group: 'Lights', parent: group, kind: 'none', lenses: red, lensColor: 0xffffff, signal: true, lensGlow: 0.95, lensBase: 0xa3202a, register: false });
   markersRed.lensMat.map = prisms(); markersRed.lensMat.emissiveMap = redGlow();
-  markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
+  markers.lensMat.map = amberFace(); markers.lensMat.emissiveMap = lampSpot();                                    // the lamp behind the lens shows as a brighter middle
   markDynamic(markers.lensMat, markersRed.lensMat, halo.mat);
   const baseSet = markers.set.bind(markers);
   markers.set = (v) => { baseSet(v); markersRed.set(v); halo.on = !!v; return markers; };
   markers.set(false);
 
   // --- oval LED stop/tail/turn lamps (3057, 3059, 5813): stepped rubber grommet 20.8 x 12.4 cm, 2.2 cm proud; in it a nearly flat lens 15 x 10.4 cm, smooth
-  // round its edge, finely ribbed inside, with four clear optics in a row. Rings, ribs and optics are pictures on one skin, so a lamp is one piece to draw ---
+  // round its edge, finely ribbed inside, with four clear optics in a row. Rings, ribs and optics are pictures on one skin, so a lamp is one piece to draw. The passenger side's grommet reaches 6 mm back to the wall that comes in toward the step ---
   const tails = [], maps = tailMaps(), oval = (t, n = 44) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * THREE.MathUtils.lerp(0.1040, 0.0750, t), Math.sin(a) * THREE.MathUtils.lerp(0.0620, 0.0520, t)]; });
   const LOW = 0.72, skin = (rings, crown) => ringLoft(rings.map(([t, z]) => oval(t).map(([x, y]) => [x, z * LOW, y])), { crown, capSteps: 3 }).rotateX(Math.PI / 2);
-  const gromGeo = skin([[0, 0], [0, 0.0040], [0.10, 0.0104], [0.15, 0.0112], [0.18, 0.0104], [0.22, 0.0112], [0.44, 0.0240], [0.54, 0.0285], [0.66, 0.0300], [0.96, 0.0300], [1.0, 0.0280]], 0), lensGeo = skin([[1.0, 0.0260], [1.0, 0.0315], [1.018, 0.0332], [1.055, 0.0343], [1.14, 0.0350]], 0.0012);
+  const gromGeo = skin([[0, -0.0090], [0, 0.0040], [0.10, 0.0104], [0.15, 0.0112], [0.18, 0.0104], [0.22, 0.0112], [0.44, 0.0240], [0.54, 0.0285], [0.66, 0.0300], [0.96, 0.0300], [1.0, 0.0280]], 0), lensGeo = skin([[1.0, 0.0260], [1.0, 0.0315], [1.018, 0.0332], [1.055, 0.0343], [1.14, 0.0350]], 0.0012);
   { const P = lensGeo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.150 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.104 + 0.5; } lensGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   for (const z of [-0.7480, 0.7450]) {
     const w = onWall('rear', z, 1.3920, 0), grom = new THREE.Mesh(gromGeo, mat('rubberBlack')); grom.name = 'tailGrommet'; w.add(grom);
