@@ -120,7 +120,10 @@ function buildKit(kind, S, x1) {
     if (front) rows.push(rows[rows.length - 1], rows[rows.length - 1].map(([x, y, n], j) => [x + 0.0002, y - (j < 7 ? 0.0018 : 0), n - (j > 3 ? 0.0022 : 0)]));
     endLid(rows[0], -1); if (!front) endLid(rows[rows.length - 1], 1);
     add(loft(rows, { flip: true }), PM.upper(), 'doorUpperTrim', true);
-    stitch(seamPts, 0.0040, nU, PM.thread(), 'doorSeamStitch');
+    // the thread lies on the trim as it is drawn, flat faces and all: on the exact curve it dipped up to 0.7 mm under them (test stickers)
+    const down = rows.map((c) => c.slice(roll.length, -3)), inColumn = (c, y) => { let j = 1; while (j < c.length - 1 && c[j][1] > y) j++; const [p, q] = [c[j - 1], c[j]]; return p.map((v, k) => lerp(v, q[k], Math.min(1, Math.max(0, (p[1] - y) / (p[1] - q[1] || 1))))); };
+    const drawn = (x, y) => { let i = 1; while (i < down.length - 1 && inColumn(down[i], y)[0] < x) i++; const p = inColumn(down[i - 1], y), q = inColumn(down[i], y); return lerp(p[2], q[2], Math.min(1, Math.max(0, (x - p[0]) / (q[0] - p[0] || 1)))); };
+    stitch(seamPts, 0.0040, drawn, PM.thread(), 'doorSeamStitch');
   }
   if (front) {
     const rows = [], n = 14;
