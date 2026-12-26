@@ -30,8 +30,8 @@ function knobGeo(row, turned) {
   const parts = [], flat = (g) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...BARE); return g; };
   const skirt = new THREE.CylinderGeometry(R - 0.0005, R, 0.0130, 48, 1, true).translate(0, 0.0185, 0), uv = skirt.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (row + 1 - uv.getY(i)) * ROW / TH); parts.push([skirt]);
   parts.push([flat(new THREE.LatheGeometry([V2(R - 0.0005, 0.0250), V2(R - 0.0009, 0.0256), V2(R - 0.0017, 0.0259), V2(0.0060, 0.0261)], 48))]);
-  // the grip: between two flat flanks the round of the skirt goes on; a small fillet at its foot, edges broken at the front
-  const S = [[0.0132, R - 0.0016, 0.0258], [0.0114, R - 0.0017, 0.0264], [0.0105, R - 0.0018, 0.0275], [0.0101, R - 0.0019, 0.0292], [0.0096, R - 0.0026, 0.0474], [0.0092, R - 0.0030, 0.0480], [0.0085, R - 0.0037, 0.0483]];
+  // the grip: between two flat flanks the round of the skirt goes on; a tight corner at its foot (3098, 2817), edges broken at the front
+  const S = [[0.0109, R - 0.0016, 0.0260], [0.0103, R - 0.0017, 0.0263], [0.0100, R - 0.0018, 0.0270], [0.0096, R - 0.0026, 0.0474], [0.0092, R - 0.0030, 0.0480], [0.0085, R - 0.0037, 0.0483]];
   for (const s of [-1, 1]) {
     const side = [], end = [], put = (a, rows, n) => { const g = new THREE.BufferGeometry(), ix = []; for (let j = 0; j + 1 < rows; j++) for (let i = 0; i < n; i++) { const p = j * (n + 1) + i, q = p + n + 1; ix.push(p, p + 1, q, p + 1, q + 1, q); } g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(a.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); parts.push([flat(g)]); };
     for (const [w, r, y] of S) { const l = Math.sqrt(r * r - w * w), a = Math.atan2(w, l); for (let i = 0; i <= 1; i++) side.push(s * w, y, s * (l - 2 * l * i)); for (let i = 0; i <= 10; i++) { const t = -a + 2 * a * i / 10; end.push(s * r * Math.sin(t), y, s * r * Math.cos(t)); } }
@@ -45,7 +45,7 @@ function knobGeo(row, turned) {
 
 /** Puts knobs, rings and signs on the panel (its front at z = 0, y up). Returns [{ holder, knob, ring, ringMat }], and the switch on its right as `rock`. */
 export function buildKnobs(panel, layer) {
-  const metal = new THREE.MeshStandardMaterial({ name: 'rangeKnob', color: 0xd2d3d5, metalness: 0.76, roughness: 0.46, map: print() }), Y = -0.0025, geo = [knobGeo(2, true), knobGeo(0), knobGeo(1)];
+  const metal = new THREE.MeshStandardMaterial({ name: 'rangeKnob', color: 0xd2d3d5, metalness: 0.76, roughness: 0.46, map: print() }), Y = -0.0040, geo = [knobGeo(2, true), knobGeo(0), knobGeo(1)];
   const collar = new THREE.LatheGeometry([V2(0.0279, 0), V2(0.0277, 0.0072), V2(0.0272, 0.0084), V2(0.0262, 0.0089), V2(0.0235, 0.0089)], 52), cu = collar.attributes.uv; for (let i = 0; i < cu.count; i++) cu.setXY(i, ...BARE);
   const collars = new THREE.Mesh(mergeAt(KNOB_X.map((x) => [collar, [x, Y, 0], [Math.PI / 2, 0, 0]])), metal); collars.name = 'knobCollars'; collars.castShadow = collars.receiveShadow = true; panel.add(collars);
   const ringGeo = new THREE.LatheGeometry([V2(0.0240, 0.0087), V2(0.0263, 0.0090), V2(0.0269, 0.0102), V2(0.0262, 0.0117), V2(0.0240, 0.0124)], 52);

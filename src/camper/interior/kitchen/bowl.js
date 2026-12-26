@@ -21,7 +21,7 @@ export function ring(cx, cz, hx, hz, r, nSide = 8, nCorner = 10) {
 /** Bowl surface: x0..x1, z0..z1 is the opening at height yTop. Returns { walls, floor } geometries. */
 export function bowlGeometry({ x0, x1, z0, z1, yTop, depth, drain, drainR = 0.0565, r = 0.055, cove = 0.036, slope = 0.013 }) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
-  const prof = [[0, 0], [0.0012, -0.0006], [0.0032, -0.0022], [0.0046, -0.0048], [0.0052, -0.009]];
+  const prof = [[-0.0090, 0.0002], [-0.0080, 0.0006], [-0.0030, 0.0006], [-0.0010, 0.0004], [0.0008, -0.0004], [0.0030, -0.0022], [0.0046, -0.0048], [0.0052, -0.009]];      // its edge lies on the rim, a fifth of a millimetre over it: with the two only meeting, light and dark dots stood along the joint
   const yCove = -(depth - cove);
   for (let i = 1; i <= 8; i++) prof.push([0.0052 + slope * i / 8, -0.009 + (yCove + 0.009) * i / 8]);
   for (let i = 1; i <= 9; i++) { const a = i / 9 * Math.PI / 2; prof.push([0.0052 + slope + cove * (1 - Math.cos(a)), yCove - cove * Math.sin(a)]); }
@@ -44,6 +44,7 @@ export function bowlGeometry({ x0, x1, z0, z1, yTop, depth, drain, drainR = 0.05
     return g;
   };
   const walls = build(0, nWall, (p, s, j) => [s * 2.2, run[j] * 2.2]), floor = build(nWall, rows.length, (p) => [p[0] * 2.2, p[2] * 2.2]);
+  for (let i = 0; i < 3 * n; i++) walls.attributes.normal.setXYZ(i, 0, 1, 0);      // on the rim it is as flat as the rim: no line shows where it begins
   // the cove ends flat, exactly where the floor begins: one shared normal, no visible crease
   for (const [g, row] of [[walls, nWall - 1], [floor, 0]]) for (let i = 0; i < n; i++) g.attributes.normal.setXYZ(row * n + i, 0, 1, 0);
   return { walls, floor, floorY: yTop - depth, drainY: yTop - depth - fall };

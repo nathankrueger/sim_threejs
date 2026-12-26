@@ -9,7 +9,7 @@ import { makeNoise } from '../../../core/noise.js';
 function waffle() {
   const N = 256, C = 4, n = makeNoise(31), rib = (t) => { const d = Math.abs(t - Math.floor(t) - 0.5) * 2; return Math.pow(d, 2.2); };                 // 1 on a rib, 0 in the middle of a pit
   const s = generateSet('waffleTowel', N, N, (u, v) => {
-    const a = rib(u * C), b = rib(v * C), h = Math.max(a, b * 0.92), yarn = 0.5 + 0.5 * Math.sin((a > b ? v : u) * N * 0.55), f = n(u * 60 + 9, v * 60 + 9) - 0.5, k = 0.60 + 0.40 * h + 0.05 * yarn * h + 0.05 * f;
+    const a = rib(u * C), b = rib(v * C), h = Math.max(a, b * 0.92), yarn = 0.5 + 0.5 * Math.sin((a > b ? v : u) * N * 0.55), f = n(u * 60 + 9, v * 60 + 9) - 0.5, k = 0.80 + 0.20 * h + 0.05 * yarn * h + 0.05 * f;
     return [232 * k, 226 * k, 213 * k, 0.15 + 0.75 * h + 0.10 * yarn * h, 0.95];
   }, { normalStrength: 3.2 });
   const m = new THREE.MeshPhysicalMaterial({ name: 'waffleTowel', map: s.map, normalMap: s.normalMap, roughness: 0.95, sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(0x8d897f), side: THREE.FrontSide });
@@ -53,7 +53,7 @@ function drape({ x, w, front, back, R, pinch, room, th, seed, folds, amp, tile }
 export function ovenTowels({ R = 0.0150, room = 0.012 } = {}) {
   const g = new THREE.Group(); g.name = 'ovenTowels'; const W = waffle(), Y = terry();
   const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; o.userData.noPick = o.userData.noMerge = true; g.add(o); };      // the cursor goes through them to the oven door
-  add(drape({ x: -0.166, w: 0.128, front: 0.300, back: 0.235, R, pinch: 0.10, room, th: 0.0046, seed: 1.7, folds: 2.1, amp: 0.0085, tile: W.tile }), W.m);
-  add(drape({ x: 0.166, w: 0.118, front: 0.205, back: 0.165, R: R + 0.0004, pinch: 0.36, room, th: 0.0030, seed: 4.2, folds: 2.7, amp: 0.0120, tile: Y.tile }), Y.m);
+  add(drape({ x: -0.074, w: 0.212, front: 0.300, back: 0.235, R, pinch: 0.10, room, th: 0.0046, seed: 1.7, folds: 2.6, amp: 0.0095, tile: W.tile }), W.m);
+  add(drape({ x: 0.137, w: 0.198, front: 0.205, back: 0.165, R: R + 0.0004, pinch: 0.36, room, th: 0.0030, seed: 4.2, folds: 3.4, amp: 0.0120, tile: Y.tile }), Y.m);
   return g;
 }

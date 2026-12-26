@@ -3,9 +3,8 @@
 // three layers of black (glossy bar with a framed badge, disc slot and eject key; middle with the clock and six rows of
 // double keys; lower bar with AUX · headphone · HDMI IN · USB · RESET · MIC), one bright line, a big round control: silver
 // VOLUME ring round six silver keys (ZONE 1 / 2 / 3, phone, mute, light/OK) and a pad with play, stop, back, forward; a round
-// power key over it. Below: black
-// 120 V outlet (left) and the USB/12 V "Station"; a small wooden holder box sits
-// on the counter under them. Plays a generative station; ZONE 1 = the two round
+// power key over it. What hangs on the wall below it: radio-wall.js.
+// Plays a generative station; ZONE 1 = the two round
 // speakers in the rear dinette bench (3095), ZONE 2 = the exterior speakers on
 // the passenger side, ZONE 3 = the speaker in the cabover ledge (3083).
 import * as THREE from 'three';
@@ -13,9 +12,10 @@ import { registerInteractable, flash } from '../../core/interact.js';
 import { audioCtx, Source, noiseBuffer, playSfx } from '../../core/audio.js';
 import { has12V, setLoad } from '../../core/systems.js';
 import { mat } from '../../core/materials.js';
-import { K, lmat, meshBox, boxGeo, mergeAt, plate, lcd, wood, slab } from './kit.js';
+import { K, lmat, boxGeo, mergeAt, lcd } from './kit.js';
 import { furrion } from './kitchen/furrion.js';
-import { ZONES, OPENINGS } from '../../layout.js';
+import { buildRadioWall } from './radio-wall.js';
+import { OPENINGS } from '../../layout.js';
 
 const SOURCES = [
   { name: 'FM 98.3', label: 'KMMS COUNTRY', bpm: 104, key: 43, prog: [0, 7, 9, 5], hiss: 0.012 },
@@ -24,12 +24,17 @@ const SOURCES = [
   { name: 'USB', label: 'TRACK 01', bpm: 98, key: 47, prog: [0, 9, 5, 7], hiss: 0 },
 ];
 
-function txt(parent, s, x, y, { w = 0.02, size = 16, color = '#cfcfcf', z = 0.0006, align = 'center', bold = true } = {}) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
-  const g = c.getContext('2d'); g.fillStyle = color; g.font = `${bold ? 'bold ' : ''}${size}px sans-serif`; g.textAlign = align; g.fillText(s, align === 'center' ? 64 : 4, 22);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  m.position.set(x, y, z); m.userData.noPick = true; parent.add(m); return m;
+// strokes of a character that is put together from bars: a top, b and c right, d foot, e and f left, g middle, x the M's two slanting ones
+const BARS = { a: [0, 0, 1, 0], b: [1, 0, 1, 1], c: [1, 1, 1, 2], d: [0, 2, 1, 2], e: [0, 1, 0, 2], f: [0, 0, 0, 1], g: [0, 1, 1, 1], x: [0, 0, 0.5, 0.8, 1, 0] };
+const SHAPES = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', A: 'abcefg', P: 'abefg', M: 'bcefx' };
+/** writes `text` in such bars, its upper left corner at x, y, h dots high */
+function segments(g, text, x, y, h) {
+  const w = h * 0.46; g.strokeStyle = g.fillStyle = '#7f9dff'; g.lineWidth = h * 0.10; g.lineCap = 'round';
+  for (const ch of text) {
+    for (const s of SHAPES[ch] ?? '') { const p = BARS[s]; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(x + p[i] * w, y + p[i + 1] * h / 2); g.stroke(); }
+    if (ch === ':') for (const k of [0.28, 0.72]) { g.beginPath(); g.arc(x + w * 0.1, y + h * k, h * 0.06, 0, 7); g.fill(); }
+    x += SHAPES[ch] ? w * 1.42 : w * 0.62;
+  }
 }
 
 export function buildRadio(ctx) {
@@ -44,8 +49,6 @@ export function buildRadio(ctx) {
   root.add(mount);
   const g = new THREE.Group(); g.name = 'radio'; g.userData.mergeKids = true; mount.add(g);
   const gloss = new THREE.MeshPhysicalMaterial({ color: 0x080809, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06 });
-  const decal = (color, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.85, metalness: metal, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const dBlack = decal(0x0b0b0c), flat = (w, h, m, x, y, z) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.userData.noPick = true; return q; };
   // face 265 × 125 mm, square corners, 1 cm off the wall. Every place below was read off 4465, in millimetres from the upper left corner: X, Y give metres from the middle
   const W = 0.265, H = 0.125, X = (x) => x / 1000 - W / 2, Y = (y) => H / 2 - y / 1000, box = (x0, x1, y0, y1, z0, z1) => [boxGeo((x1 - x0) / 1000, (y1 - y0) / 1000, z1 - z0, { tile: 0.5 }), [(X(x0) + X(x1)) / 2, (Y(y0) + Y(y1)) / 2, (z0 + z1) / 2]];
   const solidOf = (list, m, name) => { const o = new THREE.Mesh(mergeAt(list), m); o.name = name; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -55,11 +58,12 @@ export function buildRadio(ctx) {
   { const [slotG, at] = box(68.7, 201, 13.4, 17.9, 0.0100, 0.0102), slot = new THREE.Mesh(slotG, lmat('blackMatte')); slot.position.set(...at); slot.name = 'radioSlot'; g.add(slot); }
   const cx = X(216.4), cy = Y(76), px = X(241.2), py = Y(35);                          // wheel, power button
   solidOf([box(0, 184, 97.4, 99.2, 0.0100, 0.0113), box(248, 265, 97.4, 99.2, 0.0100, 0.0113)], mat('chromeIndoor'), 'radioLine');      // one bright line that runs into the wheel
-  // clock and station: blue characters that glow through the black glass, no window to be seen while they are off (3101, 3091)
-  const disp = lcd(0.09, 0.03, 270, 90, { glow: 0.8 }); disp.mat.roughness = 0.12; disp.mesh.position.set(X(58), Y(52), 0.0103); g.add(disp.mesh);
+  // clock and station: blue characters that glow through the black glass; no window is to be seen without power (4465)
+  // It only adds light to the glass
+  const disp = lcd(0.09, 0.03, 270, 90), glow = new THREE.MeshBasicMaterial({ name: 'radioDisplay', map: disp.tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }); disp.mesh.material = glow; disp.mesh.position.set(X(58), Y(52), 0.0103); g.add(disp.mesh);
   // all print in one picture, 6 dots to the millimetre; the badge is cut out of it for the bar on top
   { const c = document.createElement('canvas'); c.width = 1590; c.height = 750; const q = c.getContext('2d'); q.scale(6, 6); q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round';
-    const T = (t, x, y, h, col = '#777a7d', k = 1.28) => { q.save(); q.translate(x, y); q.scale(k, 1); q.fillStyle = col; q.font = `400 ${h}px Arial, Helvetica, sans-serif`; q.fillText(t, 0, 0); q.restore(); };
+    const T = (t, x, y, h, col = '#62656a', k = 1.28) => { q.save(); q.translate(x, y); q.scale(k, 1); q.fillStyle = col; q.font = `400 ${h}px Arial, Helvetica, sans-serif`; q.fillText(t, 0, 0); q.restore(); };
     [['SEL', '1/MENU'], ['AUX', '2'], ['BT', '3/RDM'], ['AM/FM', '4/RPT'], ['DISC/USB', '5'], ['', '6']].forEach(([a, b], r) => { const y = 32.4 + r * 9.97; T(a, 130.8, y, 3.0); T(b, 151.3, y, 3.0); });
     q.strokeStyle = q.fillStyle = '#777a7d'; q.lineWidth = 0.32; q.beginPath(); q.moveTo(129.3, 83.1); q.quadraticCurveTo(129.8, 82.6, 129.8, 81.7); q.quadraticCurveTo(129.9, 80.7, 130.8, 80.7); q.quadraticCurveTo(131.7, 80.7, 131.8, 81.7); q.quadraticCurveTo(131.8, 82.6, 132.3, 83.1); q.closePath(); q.stroke(); q.fillRect(130.4, 83.4, 0.8, 0.5);      // the bell on the sixth key
     [['AUX', 81.8], ['HDMI IN', 116.3], ['USB', 141.5], ['RESET', 160.2], ['MIC', 173]].forEach(([t, x]) => T(t, x, 103.9, 2.3)); T('−  VOLUME  +', 210, 115.8, 2.2, '#8a8d90', 1.35);
@@ -85,32 +89,7 @@ export function buildRadio(ctx) {
   // round power key over the wheel: silver, a red glow while the radio waits, white when it plays (4465, 3101, 3091)
   const pwr = new THREE.Mesh(new THREE.LatheGeometry([[0.0088, 0], [0.0088, 0.0022], [0.0080, 0.0031], [0.0048, 0.0032], [0.0044, 0.0026], [0, 0.0024]].map((q) => new THREE.Vector2(...q)), 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.3, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }));
   pwr.position.set(px, py, 0.0100); g.add(pwr);
-  // 120 V outlet (black, left) + USB/12 V "Station" under the radio (4465), unscaled on the mount
-  const rw = W, rh = H;
-  const out = new THREE.Group(); out.name = 'outlet120'; out.userData.static = true; out.position.set(-rw / 2 - 0.013, -rh / 2 - 0.006 - 0.062, 0); mount.add(out);
-  out.add(plate(0.078, 0.124, 0.006, 0.004, gloss));
-  out.add(meshBox(0.04, 0.07, 0.004, new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.4 }), [0, 0, 0.003], { cast: false }));
-  for (const oy of [0.018, -0.018]) for (const sx of [-0.006, 0.006]) out.add(flat(0.002, 0.008, dBlack, sx, oy + 0.004, 0.0052));
-  const st = new THREE.Group(); st.name = 'usbStation'; st.userData.static = true; st.position.set(-rw / 2 + 0.112, -rh / 2 - 0.039, 0); mount.add(st);
-  st.add(plate(0.118, 0.047, 0.006, 0.008, gloss));
-  const usbRing = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 8, 24), mat('stainlessDark')); usbRing.position.set(-0.026, 0.002, 0.003); st.add(usbRing);
-  for (const uy of [0.006, -0.004]) st.add(flat(0.01, 0.003, dBlack, -0.026, uy, 0.0006));
-  const sock = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 8, 24), mat('chrome')); sock.position.set(0.026, 0.002, 0.003); st.add(sock);
-  st.add(new THREE.Mesh(new THREE.CircleGeometry(0.009, 20), dBlack).translateZ(0.0006).translateX(0.026).translateY(0.002));
-  for (const cxp of [-0.026, 0.026]) st.add(meshBox(0.018, 0.014, 0.012, lmat('black'), [cxp, 0.033, 0.007], { r: 0.004 }));
-  txt(st, 'Station', -0.012, -0.019, { w: 0.022, size: 14, z: 0.0006 });
-  // small wooden holder box on the counter under the outlet/Station (3085, 4465): open top, 2 dowel heads
-  {
-    const hx0 = -rw / 2 + 0.034, hx1 = Math.min(rw / 2 + 0.075, K.zR - 0.004 - RADIO.z), hy0 = K.CT + 0.0002 - RADIO.y, hy1 = hy0 + 0.088, hd = 0.085, t = 0.009;
-    const hb = new THREE.Group(); hb.name = 'radioHolderBox'; hb.userData.static = true; mount.add(hb);
-    const wm = wood();
-    slab(hb, [hx0, hy0, 0.003], [hx1, hy0 + t, hd], wm);                       // bottom
-    slab(hb, [hx0, hy0 + t, hd - t], [hx1, hy1, hd], wm);                        // front
-    slab(hb, [hx0, hy0 + t, 0.003], [hx1, hy1 - 0.012, 0.003 + t], wm);          // back (lower, against the wall)
-    slab(hb, [hx0, hy0 + t, 0.003 + t], [hx0 + t, hy1, hd - t], wm, { grain: 'z' });
-    slab(hb, [hx1 - t, hy0 + t, 0.003 + t], [hx1, hy1, hd - t], wm, { grain: 'z' });
-    for (const dx of [hx0 + 0.05, hx1 - 0.05]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.004, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.6 })); d.position.set(dx, (hy0 + hy1) / 2 - 0.01, hd + 0.002); hb.add(d); }
-  }
+  buildRadioWall(ctx, gloss);
 
   // ---- speakers per zone (real places in the photos)
   const zone1 = ctx.dinetteSpeakers;                       // two round speakers on the front bench's table side (3095)
@@ -167,22 +146,25 @@ export function buildRadio(ctx) {
       { label: 'Zone 3 (bed)', action: () => setZone(2) },
     ],
   });
+  // switched off it goes on showing the time, in slim blue strokes (3101, 3107, 2796)
+  const clock = () => { const m = Math.floor(app.timeOfDay * 1440), h = Math.floor(m / 60) % 24; return `${h < 12 ? 'AM' : 'PM'} ${String((h + 11) % 12 + 1).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  let shown = null; const shows = () => (S.on ? 'on' : has12V() ? clock() : '');
   function draw() {
     const x = disp.ctx, w = 270, h = 90;
-    x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#000'; x.fillRect(0, 0, w, h); shown = shows();
     if (S.on) {
       const src = SOURCES[S.src];
       x.fillStyle = '#9fd8ff'; x.font = 'bold 34px monospace'; x.textAlign = 'left'; x.fillText(src.name, 8, 38);
       x.font = '18px monospace'; x.fillText(src.label, 8, 70);
       x.textAlign = 'right'; x.fillText(`VOL ${String(S.vol).padStart(2, '0')}`, w - 8, 38);
       x.fillText(`Z${S.zones.map((z, i) => (z ? i + 1 : '-')).join('')}`, w - 8, 70);
-    }
-    disp.update();
-    disp.mat.emissiveIntensity = S.on ? 0.8 : 0; disp.mesh.visible = S.on;
+    } else segments(x, shown, 48, 29, 38);
+    disp.update(); disp.mesh.visible = shown !== '';
   }
   draw();
   app.onUpdate(() => {
-    if (S.on && !has12V()) power(false);
+    if (S.on && !has12V()) power(false); if (shows() !== shown) draw();
+    glow.color.setScalar((S.on ? 0.8 : 0.55) / Math.max(0.6, app.renderer.toneMappingExposure));
     pwr.material.emissive.setHex(S.on ? 0xffffff : 0xff1c10); pwr.material.emissiveIntensity = has12V() ? (S.on ? 0.6 : 0.30) / Math.max(0.6, app.renderer.toneMappingExposure) : 0;
     setLoad('radio', S.on ? 1.5 + S.vol * 0.3 : 0);
     if (S.hiss) S.hiss.gain.value = S.on ? SOURCES[S.src].hiss : 0;

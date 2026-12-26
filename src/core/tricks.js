@@ -3,11 +3,11 @@
 // those without are two kinds anyway, so each kind only carries its own.
 import * as THREE from 'three';
 
-export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7, LENS = 8;      // PAINT and GLASS have a coat of gloss, the others none
+export const SEALANT = 1, GAUZE = 2, SCREEN = 3, SILVER = 4, UNDER = 5, PAINT = 6, GLASS = 7, LENS = 8, CHROME = 9;      // PAINT and GLASS have a coat of gloss, the others none
 
 /** `a`: up to three values of its own (SCREEN: pitch, share of the thread; SILVER: contrast - 1, gain, bowl; PAINT: gain of the coat, how much blue
  * is taken out of the sky in it, how strongly the metal flakes sparkle; GLASS: gain, how much of the tint counts for someone looking out;
- * LENS: brightest sun and surroundings it mirrors) */
+ * LENS: brightest sun and surroundings it mirrors; CHROME: none) */
 export function trick(m, n, a = [0, 0, 0]) {
   const A = new THREE.Vector3(...a, ...[0, 0, 0].slice(a.length)); m.userData.look = `trick ${n} ${a}`;                    // batch.js: only parts with the same values may share a batch
   m.onBeforeCompile = function (sh) {
@@ -53,6 +53,8 @@ if ( trick < 1.5 ) { // dust stains on the sealant
 // windshield's far edge broke up into fine streaks that flickered (three adds the bend to the roughness; the width of the mirrored patch goes with its square)
 if ( flake.w > 0.0 ) { float g = max( flake.z * 2.0, 0.0 ); material.roughness = mix( material.roughness, 0.24, 0.6 * flake.w ); material.specularColorBlended += vec3( 0.012, 0.045, 0.150 ) * flake.w * g * g * g; }      // a few flakes in a hundred lie just right and flash blue
 material.clearcoatRoughness = min( pow( pow4( max( clearcoatRoughness, 0.045 ) ) + 0.6 * geometryRoughness * geometryRoughness, 0.25 ), 1.0 );
+#else
+if ( trick > 8.5 ) material.roughness = min( material.roughness, 0.098 );      // three adds the bend within a pixel to the roughness, and at 0.1 the room's light takes a surface for something else than chrome: from two metres away a tap was one or the other from pixel to pixel, in dashed lines along its neck (2796)
 #endif`,
   normal_fragment_maps: `#include <normal_fragment_maps>
 #ifdef USE_CLEARCOAT
@@ -74,7 +76,7 @@ if ( trick > 3.5 && trick < 4.5 ) { // brightwork
 	if ( trickA.z > 0.0 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryViewDir, 0.75 ), trickA.z );
 	float sl = dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ); vec3 sn = mix( vec3( sl ) * vec3( 0.985, 1.0, 1.03 ), radiance, 0.12 );
 	float sk = max( sl, 1e-4 ) / 0.35; sn *= pow( sk, trickA.x ) * trickA.y; radiance = sn / ( 1.0 + dot( sn, vec3( 0.333 ) ) * 0.52 );   // soft shoulder: sky gaps stay below bloom
-} else if ( trick > 7.5 ) radiance /= 1.0 + dot( radiance, vec3( 0.333 ) ) / trickA.y;      // coloured lens: seen edge-on it mirrors the white sky, but its own colour still shows (5911)
+} else if ( trick > 7.5 && trick < 8.5 ) radiance /= 1.0 + dot( radiance, vec3( 0.333 ) ) / trickA.y;      // coloured lens: seen edge-on it mirrors the white sky, but its own colour still shows (5911)
 #endif
 #endif
 #ifdef USE_CLEARCOAT
@@ -93,7 +95,7 @@ if ( trick > 6.5 ) { vec3 wr = clearcoatRadiance * ( glassOut ? mix( trickA.x, 1
 reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( trick < 6.5 ? 0.9 : 1.2 ) );
 clearcoatSpecularDirect = min( clearcoatSpecularDirect, vec3( 1.9 ) );                      // the sun's glint stays under the bloom threshold
 #else
-if ( trick > 3.5 && trick < 4.5 || trick > 7.5 ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( trick < 4.5 ? 1.7 : trickA.x ) );
+if ( trick > 3.5 && trick < 4.5 || trick > 7.5 && trick < 8.5 ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( trick < 4.5 ? 1.7 : trickA.x ) );
 #endif`,
   opaque_fragment: `
 #ifdef USE_CLEARCOAT

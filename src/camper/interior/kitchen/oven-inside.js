@@ -1,5 +1,5 @@
 // The inside of the Furrion oven, measured from 3101 (camera pose solved from the four corners of the opening, taken as 458 mm wide; the
-// front rail of the rack then lies level to 2 mm). Three ledges pressed into each side wall, ONE chrome rack on the middle ones, and under it
+// front rail of the rack then lies level to 2 mm). The opening is 416 mm wide (range-dims.js): everything is drawn at 458 and set to the width asked for. Three ledges pressed into each side wall, ONE chrome rack on the middle ones, and under it
 // a black enamelled baffle over the burner with six slots along its front edge: there is no second rack. Millimetres: x from the centre line,
 // y from the lip at the front, z ≤ 0 to the back. Heights were measured in an opening 232 mm high and stretch with h.
 // Not visible in any photo, so inferred: the back wall, the holes and ledges further back, the second cross wire and the right-hand back stop.
@@ -11,6 +11,7 @@ import { outline, rect, rolled, Solid } from './outline.js';
 
 const LEDGES = [75, 127, 180], ON = 0, BEAD = { r: 9.5, out: 8, z0: -26, back: 40 };   // ledge heights; the rack lies on the lowest one, where the window shows the pizza from above
 const RAIL = 2.2, WIRE = 1.6, FRONT = -36;                                             // radii of the frame and the rods; front rail behind the opening
+const W0 = 458, H0 = 232;                                                              // the opening all numbers here belong to
 const RODS = [18.75, 56.25, 93.75, 131.25, 168.75, 198];                               // ± from the middle: twelve rods, the outer gaps smaller
 const TILE = 0.24, PIT = -14;                                                          // the floor drops 14 mm behind a flat border
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -66,15 +67,15 @@ const lip = (y, r = 1.2) => [[0, y - 5, 1, 0], [0, y - r, 1, 0], [r * 0.3, y - r
 
 function floor(S, W, D) {
   const O = outline(rect(-W / 2, -D, W / 2, 0, 0)), pit = outline([[-W / 2 + 62, -D + 40, 14], [W / 2 - 62, -D + 40, 14], [W / 2 - 62, FRONT - 26, 30], [W / 2 - 88, FRONT - 3, 30], [-W / 2 + 88, FRONT - 3, 30], [-W / 2 + 62, FRONT - 26, 30]]);
-  const edge = []; for (const s of [-1, 1]) for (const z of [-34, -76, -118]) edge.push(circle(s * (W / 2 - 29), z, 9)); const row = []; for (let i = -4; i <= 4; i++) row.push(circle(i * 37.7, -71, 9.2));
+  const edge = []; for (const s of [-1, 1]) for (const z of [-34, -76, -118]) edge.push(circle(s * (W / 2 - 29), z, 9)); const row = []; for (let i = -4; i <= 4; i++) row.push(circle(i * 37.7 * W / W0, -71, 9.2 * W / W0));
   const inner = pit.map(([x, z, a, b]) => [x - a * 6, z - b * 6, a, b]);
   S.face(O, [pit, ...edge], 0, 0); for (const h of edge) S.wall(h, lip(0).map(([o, ...r]) => [o - 1.2, ...r]), true); S.wall(pit, step(-6, PIT, 0, 0), true);
   S.face(inner, row, 0, PIT); for (const h of row) S.wall(h, lip(PIT).map(([o, ...r]) => [o - 1.2, ...r]), true);
 }
 
 /** The slotted plate over the burner: turned down 12 mm at the front, corners rounded. */
-function baffle(S, y, D) {
-  const O = outline([[-216, -D + 24, 10], [216, -D + 24, 10], [216, FRONT, 24], [-216, FRONT, 24]]), H = [55, 109, 163].flatMap((x) => [-x, x]).map((x) => outline(rect(x - 17.5, -63, x + 17.5, -51, 5.8), Math.PI / 10));
+function baffle(S, y, W, D) {
+  const k = W / W0, X = 216 * k, O = outline([[-X, -D + 24, 10], [X, -D + 24, 10], [X, FRONT, 24], [-X, FRONT, 24]]), H = [55, 109, 163].flatMap((x) => [-x * k, x * k]).map((x) => outline(rect(x - 17.5 * k, -63, x + 17.5 * k, -51, 5.8), Math.PI / 10));
   S.wall(O, rolled(y - 12, y, 2.6), false).face(O, H, 0, y - 1.6, -1); S.face(O.map(([x, z, a, b]) => [x - a * 2.6, z - b * 2.6, a, b]), H, 0, y); for (const h of H) S.wall(h, [[-1, y - 4, 1, 0], [-1, y - 1, 0.9, 0.44], [-0.4, y - 0.2, 0.44, 0.9], [0, y, 0, 1]], true);
 }
 
@@ -89,9 +90,9 @@ function rack(W, D, y) {
   O.forEach(([px, pz, nx, nz]) => { for (let i = 0; i < k; i++) { const a = i / k * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); P.push(px + nx * c * RAIL, y + s * RAIL, pz + nz * c * RAIL); N.push(nx * c, s, nz * c); } });
   O.forEach((_, j) => { const n = (j + 1) % O.length; for (let i = 0; i < k; i++) { const a = j * k + i, b = j * k + (i + 1) % k, c = n * k + i, d = n * k + (i + 1) % k; I.push(a, b, c, b, d, c); } });
   const frame = new THREE.BufferGeometry(); frame.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); frame.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); frame.setIndex(I); G.push(frame);
-  const L = FRONT + 1.5 - zb + 1.5; for (const q of RODS) for (const s of [-1, 1]) G.push(new THREE.CylinderGeometry(WIRE, WIRE, L, 12).rotateX(Math.PI / 2).translate(s * q, up, (FRONT + zb) / 2));
+  const L = FRONT + 1.5 - zb + 1.5; for (const q of RODS) for (const s of [-1, 1]) G.push(new THREE.CylinderGeometry(WIRE, WIRE, L, 12).rotateX(Math.PI / 2).translate(s * q * W / W0, up, (FRONT + zb) / 2));
   for (const z of [-145, -277]) G.push(new THREE.CylinderGeometry(RAIL * 0.9, RAIL * 0.9, 2 * x, 12).rotateZ(Math.PI / 2).translate(0, y, z));             // welded under the rods; its welds glint in 3101 at z = −145
-  for (const s of [-1, 1]) G.push(rod([[s * 193, y, zb], [s * 193, y + 16, zb], [s * 126, y + 16, zb], [s * 126, y, zb]], WIRE));                            // back stop, so nothing slides off
+  for (const s of [-1, 1]) G.push(rod([[193, 0], [193, 16], [126, 16], [126, 0]].map(([q, h]) => [s * q * W / W0, y + h, zb]), WIRE));                            // back stop, so nothing slides off
   return [mergeGeometries(G.map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; })), up + WIRE];
 }
 
@@ -107,9 +108,9 @@ function floorGlow(W, D) {
 }
 
 export function ovenInside({ w = 0.458, h = 0.30, d = 0.42 } = {}) {
-  const root = new THREE.Group(); root.name = 'ovenInside'; const W = w * 1000, H = h * 1000, D = d * 1000, k = H / 232, ledges = LEDGES.map((y) => y * k), mm = (g) => g.scale(0.001, 0.001, 0.001);
+  const root = new THREE.Group(); root.name = 'ovenInside'; const W = w * 1000, H = h * 1000, D = d * 1000, k = H / H0, ledges = LEDGES.map((y) => y * k), mm = (g) => g.scale(0.001, 0.001, 0.001);
   const add = (g, m, name, cast = true) => { const o = new THREE.Mesh(mm(g), m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  const S = new Solid(), wall = enamel(), yB = 54 * k; S.add(shell(W, H, D, ledges)); floor(S, W, D); baffle(S, yB, D); const g = S.geometry(), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, t = 1 / (TILE * 1000);
+  const S = new Solid(), wall = enamel(), yB = 54 * k; S.add(shell(W, H, D, ledges)); floor(S, W, D); baffle(S, yB, W, D); const g = S.geometry(), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, t = 1 / (TILE * 1000);
   for (let i = 0; i < P.count; i += 3) { const a = [0, 1, 2].map((c) => Math.abs(N.array[i * 3 + c] + N.array[i * 3 + 3 + c] + N.array[i * 3 + 6 + c])), m = a.indexOf(Math.max(...a)); for (let j = i; j < i + 3; j++) U.setXY(j, (m === 0 ? P.getZ(j) : P.getX(j)) * t, (m === 1 ? -P.getZ(j) : P.getY(j)) * t); }   // enamel at true scale on every side
   add(dim(g, yB, 0.25, W), wall, 'ovenEnamel');
   add(new THREE.PlaneGeometry(W - 4, D - 4).rotateX(-Math.PI / 2).translate(0, PIT - 5.2, -D / 2), new THREE.MeshBasicMaterial({ name: 'ovenBelow', color: 0x010101 }), 'ovenBelow', false);   // the dark under the holes

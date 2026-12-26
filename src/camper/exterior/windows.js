@@ -34,13 +34,15 @@ function meshMat() {
   return (_mesh = new THREE.MeshStandardMaterial({ name: 'flyscreen', color: 0x35322d, map: t, roughness: 0.9, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
 }
 /** Roller shade (3082; user: flat canvas with a heat shield): plain woven cloth, pale toward the room, aluminium-coated toward the glass. It unrolls from the sill. */
-const TILE = 0.032;
+const TILE = 0.064, TUCK = 0.0070;
 let weaveTex = null;
 function weave() {
   if (weaveTex) return weaveTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { // 32 threads each way, over and under
-    const over = ((x >> 2) + (y >> 2)) & 1, t = over ? (y & 3) : (x & 3), v = 243 - (t === 0 || t === 3 ? 13 : 0) - over * 5, k = (y * 128 + x) * 4;
+  // 64 threads each way, over and under; no thread is as thick as the next and each swells and thins on its way, which reads as fine linen streaks from an arm's length (3096, 3100, 2817)
+  const N = 256, T = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N); let q = 9; const rnd = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
+  const threads = () => Array.from({ length: T }, () => ({ k: (rnd() ** 2) * (rnd() < 0.5 ? -9 : 9), p: rnd() * 6.283, f: 1 + (rnd() * 2 | 0) })), warp = threads(), weft = threads(), tone = (t, along) => t.k * (0.55 + 0.45 * Math.sin(along / N * 6.283 * t.f + t.p));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const over = ((x >> 2) + (y >> 2)) & 1, t = over ? (y & 3) : (x & 3), v = 243 - (t === 0 || t === 3 ? 13 : 0) - over * 5 + (over ? 1 : 0.35) * tone(weft[y >> 2], x) + (over ? 0.35 : 1) * tone(warp[x >> 2], y), k = (y * N + x) * 4;
     im.data[k] = v; im.data[k + 1] = v - 2; im.data[k + 2] = v - 6; im.data[k + 3] = 255;
   }
   g.putImageData(im, 0, 0); weaveTex = new THREE.CanvasTexture(c); weaveTex.colorSpace = THREE.SRGBColorSpace; weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping; weaveTex.anisotropy = 8;
@@ -49,16 +51,16 @@ function weave() {
 class RollerShade {
   constructor(width, cabin) {
     this.w = width; this.mesh = new THREE.Group(); this.mesh.name = 'rollerShade';
-    const cloth = cabin(new THREE.MeshStandardMaterial({ name: 'shadeCanvas', color: 0xded9cd, map: weave(), roughness: 0.94 }));
+    const cloth = cabin(new THREE.MeshStandardMaterial({ name: 'shadeCanvas', color: 0xc2bdab, map: weave(), roughness: 0.94 }));
     const shield = new THREE.MeshStandardMaterial({ name: 'shadeHeatShield', color: 0xb4b8bb, roughness: 0.42, metalness: 0.7 });
     this.front = new THREE.Mesh(new THREE.PlaneGeometry(width, 1).rotateY(Math.PI), cloth); this.back = new THREE.Mesh(new THREE.PlaneGeometry(width, 1), shield);
     this.front.position.z = -0.0004; this.back.position.z = 0.0004;
     for (const m of [this.front, this.back]) { m.castShadow = m.receiveShadow = true; this.mesh.add(m); }
     this.set(0);
   }
-  /** h = how far it is pulled up; the weave travels with the rail */
-  set(h) {
-    for (const m of [this.front, this.back]) { m.scale.y = Math.max(0.001, h); m.position.y = h / 2; }
+  /** h = how far it is pulled up; the weave travels with the rail. Below it goes on behind the trim's edge: where it ended just above, one looked past it in a slit thinner than a pixel, a dashed line */
+  set(up) {
+    const h = up + TUCK; for (const m of [this.front, this.back]) { m.scale.y = Math.max(0.001, h); m.position.y = h / 2 - TUCK; }
     const uv = this.front.geometry.attributes.uv, p = this.front.geometry.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / TILE, p.getY(i) > 0 ? 0 : -h / TILE);
     uv.needsUpdate = true;

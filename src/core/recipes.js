@@ -109,10 +109,10 @@ export const RECIPES = {
     return pixels(W, H, (u, v, x, y) => {
       const c = x / P, r = y / P, row = Math.floor(r), q = tile[row][Math.floor(c)], ex = Math.min(x + 0.5 - q.a * P, q.b * P - x - 0.5), ey = Math.min(y + 0.5 - row * P, (row + 1) * P - y - 0.5), e = Math.min(ex, ey);
       if (e < 1) return [34, 34, 34, 0.55, 0.7];                                       // tight joints: a hairline, then the cut edge's faint glint
-      const lip = e < 2 ? 1 : 0, base = q.t === 'B' ? [22, 22, 23] : q.t === 'T' ? [103, 101, 97] : [142, 143, 144]; let k = q.c, h = 0.8, ro = q.t === 'B' ? 0.55 : 0.42;
+      const lip = e < 2 ? 1 : 0, base = q.t === 'B' ? [22, 22, 23] : q.t === 'T' ? [113, 110, 105] : [166, 166, 165]; let k = q.c, h = 0.8, ro = q.t === 'B' ? 0.55 : 0.42;
       if (q.t === 'A') { // swirls of a round brush: arcs about points outside the tile, brighter where they run square to the light
         let s = 0; for (const m of q.s) { const dx = c - (q.a + q.b) / 2 - m.x, dy = r - row - 0.5 - m.y, L = Math.hypot(dx, dy), g = fbm(n, (L * m.f + m.p) / 90 % 1, 0.37, { freqX: 90, freqY: 1, octaves: 2 }); s += g; }
-        const m = q.s[0], th = Math.atan2(r - row - 0.5 - m.y, c - (q.a + q.b) / 2 - m.x); k *= 1 + 0.10 * s + 0.16 * Math.sin(th * 5 + q.d) ** 3; h += 0.03 * s; ro = 0.31 - 0.05 * s; }
+        const m = q.s[0], th = Math.atan2(r - row - 0.5 - m.y, c - (q.a + q.b) / 2 - m.x); k *= 1 + 0.13 * s + 0.30 * Math.sin(th * 5 + q.d) ** 3; h += 0.03 * s; ro = 0.31 - 0.05 * s; }
       else if (q.t === 'T') k *= 1 + 0.03 * fbm(n, u, v, { freqX: 9, freqY: 60, octaves: 2 });
       const l = lip ? 1.25 : 1; return [base[0] * k * l + lip * 14, base[1] * k * l + lip * 14, base[2] * k * l + lip * 14, h, ro];
     }, { normalStrength: 0.8 });

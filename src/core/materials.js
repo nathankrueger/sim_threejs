@@ -6,6 +6,7 @@
 // tile — use geom.js `boxUV(...)`/`worldUV` helpers so wood grain etc. stay a
 // consistent physical size.
 import * as THREE from 'three';
+import { trick, CHROME } from './tricks.js';
 import * as T from './textures.js';
 import { gelGloss } from './gloss.js';
 
@@ -48,7 +49,7 @@ const defs = {
 
   // ---------------- metals ----------------
   chrome: () => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.05, envMapIntensity: 1.3 }),
-  chromeIndoor: () => new THREE.MeshStandardMaterial({ color: new THREE.Color(0.60, 0.61, 0.62), metalness: 1, roughness: 0.05, envMapIntensity: 1.3 }),      // taps and shower: real chrome gives back about 60 % of what it mirrors, by day it is darker than the paper behind it (6178, 3073)
+  chromeIndoor: () => trick(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.60, 0.61, 0.62), metalness: 1, roughness: 0.05, envMapIntensity: 1.3 }), CHROME),      // taps and shower: real chrome gives back about 60 % of what it mirrors, by day it is darker than the paper behind it (6178, 3073)
   stainless: () => {
     const s = T.brushedSteel();
     return new THREE.MeshPhysicalMaterial({
