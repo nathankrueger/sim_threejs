@@ -136,8 +136,8 @@ export function buildWheel(kind) {
     rearInner: () => [[RIM_R - 0.012, -0.078], [RIM_R - 0.010, 0.020], [RIM_R - 0.001, 0.063], [RIM_R + 0.006, 0.075]],
   }[kind]();
   spin.add(latheZ([...barrel, ...flange], kind === 'rearInner' ? innerSteel() : kind === 'front' ? TM.aluPolishedDS() : TM.wheelBowl(), kind === 'rearInner' ? 56 : 80));
-  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [RIM_R - 0.0205, RIM_R - 0.0205, 0.057], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
-  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.074, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the face's own barrel, not into it: two skins in one place break up into a jagged line
+  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [BOWL.r1 + 0.0004, BOWL.r1 + 0.0004, 0.060], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
+  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: zBowl - 0.0302, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the edge of the face's own barrel, not into it: two skins in one place break up into a jagged line
 
   if (kind === 'front') {
     const face = new THREE.Mesh(wheelFace(frontCone, { r1: 0.2162, wr: 0.1866, wh: 0.0274, wa: 0.276, inner: 0.80, rows: [-0.020, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.aluPolished());
@@ -149,13 +149,13 @@ export function buildWheel(kind) {
     spin.add(latheZ([[0.0612, 0.126], [0.050, 0.126], [0.049, 0.148], [0.032, 0.150], [0.030, 0.141], [0, 0.141]], once('hubCore', () => new THREE.MeshStandardMaterial({ name: 'hubCore', color: 0x2c2b2a, metalness: 0.7, roughness: 0.5 })), 40));
     lugNuts(spin, 0.2010, 0.1000, CUP);
     // valve: a black cap that looks out of one window, on its stem from the barrel (0230)
-    const stem = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.0030, 0.0030, 0.030, 8).translate(0, 0.008, 0), new THREE.CylinderGeometry(0.0050, 0.0050, 0.024, 12).translate(0, 0.034, 0)]), hubDrum()); stem.name = 'valveStem';
+    const stem = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.0030, 0.0030, 0.040, 8).translate(0, 0.003, 0), new THREE.CylinderGeometry(0.0050, 0.0050, 0.024, 12).translate(0, 0.034, 0)]), hubDrum()); stem.name = 'valveStem';
     stem.position.set(0, 0.2070, 0.0400); stem.rotation.x = Math.PI / 2 + 0.42; spin.add(stem);
   } else if (kind === 'rearOuter') {
     // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a dark drum in the middle (2824, 9458)
     const face = new THREE.Mesh(wheelFace(rearBowl, { r1: BOWL.r1, wr: 0.1685, wh: 0.0238, wa: 0.320, K: 64, rows: [-0.016, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1175, BOWL.z + 0.004], [0.1175, CZ - 0.0040]], hubDrum(), 48));
+    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1175, BOWL.z + 0.004], [0.1175, CZ - 0.0003]], hubDrum(), 48));
     spin.add(new THREE.Mesh(capOval(CZ), fordOvalMat()));
     lugNuts(spin, CZ, 0.1012, DOME, TM.capChrome());
   } else {

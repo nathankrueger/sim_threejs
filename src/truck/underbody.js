@@ -113,6 +113,8 @@ function gearbox(root) {
   // pan, behind the track bar and the drag link: shallow in front, the sump behind; its flange with a row of bolts
   hull([{ x: 4.545, y0: 0.560, y1: 0.690, z0: -0.170, z1: 0.170 }, { x: 4.420, y0: 0.552, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.360, y0: 0.512, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.030, y0: 0.510, y1: 0.690, z0: -0.185, z1: 0.185 }, { x: 4.005, y0: 0.530, y1: 0.690, z0: -0.175, z1: 0.175 }], UM.cast(), 'oilPan', root);
   box(4.000, 4.550, 0.655, 0.667, -0.200, 0.200, UM.frame(), 'oilPanFlange', root);
+  // the block's lower end between pan and bell housing: both are bolted to it
+  hull([{ x: 4.030, y0: 0.662, y1: 0.755, z0: -0.170, z1: 0.170 }, { x: 3.695, y0: 0.662, y1: 0.755, z0: -0.170, z1: 0.170 }], UM.cast(), 'blockFoot', root);
   // bell housing, drawn in to the case, which carries ribs and a flat pan of its own
   hull([{ x: 3.700, y0: 0.500, y1: 0.785, z0: -0.190, z1: 0.190, c: 0.070 }, { x: 3.660, y0: 0.500, y1: 0.785, z0: -0.190, z1: 0.190, c: 0.070 }, { x: 3.500, y0: 0.555, y1: 0.780, z0: -0.150, z1: 0.150, c: 0.050 }, { x: 3.000, y0: 0.560, y1: 0.775, z0: -0.145, z1: 0.145, c: 0.045 }, { x: 2.860, y0: 0.580, y1: 0.740, z0: -0.115, z1: 0.115, c: 0.045 }, { x: 2.720, y0: 0.590, y1: 0.730, z0: -0.105, z1: 0.105, c: 0.045 }], UM.cast(), 'gearbox', root);
   for (const x of [3.42, 3.30, 3.18, 3.06]) hull([{ x: x + 0.007, y0: 0.552, y1: 0.782, z0: -0.152, z1: 0.152, c: 0.047 }, { x: x - 0.007, y0: 0.552, y1: 0.782, z0: -0.152, z1: 0.152, c: 0.047 }], UM.cast(), 'gearboxRib', root);
