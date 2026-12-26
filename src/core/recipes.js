@@ -188,12 +188,14 @@ export const RECIPES = {
     // course of the wide groove: level across the middle ribs, climbing in an arch over the outer one, then leaning out down the shoulder
     const line = (a) => { if (a < G) return -START - 0.20 + 0.11 * (1 - a / G); const out = -START - (a - LUG_Y) * LEAN, up = -START - 0.20 + 0.215 * (1 - cl(1 - (a - G) / (LUG_Y - G)) ** 1.6); return -0.02 * Math.log(Math.exp(-out / 0.02) + Math.exp(-up / 0.02)); };
     const kink = (a) => (a > G ? 0.045 * (1 - Math.abs((a - 0.30) / 0.125)) : 0.030 * Math.sin((a / G) * Math.PI * 2));                                                 // what the narrow cut has besides
+    const dirt = makeNoise(245);
     return pixels(1024, 512, (u, v) => {
       const y = 0.5 - v, a = Math.abs(y), f = frac((y >= 0 ? u * 10 : TURN - u * 10) - line(a)), dw = Math.min(f, 1 - f) * PITCH, mouth = Math.exp(-(((a - G) / 0.022) ** 2));
       const wide = cl((dw - (a > G ? 0.0070 : 0.0034) - 0.012 * mouth * (a > G ? 1 : 0.35)) / 0.0050), main = cl((Math.min(Math.abs(a - G - 0.003 * Math.sin(f * 6.2832)) - 0.0135, Math.abs(y - 0.0045 * (Math.abs(f * 2 - 1) * 2 - 1)) - 0.0100)) / 0.0055);
       const cut = (d, half, deep) => 1 - deep * (1 - cl((d - half) / 0.0022)), narrow = cut(Math.abs(f - 0.5 - kink(a)) * PITCH, 0.0024, 0.8 * cl((0.480 - a) / 0.02));
       const off = f < 0.5 ? 0.13 + 0.02 * (1 - 4 * f) : 0.09 + 0.013 * (3 - 4 * f), along = a > G + 0.02 ? cut(Math.abs(a - G - off), 0.0017, 0.7) : 1;
-      const h = Math.min(wide, main, narrow, along), t = 10 + 38 * h ** 1.4; return [t, t * 0.96, t * 0.915, h, 0.94];
+      const h = Math.min(wide, main, narrow, along), d = 0.5 + 0.5 * fbm(dirt, u, v, { freqX: 60, freqY: 12, octaves: 3 }), t = 12 + (50 + 14 * d) * h ** 1.4;      // the dust of the road lies on the blocks and wears off in patches (0232, 0230, 6070); clean rubber, as black as it was painted at first, hides the whole pattern
+      return [t, t * (0.965 - 0.035 * d), t * (0.925 - 0.085 * d), h, 0.94];
     }, { normalStrength: 7, roughness: false });
   },
   /** brushed metal of the instrument panel (truck/dash-kit.js grain): row y has tone L[y], fading in and out along its way as E[y] says */

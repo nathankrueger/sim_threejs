@@ -5,6 +5,7 @@ import { trick, SILVER, PAINT, GLASS } from '../core/tricks.js';
 import * as THREE from 'three';
 import { mat } from '../core/materials.js';
 import { decalTexture, farSet } from '../core/textures.js';
+import { rng } from '../core/noise.js';
 
 const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) { const m = f(); if (m.isMaterial) m.name ||= k; cache.set(k, m); } return cache.get(k); };   // named: lightzones.js finds the glass by name
@@ -96,7 +97,7 @@ export const TM = {
   mirrorCap: () => once('mirrorCap', () => silver(new THREE.MeshStandardMaterial({ name: 'mirrorCap', color: 0x343538, metalness: 1, roughness: 0.10 }), 1.15, 1.3)),   // gloss black: the polished wheels' shader keeps the sun on its edges from flaring
   aluPolishedDS: () => once('aluDS', () => { const m = silver(TM.aluPolished().clone(), 1.15, 1.3); m.name = 'aluPolishedDS'; m.side = THREE.DoubleSide; return m; }),      // a bare clone() has none of the silver shader: it mirrored brown and flared in the sun
   // black on black: the lettering is a shade lighter than its field and hardly raised (6271, 0230; owner: "no white logos", "way too 3d and large")
-  sidewall: () => once('sidewall', () => { const t = michelinSidewall(); return new THREE.MeshStandardMaterial({ name: 'sidewall', color: 0x34322f, roughness: 0.90, map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) }); }),
+  sidewall: () => once('sidewall', () => { const t = michelinSidewall(); return new THREE.MeshStandardMaterial({ name: 'sidewall', color: 0x4a4641, roughness: 0.90, map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) }); }),      // dusty rubber: a warm charcoal, 0.15 to 0.25 of the concrete beside it (0230, 9575)
   grilleMesh: () => once('grilleMesh', () => {
     const t = grilleTexture();
     return new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.4, metalness: 0.5, alphaMap: t, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -154,6 +155,9 @@ function michelinSidewall() {
     }
     for (const u of [0.38, 0.88]) { print(u, 0.66, 'LTX A/T', 58, { outline: true, wide: 1.30 }); print(u + 0.047, 0.71, '2', 34, { outline: true, wide: 1.2 }); }
     for (const [u, str] of [[0.29, 'LT245/75R17'], [0.47, '121/118S  M+S'], [0.79, 'LT245/75R17'], [0.97, 'LOAD RANGE E']]) print(u, 0.33, str, 17, { font: 'Arial, sans-serif', weight: 'normal' });
+    // the road's dust: thickest under the blocks, washed down toward the rim in soft streaks (6271, 0230)
+    { const R = rng(88), g = t.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,248,236,0.55)'); g.addColorStop(0.45, 'rgba(255,248,236,0.12)'); g.addColorStop(1, 'rgba(255,248,236,0)'); t.fillStyle = g; t.fillRect(0, 0, W, H);
+      for (let i = 0; i < 700; i++) { t.fillStyle = `rgba(${R() < 0.5 ? '255,248,236' : '96,94,92'},${0.02 + 0.035 * R()})`; t.fillRect(R() * W, 0, 5 + 40 * R() ** 2, H * (0.15 + 0.7 * R())); } }
     // relief: slope of the height picture, only inside the printed places
     const n = document.createElement('canvas'); n.width = W; n.height = H; const g = n.getContext('2d'); g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, W, H);
     for (const [bx, by, bw, bh] of boxes) { const x = Math.max(1, Math.floor(bx)), y = Math.max(1, Math.floor(by)), w = Math.min(W - x - 1, Math.ceil(bw)), q = Math.min(H - y - 1, Math.ceil(bh)), A = h.getImageData(x - 1, y - 1, w + 2, q + 2).data, o = g.createImageData(w, q), s = (w + 2) * 4;
