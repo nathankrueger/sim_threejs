@@ -22,8 +22,8 @@ const TAN = 'seatTan', PERF = 'seatPerf', BLK = 'seatBlack', LT = 'threadLight',
 /** Front cushion, passenger's side: +v outboard. u = 0 at the H-point, n = 0 at Y0. */
 function frontCushion() {
   const out = [], add = adder(out, lying), Hc = curve1([[-0.34, 0.004], [-0.22, 0], [-0.12, 0.002], [0, 0.012], [0.09, 0.021], [0.14, 0.024], [0.20, 0.021]]), kb = curve1([[-0.34, 0.75], [-0.20, 0.95], [-0.05, 1], [0.06, 0.92], [0.13, 0.62], [0.20, 0.36]]);
-  // the inboard flank steps in beside the buckle
-  const step = (u, z) => (z < -0.180 ? -0.180 + (z + 0.180) * (1 - 0.52 * ss(0.120, -0.055, u)) : z);
+  // the inboard flank steps in beside the buckle, and at the front, where the console's flank swings out toward it
+  const step = (u, z) => (z < -0.180 ? -0.180 + (z + 0.180) * (1 - 0.52 * ss(0.120, -0.055, u) - 0.32 * ss(0.09, 0.18, u)) : z);
   const b = padBody({ ua: -1, ub: 0.170, cv: 0.192, rc: 0.030, Rf: 0.060, Rs: 0.036, tuckF: 0.22, tuckS: 0.10, zs: step, H: (u, v) => Hc(clamp(u, -0.34, 0.200)) + 0.042 * ss(0.147, 0.204, Math.abs(v)) * kb(clamp(u, -0.34, 0.200)) });
   const U0 = -0.330, DN = 0.108, tS = (dn) => b.pol(HP, dn)[1], bowed = (u0, bow, vi) => line([-1, -0.6, -0.2, 0.2, 0.6, 1].map((q) => [u0 + bow * (1 - q * q), q * vi]));
   const J = [0.078, 0.164], th1 = 0.26, th2 = 0.86, mid = (u) => lerp(0.152, 0.159, (u + 0.33) / 0.4);
