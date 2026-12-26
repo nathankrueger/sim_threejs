@@ -21,7 +21,8 @@ vec3 develop(vec3 c, vec4 wb) { c *= wb.rgb; float l = dot(c, vec3(0.2126, 0.715
 const NEAR = 6, LEVELS = 4;      // a place 2^k · NEAR pixels away is read from copy k
 const VIEW = `uniform mat4 cameraProjectionMatrixInverse; uniform vec2 resolution;
 vec3 viewAt( vec2 uv, float depth ) { vec3 n = vec3( uv, depth ) * 2.0 - 1.0; float w = cameraProjectionMatrixInverse[ 2 ][ 3 ] * n.z + cameraProjectionMatrixInverse[ 3 ][ 3 ]; return vec3( cameraProjectionMatrixInverse[ 0 ][ 0 ] * n.x, cameraProjectionMatrixInverse[ 1 ][ 1 ] * n.y, -1.0 ) / w; }`;
-/** xyz: which way the surface faces (from the steps to its neighbours, on each axis the smoother side), w: how far in front of the eye; 0: nothing there */
+/** xyz: which way the surface faces (from the steps to its neighbours, on each axis the smoother side), w: how far in front of the eye; 0: nothing there; less than 0: as far, and an edge runs here: from one
+ *  of the four pixels around to another it is more than 1.2 % further (one over the distance grows evenly with the depth) */
 const FACING = `uniform highp sampler2D tDepth; ${VIEW}
 float at( ivec2 p ) { return texelFetch( tDepth, p, 0 ).r; }
 void main() {
@@ -30,7 +31,8 @@ void main() {
 	float dl = abs( ( 2.0 * l - at( p - ivec2( 2, 0 ) ) ) - c ), dr = abs( ( 2.0 * r - at( p + ivec2( 2, 0 ) ) ) - c ), db = abs( ( 2.0 * b - at( p - ivec2( 0, 2 ) ) ) - c ), dt = abs( ( 2.0 * t - at( p + ivec2( 0, 2 ) ) ) - c );
 	vec2 uv = gl_FragCoord.xy / resolution, e = 1.0 / resolution; vec3 o = viewAt( uv, c );
 	vec3 x = dl < dr ? o - viewAt( uv - vec2( e.x, 0.0 ), l ) : viewAt( uv + vec2( e.x, 0.0 ), r ) - o, y = db < dt ? o - viewAt( uv - vec2( 0.0, e.y ), b ) : viewAt( uv + vec2( 0.0, e.y ), t ) - o, n = cross( x, y );
-	gl_FragColor = vec4( n / max( length( n ), 1.0e-30 ), - o.z );
+	vec4 q = vec4( l, r, b, t ) * 2.0 - 1.0; float m = cameraProjectionMatrixInverse[ 2 ][ 3 ], k = cameraProjectionMatrixInverse[ 3 ][ 3 ], hi = m * max( max( q.x, q.y ), max( q.z, q.w ) ) + k, lo = m * min( min( q.x, q.y ), min( q.z, q.w ) ) + k, own = m * ( 2.0 * c - 1.0 ) + k;
+	gl_FragColor = vec4( n / max( length( n ), 1.0e-30 ), max( max( hi, lo ), own ) - min( min( hi, lo ), own ) > 0.012 * max( max( hi, lo ), own ) ? o.z : - o.z );
 }`;
 /** the small copies in one picture, the half size on the left, the others above each other beside it: each pixel one depth from the middle of the 2, 4, 8 or 16 pixels it stands for */
 const SMALL = `uniform highp sampler2D tDepth; uniform vec2 resolution;
@@ -49,7 +51,7 @@ vec3 seen( vec3 s ) { // the surface behind this point, as the eye sees it
 	return viewAt( uv, textureLod( tDepth, uv, 0.0 ).r );
 }
 void main() {
-	vec4 f = texelFetch( tNormal, ivec2( gl_FragCoord.xy ), 0 ); if ( f.w <= 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+	vec4 f = texelFetch( tNormal, ivec2( gl_FragCoord.xy ), 0 ); if ( f.w == 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
 	vec2 uv = gl_FragCoord.xy / resolution; vec3 o = viewAt( uv, texelFetch( tDepth, ivec2( gl_FragCoord.xy ), 0 ).r ), v = normalize( - o ), n = normalize( f.xyz );
 	vec4 noise = texelFetch( tNoise, ivec2( gl_FragCoord.xy ) % textureSize( tNoise, 0 ), 0 ); vec2 turn = normalize( noise.xy * 2.0 - 1.0 ); float ao = 0.0;
 	ivec2 t5 = ivec2( gl_FragCoord.xy ) % 5; float early = ( float( ( t5.x + 2 * t5.y ) % 5 * 5 + ( 2 * t5.x + t5.y ) % 5 ) + 0.5 ) / 25.0 + 0.5;      // and each of the 25 looks at other distances: all at the same four left bands
@@ -72,10 +74,13 @@ void main() {
 const SMOOTH = `uniform highp sampler2D tNormal; uniform sampler2D tDiffuse; uniform mat4 cameraProjectionMatrixInverse; uniform vec2 resolution; uniform ivec2 way; uniform float depthPhi;
 vec3 place( ivec2 p, float z ) { return vec3( ( ( vec2( p ) + 0.5 ) / resolution * 2.0 - 1.0 ) * vec2( cameraProjectionMatrixInverse[ 0 ][ 0 ], cameraProjectionMatrixInverse[ 1 ][ 1 ] ) * z, - z ); }
 void main() {
-	ivec2 p = ivec2( gl_FragCoord.xy ), size = ivec2( resolution ) - 1; vec4 f = texelFetch( tNormal, p, 0 ); if ( f.w <= 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
-	vec3 n = normalize( f.xyz ), o = place( p, f.w ); float sum = texelFetch( tDiffuse, p, 0 ).r, all = 1.0;
-	for ( int i = -2; i <= 2; i ++ ) { if ( i == 0 ) continue; ivec2 q = clamp( p + i * way, ivec2( 0 ), size ); vec4 g = texelFetch( tNormal, q, 0 ); if ( g.w <= 0.0 ) continue;
-		float same = max( dot( n, g.xyz ), 0.0 ), w = max( 1.0 - abs( dot( o - place( q, g.w ), n ) ) * depthPhi, 0.0 ) * same * same * same; sum += w * texelFetch( tDiffuse, q, 0 ).r; all += w; }
+	ivec2 p = ivec2( gl_FragCoord.xy ), size = ivec2( resolution ) - 1; vec4 f = texelFetch( tNormal, p, 0 ); if ( f.w == 0.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+	vec3 n = normalize( f.xyz ), o = place( p, abs( f.w ) ); float sum = texelFetch( tDiffuse, p, 0 ).r, all = 1.0;
+	for ( int i = -2; i <= 2; i ++ ) { if ( i == 0 ) continue; ivec2 q = clamp( p + i * way, ivec2( 0 ), size ); vec4 g = texelFetch( tNormal, q, 0 ); if ( g.w == 0.0 ) continue;
+		float same = max( dot( n, g.xyz ), 0.0 ), w = max( 1.0 - abs( dot( o - place( q, abs( g.w ) ), n ) ) * depthPhi, 0.0 ) * same * same * same; sum += w * texelFetch( tDiffuse, q, 0 ).r; all += w; }
+	#ifdef FAR
+	if ( f.w < 0.0 && way.y == 1 ) sum = - sum;      // an edge: told to the last step by the sign, so that it need not look for it
+	#endif
 	gl_FragColor = vec4( sum / all );
 }`;
 
@@ -87,14 +92,16 @@ vec3 seenAt( ivec2 p ) { vec3 c = texelFetch( tDiffuse, p, 0 ).rgb; return vec3(
 void main() {
 	ivec2 p = ivec2( gl_FragCoord.xy ), size = textureSize( tNormal, 0 ) - 1; vec3 c = seenAt( p ); float ao = 1.0;
 	if ( intensity > 0.0 ) {
-		ivec2 q[ 4 ] = ivec2[ 4 ]( ivec2( min( p.x + 1, size.x ), p.y ), ivec2( max( p.x - 1, 0 ), p.y ), ivec2( p.x, min( p.y + 1, size.y ) ), ivec2( p.x, max( p.y - 1, 0 ) ) );
-		float z = texelFetch( tNormal, p, 0 ).w; vec4 far = vec4( texelFetch( tNormal, q[ 0 ], 0 ).w, texelFetch( tNormal, q[ 1 ], 0 ).w, texelFetch( tNormal, q[ 2 ], 0 ).w, texelFetch( tNormal, q[ 3 ], 0 ).w );
-		float lo = min( z, min( min( far.x, far.y ), min( far.z, far.w ) ) ), hi = max( z, max( max( far.x, far.y ), max( far.z, far.w ) ) ); ao = texelFetch( tAO, p, 0 ).r;
-		if ( hi - lo > 0.012 * hi ) { // an edge: more than 1.2 % of the distance from one pixel to the next
+		ao = texelFetch( tAO, p, 0 ).r;
+		if ( ao < 0.0 ) { // an edge
+			ao = - ao; float z = - texelFetch( tNormal, p, 0 ).w;
+			ivec2 q[ 4 ] = ivec2[ 4 ]( ivec2( min( p.x + 1, size.x ), p.y ), ivec2( max( p.x - 1, 0 ), p.y ), ivec2( p.x, min( p.y + 1, size.y ) ), ivec2( p.x, max( p.y - 1, 0 ) ) );
+			vec4 far = abs( vec4( texelFetch( tNormal, q[ 0 ], 0 ).w, texelFetch( tNormal, q[ 1 ], 0 ).w, texelFetch( tNormal, q[ 2 ], 0 ).w, texelFetch( tNormal, q[ 3 ], 0 ).w ) ); far = mix( far, vec4( 2.0 * z ), equal( far, vec4( 0.0 ) ) );      // the sky is far away
+			float lo = min( z, min( min( far.x, far.y ), min( far.z, far.w ) ) ), hi = max( z, max( max( far.x, far.y ), max( far.z, far.w ) ) );
 			float mid = 0.5 * ( lo + hi ), n = 0.0, away = - 1.0, front = 1.0, back = 0.0; vec3 B = vec3( 0.0 ), F = vec3( 0.0 ), k[ 4 ];
-			for ( int i = 0; i < 4; i ++ ) { k[ i ] = seenAt( q[ i ] ); if ( far[ i ] > mid ) { B += k[ i ]; back += texelFetch( tAO, q[ i ], 0 ).r; n += 1.0; } }
+			for ( int i = 0; i < 4; i ++ ) { k[ i ] = seenAt( q[ i ] ); if ( far[ i ] > mid ) { B += k[ i ]; back += abs( texelFetch( tAO, q[ i ], 0 ).r ); n += 1.0; } }
 			if ( n > 0.0 ) { B /= n; back = z > mid ? ao : back / n;
-				for ( int i = 0; i < 4; i ++ ) if ( far[ i ] <= mid ) { vec3 d = k[ i ] - B; float e = dot( d, d ); if ( e > away ) { away = e; F = k[ i ]; front = texelFetch( tAO, q[ i ], 0 ).r; } }      // of what stands in front, the pixel least like the back: the others may be mixtures themselves
+				for ( int i = 0; i < 4; i ++ ) if ( far[ i ] <= mid ) { vec3 d = k[ i ] - B; float e = dot( d, d ); if ( e > away ) { away = e; F = k[ i ]; front = abs( texelFetch( tAO, q[ i ], 0 ).r ); } }      // of what stands in front, the pixel least like the back: the others may be mixtures themselves
 				if ( z <= mid ) front = ao;
 				float r = away >= 0.0 ? dot( c - F, B - F ) / max( away, 1.0e-9 ) : dot( c, B ) / max( dot( B, B ), 1.0e-9 ); ao = mix( front, back, away >= 0.0 ? clamp( r, 0.0, 1.0 ) : min( r, 1.0 / max( r, 1.0e-3 ) ) ); }      // a wire: nothing of its own colour near it
 		}
@@ -112,7 +119,7 @@ export class AmbientPass extends GTAOPass {
     const size = g.uniforms.resolution, inv = g.uniforms.cameraProjectionMatrixInverse;
     this.normalMat = new THREE.ShaderMaterial({ ...quad, name: 'aoFacing', uniforms: { tDepth: { value: depthTexture }, cameraProjectionMatrixInverse: inv, resolution: size }, fragmentShader: FACING });
     this.smallMat = new THREE.ShaderMaterial({ ...quad, name: 'aoSmall', uniforms: { tDepth: { value: depthTexture }, resolution: size }, fragmentShader: SMALL });
-    Object.assign(g, { name: 'aoSearch', fragmentShader: SEARCH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); if (canFloat) g.defines.FAR = 1; g.uniforms.tNormal.value = this.normalTarget.texture; g.uniforms.tFar = { value: this.far?.texture || null };
+    Object.assign(g, { name: 'aoSearch', fragmentShader: SEARCH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); if (canFloat) g.defines.FAR = p.defines.FAR = 1; g.uniforms.tNormal.value = this.normalTarget.texture; g.uniforms.tFar = { value: this.far?.texture || null };
     Object.assign(p, { name: 'aoSmooth', fragmentShader: SMOOTH, blending: THREE.NoBlending, depthTest: false, depthWrite: false, needsUpdate: true }); p.uniforms.tNormal.value = this.normalTarget.texture; p.uniforms.way = { value: new THREE.Vector2() }; p.uniforms.depthPhi = { value: 20 };      // 5 cm off the surface: not the same one
     this.rows = this.gtaoRenderTarget.clone();
     this.lastMat = new THREE.ShaderMaterial({ ...quad, name: 'aoApply', uniforms: { tDiffuse: { value: null }, tAO: { value: this.pdRenderTarget.texture }, tNormal: { value: this.normalTarget.texture }, intensity: { value: 1 }, wb: { value: whiteBalance } },
