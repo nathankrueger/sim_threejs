@@ -64,12 +64,14 @@ function buildBoards(g) {
     // under the sill: cheeks that hold the arms' upper pins, the mounting plates with their big bolt, the motor ahead of the front arm (7811)
     const b = (w, h, dd, x, y, z, m = fb, n = 'boardMount') => mesh(new THREE.BoxGeometry(w, h, dd).translate(x, y, z), m, n, fix), bolt = (r, l, x, y, z, m) => mesh(new THREE.CylinderGeometry(r, r, l, 18).rotateX(Math.PI / 2).translate(x, y, z), m, 'boardMountBolt', fix);
     const hexBolt = (x, y) => { bolt(0.0175, 0.004, x, y, 0.647, TM.exhaust()); const h = mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.012, 6).rotateX(Math.PI / 2).translate(x, y, 0.655), TM.exhaust(), 'boardMountBolt', fix); return h; };
-    // Beside the front arm a pressed plate, its lower edge in steps, with a raised field that ends round; further back a hanger of flat steel under the rail (both measured in 7811; the
-    // hanger's upper end is hidden there and inferred)
+    // Beside the front arm a pressed plate, its lower edge in steps, with a raised field that ends round (measured in 7811)
     const pressed = (P, d, z, n) => mesh(new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y))), { depth: d, bevelEnabled: false }).translate(0, 0, z), fb, n, fix);
     pressed([[3.358, 0.584], [3.358, 0.456], [3.387, 0.456], [3.394, 0.432], [3.432, 0.4215], [3.500, 0.4215], [3.500, 0.584]], 0.010, 0.635, 'boardMountPlate');
     pressed([[3.356, 0.495], [3.356, 0.459], ...Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (i / 8 - 0.5); return [3.408 + 0.018 * Math.cos(a), 0.477 + 0.018 * Math.sin(a)]; })], 0.004, 0.645, 'boardMountPlate');
-    for (const x of [3.206, 3.288]) b(0.006, 0.088, 0.055, x, 0.476, 0.672, fb, 'railHanger'); b(0.088, 0.006, 0.055, 3.247, 0.434, 0.672, fb, 'railHanger'); b(0.088, 0.008, 0.190, 3.247, 0.516, 0.605, fb, 'railHanger');
+    if (s > 0) {      // passenger's side, the only one a photo shows (7811): a long black beam just below the sill, its front end turned up, and a hanger of flat steel under it. How far in it lies, and the strut to the rail, are inferred
+      pressed([[2.100, 0.555], [2.100, 0.470], [2.925, 0.470], [2.925, 0.467], [3.270, 0.467], [3.300, 0.478], [3.322, 0.496], [3.335, 0.525], [3.335, 0.555]], 0.060, 0.598, 'sillBeam');
+      for (const x of [3.206, 3.288]) b(0.006, 0.042, 0.055, x, 0.452, 0.632, fb, 'sillHanger'); b(0.088, 0.006, 0.055, 3.247, 0.434, 0.632, fb, 'sillHanger'); b(0.088, 0.008, 0.095, 3.247, 0.516, 0.555, fb, 'sillHanger');
+    }
     // All of it hangs on the frame rail: a plate from the rail's side out to the mounting plate, and from that, beside each arm, a bar to its upper pin (the bars are inferred, hidden behind the sill in 7811)
     for (const x of AX) { for (const e of [-1, 1]) b(0.006, 0.024, 0.052, x + e * 0.052, AY + 0.001, AZ + 0.002); }
     for (const [pin, d, w, e] of [[AX[1], -0.066, 0.112, -1], [AX[0], 0.140, 0.120, 1]]) {
