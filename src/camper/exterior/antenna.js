@@ -8,10 +8,10 @@ import { rbox, mergeGeometries } from '../../core/geom.js';
 import { lieOnRoof } from './roof-bed.js';
 
 const LIFT = -0.014, SEG = 96, V = (r, y) => new THREE.Vector2(r, y), up = (P) => P.map(([r, y]) => V(r, y + LIFT));      // the drum is written down over a bowl of 8 cm, as in the maker's picture; on this roof the lip stands 7 cm over it (5614)
-/** wall, sloping ring and top as [radius, height] from the lip upward; a bend of 3 mm at each of the two edges */
+/** the lip begins on the bowl; wall, sloping ring and top as [radius, height] from the lip upward; a bend of 3 mm at each of the two edges */
 const RING = { r0: 0.1945, y0: 0.1835, r1: 0.1575, y1: 0.2215 }, WALL = [[0.1980, 0.112], [0.1978, 0.116], [0.1968, 0.176], [0.1962, 0.1805], [RING.r0, RING.y0]];
 const crown = (r) => 0.2245 + 0.0055 * (1 - (r / 0.153) ** 2), TOP = [[0.1555, 0.2234], [0.1530, 0.2245], ...[0.135, 0.09, 0.045, 0].map((r) => [r, crown(r)])];
-const LIP = [[0.1900, 0.0820], [0.2020, 0.0822], [0.2045, 0.0838], [0.2052, 0.0870], [0.2052, 0.1055], [0.2044, 0.1088], [0.2022, 0.1105], [0.1990, 0.1110]], BOWL = [[0, 0.028], [0.105, 0.028], [0.130, 0.0315], [0.150, 0.0400], [0.168, 0.0530], [0.181, 0.0680], [0.1890, 0.0860]];
+const LIP = [[0.1862, 0.0820], [0.2020, 0.0822], [0.2045, 0.0838], [0.2052, 0.0870], [0.2052, 0.1055], [0.2044, 0.1088], [0.2022, 0.1105], [0.1990, 0.1110]], BOWL = [[0, 0.028], [0.105, 0.028], [0.130, 0.0315], [0.150, 0.0400], [0.168, 0.0530], [0.181, 0.0680], [0.1890, 0.0860]];
 const RIBS = [164, 254, 344, 74], FEET = [146, 262, 24];                          // degrees from the front toward the passenger's side
 
 const deg = Math.PI / 180;

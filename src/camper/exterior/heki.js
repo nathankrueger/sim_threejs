@@ -123,12 +123,12 @@ export function buildHeki(app, group) {
     return g;
   })();
   const grip = new THREE.Mesh(barG, inWhite); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
-  // side linkages on the lid: slim plate with a dark slot and two screws, where the feet pivot
+  // side linkages on the lid: slim plate up to the inner pane, with a dark slot and two screws, where the feet pivot
   const linkMeshes = [];
   for (const sd of [-1, 1]) {
-    const pl = rbox(0.190, 0.024, 0.006, mat('plasticWhite'), { r: 0.0025 }); lidAt(pl, PX - 0.040, 0.039, sd * (sz / 2 - 0.012)); linkMeshes.push(pl);
-    for (const [dx, wx, hy] of [[-0.052, 0.034, 0.0055], [0.028, 0.022, 0.0050]]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(wx, hy, 0.0008), mat('plasticBlack')); sl.position.set(dx, 0, -sd * 0.0033); pl.add(sl); }
-    for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, 0, -sd * 0.0034); pl.add(sc); }
+    const pl = rbox(0.190, 0.032, 0.006, mat('plasticWhite'), { r: 0.0025 }); lidAt(pl, PX - 0.040, 0.043, sd * (sz / 2 - 0.012)); linkMeshes.push(pl);
+    for (const [dx, wx, hy] of [[-0.052, 0.034, 0.0055], [0.028, 0.022, 0.0050]]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(wx, hy, 0.0008), mat('plasticBlack')); sl.position.set(dx, -0.004, -sd * 0.0033); pl.add(sl); }
+    for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, -0.004, -sd * 0.0034); pl.add(sc); }
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.018, 16).rotateX(Math.PI / 2), mat('plasticGrey')); pin.position.set(0, 0, sd * (ZF + 0.014)); handle.add(pin); linkMeshes.push(pin);
   }
   // blinds: looking forward, the blackout comes from the left (driver, -Z), its rail with the two printed labels; the flyscreen from the right (3078, 8408)
