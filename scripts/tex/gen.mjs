@@ -206,7 +206,7 @@ const gen = {
       for (let c = 0; c < 3; c++) col[i * 3 + c] = lerp(lerp(lerp(base[c], deep[c], dk), wash[c], c1) * (1 + grain * 0.07) * (jd < 5 ? 0.90 + 0.02 * jd : 1), line[c], joint * 0.80);
       h[i] = 0.6 + streak * 0.05 + grain * 0.05 + saws * 0.10 + c1 * 0.04 - joint * 0.30; ro[i] = 0.50 + (1 - c1) * 0.05 + joint * 0.1;
     } }
-    save('plank', col, h, ro, 1.1, { mean: [0.3800, 0.3620, 0.3260], quality: 82 });
+    save('plank', col, h, ro, 1.1, { mean: [0.3300, 0.3040, 0.2640], quality: 82 });      // darker and a trace warmer than the wallpaper beside it, which it outshone by a quarter (in the photos it throws back 0.73 to 1.02 of the paper's light: 3103, 3104, 3115)
   },
 };
 const which = process.argv.slice(2);
