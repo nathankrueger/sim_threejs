@@ -189,7 +189,12 @@ export function lightingText(lampShadows) {
 				}
 				// the window itself is held back like a phone's HDR (lzOutGain), but the probe saw it at full strength: a mirror image never outshines the thing itself.
 				// Seen edge-on even black plastic mirrors well, and thin rims by the windows broke up into white dashes
-				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzShiny ) { float lzn = mix( 1.0, min( 1.0, lzOutGain ), smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) ); lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
+				float lzm = max( lzR.r, max( lzR.g, lzR.b ) ), lzk = lzReflCap * 0.5; if ( lzShiny ) {
+					float lzG1 = min( 1.0, lzOutGain ), lzKn = lzReflCap * mix( 1.0, 0.35, smoothstep( 0.06, 0.20, lzr ) ), lzn = mix( 1.0, lzG1, smoothstep( lzReflCap, lzReflCap * 3.6, lzm ) );
+					// Blurred by a tap's bend, a broad edge lies between wall and window, neither of them as bright as the window nor held back like it: it shone out as a white line beside the dark
+					// one (from the entrance). So from the knee on it goes over into the held-back window without ever growing brighter
+					if ( lzRough > 1.5 && lzm > lzKn ) lzn = mix( mix( lzKn, lzm * lzG1, smoothstep( lzKn, lzReflCap * 3.6, lzm ) ) / lzm, lzn, smoothstep( 0.5, 1.0, lzG1 ) );      // (at night the window is not held back, and nothing changes)
+					lzR *= lzn; lzm *= lzn; }      // chrome: the window in the mirror image is held back like the window itself, so it stays a picture with light and dark, not one white patch (6178)
 				if ( lzm > lzk ) lzR *= ( lzk + ( lzm - lzk ) / ( 1.0 + ( lzm - lzk ) / lzk ) ) / lzm;
 				return lzR; }
 			float lzOcc = 1.0;

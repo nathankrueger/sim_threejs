@@ -70,9 +70,15 @@ if ( trick > 1.5 && trick < 2.5 ) normal = normalize( normalize( vViewPosition )
 float gz = 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ); gz *= gz;
 if ( trick < 6.5 ) { vec3 pr = clearcoatRadiance * trickA.x; pr = mix( pr, vec3( dot( pr, vec3( 0.2126, 0.7152, 0.0722 ) ) ), trickA.y * smoothstep( 1.0, 1.6, pr.b / max( pr.g, 1e-4 ) ) ); clearcoatRadiance = pr / ( 1.0 + dot( pr, vec3( 0.333 ) ) * ( 0.06 + 0.9 * gz * gz ) ); }   // glassy top coat: sky and trunks read on the doors. At a glancing angle bright gaps between the trees are held back: on edges thinner than a pixel they came out as rows of white dots
 #else
-if ( trick > 8.5 || trick > 3.5 && trick < 4.5 && trickA.z > 0.0 ) { // a second look at the surroundings, one for both (its text is long): brightwork from straight ahead, chrome blurred by as much as its mirror image turns within the pixel (lightshader.js)
-	bool shiny = trick > 8.5; vec3 to = reflect( - geometryViewDir, geometryNormal ); float turn = max( length( dFdx( to ) ), length( dFdy( to ) ) );
-	vec3 more = getIBLRadiance( geometryViewDir, shiny ? geometryNormal : geometryViewDir, shiny ? 2.0 + turn : 0.75 ); radiance = shiny ? more : mix( radiance, more, trickA.z );
+if ( trick > 8.5 || trick > 3.5 && trick < 4.5 && trickA.z > 0.0 ) { // a second look at the surroundings, one for both (its text is long): brightwork from straight ahead; chrome
+	// at four places spread over a little more than the pixel, each blurred by its share of the turn (lightshader.js): the window is held back before the mean is taken, so between it and the wall stands no
+	// line brighter than both, and what is finer than a pixel melts instead of breaking into steps (from the entrance the spout is ten pixels wide)
+	bool shiny = trick > 8.5; vec3 to = reflect( - geometryViewDir, geometryNormal ), nx = dFdx( geometryNormal ), ny = dFdy( geometryNormal ), more = vec3( 0.0 ); float turn = max( length( dFdx( to ) ), length( dFdy( to ) ) ); int looks = shiny ? 4 : 1;
+	for ( int i = 0; i < 4; i ++ ) {
+		if ( i >= looks ) break; vec2 o = vec2( i < 2 ? 0.50 : 0.17, i < 2 ? 0.17 : - 0.50 ) * ( i == 0 || i == 2 ? 1.0 : - 1.0 );
+		more += getIBLRadiance( geometryViewDir, shiny ? normalize( geometryNormal + nx * o.x + ny * o.y ) : geometryViewDir, shiny ? 2.0 + turn * 0.4 : 0.75 );
+	}
+	more /= float( looks ); radiance = shiny ? more : mix( radiance, more, trickA.z );
 }
 if ( trick > 3.5 && trick < 4.5 ) { // brightwork
 	float sl = dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ); vec3 sn = mix( vec3( sl ) * vec3( 0.985, 1.0, 1.03 ), radiance, 0.12 );
