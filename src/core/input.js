@@ -1,6 +1,7 @@
 // Keys, mouse and fingers on the picture: walking keys, looking round, zooming, pointing at things and using them. (Buttons and lists over the picture: ui/hud.js; the joystick: ui/touch.js.)
 //   listenToKeys(app), listenToPointer(app)     once, by app.js
 //   updateHover(app)                            every frame: what does the mouse point at?
+//   typing(e)                                   is this key meant for a text box?
 //   requestLock(app), toggleMouse(app)          the mouse is caught for looking round (V, a click), and let go again
 // State it keeps on app: walk.keys, locked, _mouse ([x, y, clientX, clientY] or null), _hover (the control pointed at), _wantLock, _zoomBack. ui/hud.js hangs on to _onLock, _onHover and _onHoverMove.
 import * as THREE from 'three';
@@ -8,10 +9,13 @@ import { resumeAudio } from './audio.js';
 import { activate } from './interact.js';
 import { setZoom, tellZoom, unwarp } from './lens.js';
 
+/** a letter for the search box; a slider you just moved must not swallow the walking keys */
+export const typing = (e) => !!e.target?.matches?.('textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]');
+
 export function listenToKeys(app) {
   const keys = app.walk.keys;
   window.addEventListener('keydown', (e) => {
-    if (e.target?.matches?.('textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]')) return;      // typing in the search box; a slider you just moved must not swallow the walking keys
+    if (typing(e)) return;
     if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
     if (e.metaKey) return;                                           // Cmd and a letter belong to the browser, and macOS never tells that the letter was let go: you walked on for ever
     keys[e.code] = true;

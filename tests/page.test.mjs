@@ -5,7 +5,7 @@ const FEW = '&hud&only=truck&nophoto&nogi&noprobe&nomirror&noao&q=low', wait = (
 test('a browser that keeps nothing (cookies blocked) opens the page all the same', { timeout: 100000 }, async (t) => {
   // the help box asked the store without a net: the page stood at "Building the rig" for ever
   const rig = await openRig(FEW, undefined, 60000, () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('denied', 'SecurityError'); } }); }); t.after(() => rig.close());
-  const r = await rig.page.evaluate(() => { const g = (q) => document.querySelector('#hud ' + q); g('.ctlbtn').click(); g('.sysbtn').click(); return { help: !g('.helpbox').classList.contains('hidden'), list: !g('.controls').classList.contains('min'), systems: !g('.systems').classList.contains('off') }; });
+  const r = await rig.page.evaluate(() => { const g = (q) => document.querySelector('#hud ' + q); g('.ctlbtn').click(); g('.sysbtn').click(); return { help: !g('.helpbox').classList.contains('hidden'), list: !g('.controls').classList.contains('min'), systems: !g('.systems').classList.contains('off') && g('.sysgrid').children.length > 5 }; });
   assert.deepEqual(r, { help: true, list: true, systems: true }); assert.deepEqual(rig.errors, []);
 });
 
