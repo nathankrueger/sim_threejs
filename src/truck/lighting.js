@@ -34,6 +34,7 @@ export function buildLighting(app, root, parts) {
 
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR', 'drl', 'roof']) L[k].lensMat.roughness = 0.12;      // glossy lenses
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR']) { const m = L[k].lensMat; m.map = m.emissiveMap = TM.tailInside(); m.color.setHex(0xe2202b); }      // the mirrors and hollows behind the red show, lit or not (6070)
+  L.fog.lensMat.color.setHex(0x7a7e82); L.fog.lensMat.metalness = 0.65; L.fog.lensMat.roughness = 0.12;      // facets under glass: some mirror the sky, the rest stay dark (9575, 1957); evenly pale they looked like a grid of plastic
   L.roof.lensMat.metalness = 0.45; L.roof.lensMat.roughness = 0.07;      // clear plastic over a mirror: bright and dark by turns (9575)
   const CLEAR = [['roof', 0xd2d5d4, 0x7a3d08], ['mirrorL', 0xa9abad, 0x7a3d08], ['mirrorR', 0xa9abad, 0x7a3d08]];      // clear lenses with an amber lamp: white when off, and no white left over the amber when lit (2772)
 
