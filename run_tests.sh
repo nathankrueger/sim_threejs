@@ -14,7 +14,7 @@ set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 
 # suites in one group run one after another, so at most three browsers are open at once (the last group needs none)
-PLAIN="attempt comments doorseams geomfast governor names preheat serve shell systems walker windshield-edge zones"
+PLAIN="attempt comments doorseams files geomfast governor names preheat serve shell systems walker windshield-edge zones"
 GROUPS_OF_SUITES=("walk-rig picking intrusions swing" "black-frames exposure openings-out joints touch keys" "lamps evening rooms openings-in openings-push rest" "$PLAIN")
 
 for f in tests/*.test.mjs; do                       # a suite nobody put in a group still runs

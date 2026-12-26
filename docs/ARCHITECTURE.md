@@ -1,7 +1,7 @@
 # Architecture
 
 Vite + Three.js (r187), plain ES modules, no framework. `npm run dev` → http://localhost:5173.
-Everything is procedural: geometry is built in code, prints and labels are drawn on canvases at startup, the big surfaces are generated beforehand (`public/mat/`), and all audio is synthesized with Web Audio. The only photographs are the forest and the ground (Poly Haven). An overview for readers, with block diagrams: `docs/OVERVIEW.md` (`node scripts/diagrams.mjs` draws them).
+Everything is procedural: geometry is built in code, prints and labels are drawn on canvases at startup, the big surfaces are generated beforehand (`public/mat/`), and all audio is synthesized with Web Audio. The only photographs are the forest and the ground (Poly Haven). An overview for readers, with block diagrams: `docs/OVERVIEW.md` (`node scripts/diagrams.mjs` draws them). Every file in one line: `docs/FILES.md`, written by `node scripts/files.mjs` from the files' own first comments (test `files` fails while it is out of date).
 
 ## World frame and units
 - Meters. **+X = forward, +Y = up, +Z = passenger (right) side.** Origin = ground under the rear-axle center.
