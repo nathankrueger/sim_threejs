@@ -54,7 +54,7 @@ export async function buildInterior(app, root, { cab }) {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(D.windshield.bx - 0.05 - 1.47, 0.02, 1.62), carpet);
   floor.position.set((D.windshield.bx - 0.05 + 1.47) / 2, floorY, 0); floor.receiveShadow = true; g.add(floor);
   // carpet, liners and covers of the front footwells (footwell.js)
-  buildFootwells(g, { floorY, carpet, print });
+  out.footLight = buildFootwells(g, { floorY, carpet, print });
 
   // -------------------------------------------------------------- dash (dash.js)
   const screens = buildScreens(app);

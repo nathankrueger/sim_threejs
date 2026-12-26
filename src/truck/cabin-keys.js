@@ -10,7 +10,7 @@ import { cabinState, degrees, DIM, FAN, MODES } from './cabin-state.js';
 
 const G = 'Truck Dash';
 /** the meshes to press; the legends are left out: they stay one mesh for the whole dash and let the pointer through to the key below */
-const caps = (...parts) => parts.flat().filter(Boolean).flatMap((p) => { const out = []; p.traverse((o) => { if (o.isMesh && o.material !== labelMat() && o.material !== lampMat()) out.push(o); }); return out; });
+export const caps = (...parts) => parts.flat().filter(Boolean).flatMap((p) => { const out = []; p.traverse((o) => { if (o.isMesh && o.material !== labelMat() && o.material !== lampMat()) out.push(o); }); return out; });
 const TRACKS = [{ name: 'Forest Road', bpm: 96, key: 57, prog: [0, 9, 5, 7] }, { name: 'High Beams', bpm: 124, key: 52, prog: [0, 0, 5, 7] }, { name: 'Slow Descent', bpm: 72, key: 55, prog: [0, 7, 9, 5] }];      // names and tunes are made up
 
 /** engine: { ignition(), running(), gear() } */
