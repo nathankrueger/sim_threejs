@@ -8,7 +8,7 @@ import { Actuator, ease, seg } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
 import { playSfx } from '../../../core/audio.js';
 import { sys, has12V, addToTank, useFresh } from '../../../core/systems.js';
-import { lmat, meshBox } from '../kit.js';
+import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { loft, join } from './parts.js';
 
 const RISE = 0.087;      // all heights below are those of the bowl: the pedestal reaches this much further down
@@ -45,8 +45,8 @@ export function buildToilet(ctx, { x, z, floorY }) {
   ]), porcelain);
   ped.castShadow = ped.receiveShadow = true;
   g.add(ped);
-  // a slot in the pedestal's side toward the aisle, right under the bowl (3072, 3073, 3092)
-  const slot = meshBox(0.0012, 0.056, 0.036, cream(lmat('whitePlastic'), 'toiletSlot'), [-0.0778, 0.082, -0.020], { tile: 1, cast: false }); slot.material.color.setHex(0x7b7972); slot.name = 'toiletSlot'; g.add(slot);
+  // in shade: a slot in the pedestal's side toward the aisle, right under the bowl (3072, 3073, 3092), and the seam round the plate over the hinges (3074)
+  const slot = new THREE.Mesh(mergeAt([[boxGeo(0.0012, 0.056, 0.036, { tile: 1 }), [-0.0778, 0.082, -0.020]], [boxGeo(0.2192, 0.0010, 0.0688, { tile: 1 }), [0, 0.3718, -0.1948]]]), cream(lmat('whitePlastic'), 'toiletShade')); slot.material.color.setHex(0x7b7972); slot.name = 'toiletShade'; slot.receiveShadow = true; g.add(slot);
   // ball valve (3074): closed, a white dished disc fills the round outlet with a thin black seal round it; the pedal swings it
   // out of the way and the whole outlet is one round black hole
   const OY = 0.1700, OZ = -0.012, OR = 0.0425, PY = 0.112;
