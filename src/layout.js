@@ -157,16 +157,25 @@ const nearLift = (x, a) => { const w = S01(2.64, 2.77, x) * (1 - S01(2.785, 2.86
 const wallAt = (x) => CAMPER.interior.zRight - (CAMPER.interior.zRight - NOSE_END.z + 0.0012) * 0.965 * S01(2.63, 2.745, x);
 const J0 = 2.1, J1 = 2.79, sideLift = (x, a) => { if (x < 1.6 || x > 2.86) return 0; const l = nearLift(x, a), k = x > J0 && x < J1 && S01(0.75, 1.10, a); if (!k) return l;
   const at = (q) => plainCeil(q, wallAt(q)) + nearLift(q, wallAt(q)), a0 = at(J0); return l + k * (a0 + (at(J1) - a0) * (x - J0) / (J1 - J0) - at(x)); };
+/** round the skylight the ceiling is level across, no ridge: its frame lies flat on it and its edge is one straight line (3085, 8408). Halfway between ridge and sides, 1 cm under the one; from there out to the roll it falls the faster */
+const hatchFlat = (a) => (a < 0.40 ? 0.15 : 0.15 + (a - 0.40) * (CEIL.fold[0] - 0.15) / (CEIL.fold[0] - 0.40));
 function plainCeil(x, a) {
   const E = CEIL, q = Math.min(1, Math.max(0, (x - 2.55) / 0.12)), w = 0.25 * q * q * (3 - 2 * q), a0 = E.fold[0] - w, t = Math.min(1, Math.max(0, (a - a0) / (E.fold[1] + w - a0))), k = t * t * (3 - 2 * t), f = Math.max(0, x - E.x0);
-  const y = CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * a - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose
+  const y = CAMPER.ceilingY - E.fall * f - (1 - k) * E.slope * (a + (hatchFlat(a) - a) * (S01(1.55, 1.86, x) - S01(2.47, 2.62, x))) - k * ((E.drop - 0.030 * Math.min(1, f / 1.1)) + E.side * Math.max(0, a - E.fold[1]));      // the step is lower toward the nose
   const n = E.tip[1] + (1.217 - 0.070 * Math.min(1, Math.max(0, (a - 0.6) / 0.57))) * (E.tip[0] - x), h = Math.max(0, 0.08 - Math.abs(y - n)) / 0.08; return Math.min(y, n) - h * h * 0.02;      // the slope of the nose, the bend between them 15 cm long. The roll ends before it: from x 2.55 to 2.67 the step spreads out until it is gone (3079, 3085)
 }
 export function ceilingYAt(x, z = 0) { return plainCeil(x, Math.abs(z)) + sideLift(x, Math.abs(z)); }
 /** how far the side wall leans in beside the valance's end, at (x, y) */
 export const noseLean = (x, y) => (x < 2.63 ? 0 : (CAMPER.interior.zRight - NOSE_END.z + 0.0012) * S01(2.63, 2.745, x) * Math.max(0, (y - 2.985) / (ceilingYAt(x, NOSE_END.z) + 0.006 - 2.985)));
-/** The roll's cloth at x, from the crease to the side ceiling: [|z|, y] of every point of its outline. */
-export function rollAt(x) { const [a, b] = CEIL.fold, y = ceilingYAt(x, a), h = y - ceilingYAt(x, b), s = Math.min(1, Math.max(0, (h - 0.010) / 0.026)); return CEIL.roll.map(([d, k]) => [a + (d < 0 ? d * s : d), y - (k * s + Math.max(0, d) / (b - a) * (1 - s)) * h]); }      // where it ends it flattens into the slope
+/** The roll's cloth at x, from the crease to the side ceiling: [|z|, y] of every point of its outline. Over the bed, where the step behind it runs out, the roll stays a cushion about 4 cm thick with a soft
+ * shadow on its outer side as well, and ends blunt and round at x 2.64, not by fading away (3079, 3085, 8408). `cushion`: how thick at least, and how far it stands under the side ceiling; `end`: where the rounding begins, its length. */
+const cushion = { thick: 0.038, proud: 0.008, end: 2.548, round: 0.094 }, BULGE = [0, 0.30, 0.56, 0.78, 0.91, 0.98, 1, 0.94, 0.62, 0];
+export function rollAt(x) {
+  const [a, b] = CEIL.fold, C = cushion, half = (b - a) / 2, y = ceilingYAt(x, a), h = y - ceilingYAt(x, b), t = Math.max(0, (x - C.end) / C.round), flat = Math.min(1, Math.max(0, (h - 0.010) / 0.026)), more = x > 1.45 ? Math.max(C.thick - h, C.proud * S01(1.45, 1.9, x)) : 0;
+  return CEIL.roll.map(([d, k], i) => {
+    const u = Math.min(1, Math.abs(d - half) / half), cap = Math.max(0, 1 - t * t / (1 - 0.90 * u ** 3)) ** 0.72, s = Math.max(cap, flat);      // round in plan as well: the cushion's sides end before its middle does. Without a cushion the outline flattens into the slope
+    return [a + (d < 0 ? d * s : d), y - (k * s + Math.max(0, d) / (b - a) * (1 - s)) * h - BULGE[i] * more * cap]; });
+}
 
 // Convenience: x measured forward from the rear wall's inner face, in inches
 export const xr = (inches) => CAMPER.interior.xRear + inches * IN;

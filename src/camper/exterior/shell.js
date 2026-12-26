@@ -222,10 +222,10 @@ function buildInnerSkin(app, group) {
   const cloth = (rows) => {                   // three pieces that meet in the two creases, so that the creases stay sharp and the rolls round
     const side = [...CEIL.roll.keys(), ...out.map((_, i) => nr + i)], roll = (s) => (x, j) => { const p = j >= nr ? cy(x, s * out[j - nr]) : rollAt(x)[j]; if (j < nr) { p[1] += 0.003; p.splice(0, 2, x, p[1], s * p[0]); }
       if (s < 0 && x < BATH_FRONT - 0.03) p[1] = Math.max(p[1], bathCeilAt(p[2]) + 0.008); return keep(p); };      // over the bath the roll stays above the white moulded ceiling (3073; user)
-    return mergeGeometries([net(rows, [-zf, -0.46, -0.3, -0.035, 0, 0.035, 0.3, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
+    return mergeGeometries([net(rows, [-zf, -0.46, -0.40, -0.3, -0.035, 0, 0.035, 0.3, 0.40, 0.46, zf], cy), net(rows, side, roll(1)), net(rows, [...side].reverse(), roll(-1))]);
   };
   add(cloth([xR - 0.012, xR - 0.003, xK, -1.98, BATH_FRONT - 0.06, BATH_FRONT - 0.02, 0.4, 1.0, CEIL.x0]), feltMat, 'ceiling', 0);
-  add(cloth([CEIL.x0, 1.6, 1.85, 2.1, 2.35, 2.48, 2.54, 2.58, 2.62, 2.635, 2.65, 2.665, 2.68, 2.695, 2.71, 2.725, 2.74, 2.76, 2.78, CEIL.end]), inside(feltMat), 'ceilingSlope', 0);
+  add(cloth([CEIL.x0, 1.55, 1.64, 1.72, 1.79, 1.86, 2.1, 2.35, 2.47, 2.548, 2.557, 2.566, 2.575, 2.585, 2.595, 2.605, 2.615, 2.624, 2.632, 2.638, 2.644, 2.65, 2.665, 2.68, 2.695, 2.71, 2.725, 2.74, 2.76, 2.78, CEIL.end]), inside(feltMat), 'ceilingSlope', 0);
   add(net([0, 1], zs, (k, z) => (k ? [tipI.x, tipI.y, z] : cy(CEIL.end, z))), feltMat, 'noseUpper', 0);        // the ceiling's cloth goes on behind the valance (3079, 3085)
   add(net([0, 1], [-zC, zC], (k, z) => (k ? [lowI.x, lowI.y, z] : [tipI.x, tipI.y, z])), wallMat, 'noseLower', 0);
 
