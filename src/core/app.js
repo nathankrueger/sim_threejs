@@ -723,8 +723,9 @@ export class App {
   }
   /** without smoothed edges, corner shadows and glow: about half the work for the graphics chip */
   setLight(on) {
-    this._light = on; if (this.gtao) this.gtao.off = on; if (this.bloom) this.bloom.enabled = !on; const c = this.composer; this._samples ??= c.renderTarget1.samples;
-    for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = on ? 0 : this._samples; t.dispose(); } c.setPixelRatio(this._pr * (this._boost || 1)); console.info(`[govern] ${on ? 'light' : 'full'} pictures`);
+    this._light = on; if (this.gtao) this.gtao.off = on; if (this.bloom) this.bloom.enabled = !on;
+    const c = this.composer, scene = c.renderTarget1; this._samples ??= scene.samples; scene.samples = on ? 0 : this._samples; scene.dispose();      // only the scene's own buffer ever has several samples: see thinBuffers()
+    c.setPixelRatio(this._pr * (this._boost || 1)); console.info(`[govern] ${on ? 'light' : 'full'} pictures`);
     clearTimeout(this._lightNote); const note = () => { try { if (on) localStorage.setItem('light', JSON.stringify([Date.now(), this.quality])); else localStorage.removeItem('light'); } catch { /* private window */ } };
     if (on) this._lightNote = setTimeout(note, 60000); else note();                          // (only what lasted a minute counts for the next visit)
   }

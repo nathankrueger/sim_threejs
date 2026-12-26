@@ -18,6 +18,10 @@ test('no black frames', { timeout: 100000 }, async (t) => {
       const dark = await window.watch(150, (n) => { light.add(!!a._light); const slow = n % 50 < 25; for (let i = 0; i < 40; i++) G.step(slow ? 0.004 + 0.24 * (a._pr / a._prMax) ** 2 * (a._light ? 0.5 : 1) : 0.012); seen.add(a._pr.toFixed(2)); light.add(!!a._light); }); a.setLight(false); G.light = false; G.go(a._prMax, false); return { dark, sizes: seen.size, light: light.size }; });
     assert.ok(r.sizes > 2 && r.light === 2, `the pictures never changed, so this proved nothing: ${JSON.stringify(r)}`); assert.deepEqual(r.dark, []);
   });
+  await t.test('and afterwards only the scene has several samples per pixel', async () => {      // the steps after it got four as well when the light pictures ended, for good: 2 ms a picture and twice the memory on just the devices that are short of both
+    const r = await rig.page.evaluate(() => { const a = window.__app, c = a.composer, of = () => [c.renderTarget1.samples, c.renderTarget2.samples], before = of(); a.setLight(true); const light = of(); a.setLight(false); return { before, light, after: of() }; });
+    assert.deepEqual(r, { before: [4, 0], light: [0, 0], after: [4, 0] });
+  });
   await t.test('while the window resizes', async () => {
     const p = rig.page.evaluate(() => window.watch(60)); for (const w of [470, 500, 460]) await rig.page.setViewportSize({ width: w, height: 300 }); assert.deepEqual(await p, []);
   });
