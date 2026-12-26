@@ -57,7 +57,7 @@ export function buildUtilities(app, group) {
   const post = rbox(0.28, 0.9, 0.22, new THREE.MeshStandardMaterial({ color: 0x5d6b52, roughness: 0.7 }), { r: 0.02 }); post.position.y = 0.45; pedestal.add(post);
   const pcap = rbox(0.32, 0.06, 0.26, new THREE.MeshStandardMaterial({ color: 0x4b5743, roughness: 0.6 }), { r: 0.02 }); pcap.position.y = 0.93; pedestal.add(pcap);
   const pbox = rbox(0.18, 0.2, 0.03, mat('plasticGrey'), { r: 0.01 }); pbox.position.set(0, 0.68, 0.12); pedestal.add(pbox);
-  const pedLbl = labelPlane(0.16, 0.06, (g, W, Hh) => { g.fillStyle = '#ccc'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.35}px Arial`; g.fillText('B103  30A', 6, Hh * 0.62); }, { pxPerM: 2000 });
+  const pedLbl = labelPlane(0.16, 0.06, (g, W, Hh) => { g.fillStyle = '#ccc'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#222'; g.font = `bold ${Hh * 0.35}px Arial`; g.fillText('30 A', 6, Hh * 0.62); }, { pxPerM: 2000 });
   pedLbl.position.set(0, 0.84, 0.112); pedestal.add(pedLbl);
   const pedX = U.shoreInlet.x - 0.6, pedZ = -1.22 - 2.6;
   pedestal.position.set(pedX, 0, pedZ); // receptacle + site label face the camper (+Z)
@@ -135,14 +135,14 @@ export function buildUtilities(app, group) {
     const p = new THREE.Vector3(); app.onUpdate(() => { at.forEach((w, i) => { const d = w.getWorldPosition(p).distanceTo(app.camera.position), on = nears[i].visible ? d < 2.3 : d < 2.1; if (on !== nears[i].visible) { nears[i].visible = on; fars[i].visible = !on; } }); });
   }
   buildOutlet(app, group);
-  // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, the white backing plate of the rear tie-down with two bolts and a red warning. All in the
+  // ---- under the passenger wing (6070, 2824): three round vents with slanting slats, a fourth under the rear box, below the generator (its slats show under the edge in 2824), the white backing plate of the rear tie-down with two bolts and a red warning. All in the
   // rig's own coordinates, because the gelcoat's light under there goes by the place on the body (core/gloss.js)
   {
     const Y = CAMPER.wingBottomY, white = [], black = [], bolts = [], down = (g, x, z, y = Y, turn = 0) => g.rotateY(turn).rotateX(Math.PI).translate(x, y, z), lat = (P, n = 40) => new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), n);
-    for (const [x, z] of [[-0.757, 1.020], [1.040, 0.885], [1.197, 0.970]]) {
-      white.push(down(lat([[0.0660, -0.001], [0.0655, 0.0022], [0.0600, 0.0040], [0.0560, 0.0052], [0.0520, 0.0056], [0, 0.0056]].reverse()), x, z));
-      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.PlaneGeometry(L, 0.0078).rotateX(-Math.PI / 2).translate(0, 0.0058, o), x, z, Y, 0.95)); white.push(down(new THREE.BoxGeometry(L, 0.0016, 0.0105).rotateX(-0.95).translate(0, 0.0095, o + 0.0030), x, z, Y, 0.95)); }      // each slot under a slat that stands out like a fin
-      for (const a of [0.4, 1.97, 3.54, 5.11]) bolts.push(down(new THREE.CylinderGeometry(0.0026, 0.0030, 0.0010, 10).translate(Math.cos(a) * 0.0470, 0.0060, Math.sin(a) * 0.0470), x, z)); }
+    for (const [x, z, y] of [[-0.757, 1.020, Y], [1.040, 0.885, Y], [1.197, 0.970, Y], [-1.625, 1.050, CAMPER.rearLowerBottomY]]) {
+      white.push(down(lat([[0.0660, -0.001], [0.0655, 0.0022], [0.0600, 0.0040], [0.0560, 0.0052], [0.0520, 0.0056], [0, 0.0056]].reverse()), x, z, y));
+      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.PlaneGeometry(L, 0.0078).rotateX(-Math.PI / 2).translate(0, 0.0058, o), x, z, y, 0.95)); white.push(down(new THREE.BoxGeometry(L, 0.0016, 0.0105).rotateX(-0.95).translate(0, 0.0095, o + 0.0030), x, z, y, 0.95)); }      // each slot under a slat that stands out like a fin
+      for (const a of [0.4, 1.97, 3.54, 5.11]) bolts.push(down(new THREE.CylinderGeometry(0.0026, 0.0030, 0.0010, 10).translate(Math.cos(a) * 0.0470, 0.0060, Math.sin(a) * 0.0470), x, z, y)); }
     white.push(rboxGeo(0.186, 0.0030, 0.150, 0.0012).translate(-1.057, Y - 0.0013, 1.070)); for (const [x, z] of [[-0.980, 1.1130], [-0.986, 1.0180]]) bolts.push(down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
     const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
     const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
@@ -165,7 +165,9 @@ export function buildUtilities(app, group) {
     for (const y of ys) for (const x of xs) pos.push(x, y, deep(x, y)); for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
     const c = pos.length / 3; for (const x of xs) pos.push(x, -Y, deep(x, -Y), x, -Y, -0.002); for (let i = 0; i + 1 < n; i++) { const a = c + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // its underside
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); w.add(new THREE.Mesh(g, mat('hatchPlastic')));
-    const back = rbox(0.316, 0.024, 0.022, mat('hatchPlastic'), { r: 0.003 }); back.position.set(-0.004, -Y - 0.0115, 0.010); w.add(back);
+    // the flap that shuts it from inside looks out below: a pale strip under a dark slot, on two clips (3128, 9458)
+    const part = (bw, bh, bd, x, y, z, m = mat('hatchPlastic')) => { const o = rbox(bw, bh, bd, m, { r: 0.002, seg: 1 }); o.position.set(x, -Y - y, z); w.add(o); };
+    part(0.316, 0.026, 0.026, -0.004, 0.0125, 0.012); part(0.300, 0.0060, 0.0040, -0.004, 0.0032, 0.0245, mat('plasticBlack')); for (const x of [-0.108, 0.100]) { part(0.036, 0.0130, 0.0080, x, 0.0068, 0.0270); part(0.0030, 0.0190, 0.0070, x + 0.022, 0.0098, 0.0255); }
     w.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   }
   return {};
