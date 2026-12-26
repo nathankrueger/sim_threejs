@@ -166,21 +166,24 @@ const gen = {
     }
     save('felt', col, h, ro, 1.8, { small: true, mean: [0.5194, 0.4578, 0.3642] });
   },
-  // Montana Dusk laminate (3096, 3098): short torn bristles, 1-3 mm long, of brown-black, warm grey, tan and cream lying over each other every which way, dark patches
-  // and cream flecks of 3-8 mm, a little longer along the counter; no blue and no big patches. One tile = 0.40 m
+  // Montana Dusk laminate (3096, 3097, 2817, 3098): brown-black, warm grey, taupe, tan and cream in torn little flakes of 1 to 2 mm with sharp edges, lying every which way, gathered into darker and lighter
+  // clouds of 5 to 15 mm; short bristles over them. No blue, no big patches. Contrast 32 to 33 of 255 within 10 cm, like the patch beside the sink in 3097. One tile = 0.40 m
   counter() {
-    SX = SY = 1536; const N = SX * SY, mm = SX / 400, R = rng(56), n = [51, 52, 53].map(makeNoise), pal = ['#292522', '#3f3a35', '#625c54', '#857d70', '#a69b84', '#c6bba2'].map(hex), buf = new Float32Array(N * 3), lum = new Float32Array(N);
-    for (let y = 0; y < SY; y++) for (let x = 0; x < SX; x++) { const i = y * SX + x, t = clamp01(0.5 + 1.1 * fbm(n[0], x / SX, y / SY, { freqX: 90, freqY: 90, octaves: 3, gain: 0.6 })); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(pal[1][c], pal[3][c], t); lum[i] = t; }
-    for (let k = 0; k < 300000; k++) {
-      const x0 = R() * SX, y0 = R() * SY, u = x0 / SX, v = y0 / SY, spot = fbm(n[1], u, v, { freqX: 38, freqY: 62, octaves: 4, gain: 0.62 }), turn = fbm(n[2], u, v, { freqX: 40, freqY: 40, octaves: 2 });
-      const g = clamp01(0.46 + 1.20 * spot + (R() - 0.5) * 0.86), j = Math.min(5, g ** 1.15 * 6 | 0), p = pal[j], a = turn * 3.2 + (R() - 0.5) * 1.5, dx = Math.cos(a), dy = Math.sin(a), len = (0.8 + 1.4 * R() ** 1.6) * mm, w = (0.26 + 0.34 * R()) * mm, al = 0.30 + 0.45 * R();
+    SX = SY = 1536; const N = SX * SY, mm = SX / 400, R = rng(56), n = [51, 52, 53, 54, 55].map(makeNoise), pal = ['#221f1e', '#3a3532', '#5e5853', '#857c73', '#ada190', '#d2c6b1'].map(hex), buf = new Float32Array(N * 3), lum = new Float32Array(N);
+    const cloud = (u, v) => fbm(n[1], u, v, { freqX: 42, freqY: 58, octaves: 3, gain: 0.7 }), tone = (t, out, i) => { const q = clamp01(t) * 4.999, j = q | 0, e = clamp01((q - j - 0.30) / 0.40), f = e * e * (3 - 2 * e); for (let c = 0; c < 3; c++) out[i * 3 + c] = lerp(pal[j][c], pal[j + 1][c], f); };      // from one colour to the next in a narrow band: flakes, not fog
+    for (let y = 0; y < SY; y++) for (let x = 0; x < SX; x++) {
+      const i = y * SX + x, u = x / SX, v = y / SY, wx = u + 0.0022 * fbm(n[2], u, v, { freqX: 190, freqY: 190, octaves: 2 }), wy = v + 0.0022 * fbm(n[3], u, v, { freqX: 190, freqY: 190, octaves: 2 });
+      const t = 0.47 + 1.02 * fbm(n[0], wx, wy, { freqX: 150, freqY: 185, octaves: 2, gain: 0.80 }) + 0.62 * cloud(u, v); tone(t, buf, i); lum[i] = clamp01(t);
+    }
+    for (let k = 0; k < 70000; k++) {
+      const x0 = R() * SX, y0 = R() * SY, u = x0 / SX, v = y0 / SY, a = fbm(n[4], u, v, { freqX: 90, freqY: 90, octaves: 2 }) * 5 + (R() - 0.5) * 2, g = clamp01(0.47 + 0.6 * cloud(u, v) + (R() - 0.5) * 1.0), j = Math.min(5, g * 6 | 0), p = pal[j], dx = Math.cos(a), dy = Math.sin(a), len = (0.8 + 1.0 * R()) * mm, w = (0.24 + 0.22 * R()) * mm, al = 0.45 + 0.45 * R();
       for (let y = Math.floor(y0 - len / 2 - w); y <= y0 + len / 2 + w; y++) for (let x = Math.floor(x0 - len / 2 - w); x <= x0 + len / 2 + w; x++) {
         const X = x - x0, Y = y - y0, l = Math.abs(X * dx + Y * dy) / (len / 2), q = Math.abs(-X * dy + Y * dx); if (l > 1) continue; const f = clamp01(w * (1 - 0.7 * l) + 0.5 - q) * al; if (f <= 0) continue;
         const i = wrap(y, SY) * SX + wrap(x, SX); for (let c = 0; c < 3; c++) buf[i * 3 + c] = lerp(buf[i * 3 + c], p[c], f); lum[i] = lerp(lum[i], j / 5, f);
       }
     }
     const h = lum.map((v) => 0.5 + v * 0.05), ro = lum.map((v) => 0.43 + v * 0.03);
-    save('counter', Uint8ClampedArray.from(buf), h, ro, 0.5, { mean: [0.1560, 0.1390, 0.1100], quality: 80 });
+    save('counter', Uint8ClampedArray.from(buf), h, ro, 0.5, { mean: [0.1560, 0.1397, 0.1180], quality: 80 });
   },
   // wood-look tile vinyl on the raised floor (3105, 3104, 3106): rows of three widths, thin pale joints. Rows and joints of the first 0.62 m are the ones on the step in 3104/3105.
   // One tile = 1.24 m; u runs along the rows
