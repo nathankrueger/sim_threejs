@@ -132,7 +132,7 @@ function headrest({ W = 0.137, T = 0.187, lo = false } = {}) {
   const diag = b.pol(0.80, 0.036, 1, -1), foot = wallTo(0.62, -1), g2 = [diag, b.pol(1.25, 0.038, 1, -1), [0.057 * k, b.pol(HP, 0.040)[1]], [0.098 * k, b.pol(HP, 0.044)[1]], [0.128 * k, b.pol(HP, 0.050)[1]], b.pol(1.35, 0.057), b.pol(1.05, 0.068), wallTo(0.80, 1)];
   const rearUp = [...arc(0.62, HP, -1), ...us.slice(1).map(side), ...arc(HP, 0.80, 1).slice(1)], mir = (K) => K.map(([u, v]) => [u, -v]).reverse(), over = (th, end) => { const K = arc(0, th, end, 5), u = K[0][0]; return line(mir(K), [[u, -cv], [u, cv]], K); }, P = line(pad), G = line(g2), out2 = (u) => 1 - ss(0.122 * k, 0.150 * k, u);   // the gusset's rear seam runs out below the top
   add(panel(b, { A: flip(P), B: P, C: chin, E: over(thP, 1), edges: ['pipe', 'pipe', 'seam', 'fine'], puff: 0.004, size: sz(0.012, 0.030), inset }), TAN, 'headPad');
-  add(panel(b, { A: line([[c0, -vp + 0.004], [diag[0], -diag[1]], [foot[0], -foot[1]]]), B: line([[c0, vp - 0.004], diag, foot]), C: chin, E: over(0.62, -1), edges: ['fine', 'fine', 'stitch', 'fine'], puff: 0.002, size: sz(0.012, 0.028), inset }), TAN, 'headChin');
+  add(panel(b, { A: line([[c0, -vp + 0.004], [diag[0], -diag[1]], [foot[0], -foot[1]]]), B: line([[c0, vp - 0.004], diag, foot]), C: chin, E: over(0.62, -1), edges: ['fine', 'fine', 'stitch', 'fine'], puff: 0.002, size: [0.012, 0.028], inset }), TAN, 'headChin');
   for (const s of [1, -1]) {
     const m = (f) => (s > 0 ? f : flip(f));
     add(panel(b, { A: m(P), B: m(G), C: m(line([[c0, vp - 0.004], diag])), E: m(line(arc(thP, 0.80, 1))), fade: [null, out2], edges: ['stitch', 'fine', 'fine', 'fine'], puff: 0.002, size: sz(0.015, 0.013), inset }), TAN, 'headGusset');
