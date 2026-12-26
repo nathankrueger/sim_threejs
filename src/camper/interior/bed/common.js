@@ -10,7 +10,7 @@ export const NX0 = 3.315, NXS = 0.92, noseX = (y) => (y <= 2.5 ? NX0 : NX0 - NXS
 export const E = K.bedEdgeX, WX = K.bulkX, P = K.PLAT, zW = K.zR;       // front wall, its bed side and its room side; the bed's platform; the side walls
 export const mW = 60 * IN, mT = ZONES.mattress.thickness, mTop = P + mT, mx0 = E + 0.018, mx1 = noseX(P + 0.1) - 0.03;      // the mattress
 export const zIn = mW / 2 + 0.02, CLOSET_Z = 0.818;                     // |z| of the cubby's face and of the closet's, which stands back in line with the ledge (3081 with 3085, 3077 and 1488: 2 cm)
-export const CLOSET_X = 1.875, CUBBY_X = 1.926, CUBBY_TOP = P + 0.492;  // front sides of the closet (driver) and of the cubby under the TV (passenger); the cubby's upper edge
+export const CLOSET_X = 1.875, CUBBY_X = 1.926, CUBBY_TOP = 2.700;      // front sides of the closet (driver) and of the cubby under the TV (passenger); underside of the cubby's top board (3080, 3084, 3088 to 3090: 2.697 to 2.704)
 export const LEDGE_TOP = P + 0.275, LEDGE_Z = 0.812;                    // the ledges beside the bed: upper face, |z| of the front edge
 export const TV_BOX = { x: E + 0.093, z: 0.780 };                       // front and aisle corner of the wood box that carries the TV; z: 3086 and 3087 agree; flush with the cubby's face
 

@@ -15,11 +15,11 @@ export function buildCubby(ctx) {
   flamePanel(faceFrame(tvRun, -CUBBY_X, -bx, P, topY, [[tvx[0], tvx[1], cb0, cb1]], { material: ledgeOak() })).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
   slab(root, [CUBBY_X - 0.012, P, zIn + 0.0195], [CUBBY_X, topY, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
-  // its top is one dark board, 31 mm thick, 2 cm further out than the face, with a rounded lip along the end toward the nose only (3090, 3080, 3088)
-  slab(root, [bx, topY, zIn - 0.021], [CUBBY_X + 0.008, topY + 0.031, zW - 0.003], ledgeOak(), { grain: 'x', r: 0.003 }).name = 'tvCubbyTop';
-  slab(root, [CUBBY_X - 0.017, topY + 0.026, zIn - 0.020], [CUBBY_X + 0.008, topY + 0.056, zW - 0.003], ledgeOak(), { grain: 'z', r: 0.0095 }).name = 'tvCubbyLip';
+  // its top is one dark board, 29 mm thick, 2 cm further out than the face, with a rounded lip along the end toward the nose only (3090, 3080, 3088)
+  slab(root, [bx, topY, zIn - 0.021], [CUBBY_X + 0.008, topY + 0.029, zW - 0.003], ledgeOak(), { grain: 'x', r: 0.003 }).name = 'tvCubbyTop';
+  slab(root, [CUBBY_X - 0.017, topY + 0.024, zIn - 0.020], [CUBBY_X + 0.008, topY + 0.054, zW - 0.003], ledgeOak(), { grain: 'z', r: 0.0095 }).name = 'tvCubbyLip';
   tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: 'Bed', maxAngle: THREE.MathUtils.degToRad(78), over: 0.009, catches: true, onPose: (e) => ctx.tvStrapLift?.(e), pull: {} });      // hinges along its foot, a roller catch in either upper corner (3080)
-  ctx.tvCubbyTop = topY + 0.031;
+  ctx.tvCubbyTop = topY + 0.029;
   // the round speaker in the cubby's end (3079, 3083, 3088), and the same black round a second time in the ledge's face just ahead of the cubby, half behind the bedding
   // (3083, 3080, 3090; what it is cannot be seen, only that it looks alike, and only this side of the bed is on a photo)
   { const sp = new THREE.Group(), g = speakerGeo(), mesh = speakerMesh(), at = [[[CUBBY_X + 0.0006, 2.597, 0.9585], Math.PI / 2], [[2.003, 2.380, LEDGE_Z - 0.0006], Math.PI]]; sp.position.set(...at[0][0]); sp.userData.static = true; root.add(sp); ctx.bedSpeaker = sp;

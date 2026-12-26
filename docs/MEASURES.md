@@ -107,7 +107,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
 | Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
 | Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
-| Cubby under the TV | top board y 2.712 to 2.743, lip at the nose end 2.5 cm higher; door x 1.442 to 1.864, y 2.425 to 2.670 | 3090; door 3088 and 3090 within 1 cm | B |
+| Cubby under the TV | top board y 2.700 to 2.729, lip at the nose end 2.5 cm higher; door x 1.442 to 1.864, y 2.425 to 2.670 | 3080, 3084, 3088, 3089, 3090 within 5 mm; door 3088 and 3090 within 1 cm | A, lip and door B |
 | Wood box beside the bed opening | front x 1.428, its corner toward the aisle z 0.780 (was 0.803), flush with the cubby's face | 3086, 3087 | A |
 | TV arm's wall plate | 21.6 x 12.5 cm, middle z 0.869 y 2.982, 1.7 cm past the box's corner; six screws at z 0.950 / 0.886 / 0.792 (upper row y 3.022, lower 2.946); rod with a ball 5.6 cm long at z 0.964 y 2.986 | 3086, 3087 | A |
 | TV arm | first joint x 1.472 z 0.834, first tube's middle y 2.990; 1" square tubes, 13.3 cm and 20.1 cm from bolt to bolt, 2.4 mm apart, ends 14.5 mm past the bolts; barrels 18 mm thick; pin 2.8 cm from the elbow | one fit over 3084 to 3090, 1.3 times 6 px on average | A |
