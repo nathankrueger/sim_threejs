@@ -198,6 +198,7 @@ export function duvet({ x0, top }) {
   // its two long edges run softly beside the ledges: single points of the simulation stood out as little notches (3083, 3088)
   { const w = [1, 0.85, 0.6, 0.3], src = pos.slice(), R = 6; for (const side of [0, 1]) w.forEach((q, n) => { const j = side ? NV - n : n; for (let i = 12; i <= NU; i++) for (const c of [1, 2]) { let t = 0, m = 0; for (let d = -R; d <= R; d++) if (i + d >= 6 && i + d <= NU) { const e = R + 1 - Math.abs(d); t += e * src[((i + d) * (NV + 1) + j) * 3 + c]; m += e; } const k = (i * (NV + 1) + j) * 3 + c; pos[k] = lerp(src[k], t / m, q * Math.min(1, (i - 11) / 6)); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  softFolds(pos, uv, g.attributes.normal.array);
   { // the folds shade themselves: how far a point lies below its surroundings, over two sizes
     const nr = g.attributes.normal.array, W = NV + 1, blur = (r) => {
       let a = pos.slice(); for (const [n1, n2, s1, s2] of [[NU + 1, W, W, 1], [W, NU + 1, 1, W]]) { const o = new Float32Array(a.length); for (let u = 0; u < n1; u++) for (let c = 0; c < 3; c++) for (let v = 0; v < n2; v++) { let t = 0, w = 0; for (let d = -r; d <= r; d++) { const q = v + d; if (q < 0 || q >= n2) continue; t += a[(u * s1 + q * s2) * 3 + c]; w++; } o[(u * s1 + v * s2) * 3 + c] = t / w; } a = o; } return a; };
@@ -207,6 +208,20 @@ export function duvet({ x0, top }) {
   }
   const at = (i, j) => { const k = i * (NV + 1) + j; return { p: new THREE.Vector3().fromArray(pos, k * 3), n: new THREE.Vector3().fromArray(g.attributes.normal.array, k * 3) }; };
   return { geo: g, at, NU, NV };
+}
+
+/**
+ * The low folds that lie all over a cover somebody has slept under (2802, 3085, 3088): a hand wide, 1 cm high, fanning out from the foot. The shape stays as calm as the owner wants it (message 269: too
+ * wrinkly, dark wrinkles): only light and stripes know of them. The directions of the corners lean as the folds would, and the stripes go over them in soft bends instead of dead straight.
+ */
+function softFolds(pos, uv, nor) {
+  const ridge = (a, b) => { const t = 1 - Math.abs(2 * vnoise(a, b) - 1); return t * t * (3 - 2 * t); };
+  const h = (x, z) => 0.0115 * ridge(x * 2.3 + z * 1.5 + 0.35 * vnoise(x * 5, z * 5) + 4, z * 5.6 - x * 1.7 + 0.5 * vnoise(x * 4 + 9, z * 4) + 2) + 0.0050 * ridge(x * 6.5 - z * 2.5 + 11, z * 9.5 + x * 3.5 + 7);
+  for (let k = 0, e = 0.006; k < pos.length; k += 3) {
+    const x = pos[k], z = pos[k + 2], lie = smooth(nor[k + 1], 0.45, 0.85); if (lie <= 0) continue;                  // not on what hangs over the foot
+    const H = h(x, z), a = lie * (h(x + e, z) - H) / e, b = lie * (h(x, z + e) - H) / e, nx = nor[k] - a, nz = nor[k + 2] - b, l = Math.hypot(nx, nor[k + 1], nz);
+    nor[k] = nx / l; nor[k + 1] /= l; nor[k + 2] = nz / l; uv[k / 3 * 2] += lie * H * 0.9; uv[k / 3 * 2 + 1] += lie * H * 0.9;
+  }
 }
 
 const _cloth = new Map();
