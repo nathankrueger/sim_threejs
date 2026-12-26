@@ -64,8 +64,8 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 |---|---|---|---|
 | Aisle floor | 1.394 | 3104, 5813, 0897, 3092 | A |
 | Ceiling at the ridge | 3.426 = floor + 6 ft 8 (brochure) | 3076, 3085, 3092 | A |
-| Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, the padded roll from \|z\| 0.612 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose | 3085, 2802, 3076, 3079, 3088 | A |
-| Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed it ends at x 2.64 | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
+| Ceiling elsewhere | `ceilingYAt(x, z)`: 7 cm lower per metre to the sides, the padded roll from \|z\| 0.612 to 0.70, then 19 cm per metre; over the bed all of it falls 12.8 cm per metre toward the nose. Round the skylight (x 1.86 to 2.47, \|z\| under 0.40) built level across, 1 cm under the ridge: the edge of its frame is one straight line in 3085 and 8408 | 3085, 2802, 3076, 3079, 3088 | A |
+| Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed, where the step behind it runs out, it stays a cushion of 4 cm and ends blunt and round at x 2.64 (3079, 3085, 8408) | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
 | Nose valance | from wall to wall, ends cut square on the side walls, upper corners in the corner of wall and ceiling (owner, 662; 3079). Upper edge along the ceiling: 3.152 to 3.160 measured, built 3.165 in the middle, 3.140 at 1 m, 3.131 at the ends (|z| 1.160): the roof's rounded edge outside leaves no more height there, and beside the ends the wall leans in by 1.7 cm (`noseLean`). Upper edge at x 2.776, leaning forward toward its lower edge. Black down to 3.078, arched from 0.62 m outward to 2.985 at the walls; the grey board behind it ends level at 3.00. White bead 8.5 mm along the joints ceiling/wall and slope/wall (3079, 3083) | 3085 (upper and lower edges point by point), 8408 (buttons, arch), 3079 and 3083 (how it leans, its ends on the walls), owner's picture 662 | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
@@ -101,7 +101,10 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Aisle face of the kitchen's low part: range, sink, forward drawer | z 0.530: fronts at 0.503 to 0.518 (read twice), 21 mm in front of it; the step beside the fridge 0.527 to 0.536 | 2338 with 6178, 2817, 5576 | A |
 | Edge of the counter | z 0.502 | 2817 | B |
 | Oak strip on the partition's edge | z 0.493 to 0.502, 11 mm wide, flush with the paper | 2817, 5576, 3101 | A |
-| Bed opening | z -0.699 to 0.661, top 3.280 | 3085, 3119, 3109, 3121 | A |
+| Bed opening, outer edge of its wood | z -0.711 to 0.665, y 3.294 (upper corners within 2 mm); boards 20 mm thick, 8 mm in front of the wall, inner edge rounded off by 5 x 7 mm, all corners mitred. Clear width inside them -0.6905 to 0.6445, top 3.274 | 3085, 3119, 3121 | A |
+| … its sill, steps and rail | sill 2.400 outside, 2.420 inside; both steps with a slanting board: corners at z 0.4765 / y 2.362 and 0.5145 / 2.400, on the driver's side -0.212 and -0.250; feet of the two posts 2.159; rail between them 2.164 to 2.218, 6 mm behind their front | 3085; 3103 and 3102 for the driver's side (joint at z -0.249); 3105, 3109 | A, driver's side B |
+| Moulding across the front wall | y 2.170 to 2.181, from the driver's wall to the post and from the other post to the kitchen | 3109, 3105, 3085, 3107 | A |
+| Closet beside the bed | face at \|z\| 0.818, from x 1.413 to 1.875; opening x 1.468 to 1.836, y 2.655 to 3.220; moulding inside on the side wall y 2.536 | 3081 with 3085, 3077, 1488 | A |
 
 | Plates on the control wall (middle x, y; width x height) | solar controller -1.683, 2.176, 15.1 x 9.4 cm; Awning Control -1.877, 2.173, 6.8 x 6.6; Awning Lights -1.876, 2.101, 6.9 x 6.6; In/Out -1.942, 2.175, 4.1 x 6.7; battery disconnect -1.726, 1.609, 9.5 x 7.4 | 3122 with 3069 and 3070; read on the wall's solved place z 0.484 | A |
 | Fire extinguisher | axis x -1.917, 4.4 cm in front of the wall; foot y 1.456, neck ring 1.773; 7.6 cm thick; lever's tip 1.813 | 3122, 3069, 3070 | A |
@@ -111,7 +114,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
 | Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
 | Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
-| Cubby under the TV | top board y 2.712 to 2.743, lip at the nose end 2.5 cm higher | 3090 | B |
+| Cubby under the TV | top board y 2.700 to 2.729, lip at the nose end 2.5 cm higher; door x 1.442 to 1.864, y 2.425 to 2.670 | 3080, 3084, 3088, 3089, 3090 within 5 mm; door 3088 and 3090 within 1 cm | A, lip and door B |
 | Wood box beside the bed opening | front x 1.428, its corner toward the aisle z 0.780 (was 0.803), flush with the cubby's face | 3086, 3087 | A |
 | TV arm's wall plate | 21.6 x 12.5 cm, middle z 0.869 y 2.982, 1.7 cm past the box's corner; six screws at z 0.950 / 0.886 / 0.792 (upper row y 3.022, lower 2.946); rod with a ball 5.6 cm long at z 0.964 y 2.986 | 3086, 3087 | A |
 | TV arm | first joint x 1.472 z 0.834, first tube's middle y 2.990; 1" square tubes, 13.3 cm and 20.1 cm from bolt to bolt, 2.4 mm apart, ends 14.5 mm past the bolts; barrels 18 mm thick; pin 2.8 cm from the elbow | one fit over 3084 to 3090, 1.3 times 6 px on average | A |
@@ -141,6 +144,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Skylight from outside, in its own frame (x along the roof from the middle of the opening, y off the roof) | lid: lower rim x -0.295 to 0.369, half width 0.415, 4 cm over the roof; pane x -0.20 to 0.32, half width 0.374, bowed: 11 cm over the roof at the rear, 13 in the middle, 10 in front; foot x -0.377 to 0.390, half width 0.460, 3 cm high | corners in 5614 and 6251, outline in 9458, shape in 2772 | B |
 | TV antenna | 41 cm across at the lip; wall upright, 7 cm high, then a ring sloping in by 3.7 cm over 3.8, a level top; lip's lower edge 7 cm over the roof at the rear; feet: rear (1.40, 0.11), driver's side (1.552, -0.281) on a white block 6 cm high; lead through the roof at (1.33, -0.18) | 5614 with 6251 (1 pixel apart), 9458 | A, third foot inferred |
 | Air conditioner's cover, its edges | block at the rear 56 cm wide at y 3.72, narrowing to 38 cm at x 0.38; middle row of holes on the shoulder between side wall and block | 5614, 6251, 9458 | B |
+| Skylight, its frame inside | x 1.895 to 2.440, z -0.404 to 0.358, 22 mm thick; opening x 1.988 to 2.361, z -0.349 to 0.297; end rails 33 and 30 mm (built 8 mm further to the passenger's side, within the roof's cut) | 3085, 8408, 3121 within 1.5 cm | A |
+| Side windows over the bed, inside | stays: elbow y 2.920, tube 12 mm thick, 17.2 cm long; grey board behind the valance ends at y 2.964 | 3079, 3083, 3088, 3089 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; its lid a wedge, 38 cm long, 7 cm high toward the rear, 2.5 cm at the hinge in front, on a curb 3 cm high; bed of sealant straight, its inner edge at the roof's step | 3073, 3075; 5614, 5683, 8489 | B |
 | Cover of the air conditioner on the roof | x -0.36 to 0.71 (middle 0.175), 74 cm wide; top level at y 3.72 from x -0.27 to 0.37, 3.70 at 0.47, 3.65 at 0.55, 3.57 at 0.63; rear face leans 9 cm over the last 10 cm of height; three rows of holes at y 3.605, 3.63, 3.655; DOMETIC on both sides, middle x 0.34, y 3.63 | 5546, 9458, 5683 within 3 cm; footprint 5614 | A |

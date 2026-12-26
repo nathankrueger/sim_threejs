@@ -157,19 +157,22 @@ export function hangValance(root, v, pos, ry, name, soft = false) {      // soft
 
 /**
  * The black band under the ceiling at the nose (3079, 3083, 3085, 8408): one padded board from wall to wall that leans forward toward its lower edge and rests on the sloping nose there. Its upper
- * edge runs straight along the ceiling; its lower edge is level in the middle and comes down in a bow to a flat tip at either wall. The ends are cut square (owner, 662).  Along the bow a rolled edge, behind it a grey board that ends level.
+ * edge runs straight along the ceiling; its lower edge is level in the middle and comes down in a bow to a flat tip at either wall. The ends are cut square (owner, 662). Along the bow, read under the
+ * upper edge in 3079, 3089 and 8408 (9 cm at |z| 0.74, 12 at 0.93, 13.6 at 1.03), a rolled edge, behind it a grey board that ends level.
  * Leather buttons: three along the middle, two at each end. hw: half the cabin's width; end: half its length along the upper edge; top(z): the ceiling; x(y): the band's front. Made in place: x forward, y up, z across.
  */
-export function noseBand({ hw, end = hw, top, x, mid = 3.078, tip = 2.984, grey = 2.998, bow = 0.62, flat = 0.030, T = 0.016 }) {
-  const low = (z) => { const t = clamp((Math.abs(z) - bow) / (hw - flat - bow), 0, 1); return mid - (mid - tip) * t ** 2.4; }, zs = Array.from({ length: 81 }, (_, i) => -hw + 2 * hw * i / 80), yEnd = top(end), lean = (z, y) => z * (1 - (1 - end / hw) * clamp((y - tip) / (yEnd - tip), 0, 1));      // its ends lean in with the wall by a centimetre
+export function noseBand({ hw, end = hw, top, x, mid = 3.078, tip = 2.984, grey = 2.998, bow = 0.55, flat = 0.030, T = 0.016 }) {
+  const low = (z) => mid - (mid - tip) * smooth(Math.abs(z), bow, hw - flat), zs = Array.from({ length: 81 }, (_, i) => -hw + 2 * hw * i / 80), yEnd = top(end), lean = (z, y) => z * (1 - (1 - end / hw) * clamp((y - tip) / (yEnd - tip), 0, 1));      // its ends lean in with the wall by a centimetre
   const place = (g, back) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getX(i), y = p.getY(i), d = p.getZ(i); p.setXYZ(i, x(y) + back - d, y, z); } g.computeVertexNormals(); return g; };      // drawn across the cabin (x), up (y) and toward the room (z)
   // front, rounded lower and upper edge and underside in strips from wall to wall (no back, and at the top only a lip: the roof's skin is a centimetre behind it)
   const board = (bottom, a, t, bev, up = top) => { const pos = [], uv = [], idx = [], S = [[1, 0, t - bev - 0.003], [1, 0, t - bev], [1, 0.4 * bev, t - 0.35 * bev], [1, bev, t], [1, bev + 0.006, t], [0, bev + 0.006, t], [0, bev, t], [0, 0.4 * bev, t - 0.35 * bev], [0, 0, t - bev], [0, 0, 0]], m = S.length;      // [from the upper edge or the lower, how far in from it, depth]
     zs.forEach((z, i) => { const y0 = bottom(z), y1 = up(z * end / hw); for (const [k, e, d] of S) { const y = k ? y1 - e : y0 + e; pos.push(lean(z, y), y, d); uv.push(z / 0.5, y / 0.5); } if (i) for (let j = 0; j + 1 < m; j++) { const p = (i - 1) * m + j, q = i * m + j; idx.push(p, p + 1, q, q, p + 1, q + 1); } });
     for (const [i, w] of [[0, 1], [zs.length - 1, -1]]) { const b = pos.length / 3; for (let j = 0; j < m; j++) { const q = (i * m + j) * 3; pos.push(pos[q], pos[q + 1], pos[q + 2]); uv.push(pos[q + 2] / 0.5, pos[q + 1] / 0.5); if (j > 1) w > 0 ? idx.push(b, b + j, b + j - 1) : idx.push(b, b + j - 1, b + j); } }      // closed at the ends
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return place(g, a); };
-  const btn = new THREE.LatheGeometry([[0, 0.0042], [0.0040, 0.0039], [0.0078, 0.0027], [0.0102, 0.0010], [0.0110, -0.0012]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 18).rotateX(Math.PI / 2), crown = (z) => top(z);
-  const at = [[0, 0.036], [-0.55, 0.036], [0.55, 0.036], ...[-1, 1].flatMap((s) => [[s * (hw - 0.115), 0.036], [s * (hw - 0.140), 0.098]])].map(([z, d]) => { const y = crown(z) - d, g = btn.clone(); g.translate(z, y, T); return place(g, T); });
+  // the buttons are drawn deep into the padding: hollows 28 mm across, dark above and light below (8408, 3089). A flat disc on the leather whose directions are those of a hollow, so nothing needs to be cut
+  const hollow = (z, y) => { const R = 0.014, g = place(new THREE.RingGeometry(0.0004, R, 24, 7).translate(z, y, T + 0.0003), T), p = g.attributes.position, n = g.attributes.normal, f = new THREE.Vector3().fromBufferAttribute(n, 0), o = new THREE.Vector3(x(y) - 0.0003, y, z), v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).sub(o); const r = v.length() / R, slope = 0.80 * Math.sin(Math.PI * Math.min(1, r)) ** 1.3; v.normalize().multiplyScalar(-slope).add(f).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; };
+  const at = [[0, 0.036], [-0.55, 0.036], [0.55, 0.036], ...[-1, 1].flatMap((s) => [[s * (hw - 0.121), 0.036], [s * (hw - 0.152), 0.098]])].map(([z, d]) => hollow(z, top(z) - d));      // the pairs at the ends: 3079 and 3089, 1 cm apart
   const roll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z) => new THREE.Vector3(x(low(z)) + T * 0.62, low(z) + 0.0020, z))), 110, 0.0080, 12, false);
   return { board: mergeAt([[board(low, T, T, 0.004), [0, 0, 0]], ...at.map((g) => [g, [0, 0, 0]])]), liner: board(() => grey, T + 0.012, 0.0125, 0.002, (z) => low(z) + 0.030), piping: roll };
 }
@@ -213,14 +216,14 @@ export function duvet({ x0, top }) {
 const _cloth = new Map();
 /** The black shams (3079, 3083, 3085): 61.6 cm of plush between the borders, five thin quilting seams, 10.3 cm from one to the next (measured in all three photos): six panels. The picture spans two. */
 const PANEL = 0.616 / 6;
-/** 'stripe': grey-on-white ticking at 7.5 mm (3085); 'sheet': light mauve-grey fitted sheet; 'black': plush of the shams */
+/** 'stripe': grey-on-white ticking, 8.9 mm from stripe to stripe (3083: 8.7 to 9.8 in four places, 3085: 8.8 in the middle of eight); 'sheet': light mauve-grey fitted sheet; 'black': plush of the shams */
 export function clothMat(kind) {
   if (_cloth.has(kind)) return _cloth.get(kind);
   const crumple = farSet('clothCrumple', 256, 256, 'clothCrumple', [], { roughness: false }).normalMap;      // soft creases, 0.45 m per tile
   let map = null, color = 0xffffff, rough = 0.93, k = 0.35;
   if (kind === 'stripe') {
-    map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // 60 mm tile: 8 stripes, yarn-dyed with white flecks
-    map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
+    map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // one tile: 8 stripes, yarn-dyed with white flecks
+    map = map.clone(); map.repeat.set(1 / 0.071, 1 / 0.071); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
   } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x2d2d2d; rough = 0.7; k = 1; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
   const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);

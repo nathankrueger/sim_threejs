@@ -1,12 +1,11 @@
 // Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js).
 // A white bow handle inside the shaft, above the blinds, swings down and pushes the lid up to 3 detents
-// (15/30/45°): oval bar, rounded corners, ends curling outward into the side linkages (3078, user sketch). Inside: white frame, pleated
-// blackout blind (driver side) and pale pleated flyscreen (passenger side) that slide LEFT↔RIGHT (along Z) from
-// opposite sides and clip together anywhere (e.g. half & half).
+// (15/30/45°): oval bar, rounded corners, ends curling outward into the side linkages (3078, user sketch). What one sees of it from
+// the bed, frame, blackout blind and flyscreen: heki-inside.js.
 import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { roundedRectShape, rbox, mergeGeometries } from '../../core/geom.js';
+import { rbox } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
@@ -17,35 +16,7 @@ import { roofYAt, roofSlopeAt } from './shell.js';
 import { lieOnRoof } from './roof-bed.js';
 import { hekiLid, hekiFoot, HINGE } from './heki-lid.js';
 import { markDynamic } from './merge.js';
-
-/** Accordion pleat panel spanning width (along local Z) w, height (along X) h. */
-class ZPleat {
-  constructor(maxW, h, n, material) {
-    this.maxW = maxW; this.h = h; this.n = n; this.foldW = (maxW / n) * 1.05;
-    this.geo = new THREE.BufferGeometry();
-    const rows = 2 * n + 1;
-    this.pos = new Float32Array(rows * 2 * 3);
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    const idx = [];
-    for (let r = 0; r < rows - 1; r++) { const a = r * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
-    this.geo.setIndex(idx);
-    this.mesh = new THREE.Mesh(this.geo, material);
-    this.mesh.frustumCulled = false;
-    this.set(0, 1);
-  }
-  /** width w extending from z=0 toward dir (±1). */
-  set(w, dir) {
-    const n = this.n, rows = 2 * n + 1;
-    const span = Math.max(0.02, w) / (2 * n); // stowed stack ≈ 20 mm in the side channel
-    const amp = Math.sqrt(Math.max(0, (this.foldW / 2) ** 2 - span ** 2));
-    for (let r = 0; r < rows; r++) {
-      const z = dir * r * span, y = -(r % 2) * amp;
-      for (let c = 0; c < 2; c++) { const i = (r * 2 + c) * 3; this.pos[i] = (c - 0.5) * this.h; this.pos[i + 1] = y; this.pos[i + 2] = z; }
-    }
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.computeVertexNormals();
-  }
-}
+import { buildHekiInside } from './heki-inside.js';
 
 export function buildHeki(app, group) {
   const H = OPENINGS.roof.heki;
@@ -72,38 +43,8 @@ export function buildHeki(app, group) {
   const SL = 0.225, SZ = 0.3950, PIN = [0.107, 0.071], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
   for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0380, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(PIN[0] - HINGE.x, PIN[1] - HINGE.y, s * SZ) }); }
 
-  // interior frame on the (sloped) ceiling
-  const inner = new THREE.Group();
-  inner.position.y = ceilAt - yR - 0.004;
-  root.add(inner);
-  const HR = 0.036;                                                        // corner radius of the opening before its rounded lip (3078)
-  const ifs = roundedRectShape(sx + 0.136, sz + 0.136, 0.058); ifs.holes.push(roundedRectShape(sx + 0.006, sz + 0.006, HR, { path: true }));
-  const ifg = new THREE.ExtrudeGeometry(ifs, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: 0, bevelSegments: 6, curveSegments: 12 });
-  ifg.rotateX(Math.PI / 2); ifg.translate(0, -0.012, 0);                  // rounded lip toward the bed, back against the ceiling
-  // frame and shaft belong to the cabin's light, whole: the ceiling's line runs across them (8408)
-  const inWhite = cabinMats().white, iframe = new THREE.Mesh(ifg, inWhite); iframe.castShadow = iframe.receiveShadow = true;
-  iframe.name = 'hekiInnerFrame'; inner.add(iframe);
-  // perforated vent inserts: a long one in the rear member, a short one in each side (3078, 8408)
-  // one tile holds one hole: 1.5 mm wide, every 3.4 mm, ten rows; the rows end half a step before the edge. A hairline joint in the middle of the long one
-  const vents = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#dedcd5'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#85827c'; g.beginPath(); g.arc(32, 32, 0.00078 / 0.0034 * 64, 0, 7); g.fill();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    const strip = (len, w, vx, vz, turn) => { const q = new THREE.PlaneGeometry(len, w), uv = q.attributes.uv, nu = Math.round(len / 0.0034), nv = Math.round(w / 0.0034); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv); return q.rotateZ(turn).rotateX(Math.PI / 2).translate(vx, -0.0462, vz); };
-    const m = new THREE.Mesh(mergeGeometries([strip(sz * 0.80, 0.034, -(sx / 2 + 0.036), 0, Math.PI / 2), strip(sx * 0.34, 0.030, 0, sz / 2 + 0.036, 0), strip(sx * 0.34, 0.030, 0, -(sz / 2 + 0.036), 0), (() => { const q = strip(0.034, 0.0007, -(sx / 2 + 0.036), 0, 0).translate(0, -0.0002, 0); for (let i = 0; i < 4; i++) q.attributes.uv.setXY(i, 0.5, 0.5); return q; })()]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.receiveShadow = true; m.name = 'hekiVent'; inner.add(m); return [m];
-  })();
-  // light-shaft lining: closes the cut through the roof sandwich between the inner frame and the
-  // outer curb (without it you looked sideways out through the roof edge and the dome seemed open)
-  // one continuous wall with rounded corners, flush with the opening of the inner frame (3078). It stands in front of the curb up to the glass: the curb's own
-  // inside is lit as outdoors and showed as a dark blue band (8408)
-  {
-    const y0 = inner.position.y - 0.013, y1 = 0.0565, P = roundedRectShape(sx - 0.0184, sz - 0.0184, HR - 0.012).getPoints(8), Q = P.filter((p, i) => p.distanceTo(P[(i + 1) % P.length]) > 1e-5);
-    const pos = [], nor = [], idx = [], n = Q.length, c = HR - 0.012, hx = sx / 2 - 0.0092 - c, hz = sz / 2 - 0.0092 - c;
-    for (const p of Q) { const dx = Math.sign(p.x) * Math.max(0, Math.abs(p.x) - hx), dz = Math.sign(p.y) * Math.max(0, Math.abs(p.y) - hz), l = Math.hypot(dx, dz) || 1; for (const y of [y0, y1]) { pos.push(p.x, y, p.y); nor.push(-dx / l, 0, -dz / l); } }
-    const area = Q.reduce((s2, p, i) => { const q = Q[(i + 1) % n]; return s2 + p.x * q.y - q.x * p.y; }, 0);
-    for (let i = 0; i < n; i++) { const a = i * 2, d = ((i + 1) % n) * 2; idx.push(...(area > 0 ? [a, d, a + 1, d, d + 1, a + 1] : [a, a + 1, d, d, a + 1, d + 1])); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 2)); g.setIndex(idx);
-    iframe.geometry = mergeGeometries([ifg, g.toNonIndexed().translate(0, -inner.position.y, 0)]);      // one piece with the frame
-  }
+  // frame, blinds and shaft under it: heki-inside.js. The shaft stands in front of the curb up to the glass: the curb's own inside is lit as outdoors and showed as a dark blue band (8408)
+  const { inner, fixed, moving, blindAct, flyAct, setBlind, setFly, label: blindLabel } = buildHekiInside(app, root, { y: ceilAt - yR, yGlass: 0.0565 }), inWhite = cabinMats().white;
   // bow handle, pivoted on the lid's sides halfway back; it lies flat under the glass when the lid is shut
   const handle = new THREE.Group(); handle.name = 'hekiHandle';
   const PX = -0.015, ZF = sz / 2 - 0.034, xg = -(sx / 2 - 0.040) - PX;       // pivot x, foot z, grip x (from the pivot)
@@ -131,37 +72,7 @@ export function buildHeki(app, group) {
     for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, 0, -sd * 0.0034); pl.add(sc); }
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.018, 16).rotateX(Math.PI / 2), mat('plasticGrey')); pin.position.set(0, 0, sd * (ZF + 0.014)); handle.add(pin); linkMeshes.push(pin);
   }
-  // blinds: looking forward, the blackout comes from the left (driver, -Z), its rail with the two printed labels; the flyscreen from the right (3078, 8408)
-  const bh = sx - 0.02;
-  const blackout = new ZPleat(sz - 0.01, bh, Math.round(sz / 0.022), new THREE.MeshStandardMaterial({ color: 0xe5ded0, roughness: 0.85, side: THREE.DoubleSide, flatShading: true }));
-  blackout.mesh.position.set(0, -0.03, -sz / 2 + 0.005); inner.add(blackout.mesh);
-  const fly = new ZPleat(sz - 0.01, bh, Math.round(sz / 0.022), new THREE.MeshStandardMaterial({ color: 0xd9d7d0, roughness: 0.9, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
-  fly.mesh.position.set(0, -0.036, sz / 2 - 0.005); inner.add(fly.mesh);
-  const RW = 0.040;                                                        // end rails are wide and flat (3078)
-  const railB = rbox(bh + 0.012, 0.010, RW, mat('plasticWhite'), { r: 0.003 }); inner.add(railB);
-  { const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#8b8a86'; for (const lx of [6, 262]) for (let r = 0; r < 13; r++) g.fillRect(lx, 8 + r * 11.4, 232 * (r % 5 === 4 ? 0.55 : 0.9 + 0.1 * Math.sin(r * 7)), 5);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.026), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lb.rotation.x = Math.PI / 2; lb.position.set(-bh * 0.30, -0.0054, 0); lb.userData.noPick = true; railB.add(lb); }
-  const railF = rbox(bh + 0.012, 0.010, RW, mat('plasticWhite'), { r: 0.003 }); inner.add(railF);
-  const dip = mat('plasticWhite').clone(); dip.name = 'railRecess'; dip.color.multiplyScalar(0.80);      // finger recesses in the rails' own plastic, a little shaded (8408)
-  for (const rl of [railB, railF]) { const gr = rbox(0.085, 0.002, 0.010, dip, { r: 0.0009 }); gr.position.set(bh * 0.06, -0.0050, 0); gr.userData.noPick = true; rl.add(gr); }
-  markDynamic(hinge, handle, blackout.mesh, fly.mesh, railB, railF, stays.map((q) => q.st));
-  const st = { blind: 0, fly: 0 };
-  const applyBlinds = () => {
-    const W = sz - 0.012 - 2 * RW;   // the two rails meet edge to edge
-    blackout.set(st.blind * W, 1);
-    fly.set(st.fly * W, -1);
-    blackout.mesh.visible = st.blind > 0.012; fly.mesh.visible = st.fly > 0.012;
-    railB.position.set(0, -0.032, -sz / 2 + 0.006 + RW / 2 + st.blind * W);
-    railF.position.set(0, -0.038, sz / 2 - 0.006 - RW / 2 - st.fly * W);
-  };
-  const blindAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { st.blind = t * 0.995; applyBlinds(); } });
-  const flyAct = new Actuator({ duration: 1.4, ease: ease.inOut, apply: (t) => { st.fly = t * 0.995; applyBlinds(); } });
-  const setBlind = (t) => { blindAct.set(t); if (flyAct.target + t > 1) flyAct.set(1 - t); };
-  const setFly = (t) => { flyAct.set(t); if (blindAct.target + t > 1) blindAct.set(1 - t); };
-  applyBlinds(); blackout.mesh.castShadow = true;
-  // closing the pleated blind darkens the bed, the insect screen takes little (user)
-  (app.daylight ||= {}).heki = () => (1 - 0.95 * st.blind) * (1 - 0.2 * st.fly);
+  markDynamic(hinge, handle, moving, stays.map((q) => q.st));
   const lidAct = new Actuator({
     duration: 1.6, ease: ease.linear,
     apply: (t) => {
@@ -178,7 +89,7 @@ export function buildHeki(app, group) {
   const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
   const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
   const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };
-  registerInteractable([lid, lidFrame, pane, grip, curb, clips, iframe, ...linkMeshes, ...vents], {
+  registerInteractable([lid, lidFrame, pane, grip, curb, clips, ...linkMeshes, ...fixed], {
     id: 'heki', label: 'Heki skylight (over bed)', group: 'Bed',
     action: () => { const i = detIdx(); toDet(i >= 3 ? 0 : i + 1); },
     state: () => `${lidAct.moving ? 'Moving…' : ['Closed', 'Vent 15°', '30°', 'Open 45°'][detIdx()]} · ${blindLabel()}`,
@@ -189,23 +100,6 @@ export function buildHeki(app, group) {
       { label: 'Screen', action: () => setFly(flyAct.target > 0.5 ? 0 : 1) },
       { label: '½ + ½', action: () => { blindAct.set(0.5); flyAct.set(0.5); } },
     ],
-  });
-  const blindLabel = () => {
-    const b = blindAct.target, f = flyAct.target;
-    if (b > 0.95) return 'blackout closed'; if (f > 0.95) return 'flyscreen closed';
-    if (b > 0.05 && f > 0.05) return `${Math.round(b * 100)}% blackout / ${Math.round(f * 100)}% screen`;
-    if (b > 0.05) return `blackout ${Math.round(b * 100)}%`; if (f > 0.05) return `screen ${Math.round(f * 100)}%`;
-    return 'blinds open';
-  };
-  registerInteractable([blackout.mesh, railB], {
-    id: 'heki.blackout', label: 'Heki blackout blind', group: 'Bed',
-    action: () => setBlind(blindAct.target > 0.5 ? 0 : 1), state: () => `${Math.round(blindAct.target * 100)}% closed`,
-    verb: () => (blindAct.target > 0.5 ? 'Slide open' : 'Slide closed'), extra: [{ label: 'Half', action: () => setBlind(0.5) }],
-  });
-  registerInteractable([fly.mesh, railF], {
-    id: 'heki.screen', label: 'Heki flyscreen', group: 'Bed',
-    action: () => setFly(flyAct.target > 0.5 ? 0 : 1), state: () => `${Math.round(flyAct.target * 100)}% closed`,
-    verb: () => (flyAct.target > 0.5 ? 'Slide open' : 'Slide closed'), extra: [{ label: 'Half', action: () => setFly(0.5) }],
   });
   return { lidAct, blindAct, flyAct };
 }

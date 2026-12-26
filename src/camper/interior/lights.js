@@ -61,7 +61,7 @@ export function buildLights(ctx) {
     return createLight({ id, label, group, parent: g, position: lens.position.toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xf4f6ff, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, collar, base, btn] });
   };
   // Bed reader (3079, 3083, 3084, 3089; all silver: user): a domed steel plate screwed to the linen in the corner between window trim and nose, a short straight arm from its upper half,
-  // and right in front of the plate a polished barrel that hangs nearly straight down. A flat strap carries a wide ring under it; between barrel and ring one sees the glass reflector of the
+  // and right in front of the plate a brushed barrel that hangs nearly straight down. A flat strap carries a wide ring under it; between barrel and ring one sees the glass reflector of the
   // bulb. It throws its light down the wall. A black cord hangs free from the plug under the plate, over the front lid and its corner, down behind the pillow.
   const bedReader = (id, label, side, [cx, cy]) => {
     const g = new THREE.Group(); g.userData.static = true; g.name = 'bedReader'; root.add(g);
@@ -73,7 +73,7 @@ export function buildLights(ctx) {
     const top = W(0.006, 0.036, 0.086), dir = W(0.023, -0.022, 0.097).sub(top).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP.clone().negate(), dir), at = (t) => top.clone().addScaledVector(dir, t);      // its axis: 17 degrees toward the nose
     bar(W(0.002, 0.020, 0.014), W(0.005, 0.0290, 0.078), 0.0040, nickel);
     // along the axis, y up: a closed barrel 3 cm across and 5 long, open below; the ring under it
-    const body = put(mergeAt([[lathe([[0, 0.0020], [0.0132, 0.0016], [0.0148, 0], [0.0150, -0.0020], [0.0150, -0.0480], [0.0142, -0.0484], [0.0138, -0.0440]], 32), [0, 0, 0]], [lathe([[0.0272, -0.0560], [0.0284, -0.0556], [0.0288, -0.0572], [0.0288, -0.0664], [0.0282, -0.0680], [0.0270, -0.0676], [0.0272, -0.0560]], 40), [0, 0, 0]]]), chrome, top, q);
+    const body = put(mergeAt([[lathe([[0, 0.0020], [0.0132, 0.0016], [0.0148, 0], [0.0150, -0.0020], [0.0150, -0.0480], [0.0142, -0.0484], [0.0138, -0.0440]], 32), [0, 0, 0]], [lathe([[0.0272, -0.0560], [0.0284, -0.0556], [0.0288, -0.0572], [0.0288, -0.0664], [0.0282, -0.0680], [0.0270, -0.0676], [0.0272, -0.0560]], 40), [0, 0, 0]]]), mat('satinNickel'), top, q);      // brushed and dark like the plate: chrome shone white in its own light (3079, 3083)
     { const s = new THREE.Group(); s.position.copy(top); s.quaternion.copy(q); s.userData.static = true; g.add(s); const f = new THREE.Mesh(mergeAt([[boxGeo(0.0024, 0.0470, 0.0110, { r: 0.0008, tile: 1 }), [0.0162, -0.0235, 0]], [boxGeo(0.0136, 0.0020, 0.0110, { r: 0.0008, tile: 1 }), [0.0220, -0.0468, 0]], [boxGeo(0.0024, 0.0200, 0.0110, { r: 0.0008, tile: 1 }), [0.0286, -0.0560, 0]]]), nickel); f.castShadow = true; s.add(f); }
     // the bulb: a cone of small facets (its picture), bright in the middle
     const cone = lathe([[0.0136, -0.0440], [0.0190, -0.0490], [0.0236, -0.0560], [0.0250, -0.0620], [0.0246, -0.0640]], 32);

@@ -43,11 +43,8 @@ export const K = {
   bulkX: 1.305,                     // front wall, room side: bed opening, radio, cab-thru window all in this plane
   bedEdgeX: 1.335,                  // front wall, bed side
   partX: [-0.432, -0.420],          // wallpapered partition between the fridge column and the range (5576, 3091)
-  bedOpenZ: [-0.699, 0.661],        // bed opening, inside the wood trim (3085, 3119, 3109)
-  bedOpenTop: 3.280,
-  // the opening is low only in the middle, where you climb in; on both sides its sill steps up: right over the counter end (3085),
-  // left over the dinette bench, the post standing right at the bench's aisle end (3105; user)
-  bedNotch: { z: 0.465, zl: -0.198, y: 0.180 },
+  bedOpenZ: [-0.6905, 0.6445],      // bed opening, inside its wood (3085, 3119, 3121); its outline with the steps on both sides: bed/opening.js
+  bedPostZ: -0.212,                 // outer edge of that wood beside the dinette bench: the post that stands at the bench's aisle end (3105; user)
   bathX1: -0.636,                   // bath front wall plane
   bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 4 cm further out (bath/index.js)
   bathFloor: 1.600,
@@ -107,7 +104,7 @@ function stripeTex() {
 
 /** Solid Greystokes oak: doors, drawer fronts, frames, trim. */
 export const wood = () => mat('greystokes');
-/** The same oak, stained darker: round the bed opening (3085). */
+/** The same oak, stained darker: faces of the upper cabinets (6178, 2340, 5576). */
 export const woodDark = () => mat('greystokesDark');
 /** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
 export const ply = () => mat('greystokesPly');
@@ -504,7 +501,7 @@ export function liftDoor(o) {
   }
   // open it stands straight out under the padded roof roll (3091): the concealed hinges drop it by its own thickness as it swings
   const max = o.maxAngle ?? THREE.MathUtils.degToRad(o.hingeOnFace ? 100 : 90), drop = o.drop ?? (o.hingeOnFace ? 0 : t + 0.005), zc = o.z ?? FRONT_GAP;
-  const places = [-1, 1].map((q) => q * (w / 2 - Math.min(0.11, Math.max(w * 0.2, 0.076)))), hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, places, { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1 }), behind = hinges?.back ?? pivot;
+  const places = [-1, 1].map((q) => q * (w / 2 - Math.min(0.11, Math.max(w * 0.2, 0.076)))), hinges = o.hingeOnFace ? null : concealedHinges(o.run, pivot, places, { lift: true, x: (o.x0 + o.x1) / 2, y: o.y1, over: o.over }), behind = hinges?.back ?? pivot;
   if (hinges) punch(door, places.map((k) => [k, h / 2 - 0.0225]), -t / 2);
   if (o.pull !== false && !o.hingeOnFace) pullScrews(behind, o.pull?.x ?? 0, -h + (o.pull?.fromBottom ?? 0.035), o.pull?.len ?? PULL, false);
   if (o.catches) { const [e, d] = o.catches; rollerCatch(o.run, behind, { x: o.x1 - e, y: o.y0 + 0.050, at: [w / 2 - e, -h + 0.050, 0], wall: [d, 0] }); }      // one, low on the viewer's right (3091, 3109): so far from the door's end, and from there to the opening's edge
