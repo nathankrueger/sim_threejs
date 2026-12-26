@@ -110,38 +110,37 @@ function tallColumn(ctx, goodsIn) {
   const col = makeRun(root, '-z', K.KF);
   const [cx0, cx1] = L(K.xR - 0.008, KITCHEN.fridgeX[1] + 0.004);
   const colTop = K.ceil(0, K.KF) + 0.005, doorTop = 3.278;         // plain fascia, 11 cm, from the door tops to the ceiling (3092, 3108, 5576)
-  const [fbx0, fbx1] = L(...KITCHEN.fridgeX);
-  const [px0, px1] = L(...KITCHEN.pantryX);
+  const [px0, px1] = L(...KITCHEN.pantryFronts), LAP = 0.012, [ox0, ox1] = [px0 + LAP, px1 - LAP], [ux0, ux1] = [0.4510, 1.0220];      // pantry: its fronts and the openings behind them; the drawer under the fridge
   const [qx0, qx1] = L(...KITCHEN.wardX);
   const [cb0, cb1] = L(...KITCHEN.cubby.x);
   const fridgeY = [1.852, 3.274];                                  // the fridge stands on a high plain drawer: 16 cm, over a panel to the floor (6518)
-  const fDrawerY = [1.648, 1.788];
-  // three equal drawers, 32 cm each, under a door of 64 cm (3092)
-  const pDrawers = [[1.638, 1.936], [1.974, 2.282], [2.320, 2.618]];
-  const pUpperY = [2.660, doorTop - 0.02], capT = (z) => K.ceil(0, K.KF - z) - 0.006;
+  // openings; the fronts lap over them by 12 mm. Three equal drawers, 31 cm each, under a door of 61 cm (3092, 5576, 3122, 6518 unrolled onto their plane)
+  const fDrawerY = [1.680, 1.811];
+  const pDrawers = [[1.679, 1.977], [2.017, 2.304], [2.343, 2.630]];
+  const pUpperY = [2.668, doorTop - 0.02], capT = (z) => K.ceil(0, K.KF - z) - 0.006;
   const wardY = [KITCHEN.ctlTopY + 0.03, doorTop - 0.02];
   faceFrame(col, cx0, cx1, Y_FOOT, colTop, [
-    [fbx0 + 0.013, fbx1 - 0.013, fridgeY[0] + 0.010, doorTop - 0.02],      // the fridge's black surround covers its edge all round: no slot beside or under it
-    [fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1]],
-    [px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1]],
-    ...pDrawers.map(([a, b]) => [px0 + 0.015, px1 - 0.015, a, b]),
+    [-KITCHEN.fridgeFrame[1] + 0.005, -KITCHEN.fridgeFrame[0] - 0.012, fridgeY[0] + 0.010, doorTop - 0.02],      // the fridge's black surround covers its edge all round: no slot beside or under it
+    [ux0 + LAP, ux1 - LAP, fDrawerY[0], fDrawerY[1]],
+    [ox0, ox1, pUpperY[0], pUpperY[1]],
+    ...pDrawers.map(([a, b]) => [ox0, ox1, a, b]),
     [qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1]],
     [cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1]],
   ]);
   footLine(col, cx0 + 0.001, -(K.xR + 0.497), K.F + 0.0145);      // it ends where the door mat begins (3122, 3069)
   // the band under the ceiling is three sheets: their joints stand over the rear edges of the fridge and of the pantry (5576, 3108)
   for (const x of [KITCHEN.fridgeX[0], KITCHEN.pantryX[0]]) slab(col, [-x - 0.0011, doorTop + 0.004, -0.002], [-x + 0.0011, colTop - 0.004, 0.0005], lmat('edgeDark'), { grain: 'y', cast: false }).name = 'bandJoint';
-  carcass(col, fbx0 + 0.02, fbx1 - 0.02, fDrawerY[0], fDrawerY[1], DEEP);
-  carcass(col, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], DEEP, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });   // open from top to bottom: no cabinet in this camper has shelves (user; 3108)
-  pDrawers.forEach(([a, b]) => carcass(col, px0 + 0.015, px1 - 0.015, a, b, DEEP));
+  carcass(col, ux0 + LAP, ux1 - LAP, fDrawerY[0], fDrawerY[1], DEEP);
+  carcass(col, ox0, ox1, pUpperY[0], pUpperY[1], DEEP, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });   // open from top to bottom: no cabinet in this camper has shelves (user; 3108)
+  pDrawers.forEach(([a, b]) => carcass(col, ox0, ox1, a, b, DEEP));
   carcass(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], DEEP, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });
   carcass(col, cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1], 0.24, [], { mat: matTiled('wallpaper', 1, 1) });
-  const pantry = goodsIn(col), wardrobe = goodsIn(col); pantryGoods(pantry.g, px0 + 0.015, px1 - 0.015, pUpperY[0], pUpperY[1], DEEP); wardrobeGoods(wardrobe.g, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], DEEP);
+  const pantry = goodsIn(col), wardrobe = goodsIn(col); pantryGoods(pantry.g, ox0, ox1, pUpperY[0], pUpperY[1], DEEP); wardrobeGoods(wardrobe.g, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], DEEP);
 
-  drawer({ run: col, x0: fbx0 + 0.008, x1: fbx1 - 0.008, y0: fDrawerY[0] - 0.012, y1: fDrawerY[1] + 0.012, depth: 0.48, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
+  drawer({ run: col, x0: ux0, x1: ux1, y0: fDrawerY[0] - LAP, y1: fDrawerY[1] + LAP, depth: 0.48, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
   // pantry: upper door hinged on its rear edge (viewer's right) + 3 Baltic-birch drawers
-  pantry.doors[0] = hingedDoor({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + 0.012, hinge: 'right', over: 0.011, catches: 'side', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { vertical: true, x: -(px1 - px0 - 0.008 - 0.030), y: -(pUpperY[1] - pUpperY[0]) / 2 + 0.325 } });
-  pDrawers.forEach(([a, b], i) => drawer({ run: col, x0: px0 + 0.004, x1: px1 - 0.004, y0: a - 0.012, y1: b + 0.012, depth: 0.5, boxX: [px0 + 0.028, px1 - 0.028], boxY: [Math.max(a, K.W) + 0.008, b - 0.045], id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry' }));
+  pantry.doors[0] = hingedDoor({ run: col, x0: px0, x1: px1, y0: pUpperY[0] - 0.01, y1: pUpperY[1] + LAP, hinge: 'right', over: LAP, catches: 'side', id: 'entry.pantryUpper', label: 'Pantry door', group: 'Entry', pull: { vertical: true, x: -(px1 - px0 - 0.030), y: 0 } });
+  pDrawers.forEach(([a, b], i) => drawer({ run: col, x0: px0, x1: px1, y0: a - LAP, y1: b + LAP, depth: 0.5, boxX: [ox0 + 0.013, ox1 - 0.013], boxY: [Math.max(a, K.W) + 0.008, b - 0.045], id: `entry.pantryDrawer${i + 1}`, label: `Pantry drawer ${['(bottom)', '(middle)', '(top)'][i]}`, group: 'Entry' }));
   // (the right one stops where its pull would touch the entry door: 3071)
   // wardrobe: double doors meeting in the middle, the same pulls as everywhere, side by side at the seam (3068, 3092)
   const cw = (qx1 - qx0) / 2;

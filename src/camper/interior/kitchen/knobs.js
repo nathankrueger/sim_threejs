@@ -7,7 +7,7 @@ import { fMark } from './furrion.js';
 
 const R = 0.0241, V2 = (x, y) => new THREE.Vector2(x, y), RAD = Math.PI / 180;
 /** middles of the knobs from the panel's middle, viewer's left to right: the first gap is wider, 107 mm instead of 90 (3101, 6178, 3098, 3099) */
-export const KNOB_X = [-0.2005, -0.0940, -0.0035, 0.0870, 0.1775];
+export const KNOB_X = [-0.2005, -0.0940, -0.0035, 0.0870, 0.1790];
 /** how far each part of a knob stands out of the panel: ring, skirt, grip. Read from straight above in 3099 and again in 3098: 34 mm in all */
 const RING = 0.0087, SKIRT = 0.0111, GRIP = 0.0193, END = 0.0343;
 /** their height on the panel, from its middle; where the round switch stands beside them */

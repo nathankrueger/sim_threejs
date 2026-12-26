@@ -75,8 +75,8 @@ export function pantryGoods(run, x0, x1, y0, y1, depth) {
   const strap = (pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, 'centripetal'), 40, 0.0085, 6).scale(1, 1, 1);
   put(run, join([strap([[x0 + 0.090, y + 0.400, -0.180], [x0 + 0.112, y + 0.300, -0.140], [x0 + 0.112, y + 0.170, -0.130], [x0 + 0.095, y + 0.050, -0.150], [x0 + 0.120, y + 0.012, -0.180]]), strap([[x0 + 0.090, y + 0.390, -0.290], [x0 + 0.110, y + 0.260, -0.300], [x0 + 0.105, y + 0.100, -0.290], [x0 + 0.150, y + 0.014, -0.260]])]), std('strap', 0x232326, 0.95), 'daypackStraps');
   put(run, at(boxGeo(0.012, 0.300, 0.200, { r: 0.004 }), x0 + 0.112, y + 0.155, -0.400), std('panelWhite', 0xd8d8d4, 0.5), 'whitePanel');
-  put(run, join([coil(x1 - 0.095, y + 0.0075, -0.190, 0.062, 0.070, 0.047, 5, 0.0032, 21), coil(x1 - 0.085, y + 0.0067, -0.300, 0.050, 0.055, 0.034, 4, 0.0024, 27)]), std('cables', 0x111113, 0.6), 'cables');
-  put(run, new THREE.SphereGeometry(0.031, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.95, 0.95, 1.5).translate(x1 - 0.075, y + 0.0055, -0.110), std('mouse', 0x17181a, 0.4), 'mouse');
+  put(run, join([coil(x1 - 0.074, y + 0.0075, -0.190, 0.062, 0.070, 0.047, 5, 0.0032, 21), coil(x1 - 0.070, y + 0.0067, -0.300, 0.050, 0.055, 0.034, 4, 0.0024, 27)]), std('cables', 0x111113, 0.6), 'cables');
+  put(run, new THREE.SphereGeometry(0.031, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.95, 0.95, 1.5).translate(x1 - 0.064, y + 0.0055, -0.110), std('mouse', 0x17181a, 0.4), 'mouse');
 }
 
 /** colour-block box fronts: popcorn, crackers, a pale box (no lettering) */

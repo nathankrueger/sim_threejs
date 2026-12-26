@@ -88,7 +88,7 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - Drawers run on slim zinc slides along the lower edge of their sides; pulled out, a middle piece shows half the way (3108).
 - Roller catches with a small strike on the back of the door: pantry (3108), wardrobe (3071), lift-up doors (3091, 3109), closet beside the bed (3081), cubby under the TV (3080); a brown one in the remote cubby (3070). No photo shows the others from behind: left out there.
 - Over the hood: the small door ends at y 3.082, the hood's steel lip runs from 3.024 to 3.065 and its underside falls 7.3 cm from there to the wall (6178, 3091).
-- Pantry column: door 64 cm tall over three equal drawers of 32 cm. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
+- Pantry column: door 61 cm tall and 28.6 wide over three equal drawers of 31 cm, 3 to 4 cm of dark panel on either side. Wardrobe doors end 83 cm above the floor; controls and the small cubby are below them.
 - Framed doors: the panel lies 9.5 mm behind the face of its frame, and 4.5 mm behind the back (3122, 3068, 3070, 3083).
 - Uppers open flat out under the padded roof roll, on concealed nickel hinges with gas struts (3091, 3109).
 - Hinges: one kind on every door (`hinge.js`, after 3108): cup sunk into the door, wing plate with a folded rim, channel arm that bends with the door, plate with two screws on the frame's edge. Drawn only while the door is open.

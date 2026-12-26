@@ -11,8 +11,10 @@ export const KITCHEN = {
   hoodDoorL: 0.142,                         // left edge of the small door over the hood (6178)
   ctlX: [K.xR, -1.385],
   wardX: [-1.958, -1.385],                  // the wardrobe's doors end a hand's breadth in front of the rear wall
-  pantryX: [-1.385, -1.057],                // 30 cm door and drawers
-  fridgeX: [-1.057, K.partX[0]],            // 61 cm
+  pantryX: [-1.385, -1.057],
+  pantryFronts: [-1.352, -1.066],           // its door and drawers, 28.6 cm wide: on either side of them 3 to 4 cm of dark panel show (3092, 3122, 5576, 6518)
+  fridgeX: [-1.057, K.partX[0]],            // the fridge's bay
+  fridgeFrame: [-1.024, -0.440],            // the fridge itself with its black surround (6518, 3092, 3108)
   stripX: [K.partX[1], -0.3525],            // sliver of counter between the partition and the range (2817, 3098)
   rangeX: [-0.3525, 0.1805],                // body of the range, 21". Its middle was read off burners, panes and mouth in 3098, 3099, 3100 and 3101 beside the simulator: 1.2 cm further forward than before
   // counter front, rear to front: door pair 51 cm, tray front 42.5, switch panel 8.5, forward drawer 45 (6178, 2338, 5576, 3096 unrolled onto the fronts' plane, within 5 mm)
