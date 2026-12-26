@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 export async function openRig(qs = '&nophoto&nogi&noprobe&nomirror&noao&q=low', viewport = { width: 320, height: 200 }, patience = +(process.env.PATIENCE || 110000), before = null, given = undefined) {
   const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'silent' });
   await server.listen();
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] });
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] }).catch(async (e) => { await server.close(); throw e; });
   const { dpr = 1, ...size } = viewport, page = await browser.newPage({ viewport: size, deviceScaleFactor: dpr });
   const errors = [], logs = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
   if (before) await page.addInitScript(before, given); const bare = /&hud\b/.test(qs) ? '?hud' : '?nohud';
