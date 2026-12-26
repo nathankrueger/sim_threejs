@@ -71,7 +71,14 @@ export function dumpTank(tank, open, dt) {
   sys[tank] = Math.max(0, sys[tank] - dt * (tank === 'black' ? 0.6 : 0.4)); // gal/s
 }
 
-let acc = 0;
+/**
+ * A thermostat: starts when it is needed, goes on until there is some to spare, and rests until it is needed again. Without the gap between the two the furnace went on and off at every picture once
+ * the room was warm: its blower never stopped and its burner never lit again; and the water heater's flame flashed up for one picture every second.
+ */
+const calls = (running, needed, enough) => (running ? !enough : needed);
+const HOT = 138, COOLED = 120;      // °F, water heater: burner off, burner on again (the lower one is inferred)
+
+let acc = 0, element = false;       // element: the water heater's electric one is on
 export function tickSystems(dt, { sunElevation = 0.5 } = {}) {
   // ---- water ----
   let gpmTotal = 0, hot = 0;
@@ -93,9 +100,9 @@ export function tickSystems(dt, { sunElevation = 0.5 } = {}) {
 
   // ---- water heater (6 gal): gas ~ 10,000 BTU, electric 1440 W ----
   const wh = sys.waterHeater;
-  wh.burning = wh.gas && hasPropane() && has12V() && wh.tempF < 138;
-  const elec = wh.electric && has120V() && wh.tempF < 138;
-  let heatRate = (wh.burning ? 0.32 : 0) + (elec ? 0.12 : 0); // °F per second (sped up for play)
+  wh.burning = wh.gas && hasPropane() && has12V() && calls(wh.burning, wh.tempF < COOLED, wh.tempF >= HOT);
+  element = wh.electric && has120V() && calls(element, wh.tempF < COOLED, wh.tempF >= HOT);
+  const heatRate = (wh.burning ? 0.32 : 0) + (element ? 0.12 : 0); // °F per second (sped up for play)
   wh.tempF += heatRate * dt * 6;
   wh.tempF -= (hot / 60) * dt * 14;                        // drawing hot water cools the tank
   wh.tempF += (55 - wh.tempF) * 0.0004 * dt;               // standby loss
@@ -105,8 +112,8 @@ export function tickSystems(dt, { sunElevation = 0.5 } = {}) {
   // ---- climate ----
   const t = sys.thermostat;
   const power12 = has12V();
-  sys.acRunning = power12 && has120V() && t.mode === 'cool' && sys.cabinF > t.setF - 0.5;
-  sys.furnaceRunning = power12 && hasPropane() && t.mode === 'heat' && sys.cabinF < t.setF + 0.5;
+  sys.acRunning = power12 && has120V() && t.mode === 'cool' && calls(sys.acRunning, sys.cabinF > t.setF, sys.cabinF <= t.setF - 0.5);
+  sys.furnaceRunning = power12 && hasPropane() && t.mode === 'heat' && calls(sys.furnaceRunning, sys.cabinF < t.setF, sys.cabinF >= t.setF + 0.5);
   const outside = sys.outsideF;
   sys.cabinF += (outside - sys.cabinF) * 0.002 * dt;              // envelope loss (R7 4-season)
   if (sys.acRunning) sys.cabinF -= 0.05 * dt;
