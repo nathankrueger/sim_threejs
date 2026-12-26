@@ -15,7 +15,7 @@ import { cabinMats } from './fans.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { lieOnRoof } from './roof-bed.js';
-import { hekiLid, hekiFoot, HINGE } from './heki-lid.js';
+import { hekiLid, hekiInner, hekiFoot, HINGE } from './heki-lid.js';
 import { markDynamic } from './merge.js';
 
 /** Accordion pleat panel spanning width (along local Z) w, height (along X) h. */
@@ -66,7 +66,7 @@ export function buildHeki(app, group) {
   const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x000000, roughness: 0.05, transparent: true, opacity: 0.04, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, specularIntensity: 1, clearcoat: 0.8, clearcoatRoughness: 0.04, depthWrite: false, side: THREE.DoubleSide });
   const { g: lidParts, frame: lidFrame, pane: lid } = hekiLid(lidMat); lidAt(lidParts);
   // inner glazing: a flat acrylic sheet under the bowed one (lifts with it)
-  const pane = lidAt(new THREE.Mesh(new THREE.PlaneGeometry(0.542, sz + 0.06).rotateX(-Math.PI / 2), lidMat), 0.009, 0.059); pane.renderOrder = 2; pane.name = 'hekiInnerPane';
+  const pane = lidAt(hekiInner(lidMat, 0.059), 0, 0.059);
   // two flat stays carry the open lid (inferred: no photo shows it open). Each is pinned to the side of the lid's frame halfway back and slides with its foot
   // on the curb; it keeps its length (tests/stays.test.mjs)
   const SL = 0.225, SZ = 0.3950, PIN = [0.107, 0.071], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
