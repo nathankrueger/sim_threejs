@@ -64,7 +64,7 @@ const LIP_T = 0.0045, PEBBLE = 0.16;                                         // 
  * door rests on, with black rubber on the ledge's inner lip. Local z 0 = wall skin. front: always to be seen, inner: only with the door open. joint: where its ends meet, with a screw.
  */
 export function mouldedFrame(w, h, r, { fw, ledge, joint = false, split = null, seed = 1, rubber = Math.min(0.0055, ledge * 0.60) }) {
-  const front = [], inner = [], zL = -0.014, q = rubber, seat = -ledge + q + 0.0012, skin = skinMat();
+  const front = [], inner = [], zL = -0.014, q = rubber, seat = split ? -ledge + q * 0.7 : -ledge + q + 0.0012, skin = skinMat();
   front.push(mesh(satin(joined([ringSweep(w, h, r, [...[[0, 0.0070], [0, 0.0088], [0.0012, CREST], [0.0040, CREST], [0.0056, CREST - 0.0004], [0.0072, CREST], [0.0092, CREST]].map(([d, z]) => [d, z, bandV(d)]), [0.0092, CREST], [fw - 0.0085, CREST - 0.0006], [fw - 0.0040, CREST - 0.0026], [fw - 0.0012, 0.0045], [fw, 0.0008], [fw, -0.0010]], 9, 0.75),
     ...(joint ? [toned(new THREE.BoxGeometry(0.0007, fw - 0.006, 0.0006).translate(0, -h / 2 - fw / 2 - 0.0005, 0.0106), creaseV(1))] : [])]), 0.2), skin, 'hatchFlange'), sealantRing(w + 2 * fw, h + 2 * fw, r + fw, { seed }));
   if (joint) front.push(mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.0016, 10).rotateX(Math.PI / 2).translate(0.0085, -h / 2 - fw * 0.55, 0.0113), mat('steelGalv')));
