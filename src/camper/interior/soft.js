@@ -216,14 +216,14 @@ export function duvet({ x0, top }) {
 const _cloth = new Map();
 /** The black shams (3079, 3083, 3085): 61.6 cm of plush between the borders, five thin quilting seams, 10.3 cm from one to the next (measured in all three photos): six panels. The picture spans two. */
 const PANEL = 0.616 / 6;
-/** 'stripe': grey-on-white ticking at 7.5 mm (3085); 'sheet': light mauve-grey fitted sheet; 'black': plush of the shams */
+/** 'stripe': grey-on-white ticking, 8.9 mm from stripe to stripe (3083: 8.7 to 9.8 in four places, 3085: 8.8 in the middle of eight); 'sheet': light mauve-grey fitted sheet; 'black': plush of the shams */
 export function clothMat(kind) {
   if (_cloth.has(kind)) return _cloth.get(kind);
   const crumple = farSet('clothCrumple', 256, 256, 'clothCrumple', [], { roughness: false }).normalMap;      // soft creases, 0.45 m per tile
   let map = null, color = 0xffffff, rough = 0.93, k = 0.35;
   if (kind === 'stripe') {
-    map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // 60 mm tile: 8 stripes, yarn-dyed with white flecks
-    map = map.clone(); map.repeat.set(1 / 0.06, 1 / 0.06); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
+    map = farSet('duvetStripe', 512, 512, 'duvetStripe', [], { roughness: false }).map;            // one tile: 8 stripes, yarn-dyed with white flecks
+    map = map.clone(); map.repeat.set(1 / 0.071, 1 / 0.071); map.anisotropy = 16; map.needsUpdate = true; k = 0.5;
   } else if (kind === 'sheet') { color = 0xa39b9f; k = 0.6; } else if (kind === 'cream') { color = 0xd9d3c4; k = 0.7; } else { color = 0x2d2d2d; rough = 0.7; k = 1; }
   const nm = crumple.clone(); nm.repeat.set(1 / 0.45, 1 / 0.45); nm.needsUpdate = true;
   const m = new THREE.MeshPhysicalMaterial({ name: `cloth_${kind}`, map, color, normalMap: nm, roughness: rough, specularIntensity: 0.25, side: kind === 'stripe' ? THREE.DoubleSide : THREE.FrontSide, vertexColors: kind !== 'sheet' }); m.normalScale.set(k, k);
