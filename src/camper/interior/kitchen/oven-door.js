@@ -61,32 +61,33 @@ export function doorPane() {
   // seen along the door's side, its rounded edges mirrored the bright room in a line thinner than a pixel, drawn as dashes: they are shaded like the side they belong to
   const N = g.attributes.normal, P = g.attributes.position, mid = DOOR.front - T / 2;
   for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = P.getZ(i) < mid ? 0 : N.getZ(i), side = Math.hypot(x, y); if (side < 0.05) continue; const l = Math.hypot(side, z), up = Math.abs(y) > Math.abs(x); N.setXYZ(i, up ? 0 : Math.sign(x) * side / l, up ? Math.sign(y) * side / l : 0, z / l); }
-  const pane = new THREE.Mesh(g, mat('glassBlack')); pane.name = 'ovenDoorPane'; pane.castShadow = pane.receiveShadow = true;
+  const black = mat('glassBlack').clone(); black.name = 'ovenGlass'; black.envMapIntensity = 0.45;      // from above it stays black, it does not mirror the carpet (2817)
+  const pane = new THREE.Mesh(g, black); pane.name = 'ovenDoorPane'; pane.castShadow = pane.receiveShadow = true;
   const window = new THREE.Mesh(new THREE.PlaneGeometry(CLEAR_W + 0.008, CLEAR_H + 0.008).translate(0, CLEAR_Y, DOOR.front - 0.0006), new THREE.MeshPhysicalMaterial({ name: 'ovenWindow', color: 0x040405, roughness: 0.05, transparent: true, opacity: 0.44, clearcoat: 1, depthWrite: false })); window.name = 'ovenWindow';
   return { pane, window };
 }
 
-/** what one sees of the door when it is open (3101, 5576), as a group */
+/** the door behind its pane (3101, 5576), in two groups: `shut` shows through the window at any time, `open` only while the door is not shut; `pan` = the pressed sheet, to take hold of */
 export function doorInside() {
-  const g = new THREE.Group(); g.name = 'ovenDoorInside'; const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.receiveShadow = true; g.add(o); return o; };
+  const shut = new THREE.Group(), open = new THREE.Group(); shut.name = 'ovenDoorWindow'; open.name = 'ovenDoorInside'; const add = (geo, m, name, to = open) => { const o = new THREE.Mesh(geo, m); o.name = name; o.receiveShadow = true; to.add(o); return o; };
   const BASE = -DOOR.back, RISE = 0.0120, TOP = BASE + RISE, R = RISE / 2, back = -(DOOR.front - 0.0052), W = DOOR.w - 0.008, inset = (O, d) => O.map(([x, y, a, b]) => [x - a * d, y - b * d, a, b]), turn = (S) => S.geometry().rotateX(-Math.PI / 2);      // built lying down: x, height over the pane, y
   const arc = (f, n = 4) => Array.from({ length: n + 1 }, (_, i) => f(i / n * Math.PI / 2)), S = new Solid();
   const edge = outline(rect(-W / 2, 0.003, W / 2, DOOR.h - 0.003, 0.010)), frame = outline(area(FRAME, 0.022)), glass = outline(area(GLASS, 0.008)), holes = Array.from({ length: 8 }, (_, i) => [(i - 3.5) * 0.0420, 0.0170]), round = ([x, y], r) => outline(rect(x - r, y - r, x + r, y + r, r), Math.PI / 9);
   S.wall(edge, rolled(back, BASE, R, 0, 4), false).face(edge, [frame, ...holes.map((c) => round(c, 0.0085 - R))], R, BASE);
   S.wall(frame, [...arc((a) => [-R + R * Math.sin(a), BASE + R * (1 - Math.cos(a)), Math.sin(a), Math.cos(a)]), ...arc((a) => [R * (1 - Math.cos(a)), BASE + R + R * Math.sin(a), Math.cos(a), Math.sin(a)]).slice(1)], false);
   S.face(inset(frame, R), [glass], 0, TOP).wall(glass, [[0, TOP - 0.0022, 1, 0], [0, TOP, 1, 0]], true); for (const c of holes) S.wall(round(c, 0.0085), [[0, BASE - 0.0050, 1, 0], [0, BASE, 1, 0]], true);
-  add(turn(S), ovenBlack(), 'ovenDoorPan').castShadow = true;
+  const pan = add(turn(S), ovenBlack(), 'ovenDoorPan'); pan.castShadow = true;
   // black: the glass's printed border, the dark sides of the space between the two panes, the ground of the round holes, the slots
-  const D = new Solid(), clear = outline(area(CLEAR, 0.006)); D.face(glass, [clear], 0, TOP - 0.0020).wall(clear, [[0, back, 1, 0], [0, TOP - 0.0020, 1, 0]], true); add(turn(D), mat('glassBlack'), 'ovenDoorGlassBorder');
+  const D = new Solid(), clear = outline(area(CLEAR, 0.006)); D.face(glass, [clear], 0, TOP - 0.0020).wall(clear, [[0, back, 1, 0], [0, TOP - 0.0020, 1, 0]], true); add(turn(D), mat('glassBlack'), 'ovenDoorGlassBorder', shut);
   const slots = holes.map(([x, y]) => [new THREE.CircleGeometry(0.0090, 18).rotateY(Math.PI), [x, y, -BASE + 0.0045]]); for (const s of [-1, 1]) { slots.push([boxGeo(0.0100, 0.0480, 0.0004, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0001]]); for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0004, 0.0046, 0.0150, { r: 0.0001, tile: 1 }), [s * W / 2, DOOR.h - 0.0220 - i * 0.0092, -0.0045]]); }
   add(mergeAt(slots), lmat('blackMatte'), 'ovenDoorSlots');
-  add(new THREE.PlaneGeometry(CLEAR_W, CLEAR_H).rotateY(Math.PI).translate(0, CLEAR_Y, -TOP + 0.0022), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }), 'ovenInnerGlass');
+  add(new THREE.PlaneGeometry(CLEAR_W, CLEAR_H).rotateY(Math.PI).translate(0, CLEAR_Y, -TOP + 0.0022), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }), 'ovenInnerGlass', shut);
   // four screws, each in a small dimple of its own, and the steel channel in either slot that the hinge's arm lies in
   const screw = new THREE.LatheGeometry([[0.0074, 0], [0.0070, 0.0009], [0.0050, 0.0009], [0.0045, 0.0022], [0.0028, 0.0031], [0, 0.0033]].map((q) => new THREE.Vector2(...q)), 20).rotateX(-Math.PI / 2), steel = [];
   for (const s of [-1, 1]) { for (const y of [0.1230, 0.2390]) steel.push([screw, [s * 0.2410, y, DOOR.back]]); }
   add(mergeAt(steel), lmat('pull'), 'ovenDoorScrews'); add(mergeAt([-1, 1].map((s) => [boxGeo(0.0056, 0.0420, 0.0006, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0004]])), mat('steelGalv'), 'ovenDoorChannels');
   add(mergeAt(steel.flatMap(([, [x, y]]) => [0, Math.PI / 2].map((a) => [new THREE.PlaneGeometry(0.0042, 0.0010).rotateY(Math.PI), [x, y, DOOR.back - 0.0034], [0, 0, a + 0.5]]))), lmat('blackMatte'), 'ovenDoorScrewCrosses');
-  g.add(hotSign()); return g;
+  shut.add(hotSign()); return { shut, open, pan };
 }
 /** white sign low in the window, on the outer pane: a triangle with rising heat over three short lines. It reads right from outside; with the door open one sees it from behind (3101) */
 function hotSign() {
