@@ -41,7 +41,11 @@ function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefine
     pic.value = rt.texture;
     // nothing has moved and you stand still: the last picture is still right. The moment anything moves it is drawn again: only the part of the screen
     // under the glass is ever filled in, so an older picture seen from a new place showed leftover memory in neon colours (user)
-    { const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700; for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false; for (let i = 0; i < 3; i++) if (camera.projectionMatrix.elements[LENS[i]] !== seen[32 + i]) same = false; if (same) return; seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = camera.projectionMatrix.elements[LENS[i]]; drawn = now; }
+    const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, lens = camera.projectionMatrix.elements, now = performance.now(); let same = !app.moving && now - drawn < 700;
+    for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false;
+    for (let i = 0; i < 3; i++) if (lens[LENS[i]] !== seen[32 + i]) same = false;
+    if (same) return;
+    seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = lens[LENS[i]]; drawn = now;
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
     if (rt.width !== W || rt.height !== H) rt.setSize(W, H);

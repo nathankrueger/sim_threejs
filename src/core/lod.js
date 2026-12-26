@@ -23,7 +23,15 @@ export function simplify(app) {
   const breath = () => new Promise((k) => (window.requestIdleCallback ? requestIdleCallback(k, { timeout: 250 }) : setTimeout(k, 20)));
   const ask = (job, give) => new Promise((ok, no) => { const n = ++id, w = workers[n % workers.length]; answers.set(n, ok); w.onerror = (e) => no(new Error(e.message || 'no answer')); w.onmessage = ({ data }) => { const f = answers.get(data.id); answers.delete(data.id); f?.(data.out); }; w.postMessage({ id: n, ...job }, give); });
   /** how much a texture may slip: metres it covers per unit, from the triangles themselves */
-  const spread = (pos, uv, ix, s) => { let a = 0, b = 0; for (let t = 0; t + 2 < ix.length; t += 3 * Math.max(1, Math.floor(ix.length / 900))) { const [i, j, k] = [ix[t], ix[t + 1], ix[t + 2]], X = (p, q, c) => pos[p * 3 + c] - pos[q * 3 + c], ux = X(j, i, 0), uy = X(j, i, 1), uz = X(j, i, 2), vx = X(k, i, 0), vy = X(k, i, 1), vz = X(k, i, 2); a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); b += Math.abs((uv[j * 2] - uv[i * 2]) * (uv[k * 2 + 1] - uv[i * 2 + 1]) - (uv[k * 2] - uv[i * 2]) * (uv[j * 2 + 1] - uv[i * 2 + 1])); } return b > 1e-12 ? Math.sqrt(a / b) * s : 0; };
+  const spread = (pos, uv, ix, s) => {
+    let a = 0, b = 0;      // the triangles' areas on the part, and on the picture
+    for (let t = 0; t + 2 < ix.length; t += 3 * Math.max(1, Math.floor(ix.length / 900))) {
+      const [i, j, k] = [ix[t], ix[t + 1], ix[t + 2]], X = (p, q, c) => pos[p * 3 + c] - pos[q * 3 + c], ux = X(j, i, 0), uy = X(j, i, 1), uz = X(j, i, 2), vx = X(k, i, 0), vy = X(k, i, 1), vz = X(k, i, 2);
+      a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+      b += Math.abs((uv[j * 2] - uv[i * 2]) * (uv[k * 2 + 1] - uv[i * 2 + 1]) - (uv[k * 2] - uv[i * 2]) * (uv[j * 2 + 1] - uv[i * 2 + 1]));
+    }
+    return b > 1e-12 ? Math.sqrt(a / b) * s : 0;
+  };
   /** one shape: corners, everything else that is interpolated over a triangle, and what that weighs */
   const job = (pos, n, more, ix, scale, shine) => {
     const width = more.reduce((q, m) => q + m.size, 0), attr = new Float32Array(n * width), weights = []; let o = 0;
@@ -37,7 +45,9 @@ export function simplify(app) {
 
   /** the batch's own lists lie on the chip only: copied to a buffer for reading, and read when the chip has done so, so that nobody waits */
   const readBack = async (list, bytes) => {
-    const s = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, s); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STREAM_READ); gl.bindBuffer(gl.ARRAY_BUFFER, null); let at = 0; gl.bindBuffer(gl.COPY_WRITE_BUFFER, s); for (const [b, n] of list) { gl.bindBuffer(gl.COPY_READ_BUFFER, b); gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, at, n); at += n; } gl.bindBuffer(gl.COPY_READ_BUFFER, null); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    const s = gl.createBuffer(); let at = 0; gl.bindBuffer(gl.ARRAY_BUFFER, s); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STREAM_READ); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, s); for (const [b, n] of list) { gl.bindBuffer(gl.COPY_READ_BUFFER, b); gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, at, n); at += n; }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 400 && gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((k) => setTimeout(k, 5)); gl.deleteSync(f);
     const d = new Uint8Array(bytes); gl.bindBuffer(gl.COPY_READ_BUFFER, s); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, d); gl.bindBuffer(gl.COPY_READ_BUFFER, null); gl.deleteBuffer(s); at = 0; return list.map(([, n]) => { const a = new Float32Array(d.buffer, at, n / 4); at += n; return a; });
   };
@@ -70,5 +80,8 @@ export function simplify(app) {
     const S = new Map(); for (const o of B.singles?.known || []) (S.get(o.geometry) || S.set(o.geometry, []).get(o.geometry)).push(o);
     const work = [...B.batches.filter((b) => b.geometry.index).map((b) => [b.parts.reduce((s, p) => s + p.count, 0), () => batch(b)]), ...[...S].map(([g, l]) => [g.index.count, () => single(g, l)])].sort((x, y) => y[0] - x[0]);      // the biggest first
     for (const [, f] of work) await f();
-  })().then(() => { console.info(`[lod] ${(before / 1e6).toFixed(2)} million triangles; ${levels.map((e, i) => `${(e * 1000).toFixed(1)} mm: ${(after[i] / 1e6).toFixed(2)}`).join(', ')}; ${(extra / 1e6).toFixed(0)} MB, after ${((performance.now() - t0) / 1000).toFixed(1)} s`); }, (e) => console.warn('[lod] the rest is drawn in full:', e.message)).finally(() => { for (const w of workers) w.terminate(); B.thin = true; });
+  })().then(() => {
+    const million = (n) => (n / 1e6).toFixed(2), each = levels.map((e, i) => `${(e * 1000).toFixed(1)} mm: ${million(after[i])}`).join(', ');
+    console.info(`[lod] ${million(before)} million triangles; ${each}; ${(extra / 1e6).toFixed(0)} MB, after ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  }, (e) => console.warn('[lod] the rest is drawn in full:', e.message)).finally(() => { for (const w of workers) w.terminate(); B.thin = true; });
 }

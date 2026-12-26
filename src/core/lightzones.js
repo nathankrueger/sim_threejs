@@ -41,7 +41,11 @@ function patchMaterial(m) {
     for (const k of Object.keys(shared)) shader.uniforms[k] = shared[k];
     // nearly a thousand materials come through here with the same few texts, and each time some thirty lines were looked for in 150,000 letters: keep what came out
     const v0 = shader.vertexShader, f0 = shader.fragmentShader, same = texts.find((q) => q.f0 === f0 && q.v0 === v0 && q.one === !!m.userData.one); if (same) { shader.vertexShader = same.v; shader.fragmentShader = same.f; addSwitches(m, shader, true); return; }
-    shader.vertexShader = centroid(shader.vertexShader).replace('#include <common>', '#include <common>\nuniform float ownSide;\ncentroid varying vec3 vLzView;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + TURN).replace('#include <normal_vertex>', '#include <normal_vertex>\n' + TURN_B).replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
+    shader.vertexShader = centroid(shader.vertexShader)
+      .replace('#include <common>', '#include <common>\nuniform float ownSide;\ncentroid varying vec3 vLzView;')
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + TURN)
+      .replace('#include <normal_vertex>', '#include <normal_vertex>\n' + TURN_B)
+      .replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = - mvPosition.xyz;\nvLzView = vViewPosition;');
     if (PLAIN) shader.vertexShader = shader.vertexShader.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView');
     shader.fragmentShader = centroid(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\nuniform float noSun;\nuniform float ownRoom;\nuniform float ownSide;\n' + FACE + (PLAIN ? chunks.glsl.replace('centroid varying vec3 vLzView', 'varying vec3 vLzView') : chunks.glsl))
