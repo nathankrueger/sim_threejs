@@ -354,9 +354,9 @@ export function ringLoft(rings, { crown = 0.01, capSteps = 5, capY = null } = {}
 }
 
 const bumpy = (a, seed) => 0.45 * Math.sin(a * 3 + seed) + 0.33 * Math.sin(a * 7 + seed * 2.3) + 0.22 * Math.sin(a * 13 + seed * 4.1);
-/** grey self-levelling lap sealant, dust-stained: six tenths as light as the roof beside it, a little yellower (read in five places of 5614) */
+/** grey self-levelling lap sealant, dust-stained: half as light as the roof beside it, a little yellower (5614 beside the fan: 0.41 to 0.55 of it; 0.6 looked nearly white in the sun) */
 export const sealantMat = () => hwMat('sealant', () => {
-  const m = new THREE.MeshStandardMaterial({ color: 0xb3afa4, roughness: 0.55 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x9e9a8e, roughness: 0.55 });
   return trick(m, SEALANT);
 });
 /**

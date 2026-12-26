@@ -107,13 +107,13 @@ function roofFlange(put, id, s, H, white, inner, { lip }) {
 }
 
 /** Lid on its hinge at the front edge, rings from the rim up, plus the two passes for the light coming down through it. */
-function lidOn(root, s, y, rings, glassMat, tint, uni, { crown = 0.010, light, wedge = null } = {}) {      // wedge: share of the height left at the hinge
+function lidOn(root, s, y, rings, glassMat, tint, uni, { crown = 0.010, light, wedge = null, half = s / 2 + 0.045 } = {}) {      // wedge: share of the height left at the hinge; half: half its width
   const hinge = new THREE.Group(); hinge.position.set(s / 2 + 0.03, y, 0); root.add(hinge);
-  const hl = s / 2 + 0.045, geo = ringLoft(rings.map(([i, h]) => roundQuad(-hl + i, hl - i, hl - i * 0.8, hl - i * 0.8, 0.045, 0.045, { arc: 6, side: 8, end: 8 }).map(([a, c]) => [a, (wedge === null || h < 0.012 ? h : 0.012 + (h - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1))) - 0.009, c])), { crown, capSteps: 4, capY: wedge === null ? null : (a) => 0.003 + (rings[rings.length - 1][1] - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1)) });
+  const hl = half, geo = ringLoft(rings.map(([i, h]) => roundQuad(-hl + i, hl - i, hl - i * 0.8, hl - i * 0.8, 0.045, 0.045, { arc: 6, side: 8, end: 8 }).map(([a, c]) => [a, (wedge === null || h < 0.012 ? h : 0.012 + (h - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1))) - 0.009, c])), { crown, capSteps: 4, capY: wedge === null ? null : (a) => 0.003 + (rings[rings.length - 1][1] - 0.012) * (1 - (1 - wedge) * THREE.MathUtils.clamp((a + hl - 0.07) / (2 * hl - 0.12), 0, 1)) });
   const add = (g, m, name, ro) => { const q = new THREE.Mesh(g, m); q.name = name; q.position.set(-(s / 2 + 0.03), 0.013, 0); q.renderOrder = ro; hinge.add(q); return q; };
   glassMat.shadowSide = THREE.DoubleSide; const lid = add(geo, glassMat, 'fanLid', 2); lid.castShadow = true;      // an open shell: without this its top would let the sun through
   const L = lidMats(uni, tint, light); add(geo, L.filter, 'fanLidInside', 0.5); add(geo, L.glow, 'fanLidInside', 0.6);
-  const rim = new THREE.Mesh(frameGeometry(s + 0.086, s + 0.086, 0.012, 0.012, { r: 0.045, rIn: 0.036 }).rotateX(-Math.PI / 2), mat('plasticBlack')); rim.position.set(-(s / 2 + 0.03), -0.0006, 0); rim.name = 'fanLidRim'; hinge.add(rim);      // reaches 1.5 mm up into the lid: light through the gap was a row of dots
+  const rim = new THREE.Mesh(frameGeometry(2 * half - 0.004, 2 * half - 0.004, 0.012, 0.012, { r: 0.045, rIn: 0.036 }).rotateX(-Math.PI / 2), mat('plasticBlack')); rim.position.set(-(s / 2 + 0.03), -0.0006, 0); rim.name = 'fanLidRim'; hinge.add(rim);      // reaches 1.5 mm up into the lid: light through the gap was a row of dots
   return { hinge, lid, rim };
 }
 
@@ -221,8 +221,8 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   sticker(0.050, 0.022, -0.110, -0.157, -Math.PI / 2 + 0.5, (g, W, Hh) => { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#2c2f3a'; lines(g, W * 0.05, Hh * 0.08, W * 0.9, 6, Hh * 0.075); });
 
   // ---- lid: smoked, stepped skirt, hinged at the front edge
-  const glass = new THREE.MeshPhysicalMaterial({ name: 'smokedFanLid', color: 0x14120d, roughness: 0.07, transparent: true, opacity: 0.90, clearcoat: 1, clearcoatRoughness: 0.04, depthWrite: false });
-  const L = lidOn(root, s, H + 0.044, [[0, 0], [0, 0.0115], [0.0012, 0.0138], [0.0070, 0.0148], [0.0092, 0.0162], [0.0108, 0.0255], [0.0122, 0.0282], [0.0180, 0.0294], [0.0205, 0.0312], [0.0330, 0.0450], [0.0420, 0.0515], [0.0540, 0.0550]], glass, [0.97, 0.855, 0.40], uni, { light: { rear: 2.5, steps: 1 } });
+  const glass = new THREE.MeshPhysicalMaterial({ name: 'smokedFanLid', color: 0x14120d, roughness: 0.07, transparent: true, opacity: 0.95, clearcoat: 1, clearcoatRoughness: 0.04, depthWrite: false });
+  const L = lidOn(root, s, H + 0.044, [[0, 0], [0, 0.0115], [0.0012, 0.0138], [0.0070, 0.0148], [0.0092, 0.0162], [0.0108, 0.0255], [0.0122, 0.0282], [0.0180, 0.0294], [0.0205, 0.0312], [0.0330, 0.0450], [0.0420, 0.0515], [0.0540, 0.0550]], glass, [0.97, 0.855, 0.40], uni, { light: { rear: 2.5, steps: 1 }, half: 0.2040 });      // it covers the raised lip with a centimetre to spare (5614: 40 cm wide)
   // brackets moulded under the lid: a web that spreads outward toward its lower edge, with three gussets; the lifter arm works in it (3067)
   const olive = insideMat('fanLidBracket', { color: 0x575028, roughness: 0.35, transparent: true, opacity: 0.80, side: THREE.DoubleSide, emissive: 0xe6d060, emissiveIntensity: 0 }); lit.push([olive, 0.42]);
   { const g = [], gus = new THREE.Shape(); gus.moveTo(0, 0.001); gus.lineTo(0.033, 0.001); gus.lineTo(0.029, -0.005); gus.lineTo(-0.0150, -0.0355); gus.closePath();
@@ -235,7 +235,8 @@ function buildMaxxFan({ root, put, s, H, white, black, uni, lit }) {
   // lifter arms: two black bars on one cross shaft; lying flat under the closed lid, standing under the open one
   const lift = markDynamic(new THREE.Group()), pvx = 0.140, reach = 0.196, d0 = s / 2 + 0.03 - pvx, rail = insideMat('fanLifter', { color: 0x141414, roughness: 0.5 }); lift.position.set(pvx, H + 0.0235, 0); root.add(lift);
   { const g = [new THREE.CylinderGeometry(0.0038, 0.0038, 0.262, 14).rotateX(Math.PI / 2)]; for (const c of [-1, 1]) g.push(rbox(reach, 0.0095, 0.0042, rail, { r: 0.0015 }).geometry.translate(-reach / 2, 0, c * 0.1215), new THREE.CylinderGeometry(0.0062, 0.0062, 0.0075, 14).rotateX(Math.PI / 2).translate(-reach, 0, c * 0.1200)); putter(lift)(join(g), rail, 'fanLifter'); }
-  const pose = (t) => { const f = t * 0.62; L.hinge.rotation.z = -f; lift.rotation.z = -(f + Math.asin(Math.min(0.95, d0 * Math.sin(f) / reach))) * 0.97 - t * 0.01; };
+  const pose = (t) => { const f = t * 0.77;      // 44 degrees: from the lid's rear edge in 5614
+    L.hinge.rotation.z = -f; lift.rotation.z = -(f + Math.asin(Math.min(0.95, d0 * Math.sin(f) / reach))) * 0.97 - t * 0.01; };
   return { rotor, hinge: L.hinge, garn, pose, knob, dial: null, kBase: 0.016, glowK: 0.72 };
 }
 /** what the lid turns on: two small black blocks between the raised lip and the front of its rim, out of sight under the lid's edge (inferred) */
