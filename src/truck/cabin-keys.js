@@ -80,7 +80,8 @@ export function buildCabinKeys(app, { interior, cab, engine }) {
 
   // -------------------------------------------------- every frame
   const air = noiseLoop({ type: 'pink', filters: [{ type: 'lowpass', frequency: 1500 }, { type: 'peaking', frequency: 320, Q: 0.8, gain: 5 }], gain: 0.42, object: dash, zone: 'cab', refDistance: 0.7 });
-  const rest = [interior.gasPedal, interior.brakePedal].map((p) => [p, p.position.x]); let was = null, blow = 0, heard = 0, through = false;
+  // `dyn`: they slide without an actuator, so the walker's head room (headspace.js) has to be told
+  const rest = [interior.gasPedal, interior.brakePedal].map((p) => { p.userData.dyn = true; return [p, p.position.x]; }); let was = null, blow = 0, heard = 0, through = false;
   const relight = () => {
     const on = engine.ignition(), hot = engine.running(), set = (id, v) => setLamp(id, on && v); for (const [id, v] of [['maxdef', C.maxDefrost], ['reardef', C.rearDefrost && hot], ['recirc', C.on && C.recirc], ['ac', C.on && C.ac], ['maxac', C.maxAc], ['dual', C.on && C.dual], ['heatwheel', C.wheelHeat && hot], ['k2h', S.drive === '2H'], ['k4h', S.drive === '4H'], ['k4l', S.drive === '4L'], ['locker', S.locker], ['descent', S.descent]]) set(id, v);
     for (const n of [1, 2, 3]) { set('auto' + n, C.on && C.auto && n < 3); for (const [id, v] of [['seatheat', C.heat[0]], ['seatheat2', C.heat[1]], ['seatvent', C.cool[0]], ['seatvent2', C.cool[1]]]) set(id + n, hot && v >= n); }
