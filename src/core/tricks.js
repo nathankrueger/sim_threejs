@@ -38,7 +38,12 @@ vec4 flake = vec4( 0.0 );                    // its lean, and how much of its sp
 #endif
 `;
 
+/** `a` in the text becomes `b`; another version of three.js may have written it differently, and nobody would notice */
+function put(text, a, b) { if (!text.includes(a)) throw new Error('lights_fragment_maps layout changed'); return text.replace(a, b); }
+
 const PARTS = {
+  // chrome takes other looks at the room (lights_fragment_end): the usual one would be thrown away
+  lights_fragment_maps: put(THREE.ShaderChunk.lights_fragment_maps, 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'vec3 iblRadiance = vec3( 0.0 ); if ( trick < 8.5 ) iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );'),
   color_fragment: `#include <color_fragment>
 #ifndef USE_CLEARCOAT
 if ( trick < 1.5 ) { // dust stains on the sealant

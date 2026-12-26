@@ -22,6 +22,10 @@ test('a ceiling lamp shines the same way in the baked light (tracer.c) as in the
   const n = (re) => { const m = re.exec(c); assert.ok(m, `the line in tracer.c has changed: ${re}`); return m.slice(1).map(Number); };
   assert.deepEqual(n(/\(k - ([\d.]+)f\) \/ ([\d.]+)f, s = fabsf\(k - ([\d.]+)f\) \/ ([\d.]+)f/), [L.from, +(L.to - L.from).toFixed(6), L.mid, L.reach]); assert.deepEqual(n(/f \*= \(([\d.]+)f \+ ([\d.]+)f \* t/), [L.up, L.down]); assert.deepEqual(n(/([\d.]+)f \* \(1 - s \* s/), [L.side]); assert.deepEqual(n(/r2 \/ \(r2 \+ ([\d.]+)f\)/), [L.near]);
 });
+test('what is drawn last, walls and linings, is known by the names its materials really have', () => { // renderer.js: renamed, it would be drawn early again, and a third of all pixels painted for nothing
+  const lists = [...fs.readFileSync('src/core/renderer.js', 'utf8').matchAll(/\b(?:ROOM|BEHIND) = \/\^(?:\(batch:\)\?)?\(([\w|]+)\)/g)].flatMap((m) => m[1].split('|')); assert.equal(lists.length, 7);
+  const made = code.filter((q) => !q.f.endsWith('renderer.js')).map((q) => q.s).join('\n'); assert.deepEqual(lists.filter((n) => !new RegExp(`^ {2}${n}: \\(|name: '${n}'|mat\\('${n}', 0x`, 'm').test(made)), []);
+});
 test('index.html and the app agree on what a phone is (or the ready-made shapes are fetched twice)', () => {
   const same = (f) => fs.readFileSync(f, 'utf8').match(/matchMedia\('\(pointer: coarse\)'\)\.matches \|\| 'ontouchstart' in window/g)?.length; assert.equal(same('index.html'), 1); assert.equal(same('src/core/app.js'), 1);
 });

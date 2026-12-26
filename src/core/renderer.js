@@ -23,13 +23,17 @@ export function makeRenderer(app) {
   // the rig is static most of the time: the sun's shadow map is drawn anew only when something moves
   // (actuators, time of day) or every 5 s (app.js, the loop), not for every picture (it draws ~1,400 casters)
   r.shadowMap.autoUpdate = false;
-  // Nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: last.
+  // Nearest first, so what is covered is never painted (three sorts by material); batches (batch.js) hold parts from everywhere: after those (1). Then what a room is made of (2): walls, floor and
+  // ceiling stand behind nearly everything, and how far away the origin of something is that goes all round you says nothing. At the very end what lies behind even those (3): the shell's lining, the
+  // bath's mould, the truck's floor from below. In the bed 2.9 pixels were painted for each one of the screen, now 1.7; in the kitchen 2.2, now 1.6. Same picture but for single pixels where two
+  // surfaces lie at the very same depth: there the later one shows. (Letting the earlier one stay there, THREE.LessDepth, changed more of them.)
   // Apple's chips find out by themselves what is covered before they paint; what costs there is every change of shader and every piece handed over
   // (their browsers send the pieces of a batch one by one). So: grouped by shader, and batches in the order of their buffer. ?tiled / ?tiled=0 to try it.
   const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '', wish = params.get('tiled');
   app.tiled = wish != null ? wish !== '0' : /apple/i.test(chip);
-  const program = (m) => r.properties.get(m).currentProgram?.id ?? 0, batchesLast = (a, b) => (a.object.isBatchedMesh ? 1 : 0) - (b.object.isBatchedMesh ? 1 : 0);
-  app.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || batchesLast(a, b) || a.z - b.z || a.id - b.id;
+  const program = (m) => r.properties.get(m).currentProgram?.id ?? 0, ROOM = /^(batch:)?(wallpaper|vinylPlank|ceilingFelt|greystokesPly)/, BEHIND = /^(shellLining|fiberglassBath|underTub)/;
+  const turn = (o) => { const name = [].concat(o.material)[0]?.name || ''; return BEHIND.test(name) ? 3 : ROOM.test(name) ? 2 : o.isBatchedMesh ? 1 : 0; }, turnOf = (o) => (o._turn ??= turn(o));      // (asked thousands of times for every picture: kept)
+  app.nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || turnOf(a.object) - turnOf(b.object) || a.z - b.z || a.id - b.id;
   app.shaderFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material === b.material ? 0 : program(a.material) - program(b.material) || a.material.id - b.material.id) || a.z - b.z || a.id - b.id;
   r.setOpaqueSort(app.tiled ? app.shaderFirst : app.nearFirst);
   r.shadowMap.needsUpdate = true;

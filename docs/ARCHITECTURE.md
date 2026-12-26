@@ -300,7 +300,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 - `vite.config.js` (`ready-programs`) also drops two of three's switches that double the number of shader programs without changing the picture (one-sided or two-sided, opaque or not). Numbers that differ between materials belong into uniforms (`noSun`, `ownRoom`), not into the text of a shader.
 - `ao.js`: ambient shadow works out the direction of a surface once per pixel instead of 13 times; its last step also removes NaN and applies the white balance.
 - `asyncnumber.js`: numbers read back from the graphics chip (the exposure meter) come bit by bit through occlusion queries. Never use `readPixels` or `getBufferSubData` in a running frame: both make the page wait for the chip.
-- Opaque things are drawn nearest first (`app.nearFirst`), batches last.
+- Opaque things are drawn nearest first (`app.nearFirst`), then the batches, then what a room is made of (walls, floor, ceiling), at the very end what lies behind even that (core/renderer.js).
 - `detailcull.js`: every mesh belongs to a room (camper, cab, engine bay, truck, one per compartment). A closed engine bay or compartment is not drawn at all; meshes too small to see are skipped. `?nocull` turns it off.
 - `mirrors.js`: a mirror keeps its picture only while nothing at all has moved. Never reuse it otherwise: only the screen area under the glass is filled in, the rest is leftover memory (it glowed in neon colours once).
 - `warmup.js`: pictures, shapes and shaders go to the graphics chip in small slices behind the loading screen, so that the first frame does not freeze. The twelve longest steps go into the time log (`timing.longest`). `?nowarm` skips it.
