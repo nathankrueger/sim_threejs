@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TM } from './mats.js';
 import { cylinderBetween, tube } from '../core/geom.js';
 
+const RT = 0.0520;                                                                                                 // outer radius of a tip (5546)
 const once = {}, mat = (k, f) => (once[k] ||= Object.assign(f(), { name: k }));
 const heat = () => mat('exhaustHeat', () => new THREE.MeshStandardMaterial({ color: 0x9a8b75, metalness: 0.55, roughness: 0.58 }));
 const heatIn = () => mat('exhaustHeatInside', () => new THREE.MeshStandardMaterial({ color: 0x5d5347, metalness: 0.35, roughness: 0.8 }));
@@ -19,6 +20,15 @@ function wall(r, len, holes, side) {
   const open = (a, z) => holes.some(([c, w, z0, z1]) => { const d = Math.atan2(Math.sin(a - c), Math.cos(a - c)); return Math.abs(d) < w && z > z0 && z < z1; });
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < A; i++) { if (zs[j + 1] - zs[j] < 1e-6 || open(((i + 0.5) / A) * Math.PI * 2, (zs[j] + zs[j + 1]) / 2)) continue; const a = j * n + i, b = a + n; side > 0 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
+}
+
+/** The sheet of a slot, bent in at the slot's far edge (z0) and leaning a little toward the mouth: as wide as the slot and as curved as the sleeve it was cut from; beside it the slot stays open (0232). These
+ *  tongues hold the pipe inside. w: half the slot's angle; the slot's middle lies on +x */
+function tongue(w, z0) {
+  const SHEET = 0.0014, N = 6, line = [[0, 0], [0.0022, 0.0006], [0.0060, 0.0018], [0.0125, 0.0042]], path = [...line, ...line.map(([d, z]) => [d, z - SHEET]).reverse()], pos = [], idx = [], m = path.length;      // [how far in, z]: up its front, down its back
+  for (const [d, z] of path) for (let i = 0; i <= N; i++) { const a = (i / N * 2 - 1) * w; pos.push(Math.cos(a) * (RT - 0.0010) - d, Math.sin(a) * RT, z0 + z); }
+  for (let j = 0; j + 1 < m; j++) for (let i = 0; i < N; i++) { const q = j * (N + 1) + i, r = q + N + 1; idx.push(q, r, q + 1, q + 1, r, r + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 export function buildExhaust(root) {
@@ -40,7 +50,7 @@ export function buildExhaust(root) {
   // band clamp with its bolt where the tips' Y slides over the pipe
   { const c = new THREE.CylinderGeometry(R + 0.0055, R + 0.0055, 0.042, 36, 1, false); c.rotateZ(Math.PI / 2); c.translate(-0.735, 0.4585, 0.4395); add(c, steel(), 'exhaustClamp'); for (const dx of [-0.011, 0.011]) g.add(Object.assign(cylinderBetween([-0.735 + dx, 0.500, 0.4180], [-0.735 + dx, 0.522, 0.4180], 0.0045, TM.frameBlack()), { name: 'exhaustClampBolt' })); add(new THREE.BoxGeometry(0.036, 0.016, 0.014).translate(-0.735, 0.508, 0.4180), steel(), 'exhaustClampLug'); }
   // tips: 104 mm sleeves pointing out and back; measured on 5546
-  const dir = new THREE.Vector3(-0.47, -0.05, 0.88).normalize(), RT = 0.0520, LEN = 0.165, out = { tip: new THREE.Object3D() };
+  const dir = new THREE.Vector3(-0.47, -0.05, 0.88).normalize(), LEN = 0.165, out = { tip: new THREE.Object3D() };
   out.tip.position.set(-0.845, 0.462, 1.0); g.add(out.tip);
   for (const [x, zEnd, turn] of [[-0.920, 1.005, 0.10], [-0.768, 0.985, 0.72]]) {
     const end = new THREE.Vector3(x, 0.462, zEnd), at = (d) => end.clone().addScaledVector(dir, -d).toArray(), back = at(LEN + 0.020), back2 = at(LEN + 0.11);
@@ -50,9 +60,9 @@ export function buildExhaust(root) {
     add(wall(RT, LEN, holes, 1), heat(), 'tipOutside', tip); add(wall(RT - 0.0018, LEN, holes, -1), heatIn(), 'tipInside', tip);
     add(new THREE.RingGeometry(RT - 0.0018, RT, 72).translate(0, 0, LEN), heat(), 'tipEdge', tip);
     { const cone = new THREE.CylinderGeometry(RT, R, 0.030, 48, 1, true); cone.rotateX(Math.PI / 2); cone.translate(0, 0, -0.015); add(cone, heat(), 'tipCollar', tip); }
-    for (const [a, , z1] of holes) { const t = new THREE.BoxGeometry(0.0150, 0.0240, 0.0014); t.translate(-0.0075, 0, 0); t.rotateY(-0.62); t.translate(RT - 0.0012, 0, z1 + 0.0006); t.rotateZ(a); add(t, heat(), 'tipTab', tip); }   // the sheet of each slot is bent in at its far edge, as wide as the slot: these tongues hold the pipe inside
+    for (const [a, w, z0] of holes) add(tongue(w, z0).rotateZ(a), heatIn(), 'tipTab', tip);
     // the pipe within: its wall, sooty bore, and black where the light gives out
-    const zi = LEN - 0.078; add(new THREE.RingGeometry(R - 0.0025, R, 48).translate(0, 0, zi), heatIn(), 'innerPipeEdge', tip); add(wall(R - 0.0025, 0.150, [], -1).translate(0, 0, zi - 0.150), soot(), 'innerPipeSoot', tip); add(new THREE.CircleGeometry(R, 40).translate(0, 0, zi - 0.055), dark(), 'innerPipeDark', tip);
+    const zi = LEN - 0.0835; add(new THREE.RingGeometry(R - 0.0025, R, 48).translate(0, 0, zi), heatIn(), 'innerPipeEdge', tip); add(wall(R - 0.0025, 0.150, [], -1).translate(0, 0, zi - 0.150), soot(), 'innerPipeSoot', tip); add(new THREE.CircleGeometry(R, 40).translate(0, 0, zi - 0.055), dark(), 'innerPipeDark', tip);
   }
   // rubber-mounted hanger from the frame rail to the split (0232 shows its bracket above the tips)
   g.add(Object.assign(tube([[-0.83, 0.530, 0.480], [-0.83, 0.560, 0.545], [-0.83, 0.525, 0.585], [-0.835, 0.507, 0.560]], 0.006, TM.frameBlack(), { segments: 20, radial: 8 }), { name: 'exhaustHanger' })); add(new THREE.BoxGeometry(0.030, 0.060, 0.024).translate(-0.83, 0.548, 0.525), TM.rubber(), 'exhaustHangerRubber');
