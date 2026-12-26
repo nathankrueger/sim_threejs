@@ -78,7 +78,7 @@ function clock({ app }, ck) {
   scr.position.set(X(103.5), Y(72.75), D - 0.0041); ck.add(scr);
   const U = (v) => v - 28.5, V = (v) => v - 26.5;
   const segs = (ink) => {
-    const [h, m] = clockStr(app, true).split(':'), hh = h.padStart(2, ' '), sec = String(Math.floor((app.timeOfDay * 86400) % 60)).padStart(2, '0'), pm = app.timeOfDay >= 0.5, F = (Math.round(sys.cabinF * 10) / 10).toFixed(1).padStart(4, ' ');
+    const [h, m] = clockStr(app, true).split(':'), hh = h.padStart(2, ' '), sec = String(Math.floor((app.timeOfDay * 86400) % 60)).padStart(2, '0'), pm = app.timeOfDay % 1 >= 0.5, F = (Math.round(sys.cabinF * 10) / 10).toFixed(1).padStart(4, ' ');
     L.fillStyle = L.strokeStyle = ink; const big = (c, u) => digit(L, c, U(u), V(56.7), 21.6, 48.6, 6.3, { gap: 0.7 }), sm = (c, u) => digit(L, c, U(u), V(104), 8.6, 20, 1.9, { gap: 0.55 });
     big(hh[0], 48.4); big(hh[1], 75.4); big(m[0], 108.4); big(m[1], 134.6);
     for (const [u, v] of [[92.5, 50.9], [91.6, 62.4]]) { L.beginPath(); L.arc(U(u), V(v), 2.05, 0, 7); L.fill(); }
@@ -261,7 +261,7 @@ function thermostat({ app }, th) {
 }
 
 function clockStr(app, short = false) {
-  const f = app.timeOfDay; const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60);
+  const f = app.timeOfDay % 1, h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60);
   const hh = ((h + 11) % 12) + 1;
   return short ? `${hh}:${String(m).padStart(2, '0')}` : `${hh}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
