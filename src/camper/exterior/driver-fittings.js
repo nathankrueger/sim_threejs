@@ -74,11 +74,11 @@ function reflectorMat() {
 }
 
 // ---------------------------------------------------------------- furnace intake / exhaust (3060, 8489): a wide white plate with a scoop like the peak of a cap pressed out of it, a narrower strip of bare steel below, two domes of fine woven wire
-let _mesh; function wireMesh() { // one tile = 6 mm = two wires each way, over and under; small, it is one even grey
+let _mesh; function wireMesh() { // bright wire, one tile = 6 mm = two wires each way, over and under; small, it is one even grey, a fifth as light as the wall (3060, 8489)
   if (_mesh) return _mesh; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#3a3a38'; g.fillRect(0, 0, 64, 64);
-  const wire = (x, y, up) => { for (const [d, q, col] of [[0, 9.5, '#6f706d'], [-1.2, 6.5, '#a3a49f'], [-2.2, 3, '#c9cac4']]) { g.strokeStyle = col; g.lineWidth = 2 * q; g.beginPath(); if (up) { g.moveTo(x + d, y - 17); g.lineTo(x + d, y + 17); } else { g.moveTo(x - 17, y + d); g.lineTo(x + 17, y + d); } g.stroke(); } };
+  const wire = (x, y, up) => { for (const [d, q, col] of [[0, 9.5, '#83847f'], [-1.2, 6.5, '#b7b8b2'], [-2.2, 3, '#dedfd8']]) { g.strokeStyle = col; g.lineWidth = 2 * q; g.beginPath(); if (up) { g.moveTo(x + d, y - 17); g.lineTo(x + d, y + 17); } else { g.moveTo(x - 17, y + d); g.lineTo(x + 17, y + d); } g.stroke(); } };
   for (const over of [0, 1]) for (const i of [0, 1]) for (const j of [0, 1]) for (const [ox, oy] of [[0, 0], [64, 0], [-64, 0], [0, 64], [0, -64]]) wire(16 + i * 32 + ox, 16 + j * 32 + oy, ((i + j) % 2 === 0) === !!over);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, color: 0xa8a49c, metalness: 0, roughness: 0.62 }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return (_mesh = new THREE.MeshStandardMaterial({ name: 'wireDome', map: t, bumpMap: b, bumpScale: 0.9, color: 0xf4f1ea, metalness: 0, roughness: 0.62 }));
 }
 /** polished stainless steel of the inlet's lid and the vent's lower plate: a mirror, but without the forest's green and gold (8489, 5683) */
 let _polished; const polished = () => (_polished ||= trick(new THREE.MeshStandardMaterial({ name: 'inletSteel', color: 0xd6d9dc, metalness: 1, roughness: 0.16 }), SILVER, [0.25, 1.2, 0]));
