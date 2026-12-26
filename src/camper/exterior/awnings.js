@@ -230,6 +230,7 @@ function rearAwning(app, group) {
   railFixed.position.set(xw - 0.001, yRail, zc); root.add(railFixed);
   // lit strips: one under that rail, one along the camper's side of the roll, both nearly as long as the cloth is wide; the arms carry none (night photo)
   const strips = new Strips(2, 5, 2); root.add(strips.mesh);
+  const RAIL = new THREE.Vector3(-0.78, -0.625, 0);      // the rail's tape lies on its outer lower edge, beyond the row of screws (5911); from a few steps behind, the roll hides it (5813)
   const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
   zA.forEach((z, k) => {
     const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
@@ -307,7 +308,7 @@ function rearAwning(app, group) {
       zc + (u - 0.5) * W]);
     // the roll carries the valance and the light strip round with it: a quarter out the valance hangs on the camper's side (5603), all the way out beyond the strip (night photo)
     const turn = ease.smooth(seg(e, 0.72, 1)), va = -2.45 * turn, sa = THREE.MathUtils.lerp(0.15, -0.64, turn); { const z = [zc - W / 2 + 0.02, zc + W / 2 - 0.02], n = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0), f = new THREE.Vector3(1 - 0.8 * turn, -0.3 - 0.68 * turn, 0).normalize(), m = new THREE.Vector3(-0.50, -0.866, 0);
-      strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.010, yRail - 0.0128, q)), m, 1.15]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
+      strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.0170, yRail - 0.0103, q)), m, 1.15, RAIL]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
     const vx = hx + Math.cos(va) * (r + 0.003), vy = hy + Math.sin(va) * r, drop = 0.265 * seg(e, 0.12, 0.4);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [vx + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, vy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
   };
