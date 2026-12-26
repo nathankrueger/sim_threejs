@@ -61,19 +61,19 @@ export const RECIPES = {
       const C = end ? [192, 160, 110] : [221, 200, 153]; return [0, 1, 2].map((m) => (C[m] * t) * (1 - glue * 0.6) + [122, 88, 54][m] * glue * 0.6).concat(0, 0.75);
     }, { roughness: false });
   },
-  /** cut pile: every twisted tuft its own little dome */
+  /** cut pile: every twisted tuft its own little dome. Light grey-beige with thin dark gaps, its tones close together: contrast by size of detail 0.22 at 1 mm, 0.15 at 5 mm, as in 3098 and 3104 */
   carpet() {
     const S = 1024, C = 132, R = rng(72), n = makeNoise(71), px = S / C;
-    const tones = ['#beb1a2', '#ad9f90', '#968979', '#7d7063', '#b5a899'].map(hexToRgb);
+    const tones = ['#b9b0a7', '#afa599', '#9c938a', '#857c73', '#b2a9a0'].map(hexToRgb);
     const cell = Array.from({ length: C * C }, () => { const a = R() * Math.PI; return { x: 0.15 + 0.7 * R(), y: 0.15 + 0.7 * R(), c: Math.cos(a), s: Math.sin(a), k: 0.42 + 0.35 * R(), t: tones[Math.floor(R() * tones.length)], h: 0.72 + 0.28 * R() }; });
     return pixels(S, S, (u, v, x, y) => {
-      const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy); let best = 9, at = null;
+      const fx = x / px, fy = y / px, ix = Math.floor(fx), iy = Math.floor(fy), t = [0, 0, 0]; let best = 9, at = null, w = 0;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b;
-        if (d < best) { best = d; at = q; }
+        const q = cell[((ix + i + C) % C) + C * ((iy + j + C) % C)], dx = fx - ix - i - q.x, dy = fy - iy - j - q.y, a = (dx * q.c + dy * q.s) * q.k, b = -dx * q.s + dy * q.c, d = a * a + b * b, g = Math.exp(-5 * d);
+        if (d < best) { best = d; at = q; } w += g; for (let c = 0; c < 3; c++) t[c] += g * q.t[c];      // neighbouring tufts run into each other: no hard edge between two tones
       }
-      const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.50 + 0.56 * Math.sqrt(dome) + yarn);
-      return [at.t[0] * k, at.t[1] * k, at.t[2] * k, dome + yarn, 1];
+      const dome = Math.max(0, 1 - best * 1.9) * at.h, yarn = 0.05 * fbm(n, u, v, { freqX: 160, freqY: 160, octaves: 1 }), k = (0.535 + 0.49 * Math.sqrt(dome) + yarn) / w;
+      return [t[0] * k, t[1] * k, t[2] * k, dome + yarn, 1];
     }, { normalStrength: 1.5, roughness: false });
   },
   /** the door mat's fingers, C to a side */
