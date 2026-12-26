@@ -99,7 +99,7 @@ export function darkGlass(app, w, h, { strength = 0.085, maxDist = 6 } = {}) {
 }
 function markGlass(app) {
   const inside = app.root.getObjectByName('camperInterior');
-  inside?.traverse((o) => { if (o.isMesh && o.name !== 'darkGlass') o.layers.enable(GLASS); });
+  inside?.traverse((o) => { if (o.isMesh && o.name !== 'darkGlass' && o.name !== 'mirrorReflector') o.layers.enable(GLASS); });      // a mirror seen in the glass shows its dark backing: what it would show is the dark fridge itself. Its own picture is not drawn there, and came out as a pale grey sheet
   // The entry door, the screens and the windows with their shades belong to the outside parts but close the room off: without them the glass showed the
   // forest behind them (user). Everything of the shell that reaches into the living space counts; merged parts have no names to go by.
   const room = new THREE.Box3(new THREE.Vector3(-2.24, 1.32, -1.24), new THREE.Vector3(3.30, 3.42, 1.24)), b = new THREE.Box3(), inv = app.root.matrixWorld.clone().invert(), m4 = new THREE.Matrix4();
