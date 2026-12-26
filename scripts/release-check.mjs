@@ -10,6 +10,7 @@
 //   8. while nobody moves nothing is drawn
 //   7. a phone with 2 GB of memory ("phone-small") starts with small pictures at once and passes all of this too; a browser without 3D graphics says so instead of waiting for ever; the light pictures a slow
 //      graphics chip gets (governor.js) come and go without a trace; no picture is asked for again after it was sent to the chip and let go (slim.js)
+//   9. a newer build on the server is announced, and loading again brings you back to where you were, at the same hour (ui/new-build.js; only a finished build can show it: for two days neither worked)
 //   6. with everything running that can run (stove, oven, engine, every lamp), by day and by night, no pixel is an invalid number (scripts/invalid.mjs)
 // "apple" draws in the order used on Apple's chips (app.js, tiled). "strict" runs take optional abilities away that some phones and browsers lack; "safari" uses WebKit when Playwright has it installed.
 import fs from 'node:fs';
@@ -120,6 +121,12 @@ async function check(run) {
     }
     const late = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(); return [gl.getError(), a.renderer.info.programs.filter((p) => gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).length]; }); if (late[0] || late[1]) bad(run, `after use: graphics error ${late[0]}, ${late[1]} programs refused`);
     const inv = await page.evaluate(invalidPixels, { quick: run !== 'computer' }); if (inv.bad.length) bad(run, `${inv.bad.length} of ${inv.looked} pictures hold invalid pixels: ${inv.bad.slice(0, 3).map(([s, p, d, n, w]) => `${s}, ${p} → ${d}: ${n} (${w})`).join('; ')}`); for (const d of inv.dark) bad(run, d);
+    if (run === 'computer' || run === 'phone') {
+      const root = (u) => u.pathname === '/' && !u.search; await page.route(root, async (r) => { const a = await r.fetch(); await r.fulfill({ status: 200, contentType: 'text/html', body: (await a.text()).replace(/(\ssrc="[^"]*\/assets\/\w+-)[\w-]+(\.js")/, '$1newer$2') }); });
+      await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForSelector('#hud .stamp .newbuild', { state: 'attached', timeout: 15000 }).catch(() => bad(run, 'a newer build on the server is not announced')); await page.unroute(root);
+      await page.evaluate(() => { const a = window.__app; a.setTimeOfDay(0.3); a.setMode('orbit', { pos: [5, 2, -6], target: [1, 1.5, 0] }); }); await page.reload(); await page.waitForFunction(() => window.__ready, null, { timeout: wait });
+      const back = await page.evaluate(() => { const a = window.__app, p = a.camera.position; return [a.mode, a.timeOfDay, Math.hypot(p.x - 5, p.y - 2, p.z + 6) < 0.2]; }); if (back.join() !== 'orbit,0.3,true') bad(run, `loading again does not bring you back to where you were: ${back}`);
+    }
     console.log(`  ${problems.some((q) => q.startsWith(run)) ? '✗' : '✓'} ${run}: ${state.programs} programs accepted, pointing ${point.ms.toFixed(0)} ms,${sharp.size ? ` at rest ${sharp.size},` : ''} differences ${seen.join(', ')}, after use ${again}%, invalid pixels in ${inv.bad.length} of ${inv.looked} pictures (${((Date.now() - start) / 1000).toFixed(0)} s)`);
   } catch (e) { bad(run, 'did not get through: ' + e.message.split('\n')[0].slice(0, 200)); } finally { await browser.close(); }
 }

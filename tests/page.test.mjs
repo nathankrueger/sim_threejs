@@ -32,9 +32,16 @@ test('back after loading again, in the truck, and when the graphics are gone', {
     const r = await ask(async () => { const a = window.__app; let after = 0; a.onUpdate(() => { throw new Error('made to fail'); }); a.onUpdate(() => { after++; }); const f0 = a._frames; await new Promise((k) => setTimeout(k, 600)); return [a._frames - f0, after]; });
     assert.ok(r[0] > 5 && r[1] > 5, `${r}`); assert.deepEqual(rig.errors.splice(0), ['made to fail'], 'said once');
   });
-  await t.test('the page loads itself again when the graphics are taken away', async () => {
-    const again = page.waitForEvent('load', { timeout: 15000 }); await ask(() => { window.__app.renderer.forceContextLoss(); }); await again; await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }); await wait(200);
-    assert.equal(await ask(() => window.__app.renderer.getContext().isContextLost()), false);
+  await t.test('a new build on the server is announced', async () => {
+    const root = (u) => u.pathname === '/' && !u.search, look = async () => { await ask(() => window.dispatchEvent(new Event('focus'))); await wait(1500); return ask(() => !!document.querySelector('#hud .stamp .newbuild')); };
+    assert.equal(await look(), false, 'the same build'); await wait(4000);      // (it does not look more often than every 5 s)
+    await page.route(root, async (r) => { const a = await r.fetch(); await r.fulfill({ status: 200, contentType: 'text/html', body: (await a.text()).replace('/src/main.js', '/src/main-new.js') }); });
+    assert.equal(await look(), true); await page.unroute(root);
+  });
+  await t.test('the page loads itself again when the graphics are taken away, and brings you back to where you were', async () => {
+    await ask(() => { const a = window.__app; a.setTimeOfDay(0.8); a.setMode('orbit', { pos: [5, 2, -6], target: [1, 1.5, 0] }); });
+    const again = page.waitForEvent('load', { timeout: 15000 }); await ask(() => { window.__app.renderer.forceContextLoss(); }); await again; await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    const r = await ask(() => { const a = window.__app; return { lost: a.renderer.getContext().isContextLost(), mode: a.mode, time: a.timeOfDay, near: a.camera.position.distanceTo({ x: 5, y: 2, z: -6 }) < 0.1 }; }); assert.deepEqual(r, { lost: false, mode: 'orbit', time: 0.8, near: true });
   });
   assert.deepEqual(rig.errors, []);
 });
