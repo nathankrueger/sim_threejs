@@ -103,7 +103,10 @@ export function buildTV(ctx) {
   const SW = W - 0.029, SH = H - 0.039, sY = 0.0075, loop = (o, x) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([y, z]) => [x, sY + y * (SH / 2 + o), z * (SW / 2 + o)]);
   // the edge is one mitred ring of two slopes: as four small rounded bars it broke up into bright specks
   const slope = (A, B, inward) => [0, 1, 2, 3].map((i) => { const j = (i + 1) % 4, my = (A[i][1] + A[j][1]) / 2 - sY, mz = (A[i][2] + A[j][2]) / 2, k = inward ? -1 : 1, up = Math.abs(my) > Math.abs(mz) * SH / SW; return [[1, up ? k * Math.sign(my) : 0, up ? 0 : k * Math.sign(mz)], [A[i], A[j], B[j], B[i]]]; });
-  const body = new THREE.Mesh(mergeAt([[boxGeo(0.0120, H, W, { r: 0.0045 }), [0.0030, 0, 0]], [faces([...slope(loop(0.0040, 0.0088), loop(0.0029, 0.0104), false), ...slope(loop(0.0029, 0.0104), loop(-0.0004, 0.0093), true)]), [0, 0, 0]], [boxGeo(0.0020, 0.0060, 0.0080), [0.0092, -H / 2 + 0.0125, -W / 2 + 0.036]]]), mat('plasticBlackGloss'));
+  // seen along them, its narrow sides and rounded edges mirrored the lit wall in a line thinner than a pixel: a row of white dashes along the top (from the aisle, 3085). So the frame is satin without a
+  // coat of gloss, whose edge-on reflections would be as bright as the wall, and its rounded front edge is shaded like the front
+  const frame = boxGeo(0.0120, H, W, { r: 0.0045 }), fn = frame.attributes.normal; for (let t = 0; t < fn.count; t += 3) if (Math.max(...[t, t + 1, t + 2].map((i) => fn.getX(i))) > 0.02) for (let i = t; i < t + 3; i++) { const x = Math.max(0.6, fn.getX(i)), y = fn.getY(i) * 0.1, z = fn.getZ(i) * 0.1, l = Math.hypot(x, y, z); fn.setXYZ(i, x / l, y / l, z / l); }
+  const body = new THREE.Mesh(mergeAt([[frame, [0.0030, 0, 0]], [faces([...slope(loop(0.0040, 0.0088), loop(0.0029, 0.0104), false), ...slope(loop(0.0029, 0.0104), loop(-0.0004, 0.0093), true)]), [0, 0, 0]], [boxGeo(0.0020, 0.0060, 0.0080), [0.0092, -H / 2 + 0.0125, -W / 2 + 0.036]]]), new THREE.MeshPhysicalMaterial({ name: 'tvFrame', color: 0x0c0c0d, roughness: 0.42, specularIntensity: 0.35 }));
   body.castShadow = true;
   tv.add(body);
   const back = new THREE.Group(), stick = new THREE.Group(), fine = [], cable = new THREE.MeshStandardMaterial({ name: 'tvBay', color: 0x0a0a0b, roughness: 0.55 }); back.position.x = 0.0095; tv.add(back); back.add(stick);
