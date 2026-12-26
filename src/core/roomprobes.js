@@ -169,7 +169,7 @@ export function installProbes(app) {
   };
   const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); }, idle = (p) => p.todo === 0 && p.face < 0;
   const phone = app.quality === 'mobile', [camper, cab] = probes, eye = makeEye(app, { measure, measureSoon });
-  let sig = '', clock = 0, relistClock = 0, cabLook, cabStir = false, giSeen = !!app.gi;
+  let sig = '', clock = 0, relistClock = 0, cabLook, cabStir = false, giSeen = !!app.gi, hour = app.timeOfDay, hold = 0;
   markAll(giSeen ? 1 : 4);       // without baked light: a first guess lit from outside, then three rounds of light thrown back
 
   app.onUpdate((dt) => {
@@ -182,6 +182,9 @@ export function installProbes(app) {
       clock = 0;
       const s = signature();
       if (s !== sig) { const first = !sig; sig = s; if (!first) { placeBoxes(); markAll(3); } }                    // glass in the picture mirrors the picture before it: three rounds flush the old light out
+      // But only if the first one is taken in the new light. The sky's picture follows a change of the hour at the end of the frame, the baked light in the frame after it: begun in between (it depended on
+      // where the quarter of a second fell), a trace of the day stayed in the night's reflections. So two frames go by first, and a round that is under way does not count as one of the three
+      if (app.timeOfDay !== hour) { hour = app.timeOfDay; hold = 2; for (const p of probes) if (p.face > 0) p.todo = Math.max(p.todo, 4); }
     }
     // the room you are in is looked at anew every few seconds (doors, shades, curtains), but only after something moved: six extra pictures of the room every four seconds were felt
     const zone = app._listenerZone?.() ?? 'outside', here = zone === 'camper' ? camper : zone === 'cab' ? cab : null;
@@ -193,7 +196,7 @@ export function installProbes(app) {
     if (here && eye.settled && idle(here) && Math.abs(Math.log(signalGain.value / (here.gain || signalGain.value))) > 0.14) here.todo = 1;
     // at most one step per frame, the room you are in first
     const order = here ? [here, ...probes.filter((p) => p !== here)] : probes, p = order.find((x) => x.todo > 0 || x.face >= 0);
-    if (p) { if (p.face < 0) p.face = 0; step(p); }
+    if (hold > 0) hold--; else if (p) { if (p.face < 0) p.face = 0; step(p); }
     eye.look(dt, here);
   });
   const status = () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo }));

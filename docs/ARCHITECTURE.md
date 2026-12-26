@@ -258,6 +258,7 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `names` | a name that is used but declared nowhere (left behind when lines move to another file); a material, recipe, light or device asked for by a name that does not exist; numbers that stand in two places and differ (no browser) |
 | `zones` | the shader and the page putting a place into different rooms: the shader's own text is read, turned into a script and asked about a million places (no browser) |
 | `systems` | tanks, pump, heaters and battery over hours of camp life: nothing below empty or over the brim, thermostats that go on and off all the time (no browser) |
+| `rooms` | daylight that stays in the rooms' reflections after nightfall; a part that asks the light or the culling for something they no longer have (with `?.` that says nothing: the roof fan's lid shone white) |
 | `serve` | `scripts/serve.py`: what browsers may keep and for how long, compressed files, the key of a shared copy, the time log (no browser) |
 | `page` | the page round the rig: cookies blocked, the time slider, coming back after a reload, a new build on the server, graphics taken away, getting out of the truck on the right side, a part whose code fails |
 | `attempt`, `governor`, `geomfast`, `preheat` | which version a device gets after a visit that died; what is given up on slow graphics chips, against made-up ones; the quick shape functions against three's own; shader programs compiled twice (no browser) |
