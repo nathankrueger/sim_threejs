@@ -13,6 +13,7 @@ import { toCreasedNormals } from '../../core/geomfast.js';
 import { mergeGeometries } from '../../core/geom.js';
 import { arcs, moulded, rrect, inset } from '../../core/moulded.js';
 import { markDynamic } from './merge.js';
+import { softDot } from './awning-strips.js';
 
 const mm = 0.001, HALF = 80.5;
 // right half of the outline on the wall (mm): the arch over the top, and the wing's hollow lower edge down to where the block takes over
@@ -55,9 +56,14 @@ export function backupCamera() {
   const led = [], rim = []; for (const s of [-1, 1]) for (const [x, y] of [[14.8, 11.2], [17.6, 3.9], [17.6, -3.9], [14.8, -11.2]]) { const p = [s * x * mm, y * mm, 0]; led.push(new THREE.SphereGeometry(0.0021, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.7).translate(p[0], p[1], 0.0004)); rim.push(lathe([[3.1, 0], [2.9, 0.7], [2.2, 0.6]], 18).translate(...p)); }
   on(mergeGeometries(led), new THREE.MeshPhysicalMaterial({ color: 0x34333a, roughness: 0.18, clearcoat: 1 })); on(mergeGeometries(rim), dull);
 
-  // the light that says it is on: a 2 mm blue one between the infrared LEDs and the module's right edge
-  const blue = new THREE.MeshStandardMaterial({ name: 'cameraLed', color: 0x0d1630, roughness: 0.2, emissive: 0x1f63ff, emissiveIntensity: 0 }), lamp = on(new THREE.SphereGeometry(0.0013, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0.0268, 0.0014, 0.0004), blue); lamp.name = 'cameraLed'; markDynamic(lamp); on(lathe([[1.9, 0], [1.8, 0.5], [1.3, 0.5]], 18).translate(0.0268, 0.0014, 0), dull);
-  let live = false; g.userData.power = (v) => { live = v; }; g.userData.update = (exposure) => { blue.emissiveIntensity = live ? 1.6 / Math.max(0.05, exposure) : 0; };
+  // the light that says it is on: a 3 mm blue one between the infrared LEDs and the module's right edge. Round it a faint blue shine, which grows with the distance as it
+  // does in the eye: that makes it noticeable from a few steps away without being bright (owner, 750)
+  const at = [0.0266, 0.0014], blue = new THREE.MeshStandardMaterial({ name: 'cameraLed', color: 0x0d1630, roughness: 0.2, emissive: 0x1c5cff, emissiveIntensity: 0 }), lamp = on(new THREE.SphereGeometry(0.0016, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(...at, 0.0004), blue); lamp.name = 'cameraLed'; markDynamic(lamp); on(lathe([[2.3, 0], [2.2, 0.5], [1.6, 0.5]], 20).translate(...at, 0), dull);
+  const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.020, 0.020), new THREE.MeshBasicMaterial({ color: 0x000000, map: softDot(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); Object.assign(shine, { name: 'cameraLedShine', visible: false, raycast: () => {} }); shine.userData.noPick = true; shine.position.set(...at, 0.0024); markDynamic(shine); face.add(shine);
+  let live = false; g.userData.power = (v) => { live = v; }; const eye = new THREE.Vector3(); g.userData.update = (exposure, camera) => {
+    const k = 1 / Math.max(0.05, exposure); blue.emissiveIntensity = live ? 3.2 * k : 0; shine.visible = live; if (!live) return;
+    shine.material.color.setRGB(0.05 * k, 0.26 * k, 1.5 * k); shine.scale.setScalar(THREE.MathUtils.clamp(shine.getWorldPosition(eye).distanceTo(camera.position) / 1.1, 1, 3.2));
+  };
 
   // a pan-head screw through each wing, close beside the block
   const head = [], slot = [], lean = 0.62; for (const s of [-1, 1]) { const at = (geo) => geo.rotateX(lean).translate(s * 0.0490, -0.0105, 0.0135); head.push(at(lathe([[2.8, -3.5], [2.8, 0.2], [2.5, 0.8], [1.5, 1.2], [0, 1.4]], 20))); for (const r of [0.4, 0.4 + Math.PI / 2]) slot.push(at(new THREE.BoxGeometry(0.0030, 0.0006, 0.0004).rotateZ(r).translate(0, 0, 0.0013))); }

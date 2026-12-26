@@ -28,7 +28,7 @@ export function installStill(app) {
   };
   const look = (short) => {
     reason = ''; if (programs !== r.info.programs.length || objects !== (app.fast?.count ?? -1)) gather(); n = 0; const c = app.camera;
-    value(c.matrixWorld, 'camera'); value(c.projectionMatrix, 'camera'); put(r.toneMappingExposure, 'exposure'); value(app.whiteBalance, 'white balance'); put(app.composer.readBuffer.width * 1e5 + app.composer.readBuffer.height, 'size');
+    value(c.matrixWorld, 'camera'); value(c.projectionMatrix, 'camera'); put(r.toneMappingExposure, 'exposure'); value(app.whiteBalance, 'white balance'); put(app.composer.readBuffer.width * 1e5 + app.composer.readBuffer.height, st.quiet ? '' : 'size'); st.quiet = false;
     put(scene.environment?.id ?? 0, 'sky'); put(scene.environmentIntensity, 'sky'); put(scene.fog?.density ?? 0, 'fog'); put(app.outline.selectedObjects.length ? app.outline.selectedObjects[0].id + app.outline.selectedObjects.length * 1e6 : 0, 'outline'); for (const p of app.composer.passes) put(p.enabled ? 1 : 0, 'passes');
     if (app.fast?.moved) reason ||= 'moved: ' + app.fast.moved; if (app.probes?.busy?.()) reason ||= 'light probes'; if (app.moving) reason ||= 'actuator'; if (app.explode?.active) reason ||= 'explode';
     if (reason || short) return reason;                                                                     // you are moving, or a door is: no need to go through all the rest. (What changed meanwhile is noticed in the first frame without)
@@ -45,7 +45,7 @@ export function installStill(app) {
   const st = {
     /** the next pictures are drawn in any case */
     again() { calm = 0; last = 0; }, hold: false, get calm() { return calm; }, now: '',
-    resting: false, drawn: 0, rested: 0, wrong: [], why: '', on: true,
+    quiet: false /* adapt.js: the buffers get another size at rest, the picture stays */, resting: false, drawn: 0, rested: 0, wrong: [], why: '', on: true,
     /** may this frame keep the last picture? */
     rest() {
       const now = performance.now(), why = st.now = st.on ? look(st.resting && turn++ & 3) : 'off'; if (st.hold) { if (!why || /^picture/.test(why)) return true; st.hold = false; }      // measure.js draws beside the screen: this picture stays until something moves

@@ -45,7 +45,8 @@ export class Strips {
   }
 }
 const GLOW = 5, BOUNCE = [5, 5, 5];                                  // what cloth, walls and ground throw back is in the baked light
-function softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.10, 225], [0.22, 84], [0.45, 26], [0.72, 6], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+/** a soft round spot of light, for glare (one picture for all) */
+export function softDot() { if (softDot.t) return softDot.t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, v] of [[0, 255], [0.10, 225], [0.22, 84], [0.45, 26], [0.72, 6], [1, 0]]) q.addColorStop(t, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (softDot.t = t); }
 /** One LED's length of the tape in daylight. */
 function tape() { if (tape.t) return tape.t; const W = 16, H = 64, d = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const led = x > 3 && x < 12 && y > 28 && y < 35; d.set(led ? [214, 214, 206, 255] : [30, 30, 32, 255], (y * W + x) * 4); }
   const t = tape.t = new THREE.DataTexture(d, W, H); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }

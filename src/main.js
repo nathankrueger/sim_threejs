@@ -25,7 +25,7 @@ import { PICTURE, sendPictures, shrinkTextures, plainMaterials, releaseCopies, w
 import { attempt, stage } from './core/attempt.js';
 import { noGraphics, onProcessor, outOfMemory } from './core/gate.js';
 import { step, report, tell } from './core/report.js';
-import { recall } from './core/remember.js';
+import { neededLight } from './core/adapt.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp, sendEarly } from './core/warmup.js';
@@ -57,7 +57,7 @@ let app; try { app = new App(document.getElementById('app')); } catch (e) { noGr
 lap('renderer');
 if (attempt.over) { outOfMemory(); await new Promise(() => {}); }
 onProcessor(app.renderer.getContext());
-{ const [at, quality] = [].concat(recall('light', [])); if (at && Date.now() - at < 7 * 864e5 && quality === app.quality && !navigator.webdriver) app.setLight(true); }      // this device needed the light pictures last time (adapt.js)
+if (!navigator.webdriver && neededLight(app)) app.setLight(true);      // this device needed the light pictures last time (adapt.js)
 window.__app = app; // for scripts/shot.mjs and debugging
 app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';

@@ -39,3 +39,16 @@ for (const [device, query, screen, fine] of [['a computer', '&sharp', { width: 6
   for (const q of r) { assert.ok(!q.never, `${q.name}: the sharp picture never came (${q.never})`); assert.ok(q.gone, `${q.name}: still there after the view changed`); assert.ok(q.sharp.far < 1 && q.sharp.mean < q.soft.mean * 0.5, `${q.name}: ${JSON.stringify(q)}`); assert.ok(q.under.far < 0.2, `${q.name}: the picture under it changed`); }
   assert.deepEqual({ hidden: moved.hidden, view: moved.view, same: moved.same }, { hidden: true, view: false, same: true }); assert.deepEqual(rig.errors, []);
 });
+
+// A MacBook and an iPhone that got hot went from sharp to blocks three pixels wide and stayed there (751). The regulator's rules are in tests/governor.test.mjs; here: that it is carried out
+test('a good device that was hot gets its pixels back while it rests, and the sharp picture stays where it is meanwhile', { timeout: 200000 }, async (t) => {
+  const rig = await openRig('&sharp', { width: 480, height: 320, dpr: 2 }); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const a = window.__app, S = a.sharp, frame = () => new Promise((q) => requestAnimationFrame(q)), until = async (f, ms) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) return false; await frame(); } return true; };
+    a.setMode?.('orbit'); a._governInTests = true; await until(() => a._governor, 5000); const g = a._governor, full = a._prBase, out = {}; g.step = () => false; await until(() => S.on(), 40000);
+    for (const able of [false, true]) { g.able = able; g.go(full * 0.8, false); a.still.again(); await until(() => !S.on(), 3000); out['low ' + able] = +(a._pr / full).toFixed(2); await until(() => S.on(), 40000); const shown = S.shown, el = a.renderer.domElement, w = el.width; let hidden = 0, t0 = performance.now(); while (performance.now() - t0 < 25000 && (a._pr < full - 0.01 || performance.now() - t0 < 12000)) { await frame(); if (!S.on()) hidden++; } await frame(); await frame(); for (let i = 0; i < 90; i++) { await frame(); if (!S.on()) hidden++; }
+      out['after ' + able] = { pr: +(a._pr / full).toFixed(2), buffer: +(a.composer.readBuffer.width / el.width).toFixed(2), hidden, again: S.shown - shown, canvas: el.width === w }; }
+    return out;
+  });
+  console.log('   ' + JSON.stringify(r)); assert.equal(r['after false'].pr, 0.8, 'a slow device keeps what it needs'); assert.deepEqual(r['after true'], { pr: 1, buffer: 1, hidden: 0, again: 0, canvas: true }); assert.deepEqual(rig.errors, []);
+});
