@@ -36,9 +36,9 @@ export const DM = {
   silver: () => std('dashSilver', { color: 0xb4b7bb, roughness: 0.32, metalness: 0.9 }),
   /** turned aluminium of the knob grips: bright from any side (5488) */
   alu: () => std('knobAlu', { color: 0xc3c7cc, roughness: 0.20, metalness: 1 }),
-  /** dark gunmetal, brushed along its length: v runs across the grain (7874, 7875) */
-  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#565960', 0.31) }),
-  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#4c4f55', 0.29) }),
+  /** dark gunmetal, brushed along its length: v runs across the grain. Dark by what it mirrors, not by its own colour: bright bands stand on it where it turns toward a window (7874, 7875, 5490) */
+  brushed: () => std('dashBrushed', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#64686f', 0.24) }),
+  panel: () => std('dashBrushedPanel', { color: 0xffffff, roughness: 1, metalness: 0.85, ...grain('#5e6269', 0.24) }),
   /** bright diamond-knurled strip on the console rails and the tray bar (5488) */
   knurl: () => { const m = std('railKnurl', { color: 0xb2b5b9, roughness: 0.42, metalness: 0.85 }); if (!m.bumpMap) { m.bumpMap = tiled(64, 64, [30, 30], (g) => { g.fillStyle = '#888'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = g.createRadialGradient(x * 16 + 8, y * 16 + 8, 0, x * 16 + 8, y * 16 + 8, 8); q.addColorStop(0, '#fff'); q.addColorStop(1, '#222'); g.fillStyle = q; g.fillRect(x * 16, y * 16, 16, 16); } }, false); m.bumpScale = 0.5; } return m; },
 };
@@ -215,16 +215,16 @@ export function vent(parent, { a0, a1, b0, b1, n, c = 0, tab = 0.030, tabAt = nu
   const cx = (a0 + a1) / 2, h = b1 - b0, add = (m, x, y, z, name) => { m.position.set(x, y, z); m.name = name; m.receiveShadow = true; parent.add(m); return m; }, at = edge || (() => [a0, a1]);
   const well = [[a0 - 0.002, b0 - 0.002], [a1 + 0.002, b0 - 0.002], [a1 + 0.002, b1 + 0.002], [a0 - 0.002, b1 + 0.002], [a0 - 0.002, b0 - 0.002]];
   add(new THREE.Mesh(skin(well.map(([x, y]) => [[x, y, c - 0.003], [x, y, c - 0.052], [cx, (b0 + b1) / 2, c - 0.052]]), [0, 0, 1]), DM.cavity()), 0, 0, 0, 'ventWell');
-  const bs = b0 + sill, dark = [[], []], lit = [[], []], quad = (P, [pos, idx] = dark) => { const k = pos.length / 3; pos.push(...P.flat()); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }, dh = Math.sin(0.20) * 0.024;
+  const bs = b0 + sill, dark = [[], []], lit = [[], []], foot = [[], []], quad = (P, [pos, idx] = dark) => { const k = pos.length / 3; pos.push(...P.flat()); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }, dh = Math.sin(0.20) * 0.024;
   for (let i = 0; i < n; i++) {                                 // a blade: nose 1.5 mm high at z = 0, falling 0.2 rad toward the back
     const y = bs + ((b1 - bs) * (i + 0.42)) / n, [p, q] = at(y), T = 0.00075, z = c - 0.005, zb = z - 0.024;
     quad([[p, y - T, z], [q, y - T, z], [q, y + T, z], [p, y + T, z]], lit); quad([[p, y + T, z], [q, y + T, z], [q, y + dh + T, zb], [p, y + dh + T, zb]]); quad([[q, y - T, z], [p, y - T, z], [p, y + dh - T, zb], [q, y + dh - T, zb]]);
   }
-  if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]], lit); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]], lit); }
-  // the blades' noses and the sill catch the light, behind them it is dark (7875, 5490): lit all through, their tops showed as a row of pale wedges
-  for (const [[pos, idx], m] of [[lit, DM.vane()], [dark, DM.cavity()]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, m), 0, 0, 0, 'ventVane'); }
+  if (sill) { const [p, q] = at(b0 + sill * 0.5); quad([[p, b0 - 0.001, c - 0.003], [q, b0 - 0.001, c - 0.003], [q, bs - 0.001, c - 0.0055], [p, bs - 0.001, c - 0.0055]], foot); quad([[p, bs - 0.001, c - 0.0055], [q, bs - 0.001, c - 0.0055], [q, bs + 0.001, c - 0.030], [p, bs + 0.001, c - 0.030]], foot); }
+  // the blades' noses catch the light, behind them it is dark (7875, 5490): lit all through, their tops showed as a row of pale wedges. The sill is as black as the frame round it (7874, 5490)
+  for (const [[pos, idx], m] of [[lit, DM.vane()], [dark, DM.cavity()], ...(sill ? [[foot, DM.key()]] : [])]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, m), 0, 0, 0, 'ventVane'); }
   const gn = Math.max(2, Math.round((a1 - a0) / 0.018)); for (let i = 0; i < gn; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.0014, h + 0.0044, 0.010), DM.dull()), a0 + ((a1 - a0) * (i + 0.5)) / gn, (b0 + b1) / 2, c - 0.040, 'ventRear');
   const [ta, tb] = tabAt || [cx, bs + ((b1 - bs) * (Math.floor(n / 2) + 0.42)) / n], tw = Math.min(tab, (a1 - a0) * 0.62);
-  add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.key(), 2), ta, tb, c + 0.0045, 'ventTab');
-  if (ends) for (const s of [-1, 1]) add(slab(roundedRectShape(0.0050, 0.0122, 0.0018), 0.0188, 0.0016, TM.chrome(), 1), ta + s * (tw / 2 - 0.0016), tb, c + 0.0052, 'ventTabEnd');
+  add(slab(roundedRectShape(tw, 0.0110, 0.0022), 0.018, 0.0018, DM.satin(), 2), ta, tb, c + 0.0045, 'ventTab');      // a dark grey grip between two slim bright ends (5490, 0111)
+  if (ends) for (const s of [-1, 1]) add(slab(roundedRectShape(0.0038, 0.0122, 0.0016), 0.0188, 0.0014, TM.chrome(), 1), ta + s * (tw / 2 - 0.0010), tb, c + 0.0052, 'ventTabEnd');
 }
