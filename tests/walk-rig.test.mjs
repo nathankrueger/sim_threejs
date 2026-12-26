@@ -53,7 +53,7 @@ test('walking into the real camper', { timeout: 170000 }, async (t) => {
     const r = await fuzz({ n: 300, deck: false }); assert.deepEqual(r.below.slice(0, 3), []); assert.ok(r.stuck.length <= 9, `${r.stuck.length} stuck, e.g. ${r.stuck[0]}`);
   });
   await t.test('still works with the small removable step put away', async () => {
-    const id = await run(() => T.ids().find((i) => /third.?step/i.test(i))); if (!id) return;
+    const id = await run(() => T.ids().find((i) => /third.?step/i.test(i))); assert.ok(id, 'the loose step has another name now: this would test nothing');
     await run((id) => { T.activate(id); T.settle(); }, id); const r = await fuzz({ n: 120, deck: true }); await run((id) => { T.activate(id); T.settle(); }, id);
     assert.deepEqual(r.below.slice(0, 3), []); assert.deepEqual(r.stuck.slice(0, 3), []);
   });
