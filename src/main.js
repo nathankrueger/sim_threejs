@@ -19,6 +19,7 @@ import { PICTURE, sendPictures, shrinkTextures, plainMaterials, releaseCopies, w
 import { attempt, stage } from './core/attempt.js';
 import { noGraphics, onProcessor, outOfMemory } from './core/gate.js';
 import { step, report, tell } from './core/report.js';
+import { recall } from './core/remember.js';
 import { acceleratePicking } from './truck/merge.js';
 import { installDetailCulling } from './core/detailcull.js';
 import { warmUp, sendEarly } from './core/warmup.js';
@@ -45,7 +46,7 @@ let app; try { app = new App(document.getElementById('app')); } catch (e) { noGr
 performance.mark('lap renderer');
 if (attempt.over) { outOfMemory(); await new Promise(() => {}); }
 onProcessor(app.renderer.getContext());
-try { const [at, q] = JSON.parse(localStorage.getItem('light') || '[]'); if (at && Date.now() - at < 7 * 864e5 && q === app.quality && !navigator.webdriver) app.setLight(true); } catch { /* none noted */ }
+{ const [at, quality] = [].concat(recall('light', [])); if (at && Date.now() - at < 7 * 864e5 && quality === app.quality && !navigator.webdriver) app.setLight(true); }      // this device needed the light pictures last time (app.js)
 window.__app = app; // for scripts/shot.mjs and debugging
 app.press = (id, on) => { const l = on === undefined ? null : getLight(id); return l ? (l.set(on), true) : activate(id); };                                                   // scripts/release-check.mjs
 window.__build = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : '';
@@ -59,7 +60,7 @@ const PARTS = [
   ['camperInterior', () => import('./camper/interior/index.js'), 'buildCamperInterior'],
 ];
 
-letGoOnLeave(app);
+letGoOnLeave(app); watchContext(app);
 const loading = document.getElementById('loading'), say = (t) => { loading.querySelector('.what').textContent = t; stage(t.replace(/ [\d.]+ of.*/, '')); step(t); };
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, 'late'))]);
 const lap = (what) => performance.mark(`lap ${what}`);                                                    // where the loading time goes: scripts/buildprof.mjs
@@ -117,7 +118,7 @@ say('Loading the forest'); lap('hud');
 if (!await whileArriving(Promise.all([photo, gi]), 25000, (p) => say(`Loading the forest${mb(p)}`))) { console.warn('[load] nothing has arrived for 25 s: opening without the rest'); if (!app.photoEnv) meadow(); }
 await arrived(); try { app.gi?.update(); } catch (e) { console.warn('[gi]', e.message); } lap('forest and light');      // (which of the two came first must not show: the mix of the baked light asks whether the photo's day is on)
  const phone = app.quality === 'mobile';
-if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); paintedAll(); watchContext(app); } catch (e) { console.error('[slim] failed', e); }
+if (phone) try { plainMaterials(app.root); shrinkTextures(app.scene); paintedAll(); } catch (e) { console.error('[slim] failed', e); }
 say('Preparing materials');
 // An old computer translates shaders for a minute or two at its first visit: it has to see that it goes on (the owner's mother gave up on a loading screen that said the same all the time)
 let count = 0; const counting = setTimeout(() => { count = setInterval(() => { if (heat.listed && heat.through < heat.listed) loading.querySelector('.what').textContent = `Preparing materials, ${heat.through} of ${heat.listed}`; else if (heat.listed) loading.querySelector('.what').textContent = 'Preparing materials'; }, 300); }, 2500), counted = () => { clearTimeout(counting); clearInterval(count); };

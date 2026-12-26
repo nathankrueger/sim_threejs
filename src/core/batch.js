@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { ownCompile } from './lightzones.js';
 import { simplest, simplify } from './lod.js';
 import { attempt } from './attempt.js';
+import { recall } from './remember.js';
 
 const ROW = 128, TEXELS = 6;                                               // parts per row of the table
 // three's own batching finds the part by the number of the draw; ours by a number stored with every corner, so neighbouring parts can go out as one piece
@@ -155,7 +156,7 @@ export function installBatches(app, { least = 2 } = {}) {
   };
   const st = {
     /** lod.js. thin: nothing is being simplified (?lod: every device, from the start). slim(): this device needs it (app.js, governor); not where memory is what is short */
-    thin: !(new URLSearchParams(location.search).has('lod') || (attempt.level < 2 && !navigator.webdriver && (() => { try { return localStorage.getItem('thin') === '1'; } catch { return false; } })())), slimming: false, slim() { if (st.slimming || attempt.level > 1 || !st.thin) return; st.thin = false; if (st.sorted) { st.slimming = true; simplify(app); } },
+    thin: !(new URLSearchParams(location.search).has('lod') || (attempt.level < 2 && !navigator.webdriver && recall('thin') === 1)), slimming: false, slim() { if (st.slimming || attempt.level > 1 || !st.thin) return; st.thin = false; if (st.sorted) { st.slimming = true; simplify(app); } },
     get on() { return one; }, set on(v) { if (one && !v) for (const b of batches) for (const p of b.parts) fetchBack(p, app.renderer.getContext()); one = v; },      // drawn one by one the parts need their own lists again
     fine: true, sorted: false, lod: true, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's

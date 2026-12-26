@@ -3,7 +3,7 @@
 // once on the graphics chip.
 //   shrinkTextures   before anything is drawn: pictures are scaled to what a phone can show
 //   releaseCopies    once everything is on the chip: the page's own copies are let go
-//   watchContext     if the phone takes the graphics away (after a long time in the background), the page loads itself again
+//   watchContext     (every device) if the graphics are taken away, the page loads itself again
 import * as THREE from 'three';
 import { attempt, stage } from './attempt.js';
 import { trueSize, painted } from './smallcanvas.js';
@@ -90,7 +90,15 @@ export function letGoOnLeave(app) {
   });
 }
 
+/**
+ * The system can take the graphics away: a phone in the background, a computer whose graphics driver was restarted or updated, or that slept. What the batches and patches had put on the chip
+ * is gone then, and the page's own copies went long ago, so the page is loaded again, at the place where you were. Not while nobody looks: then as soon as somebody does. Taken away while loading
+ * or within 20 s of opening, it was too much for the device: that visit counts as failed, so the next one asks for less, and says so in the end (attempt.js).
+ */
 export function watchContext(app) {
-  const t0 = performance.now();
-  app.renderer.domElement.addEventListener('webglcontextlost', (e) => { if (app.left) return; e.preventDefault(); stage(window.__ready ? 'open' : document.querySelector('#loading .what')?.textContent || 'loading', 'graphics taken away'); const again = () => { if (document.visibilityState === 'visible' && (!window.__ready || performance.now() - t0 > 20000)) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+  app.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    if (app.left) return; e.preventDefault(); const opened = window.__loadSeconds, settled = opened !== undefined && performance.now() / 1000 - opened > 20;
+    stage(settled ? 'open' : document.querySelector('#loading:not(.done) .what')?.textContent || 'first pictures', 'graphics taken away');
+    const again = () => { if (document.visibilityState === 'visible') location.reload(); }; again(); document.addEventListener('visibilitychange', again);
+  });
 }

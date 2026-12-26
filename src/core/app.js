@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { withoutParts } from './batch.js';
 import { pacer, pause } from './pace.js';
 import { attempt, beginAttempt } from './attempt.js';
+import { remember } from './remember.js';
 import { Governor } from './governor.js';
 import { preheatFailed } from './preheat.js';
 import { lzOutGain } from './outgain.js';
@@ -42,6 +43,9 @@ function thinBuffers(comp) {
   comp.swapBuffers = () => { const w = comp.writeBuffer; comp.readBuffer = w; comp.writeBuffer = w === a ? b : a; };
   comp.setSize = function (w, h) { size.call(this, w, h); b.setSize(a.width, a.height); }; comp.render = function (dt) { start(); try { render.call(this, dt); } finally { start(); } };
 }
+
+/** in which of the truck's front seats is this eye? 'driver', 'passenger', or null: the view from the camper's bed is a seat too. However you came there: on foot, by a view's button, by loading the page again */
+const truckSeatAt = (p) => ['driver', 'passenger'].find((who) => { const [x, y, z] = VIEWS[`${who}Seat`].pos; return Math.hypot(p.x - x, p.y - y, p.z - z) < 0.4; }) ?? null;
 
 export class App {
   constructor(container) {
@@ -297,15 +301,18 @@ export class App {
     const keys = this.walk.keys;
     window.addEventListener('keydown', (e) => {
       if (e.target?.matches?.('textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]')) return;      // typing in the search box; a slider you just moved must not swallow the walking keys
-      keys[e.code] = true;
-      if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
-      if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleCrouch();
-      if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey) this.toggleMouse();
-      if (e.code === 'KeyF') this.toggleTruckSeat();
       if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
+      if (e.metaKey) return;                                           // Cmd and a letter belong to the browser, and macOS never tells that the letter was let go: you walked on for ever
+      keys[e.code] = true;
+      if (e.repeat || e.ctrlKey) return;                               // a key that is held down does its work once (F: in and out of the truck, E: on and off, thirty times a second); Ctrl+F searches the page
+      if (e.code === 'KeyE' && (this.mode === 'walk' || this.mode === 'seat')) this._clickCenter();
+      if (e.code === 'KeyC') this.toggleCrouch();
+      if (e.code === 'KeyV') this.toggleMouse();
+      if (e.code === 'KeyF') this.toggleTruckSeat();
     });
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });   // a screenshot or another window swallows the key-up: don't walk on by yourself
+    const letGo = () => { for (const k in keys) keys[k] = false; };
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; if (/^Meta/.test(e.code)) letGo(); });
+    window.addEventListener('blur', letGo);                            // a screenshot or another window swallows the key-up: don't walk on by yourself
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.renderer.domElement; if (this.locked) this._wantLock = 0; this._onLock?.(this.locked); });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
@@ -319,6 +326,7 @@ export class App {
     this.mode = mode;
     this.orbit.enabled = mode === 'orbit';
     if (pos) this.camera.position.set(...pos);
+    this._seat = mode === 'seat' ? truckSeatAt(this.camera.position) : null;
     if (mode === 'orbit') {
       if (target) this.orbit.target.set(...target);
       if (document.pointerLockElement) document.exitPointerLock();
@@ -391,7 +399,6 @@ export class App {
       this._cycleDoor(side > 0 ? 'truck.door.fr' : 'truck.door.fl');
       const x = TRUCK.bPillarX - 0.1;                                            // clear of the door, which shuts behind you: it reaches back almost to the post
       const pos = [x, this.walk.eye, side * (TRUCK.bodyHalfWidthFront + 0.75)];
-      this._seat = null;
       this.setMode('walk', { pos, target: [x - 3, 1.4, pos[2] + side * 0.5] });
       this.walk.feet = 0;
       return;
@@ -401,8 +408,7 @@ export class App {
     if (!d) { flash('Walk up to one of the truck doors, then press F to get in.'); return; }
     this._cycleDoor(d.door);
     const v = VIEWS[d.seat === 'driver' ? 'driverSeat' : 'passengerSeat'];
-    this._seat = d.seat;
-    setTimeout(() => this.setMode('seat', { pos: v.pos, target: v.target }), 350);
+    setTimeout(() => { if (this.mode === 'walk') this.setMode('seat', { pos: v.pos, target: v.target }); }, 350);      // (not if you have gone to another view meanwhile)
   }
 
   /** C while walking: crouch down (look under the table, into low cabinets); C again stands up. */
@@ -726,7 +732,7 @@ export class App {
     this._light = on; if (this.gtao) this.gtao.off = on; if (this.bloom) this.bloom.enabled = !on;
     const c = this.composer, scene = c.renderTarget1; this._samples ??= scene.samples; scene.samples = on ? 0 : this._samples; scene.dispose();      // only the scene's own buffer ever has several samples: see thinBuffers()
     c.setPixelRatio(this._pr * (this._boost || 1)); console.info(`[govern] ${on ? 'light' : 'full'} pictures`);
-    clearTimeout(this._lightNote); const note = () => { try { if (on) localStorage.setItem('light', JSON.stringify([Date.now(), this.quality])); else localStorage.removeItem('light'); } catch { /* private window */ } };
+    clearTimeout(this._lightNote); const note = () => remember('light', on ? [Date.now(), this.quality] : null);
     if (on) this._lightNote = setTimeout(note, 60000); else note();                          // (only what lasted a minute counts for the next visit)
   }
 
@@ -777,7 +783,10 @@ export class App {
       const moving = this.moving = tickActuators(dt); if (moving) this._stirred = true;
       this._shadowClock += dt;
       if (moving || this._shadowDirty || this._shadowClock > 5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
-      for (const f of this.updaters) f(dt, this.time);
+      for (let i = 0; i < this.updaters.length; i++) {
+        // one part that fails must not stop the picture for all the others: it is reported as any error is, and not asked again
+        try { this.updaters[i](dt, this.time); } catch (e) { this.updaters.splice(i--, 1); (globalThis.reportError || console.error)(e); }
+      }
       tickSignals();
       tickSystems(dt, { sunElevation: this.sunElevation });
       if (this.mode === 'orbit') this.orbit.update(); else this._updateWalk(dt);

@@ -3,6 +3,7 @@
 import { allInteractables, onInteractablesChanged, activate, setFlashHandler } from '../core/interact.js';
 import { sys, onSystems, level } from '../core/systems.js';
 import { setAudioEnabled, isAudioEnabled, resumeAudio } from '../core/audio.js';
+import { recall, remember } from '../core/remember.js';
 import { VIEWS } from '../layout.js';
 import { buildTouch } from './touch.js';
 import { watchFades } from './scroll-fades.js';
@@ -71,9 +72,10 @@ export function buildHUD(app) {
 
   // Time of day
   const tod = root.querySelector('.tod input'), todl = root.querySelector('.todlbl');
-  const fmt = (f) => { const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
-  todl.textContent = fmt(app.timeOfDay);
-  tod.oninput = () => { app.setTimeOfDay(parseFloat(tod.value)); todl.textContent = fmt(app.timeOfDay); };
+  const fmt = (f) => { const h = Math.floor(f * 24) % 24, m = Math.floor((f * 24) % 1 * 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  const showTime = () => { todl.textContent = fmt(app.timeOfDay); if (document.activeElement !== tod) tod.value = app.timeOfDay; };
+  tod.oninput = () => app.setTimeOfDay(parseFloat(tod.value));
+  app.onTimeOfDay(showTime); showTime();      // whoever sets it: the slider, a page that comes back to where you were (new-build.js), ?time=
   root.querySelector('.todbtn').onclick = () => root.querySelector('.tod').classList.toggle('show');   // small screens: slider drops down
 
   // Walk toggle
@@ -110,12 +112,12 @@ export function buildHUD(app) {
   const helpbox = root.querySelector('.helpbox');
   root.querySelector('.help').onclick = () => helpbox.classList.toggle('hidden');
   root.querySelector('.closehelp').onclick = () => helpbox.classList.add('hidden');
-  if (!localStorage.getItem('helpSeen')) { helpbox.classList.remove('hidden'); localStorage.setItem('helpSeen', '1'); }
+  if (!recall('helpSeen')) { helpbox.classList.remove('hidden'); remember('helpSeen', 1); }
 
   // Controls list
   const plist = root.querySelector('.plist'), search = root.querySelector('.search');
   watchFades(plist);
-  const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '["Kitchen"]'));
+  const openGroups = new Set([].concat(recall('openGroups', ['Kitchen'])));
   // panels hang below the top bar, however tall it gets (it wraps and grows with the browser's text size)
   { const bar = root.querySelector('.bar.top'), fit = () => root.style.setProperty('--bar', `${Math.ceil(bar.getBoundingClientRect().bottom)}px`); new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
   // starts hidden on every device: the gear in the top bar shows and hides the list
@@ -161,7 +163,7 @@ export function buildHUD(app) {
   plist.onpointerdown = (ev) => {
     if (ev.button !== 0) return;
     const gh = ev.target.closest('.gh');
-    if (gh) { const g = gh.parentElement.dataset.g; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); localStorage.setItem('openGroups', JSON.stringify([...openGroups])); schedule(); return; }
+    if (gh) { const g = gh.parentElement.dataset.g; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); remember('openGroups', [...openGroups]); schedule(); return; }
     const b = ev.target.closest('button[data-id]');
     if (b) { resumeAudio(); activate(b.dataset.id, b.dataset.x != null ? +b.dataset.x : -1); schedule(); }
   };
@@ -171,9 +173,9 @@ export function buildHUD(app) {
   schedule();
 
   // Systems readout: the bars button in the top bar shows / hides it; it starts hidden (user) and what you choose is remembered on this device
-  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems.shown'; let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
-    const show = (on, keep = true) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (keep) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } };
-    show(saved === '1', false);
+  { const panel = root.querySelector('.systems'), btn = root.querySelector('.sysbtn'), KEY = 'hud.systems.shown';
+    const show = (on, keep = true) => { panel.classList.toggle('off', !on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); if (keep) remember(KEY, on ? 1 : 0); };
+    show(recall(KEY) === 1, false);
     btn.onclick = () => show(panel.classList.contains('off')); root.querySelector('.syshide').onclick = () => show(false); }
   const grid = root.querySelector('.sysgrid');
   const bar = (name, frac, txt, cls = '') => `<div class="sb ${cls}"><span>${name}</span><i style="--f:${Math.round(frac * 100)}%"></i><em>${txt}</em></div>`;
