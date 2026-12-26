@@ -34,8 +34,8 @@ export function buildPan(g, { hole, pan, burners, back }) {
     const c = circle(b.x, b.z, 0.0555, 40); under.wall(c, [[0, pan + UNDER, ...X], [0, pan + LIP - 0.003, ...X]], true); floor.face(c, [], 0, pan + UNDER + 0.0006);
   }
   const add = (s, m, name) => { const o = new THREE.Mesh(s.geometry(), m); o.name = name; o.receiveShadow = true; g.add(o); return o; };
-  add(S, enamel, 'cooktopPan'); add(under, lmat('blackMatte'), 'burnerBox'); add(floor, new THREE.MeshStandardMaterial({ name: 'burnerBoxFloor', color: 0x8a9094, roughness: 0.5, aoMap: enamel.aoMap }), 'burnerBoxFloor');
-  for (const b of burners) for (const a of [0.5, 2.6, 4.7]) { const m = meshBox(0.014, 0.003, 0.040, lmat('blackMatte'), [b.x + Math.sin(a) * 0.034, pan + UNDER + 0.006, b.z + Math.cos(a) * 0.034], { cast: false }); m.rotation.y = a; g.add(m); }   // arms that carry the burner
+  add(S, enamel, 'cooktopPan'); add(under, lmat('black'), 'burnerBox'); add(floor, new THREE.MeshStandardMaterial({ name: 'burnerBoxFloor', color: 0x8a9094, roughness: 0.5, aoMap: enamel.aoMap }), 'burnerBoxFloor');
+  for (const b of burners) for (const a of [0.5, 2.6, 4.7]) { const m = meshBox(0.014, 0.003, 0.040, lmat('black'), [b.x + Math.sin(a) * 0.034, pan + UNDER + 0.006, b.z + Math.cos(a) * 0.034], { cast: false }); m.rotation.y = a; g.add(m); }   // arms that carry the burner
 }
 
 /** Black top frame with the slotted vent rail at the back (32 slots, 3098), its lip, the louvres in the ledges and the cover's springs; in front the low ledge the cover's bar stands on. */
@@ -50,8 +50,8 @@ export function buildFrame(g, { hole, back }) {
     m.name = 'cooktopFrameFront'; m.castShadow = m.receiveShadow = true; g.add(m); }      // blocks at the rails' ends, and the ledge
   const box = (w, h, d, m, p, o = {}) => { const b = meshBox(w, h, d, m, p, { cast: false, ...o }); g.add(b); return b; };
   box(2 * nx - 0.002, 0.005, 0.005, black, [0, top - 0.003, hz + 0.0008], { r: 0.0022 });                                        // rolled lip of the rail
-  box(2 * hole.x - 0.004, 0.003, 0.057, lmat('blackMatte'), [0, -0.0245, hz - 0.0300]);                                         // dark duct under the slots, its ends closed up to the frame
-  for (const s of [-1, 1]) box(0.003, 0.0055, 0.057, lmat('blackMatte'), [s * (hole.x - 0.0035), -0.0225, hz - 0.0300]);
+  box(2 * hole.x - 0.004, 0.003, 0.057, lmat('black'), [0, -0.0245, hz - 0.0300]);                                         // dark duct under the slots, its ends closed up to the frame
+  for (const s of [-1, 1]) box(0.003, 0.0055, 0.057, lmat('black'), [s * (hole.x - 0.0035), -0.0225, hz - 0.0300]);
   for (const s of [-1, 1]) {
     box(0.095, 0.002, 0.012, pale, [s * 0.0975, -0.0224, hz - 0.0125]); box(0.090, 0.006, 0.001, pale, [s * 0.0965, -0.0085, hz - 0.0002]);          // bare duct metal behind the slots and in the two long openings below the lip
     const [py, pz] = COVER.pin, x = s * (COVER.armX[0] + COVER.armX[1]) / 2, tab = box(0.0105, 0.0010, 0.0150, spring, [x, py - 0.0040, pz + 0.0105]); tab.rotation.x = 0.5;                        // steel tab and spring round the pin of the cover, in the corner beside the rail (3100)

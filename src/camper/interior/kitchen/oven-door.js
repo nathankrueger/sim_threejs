@@ -34,7 +34,7 @@ export function ovenHinges({ foot, face }) {
   const flat = (pts, t) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(V)), { depth: t, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-t / 2, 0, 0);      // side view: (forward, up)
   const cheek = flat([[-0.0170, -0.0050], [-0.0120, -0.0030], [-0.0120, 0.0035], [-0.0160, 0.0060], [-L, 0.0060], [-L, -0.0080], [-0.0300, -0.0080]].map(([a, b]) => [-a, b]), 0.0013), lever = flat([[0.0040, -0.0090], [0.0060, -0.0020], [-0.0060, 0.0100], [-0.0100, 0.0125], [-0.0145, 0.0125], [-0.0185, 0.0095], [-0.0195, 0.0050], [-0.0180, -0.0010], [-0.0060, -0.0090]].map(([a, b]) => [-a, b]), 0.0026);
   const arm = new THREE.Mesh(mergeAt(x3((x) => [[cheek, [x - 0.0032, 0, 0]], [cheek, [x + 0.0032, 0, 0]], [boxGeo(0.0077, 0.0013, 0.0320, { tile: 1 }), [x, 0.0054, -0.0360]], [lever, [x, 0, 0]], [new THREE.CylinderGeometry(0.0026, 0.0026, 0.0100, 12).rotateZ(Math.PI / 2), [x, 0.0004, -0.0160]]])), zinc);
-  const plate = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0170, 0.0360, 0.0012, { tile: 1 }), [x, A[0] - 0.0060, face + 0.0004]]])), zinc), slot = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0098, 0.0230, 0.0004, { tile: 1 }), [x, A[0] - 0.0100, face + 0.0011]], [boxGeo(0.0050, 0.0050, 0.0004, { tile: 1 }), [x, A[0] + 0.0070, face + 0.0011]]])), mat('plasticBlack'));
+  const plate = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0170, 0.0360, 0.0012, { tile: 1 }), [x, A[0] - 0.0060, face + 0.0004]]])), zinc), slot = new THREE.Mesh(mergeAt(x3((x) => [[boxGeo(0.0098, 0.0230, 0.0004, { tile: 1 }), [x, A[0] - 0.0100, face + 0.0011]], [boxGeo(0.0050, 0.0050, 0.0004, { tile: 1 }), [x, A[0] + 0.0070, face + 0.0011]]])), lmat('black'));
   for (const m of [arm, plate, slot]) { m.receiveShadow = true; m.userData.noPick = true; g.add(m); } arm.userData.noMerge = true; arm.name = 'ovenHingeArms';
   return { g, pose: (a) => { const c = Math.cos(a), s = Math.sin(a), y = foot + B[0] * c - B[1] * s, z = B[0] * s + B[1] * c; arm.position.set(0, y, z); arm.rotation.x = Math.atan2(A[0] - y, z - A[1]); } };
 }
@@ -80,13 +80,13 @@ export function doorInside() {
   // black: the glass's printed border, the dark sides of the space between the two panes, the ground of the round holes, the slots
   const D = new Solid(), clear = outline(area(CLEAR, 0.006)); D.face(glass, [clear], 0, TOP - 0.0020).wall(clear, [[0, back, 1, 0], [0, TOP - 0.0020, 1, 0]], true); add(turn(D), mat('glassBlack'), 'ovenDoorGlassBorder', shut).castShadow = true;      // like the pane in front of it, so that both share a draw
   const slots = holes.map(([x, y]) => [new THREE.CircleGeometry(0.0090, 18).rotateY(Math.PI), [x, y, -BASE + 0.0045]]); for (const s of [-1, 1]) { slots.push([boxGeo(0.0100, 0.0480, 0.0004, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0001]]); for (let i = 0; i < 7; i++) slots.push([boxGeo(0.0004, 0.0046, 0.0150, { r: 0.0001, tile: 1 }), [s * W / 2, DOOR.h - 0.0220 - i * 0.0092, -0.0045]]); }
-  add(mergeAt(slots), lmat('blackMatte'), 'ovenDoorSlots');
+  add(mergeAt(slots), lmat('black'), 'ovenDoorSlots');
   add(new THREE.PlaneGeometry(CLEAR_W, CLEAR_H).rotateY(Math.PI).translate(0, CLEAR_Y, -TOP + 0.0022), new THREE.MeshPhysicalMaterial({ name: 'ovenWindowInside', color: 0x0a1420, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }), 'ovenInnerGlass', shut);
   // four screws, each in a small dimple of its own, and the steel channel in either slot that the hinge's arm lies in
   const screw = new THREE.LatheGeometry([[0.0074, 0], [0.0070, 0.0009], [0.0050, 0.0009], [0.0045, 0.0022], [0.0028, 0.0031], [0, 0.0033]].map((q) => new THREE.Vector2(...q)), 20).rotateX(-Math.PI / 2), steel = [];
   for (const s of [-1, 1]) { for (const y of [0.1230, 0.2390]) steel.push([screw, [s * 0.2410, y, DOOR.back]]); }
   add(mergeAt(steel), lmat('pull'), 'ovenDoorScrews'); add(mergeAt([-1, 1].map((s) => [boxGeo(0.0056, 0.0420, 0.0006, { tile: 1 }), [s * HINGE_X, 0.0340, DOOR.back - 0.0004]])), mat('steelGalv'), 'ovenDoorChannels');
-  add(mergeAt(steel.flatMap(([, [x, y]]) => [0, Math.PI / 2].map((a) => [new THREE.PlaneGeometry(0.0042, 0.0010).rotateY(Math.PI), [x, y, DOOR.back - 0.0034], [0, 0, a + 0.5]]))), lmat('blackMatte'), 'ovenDoorScrewCrosses');
+  add(mergeAt(steel.flatMap(([, [x, y]]) => [0, Math.PI / 2].map((a) => [new THREE.PlaneGeometry(0.0042, 0.0010).rotateY(Math.PI), [x, y, DOOR.back - 0.0034], [0, 0, a + 0.5]]))), lmat('black'), 'ovenDoorScrewCrosses');
   const sign = hotSign(); shut.add(sign); return { shut, open, pan, sign };
 }
 /** white sign low in the window, on the outer pane: a triangle with rising heat over three short lines. It reads right from outside; with the door open one sees it from behind (3101): then it is mirrored across its own plane (oven.js), which costs one draw where a two-sided picture takes two */
