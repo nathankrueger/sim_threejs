@@ -23,9 +23,11 @@ const file = (src) => src?.split('/').pop(), entryIn = (html) => file([...html.m
 export function watchBuild(app, label, every = 40000) {
   window.addEventListener('pagehide', () => savePlace(app));
   const mine = file([...document.querySelectorAll('script[type="module"][src]')].pop()?.getAttribute('src'));
-  let found = false, last = 0;
+  let found = false, last = 0, later = 0;
   const look = async () => {
-    if (found || document.hidden || Date.now() - last < 5000) return; last = Date.now();
+    if (found || document.hidden) return;
+    // not more often than every 5 s; who asks sooner gets the answer then. (It was not asked at all: coming back to the page just after a look, a new build stayed unannounced for up to 40 s)
+    const rest = last + 5000 - performance.now(); if (last && rest > 0) { later ||= setTimeout(() => { later = 0; look(); }, rest + 20); return; } last = performance.now();
     try {
       const now = entryIn(await (await fetch(location.pathname, { cache: 'no-cache' })).text()); if (!now || now === mine) return;
       found = true; label.innerHTML = '<button class="newbuild" title="A newer build is ready. You stay where you are.">New build ready: reload</button>';
