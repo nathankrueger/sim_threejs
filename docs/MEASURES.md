@@ -68,6 +68,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Outline of the padded roll | `CEIL.roll`, drawn by `rollAt(x)`: sharp crease, front 1 cm proud of the crease, 6.5 cm high, a small hollow behind it. Over the bed, where the step behind it runs out, it stays a cushion of 4 cm and ends blunt and round at x 2.64 (3079, 3085, 8408) | its end on the walls in 3085, 3109, 2802, 5576, 2340; 3079 | A |
 | Nose valance | from wall to wall, ends cut square on the side walls, upper corners in the corner of wall and ceiling (owner, 662; 3079). Upper edge along the ceiling: 3.152 to 3.160 measured, built 3.165 in the middle, 3.140 at 1 m, 3.131 at the ends (|z| 1.160): the roof's rounded edge outside leaves no more height there, and beside the ends the wall leans in by 1.7 cm (`noseLean`). Upper edge at x 2.776, leaning forward toward its lower edge. Black down to 3.078, arched from 0.62 m outward to 2.985 at the walls; the grey board behind it ends level at 3.00. White bead 8.5 mm along the joints ceiling/wall and slope/wall (3079, 3083) | 3085 (upper and lower edges point by point), 8408 (buttons, arch), 3079 and 3083 (how it leans, its ends on the walls), owner's picture 662 | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
+| Boards that carry the dinette's platform | one at either bench, face 3.3 cm behind the bench's (z -0.221), 3.5 cm wide or a little more (built 3.8) | 3104 (rear one), 3095 (front one) | B |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
 | Counter top | 2.335 | 3101, 5576, 6178 | A |
 | Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
@@ -92,6 +93,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Rear wall, front wall (room side) | x -2.065, 1.305 | 3067, 3085, 3091 | A |
 | Wall with the clock | x -0.636 | 3065, 3066, 2340 | A |
 | Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
+| Wood of its sides, from the door to the white unit | 4.65 cm: strip 2.3, bead 0.9, strip 1.4 | 3073; 3094 gives 4.4 | B |
+| Toilet | lid's upper side 2.085, its rear edge x -1.82, 36 cm wide, about 45 long; sticker 12.5 cm across, its middle 23.5 cm from the hinge | 3073 with 3074 (their rays miss each other by 1 mm at the lid's corner) | B |
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
 | Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
 | Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305; the table's front edge stands 3 cm over the benches | 3077, 3095, 3104 | A |
@@ -180,7 +183,7 @@ Behind the bumper one looks into a dark recess: the sill under the end of the be
 - Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.
 - The kitchen's aisle face comes out 1.5 cm nearer to the wall than modelled; left alone, the low drawers need the depth.
 - The rear wall's inside comes out at x -2.02 instead of -2.065, by one lock and one switch plate (C); left alone.
-- 3073 and 3074 (bath) are the least certain cameras inside. 3107 was solved again with the counter's front edge as a line; the first solution hung on the front wall alone and lay 11 cm too low.
+- 3073, 3074 and 3075 (bath) are the least certain cameras inside: good to about 3 cm around the middle of the picture, wrong by up to 20 cm near its lower edge (3092 and 3094 from the aisle are right there). All three want the bath's ceiling 6 to 7 cm higher at the driver's wall than built (lamp and fan against the medicine cabinet); left alone, because the border between room and outdoors would have to follow. 3107 was solved again with the counter's front edge as a line; the first solution hung on the front wall alone and lay 11 cm too low.
 - The ceiling is not quite straight along the cabin. The roll's crease lies at y 3.40 by the clock, 3.37 under the air conditioner, 3.39 at x 0.8 and 3.43 at the front wall's room side (3085 and 3109 agree), but 3.39 on the wall's bed side (2802). Built is one height, 3.383. The rise in front would need a higher roof than the outside photos allow; so the dark strip over the front upper door is 2.5 cm high instead of 6.
 
 ## Measured, not yet built

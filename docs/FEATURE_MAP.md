@@ -174,7 +174,7 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 - Fuse panel door: hinged on its rear edge, next to the furnace grille, swings sideways (3105, 3106).
 - Removable step: hangs behind two small catches that stay on the camper wall (3057; user).
 - Bed opening: low only in the middle; the sill steps up on both sides, over the counter end and over the dinette bench, each step with a short slanting board in its corner (3105, 3085, 3103; user). One file for each part of the bed: `interior/bed/`.
-- Toilet: white ball with a thin black seal; flushing leaves a full round black hole (3074; user).
+- Toilet: the tall kind, on a pedestal set far back, seat with a straight rear edge and a plate over the hinges, the maker's round sticker in the lid (3073, 3074, 3072, 3092); white ball with a thin black seal; flushing leaves a full round black hole (3074; user).
 - Toilet paper: under a white curved splash hood on the rear corner of the bath (3073, 3074; user).
 - Entry door windows: dark pleated cloth shades that slide up and down, wide folds at the top, gathered at the bottom (3092, 3093; user).
 - Range (3101, 3098, 3099, 3100; `kitchen/knobs.js`, `cooktop-cover.js`): satin cast knobs whose printed dial turns under a small triangle, a round three-way switch, signs instead of words; the cover is two smoke-grey panes with the print on the underside of the front one, bolted hinges, on spring pins beside the slotted rail.

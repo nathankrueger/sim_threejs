@@ -5,7 +5,7 @@ import { matTiled } from '../../core/materials.js';
 import { carpet, chenille, BOBBLE } from '../../core/textures.js';
 import { K, lmat, slab, walkable, layTiles, ceilBead } from './kit.js';
 import { chenilleCells } from '../../core/recipes.js';
-import { carpetGeo, chenilleGeo } from './soft.js';
+import { carpetGeo, chenilleGeo } from './floor-pile.js';
 import { DINETTE } from './dinette.js';
 
 export function buildTrim(ctx) {
