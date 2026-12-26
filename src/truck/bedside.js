@@ -75,6 +75,8 @@ export function bedZ(x, y, flat = false) {
 /** Bed-side step ahead of the wheel (6810 and 9458, 1.5 cm apart): outline of its grey frame; the top edge drops from slope[0] to slope[1] and runs on level to the cab. The skin is left out behind the opening. */
 export const STEP = { x: [1.013, XF - 0.004], y: [0.600, 0.808], slope: [[1.250, 0.808], [1.375, 0.760]], hole: [1.046, 1.354], w: 0.033 };
 const frameTop = (x) => STEP.y[1] - (STEP.slope[0][1] - STEP.slope[1][1]) * clamp((x - STEP.slope[0][0]) / (STEP.slope[1][0] - STEP.slope[0][0])), CUT = [STEP.x[0] + 0.017, 1.366];
+/** Opening behind the fuel door, [x0, x1, y0, y1], well inside the door's edge: the mesh has a line of points on each of its sides; only the driver's side is cut (fuel-door.js). */
+export const FILLER = [1.078, 1.310, 0.920, 1.104];
 /** The skin stops above the bumper behind this line (the lamp and the bumper corner sit there). */
 export const NOTCH = { x: -1.003, y: 0.902 };
 /** Lower edge of the bed side: down at the flare's feet, rising to the step in front and to the bumper behind. */
@@ -137,9 +139,9 @@ function bedSideGeometryNow() {
   // ---- everything round it: upright columns; those over the arch start on the lip's outer edge
   const edgeOf = new Map(lip.map((r) => { const e = r[r.length - 1]; return [pos[e * 3], e]; })), roll = (e, d) => [0, 0.0002, 0.0008, 0.002, 0.004, 0.007, 0.0102].map((q) => e + d * q);
   const xs = [...new Set([...edgeOf.keys(), ...uniq([...TURNS.map((u) => TX0 - TAIL.a * u), ...span(-1.046, -1.026, 4), NOTCH.x - 0.0004, NOTCH.x, -1.0145, ...span(-0.993, -0.917, 9), FIELD.x - 0.004, FIELD.x + 0.004, BS.rear - 0.0014, BS.rear - 0.0002, ...roll(BS.rear, 1), ...span(BS.rear + 0.018, BS.rear + 0.09, 6), ...span(BS.rear + 0.10, BS.rear + 0.195, 11), -0.66,
-    0.645, ...span(0.655, 0.775, 16), ...span(0.79, BS.front - 0.02, 7), ...roll(BS.front, -1), BS.front + 0.0002, BS.front + 0.0014, 1.0, ...span(1.24, 1.26, 3), ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
+    0.645, ...span(0.655, 0.775, 16), ...span(0.79, BS.front - 0.02, 7), ...roll(BS.front, -1), BS.front + 0.0002, BS.front + 0.0014, 1.0, ...span(1.24, 1.26, 3), FILLER[0], FILLER[1], ...span(1.365, 1.385, 3), ...CUT, ...Array.from({ length: 9 }, (_, k) => XF - 0.014 * (k / 8) ** 1.8)])].filter((x) => Math.abs(x) > L.a + L.da || edgeOf.has(x)))].sort((a, b) => a - b);
   const cols = xs.map((x) => {
-    const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [1.05, 5], [ys - 0.020, 2], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 2], [Math.max(yt + 0.012, YR - 0.105), 1], [YR, 10]];
+    const on = edgeOf.get(x), y0 = on === undefined ? bottomY(x) : pos[on * 3 + 1], yr = bedRidge(x), ys = shoulderY(x), yt = topY(x), cut = (frameTop(x) - STEP.w * 0.5), K = [[y0, 0], [CR.y0 - 0.014, 3], [CR.y0 - 0.007, 1], ...CR.rows.map((y) => [y, 1]), [cut, 3], [yr - BAND.w, 2], [yr, 1], [yr + BAND.w, 1], [YV - 0.004, 2], [YV, 1], [YV + BAND.cove, 3], [FILLER[2], 1], [1.05, 4], [FILLER[3], 1], [ys - 0.020, 1], [ys + 0.010, 12], [yt + 0.0015, 7], [yt + 0.006, 2], [Math.max(yt + 0.012, YR - 0.105), 1], [YR, 10]];
     const c = [y0]; for (let k = 1, p = y0; k < K.length; k++) { const q = Math.max(p, K[k][0]); for (let i = 1; i <= K[k][1]; i++) c.push(p + (q - p) * i / K[k][1]); p = q; }
     return c.map((y, j) => (j === 0 && on !== undefined ? on : put(x < TX0 - 1e-4 ? endX(y) + (x - TAIL.x) * (TX0 - endX(y)) / TAIL.a : x, y)));      // the last columns follow the end's own line
   });

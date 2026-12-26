@@ -11,7 +11,8 @@ import { TM } from './mats.js';
 import { fenderVent, ventOpening } from './badges.js';
 import { loft, stations, patch, archSE } from './loft.js';
 import { buildHood, sheet, gridNormals, GAP, EDGE_R } from './hood.js';
-import { buildFrontFace, lampOutline } from './front-face.js';
+import { buildFrontFace } from './front-face.js';
+import { lampOutline } from './front-lamps.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 

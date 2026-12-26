@@ -1,4 +1,4 @@
-// 8' bed with DRW fender flares, tail lamps, fuel door; the rear bumper is in rear-bumper.js.
+// 8' bed with DRW fender flares and tail lamps; the rear bumper is in rear-bumper.js, the fuel door in fuel-door.js.
 // Tailgate is off (camper installed); the camper basement occupies the bed.
 import * as THREE from 'three';
 import { D, CR } from './dims.js';
@@ -9,6 +9,7 @@ import { BS, STEP, bedSideGeometry, bedZ, lampParts, railCap, tailPiece } from '
 import { UM } from './underbody.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { buildRearBumper } from './rear-bumper.js';
+import { buildFuelDoor, withOpening } from './fuel-door.js';
 import { roundedRectShape } from '../core/geom.js';
 import { mergeGeometries } from '../core/geomfast.js';
 
@@ -27,7 +28,7 @@ export function buildBed(root, cab) {
   for (const s of [1, -1]) {
     const side = new THREE.Group(); if (s < 0) side.scale.z = -1; root.add(side);
     // bed side, dually fender and flare: one continuous painted skin (bedside.js)
-    const flare = new THREE.Mesh(skin, paint);
+    const flare = new THREE.Mesh(s < 0 ? withOpening(skin) : skin, paint);      // the driver's side is open behind the fuel door
     flare.name = 'dualFlare'; flare.castShadow = flare.receiveShadow = true; side.add(flare);
     const flange = new THREE.Mesh(under, UM.tub()); flange.name = 'dualFlareUnder'; flange.castShadow = flange.receiveShadow = true; side.add(flange);
     const end = new THREE.Mesh(endPiece, TM.texBlack()); end.name = 'bedSideEndPiece'; end.castShadow = end.receiveShadow = true; side.add(end);
@@ -93,19 +94,7 @@ export function buildBed(root, cab) {
   put(raised(hdr, bar(-0.200, 0.200, 0.0215, 0.012), [], 0.0085, { roll: 0.0035, base: -0.002, cell: 0.012 }), TM.housingBlack(), 'chmslHousing');
   out.lamps.chmsl.push(put(raised(hdr, bar(-0.078, 0.078, 0.0145, 0.004), [], 0.0108, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'chmsl'));
   out.lamps.cargo = [-1, 1].map((s) => put(raised(hdr, bar(...[s * 0.086, s * 0.188].sort((p, q) => p - q), 0.0145, 0.004), [], 0.0106, { roll: 0.0018, base: 0.006, cell: 0.010 }), null, 'cargoLampLens'));
-  // ------------------------------------------------------------- fuel door
-  // (6810, 5683: 26 x 21 cm, its middle at 1.01 m, almost flush)
-  const FH = [1.322, 1.012], fz = bedZ(1.19, FH[1]), fd = new THREE.Group(); fd.position.set(FH[0], FH[1], -fz); root.add(fd); // hinge at front edge
-  const fdoor = new THREE.Group(); fdoor.scale.z = -1; fd.add(fdoor);
-  // both pressed to the bed side's own curve
-  const fSkin = (x, y) => [x, y, bedZ(FH[0] + x, FH[1] + y) - fz], fRect = (g) => fillet([[-0.254 - g, -0.101 - g], [-0.002 + g, -0.101 - g], [-0.002 + g, 0.101 + g], [-0.254 - g, 0.101 + g]], 0.030 + g, 8);
-  const fpanel = new THREE.Mesh(wrapOn(relief(fRect(0), [], () => 0.0034, { cell: 0.016, k: 2, roll: 0.0012, skirt: -0.0040, step: 0.012 }), fSkin), paint); fpanel.name = 'fuelDoor'; fpanel.castShadow = fpanel.receiveShadow = true; fdoor.add(fpanel);
-  const pocket = new THREE.Mesh(wrapOn(relief(fRect(0.005), [], () => 0.0008, { cell: 0.016, k: 2, roll: 0.0002, skirt: -0.0010, step: 0.012 }), fSkin), TM.satinBlack());   // a dark line round the closed door
-  pocket.name = 'fuelPocket'; pocket.scale.z = -1; pocket.position.copy(fd.position); root.add(pocket);
-  const capless = new THREE.Mesh(wrapOn(relief(Array.from({ length: 28 }, (_, i) => [-0.128 + 0.035 * Math.cos(i / 14 * Math.PI), 0.035 * Math.sin(i / 14 * Math.PI)]), [], () => 0.0018, { cell: 0.016, k: 2, roll: 0.0005, skirt: 0.0006, step: 0.012 }), fSkin), TM.gloss());      // lies on the same curve: a flat disc came through the closed door
-  capless.name = 'caplessFiller'; capless.scale.z = -1; capless.position.copy(fd.position); root.add(capless);
-  out.fuelDoor = fd; out.fuelPanel = fpanel;
-
+  out.fuel = buildFuelDoor(root);                        // driver's side: door, frame, recess with its two fillers: fuel-door.js
   buildRearBumper(root, out);                            // chrome wings, step pockets, plate, hitch: rear-bumper.js
   return out;
 }

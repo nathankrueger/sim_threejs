@@ -19,14 +19,15 @@ let _matte = null, _bezel = null;
 const matte = () => (_matte ||= outdoors(new THREE.MeshStandardMaterial({ name: 'mirrorPlastic', color: 0x262523, roughness: 0.62 })));
 const bezel = () => (_bezel ||= outdoors(new THREE.MeshStandardMaterial({ name: 'mirrorBezel', color: 0x101112, roughness: 0.6 })));
 
-// ---- the head's outline seen from the front, [z, y, corner radius], and the same outline with every edge pulled in by its own amount
+// ---- the head's outline seen from the front, [z, y, corner radius], and the same outline with every edge pulled in by its own amount. The corners keep at least 55 % of their
+// radius all the way to the front face (6271, 2772: soft like a pillow; sharper ones met in mitres, and the glossy cap mirrored a picture frame)
 const CORNERS = [[-HW, -HT, 0.034], [HW, -HT, 0.050], [HW, 0.064, 0.036], [0.040, HT, 0.036], [-HW, HT, 0.022]];   // big chamfer on the upper outer corner
 function outline(d, n = 7) {
   const N = CORNERS.length, D5 = typeof d === 'number' ? [d, d, d, d, d] : d, lines = CORNERS.map(([z, y], i) => { const [z1, y1] = CORNERS[(i + 1) % N], l = Math.hypot(z1 - z, y1 - y), nz = -(y1 - y) / l, ny = (z1 - z) / l; return [nz, ny, nz * z + ny * y + D5[i]]; });   // inward normal · p = c; edges: bottom, outer, chamfer, top, inner
   const out = [];
   for (let i = 0; i < N; i++) {
     const [a, b, c] = lines[(i + N - 1) % N], [e, f, g] = lines[i], w = a * f - b * e, P = [(c * f - b * g) / w, (a * g - c * e) / w];
-    const r = Math.max(CORNERS[i][2] - (D5[i] + D5[(i + N - 1) % N]) * 0.4, 0.006), cs = a * e + b * f, ang = Math.acos(cs), C = [P[0] + (a + e) * r / (1 + cs), P[1] + (b + f) * r / (1 + cs)];
+    const r = CORNERS[i][2] - Math.min((D5[i] + D5[(i + N - 1) % N]) * 0.4, CORNERS[i][2] * 0.45), cs = a * e + b * f, ang = Math.acos(cs), C = [P[0] + (a + e) * r / (1 + cs), P[1] + (b + f) * r / (1 + cs)];
     const a0 = Math.atan2(-b, -a); for (let k = 0; k <= n; k++) { const t = a0 + ang * k / n; out.push([C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]); }
   }
   return out;

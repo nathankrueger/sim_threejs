@@ -42,15 +42,15 @@ export function buildExhaust(root) {
   // tips: 104 mm sleeves pointing out and back; measured on 5546
   const dir = new THREE.Vector3(-0.47, -0.05, 0.88).normalize(), RT = 0.0520, LEN = 0.165, out = { tip: new THREE.Object3D() };
   out.tip.position.set(-0.845, 0.462, 1.0); g.add(out.tip);
-  for (const [x, zEnd, z0] of [[-0.920, 1.005, 0.0], [-0.768, 0.985, 0.4]]) {
+  for (const [x, zEnd, turn] of [[-0.920, 1.005, 0.10], [-0.768, 0.985, 0.72]]) {
     const end = new THREE.Vector3(x, 0.462, zEnd), at = (d) => end.clone().addScaledVector(dir, -d).toArray(), back = at(LEN + 0.020), back2 = at(LEN + 0.11);
     pipe([[-0.755, 0.458, 0.440], [x === -0.920 ? -0.812 : -0.772, 0.458, 0.470], [back2[0], back2[1], back2[2]], back, at(0.078)], R, 'tailpipe', 50, heat());
     const tip = new THREE.Group(); tip.name = 'exhaustTip'; tip.position.copy(end).addScaledVector(dir, -LEN); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); g.add(tip);
-    const holes = [0, 1, 2].map((i) => [z0 + 0.5 + i * Math.PI * 2 / 3, 0.17, 0.082, 0.112]);
+    const holes = [0, 1, 2, 3].map((i) => [turn + i * Math.PI / 2, 0.24, 0.084, 0.104]);                        // four slots, 26 mm round and 20 mm long, a quarter turn apart (0232)
     add(wall(RT, LEN, holes, 1), heat(), 'tipOutside', tip); add(wall(RT - 0.0018, LEN, holes, -1), heatIn(), 'tipInside', tip);
     add(new THREE.RingGeometry(RT - 0.0018, RT, 72).translate(0, 0, LEN), heat(), 'tipEdge', tip);
     { const cone = new THREE.CylinderGeometry(RT, R, 0.030, 48, 1, true); cone.rotateX(Math.PI / 2); cone.translate(0, 0, -0.015); add(cone, heat(), 'tipCollar', tip); }
-    for (const [a] of holes) { const t = new THREE.BoxGeometry(0.0016, 0.015, 0.026); t.rotateY(0.42); t.translate(RT - 0.0065, 0, 0.098); t.rotateZ(a); add(t, heat(), 'tipTab', tip); }   // the tongues bent in from the slots hold the pipe inside
+    for (const [a, , z1] of holes) { const t = new THREE.BoxGeometry(0.0150, 0.0240, 0.0014); t.translate(-0.0075, 0, 0); t.rotateY(-0.62); t.translate(RT - 0.0012, 0, z1 + 0.0006); t.rotateZ(a); add(t, heat(), 'tipTab', tip); }   // the sheet of each slot is bent in at its far edge, as wide as the slot: these tongues hold the pipe inside
     // the pipe within: its wall, sooty bore, and black where the light gives out
     const zi = LEN - 0.078; add(new THREE.RingGeometry(R - 0.0025, R, 48).translate(0, 0, zi), heatIn(), 'innerPipeEdge', tip); add(wall(R - 0.0025, 0.150, [], -1).translate(0, 0, zi - 0.150), soot(), 'innerPipeSoot', tip); add(new THREE.CircleGeometry(R, 40).translate(0, 0, zi - 0.055), dark(), 'innerPipeDark', tip);
   }
