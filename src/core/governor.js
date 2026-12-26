@@ -6,7 +6,7 @@
 // so the picture does not keep changing.
 // A device that has once kept up with the full pictures (`able`, remembered by adapt.js) is a good one that got hot or is busy. It keeps smoothed edges, shadows and glow and never goes under 80 % of
 // the pixels; it tries for all of them again after two minutes at the latest, and has them back at once when it has rested for a few seconds, for then it has cooled down (fresh()). Without this rule every hot spell
-// left a mark: the waiting grew to ten minutes, the lowest step was remembered for a week, and the owner's MacBook M4 and iPhone went from sharp to a picture of blocks three screen pixels wide (751).
+// left a mark: the waiting grew to ten minutes, the lowest step was remembered for a week, and the owner's MacBook M4 and iPhone went from sharp to a picture of blocks three screen pixels wide (752).
 // It used to leave everything as it was when a picture took more than a quarter of a second, thinking of hitches: just the slowest chips stayed at full resolution for ever (owner's mother's old
 // computer, 2026-12-24). Pure arithmetic, no graphics: tests/governor.test.mjs plays it against made-up chips.
 export class Governor {

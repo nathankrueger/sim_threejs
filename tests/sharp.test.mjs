@@ -40,7 +40,7 @@ for (const [device, query, screen, fine] of [['a computer', '&sharp', { width: 6
   assert.deepEqual({ hidden: moved.hidden, view: moved.view, same: moved.same }, { hidden: true, view: false, same: true }); assert.deepEqual(rig.errors, []);
 });
 
-// A MacBook and an iPhone that got hot went from sharp to blocks three pixels wide and stayed there (751). The regulator's rules are in tests/governor.test.mjs; here: that it is carried out
+// A MacBook and an iPhone that got hot went from sharp to blocks three pixels wide and stayed there (752). The regulator's rules are in tests/governor.test.mjs; here: that it is carried out
 test('a good device that was hot gets its pixels back while it rests, and the sharp picture stays where it is meanwhile', { timeout: 200000 }, async (t) => {
   const rig = await openRig('&sharp', { width: 480, height: 320, dpr: 2 }); t.after(() => rig.close());
   const r = await rig.page.evaluate(async () => {
