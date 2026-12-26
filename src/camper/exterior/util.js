@@ -301,6 +301,15 @@ export function sweep(frames, cross, { closed = false } = {}) {
 const _hw = {};
 export function hwMat(key, make) { return (_hw[key] ||= make()); }
 
+/**
+ * Gives a part in its place, shut, the corners it would have in the rig's own coordinates; it stays where it is and turns as before. Whatever wears the shell's gelcoat needs that, because its light depends on
+ * the place on the body (core/gloss.js): counted from the entry door's own foot, most of the door passed for the part of the body between the sides of the truck's bed, and stood beige in the white wall.
+ */
+export function cornersInRig(mesh, rig) {
+  mesh.updateWorldMatrix(true, false); const M = rig.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  mesh.geometry.applyMatrix4(M); M.invert().premultiply(mesh.matrix).decompose(mesh.position, mesh.quaternion, mesh.scale); return mesh;
+}
+
 /** Text drawn onto a transparent plane (stickers, labels). `pad`: clear margin in metres round the drawing that belongs to the picture but not to the plane:
  * lettering without a ground needs it, or its neighbours in the shared atlas show as a faint outline from far away. */
 export function labelPlane(w, h, draw, { pxPerM = 1600, emissive = false, pad = 0 } = {}) {
