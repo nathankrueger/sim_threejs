@@ -70,7 +70,7 @@ export function farSet(name, w, h, recipe, args = [], { roughness = true } = {})
 }
 
 /** Leatherette with pebble grain. color = hex. `fine`: upholstery vinyl with ~1.3 mm pebble, 80 mm per tile, no roughness map (3102, 3104). */
-export const leatherette = (name, hex, { perforated = false, fine = false } = {}) => farSet('leather_' + name, 512, 512, 'leatherette', [name.length, hex, perforated, fine], { roughness: !fine });
+export const leatherette = (name, hex, { fine = false } = {}) => farSet('leather_' + name, 512, 512, 'leatherette', [name.length, hex, fine], { roughness: !fine });
 
 /**
  * Cut-pile carpet: every twisted tuft is its own little dome, shaded between the tufts: the beige aisle carpet,
