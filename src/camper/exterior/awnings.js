@@ -194,13 +194,16 @@ function wrinkles() {
 /** What the arm hangs on: a sheet 15 cm wide on the wall, narrower over the roof's rounded edge and 9 cm forward on the roof, where four screws and its front edge lie under sealant (5614; 8489 shows its
  * outer bolts, 5813 the inner one). Seen whole on the driver's side; that the other one is its mirror image is inferred from its edge beside the head (5813). */
 function rearPlate(put, xw, s, steel) {
-  const xF = -2.0290, rows = [[3.1780, 0.8850, 1.0350], [3.2560, 0.8850, 1.0350]], P = [], I = [], M = (g, m) => new THREE.Mesh(g, m);
-  for (const [y, a, b] of rows) for (const z of [a, b]) P.push([xw - 0.0032, y, z]);
-  for (const x of [-2.1215, -2.1190, -2.1130, -2.1040, -2.0920, -2.0780, -2.0560, xF]) { const k = Math.min(1, (x + 2.1215) / 0.018); for (const z of [0.8850 + 0.027 * k, 1.0350 - 0.023 * k]) P.push([x - 0.0026 * (1 - k), roofYAt(x, s * z) + 0.0026, z]); }
-  for (let r = 0; r + 3 < P.length; r += 2) I.push(...(s > 0 ? [r, r + 1, r + 2, r + 1, r + 3, r + 2] : [r, r + 2, r + 1, r + 1, r + 2, r + 3]));
+  const xF = -2.0290, rows = [[3.1780, 0.8850, 1.0350], [3.2560, 0.8850, 1.0350]], P = [], Q = [], I = [], M = (g, m) => new THREE.Mesh(g, m);      // P: the sheet's face; Q: under it, just inside wall and roof
+  for (const [y, a, b] of rows) for (const z of [a, b]) { P.push([xw - 0.0032, y, z]); Q.push([xw + 0.0010, y, z]); }
+  for (const x of [-2.1215, -2.1190, -2.1130, -2.1040, -2.0920, -2.0780, -2.0560, xF]) { const k = Math.min(1, (x + 2.1215) / 0.018); for (const z of [0.8850 + 0.027 * k, 1.0350 - 0.023 * k]) { const y = roofYAt(x, s * z); P.push([x - 0.0026 * (1 - k), y + 0.0026, z]); Q.push([x, y - 0.0010, z]); } }
+  const n = P.length, tri = (a, b, c) => I.push(...(s > 0 ? [a, b, c] : [a, c, b])), edge = (i, j) => { const k = P.length; P.push(P[i], Q[i], P[j], Q[j]); tri(k, k + 1, k + 2); tri(k + 1, k + 3, k + 2); };
+  for (let r = 0; r + 3 < n; r += 2) { tri(r, r + 1, r + 2); tri(r + 1, r + 3, r + 2); }
+  for (let r = 0; r + 3 < n; r += 2) { edge(r + 1, r + 3); edge(r + 2, r); } edge(0, 1); edge(n - 1, n - 2);      // its cut edges all round, down to the roof: without them it hovered 3 mm over it (roof test)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(([x, y, z]) => [x, y, s * z]), 3)); g.setIndex(I); g.computeVertexNormals(); put(M(g, mat('powderWhite')), 0, 0, 0).name = 'awningRoofPlate';
   for (const [y, z] of [[3.1940, 0.8980], [3.2145, 1.0080], [3.2500, 0.9900]]) put(M(boltGeo(0.0072, 0.006).rotateY(Math.PI), steel), xw - 0.004, y, s * z);
-  const dab = (x, z, a, b) => new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(a, 0.0045, b).translate(x, roofYAt(x, s * z) + 0.0024, s * z), dabs = [dab(xF, 0.962, 0.0065, 0.050)]; for (const x of [-2.0450, -2.0800]) for (const z of [0.9350, 0.9900]) dabs.push(dab(x, z, 0.0130, 0.0095));
+  const dab = (x, z, a, b) => { const o = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), p = o.attributes.position; for (let i = 0; i < p.count; i++) { const u = x + p.getX(i) * a, w = s * z + p.getZ(i) * b; p.setXYZ(i, u, roofYAt(u, w) + p.getY(i) * 0.0045 + (p.getY(i) > 0.2 ? 0.0026 : 0.0004), w); } o.computeVertexNormals(); return o; },      // each runs with the roof, which falls 19 cm per metre here
+    dabs = [dab(xF, 0.962, 0.0065, 0.050)]; for (const x of [-2.0450, -2.0800]) for (const z of [0.9350, 0.9900]) dabs.push(dab(x, z, 0.0130, 0.0095));
   put(M(mergeGeometries(dabs), sealantMat()), 0, 0, 0).name = 'sealant';
 }
 function rearAwning(app, group) {
@@ -230,24 +233,24 @@ function rearAwning(app, group) {
   railFixed.position.set(xw - 0.001, yRail, zc); root.add(railFixed);
   // lit strips: one under that rail, one along the camper's side of the roll, both nearly as long as the cloth is wide; the arms carry none (night photo)
   const strips = new Strips(2, 5, 2); root.add(strips.mesh);
-  const RAIL = new THREE.Vector3(-0.78, -0.625, 0);      // the rail's tape lies on its outer lower edge, beyond the row of screws (5911); from a few steps behind, the roll hides it (5813)
+  const RAIL = new THREE.Vector3(-0.78, -0.625, 0);      // the rail's tape lies on its outer lower edge, beyond the row of screws, one dark line (5911); from a few steps behind, the roll hides it (5813)
   const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
   zA.forEach((z, k) => {
-    const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
+    const s = k ? 1 : -1, y0 = 1.559, y1 = 3.235;
     // wall channel: a flat extrusion 6.2 cm wide, 3 to 5.5 cm off the wall, its middle a little proud (5683, 2824, 5911); a sleeve round its top (8330)
     put(box(0.0180, y1 - y0, 0.0620), xw - 0.0390, (y0 + y1) / 2, z); put(rbox(0.0100, y1 - y0, 0.0450, white, { r: 0.0035 }), xw - 0.0500, (y0 + y1) / 2, z); put(box(0.0290, 0.150, 0.0640), xw - 0.0425, 3.1700, z);
     for (const [ya, yb] of [[3.266, 3.232], [3.142, 3.166]]) { const a = [xw + (ya > 3.2 ? 0.010 : -0.001), ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     put(box(0.003, 0.070, 0.040), xw - 0.0290, 3.199, z); put(box(0.030, 0.050, 0.050), xw - 0.0155, 2.10, z);      // zigzag strap at the top, spacer block half way
     rearPlate(put, xw, s, steel);
-    // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
-    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
-      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.549, z - 0.047); }
-    for (const q of [-1, 1]) put(box(0.026, 0.014, 0.0060, dark), xw - 0.0480, 1.5290, z + q * 0.0265);
-    put(box(0.030, 0.022, 0.0420), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0420), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
+    // moulded foot: a cap 8.6 cm wide and 2.6 cm high, flat on top, rounded in front; out of it, dark on both sides, comes a bent strap with two bolts on the wall (5813, 5911, 3057)
+    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0985, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0150); f.bezierCurveTo(-0.1005, 0.0020, -0.0900, -0.0085, -0.0740, -0.0085); f.lineTo(-0.0010, -0.0085); f.closePath();
+      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.080, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.542, z - 0.040); }
+    for (const q of [-1, 1]) put(box(0.026, 0.012, 0.0090, dark), xw - 0.0480, 1.5290, z + q * 0.0300);
+    put(box(0.030, 0.022, 0.0500), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0500), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
     for (const q of [-1, 1]) put(M(boltGeo(0.0088, 0.0080).rotateY(Math.PI), dark), xw - 0.0042, 1.4890, z + q * 0.0150);
   });
   { // the motor's cable: out of the passenger-side foot, down to a round grommet in the wall (5813, 5911)
-    const c = new THREE.CatmullRomCurve3([[0.030, 1.530, 0.985], [0.016, 1.500, 0.983], [0.010, 1.460, 0.981], [0.007, 1.428, 0.992], [0.004, 1.412, 1.008]].map(([u, y, z]) => at(u, y, z))); put(M(pipe(c.getPoints(14), 0.0026, new THREE.Vector3(1, 0, 0), { seg: 8 })), 0, 0, 0);
+    const c = new THREE.CatmullRomCurve3([[0.030, 1.536, 0.985], [0.016, 1.500, 0.983], [0.010, 1.460, 0.981], [0.007, 1.428, 0.992], [0.004, 1.412, 1.008]].map(([u, y, z]) => at(u, y, z))); put(M(pipe(c.getPoints(14), 0.0026, new THREE.Vector3(1, 0, 0), { seg: 8 })), 0, 0, 0);
     put(M(new THREE.TorusGeometry(0.0085, 0.0040, 7, 16).rotateY(Math.PI / 2)), xw - 0.002, 1.410, 1.011); }
   // roller: white weather wrap when stowed, charcoal fabric once it unrolls
   const roller = markDynamic(new THREE.Group()); root.add(roller);
@@ -302,13 +305,14 @@ function rearAwning(app, group) {
     const sag = 0.05 * e + wob * 0.04;
     flap.mesh.visible = e > 0.12;
     const [tx, ty] = touch([xw - 0.02, yRail], [hx, hy], r - 0.0015);
+    { const q = THREE.MathUtils.lerp(0.07, 1, seg(e, 0.03, 0.14)), c = fabric.mesh.material; c.color.setScalar(q); c.emissive.setHex(0xfff6e8).multiplyScalar(q); }      // wound in, the dark valance lies folded under it: from below a black band between roll and rail (5911)
     fabric.shown(len); fabric.update((u, v) => [
       THREE.MathUtils.lerp(xw - 0.02, tx, v),
       THREE.MathUtils.lerp(yRail, ty, v) - sag * Math.sin(Math.PI * v) * (0.5 + 0.5 * Math.sin(Math.PI * u)),
       zc + (u - 0.5) * W]);
     // the roll carries the valance and the light strip round with it: a quarter out the valance hangs on the camper's side (5603), all the way out beyond the strip (night photo)
     const turn = ease.smooth(seg(e, 0.72, 1)), va = -2.45 * turn, sa = THREE.MathUtils.lerp(0.15, -0.64, turn); { const z = [zc - W / 2 + 0.02, zc + W / 2 - 0.02], n = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0), f = new THREE.Vector3(1 - 0.8 * turn, -0.3 - 0.68 * turn, 0).normalize(), m = new THREE.Vector3(-0.50, -0.866, 0);
-      strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.0170, yRail - 0.0103, q)), m, 1.15, RAIL]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
+      strips.set([[...z.map((q) => new THREE.Vector3(hx + n.x * r, hy + n.y * r, q)), f, 0.7, n], [...z.map((q) => new THREE.Vector3(xw - 0.0170, yRail - 0.0103, q)), m, 1.15, RAIL, true]]); light?.setDim(seg(e, 0.03, 0.16)); strips.tell(); }
     const vx = hx + Math.cos(va) * (r + 0.003), vy = hy + Math.sin(va) * r, drop = 0.265 * seg(e, 0.12, 0.4);
     if (flap.mesh.visible) flap.update((u, v) => { const q = 1 - v, a = (0.5 - u) * (W - 0.03), wv = Math.sin(a * 19) * 0.6 + Math.sin(a * 43 + 1) * 0.4; return [vx + 0.010 * q * q * wv - 0.022 * Math.max(0, q - 0.7) ** 2 * 11, vy + 0.004 - drop * q + 0.004 * q * wv, zc + a * (1 - 0.030 * q * q)]; });
   };

@@ -36,12 +36,12 @@ const glossMat = () => (gloss ||= Object.assign(new THREE.MeshStandardMaterial({
 
 let carbon = null;
 /** The stripes' film has a woven look: glossy ribs running aslant every 5 mm, which catch the light one by one close by (3129, 3128, 5965) and are only a little lighter than the black between them from
- * a few steps away (5813). Texture coordinates are metres; from afar the ribs average out in the smaller copies. */
+ * a few steps away (5813). Deeper ribs turned the whole stripe into bright lines under the awning's light. Texture coordinates are metres; from afar the ribs average out in the smaller copies. */
 export function carbonMat() {
   if (carbon) return carbon; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = ((x + y) / N * 2) % 1, v = 140 + 72 * THREE.MathUtils.smoothstep(Math.sin(t * Math.PI * 2), -0.5, 0.9); d.data.set([v, v, v * 1.02, 255], (y * N + x) * 4); }
   g.putImageData(d, 0, 0); const tex = (space) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.0141, 1 / 0.0141); t.colorSpace = space; t.anisotropy = 8; return t; };
-  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map: tex(THREE.SRGBColorSpace), bumpMap: tex(THREE.NoColorSpace), bumpScale: 1.6, roughness: 0.36, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
+  return (carbon = Object.assign(new THREE.MeshStandardMaterial({ color: 0x282a2d, map: tex(THREE.SRGBColorSpace), bumpMap: tex(THREE.NoColorSpace), bumpScale: 0.45, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { name: 'vinylCarbon' }));
 }
 
 // where the rear wall's skin has its corners across the two steps (zFix in contour.js), counted from the leaning step (stepAt there): cut there, a decal lies on it exactly

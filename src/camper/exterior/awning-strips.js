@@ -8,7 +8,7 @@ import { markDynamic } from './merge.js';
 
 /**
  * LED strips: a black tape, 8 mm wide, with a small white bar across it at every LED, 30 to the metre (3128, 6070: from below; 5911: the dark band under the rear roll); lit, one cool white band (night photo). The pieces [end, end, where the light goes, light
- * per metre against the others, where the band faces] move with the arms; the same table tells every surface outdoors how much light arrives from them (lzStrips in core/lightzones.js). One lamp per awning.
+ * per metre against the others, where the band faces, plain: no bars to be seen on it] move with the arms; the same table tells every surface outdoors how much light arrives from them (lzStrips in core/lightzones.js). One lamp per awning.
  */
 const COOL = 0xaab0ff;                                                       // so that the white wall comes out as in the photo, 177 : 180 : 226
 export class Strips {
@@ -23,8 +23,8 @@ export class Strips {
   }
   set(pieces) {
     this.pieces = pieces; this.moved = (this.moved ?? 0) + 1; const { position: P, normal: N, uv: U } = this.geo.attributes, t = new THREE.Vector3(), w = new THREE.Vector3(), f = new THREE.Vector3(), q = new THREE.Vector3();
-    pieces.forEach(([a, b, light, , face = light], i) => { t.subVectors(b, a); const L = t.length(); t.divideScalar(L); w.crossVectors(t, face).normalize(); f.crossVectors(w, t);
-      for (const e of [0, 1]) [[-0.0042, 0, -1.4], [-0.0036, 0.0018, -0.3], [0.0036, 0.0018, 0.3], [0.0042, 0, 1.4]].forEach(([x, y, n], k) => { const o = i * 8 + e * 4 + k; q.copy(e ? b : a).addScaledVector(w, x).addScaledVector(f, y); P.setXYZ(o, q.x, q.y, q.z); q.copy(f).addScaledVector(w, n).normalize(); N.setXYZ(o, q.x, q.y, q.z); U.setXY(o, k / 3, e * L * 30); }); });
+    pieces.forEach(([a, b, light, , face = light, plain = false], i) => { t.subVectors(b, a); const L = t.length(); t.divideScalar(L); w.crossVectors(t, face).normalize(); f.crossVectors(w, t);
+      for (const e of [0, 1]) [[-0.0042, 0, -1.4], [-0.0036, 0.0018, -0.3], [0.0036, 0.0018, 0.3], [0.0042, 0, 1.4]].forEach(([x, y, n], k) => { const o = i * 8 + e * 4 + k; q.copy(e ? b : a).addScaledVector(w, x).addScaledVector(f, y); P.setXYZ(o, q.x, q.y, q.z); q.copy(f).addScaledVector(w, n).normalize(); N.setXYZ(o, q.x, q.y, q.z); U.setXY(o, k / 3, plain ? 0 : e * L * 30); }); });
     P.needsUpdate = N.needsUpdate = U.needsUpdate = true;
   }
   /** Glare: a lit strip looks much wider than it is, and from far away a band 14 mm wide would break up into dashes. A soft ribbon 8 cm wide lies on each, always turned to the eye, its

@@ -14,7 +14,7 @@ import { cabinMats } from './fans.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { lieOnRoof } from './roof-bed.js';
-import { hekiLid, hekiFoot, HINGE } from './heki-lid.js';
+import { hekiLid, hekiInner, hekiFoot, HINGE } from './heki-lid.js';
 import { markDynamic } from './merge.js';
 import { buildHekiInside } from './heki-inside.js';
 
@@ -37,10 +37,10 @@ export function buildHeki(app, group) {
   const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x000000, roughness: 0.05, transparent: true, opacity: 0.04, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, specularIntensity: 1, clearcoat: 0.8, clearcoatRoughness: 0.04, depthWrite: false, side: THREE.DoubleSide });
   const { g: lidParts, frame: lidFrame, pane: lid } = hekiLid(lidMat); lidAt(lidParts);
   // inner glazing: a flat acrylic sheet under the bowed one (lifts with it)
-  const pane = lidAt(new THREE.Mesh(new THREE.PlaneGeometry(0.542, sz + 0.06).rotateX(-Math.PI / 2), lidMat), 0.009, 0.059); pane.renderOrder = 2; pane.name = 'hekiInnerPane';
+  const pane = lidAt(hekiInner(lidMat, 0.059), 0, 0.059);
   // two flat stays carry the open lid (inferred: no photo shows it open). Each is pinned to the side of the lid's frame halfway back and slides with its foot
   // on the curb; it keeps its length (tests/stays.test.mjs)
-  const SL = 0.225, SZ = 0.3950, PIN = [0.107, 0.071], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
+  const SL = 0.225, SZ = 0.4045, PIN = [0.107, 0.050], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
   for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0380, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(PIN[0] - HINGE.x, PIN[1] - HINGE.y, s * SZ) }); }
 
   // frame, blinds and shaft under it: heki-inside.js. The shaft stands in front of the curb up to the glass: the curb's own inside is lit as outdoors and showed as a dark blue band (8408)
@@ -64,12 +64,12 @@ export function buildHeki(app, group) {
     return g;
   })();
   const grip = new THREE.Mesh(barG, inWhite); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
-  // side linkages on the lid: slim plate with a dark slot and two screws, where the feet pivot
+  // side linkages on the lid: slim plate up to the inner pane, with a dark slot and two screws, where the feet pivot
   const linkMeshes = [];
   for (const sd of [-1, 1]) {
-    const pl = rbox(0.190, 0.024, 0.006, mat('plasticWhite'), { r: 0.0025 }); lidAt(pl, PX - 0.040, 0.039, sd * (sz / 2 - 0.012)); linkMeshes.push(pl);
-    for (const [dx, wx, hy] of [[-0.052, 0.034, 0.0055], [0.028, 0.022, 0.0050]]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(wx, hy, 0.0008), mat('plasticBlack')); sl.position.set(dx, 0, -sd * 0.0033); pl.add(sl); }
-    for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, 0, -sd * 0.0034); pl.add(sc); }
+    const pl = rbox(0.190, 0.032, 0.006, mat('plasticWhite'), { r: 0.0025 }); lidAt(pl, PX - 0.040, 0.043, sd * (sz / 2 - 0.012)); linkMeshes.push(pl);
+    for (const [dx, wx, hy] of [[-0.052, 0.034, 0.0055], [0.028, 0.022, 0.0050]]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(wx, hy, 0.0008), mat('plasticBlack')); sl.position.set(dx, -0.004, -sd * 0.0033); pl.add(sl); }
+    for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, -0.004, -sd * 0.0034); pl.add(sc); }
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.018, 16).rotateX(Math.PI / 2), mat('plasticGrey')); pin.position.set(0, 0, sd * (ZF + 0.014)); handle.add(pin); linkMeshes.push(pin);
   }
   markDynamic(hinge, handle, moving, stays.map((q) => q.st));
@@ -85,7 +85,7 @@ export function buildHeki(app, group) {
       }
     },
   });
-  for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * 0.3975], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
+  for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * 0.4070], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
   const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
   const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
   const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };

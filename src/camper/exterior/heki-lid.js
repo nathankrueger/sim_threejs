@@ -38,6 +38,11 @@ export function hekiLid(glass) {
   const frame = mesh(sides(), white, 'hekiLidFrame'); g.add(frame, mesh(line, mat('plasticGrey'), 'hekiGlassSeal'), pane);
   return { g, frame, pane };
 }
+/** The flat inner sheet at height y: it ends between the two skins of the lid's sides, so that nothing of it hangs free when the lid is open. */
+export function hekiInner(glass, y) {
+  const P = ring(RIM, CREST, 0.36 * (y - Y_RIM) / 0.054, 0.0030, () => 0).map(([x, , z]) => new THREE.Vector2(x, -z));
+  const o = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(P)).rotateX(-Math.PI / 2), glass); o.name = 'hekiInnerPane'; o.renderOrder = 2; return o;
+}
 /** What stays on the roof. The foot's lower edge is bent to the roof by the caller (roof-bed.js). */
 export function hekiFoot() {
   const at = (d, y) => ring(FOOT, FOOT, 0, d, () => y);

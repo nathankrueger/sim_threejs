@@ -8,10 +8,10 @@ import { rbox, mergeGeometries } from '../../core/geom.js';
 import { lieOnRoof } from './roof-bed.js';
 
 const LIFT = -0.014, SEG = 96, V = (r, y) => new THREE.Vector2(r, y), up = (P) => P.map(([r, y]) => V(r, y + LIFT));      // the drum is written down over a bowl of 8 cm, as in the maker's picture; on this roof the lip stands 7 cm over it (5614)
-/** wall, sloping ring and top as [radius, height] from the lip upward; a bend of 3 mm at each of the two edges */
+/** the lip begins on the bowl; wall, sloping ring and top as [radius, height] from the lip upward; a bend of 3 mm at each of the two edges */
 const RING = { r0: 0.1945, y0: 0.1835, r1: 0.1575, y1: 0.2215 }, WALL = [[0.1980, 0.112], [0.1978, 0.116], [0.1968, 0.176], [0.1962, 0.1805], [RING.r0, RING.y0]];
 const crown = (r) => 0.2245 + 0.0055 * (1 - (r / 0.153) ** 2), TOP = [[0.1555, 0.2234], [0.1530, 0.2245], ...[0.135, 0.09, 0.045, 0].map((r) => [r, crown(r)])];
-const LIP = [[0.1900, 0.0820], [0.2020, 0.0822], [0.2045, 0.0838], [0.2052, 0.0870], [0.2052, 0.1055], [0.2044, 0.1088], [0.2022, 0.1105], [0.1990, 0.1110]], BOWL = [[0, 0.028], [0.105, 0.028], [0.130, 0.0315], [0.150, 0.0400], [0.168, 0.0530], [0.181, 0.0680], [0.1890, 0.0860]];
+const LIP = [[0.1862, 0.0820], [0.2020, 0.0822], [0.2045, 0.0838], [0.2052, 0.0870], [0.2052, 0.1055], [0.2044, 0.1088], [0.2022, 0.1105], [0.1990, 0.1110]], BOWL = [[0, 0.028], [0.105, 0.028], [0.130, 0.0315], [0.150, 0.0400], [0.168, 0.0530], [0.181, 0.0680], [0.1890, 0.0860]];
 const RIBS = [164, 254, 344, 74], FEET = [146, 262, 24];                          // degrees from the front toward the passenger's side
 
 const deg = Math.PI / 180;
@@ -42,9 +42,9 @@ function lettering(white) {
 /** One foot, reaching out along +x: two gussets with a recessed floor between them, moulded on the bowl (5614, the maker's picture). */
 const bracket = () => { const s = new THREE.Shape([[0.160, 0.052], [0.184, 0.068], [0.199, 0.064], [0.235, 0.045], [0.235, 0.028], [0.206, 0.024], [0.152, 0.024]].map(([r, y]) => V(r, y)));
   return mergeGeometries([...[-0.0230, 0.0190].map((z) => new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false }).translate(0, 0, z)), new THREE.BoxGeometry(0.066, 0.004, 0.040).rotateZ(-0.26).translate(0.202, 0.0400, 0)].map((g) => (g.index ? g.toNonIndexed() : g))); };
-/** Its plate with a round end, three screws under a smear of clear sealant; y: its underside. */
+/** Its plate with a round end, three screws under a smear of clear sealant that runs down to the roof round it (`lift`: from its rim up to the plate); y: its underside. */
 const plate = (y) => { const s = new THREE.Shape(); s.moveTo(0.234, -0.0215); s.lineTo(0.258, -0.0215); s.absarc(0.258, 0, 0.0215, -Math.PI / 2, Math.PI / 2, false); s.lineTo(0.234, 0.0215); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 12 }).rotateX(-Math.PI / 2).translate(0, y, 0); };
-const smear = (y) => { const g = new THREE.SphereGeometry(1, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), k = 1 + 0.07 * Math.sin(3 * a + 1) + 0.05 * Math.sin(5 * a); P.setXYZ(i, 0.257 + P.getX(i) * 0.031 * k, y + P.getY(i) * 0.0045, P.getZ(i) * 0.030 * k); } g.computeVertexNormals(); return g; };
+const smear = (y, k = 1, lift = 0) => { const g = new THREE.SphereGeometry(1, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), f = k * (1 + 0.07 * Math.sin(3 * a + 1) + 0.05 * Math.sin(5 * a)); P.setXYZ(i, 0.257 + P.getX(i) * 0.031 * f, y + P.getY(i) * 0.0045 + lift * THREE.MathUtils.smoothstep(P.getY(i), 0, 0.62), P.getZ(i) * 0.030 * f); } g.computeVertexNormals(); return g; };
 
 /** Stands at (x, z) of its parent; `place` sets it on the roof, leaning with it. Everything that touches the roof is bent to it here. */
 export function rayzar(place) {
@@ -54,8 +54,8 @@ export function rayzar(place) {
   put(mergeGeometries(RIBS.map((a) => new THREE.CylinderGeometry(0.0042, 0.0042, 0.0010, 10).translate(Math.cos(a * deg) * 0.2003, 0.1112 + LIFT, Math.sin(a * deg) * 0.2003))), mat('plasticBlack'), 'rayzarHoles');
   FEET.forEach((a, k) => {
     const f = new THREE.Group(), onBlock = k === 1, y = onBlock ? 0.0435 : 0.0008; f.rotation.y = -a * deg; g.add(f); put(bracket(), grey, 'rayzarBracket', f);
-    const parts = [put(plate(y), mat('trimAluminum'), 'rayzarFoot', f), put(smear(y + 0.0036), clear, 'rayzarSealant', f), put(mergeGeometries([[0.244, 0.011], [0.244, -0.011], [0.268, 0]].map(([r, z]) => new THREE.SphereGeometry(0.0042, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(r, y + 0.0070, z))), screw, 'rayzarScrews', f)];
-    if (!onBlock) { put(new THREE.BoxGeometry(0.0030, 0.0340, 0.0390).translate(0.2355, 0.0190, 0), mat('trimAluminum'), 'rayzarStrap', f); for (const p of parts) p.userData.foot = true; return; }
+    const parts = [put(plate(y), mat('trimAluminum'), 'rayzarFoot', f), put(onBlock ? smear(y + 0.0036, 0.62) : smear(0.0004, 1, 0.0036), clear, 'rayzarSealant', f), put(mergeGeometries([[0.244, 0.011], [0.244, -0.011], [0.268, 0]].map(([r, z]) => new THREE.SphereGeometry(0.0042, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(r, y + 0.0070, z))), screw, 'rayzarScrews', f)];
+    if (!onBlock) { put(new THREE.BoxGeometry(0.0030, 0.0340, 0.0390).translate(0.2355, 0.0190, 0), mat('trimAluminum'), 'rayzarStrap', f).userData.foot = true; for (const p of parts) p.userData.foot = true; return; }
     const block = rbox(0.0460, 0.0670, 0.0460, mat('plasticWhite'), { r: 0.0060, seg: 2 }); block.position.set(0.2570, 0.0100, 0); block.name = 'rayzarBlock'; f.add(block); put(smear(0), clear, 'rayzarSealant', f).userData.foot = true;
   });
   return lieOnRoof(g, { full: 0.012, none: 0.030, only: (o) => o.userData.foot });
