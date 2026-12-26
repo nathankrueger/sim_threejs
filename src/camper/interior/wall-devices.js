@@ -41,6 +41,7 @@ function digit(g, ch, x, y, w, h, t, { slant = 0.055, gap = 0.45 } = {}) { // x,
   g.beginPath(); for (const n of SEG[ch] ?? '') P[n].forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](x + u - v * slant, y + v)); g.fill();
 }
 
+let sent = false;      // has a display sent a field in this picture? then the next one waits for the next picture (clock and thermostat read the same temperature and changed together)
 /**
  * Part of a display anew: painted on a small canvas (with a margin, for the shadows of its neighbours) and put into the picture on the chip in its place. s: the sheet, w x h millimetres;
  * paint(g, now, box, blur): paints what lies in the box, blur in pixels of its canvas. Whole, the clock took a third of a second, in which the picture stood still, each time the room got a tenth of a
@@ -124,8 +125,8 @@ function clock({ app }, ck) {
   const renew = renewer(app, s, 150, 92.5, paint);
   let acc = 0, now = reads(); const shown = [...now], due = []; paint(L, now, [0, 0, 150, 92.5], 3); s.t.needsUpdate = true;
   app.onUpdate((dt) => { // five times a second it is looked at what it should show; of what has changed one field is renewed in every picture
-    if ((acc += dt) > 0.2) { acc = 0; now = reads(); now.forEach((v, i) => { if (v !== shown[i] && !due.includes(i)) due.push(i); }); }
-    if (due.length) { const i = due.shift(); if (shown[i] !== now[i]) { shown[i] = now[i]; renew(now, FIELDS[i]); } }
+    sent = false; if ((acc += dt) > 0.2) { acc = 0; now = reads(); now.forEach((v, i) => { if (v !== shown[i] && !due.includes(i)) due.push(i); }); }
+    if (due.length) { const i = due.shift(); if (shown[i] !== now[i]) { shown[i] = now[i]; renew(now, FIELDS[i]); sent = true; } }
   });
 }
 
@@ -282,7 +283,7 @@ function thermostat({ app }, th) {
   const renew = renewer(app, s, 43.6, 34, paint), DIGITS = [11.5, 5.5, 19.5, 19]; let tacc = 1, shown = {};
   app.onUpdate((dt) => {
     tl.material.emissiveIntensity = has12V() ? glow(app, 0.85) : 0; tacc += dt; if (tacc < 0.25) return; tacc = 0;
-    const now = reads(), other = Object.keys(now).filter((k) => now[k] !== shown[k]); if (!other.length) return; shown = now;
+    const now = reads(), other = Object.keys(now).filter((k) => now[k] !== shown[k]); if (!other.length) return; if (sent) { tacc = 1; return; } shown = now;
     if (other.join() === 'F' && now.F.length === 2) renew(now, DIGITS); else { paint(L, now); s.t.needsUpdate = true; }      // a key was pressed: all of it
   });
 }
