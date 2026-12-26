@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 472** · screenshots sent: **301** · videos sent: **4** · as of message 742, 2026-12-26 09:37
+**Fixes suggested by human: 474** · screenshots sent: **305** · videos sent: **4** · as of message 746, 2026-12-26 10:24
 
-That is 472 corrections in 742 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 423 of the 742 messages, or 57%, contain at least one.
+That is 474 corrections in 746 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 424 of the 746 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 456 |
+| fixed: the code, the notes or a commit shows it | 458 |
 | fixed?: probably, but nothing on record proves it | 15 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **472** |
+| **Total** | **474** |
 
 ## By day
 
@@ -30,8 +30,8 @@ How things are counted:
 | Wed 23 Dec | 363 | 152 | 245 |
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
-| Sat 26 Dec (until 09:37) | 3 | 2 | 3 |
-| **Total** | **742** | **301** | **472** |
+| Sat 26 Dec (until 10:24) | 7 | 6 | 5 |
+| **Total** | **746** | **305** | **474** |
 
 ## By area
 
@@ -47,16 +47,16 @@ How things are counted:
 | Truck cab | 27 | – |
 | Entry and screen door | 24 | – |
 | Buttons and controls (UI) | 23 | – |
-| Windows and skylight | 19 | – |
+| Windows and skylight | 20 | – |
+| Bath | 17 | – |
 | Dinette | 17 | – |
-| Bath | 16 | – |
 | Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
 | Build and hosting | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **472** | **1** |
+| **Total** | **474** | **1** |
 
 ## Repeat offenders
 
@@ -81,7 +81,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-35 of the 472 corrections (7%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+36 of the 474 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -586,9 +586,11 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 470 | 12-26 07:48 | 740 | add a few more, the problem was they were too tall not too many. | Bed and cabover | fixed |
 | 471 | 12-26 07:49 | 741 | center these 3 please | Buttons and controls (UI) | fixed |
 | 472 | 12-26 09:37 | 742 | if i go all the way flat, this should not happen | Camera, walking, performance | fixed |
+| 473 | 12-26 10:08 | 743 | please imporve the accuracy of the skylight handle. there is a litle button you press to free it, then pull down on the handle to make the light go up. | Windows and skylight | fixed |
+| 474 | 12-26 10:08 | 743 | the toilet paper cover does not move, its fixed in place | Bath · invented | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=742` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=746` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **742** (2026-12-26 09:37).
+Last message covered: **746** (2026-12-26 10:24).
