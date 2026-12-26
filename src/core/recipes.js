@@ -132,7 +132,7 @@ export const RECIPES = {
       const puck = fbm(n2, u, v, { freqX: 2, freqY: 13, octaves: 2 }) * near * 0.42 * (1 - Math.exp(-d / 1.2));
       const f = (v * ST) % 1, on = f > 0.12 && f < 0.88 && d < 0.34;
       const hole = Math.exp(-((d / 0.5) ** 2)) * (on ? 0 : 1);
-      let h = peb * 0.045 + puck - 0.30 * Math.exp(-((d / 1.3) ** 2)) - hole * 0.10 + (on ? 0.16 * (1 - (d / 0.34) ** 2) : 0);
+      let h = peb * 0.080 + puck - 0.30 * Math.exp(-((d / 1.3) ** 2)) - hole * 0.10 + (on ? 0.16 * (1 - (d / 0.34) ** 2) : 0);
       const t = (0.965 + peb * 0.05) * (1 - 0.20 * Math.exp(-((d / 1.6) ** 2)));
       const c = on ? thread : base;
       return [c[0] * t, c[1] * t, c[2] * t, h, 0.5];

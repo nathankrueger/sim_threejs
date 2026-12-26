@@ -38,7 +38,7 @@ Files are in `_assets/`. Numbers drop the `IMG_` prefix.
 | 5965 | propane (passenger front) | sliding tray, 2× 20 lb Manchester, regulator |
 | 5662 | battery (passenger rear, small hatch) | grey/blue LiFePO4, bus bars |
 | 6070 | generator cubby (passenger rear lower) | large door with lock |
-| **3128, 3129** | fridge access (passenger mid) | louvered door **hinged at the top**, lifts; fridge back: control board, burner, gas valve, 120 V plug |
+| **3128, 3129** | fridge access (passenger mid) | louvered door **hinged at the top**, lifts; fridge back: control board, burner, gas valve, 120 V plug; product number 970008683 on the label = **Dometic Americana II DM2672R** (maker's manual 81829) |
 | **3061, 3062** | water heater (driver front) | Suburban door (louvers + mesh) **hinged at the bottom — folds down**; inner face: burner tube, gas valve, igniter, instructions plate |
 | **3060**, 8489 | driver fittings | front→rear: **double-mesh furnace vent with hood**, **30 A shore inlet (chrome flip lid, WARNING label)**, **CITY WATER** dish, square pyramid lid moulded **SHOWER** = outdoor shower, hinged at the bottom (user, 2026-12-23), red marker |
 | **3061** | driver front corner | **fresh-water gravity fill** (white dish, ribbed cap on a strap, potable-water WARNING), closed white flip-lid port (TV coax input, never used, stays shut: user), orange reflector; flush 40 cm square water-heater door; swing-out jack bracket on the front wall |
@@ -54,7 +54,7 @@ Files are in `_assets/`. Numbers drop the `IMG_` prefix.
 | 2338, 2817, 7879, 6178, **3096–3101** | kitchen | sink + pull-down faucet (3097), **WH switch GAS/RESET/ELECTRIC** (3096), **glass cover: front pane over the front burner folds back, then both stand up** (3098–3100), **burner layout: 2 rear + 1 front-center** (3100), oven with drop-down door + 2 racks (3101) |
 | **3091** | kitchen uppers | **all lift-up doors**; **Contoure microwave** in the left upper; Furrion hood under the right upper |
 | **4465** | radio | **Furrion stereo**: CD slot, SEL/MENU, AUX, BT, AM/FM, DISC/USB, round pad with **ZONE 1/2/3**, play/skip, power button; AUX/headphone/HDMI/USB jacks; black 120 V outlet + USB/12 V "Station" below |
-| 6518, **3108**, 3072 | fridge + pantry | black-glass 2-door fridge with silver frame; pantry upper door + Baltic-birch drawer; tall pantry with wire spice baskets |
+| 6518, **3108**, 3072 | fridge + pantry | black-glass 2-door fridge with silver frame; pantry upper door + Baltic-birch drawer; tall pantry with wire spice baskets; 6518 shows the fridge's inside: fins, white tray, lamp housing on the right wall between the two upper shelves, type label, sockets, drawers; **3108: the cabinet hinges** |
 | 3071 | rear closet | 2 doors, slotted hanging rail, no shelf; black cooler bag, two grey bins (orange cord, rope), drill |
 | 2340, 1488, 2818, **3077, 3095** | dinette | 2 swivel reading spots flank the EXIT window; black padded valance; **table on a plate that slides in a frame on the wall, one leg with a link under it** (3095; the maker's sticker: 3110); bench drawer; speakers in the rear bench face |
 | **3102–3104** | dinette as bed | table dropped to bench height; 4 two-tone channel cushions laid crosswise |

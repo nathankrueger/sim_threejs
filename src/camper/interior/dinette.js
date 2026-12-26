@@ -37,7 +37,7 @@ export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, s
   const tone = ['black', 'grey', 'black'], put = (geo, m) => { if (low) geo.translate(0, low / 2, 0); geo.rotateZ(turn); const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
   if (low) { const b = boxGeo(w - 0.008, low + 0.010, len - 0.010, { r: 0.0050, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x6a593a, roughness: 0.95 })).name = 'cushionUnderside'; }
   if (under === 'cream') { const b = boxGeo(w - 0.050, 0.0016, len - 0.050, { r: 0.0007, tile: 0.4 }).translate(0, -h / 2 - 0.0001, 0); g.userData.back = put(b, _cream ||= new THREE.MeshStandardMaterial({ name: 'cushionBack', color: 0xcbbd99, roughness: 0.55 })); g.userData.back.name = 'cushionBack'; g.userData.back.visible = false; }
-  sheet.forEach((b, i) => put(b, cushionVinyl(tone[i], true))); side.forEach((b, i) => put(b, cushionVinyl(tone[i], false)));
+  sheet.forEach((b, i) => put(b, cushionVinyl(tone[i], true))); side.forEach((b, i) => put(b, cushionVinyl(tone[i], true)));
   parent.add(g); return g;
 }
 

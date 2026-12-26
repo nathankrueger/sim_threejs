@@ -47,12 +47,12 @@ float lzLit( vec2 m, float y, float s2 ) {                                      
   float v = max( m.y - m.x * m.x - s2, 8.0e-4 * y * y + 4.0e-9 ), d = y - m.x - 0.15 * sqrt( s2 );
   return d <= 0.0 ? 1.0 : v / ( v + d * d );
 }
-float lzLampShadow( int k, vec3 w, vec3 n ) {
+float lzLampShadow( int k, vec3 p, vec3 m ) {      // p, m: the place and its direction in the rig's axes
   if ( lzLampOn < 0.5 || k < 0 ) return 1.0;
-  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, l = lzLampPos[ k ], q = p - l;
+  vec3 l = lzLampPos[ k ], q = p - l;
   float room = lzInBath( p ) == lzInBath( l ) ? 1.0 : 0.0;                          // above the lamp's view the bath walls still count
   if ( - q.y < ${F(NEAR)} ) return room;
-  vec3 m = mat3( lzWorldToRig ) * n; if ( noSun < - 0.5 ) { q.x -= sign( q.x ) * 0.032; m = vec3( 1.0, 0.0, 0.0 ); }          // the pleated drape: a lamp sees its folds edge-on, thinner than a pixel, and their shadows on each other came out ragged: it is shaded as one flat sheet
+  if ( noSun < - 0.5 ) { q.x -= sign( q.x ) * 0.032; m = vec3( 1.0, 0.0, 0.0 ); }          // the pleated drape: a lamp sees its folds edge-on, thinner than a pixel, and their shadows on each other came out ragged: it is shaded as one flat sheet
   q += m * 0.0015; float d = max( - q.y, ${F(NEAR)} );
   vec2 c = vec2( q.x, - q.z ) / ( d * ${F(T)} );
   float e = max( abs( c.x ), abs( c.y ) ); if ( e > 0.985 ) return room;

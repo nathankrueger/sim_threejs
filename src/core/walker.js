@@ -144,7 +144,8 @@ function step(s, mx, mz, world, dt, jump) {
     let y = free(s.x, s.z);
     if (y === null && wasOpen && (s.x !== from.x || s.z !== from.z)) { // no room there: slide along one axis, or round it, or stay
       const dx = s.x - from.x, dz = s.z - from.z, L = Math.hypot(dx, dz), ways = [[s.x, from.z], [from.x, s.z]];
-      if (H.body) for (const a of [0.5, -0.5, 1, -1]) { const k = Math.cos(a), t = a * (s.turn || 1); ways.push([from.x + (dx * Math.cos(t) - dz * Math.sin(t)) * k, from.z + (dx * Math.sin(t) + dz * Math.cos(t)) * k, Math.sign(t)]); }
+      // indoors too: the ways between two open doors are narrow and slanted, one got in and not out again
+      for (const a of H.body ? [0.5, -0.5, 1, -1] : [0.5, -0.5, 1, -1, 1.35, -1.35]) { const k = Math.cos(a), t = a * (s.turn || 1); ways.push([from.x + (dx * Math.cos(t) - dz * Math.sin(t)) * k, from.z + (dx * Math.sin(t) + dz * Math.cos(t)) * k, Math.sign(t)]); }
       for (const [x, z, turn] of ways) { if (Math.hypot(x - from.x, z - from.z) < L * 0.05 || (turn && !stands(x, z, (s.eyeNow ?? WALK.eye) + 0.1))) continue; y = free(x, z); if (y !== null) { s.x = x; s.z = z; if (turn) s.turn = turn; break; } }
       if (y === null) { s.x = from.x; s.z = from.z; y = from.cam; }      // nothing fits: exactly where you were
     }

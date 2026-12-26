@@ -77,7 +77,7 @@ export function buildBed(ctx) {
     const at = []; for (const y of [ct.y[0] - 0.0170, ct.y[1] + 0.0205]) for (let i = 0; i < 4; i++) at.push([y, ct.z[0] + 0.030 + (ct.z[1] - ct.z[0] - 0.060) * i / 3]); for (const z of [ct.z[0] - 0.0205, ct.z[1] + 0.0205]) for (let i = 0; i < 3; i++) at.push([ct.y[0] + 0.045 + (ct.y[1] - ct.y[0] - 0.090) * i / 2, z]);
     const track = [-0.095, 0.1666, 0.400].map((z) => [rodY + 0.0005, z]), head = new THREE.CylinderGeometry(0.0031, 0.0037, 0.0018, 14).rotateZ(Math.PI / 2), big = new THREE.CylinderGeometry(0.0044, 0.0050, 0.0020, 16).rotateZ(Math.PI / 2);
     add(mergeAt([...at.map(([y, z]) => [head, [WX - 0.0076, y, z]]), ...track.map(([y, z]) => [big, [WX - 0.0100, y, z]])]), new THREE.MeshStandardMaterial({ name: 'cabScrews', color: 0x8b8b88, roughness: 0.5 }), 'cabThruScrews').castShadow = false;
-    slab(root, [WX - 0.0090, rodY - 0.0110, -0.125], [WX + 0.0005, rodY + 0.0110, 0.425], new THREE.MeshStandardMaterial({ name: 'curtainTrack', color: 0x3f251c, roughness: 0.45 }), { r: 0.0022, cast: false }).name = 'cabThruTrack';
+    slab(root, [WX - 0.0090, rodY - 0.0110, -0.125], [WX + 0.0005, rodY + 0.0110, 0.425], new THREE.MeshStandardMaterial({ name: 'curtainTrack', color: 0x3e2a20, roughness: 0.45 }), { r: 0.0022, cast: false }).name = 'cabThruTrack';
     slab(root, [WX - 0.0065, stepTop - 0.0005, K.dinetteAisleZ + 0.004], [WX + 0.0005, stepTop + 0.0115, K.KB - 0.002], lmat('birch'), { grain: 'z', cast: false }).name = 'cabThruSill';      // a strip of raw wood along the foot of the wall
   }
   // the curtains: small gathers on white gliders in the track, drawn in by a flat band of their own cloth at half the window's height, wide again below it, the hem cut straight. A tan loop on the wall holds the band
@@ -310,9 +310,10 @@ function speakerMesh() {
 function curtainPanel(root, { side, x, yTop, yBot, zMeet, tieY }) {
   const nu = 96, nv = 30, H = yTop - yBot, g = new THREE.PlaneGeometry(1, 1, nu, nv), mesh = new THREE.Mesh(g, mat('curtainBlack')), smooth = (a, b, q) => { const k = Math.min(1, Math.max(0, (q - a) / (b - a))); return k * k * (3 - 2 * k); };
   mesh.name = 'cabCurtain'; mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
+  // the rail runs past the last glider on both sides: 2 cm toward the driver, 4 cm toward the kitchen, where one of its screws shows beside the cloth (3105, 3107; owner, 712)
   // the outer edge's place at the track, at the tie, at the hem, and how wide it is there (3105, 3107)
-  const [zt, zk, zh] = side < 0 ? [-0.150, -0.133, -0.170] : [0.432, 0.427, 0.482], [wt, wk, wh] = [0.108, 0.064, 0.138], vk = (yTop - tieY) / H, dir = -side, full = Math.abs(zMeet - zt), pos = g.attributes.position;
-  const rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0045, 0.0046, 0.0050).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = true; root.add(gl);
+  const [zt, zk, zh] = side < 0 ? [-0.1110, -0.133, -0.170] : [0.3900, 0.427, 0.482], [wt, wk, wh] = [0.0820, 0.064, 0.138], vk = (yTop - tieY) / H, dir = -side, full = Math.abs(zMeet - zt), pos = g.attributes.position;
+  const rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0045, 0.0024, 0.0095).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = true; root.add(gl);
   const mix = THREE.MathUtils.lerp;
   function pose(t) {
     const o = 1 - t, edge = (v) => mix(v < vk ? mix(zt, zk, smooth(0.02, vk - 0.02, v)) : mix(zk, zh, smooth(vk + 0.02, 1.0, v)), zt, t), wide = (v) => mix(v < vk ? mix(wt, wk, smooth(0.04, vk - 0.03, v)) : mix(wk, wh, smooth(vk + 0.02, 0.98, v)), full, t);

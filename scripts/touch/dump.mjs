@@ -11,7 +11,7 @@ export async function dumpRig(page, out, { poses = true } = {}) {
     app.composer.render = () => {};      // the page goes on working, without a picture: much quicker
     const frame = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 400); });
     const settle = async () => { await frame(); root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert(); };
-    const shown = (o) => { for (let p = o; p && p !== root.parent; p = p.parent) if (!p.visible) return false; return true; };
+    const shown = (o) => { for (let p = o; p && p !== root.parent; p = p.parent) if (!p.visible && !p.userData.holds) return false; return true; };
     const geos = [], known = new Map(), shape = (g) => {      // a shape as it is right now; the same one is stored once
       const P = g.attributes.position, key = `${g.uuid}|${P.version}|${P.data?.version ?? 0}|${g.drawRange.start}|${g.drawRange.count}`; if (known.has(key)) return known.get(key);
       const pos = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); }

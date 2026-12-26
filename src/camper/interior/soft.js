@@ -25,7 +25,7 @@ export function vnoise(x, y) {
  * them. A foam slab in one top sheet that rolls over both ends (large radius) and is sewn to plain boxing
  * on the long sides; shallow channels at an ~8 cm pitch, narrower at the edges (8 panels on a seat, 6 on a
  * back: 3104, 3085); a light band across the middle third. `flip` puts the narrowest panel at +x.
- * Returns { sheet: [aisle, middle, wall], side: [..] }: sheets carry the seam texture, sides plain vinyl.
+ * Returns { sheet: [aisle, middle, wall], side: [..] }: sheets and sides wear the same vinyl.
  */
 export function channelCushion(...a) { return made('soft.channelCushion', channelCushionNow, a); }
 function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.042, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
@@ -73,19 +73,20 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   const nor = all.attributes.normal.array;
   const pick = (list) => { const g = new THREE.BufferGeometry(), P = [], M = [], U = []; for (const k of list) { P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); M.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); U.push(uv[k * 2], uv[k * 2 + 1]); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; };
   const sheet = tri.map(pick);
-  // ---- boxing on the long sides (slightly bulged) and a flat bottom, plain vinyl
+  // ---- boxing on the long sides, padded and a little uneven, and a flat bottom. The same vinyl as the sheet, laid between two of its seams (a plain one-colour side looked flat beside it: owner, 713)
   const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Rz - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], F = pitch, nr = j0 + 1;
-  const put = (b, A, B, C, N) => { for (const p of [A, B, C]) { side[b].push(...p); sN[b].push(...N(p)); sU[b].push(p[2] / F, (Math.abs(N(p)[1]) > 0.7 ? p[0] : p[1]) / F); } };
+  const put = (b, A, B, C, N) => { for (const p of [A, B, C]) { side[b].push(...p); sN[b].push(...N(p)); sU[b].push(flat ? 0.5 + 0.35 * p[0] / hw : 0.13 + 0.74 * (p[1] + hh) / h, p[2] / F); } }; let flat = false;
+  const pad = (t, z) => Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2 * smooth(hl - Math.abs(z), 0.015, 0.07) * (0.0062 + 0.0044 * (vnoise(z * 8 + seed * 5 + 40, t * 1.4 + seed) - 0.5) + 0.0016 * (vnoise(z * 23 + seed * 3 + 60, t * 4) - 0.5));
   for (const sg of [-1, 1]) {
     const ci = sg < 0 ? 0 : nc - 1, at = (j) => { const a = (ci * np + j) * 3; return [pos[a], pos[a + 1], pos[a + 2]]; };
     const col = (j) => {
       if (j === j0) return Array.from({ length: nr }, (_, r) => at(r)); if (j === j1) return Array.from({ length: nr }, (_, r) => at(np - 1 - r));      // the ends share the sheet's own edge
-      const [x, yt, z] = at(j); return Array.from({ length: nr }, (_, r) => { const t = r / (nr - 1); return [x + sg * 0.0035 * Math.sin(Math.PI * t) * smooth(hl - Math.abs(z), 0.02, 0.07), lerp(-hh + 0.0024, yt, t), z]; });
+      const [x, yt, z] = at(j); return Array.from({ length: nr }, (_, r) => { const t = r / (nr - 1); return [x + sg * pad(t, z), lerp(-hh + 0.0024, yt, t), z]; });
     };
-    const N = () => [sg, 0, 0];
+    const N = (p) => { const t = (p[1] + hh) / h, e = 0.004, ny = -(pad(t + e / h, p[2]) - pad(t - e / h, p[2])) / (2 * e), nz = -(pad(t, p[2] + e) - pad(t, p[2] - e)) / (2 * e), L = Math.hypot(1, ny, nz); return [sg / L, ny / L, nz / L]; };
     for (let j = j0; j < j1; j++) { const A = col(j), B = col(j + 1), b = bandOf((A[0][2] + B[0][2]) / 2); for (let r = 0; r + 1 < nr; r++) { const q = [A[r], B[r], B[r + 1], A[r + 1]]; if (sg > 0) { put(b, q[1], q[0], q[3], N); put(b, q[1], q[3], q[2], N); } else { put(b, q[0], q[1], q[2], N); put(b, q[0], q[2], q[3], N); } } }
   }
-  { const N = () => [0, -1, 0], X = hw, Z = hl - Rb, y = -hh + 0.0005; for (let b = 0; b < 3; b++) { const za = b ? cuts[b - 1] : -Z, zb = b < 2 ? cuts[b] : Z; put(b, [-X, y, za], [X, y, za], [X, y, zb], N); put(b, [-X, y, za], [X, y, zb], [-X, y, zb], N); } }
+  flat = true; { const N = () => [0, -1, 0], X = hw, Z = hl - Rb, y = -hh + 0.0005; for (let b = 0; b < 3; b++) { const za = b ? cuts[b - 1] : -Z, zb = b < 2 ? cuts[b] : Z; put(b, [-X, y, za], [X, y, za], [X, y, zb], N); put(b, [-X, y, za], [X, y, zb], [-X, y, zb], N); } }
   const sides = side.map((p, b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(sN[b], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(sU[b], 2)); return g; });
   return { sheet, side: sides };
 }
@@ -103,8 +104,9 @@ export function cushionVinyl(tone, seam) {
   else {
     set = farSet(`cushionSheet_${tone}`, 512, 512, 'cushionSheet', [base, thread], { roughness: false });
   }
-  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${key}`, color, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.44 : 0.52, clearcoat: tone === 'black' ? 0.35 : 0.12, clearcoatRoughness: 0.34 });
-  m.normalScale.set(0.75, 0.75); _vinyl.set(key, m); return m;
+  // the gleam comes from the grain itself: a smooth clear coat over it mirrored the light from the bed's opening as one flat blue-grey sheet (owner, 713; 3085, 3102)
+  const m = new THREE.MeshPhysicalMaterial({ name: `cushion_${key}`, color, map: set.map, normalMap: set.normalMap, roughness: tone === 'black' ? 0.45 : 0.52, specularIntensity: tone === 'black' ? 0.62 : 0.8, clearcoat: 0.03, clearcoatRoughness: 0.5 });
+  m.normalScale.set(1.25, 1.25); _vinyl.set(key, m); return m;
 }
 
 // ---------------------------------------------------------------- arched padded valance (3079, 2340, 3112)

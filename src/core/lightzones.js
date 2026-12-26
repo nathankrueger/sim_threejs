@@ -132,9 +132,9 @@ int lzInWall( vec3 w, vec3 n ) {
 int lzZone( vec3 viewPos ) { return lzZoneW( lzViewToWorld( viewPos ) ); }
 // A dome light is a 27 cm lens facing down, not a glowing point: hardly any light goes up at the ceiling it hangs on, and
 // right beside it the light spreads instead of rising without limit (3079, 3093). tracer.c lampE() uses the same numbers.
-float lzLampLobe( float look, vec3 w, vec3 l ) {
+float lzLampLobe( float look, vec3 to ) {      // to: from here to the lamp, in the rig's axes
   if ( look >= 0.0 ) return 1.0;
-  vec3 q = mat3( lzWorldToRig ) * ( w - l ); float r2 = max( dot( q, q ), 1e-5 ), c = - q.y / sqrt( r2 );
+  float r2 = max( dot( to, to ), 1e-5 ), c = to.y / sqrt( r2 );
   return ( ${LOBE.up} + ${LOBE.down} * smoothstep( ${LOBE.from.toFixed(2)}, ${LOBE.to.toFixed(2)}, c ) + ${LOBE.side} * ( 1.0 - smoothstep( 0.0, ${LOBE.reach}, abs( c - ${LOBE.mid} ) ) ) ) * r2 / ( r2 + ${LOBE.near} );
 }
 // The lamps in the fridge and in the freezer light their own box and what can be seen from them through its doorway (toward -z). Without this they shone through the shelf and
@@ -225,6 +225,10 @@ for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.Shad
 				float sum = 0.0; for ( int i = 0; i < 3; i ++ ) for ( int j = 0; j < 3; j ++ ) sum += wu[ i ] * wv[ j ] * texture( shadowMap, vec3( pu[ i ], pv[ j ], shadowCoord.z ) );
 				shadow = sum / 144.0;` + src.slice(b + ') * 0.2;'.length); }
 
+// LAMP_ONCE: a lamp's mirror image has the shape of its lens (lzLensSpecular), so three's own, a point's, need not be worked out for it as well: it was, for every lamp and pixel, and thrown away
+{ const K = 'lights_physical_pars_fragment'; let c = THREE.ShaderChunk[K]; const put = (a, b) => { if (c.split(a).length !== 2) throw new Error(K + ' layout changed'); c = c.replace(a, b); };
+  if (!c.includes('lzLamp')) { put('clearcoatSpecularDirect += ccIrradiance * BRDF_GGX_Clearcoat(', 'if ( ! lzLamp ) clearcoatSpecularDirect += ccIrradiance * BRDF_GGX_Clearcoat('); put('vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', 'vec3 specularBRDF = vec3( 0.0 ); if ( ! lzLamp ) specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );'); THREE.ShaderChunk[K] = 'bool lzLamp = false;\n' + c; } }
+
 let chunks = null; const texts = [];                    // texts: shader text as three has it, and as it has to be (patchMaterial)
 function patchChunks(lampShadows) {
   let lf = THREE.ShaderChunk.lights_fragment_begin;
@@ -241,9 +245,17 @@ function patchChunks(lampShadows) {
 #error only the first directional light may have a shadow map (lightzones.js)
 #endif
 #if defined( RE_Direct )
+	// what is the same for all lamps, once: this place, its direction and the mirrored line of sight, in the rig's axes
+	mat3 lzTurn = mat3( 1.0 ); vec3 lzHere = vec3( 0.0 ), lzUpright = vec3( 0.0 ), lzMirror = vec3( 0.0 ), lzMirrorC = vec3( 0.0 );
+	if ( lzLampN.x + lzLampN.y > 0.5 ) {
+		lzTurn = mat3( lzWorldToRig ) * transpose( mat3( viewMatrix ) ); lzHere = ( lzWorldToRig * vec4( lzFragWorld, 1.0 ) ).xyz; lzUpright = lzTurn * geometryNormal; lzMirror = lzTurn * reflect( - geometryViewDir, geometryNormal );
+		#ifdef USE_CLEARCOAT
+		lzMirrorC = lzTurn * reflect( - geometryViewDir, geometryClearcoatNormal );
+		#endif
+	}
 	for ( int k = 0; k < NUM_DIR_LIGHTS + int( lzLampN.x + lzLampN.y ); k ++ ) {
 		int i = k - NUM_DIR_LIGHTS;
-		vec4 lzL = vec4( 0.0 ); vec3 lzTo = vec3( 0.0 ), lzTop = vec3( 0.0 );
+		vec4 lzL = vec4( 0.0 ); vec3 lzTo = vec3( 0.0 ), lzTop = vec3( 0.0 );      // lzTo: from here to the lamp, in the rig's axes
 		directLight.visible = true;
 		#if NUM_DIR_LIGHTS > 0
 		if ( i < 0 ) {
@@ -263,20 +275,29 @@ function patchChunks(lampShadows) {
 		#endif
 		{
 			vec4 lzT = lzRow( i, 3 ); if ( int( lzT.x ) != lzFragZone ) continue;
-			vec4 lzP = lzRow( i, 0 ), lzQ = lzRow( i, 1 ); bool lzSpot = i >= int( lzLampN.x );
-			lzTo = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz - geometryPosition; directLight.direction = normalize( lzTo ); directLight.color = lzQ.rgb;
+			vec4 lzP = lzRow( i, 0 ); vec3 lzWay = ( viewMatrix * vec4( lzP.xyz, 1.0 ) ).xyz - geometryPosition; float lzD2 = dot( lzWay, lzWay ); lzL = lzRow( i, 2 );
+			if ( lzT.w < 0.5 ) { // out of reach, or the whole lens lies behind this surface: nothing arrives, and nothing more has to be worked out (a ceiling and its lamps, the far side of everything)
+				if ( lzP.w > 0.0 && lzD2 >= lzP.w * lzP.w ) continue;
+				float lzFront = dot( geometryNormal, lzWay );
+				#ifdef USE_CLEARCOAT
+				lzFront = max( lzFront, dot( geometryClearcoatNormal, lzWay ) );
+				#endif
+				if ( lzFront + length( lzL.xyz ) <= 0.0 ) continue;
+			}
+			vec4 lzQ = lzRow( i, 1 ); bool lzSpot = i >= int( lzLampN.x ); directLight.direction = lzWay * inversesqrt( max( lzD2, 1e-12 ) ); directLight.color = lzQ.rgb; lzTo = lzTurn * lzWay;
 			if ( lzT.w > 0.5 ) { // rows of LEDs along an awning (lzStrips)
 				vec3 lzV = lzStrips( lzRow( i, 4 ).xyz, lzFragWorld ); float lzM = length( lzV ); directLight.direction = ( viewMatrix * vec4( lzV / max( lzM, 1e-6 ), 0.0 ) ).xyz; if ( dot( directLight.direction, geometryNormal ) <= 0.0 ) continue;
 				directLight.color *= max( 0.0, lzM - 0.012 );                  // so that it ends some 9 m away
 			} else {
 			if ( lzSpot ) { vec4 lzK = lzRow( i, 5 ); directLight.color *= getSpotAttenuation( lzK.x, lzK.y, dot( directLight.direction, normalize( ( viewMatrix * vec4( lzRow( i, 4 ).xyz, 0.0 ) ).xyz ) ) ); }
-			directLight.color *= getDistanceAttenuation( length( lzTo ), lzP.w, lzQ.w ); }
+			// getDistanceAttenuation() without its two powers: with the square of the distance at hand
+			float lzFade = 1.0 / max( lzQ.w == 2.0 ? lzD2 : pow( sqrt( lzD2 ), lzQ.w ), 0.01 ); if ( lzP.w > 0.0 ) { float lzC = lzD2 / ( lzP.w * lzP.w ); lzFade *= pow2( saturate( 1.0 - lzC * lzC ) ); } directLight.color *= lzFade; }
 			if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) continue;
-			lzL = lzRow( i, 2 ); lzTop = lzQ.rgb / max( max( lzQ.r, lzQ.g ), max( lzQ.b, 1e-6 ) ) * abs( lzL.w );
+			lzTop = lzQ.rgb / max( max( lzQ.r, lzQ.g ), max( lzQ.b, 1e-6 ) ) * abs( lzL.w );
 			if ( ! lzSpot ) {
-				if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzFragWorld, lzP.xyz );
+				if ( lzFragZone == 1 ) directLight.color *= lzLampLobe( lzL.w, lzTo );
 				if ( lzT.z > 0.5 ) directLight.color *= lzCellPass( i, lzFragWorld, lzP.xyz );
-				${lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzFragWorld, transpose( mat3( viewMatrix ) ) * geometryNormal );' : ''}
+				${lampShadows ? 'if ( lzFragZone == 1 && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= lzLampShadow( int( lzT.y ), lzHere, lzUpright );' : ''}
 			}
 		}
 		#ifdef STANDARD
@@ -285,12 +306,15 @@ function patchChunks(lampShadows) {
 		vec3 lzC = clearcoatSpecularDirect;
 		#endif
 		#endif
+		#ifdef STANDARD
+		lzLamp = i >= 0;                                                     // its mirror image is worked out below: not here as well (see LAMP_ONCE)
+		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		#ifdef STANDARD
 		if ( i >= 0 ) { // a lamp has the size of its lens: shiny things mirror that shape, never brighter than the lens itself, instead of a glaring dot
-			reflectedLight.directSpecular = lzS + lzLensSpecular( lzTo, lzL.xyz, geometryNormal, geometryViewDir, material.roughness, material.specularColorBlended, material.specularF90, directLight.color, lzTop );
+			reflectedLight.directSpecular = lzS + lzLensSpecular( lzTo, lzMirror, lzTurn, lzL.xyz, geometryNormal, geometryViewDir, material.roughness, material.specularColorBlended, material.specularF90, directLight.color, lzTop );
 			#ifdef USE_CLEARCOAT
-			clearcoatSpecularDirect = lzC + lzLensSpecular( lzTo, lzL.xyz, geometryClearcoatNormal, geometryViewDir, material.clearcoatRoughness, material.clearcoatF0, material.clearcoatF90, directLight.color, lzTop );
+			clearcoatSpecularDirect = lzC + lzLensSpecular( lzTo, lzMirrorC, lzTurn, lzL.xyz, geometryClearcoatNormal, geometryViewDir, material.clearcoatRoughness, material.clearcoatF0, material.clearcoatF90, directLight.color, lzTop );
 			#endif
 		} else if ( k > 0 ) { // the moon has no size here either: polished lids and screw heads flashed like stars. Its mirror image stays a faint sheen, a few times a moonlit white wall
 			vec3 lzT = directLight.color * 0.8 + 1e-6, lzD = reflectedLight.directSpecular - lzS; reflectedLight.directSpecular = lzS + lzD / ( 1.0 + lzD / lzT );
@@ -341,10 +365,9 @@ function patchChunks(lampShadows) {
   // Mirror image of a lamp's lens, a box with half size h: aim at the point of the lens nearest to the mirrored line of sight, and spread the light
   // over the lens (Karis, "Real Shading in Unreal Engine 4", representative point). Kept under what the lens itself looks like in that mirror.
   const LENS = `
-vec3 lzLensSpecular( vec3 to, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, float f90, vec3 light, vec3 top ) {
+vec3 lzLensSpecular( vec3 l, vec3 r, mat3 m, vec3 h, vec3 n, vec3 v, float rough, vec3 f0, float f90, vec3 light, vec3 top ) {
 	if ( top.r + top.g + top.b <= 0.0 ) return vec3( 0.0 );
-	mat3 m = mat3( lzWorldToRig ) * transpose( mat3( viewMatrix ) );
-	vec3 l = m * to, r = m * reflect( - v, n ); float d = max( length( l ), 0.01 ), a = pow2( max( rough, 0.045 ) );
+	float d = max( length( l ), 0.01 ), a = pow2( max( rough, 0.045 ) );
 	vec3 q = l + clamp( dot( l, r ) * r - l, - h, h ), u = l / d, s = h * sqrt( max( 1.0 - u * u, 0.0 ) ) / ( 2.0 * d );
 	vec3 w = normalize( q * m ), hv = normalize( w + v );
 	float nl = saturate( dot( n, w ) ), nv = saturate( dot( n, v ) ), k = a * a * a / ( ( a + s.x ) * ( a + s.y ) * ( a + s.z ) );
