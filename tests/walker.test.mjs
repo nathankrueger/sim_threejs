@@ -111,3 +111,12 @@ test('nobody crouches in under the cabin', () => {
   const world = { boxes: [ground, box(0, 1.25, -1, 5, FLOOR, 1, { walkable: true })], floorAt: (x) => (x > 0 ? FLOOR : -Infinity), eyeAt: () => 0.6 };
   const s = { ...start(-1, 0), eyeNow: 0.6 }; walk(s, 3, 0, world, 2, 1 / 60); assert.ok(s.x <= 0 && s.y === 0, `x ${s.x.toFixed(2)}, feet ${s.y.toFixed(2)}`);
 });
+// Over the threshold rule 8 begins: beside an open screen door the shoulders are too near at once, the head is not. He is moved aside, and the head must not come nearer on the way (running, it came to 9 cm).
+test('stepping aside for the body never takes the head nearer to the part', () => {
+  let tried = 0; for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.05]) for (const v of [3, 6]) for (const deg of [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150, 180]) for (const [x, z] of [[0.1, -0.112], [0.3, -0.108], [0.55, -0.115], [0.70, 0.02], [0.68, -0.07]]) {
+    const head = part(0, 0.2, 0, 0.6, 2.2, 0.026), s = start(x, 0, z), a = deg * Math.PI / 180; if (head.near(s.x, WALK.eye, s.z, WALK.head)) continue; tried++; s.trail = [];
+    for (let i = 0; i < 0.5 / dt; i++) stepWalker(s, Math.cos(a) * v * dt, Math.sin(a) * v * dt, { boxes: [ground], head }, dt);
+    for (const [px, py, pz] of s.trail) assert.ok(!head.near(px, py, pz, WALK.head - 0.003), `from ${x}, ${z}, ${deg} degrees at ${v} m/s, ${Math.round(1 / dt)} pictures a second: the head at ${px.toFixed(3)}, ${pz.toFixed(3)}`);
+  }
+  assert.ok(tried > 300);
+});

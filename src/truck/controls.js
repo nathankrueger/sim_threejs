@@ -103,7 +103,9 @@ export function buildControls(app, root, parts) {
   }
 
   // ----------------------------------------------------------------- hood
-  act.hood = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { front.hoodPivot.rotation.z = t * 0.98; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', front.hood, { zone: 'any', volume: 1.4 }); } });
+  let underSeen = null;
+  act.hood = new Actuator({ duration: 1.6, ease: ease.inOut, apply: (t) => { front.hoodPivot.rotation.z = t * 0.98; front.hoodUnder.pose(); if (t > 0.002) front.hoodUnder.show(underSeen = true); }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', front.hood, { zone: 'any', volume: 1.4 }); } });
+  for (const h of front.hoodUnder.held) h.act = act.hood;
   registerInteractable([front.hood, interior.hoodRelease].filter(Boolean), {      // the hood itself, or the pull in the driver's kick panel
     id: 'truck.hood', label: 'Hood (6.7L Power Stroke)', group: G,
     action: () => act.hood.toggle(), state: () => (act.hood.isOpen ? 'Open' : 'Closed'), verb: () => (act.hood.isOpen ? 'Close' : 'Open'),
@@ -291,7 +293,7 @@ export function buildControls(app, root, parts) {
     if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;
     if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;      // as bright as the legends beside it
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
-    front.hoodPivot.position.y = front.hoodRestY + shake;
+    front.hoodPivot.position.y = front.hoodRestY + shake; { const seen = front.hoodPivot.rotation.z > 0.002 || !!app.explode?.active; if (seen !== underSeen) front.hoodUnder.show(underSeen = seen); }      // its underside is drawn only while it can be seen
     // running boards: delayed retract once every door is shut
     if (retractIn > 0) {
       retractIn -= dt;

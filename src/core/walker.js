@@ -150,14 +150,18 @@ function step(s, mx, mz, world, dt, jump) {
       if (y === null) { s.x = from.x; s.z = from.z; y = from.cam; }      // nothing fits: exactly where you were
     }
     if (y === null && H.nearFixed && (!wasOpen || world.fresh)) { // rule 7: something swings into you: the nearest place where you can stand
-      const height = WALK.eye + 0.1, start = s.aside ?? 0, far = world.fresh ? 2.6 : 0.9; let to = null;
+      // was only the body in the way (over the threshold rule 8 begins, beside an open screen door), the head keeps its distance on the way there, too: neither the step you wanted nor the one aside may take it closer
+      const height = WALK.eye + 0.1, start = s.aside ?? 0, far = world.fresh ? 2.6 : 0.9, keep = !world.fresh && !H.near(from.x, from.cam, from.z, WALK.head), pace = (d) => (world.fresh ? 1 : Math.min(1, dt * (H.body ? 4.5 : 2.6) / d)); let to = null, spare = null;
+      if (keep && H.near(s.x, from.cam, s.z, WALK.head)) { s.x = from.x; s.z = from.z; }
       for (let d = 0.01; d <= far && !to; d += d < 0.12 ? 0.01 : 0.03) for (let k = 0; k < 24; k++) {
         const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
         if (!stands(x, z, height)) continue;
         const f = free(x, z); if (f === null || (!world.fresh && Math.abs(f - from.cam) > 0.25)) continue;
+        const k2 = pace(d); if (keep && H.near(s.x + (x - s.x) * k2, from.cam + (f - from.cam) * k2, s.z + (z - s.z) * k2, WALK.head)) { spare ||= { x, z, y: f, a, d }; continue; }
         to = { x, z, y: f, a, d }; break;
       }
-      if (to) { const k = world.fresh ? 1 : Math.min(1, dt * (H.body ? 4.5 : 2.6) / to.d); s.aside = to.a; s.x += (to.x - s.x) * k; s.z += (to.z - s.z) * k; y = from.cam + (to.y - from.cam) * k; }
+      to ||= spare;
+      if (to) { const k = pace(to.d); s.aside = to.a; s.x += (to.x - s.x) * k; s.z += (to.z - s.z) * k; y = from.cam + (to.y - from.cam) * k; }
       else y = from.cam;                                                                          // hemmed in: it passes, you stay
     }
     if (y === null && wasOpen) y = from.cam;

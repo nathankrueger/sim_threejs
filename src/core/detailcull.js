@@ -31,7 +31,7 @@ function assignRooms(app) {
     const box = up(o, (p) => /^hatchBox\./.test(p.name) && p.userData.hatch);      // box, jamb and back of its door: only to be seen while it is open
     if (box) { if (!inBox.has(box)) { inBox.set(box, 8 + boxes.length); boxes.push(box); } o.userData.room = inBox.get(box); return; }
     if (up(o, (p) => /^hatchBox\./.test(p.name))) { o.userData.room = ROOM.louvred; return; }                    // the water heater behind the wire mesh of its door: always to be seen from outside, from the cabin only through a window
-    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? (/^(paintUnder|hoodBlanket)$/.test([o.material].flat()[0]?.name) && up(o, (p) => p.name === 'hoodPivot') ? ROOM.hood : ROOM.truck) : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
+    o.userData.room = up(o, (p) => p.name === 'camperInterior') ? ROOM.camper : up(o, (p) => p.name === 'engineBay') ? (LOW.test(o.name) ? ROOM.truck : ROOM.engine) : up(o, (p) => p.name === 'truckInterior') ? ROOM.cab : up(o, (p) => p.name === 'truck') ? (up(o, (p) => p.name === 'hoodUnder') ? ROOM.hood : ROOM.truck) : up(o, (p) => p.name === 'camperExterior') && outside(o) ? ROOM.outer : ROOM.open; });
   app.root.traverse((o) => { if (o._cull) note(o); });      // rooms are known now
   return boxes;
 }

@@ -1,10 +1,11 @@
 // Hood: crowned middle, one soft slope down to a shelf beside it (7 cm over 7 cm amidships, 4 cm at the nose), long stamped grooves, upright nose with SUPER DUTY letters and a
-// folded chin that drops between the lamps to the grille's top bar (9575, 2772). Its rear edge bows forward round the cowl panel; hinged near the rear corners; lined underside.
+// folded chin that drops between the lamps to the grille's top bar (9575, 2772). Its rear edge bows forward round the cowl panel; hinged near the rear corners. What one sees of it open is in hood-under.js.
 import * as THREE from 'three';
 import { mergeGeometries } from '../core/geomfast.js';
 import { D, EDGE_R, GAP, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
 import { TM } from './mats.js';
 import { patch } from './loft.js';
+import { buildHoodUnder, depth, flat } from './hood-under.js';
 import { subdivide } from './sculpt.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -82,15 +83,9 @@ export function buildHood(root, out, paint) {
     const R0 = COL.length - COL.findIndex(([k]) => k === 7) + 2; for (let i = 0; i < NT; i++) for (let j = R0; j < C - R0; j++) { const [X, , z] = all[j][i + NP], a = P(X + e, z), b = P(X - e, z), c = P(X, z + e), d = P(X, z - e), u = a.map((v, k) => v - b[k]), v = c.map((q, k) => q - d[k]), n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n); N.setXYZ((i + NP) * C + j, n[0] / l, n[1] / l, n[2] / l); }
   }
 
-  // ------------------------------------------------------------- underside
-  // inner panel in body colour, a flat rim with a stamped pan and ribs, closed down behind the nose; black insulation blanket clipped into its middle
-  const XE = 4.030, XU = (u, z) => { const a = hoodRear(z) + 0.024; return a + (5.215 - a) * u; }, zU = (u) => HOOD.shut.zu(XE + (5.215 - XE) * u) - 0.036;
-  const pan = (u, z) => { const e = Math.min(u, 0.985 - u) * 1.25, f = Math.min(e, zU(u) - Math.abs(z)), inR = ss(0.075, 0.105, f), rib = Math.max(ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.50)), ss(0.030, 0.012, Math.abs(Math.abs(z) - 0.16 - (u - 0.1) * 0.10))); return 0.030 - 0.013 * inR * (1 - 0.85 * rib); };
-  const flat = (X, z) => { let m = 1e9; for (const d of [-0.05, -0.025, 0, 0.025, 0.05]) m = Math.min(m, hoodSkin(X, Math.abs(z) + d < 0 ? 0 : Math.abs(z) + d)); return m; };   // spans the grooves
-  add(patch((u, v) => { const z = (v - 0.5) * 2 * zU(u), X = XU(u, z); return at(X, flat(X, z) - pan(u, z), z); }, 90, 130), TM.paintUnder(), 'hoodUnderside');
-  add(patch((u, v) => { const z = (v - 0.5) * 2 * zU(1), a = [XU(1, z), flat(XU(1, z), z) - 0.030], b = [noseX(1.262) - 0.030, Math.max(1.268, noseEdge(z) + 0.016)], c = [noseX(NOSE.lip) - 0.022, noseEdge(z) + 0.003], p = u < 0.5 ? a.map((q, k) => q + (b[k] - q) * u * 2) : b.map((q, k) => q + (c[k] - q) * (u * 2 - 1)); return at(p[0], p[1], z); }, 12, 110), TM.paintUnder(), 'hoodNoseInner');
-  add(patch((u, v) => { const w = 0.56 - 0.10 * u, z = (v - 0.5) * 2 * w, X = XU(0.11 + 0.70 * u, z), r = Math.min(Math.min(u, 1 - u) * 0.95, (0.5 - Math.abs(v - 0.5)) * 2 * w), puff = 0.007 * ss(0, 0.035, r) - 0.004 * Math.max(ss(0.012, 0, Math.abs(Math.abs(z) - 0.22)), ss(0.016, 0, Math.abs(u - 0.5))); return at(X, flat(X, z) - 0.0335 + 0.0030 * ss(0.008, 0, r) - puff, z); }, 60, 70), TM.hoodBlanket(), 'hoodBlanket');
-  for (const [u, z] of [[0.21, 0.44], [0.21, -0.44], [0.21, 0], [0.47, 0.42], [0.47, -0.42], [0.73, 0.36], [0.73, -0.36], [0.73, 0], [0.47, 0]]) { const X = XU(u, z), c = add(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 22), TM.satinBlack(), 'hoodClip'); c.position.set(...at(X, flat(X, z) - 0.0425, z)); }
+  // ------------------------------------------------------------- underside (hood-under.js); here only the inner side of the nose, closed down to the lip
+  const nose = patch((u, v) => { const X = 5.215, z = (v - 0.5) * 2 * (HOOD.shut.zu(X) - 0.007), a = [X, flat(X, z) - depth(X, z)], b = [noseX(1.262) - 0.030, Math.max(1.268, noseEdge(z) + 0.016)], c = [noseX(NOSE.lip) - 0.014, noseEdge(z) + 0.0004], p = u < 0.5 ? a.map((q, k) => q + (b[k] - q) * u * 2) : b.map((q, k) => q + (c[k] - q) * (u * 2 - 1)); return at(p[0], p[1], z * Math.min(1, (shutZ(p[1]) - 0.008) / (HOOD.shut.zu(X) - 0.007))); }, 12, 160);
+  out.hoodUnder = buildHoodUnder(pivot, root, nose);
 
   // --------------------------------------------- SUPER DUTY, pressed out of the nose in body colour (9575)
   {

@@ -28,9 +28,11 @@ test('exposure: no dark step at the camper door, outdoor views unchanged', { tim
   try {
     await p.waitForFunction(() => window.__photoReady && window.__giReady, null, { timeout: 60000 });
     const exp = () => p.evaluate(() => window.__app.renderer.toneMappingExposure);
+    // 1.3 seconds, and as many pictures as a computer draws in them: with thirty other browsers beside it only a third were drawn, and the eye was still on its way
+    const look = async () => { const f = await p.evaluate(() => window.__app._frames); await p.waitForTimeout(1300); await p.waitForFunction((n) => window.__app._frames >= n, f + 78, { timeout: 15000 }); };
     for (const t of [0.5, 0.96]) for (const v of ['exterior', 'rear']) {
       const base = await p.evaluate(([t, v]) => { const a = window.__app; a.setTimeOfDay(t); a.setView(v); return a.photoEnv?.active ? 0.74 : null; }, [t, v]);
-      await p.waitForTimeout(1300);
+      await look();
       if (base) assert.ok(Math.abs(await exp() - base) < 0.12, `${v} at ${t}: exposure ${await exp()} should stay at ${base}`);
       else { // night: the picture itself stays dark, and the exposure stays at the night setting instead of opening up as for a doorway
         const want = await p.evaluate(async () => (await import('/src/core/eveningsky.js')).eveningExposure(window.__app.sunElevDeg)), { mean } = picture(await p.screenshot());
@@ -42,9 +44,10 @@ test('exposure: no dark step at the camper door, outdoor views unchanged', { tim
     const seen = [];
     for (const x of [-3.0, -2.6, -2.35, -2.2, -2.05, -1.9, -1.4]) {      // up the steps, over the threshold, into the aisle
       await p.evaluate((x) => { const y = x < -2.2 ? 2.35 : 2.92; window.__app.setMode('seat', { pos: [x, y, 0.06], target: [x + 2, y - 0.25, 0.05] }); }, x);
-      await p.waitForTimeout(1300); seen.push({ x, ...picture(await p.screenshot()) });
+      await look(); seen.push({ x, ...picture(await p.screenshot()) });
     }
     const say = seen.map((s) => `${s.x}: ${s.mean.toFixed(0)}${s.dark > 0.3 ? ` (${(s.dark * 100).toFixed(0)}% black)` : ''}`).join(', ');
+    console.log('   on the way in: ' + say + ' | pictures drawn: ' + await p.evaluate(() => window.__app._frames));
     for (const s of seen) assert.ok(s.mean > 60 && s.mean < 175 && s.dark < (s.x < -2.9 ? 0.45 : 0.35),   // from the first step the open door's own black frame and panels fill a third of the view
       `too dark or too bright on the way in: ${say}`);
     for (let i = 1; i < seen.length; i++) assert.ok(Math.max(seen[i].mean, seen[i - 1].mean) / Math.min(seen[i].mean, seen[i - 1].mean) < 1.5, `brightness jumps on the way in: ${say}`);

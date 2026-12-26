@@ -14,9 +14,9 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 383 |
+| fixed: the code, the notes or a commit shows it | 384 |
 | fixed?: probably, but nothing on record proves it | 69 |
-| in progress: being worked on, or not yet committed | 2 |
+| in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
 | **Total** | **454** |
 
@@ -37,7 +37,7 @@ How things are counted:
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
 | Cabinets and drawers | 48 | – |
-| Truck body | 47 | 1 |
+| Truck body | 47 | – |
 | Camper shell, roof and trim | 46 | – |
 | Camera, walking, performance | 39 | 1 |
 | Lights and lighting | 37 | – |
@@ -55,7 +55,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **454** | **2** |
+| **Total** | **454** | **1** |
 
 ## Repeat offenders
 
@@ -565,7 +565,7 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 450 | 12-25 16:15 | 706 | they are yellow / orange lights | Kitchen | fixed |
 | 451 | 12-25 17:08 | 712 | plz fix | Bed and cabover | fixed |
 | 452 | 12-25 17:09 | 713 | why does the surface of this look flat and textureless and a diff color? | Dinette | fixed |
-| 453 | 12-25 17:13 | 715 | hood looks pretty good from the top, but goofy underneath | Truck body | in progress |
+| 453 | 12-25 17:13 | 715 | hood looks pretty good from the top, but goofy underneath | Truck body | fixed |
 | 454 | 12-25 17:17 | 716 | cap is in the wall | Propane and outside hatches | fixed |
 
 ## For later sessions

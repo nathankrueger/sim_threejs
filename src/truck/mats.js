@@ -54,9 +54,7 @@ export const TM = {
   // cab and front clip: panels inside or next to the cab's light-zone box
   paintOut: () => once('paintOut', () => outdoors(TM.paint())),
   // bed side panels sit behind the flare skin where they cross at a grazing angle
-  paintUnder: () => once('paintUnder', () => new THREE.MeshStandardMaterial({ name: 'paintUnder', color: 0x1a2946, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })),      // inside of the hood: base coat, no clear
   jamb: () => once('jamb', () => new THREE.MeshStandardMaterial({ name: 'jamb', color: 0x0b0f18, roughness: 0.38, metalness: 0.25, side: THREE.DoubleSide })),      // painted posts and sills in the shade of the door openings: near black in every photo (5491, 7874)
-  hoodBlanket: () => once('hoodBlanket', () => new THREE.MeshStandardMaterial({ name: 'hoodBlanket', color: 0x17181a, roughness: 0.96, side: THREE.DoubleSide })),
   paintBack: () => once('paintBack', () => { const m = glossyCoat(TM.paint().clone()); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }),
   chromeDS: () => once('chromeDS', () => { const m = silver(TM.chrome().clone()); m.name = 'chromeDS'; m.side = THREE.DoubleSide; return m; }),
   texBlackDS: () => once('texBlackDS', () => new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.82, side: THREE.DoubleSide })),
