@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { TM, fordOvalMat } from './mats.js';
 import { OVAL, fordLetters } from './ford-oval.js';
-import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { fillet, relief, sdf } from './sculpt.js';
 import { DM, std, ss, lerp, grainUV, label, labelMesh, skin, threadRibbon, toFront } from './dash-kit.js';

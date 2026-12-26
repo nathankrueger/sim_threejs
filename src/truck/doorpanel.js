@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { D, GHO, beltAt, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
 import { roundedRectShape } from '../core/geom.js';
-import { slab, shapeFrom } from './body-cab.js';
+import { slab } from './body-cab.js';
 import { printOn } from './dash-kit.js';
 import { once, PITCH, PM } from './door-mats.js';
 import { addSwitches, icon } from './door-switches.js';

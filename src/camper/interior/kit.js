@@ -26,7 +26,6 @@ export const K = {
   CEIL: CAMPER.ceilingY,            // 3.426, the ridge in the middle: ask ceil() for any other place
   ceil: ceilingYAt,                 // (x, z) → underside of the ceiling cloth
   PLAT: CAMPER.bedPlatformY,        // 2.220
-  CABUNDER: CAMPER.caboverUndersideY,
   xR: I.xRear, xF: I.xFront, zL: I.zLeft, zR: I.zRight,
   basement: I.basementInnerHalf,    // 0.582
   dinPlat: 1.608, stepTop: 1.652,   // platform under the dinette, and the step in front of the bed 4.4 cm above it (3104, 3095)
@@ -42,7 +41,6 @@ export const K = {
   bedPostZ: -0.212,                 // outer edge of that wood beside the dinette bench: the post that stands at the bench's aisle end (3105; user)
   bathX1: -0.636,                   // bath front wall plane
   bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 4 cm further out (bath/index.js)
-  bathFloor: 1.600,
   seatTop: 2.095,                   // cushion tops / bench decks / table: the table runs just under the window's trim and 2 cm above the counter (3077, 2340, 5576)
   seatBase: 2.003,
   tableTop: 2.355,

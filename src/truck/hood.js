@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../core/geomfast.js';
 import { D, EDGE_R, GAP, HOOD, NOSE, bowX, grooveZ, hoodRear, hoodSkin, noseX, shutZ } from './dims.js';
-import { TM } from './mats.js';
 import { patch } from './loft.js';
 import { buildHoodUnder, depth, flat } from './hood-under.js';
 import { subdivide } from './sculpt.js';

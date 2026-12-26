@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { TM, decalMat, outdoors } from './mats.js';
-import { cylinderBetween, tube, rbox, roundedRectShape } from '../core/geom.js';
+import { cylinderBetween, tube, rbox } from '../core/geom.js';
 import { CAMPER } from '../layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

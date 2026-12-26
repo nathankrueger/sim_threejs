@@ -6,7 +6,7 @@ import { INSIDE } from '../core/lightzones.js';
 import { toCreasedNormals } from '../core/geomfast.js';
 import { far } from '../core/far.js';
 import { roundedRectShape } from '../core/geom.js';
-import { slab, shapeFrom } from './body-cab.js';
+import { slab } from './body-cab.js';
 
 export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, t) => a + (b - a) * t;

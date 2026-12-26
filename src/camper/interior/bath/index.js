@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
 import { Actuator, ease, Smoother } from '../../../core/anim.js';
 import { registerInteractable, flash } from '../../../core/interact.js';
-import { getLight } from '../../../core/lights.js';
 import { playSfx, noiseLoop } from '../../../core/audio.js';
 import { sys, requestWater, stopWater, waterTempF } from '../../../core/systems.js';
 import { K, lmat, wood, ply, makeRun, faceFrame, hingedDoor, hollowBox, slab, solid, walkable, meshBox, boxGeo, mergeAt, ceilWall } from '../kit.js';

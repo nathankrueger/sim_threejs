@@ -1,6 +1,6 @@
 // Engine bay, middle: the castings of the 6.7 L Power Stroke that show from above, its exhaust gas recirculation, exhaust pipes, crossover and turbo, and the
 // hoses that cross it. All as the reference photo shows them; what lies lower than about 1.05 m is dark there and only filled in as plain masses.
-import { V, Q, TAU, ss, bump, at, aim, box, lathe, rod, loft, pipe, plate, soft, both, join, ball, bar, disc, brick, duct, mix, hit, cast } from './engine-bay-kit.js';
+import { V, Q, TAU, ss, bump, at, aim, box, lathe, rod, loft, pipe, plate, soft, join, ball, bar, disc, brick, duct, mix, hit, cast } from './engine-bay-kit.js';
 
 
 const up = V(0, 1, 0), lerp = (a, b, t) => a.clone().lerp(b, t), box3 = (P, m) => [[0, 1, 2].map((k) => Math.min(...P.map((p) => p.getComponent(k))) - m), [0, 1, 2].map((k) => Math.max(...P.map((p) => p.getComponent(k))) + m)];

@@ -17,7 +17,6 @@ import { buildRemoteCubby } from './remote-cubby.js';
 import { buildExtinguisher } from './extinguisher.js';
 import { mat } from '../../core/materials.js';
 import { worldUV } from './soft.js';
-import { KITCHEN } from './kitchen/cabinets.js';
 import { OPENINGS } from '../../layout.js';
 import { buildWallDevices } from './wall-devices.js';
 import { buildSmokeAlarm } from './smoke-alarm.js';
