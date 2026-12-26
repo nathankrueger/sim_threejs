@@ -98,6 +98,9 @@ export function buildDoor(app, group) {
   slab.position.set(0, 0.008, -dt / 2 + 0.004);
   slab.castShadow = slab.receiveShadow = true;
   door.add(slab);
+  { // the gelcoat takes its light from the place on the body (core/gloss.js), so its corners are given in the rig's coordinates, like the wall's: counted from the door's own foot, most of the
+    // door passed for the part of the body between the sides of the truck's bed and stood beige in the white wall
+    slab.updateWorldMatrix(true, false); const inRig = group.matrixWorld.clone().invert().multiply(slab.matrixWorld); slab.geometry.applyMatrix4(inRig); inRig.invert().premultiply(slab.matrix).decompose(slab.position, slab.quaternion, slab.scale); }
   // the door's own black aluminium frame: wraps the panel's edge and laps 27 mm over the wall frame all round (5813; user)
   const leaf = (() => {
     const arch = (P, W2, y0, H, r) => { P.moveTo(-W2, y0); P.lineTo(W2, y0); P.lineTo(W2, H - r); P.quadraticCurveTo(W2, H, W2 - r, H); P.lineTo(-W2 + r, H); P.quadraticCurveTo(-W2, H, -W2, H - r); P.closePath(); return P; };
