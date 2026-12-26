@@ -1,5 +1,6 @@
 // Truck-local materials and canvas decals (badges, lettering, grille mesh).
 import { drawFordOval } from './ford-oval.js';
+import { LENS } from './bedside.js';
 import { OUTSIDE, INSIDE } from '../core/lightzones.js';
 import { trick, SILVER, PAINT, GLASS } from '../core/tricks.js';
 import * as THREE from 'three';
@@ -88,6 +89,24 @@ export const TM = {
   lampLens: () => once('lampLens', () => glaze(new THREE.MeshPhysicalMaterial({ color: 0xc8ccd0, roughness: 0.03, transparent: true, opacity: 0.045, clearcoat: 1, clearcoatRoughness: 0.015, depthWrite: false, side: THREE.DoubleSide }))),      // cover of the headlamps: clear, but it mirrors the surroundings (9575, 2772)
   lensClear: () => once('lensClear', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
   reflector: () => once('reflector', () => silver(new THREE.MeshStandardMaterial({ name: 'reflector', color: 0xe4e7ea, metalness: 1, roughness: 0.08 }), 1.15, 1.5)),
+  /**
+   * What is behind the tail lamp's lenses, brightness only (the red is the lens's own): mirrors at the corner that light up, a dark hollow beside them toward the inside, in it a ribbed patch (6070 from behind; 6810, 2824,
+   * 5683 from the side). The upper lens from behind is inferred from the lower one. Painted flat red the lamp had no depth. Lies on the lenses by LENS in bedside.js; s, y in metres as there.
+   */
+  tailInside: () => decalTexture('tailInside', 384, 512, (g, W, H) => {
+    const X = (s) => (s - LENS.s0) / (LENS.s1 - LENS.s0) * W, Y = (y) => H - (y - LENS.y0) / (LENS.y1 - LENS.y0) * H, tone = (v) => `rgb(${v},${v},${v})`, area = (P, v) => { g.fillStyle = typeof v === 'number' ? tone(v) : v; g.beginPath(); P.forEach(([s, y], i) => g[i ? 'lineTo' : 'moveTo'](X(s), Y(y))); g.closePath(); g.fill(); };
+    const fade = (s0, y0, s1, y1, ...stops) => { const f = g.createLinearGradient(X(s0), Y(y0), X(s1), Y(y1)); stops.forEach((v, i) => f.addColorStop(i / (stops.length - 1), tone(v))); return f; };
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    for (const [y0, y1, k] of [[0.910, 1.110, 1], [1.216, 1.338, 0.62]]) {
+      const h = (y1 - y0) / k, up = (q) => y0 + q * k;
+      area([[-0.385, y0], [-0.040, y0], [-0.040, y1], [-0.385, y1]], fade(-0.385, y0, -0.225, y0, 96, 118, 132, 118));                                     // the hollow
+      for (const d of [0.006, 0.004, 0.002, 0]) { g.globalAlpha = d ? 0.35 : 1; area([[-0.349 - d, up(0.036) - d], [-0.322 + d, up(0.036) - d], [-0.328 + d, up(0.105) + d], [-0.343 - d, up(0.105) + d]], fade(0, up(0.036), 0, up(0.115), 255, 235, 120)); }      // a patch that lights up, soft at its edges
+      for (let y = up(0.037); y < up(0.100); y += 0.0032) area([[-0.351, y], [-0.320, y], [-0.320, y + 0.0009], [-0.351, y + 0.0009]], 'rgba(60,60,60,0.55)');      // its ribs
+      area([[-0.281, up(0.022)], [-0.150, up(0.022)], [-0.150, y1], [-0.249, y1], [-0.249, up(0.068)], [-0.281, up(0.040)]], fade(0, y0, 0, y1, 205, 255, 236, 214));      // the mirror round the corner, its lower inner end cut off at a slant
+      area([[-0.150, y0], [-0.040, y0], [-0.040, y1], [-0.150, y1]], fade(-0.150, y0, -0.040, y0, 216, 196, 238, 206, 172)); for (const [s, v] of [[-0.1500, 118], [-0.0915, 110], [-0.0480, 120]]) area([[s - 0.0013, y0], [s + 0.0013, y0], [s + 0.0013, y1], [s - 0.0013, y1]], v);      // the side: upright mirrors with dark seams between them
+      area([[-0.385, y0], [-0.040, y0], [-0.040, y0 + 0.006], [-0.385, y0 + 0.006]], 112);
+    }
+  }),
   tailBody: () => once('tailBody', () => new THREE.MeshPhysicalMaterial({ name: 'tailBody', color: 0x86101a, roughness: 0.10, clearcoat: 1, clearcoatRoughness: 0.03 })),
   housingBlack: () => once('housing', () => new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.3, metalness: 0.4 })),
   reflectorDS: () => once('reflectorDS', () => { const m = silver(TM.reflector().clone(), 1.15, 1.5); m.side = THREE.DoubleSide; return m; }),

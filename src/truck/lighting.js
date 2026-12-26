@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createLight, getLight } from '../core/lights.js';
 import { signalGain } from '../core/outgain.js';
 import { playSfx } from '../core/audio.js';
+import { TM } from './mats.js';
 
 export function buildLighting(app, root, parts) {
   const { front, cab, bed } = parts;
@@ -32,6 +33,7 @@ export function buildLighting(app, root, parts) {
   L.reverse = createLight({ ...common, id: 'truck.reverse', parent: root, kind: 'point', position: [-1.25, 1.1, 0], color: 0xffffff, intensity: 6, distance: 7, lenses: bed.lamps.reverse, lensColor: 0xffffff, lensGlow: 6, lensBase: 0x0b0a0b });
 
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR', 'drl', 'roof']) L[k].lensMat.roughness = 0.12;      // glossy lenses
+  for (const k of ['tail', 'brake', 'turnRL', 'turnRR']) { const m = L[k].lensMat; m.map = m.emissiveMap = TM.tailInside(); m.color.setHex(0xe2202b); }      // the mirrors and hollows behind the red show, lit or not (6070)
   L.roof.lensMat.metalness = 0.45; L.roof.lensMat.roughness = 0.07;      // clear plastic over a mirror: bright and dark by turns (9575)
   const CLEAR = [['roof', 0xd2d5d4, 0x7a3d08], ['mirrorL', 0xa9abad, 0x7a3d08], ['mirrorR', 0xa9abad, 0x7a3d08]];      // clear lenses with an amber lamp: white when off, and no white left over the amber when lit (2772)
 
