@@ -64,7 +64,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3185, 1.2760], [0.3060, 1.3030], [0.2200, 1.3090], [0.1400, 1.3110], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
     const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [0.7470, 1.3610], [-zO, 1.3420]];      // (its outer top stays inside the flat part of the corner piece behind it)
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
-    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 4, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
+    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 4, skip: (u, y) => y > YM - 0.002, fine: (u, y) => Math.abs(y - yCrease(-u)) < 0.016 || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.200 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
     // its end beside that plate
     put(g, skin([1.1870, 1.1960, 1.2200, 1.2500, 1.2800, 1.3100, YM].map((y) => { const z = y < 1.19 ? zI : zS, x = xL(y, yCrease(z)) + drawn(-z, y); return [[x, y, z], [x + 0.0300, y, z + 0.0004], [3.5400, y, z + 0.0008]]; }), [0, 0, 1]), tan, 'dashPanelEnd');
     corner(-1, () => 0.7520, LOW.L, yCrease(-0.756), 0.00025, 'dashCornerL');
