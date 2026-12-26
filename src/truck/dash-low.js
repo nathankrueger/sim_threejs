@@ -64,7 +64,7 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     const hole = fillet([[0.5730, 1.352], [0.5730, 1.1990], [0.4300, 1.1870], [0.3520, 1.1800], [0.3140, 1.2120], [0.3185, 1.2760], [0.3060, 1.3030], [0.2200, 1.3090], [0.1400, 1.3110], [0.1400, 1.352]], [0, 0.014, 0.05, 0.030, 0.022, 0.018, 0.018, 0.02, 0, 0], 6);
     const outer = [[-zO, LOW.L], [-zI, LOW.L], [-zI, 1.1870], [-zS, 1.1960], [-zS, YM], [0.7120, YM], [0.7300, 1.3440], [0.7470, 1.3610], [-zO, 1.3420]];      // (its outer top stays inside the flat part of the corner piece behind it)
     const wall = (u, y) => X0 - (y < 1.205 && u > 0.325 ? 3.5600 : 3.5400);
-    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 3, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
+    put(F, relief(outer, [hole], nf, { roll: 0.0065, rollOuter: 0, skirt: null, holeSkirt: wall, cell: 0.0135, step: 0.012, k: 4, skip: (u, y) => y > YM - 0.002, fine: (u, y) => (y < 1.185 && y > 1.090) || rect.some((f) => Math.abs(f(u, y)) < 0.012) || (u < 0.325 && y < 1.33) || (u > 0.695 && y > 1.300) }), tan, 'lowerDashL', true);
     // its end beside that plate
     put(g, skin([1.1870, 1.1960, 1.2200, 1.2500, 1.2800, 1.3100, YM].map((y) => { const z = y < 1.19 ? zI : zS, x = xL(y, yCrease(z)) + drawn(-z, y); return [[x, y, z], [x + 0.0300, y, z + 0.0004], [3.5400, y, z + 0.0008]]; }), [0, 0, 1]), tan, 'dashPanelEnd');
     corner(-1, () => 0.7520, LOW.L, yCrease(-0.756), 0.00025, 'dashCornerL');
@@ -82,7 +82,8 @@ export function buildKnee(g, { frame, plate, surf, add, decal, key, out }) {
     // lamp switches: ribbed upper third, a glossy plate with knob and keys under it (5490)
     const H = frame(3.4580, 1.2870, -0.6800, -0.085), tilt = { lw: 0.0125, lh: 0.0096 };
     plate(roundedRectShape(0.1280, 0.0780, 0.0085), 0.0040, 0.012, 0.0024, DM.satin(), 'lampPanel', H, 3);
-    surf([-0.0610, -0.0585, 0.0585, 0.0610].map((x, q) => Array.from({ length: 25 }, (_, i) => [x, 0.0355 - i * 0.00092, 0.0040 + (q % 3 ? 0.0011 * Math.max(0, Math.sin((i / 24) * Math.PI * 8 - 0.6)) : 0) + 0.00015])), [0, 0, 1], DM.satin(), 'lampRib', H);
+    // four low waves that run out flat at both ends (5490)
+    surf([[-0.0600, 0], [-0.0565, 0.35], [-0.0500, 1], [0.0480, 1], [0.0560, 0.35], [0.0600, 0]].map(([x, k]) => Array.from({ length: 33 }, (_, i) => [x, 0.0355 - i * 0.00069, 0.00415 + k * 0.0004 * (1 - Math.cos((i / 32) * Math.PI * 8))])), [0, 0, 1], DM.satin(), 'lampRib', H);
     plate(roundedRectShape(0.1215, 0.0465, 0.0070, { cx: 0, cy: -0.0130 }), 0.0056, 0.006, 0.0012, DM.piano(), 'lampPlate', H);
     const hk = knob(0.0172, 0.0125, { grip: DM.dull(), slots: 44, bevel: 0.10 });      // black grip under a bright rim (5490)
     hk.position.set(-0.0145, -0.0150, 0.0054); hk.name = 'headlampKnob'; H.add(hk); out.controls.headlightKnob = hk;
