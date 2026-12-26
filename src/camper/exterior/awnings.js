@@ -233,21 +233,21 @@ function rearAwning(app, group) {
   const RAIL = new THREE.Vector3(-0.78, -0.625, 0);      // the rail's tape lies on its outer lower edge, beyond the row of screws, one dark line (5911); from a few steps behind, the roll hides it (5813)
   const put = (o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, M = (g, m = white) => new THREE.Mesh(g, m), box = (w, h, d, m = white) => rbox(w, h, d, m, { r: 0.002, seg: 1 });
   zA.forEach((z, k) => {
-    const s = k ? 1 : -1, y0 = 1.566, y1 = 3.235;
+    const s = k ? 1 : -1, y0 = 1.559, y1 = 3.235;
     // wall channel: a flat extrusion 6.2 cm wide, 3 to 5.5 cm off the wall, its middle a little proud (5683, 2824, 5911); a sleeve round its top (8330)
     put(box(0.0180, y1 - y0, 0.0620), xw - 0.0390, (y0 + y1) / 2, z); put(rbox(0.0100, y1 - y0, 0.0450, white, { r: 0.0035 }), xw - 0.0500, (y0 + y1) / 2, z); put(box(0.0290, 0.150, 0.0640), xw - 0.0425, 3.1700, z);
     for (const [ya, yb] of [[3.266, 3.232], [3.142, 3.166]]) { const a = [xw + (ya > 3.2 ? 0.010 : -0.001), ya], b = [xw - 0.0305, yb], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = put(box(L + 0.002, 0.003, 0.040), (a[0] + b[0]) / 2, (ya + yb) / 2, z); o.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     put(box(0.003, 0.070, 0.040), xw - 0.0290, 3.199, z); put(box(0.030, 0.050, 0.050), xw - 0.0155, 2.10, z);      // zigzag strap at the top, spacer block half way
     rearPlate(put, xw, s, steel);
-    // moulded foot: flat on top, its underside curving back to the wall; under it a bent tongue with two bolts (5813, 5911, 3057)
-    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0970, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0135); f.bezierCurveTo(-0.1000, -0.0060, -0.0800, -0.0180, -0.0450, -0.0205); f.lineTo(-0.0010, -0.0205); f.closePath();
-      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.094, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.549, z - 0.047); }
-    for (const q of [-1, 1]) put(box(0.026, 0.014, 0.0060, dark), xw - 0.0480, 1.5290, z + q * 0.0265);
-    put(box(0.030, 0.022, 0.0420), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0420), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
+    // moulded foot: a cap 8.6 cm wide and 2.6 cm high, flat on top, rounded in front; out of it, dark on both sides, comes a bent strap with two bolts on the wall (5813, 5911, 3057)
+    { const f = new THREE.Shape(); f.moveTo(-0.0010, 0.0180); f.lineTo(-0.0985, 0.0180); f.quadraticCurveTo(-0.1010, 0.0180, -0.1010, 0.0150); f.bezierCurveTo(-0.1005, 0.0020, -0.0900, -0.0085, -0.0740, -0.0085); f.lineTo(-0.0010, -0.0085); f.closePath();
+      put(M(softEdges(new THREE.ExtrudeGeometry(f, { depth: 0.080, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 7 }), 0.6)), xw, 1.542, z - 0.040); }
+    for (const q of [-1, 1]) put(box(0.026, 0.012, 0.0090, dark), xw - 0.0480, 1.5290, z + q * 0.0300);
+    put(box(0.030, 0.022, 0.0500), xw - 0.0480, 1.5240, z); put(box(0.034, 0.0035, 0.0500), xw - 0.0230, 1.5160, z).rotation.z = 0.30; put(box(0.0040, 0.050, 0.0480), xw - 0.0022, 1.4960, z);
     for (const q of [-1, 1]) put(M(boltGeo(0.0088, 0.0080).rotateY(Math.PI), dark), xw - 0.0042, 1.4890, z + q * 0.0150);
   });
   { // the motor's cable: out of the passenger-side foot, down to a round grommet in the wall (5813, 5911)
-    const c = new THREE.CatmullRomCurve3([[0.030, 1.530, 0.985], [0.016, 1.500, 0.983], [0.010, 1.460, 0.981], [0.007, 1.428, 0.992], [0.004, 1.412, 1.008]].map(([u, y, z]) => at(u, y, z))); put(M(pipe(c.getPoints(14), 0.0026, new THREE.Vector3(1, 0, 0), { seg: 8 })), 0, 0, 0);
+    const c = new THREE.CatmullRomCurve3([[0.030, 1.536, 0.985], [0.016, 1.500, 0.983], [0.010, 1.460, 0.981], [0.007, 1.428, 0.992], [0.004, 1.412, 1.008]].map(([u, y, z]) => at(u, y, z))); put(M(pipe(c.getPoints(14), 0.0026, new THREE.Vector3(1, 0, 0), { seg: 8 })), 0, 0, 0);
     put(M(new THREE.TorusGeometry(0.0085, 0.0040, 7, 16).rotateY(Math.PI / 2)), xw - 0.002, 1.410, 1.011); }
   // roller: white weather wrap when stowed, charcoal fabric once it unrolls
   const roller = markDynamic(new THREE.Group()); root.add(roller);

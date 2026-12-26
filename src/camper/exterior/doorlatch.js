@@ -1,5 +1,5 @@
-// The entry door's latch. Outside (photo 5813): ONE chrome housing, 90 × 127 mm, bowed top and bottom,
-// with a finger pocket, a vertical pull paddle carrying a key cylinder, and a second key cylinder at the
+// The entry door's latch. Outside (5813, 5911, measured in both): ONE chrome housing, 90 × 117 mm, bowed top and bottom,
+// with a black finger pocket, a vertical pull paddle carrying a key cylinder, and a second key cylinder at the
 // lower right. No separate deadbolt. Inside (3125–3127): a galvanised plate with a pressed step, a chrome
 // pull paddle over the strike slot, and the red lock lever.
 import * as THREE from 'three';
@@ -30,20 +30,20 @@ function keyCylinder(r, chrome, dark) {
 export function outerLatch() {
   const g = new THREE.Group(); g.name = 'entryLatch';
   const chrome = TM.chrome(), dark = mat('plasticBlack'), D = 0.019;          // neutral brightwork: plain chrome turned brassy among the trees
-  const shell = bowed(0.0904, 0.127, 0.013, 0.0055);
-  shell.holes.push(roundedRectShape(0.0640, 0.0950, 0.0045, { path: true, cx: -0.0012, cy: -0.0010 }));
+  const shell = bowed(0.0900, 0.117, 0.013, 0.0055);
+  shell.holes.push(roundedRectShape(0.0600, 0.0870, 0.0045, { path: true, cx: -0.0022, cy: -0.0015 }));
   const body = new THREE.Mesh(ext(shell, D, 0.0055, 5), chrome); body.castShadow = body.receiveShadow = true; g.add(body);
-  const floor = new THREE.Mesh(ext(roundedRectShape(0.068, 0.099, 0.005, { cx: -0.0012, cy: -0.0010 }), 0.0035), chrome); g.add(floor);
+  const floor = new THREE.Mesh(ext(roundedRectShape(0.0640, 0.0910, 0.005, { cx: -0.0022, cy: -0.0015 }), 0.0035), dark); g.add(floor);      // black: the hollow shows dark beside the paddle on both sides (5911)
   // gasket line between the housing and the door skin
-  const gasket = new THREE.Mesh(ext(bowed(0.0925, 0.129, 0.0135, 0.0055), 0.0012), dark); g.add(gasket);
+  const gasket = new THREE.Mesh(ext(bowed(0.0921, 0.119, 0.0135, 0.0055), 0.0012), dark); g.add(gasket);
   // paddle: hinged along its left edge, pulled from the pocket on its right
   const paddle = new THREE.Group(); paddle.position.set(-0.0285, 0.0004, 0.0105); g.add(paddle);
-  const pad = new THREE.Mesh(ext(roundedRectShape(0.0365, 0.0850, 0.0030, { cx: 0.0184, cy: 0 }), 0.0070, 0.0014), chrome); pad.castShadow = true; paddle.add(pad);
-  const lip = new THREE.Mesh(ext(roundedRectShape(0.0440, 0.0032, 0.0012, { cx: 0.0184, cy: -0.0445 }), 0.0085, 0.0008), chrome); paddle.add(lip);
-  const k1 = keyCylinder(0.0086, chrome, dark); k1.g.position.set(0.0132, 0.0285, 0.0072); paddle.add(k1.g);
+  const pad = new THREE.Mesh(ext(roundedRectShape(0.0315, 0.0780, 0.0030, { cx: 0.0205, cy: -0.0010 }), 0.0070, 0.0014), chrome); pad.castShadow = true; paddle.add(pad);
+  const lip = new THREE.Mesh(ext(roundedRectShape(0.0440, 0.0032, 0.0012, { cx: 0.0184, cy: -0.0415 }), 0.0085, 0.0008), chrome); paddle.add(lip);
+  const k1 = keyCylinder(0.0092, chrome, dark); k1.g.position.set(0.0160, 0.0265, 0.0072); paddle.add(k1.g);
   // second cylinder stands in the pocket's lower right corner
-  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0118, 0.0150, 32).rotateX(Math.PI / 2), chrome); boss.position.set(0.0200, -0.0330, 0.0085); g.add(boss);
-  const k2 = keyCylinder(0.0098, chrome, dark); k2.g.position.set(0.0200, -0.0330, 0.0162); g.add(k2.g);
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0118, 0.0150, 32).rotateX(Math.PI / 2), chrome); boss.position.set(0.0194, -0.0316, 0.0085); g.add(boss);
+  const k2 = keyCylinder(0.0098, chrome, dark); k2.g.position.set(0.0194, -0.0316, 0.0162); g.add(k2.g);
   return { g, paddle, plugs: [k1.g, k2.g], pullMeshes: [body, floor, gasket, pad, lip], keyMeshes: [boss, ...k1.meshes, ...k2.meshes] };
 }
 

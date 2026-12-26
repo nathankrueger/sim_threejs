@@ -131,7 +131,7 @@ export function buildDoor(app, group) {
   dsw.position.z = 0.0092; door.add(dsw);
   // the latch: one chrome housing at the free (driver) edge, halfway between the windows (5813); plate, paddle
   // and red lock lever on the inside (3125–3127)
-  const latch = outerLatch(); latch.g.position.set(-w / 2 + 0.0575, 0.898, 0.0084); door.add(latch.g);
+  const latch = outerLatch(); latch.g.position.set(-w / 2 + 0.0560, 0.881, 0.0084); door.add(latch.g);
   const inLatch = innerLatch(); inLatch.g.position.set(-w / 2 + 0.079, 0.900, -dt - 0.0008); inLatch.g.rotation.y = Math.PI; door.add(inLatch.g);
   // pleated cloth shades in black frames over both windows (3092, 3093, 3108); each slides up and down on its own (user)
   const blindMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.80 }), shadeParts = [], shadeActs = [];
