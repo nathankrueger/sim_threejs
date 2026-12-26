@@ -203,8 +203,12 @@ function frontAxle(root) {
     // steering knuckle, ball joints, splash shield behind the disc
     rod([FX, WY - 0.150, 0.700], [FX, WY + 0.150, 0.690], 0.034, UM.cast(), 'knuckle', g); rod([FX, WY, 0.690], [FX, WY, 0.800], 0.085, UM.cast(), 'knuckle', g, { radialSegments: 24 }); rod([FX, WY, 0.796], [FX, WY, 0.801], 0.196, UM.frame(), 'splashShield', g, { radialSegments: 40 });
     hose([[FX - 0.13, WY + 0.08, 0.798], [FX - 0.17, WY + 0.24, 0.720], [FX - 0.14, 0.78, 0.640], [FX - 0.12, 0.80, 0.470]], 0.007, 'brakeHose', g);
-    // inner wall of the housing below the engine bay's apron, ahead of the opening (0230: the moulded liner runs down to the bumper)
-    sheet((u, v) => { const x = xc + 0.125 + (FX + 0.480 - xc - 0.125) * u, y = 0.560 + 0.285 * v; return [x, y, 0.700 - 0.028 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - 0.6 * v)]; }, 14, 4, UM.tub(), 'frontLinerLower', g);
+    // ahead of the coil the liner turns down from the arch into the housing's inner side in one soft bend and ends at the tower plate (0230): rows run along the arch, columns from the
+    // liner's edge over the bend toward the axle
+    { const M0 = [FX, 0.550], X0 = FX + 0.115, ZO = 0.800, ZI2 = 0.716, BEND = ZO - ZI2, f0 = Math.asin((X0 - FX) / 0.486);
+      sheet((u, v) => { const x = FX + 0.486 * Math.sin(f0 + (Math.PI / 2 - f0) * u), y = archSE(x, FX, 0.489, D.frontArch.top - 0.014, 0.600, 2.4), l = Math.hypot(x - M0[0], y - M0[1]), q = Math.min(1, v / 0.45) * Math.PI / 2, side = Math.max(0, (v - 0.45) / 0.55);
+        const kEnd = Math.min(1, (X0 - FX) / (x - FX)), kBend = Math.max(kEnd, 1 - BEND * (1 - Math.cos(q)) / l), k = kBend + (kEnd - kBend) * side; return [M0[0] + (x - M0[0]) * k, M0[1] + (y - M0[1]) * k, ZO - BEND * Math.sin(q)]; }, 22, 12, UM.tub(), 'frontLinerSide', g); }
+    // inner wall of the housing behind the wheel, below the engine bay's apron
     // its front: a wall bulging toward the tyre from the bumper's end inward, two bolts at its outer edge (0230). Without it one saw the back of the chrome from the wheel
     sheet((u, v) => { const z = 0.952 - 0.254 * u, y = 0.552 + 0.260 * v; return [FX + 0.484 - 0.034 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - 0.5 * v) - 0.010 * v, y, z]; }, 12, 4, UM.tub(), 'frontLinerNose', g);
     for (const y of [0.590, 0.690]) rod([FX + 0.484, y, 0.934], [FX + 0.470, y, 0.934], 0.009, UM.cast(), 'linerBolt', g, { radialSegments: 6 });

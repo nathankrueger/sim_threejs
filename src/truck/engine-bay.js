@@ -23,7 +23,8 @@ export function buildEngineBay(root, front) {
   const g = new THREE.Group(); g.name = 'engineBay'; root.add(g); const fan = new THREE.Group(); fan.name = 'engineFan'; g.add(fan);
   const M = bayMaterials(), B = new Bay(), X = bits(B, M);
   // firewall and floor: dark, so nothing is seen through to the ground; the strip closes the view into the cab behind the hood's rear edge
-  B.put(M.low, at(box(0.02, 0.62, 1.74, 0.004, { sub: 0.1 }), V(3.985, 1.145, 0)), 0x101011); B.put(M.low, at(box(1.20, 0.02, 1.36, 0.004, { sub: 0.1 }), V(4.55, 0.86, 0)), 0x101011); B.put(M.low, at(box(0.008, 0.112, 1.62, 0.002, { sub: 0.2 }), V(3.934, 1.452, 0)), 0x101011);
+  B.put(M.low, at(box(0.02, 0.62, 1.74, 0.004, { sub: 0.1 }), V(3.985, 1.145, 0)), 0x101011); B.put(M.low, at(box(0.51, 0.02, 1.36, 0.004, { sub: 0.1 }), V(4.895, 0.86, 0)), 0x101011); B.put(M.low, at(box(0.70, 0.02, 0.94, 0.004, { sub: 0.1 }), V(4.30, 0.86, 0)), 0x101011); B.put(M.low, at(box(0.008, 0.112, 1.62, 0.002, { sub: 0.2 }), V(3.934, 1.452, 0)), 0x101011);
+  for (const s of [1, -1]) B.put(M.low, at(box(0.70, 0.02, 0.24, 0.004, { sub: 0.1 }), V(4.30, 0.978, s * 0.58)), 0x101011);      // over the coil springs and shocks the floor lies above their towers: in one level it cut through the coils, seen from the wheel
   passengerSide(B, M, X); engineMiddle(B, M, X); coolantBottle(B, M, X); frontEnd(B, M, X, fan); driverSide(B, M, X); cowlFront(B, M, X);
   B.build(g);
   // the light comes in as the hood goes up
