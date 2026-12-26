@@ -1,9 +1,9 @@
 // Wheels: Michelin LTX LT245/75R17 tires on 17" polished-aluminum DRW wheels.
-// Front singles (domed face, black drum, thick chrome hub ring), rear duals (outer: stepped deep dish +
-// lobed chrome cap; inner: reversed). Each wheel exposes a `spin` group that
+// Front singles (thick forged cone, black drum, chrome hub ring), rear duals (outer: deep bowl +
+// round chrome cap; inner: reversed). Each wheel exposes a `spin` group that
 // rotates about the axle (for driving later) and a `steer` group (fronts).
 import * as THREE from 'three';
-import { D } from './dims.js';
+import { D, mono } from './dims.js';
 import { TM, fordOvalMat } from './mats.js';
 import { farSet } from '../core/textures.js';
 import { mergeGeometries } from '../core/geomfast.js';
@@ -38,10 +38,11 @@ function sharedGeo() {
     const lugs = new THREE.BufferGeometry(); lugs.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lugs.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); lugs.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); lugs.setIndex(idx);
     return mergeGeometries([band, lugs]);
   };
-  // ---- sidewall lathe (one side, +Y). Profile (r, y): a raised ring just under the lugs and one by the rim
+  // ---- sidewall lathe (one side, +Y). Profile (r, y): a raised ring just under the lugs and one by the rim. The rubber runs out level with the rim's lip (0230, 6271, 2824): it
+  // used to sink 3 cm there, and a black ring stood round every wheel
   const prof = [
-    [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4910], [0.283, TW * 0.4770],
-    [0.2720, TW * 0.4620], [0.2700, TW * 0.4665], [0.2665, TW * 0.4625], [0.2645, TW * 0.4500], [0.2560, TW * 0.4330], [0.2490, TW * 0.4150], [0.2440, TW * 0.3960], [0.2398, TW * 0.360],      // the bead sits on the rim's flange
+    [TR - 0.0375, TW * 0.5030], [TR - 0.0420, TW * 0.5050], [TR - 0.0430, TW * 0.5150], [TR - 0.0465, TW * 0.5155], [TR - 0.0480, TW * 0.5070], [0.310, TW * 0.5010], [0.296, TW * 0.4940], [0.283, TW * 0.4840],
+    [0.2720, TW * 0.4715], [0.2700, TW * 0.4760], [0.2665, TW * 0.4720], [0.2645, TW * 0.4645], [0.2560, TW * 0.4500], [0.2490, TW * 0.4340], [0.2445, TW * 0.4170], [0.2398, TW * 0.360],      // the bead sits on the rim's flange
   ];
   const sideGeo = (P0, seg) => { const side = new THREE.LatheGeometry(P0.map(([r, y]) => new THREE.Vector2(r, y)), seg);
     const P = side.attributes.position, w = side.attributes.uv;      // u around, v radial (for sidewall lettering)
@@ -52,22 +53,23 @@ function sharedGeo() {
 }
 
 /**
- * Forged DRW wheel face with FIVE oval windows (1957, 9458, 2824): a smooth dish z = depthFn(r) between
- * r0 and r1. Each 72° sector is a mesh that wraps its window, so the windows have true rounded, rolled edges. K: a multiple of 8, or the sector's corners stay open.
+ * Wheel face with FIVE windows (1957, 9458, 2824, 6271): a surface z = depthFn(r) between r0 and r1. Each 72° sector is a mesh that wraps its window, so the windows have true
+ * rounded, rolled edges. The windows are bored straight through, parallel to the axle: wr middle, wh half height, wa half angle, `inner` how round their side toward the hub is
+ * (0.62: like the rest), the first of `rows` how far the bore's wall goes in. K: a multiple of 8, or the sector's corners stay open.
  */
-function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0.0215, wa = 0.265, hollow = 0, K = 72, rows = [-0.012, -0.006, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] } = {}) {
-  const pos = [], nor = [], idx = [], half = Math.PI / 5, v = new THREE.Vector3(), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const H = (x, y, ac) => { const r = Math.hypot(x, y); if (!hollow) return depthFn(r); let a = Math.atan2(y, x) - ac; a = Math.atan2(Math.sin(a), Math.cos(a)); return depthFn(r) - hollow * sm(wr - wh - 0.016, wr - 0.004, r) * (1 - sm(wa * 0.78, wa * 1.52, Math.abs(a))); };      // the hollow the window is pressed in runs out to the rim (6271, 2772)
+function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0.0215, wa = 0.265, inner = 0.62, K = 72, rows = [-0.012, -0.006, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] } = {}) {
+  const pos = [], nor = [], idx = [], half = Math.PI / 5, v = new THREE.Vector3(), pw = (x, e) => Math.sign(x) * Math.abs(x) ** e, H = (x, y) => depthFn(Math.hypot(x, y));
   for (let q = 0; q < 5; q++) {
     const ac = q * 2 * half + Math.PI / 2, base = pos.length / 3;
     for (let k = 0; k <= K; k++) {
-      const t = k / K * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), pw = (x, e) => Math.sign(x) * Math.abs(x) ** e;
-      const ha = wa * pw(c, 0.62) * (hollow && s < 0 ? 1 + 0.10 * s : 1), hr = wr + wh * pw(s, hollow && s < 0 ? 0.80 : 0.62);       // rounded window in (angle, radius); the front ones are D-shaped, their straight side toward the rim
+      const t = k / K * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+      const ha = wa * pw(c, 0.62), hr = wr + wh * pw(s, s < 0 ? inner : 0.62);                                      // rounded window in (angle, radius)
       const f = 1 / Math.max(Math.abs(c), Math.abs(s)), ba = half * c * f, br = wr + (s > 0 ? r1 - wr : wr - r0) * s * f;   // matching point on the sector's border
+      const toMid = new THREE.Vector3(Math.cos(ac) * wr - Math.cos(ac + ha) * hr, Math.sin(ac) * wr - Math.sin(ac + ha) * hr, 0).normalize();
       for (const w of rows) {
         const e = w < 0 ? 0 : w <= 0.004 ? w / 0.004 * 0.03 : w, a = ac + ha + (ba - ha) * e, r = hr + (br - hr) * e, dep = w < 0 ? w : w <= 0.004 ? -0.0035 * (1 - w / 0.004) ** 2 : 0, x = Math.cos(a) * r, y = Math.sin(a) * r;
-        pos.push(x, y, H(x, y, ac) + dep);
-        if (w < 0) { v.set(Math.cos(ac) * wr - x, Math.sin(ac) * wr - y, 0).normalize(); } else { const h = 6e-4; v.set(-(H(x + h, y, ac) - H(x - h, y, ac)) / (2 * h), -(H(x, y + h, ac) - H(x, y - h, ac)) / (2 * h), 1); if (w < 0.004) v.add(new THREE.Vector3(Math.cos(ac) * wr - x, Math.sin(ac) * wr - y, 0).normalize().multiplyScalar(0.7 * (1 - w / 0.004))); v.normalize(); }
+        pos.push(x, y, H(x, y) + dep);
+        if (w < 0) v.copy(toMid); else { const h = 6e-4; v.set(-(H(x + h, y) - H(x - h, y)) / (2 * h), -(H(x, y + h) - H(x, y - h)) / (2 * h), 1); if (w < 0.004) v.addScaledVector(toMid, 0.7 * (1 - w / 0.004)); v.normalize(); }
         nor.push(v.x, v.y, v.z);
       }
     }
@@ -76,14 +78,19 @@ function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
   return g;
 }
+/** Front face, z at r: a straight cone of 45° from the drum down to the flat land inside the lip. Solved from 50 points on the edges of three windows in 6271, together with the wheel's own place (2 mm). */
+const frontCone = mono([[0.105, 0.1385], [0.1185, 0.1385], [0.126, 0.1383], [0.134, 0.1365], [0.142, 0.1328], [0.150, 0.1272], [0.160, 0.1185], [0.172, 0.1075], [0.182, 0.0975], [0.190, 0.0912], [0.197, 0.0875], [0.205, 0.0852], [0.2125, 0.0840], [0.2170, 0.0838]]);
+/** Rear bowl: flat bottom, then a quarter ellipse up into the wall. The windows reach up that curve (2824: 14.5 to 19.3 cm from the axle, 6 to 7 cm behind the cap). */
+const BOWL = { z: -0.068, r0: 0.151, a: 0.0448, b: 0.034, r1: 0.1945 };
+const rearBowl = (r) => { const u = Math.min(0.985, Math.max(0, (r - BOWL.r0) / BOWL.a)); return BOWL.z + BOWL.b * (1 - Math.sqrt(1 - u * u)) + 0.010 * Math.max(0, (0.143 - r) / 0.038); };
 const latheZ = (pts, material, seg = 56) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg), material); m.rotation.x = Math.PI / 2; return m; };   // profile (r, z), z outward
 
 const hubDrum = () => once('hubDrum', () => new THREE.MeshStandardMaterial({ name: 'hubDrum', color: 0x141414, roughness: 0.92 }));
 /** The inner dual wheel, seen from under the truck: dull and dusty (5546), so that no slivers of it glint past the axle. */
 const innerSteel = () => once('innerSteel', () => new THREE.MeshStandardMaterial({ name: 'innerWheel', color: 0x55524d, metalness: 0.25, roughness: 0.75, side: THREE.DoubleSide }));
 
-/** Chrome lug covers. Front: low domes, each in a round pressed cup (6271, 2772). Rear: plain domes 27 mm across on the flat of the cap (2824, 9458). */
-const CUP = [[0.0212, -0.0012], [0.0204, 0.0008], [0.0190, 0.0011], [0.0158, -0.0008], [0.0146, -0.0006], [0.0143, 0.0070], [0.0135, 0.0098], [0.0110, 0.0115], [0.0055, 0.0122], [0, 0.0124]], DOME = [[0.0135, -0.0010], [0.0134, 0.0062], [0.0125, 0.0092], [0.0100, 0.0113], [0.0055, 0.0122], [0, 0.0124]];
+/** Chrome lug covers, each in a round pressed ring. Front: low caps in a cup (6271, 0230). Rear: 28 mm across in a ring of 35.5 mm (2824). */
+const CUP = [[0.0212, -0.0026], [0.0204, 0.0008], [0.0190, 0.0011], [0.0158, -0.0008], [0.0146, -0.0006], [0.0143, 0.0085], [0.0135, 0.0118], [0.0108, 0.0136], [0.0055, 0.0143], [0, 0.0145]], DOME = [[0.0178, -0.0008], [0.0172, 0.0008], [0.0160, 0.0011], [0.0148, -0.0002], [0.0140, -0.0002], [0.0138, 0.0066], [0.0128, 0.0097], [0.0102, 0.0117], [0.0055, 0.0126], [0, 0.0128]];
 function lugNuts(group, z, radius, prof, chrome = TM.chrome(), n = 8) {
   const nut = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 18);
   nut.rotateX(Math.PI / 2);
@@ -92,14 +99,20 @@ function lugNuts(group, z, radius, prof, chrome = TM.chrome(), n = 8) {
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; mat.makeTranslation(Math.cos(a) * radius, Math.sin(a) * radius, z); m.setMatrixAt(i, mat); }
   group.add(m);
 }
-/** Closed cap over the rear hub: one flat chrome disc whose edge falls away in a soft wave, a little further out at every lug cover, and a dished middle with the Ford oval, 1 cm deeper than the flat (measured on 9458 and 2824). z: height of the flat. */
+/**
+ * Closed cap over the rear hub: one flat chrome disc, round, its edge rolled over and a hair further out at every lug cover, and a dished middle, 1 cm deeper, for the Ford oval
+ * (2824, 5683, 9458; with the edge falling away in a wave it looked like an octagon). z: height of the flat.
+ */
+const DISH = [0.0690, 0.0600];                                                                                    // outer and inner radius of the dish's slope (2824)
+const capZ = (r) => { const t = Math.min(1, Math.max(0, (r - 0.1180) / 0.0068)), d = Math.min(1, Math.max(0, (DISH[0] - r) / (DISH[0] - DISH[1]))); return -0.0085 * (1 - Math.sqrt(1 - t * t)) - 0.0110 * d * d * (3 - 2 * d) + 0.0022 * Math.max(0, 1 - (r / DISH[1]) ** 2); };
 function rearCap(z) {
-  const NA = 96, R = [0.1257, 0.1244, 0.1228, 0.1208, 0.1184, 0.1156, 0.1124, 0.1080, 0.0960, 0.0770, 0.0745, 0.0715, 0.0685, 0.0660, 0.0635, 0.0420, 0.0200], sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const H = (r, a) => z - 0.0095 * sm(0.1130 - 0.0040 * Math.cos(8 * a), 0.1290, r) - 0.0110 * sm(0.0765, 0.0640, r) + 0.0022 * (1 - (r / 0.064) ** 2) * (r < 0.064 ? 1 : 0);
-  const pos = [], idx = [], M = R.length; R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, H(r, a)); } });
-  const c = pos.length / 3; pos.push(0, 0, H(0, 0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx.push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx.push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
+  const NA = 96, R = [0.1248, 0.12465, 0.1241, 0.1230, 0.1212, 0.1180, 0.1100, 0.0900, 0.0705, DISH[0], 0.0668, 0.0645, 0.0622, DISH[1], 0.0400, 0.0200], pos = [], idx = [], M = R.length;
+  R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, q = r - 0.0012 * Math.cos(8 * a) * Math.min(1, Math.max(0, (r - 0.110) / 0.012)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z + capZ(R[j])); } });
+  const c = pos.length / 3; pos.push(0, 0, z + capZ(0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx.push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx.push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+/** The Ford oval in the dish, 79 mm long (2824), bent to the dish's own bulge. */
+function capOval(z) { const g = new THREE.PlaneGeometry(0.079, 0.0302, 8, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, z + capZ(Math.hypot(p.getX(i), p.getY(i))) + 0.0006); return g; }
 
 /**
  * kind: 'front' | 'rearOuter' | 'rearInner'. Returns group with local +Z = outward face.
@@ -114,35 +127,37 @@ export function buildWheel(kind) {
   const sideIn = new THREE.Mesh(S.far, TM.sidewall()); sideIn.rotation.x = -Math.PI / 2; // → -Z (inner)
   for (const m of [tread, sideOut, sideIn]) { m.castShadow = true; m.receiveShadow = true; spin.add(m); }
   // rim: a flange that seats against the tyre bead; behind it the front wheel's face begins. The rear wheel is one smooth satin bowl: the face turns
-  // into the wall with a 2 cm radius, two soft shoulders of 3 mm, one near the face and one 2 cm behind the lip (9458, 2824, 0232)
+  // into the wall in a soft curve, two soft shoulders of 3 mm, one near the face and one 2 cm behind the lip (9458, 2824, 0232)
   const flange = [[RIM_R + 0.0125, 0.0865], [RIM_R + 0.0165, 0.0935], [RIM_R + 0.0195, 0.0958], [RIM_R + 0.0225, 0.0950], [RIM_R + 0.0240, 0.0900]];
-  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, zBowl = rearBowl(BOWL.r1);
   const barrel = {
-    front: () => [[RIM_R - 0.006, 0.060], [RIM_R - 0.005, 0.0740], [RIM_R + 0.002, 0.0765], [RIM_R + 0.0085, 0.0790], [RIM_R + 0.0110, 0.0825]],
-    rearOuter: () => [...[0, 0.22, 0.45, 0.70, 1].map((t) => [0.1760 + 0.0180 * Math.sin(t * 1.4), -0.0520 + 0.0180 * (1 - Math.cos(t * 1.4))]), ...[-0.028, -0.020, -0.016, -0.012, -0.008, -0.004, 0.004, 0.026, 0.046, 0.050, 0.054, 0.058, 0.062, 0.066, 0.071, 0.077, 0.0820].map((z) => [0.1945 + 0.17 * (z + 0.034) + 0.0030 * sm(-0.019, -0.005, z) + 0.0030 * sm(0.047, 0.061, z) + 0.0062 * Math.max(0, (z - 0.060) / 0.022) ** 1.6, z])],
+    front: () => [[0.2162, 0.0838], [0.2222, 0.0838], [0.2232, 0.0846], [0.2252, 0.0848], [0.2262, 0.0856]],      // the land, a fine step, the lip (6271)
+    rearOuter: () => [[BOWL.r1, zBowl], [BOWL.r1 + 0.0006, zBowl + 0.0045], ...[-0.028, -0.020, -0.016, -0.012, -0.008, -0.004, 0.004, 0.026, 0.046, 0.050, 0.054, 0.058, 0.062, 0.066, 0.071, 0.077, 0.0820].map((z) => [0.1945 + 0.17 * (z + 0.034) + 0.0030 * sm(-0.019, -0.005, z) + 0.0030 * sm(0.047, 0.061, z) + 0.0062 * Math.max(0, (z - 0.060) / 0.022) ** 1.6, z])],
     rearInner: () => [[RIM_R - 0.012, -0.078], [RIM_R - 0.010, 0.020], [RIM_R - 0.001, 0.063], [RIM_R + 0.006, 0.075]],
   }[kind]();
   spin.add(latheZ([...barrel, ...flange], kind === 'rearInner' ? innerSteel() : kind === 'front' ? TM.aluPolishedDS() : TM.wheelBowl(), kind === 'rearInner' ? 56 : 80));
-  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [RIM_R - 0.0205, RIM_R - 0.0205, 0.075], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
-  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.065, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the face's own barrel
+  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [RIM_R - 0.0205, RIM_R - 0.0205, 0.057], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
+  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: -0.074, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the face's own barrel, not into it: two skins in one place break up into a jagged line
 
   if (kind === 'front') {
-    // the face bulges out to the hub and ends only 1.5 cm behind the flange; big D-shaped windows (6271, 2772, 9458)
-    const face = new THREE.Mesh(wheelFace((r) => { const t = Math.max(0, Math.min(1, (0.212 - r) / 0.095)); return 0.0745 + 0.0525 * (1 - (1 - t) ** 1.75) + 0.0040 * Math.max(0, 1 - Math.abs(r - 0.1225) / 0.0045); }, { r1: 0.2125, wr: 0.1660, wh: 0.0275, wa: 0.305, hollow: 0.0085 }), TM.aluPolished());
+    const face = new THREE.Mesh(wheelFace(frontCone, { r1: 0.2162, wr: 0.1866, wh: 0.0274, wa: 0.276, inner: 0.80, rows: [-0.020, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.aluPolished());
     face.castShadow = true; spin.add(face);
-    // dull black drum between the face and the hub cover; the cover is one thick chrome ring with rounded edges and a wide smooth bore
-    spin.add(latheZ([[0.1185, 0.112], [0.1185, 0.171]], hubDrum(), 48));
-    spin.add(latheZ([[0.112, 0.1670], [0.1235, 0.1670], [0.1258, 0.1685], [0.1265, 0.1715], [0.1265, 0.1850], [0.1250, 0.1925], [0.1210, 0.1980], [0.1150, 0.2005], [0.1060, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.chrome(), 72));
+    // dull black drum between the cone and the hub cover, 4 cm of it; the cover is one chrome ring, 2 cm thick, with rounded edges and a wide smooth bore (6271, 0230)
+    spin.add(latheZ([[0.1185, 0.136], [0.1185, 0.180]], hubDrum(), 48));
+    spin.add(latheZ([[0.112, 0.1765], [0.1230, 0.1765], [0.1254, 0.1778], [0.1264, 0.1805], [0.1264, 0.1890], [0.1256, 0.1950], [0.1234, 0.1988], [0.1196, 0.2006], [0.1130, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.chrome(), 72));
     spin.add(latheZ([[0.0615, 0.1702], [0.0596, 0.1690], [0.0590, 0.1250]], once('hubBore', () => new THREE.MeshStandardMaterial({ name: 'hubBore', color: 0x1a1a1a, metalness: 0.4, roughness: 0.45 })), 48));      // the chrome goes 3 cm down, then the dark hub begins (6271)
     spin.add(latheZ([[0.0612, 0.126], [0.050, 0.126], [0.049, 0.148], [0.032, 0.150], [0.030, 0.141], [0, 0.141]], once('hubCore', () => new THREE.MeshStandardMaterial({ name: 'hubCore', color: 0x2c2b2a, metalness: 0.7, roughness: 0.5 })), 40));
-    lugNuts(spin, 0.2010, 0.0945, CUP);
+    lugNuts(spin, 0.2010, 0.1000, CUP);
+    // valve: a black cap that looks out of one window, on its stem from the barrel (0230)
+    const stem = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.0030, 0.0030, 0.030, 8).translate(0, 0.008, 0), new THREE.CylinderGeometry(0.0050, 0.0050, 0.024, 12).translate(0, 0.034, 0)]), hubDrum()); stem.name = 'valveStem';
+    stem.position.set(0, 0.2070, 0.0400); stem.rotation.x = Math.PI / 2 + 0.42; spin.add(stem);
   } else if (kind === 'rearOuter') {
     // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a dark drum in the middle (2824, 9458)
-    const face = new THREE.Mesh(wheelFace((r) => -0.052 + 0.010 * Math.max(0, (0.150 - r) / 0.045), { r1: 0.1770, wr: 0.1530, wh: 0.0200, wa: 0.270, K: 64 }), TM.wheelBowl());
+    const face = new THREE.Mesh(wheelFace(rearBowl, { r1: BOWL.r1, wr: 0.1685, wh: 0.0238, wa: 0.320, K: 64, rows: [-0.016, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1190, -0.050], [0.1190, CZ - 0.0055]], hubDrum(), 48));
-    const oval = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.0222), fordOvalMat()); oval.position.z = CZ - 0.0084; spin.add(oval);
-    lugNuts(spin, CZ, 0.1010, DOME, TM.capChrome());
+    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1175, BOWL.z + 0.004], [0.1175, CZ - 0.0040]], hubDrum(), 48));
+    spin.add(new THREE.Mesh(capOval(CZ), fordOvalMat()));
+    lugNuts(spin, CZ, 0.1012, DOME, TM.capChrome());
   } else {
     const face = new THREE.Mesh(wheelFace(() => 0.0, { K: 32, rows: [-0.012, 0, 0.13, 1] }), innerSteel());
     spin.add(face);
