@@ -209,8 +209,9 @@ function buildKit(kind, S, x1) {
   const nA = (x, y) => { const w = ss(-0.250, -0.156, x - dx) * ss(0.990, 0.950, y); return lerp(0.0900 + 0.0190 * ss(1.00, 1.22, y) - 0.022 * ss(0.90, 0.64, y) - 0.0045 * ss(0.170, 0, Math.hypot(x - tip[0], y - tip[1])), w && bar(x, y), w); };      // (at the tip 95 mm off the door, hardly prouder than the field)
   const nFl = (x, y) => lerp(0.0110, nA(ar + 0.004, y) - 0.022 - 0.017 * ss(1.06, 1.19, y) - 0.012 * ss(1.185, 1.215, y), ss(YU - 0.012, YU + 0.030, y));                               // recessed flange behind the panel's rear edge (5488)
   const barIn = [[-0.1375 + dx, 0.915], [-0.1490 + dx, YW]], rBar = [0.05, 0.024], onStep = (x, y) => y < tip[1] - 0.0004 && y > cr[1] + 0.0004 && Math.abs(x - lerp(tip[0], cr[0], (tip[1] - y) / (tip[1] - cr[1]))) < 0.0012;
-  const A = arcs([[ar - 0.002, 1.196], [ar - 0.002, YU], [-0.1085 + dx, YU], [-0.1070 + dx, 0.868], [-0.1008 + dx, 0.924], [-0.0995 + dx, 0.948], [-0.1360 + dx, 0.948], ...barIn, m0, m1, cr, tip, pb, pr, [pr[0], 1.196]],
-    [0.004, 0.010, 0.026, 0.060, 0.05, 0.003, 0.003, ...rBar, 0.024, 0.018, 0.0028, 0.0024, S.pocketR[1], 0.012, 0.004]);
+  const TA = 1.2046;                                               // its top edge goes 5 mm up into the armrest, whose underside is highest at the rear: there a slit was left
+  const A = arcs([[ar - 0.002, TA], [ar - 0.002, YU], [-0.1085 + dx, YU], [-0.1070 + dx, 0.868], [-0.1008 + dx, 0.924], [-0.0995 + dx, 0.948], [-0.1360 + dx, 0.948], ...barIn, m0, m1, cr, tip, pb, pr, [pr[0], TA]],
+    [0.001, 0.010, 0.026, 0.060, 0.05, 0.003, 0.003, ...rBar, 0.024, 0.018, 0.0028, 0.0024, S.pocketR[1], 0.012, 0.004]);
   const outside = (x, y) => y < YU + 0.004 || x > -0.1100 + dx || (y < YU + 0.028 && x > -0.1400 + dx);      // edges that face the door's sheet or C
   // ------------------------------------------- forward tan field with the grille
   const GR = front ? [0.011, 0.008, 0.011, 0.013, 0.013] : [0.010, 0.008, 0.010, 0.011, 0.011], gr0 = arcs(S.grille, GR);
@@ -222,7 +223,7 @@ function buildKit(kind, S, x1) {
     return 0.0435 + (front ? 0.0430 : 0.0400) * f - 0.006 * ss(1.06, 0.95, y) * f + (front ? 0.0075 * soft(Math.min(1, Math.hypot(ss(0.062, 0.006, dWrap(x, y)) * ss(1.100, 1.210, y), 0.7 * ss(0.060, 0.004, dSail(x, y))))) : -0.020 * f * ss(1.140, 1.184, y));
   }
   const rollA = (x, y) => (x < ar + 0.001 ? 0.008 : outside(x, y) ? 0.006 : EA), yC = front ? 0.876 : 0.850, overC = (x, y) => y < yC - 0.020;
-  add(mould(A, [], nA, { roll: rollA, skirt: (x, y) => (outside(x, y) ? (x < ar + 0.016 ? nFl(x, y) - 0.0004 : overC(x, y) ? nC(x, y) - 0.0004 : shellN(x, y) - 0.0010) : x < ar + 0.001 ? nFl(x, y) - 0.0004 : onStep(x, y) ? nB(x, y) - 0.0004 : nA(x, y) - EA - DEEP) }), PM.tan(), 'doorPanelMain');
+  add(mould(A, [], nA, { roll: rollA, skirt: (x, y) => (outside(x, y) ? (x < ar + 0.016 ? nFl(x, y) - 0.0018 : overC(x, y) ? nC(x, y) - 0.0004 : shellN(x, y) - 0.0010) : x < ar + 0.001 ? nFl(x, y) - 0.0018 : onStep(x, y) ? nB(x, y) - 0.0004 : nA(x, y) - EA - DEEP) }), PM.tan(), 'doorPanelMain');
   add(mould(arcs([[ar - 0.002, YU + 0.0018], [ar - 0.002, YBOT], [xl, YBOT], [xl, 0.785], [-0.1120 + dx, yC], [-0.1250 + dx, yC], [-0.1250 + dx, YU + 0.0018]], [0.016, 0.018, 0.100, 0.060, 0.004, 0.003, 0.002]), [], nC, { roll: (x, y) => (y > YU || x < -0.1100 + dx ? 0.0004 : 0.006), skirt: (x, y) => (x < ar + 0.001 ? nFl(x, y) : shellN(x, y)) - 0.0010 }), PM.tan(), 'doorPanelFoot');
   add(mould(arcs([[xr + 0.0016, YBOT + 0.0040], [ar + 0.016, YBOT + 0.0040], [ar + 0.016, FLANGE + 0.0075], [xr + 0.0016, FLANGE + 0.0075]], [0.022, 0.003, 0.003, 0.004]), [], nFl, { roll: (x, y) => (y > FLANGE ? 0.004 : 0.010), skirt: (x, y) => shellN(x, y) - 0.0010, turn: 0.3, tol: 0.0002 }), PM.tan(), 'doorPanelFlange');
   const inn = (i, d) => { const p = wrap[i], a = wrap[Math.max(0, i - 1)], b = wrap[Math.min(wrap.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * d, p[1] + ((b[0] - a[0]) / l) * d]; };   // wrap line moved under the bridge
