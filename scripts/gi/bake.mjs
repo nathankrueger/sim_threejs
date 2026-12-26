@@ -1,8 +1,8 @@
 // Bake global illumination for the current rig → public/gi/gi.{json,bin}
-//   node scripts/gi/bake.mjs [--rays=384] [--threads=12]
+//   node scripts/gi/bake.mjs [--rays=1536] [--threads=12]
 // 1. loads the app headless and dumps world-space triangles, average albedos, glass tint, lamps
 // 2. compiles and runs tracer.c   3. writes the volumes the app loads (src/core/gi.js)
-// Re-run after geometry, material colours or lamps change (about a minute).
+// Re-run after geometry, material colours or lamps change (about four minutes). With 384 rays the noise showed as brownish patches on carpet, ceiling and wall.
 import { chrome, fromSources } from '../lib.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -86,7 +86,7 @@ lap(`exported ${meta.tris} triangles, ${meta.mats} materials, ${meta.names.lengt
 const bin = path.join(tmp, 'tracer');
 execFileSync('gcc', ['-O3', '-march=native', '-ffast-math', '-w', '-o', bin, new URL('./tracer.c', import.meta.url).pathname, '-lm', '-lpthread']);
 fs.mkdirSync('public/gi', { recursive: true });
-execFileSync('nice', ['-n', '5', bin, scene, 'public/env/forest_slope_2k.hdr', 'public/gi/gi.bin.tmp', String(opt.rays || 384), String(opt.threads || Math.max(4, os.cpus().length - 4))], { stdio: ['ignore', 'inherit', 'inherit'] });
+execFileSync('nice', ['-n', '5', bin, scene, 'public/env/forest_slope_2k.hdr', 'public/gi/gi.bin.tmp', String(opt.rays || 1536), String(opt.threads || Math.max(4, os.cpus().length - 4))], { stdio: ['ignore', 'inherit', 'inherit'] });
 fs.renameSync('public/gi/gi.bin.tmp', 'public/gi/gi.bin');
 fs.writeFileSync('public/gi/gi.json', JSON.stringify({ stamp: Date.now(), volumes: meta.vols.map((v, i) => ({ ...v, bases: ['day', 'sky', ...meta.names.filter((n) => n.vol === i).map((n) => n.id), ...(v.zone === 1 ? meta.portals.flatMap((q) => [`day@${q}`, `sky@${q}`]) : [])], ref: [1, 1, ...meta.names.filter((n) => n.vol === i).map((n) => n.intensity), ...(v.zone === 1 ? meta.portals.flatMap(() => [1, 1]) : [])] })) }));
 fs.rmSync(tmp, { recursive: true });
