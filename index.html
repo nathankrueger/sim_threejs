@@ -30,7 +30,7 @@
       (function () {
         var box = document.querySelector('#loading .secs'), late = (Date.now() - (performance.timeOrigin || Date.now())) / 1000;
         function fill(c, n, f) { var u = box.querySelector(c + ' u'), h = ''; for (var k = 0; k < n; k++) h += '<b>' + f(k) + '</b>'; u.innerHTML = h; u.style.animationDelay = -late + 's'; }
-        fill('.ones', 10, function (k) { return k; }); fill('.tens', 60, function (k) { return k || ''; });
+        box.style.animationDelay = -late + 's'; fill('.ones', 10, function (k) { return k; }); fill('.tens', 60, function (k) { return k || ''; });
         window.__loadDone = function () { box.classList.add('stop'); };
       })();
     </script>

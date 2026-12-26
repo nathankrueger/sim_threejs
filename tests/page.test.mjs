@@ -1,5 +1,5 @@
 // The page round the rig: what it keeps between visits, what it shows when it comes back, and what it does when the browser or the system takes something away.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { openRig } from './rig.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { openRig } from './rig.mjs'; import { chrome, fromSources } from '../scripts/lib.mjs';
 const FEW = '&hud&only=truck&nophoto&nogi&noprobe&nomirror&noao&q=low', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('a browser that keeps nothing (cookies blocked) opens the page all the same', { timeout: 100000 }, async (t) => {
@@ -52,4 +52,23 @@ test('as a phone: no picture goes to the graphics chip after its canvas was empt
   const rig = await openRig('&q=mobile&nophoto&nogi&noprobe', undefined, undefined, () => { window.__empty = []; window.__said = []; const say = console.error; console.error = (...a) => { window.__said.push(a.map(String).join(' ').slice(0, 200)); say(...a); }; for (const n of ['texSubImage2D', 'texImage2D']) { const G = WebGL2RenderingContext.prototype, f = G[n]; G[n] = function (...a) { const c = a.at(-1); if (c instanceof HTMLCanvasElement) { window.__sent = (window.__sent || 0) + 1; if (!(c.width * c.height)) window.__empty.push(n); } return f.apply(this, a); }; } }); t.after(() => rig.close());
   await wait(1500); const r = await rig.page.evaluate(() => ({ empty: window.__empty.length, sent: window.__sent, late: window.__late(), said: window.__said }));
   console.log('   ' + JSON.stringify(r)); assert.ok(r.sent > 100, 'the painted pictures were sent'); assert.equal(r.empty, 0, `${r.empty} emptied canvases sent`); assert.equal(r.late, 0); assert.deepEqual([...r.said, ...rig.errors], []);
+});
+
+test('loading screen: ring, words and seconds stand on one middle line, however many digits', { timeout: 60000 }, async (t) => {
+  // the empty place for the tens pushed "5s" ten pixels to the right, and the dots that come and go pulled the words to the left (owner, 2026-12-26: "center these 3 please")
+  const server = await fromSources({ logLevel: 'silent' }), browser = await chrome(); t.after(async () => { await browser.close(); await server.close(); });
+  for (const [width, height] of [[1200, 800], [390, 780]]) {
+    const page = await browser.newPage({ viewport: { width, height } }); await page.route('**/src/main.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "import '/src/ui/hud.css';" }));      // only the screen itself, no rig behind it
+    await page.goto(server.url, { waitUntil: 'load' }); await page.waitForFunction(() => getComputedStyle(document.querySelector('#loading .lbox')).display === 'flex');
+    for (const [s, text] of [[5.5, '5s'], [12.5, '12s'], [59.5, '59s'], [105.5, '105s']]) {
+      const r = await page.evaluate((s) => {
+        for (const a of document.getAnimations()) { a.pause(); a.currentTime = s * 1000 + a.effect.getTiming().delay; }
+        const q = (c) => document.querySelector('#loading ' + c), box = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, mid = (a, b = a) => (a.left + b.right) / 2;
+        const strip = q('.secs .ones').getBoundingClientRect(), shown = (c) => [...q(c).querySelectorAll('u b')].find((b) => { const y = b.getBoundingClientRect(); return Math.abs(y.top - strip.top) < 2; }), tens = shown('.tens'), ones = shown('.ones'), last = q('.secs > i:last-child');
+        return { ring: mid(q('.spin').getBoundingClientRect()), words: mid(box(q('.what'))), secs: mid(tens?.textContent ? box(tens) : box(ones), box(last)), text: (tens?.textContent || '') + ones?.textContent + last.textContent, page: innerWidth / 2 };
+      }, s);
+      assert.equal(r.text, text); for (const k of ['ring', 'words', 'secs']) assert.ok(Math.abs(r[k] - r.page) < 1.2, `${width} px wide, at ${text}: the ${k} stand at ${r[k].toFixed(1)}, the middle is ${r.page}`);
+    }
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}_${width}.png` }); await page.close();
+  }
 });

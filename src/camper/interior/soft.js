@@ -211,16 +211,20 @@ export function duvet({ x0, top }) {
 }
 
 /**
- * The low folds that lie all over a cover somebody has slept under (2802, 3085, 3088): a hand wide, 1 cm high, fanning out from the foot. The shape stays as calm as the owner wants it (message 269: too
- * wrinkly, dark wrinkles): only light and stripes know of them. The directions of the corners lean as the folds would, and the stripes go over them in soft bends instead of dead straight.
+ * The low folds that lie all over a cover somebody has slept under (2802, 3085, 3088). The owner had found the duvet too wrinkly: "the problem was they were too tall not too many". So there are many of
+ * them, in three sizes (two hands wide, a hand, three fingers), fanning out from the foot, and none is high: the shape itself rises by no more than LOW, the rest is only light. The directions of the
+ * corners lean as folds of this height would, the cloth
+ * gathered in them pulls the stripes a little (PULL; more smears them), and between them it has slid sideways by a few centimetres (drift): bent stripes, not height, are what one sees of the folds in the photos.
  */
 function softFolds(pos, uv, nor) {
-  const ridge = (a, b) => { const t = 1 - Math.abs(2 * vnoise(a, b) - 1); return t * t * (3 - 2 * t); };
-  const h = (x, z) => 0.0115 * ridge(x * 2.3 + z * 1.5 + 0.35 * vnoise(x * 5, z * 5) + 4, z * 5.6 - x * 1.7 + 0.5 * vnoise(x * 4 + 9, z * 4) + 2) + 0.0050 * ridge(x * 6.5 - z * 2.5 + 11, z * 9.5 + x * 3.5 + 7);
+  const LOW = 0.26, PULL = 1.0, ridge = (a, b) => { const t = 1 - Math.abs(2 * vnoise(a, b) - 1); return t * t * (3 - 2 * t); };
+  const h = (x, z) => { const u = x + 0.05 * vnoise(x * 5, z * 5), w = z + 0.05 * vnoise(x * 4 + 9, z * 4 + 5);
+    return 0.0165 * ridge(u * 2.3 + w * 1.5 + 4, w * 5.6 - u * 1.7 + 2) + 0.0125 * ridge(u * 3.4 - w * 2.0 + 21, w * 8.6 + u * 2.4 + 13) + 0.0065 * ridge(u * 6.5 + w * 3.0 + 11, w * 13 - u * 4.2 + 7); };
+  const drift = (x, z, s) => 0.085 * (vnoise(x * 1.9 + s, z * 2.1 + s) - 0.5) + 0.028 * (vnoise(x * 4.6 + s, z * 5.2 - s) - 0.5);
   for (let k = 0, e = 0.006; k < pos.length; k += 3) {
     const x = pos[k], z = pos[k + 2], lie = smooth(nor[k + 1], 0.45, 0.85); if (lie <= 0) continue;                  // not on what hangs over the foot
     const H = h(x, z), a = lie * (h(x + e, z) - H) / e, b = lie * (h(x, z + e) - H) / e, nx = nor[k] - a, nz = nor[k + 2] - b, l = Math.hypot(nx, nor[k + 1], nz);
-    nor[k] = nx / l; nor[k + 1] /= l; nor[k + 2] = nz / l; uv[k / 3 * 2] += lie * H * 0.9; uv[k / 3 * 2 + 1] += lie * H * 0.9;
+    nor[k] = nx / l; nor[k + 1] /= l; nor[k + 2] = nz / l; pos[k + 1] += lie * LOW * (H - 0.0150); uv[k / 3 * 2] += lie * (H * PULL + drift(x, z, 3)); uv[k / 3 * 2 + 1] += lie * (H * PULL + drift(x, z, 8));
   }
 }
 

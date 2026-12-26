@@ -68,7 +68,7 @@ const defs = {
   // the same oak stained darker: the trim round the bed opening, the rail over it (3085)
   greystokesDark: () => { const m = mat('greystokes').clone(); m.color.setRGB(0.48, 0.55, 0.56); m.userData = { ...m.userData, room: 1 }; return m; },      // room: always the camper's; the cabinet side beside the hood runs into the leaning wall, past the light zone's edge, and had a pale outdoor corner
   // charcoal-stained veneer behind them and on the big walls, satin; tile 2.4 × 1.2 m
-  greystokesPly: () => scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5),
+  greystokesPly: () => { const m = scaled(new THREE.MeshStandardMaterial({ normalScale: new THREE.Vector2(0.35, 0.35), roughness: 1 }), T.surface('ply'), 0.25, 0.5); m.color.setRGB(1.12, 0.99, 0.87); return m; },      // a greyish brown (owner; beside the wallpaper 2340, 3104 and 3109 say red to blue 1.2 to 1.6); its picture is a neutral grey
   // the lower casework of the kitchen: the same veneer stained almost black, plain, with a faint straight grain (3096, 6178, 2338); tile 1.2 × 0.6 m
   greystokesCharcoal: () => scaled(new THREE.MeshStandardMaterial({ roughness: 0.5 }), T.surface('charcoal'), 0.5, 1),
   counterMontanaDusk: () => scaled(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.6, 0.6, 0.6), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.44, specularIntensity: 0.55 }), T.surface('counter'), 1, 1),      // dark beside the wall (3085, 5576, 3096)
