@@ -136,8 +136,8 @@ export function buildWheel(kind) {
     rearInner: () => [[RIM_R - 0.012, -0.078], [RIM_R - 0.010, 0.020], [RIM_R - 0.001, 0.063], [RIM_R + 0.006, 0.075]],
   }[kind]();
   spin.add(latheZ([...barrel, ...flange], kind === 'rearInner' ? innerSteel() : kind === 'front' ? TM.aluPolishedDS() : TM.wheelBowl(), kind === 'rearInner' ? 56 : 80));
-  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.156], rearOuter: [BOWL.r1 + 0.0004, BOWL.r1 + 0.0004, 0.060], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
-  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.017, rearOuter: zBowl - 0.0302, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the edge of the face's own barrel, not into it: two skins in one place break up into a jagged line
+  const barrelIn = new THREE.Mesh(new THREE.CylinderGeometry(...{ front: [RIM_R - 0.0065, RIM_R - 0.0065, 0.163], rearOuter: [BOWL.r1 + 0.0004, BOWL.r1 + 0.0004, 0.060], rearInner: [RIM_R - 0.014, RIM_R - 0.014, 0.15] }[kind], 48, 1, true), kind === 'rearInner' ? innerSteel() : once('barrelIn', () => new THREE.MeshStandardMaterial({ name: 'barrelIn', color: 0x9a9da0, metalness: 0.8, roughness: 0.4, side: THREE.BackSide })));
+  barrelIn.rotation.x = Math.PI / 2; barrelIn.position.z = { front: -0.0135, rearOuter: zBowl - 0.0302, rearInner: -0.02 }[kind]; spin.add(barrelIn);      // up to the edge of the face's own barrel, not into it: two skins in one place break up into a jagged line
 
   if (kind === 'front') {
     const face = new THREE.Mesh(wheelFace(frontCone, { r1: 0.2162, wr: 0.1866, wh: 0.0274, wa: 0.276, inner: 0.80, rows: [-0.020, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.aluPolished());
