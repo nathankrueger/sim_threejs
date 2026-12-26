@@ -5,14 +5,13 @@ import * as THREE from 'three';
 import { mat } from '../../core/materials.js';
 import { rbox, mergeGeometries } from '../../core/geom.js';
 import { roundQuad, ringLoft, flipWinding } from './util.js';
+import { HINGE } from './heki-motion.js';
 
 /** lower rim and upper edge of the lid: rear, front, half width, corner radius; foot: its outer edge */
-const RIM = { x0: -0.295, x1: 0.369, z: 0.415, r: 0.045 }, CREST = { x0: -0.207, x1: 0.327, z: 0.381, r: 0.014 }, FOOT = { x0: -0.377, x1: 0.390, z: 0.460, r: 0.050 };
+const RIM = { x0: -0.295, x1: HINGE.x - 0.003, z: 0.415, r: 0.045 }, CREST = { x0: -0.207, x1: 0.327, z: 0.381, r: 0.014 }, FOOT = { x0: -0.377, x1: 0.390, z: 0.460, r: 0.050 };
 const Y_FOOT = 0.032, Y_RIM = 0.040;
 /** height of the pane and of the lid's upper edge: highest over the middle, 3 cm lower in front (9458) */
 const bow = (x) => 0.1325 - 0.339 * (x - 0.03) ** 2;
-/** The lid turns about the clips along its front rim. */
-export const HINGE = { x: RIM.x1 + 0.003, y: 0.036 };
 
 const N = { arc: 5, side: 8, end: 2 }, lerp = THREE.MathUtils.lerp;
 /** outline between two of them (k 0 to 1), drawn in by d; y(x) its height */
@@ -42,6 +41,17 @@ export function hekiLid(glass) {
 export function hekiInner(glass, y) {
   const P = ring(RIM, CREST, 0.36 * (y - Y_RIM) / 0.054, 0.0030, () => 0).map(([x, , z]) => new THREE.Vector2(x, -z));
   const o = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(P)).rotateX(-Math.PI / 2), glass); o.name = 'hekiInnerPane'; o.renderOrder = 2; return o;
+}
+/** The grey rim between the two panes, all round, with small ribs along the short sides (the owner's picture from above, 2026-12-26); the bow's rails are screwed to it from below. */
+export function hekiRim(y) {
+  const outer = (v) => ring(RIM, CREST, 0.36 * (y - Y_RIM) / 0.054, 0.0034, () => v), inner = (v) => roundQuad(-0.2050, 0.2900, 0.3335, 0.3335, 0.016, 0.016, N).map(([x, z]) => [x, v, z]), flat = ringLoft([outer(y), inner(y), inner(y - 0.0022), outer(y - 0.0022)], open);
+  const ribs = [-1, 1].flatMap((s) => [-0.150, -0.040, 0.070, 0.180].map((x) => new THREE.BoxGeometry(0.0016, 0.0100, 0.0260).translate(x, y + 0.0045, s * 0.3520)));
+  return mesh(mergeGeometries([flat, ...ribs].map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; })), new THREE.MeshStandardMaterial({ name: 'hekiRim', color: 0xbfc6c4, roughness: 0.45 }), 'hekiRim');
+}
+/** The shaft's wall from outside, 4 mm thick: seen from the roof over the open lid's edge. Its inner face belongs to the room's light (heki-inside.js). */
+export function hekiWall({ x, z }, top) {
+  const at = (d, y) => roundQuad(-x - d, x + d, z + d, z + d, 0.024 + d, 0.024 + d, N).map(([px, pz]) => [px, y, pz]);
+  return mesh(ringLoft([at(0.0045, 0.0100), at(0.0045, top - 0.0012), at(0.0033, top), at(0, top)], open), mat('plasticWhite'), 'hekiWall');
 }
 /** What stays on the roof. The foot's lower edge is bent to the roof by the caller (roof-bed.js). */
 export function hekiFoot() {

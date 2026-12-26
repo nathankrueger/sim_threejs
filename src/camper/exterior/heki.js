@@ -1,20 +1,18 @@
-// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js).
-// A white bow handle inside the shaft, above the blinds, swings down and pushes the lid up to 3 detents
-// (15/30/45°): oval bar, rounded corners, ends curling outward into the side linkages (3078, user sketch). What one sees of it from
-// the bed, frame, blackout blind and flyscreen: heki-inside.js.
+// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: a press on the round button
+// frees it, pulled down it pushes the lid up to 15, 30 or 45 degrees (owner and their four pictures of 2026-12-26; how it moves: heki-motion.js, its shapes: heki-bow.js).
+// What one sees of the skylight from the bed, frame, blackout blind and flyscreen: heki-inside.js.
 import * as THREE from 'three';
 import { OPENINGS, ceilingYAt } from '../../layout.js';
 import { mat } from '../../core/materials.js';
-import { rbox } from '../../core/geom.js';
 import { Actuator, ease } from '../../core/anim.js';
-import { addStay } from '../../core/stays.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
-import { cabinMats } from './fans.js';
 import { addCut } from './util.js';
 import { roofYAt, roofSlopeAt } from './shell.js';
 import { lieOnRoof } from './roof-bed.js';
-import { hekiLid, hekiInner, hekiFoot, HINGE } from './heki-lid.js';
+import { hekiLid, hekiInner, hekiFoot, hekiRim, hekiWall } from './heki-lid.js';
+import { FREE, HINGE, JOINT, STOPS, WALL, bowAt } from './heki-motion.js';
+import { BUTTON, TONGUE, barGeo, buttonGeo, catchGeo, lidRails, tongueGeo, wallPicture, wallPlates } from './heki-bow.js';
 import { markDynamic } from './merge.js';
 import { buildHekiInside } from './heki-inside.js';
 
@@ -37,65 +35,42 @@ export function buildHeki(app, group) {
   const lidMat = new THREE.MeshPhysicalMaterial({ name: 'hekiLid', color: 0x000000, roughness: 0.05, transparent: true, opacity: 0.04, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, specularIntensity: 1, clearcoat: 0.8, clearcoatRoughness: 0.04, depthWrite: false, side: THREE.DoubleSide });
   const { g: lidParts, frame: lidFrame, pane: lid } = hekiLid(lidMat); lidAt(lidParts);
   // inner glazing: a flat acrylic sheet under the bowed one (lifts with it)
-  const pane = lidAt(hekiInner(lidMat, 0.059), 0, 0.059);
-  // two flat stays carry the open lid (inferred: no photo shows it open). Each is pinned to the side of the lid's frame halfway back and slides with its foot
-  // on the curb; it keeps its length (tests/stays.test.mjs)
-  const SL = 0.225, SZ = 0.4045, PIN = [0.107, 0.050], stays = [], AX = new THREE.Vector3(0, 0, 1), along = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix4();
-  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, SL + 0.012), mat('plasticGrey')); root.add(st); stays.push({ st, s, a: new THREE.Vector3(0, 0.0380, s * SZ), b: new THREE.Vector3(), foot: new THREE.Vector3(), q: new THREE.Vector3(PIN[0] - HINGE.x, PIN[1] - HINGE.y, s * SZ) }); }
-
+  const pane = lidAt(hekiInner(lidMat, 0.059), 0, 0.059), rim = lidAt(hekiRim(0.0584));
   // frame, blinds and shaft under it: heki-inside.js. The shaft stands in front of the curb up to the glass: the curb's own inside is lit as outdoors and showed as a dark blue band (8408)
-  const { inner, fixed, moving, blindAct, flyAct, setBlind, setFly, label: blindLabel } = buildHekiInside(app, root, { y: ceilAt - yR, yGlass: 0.0565 }), inWhite = cabinMats().white;
-  // bow handle, pivoted on the lid's sides halfway back; it lies flat under the glass when the lid is shut
-  const handle = new THREE.Group(); handle.name = 'hekiHandle';
-  const PX = -0.015, ZF = sz / 2 - 0.034, xg = -(sx / 2 - 0.040) - PX;       // pivot x, foot z, grip x (from the pivot)
-  lidAt(handle, PX, 0.035);
-  const half = [[0.004, ZF + 0.012], [-0.012, ZF + 0.004], [-0.034, ZF - 0.010], [-0.075, ZF - 0.017], [xg * 0.62, ZF - 0.018], [xg + 0.052, ZF - 0.020], [xg + 0.016, ZF - 0.034], [xg + 0.001, ZF - 0.070], [xg + 0.002, ZF - 0.120], [xg + 0.011, ZF * 0.38], [xg + 0.016, 0]];
-  const path = new THREE.CatmullRomCurve3([...half, ...half.slice(0, -1).reverse().map(([px2, pz]) => [px2, -pz])].map(([px2, pz]) => new THREE.Vector3(px2, 0, pz)), false, 'centripetal');
-  const barG = (() => { // oval section swept along the bow, slimmer toward the feet, closed ends
-    const NS = 150, NR = 18, pos = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3();
-    for (let i = 0; i <= NS; i++) {
-      const u = i / NS; path.getPointAt(u, P); path.getTangentAt(u, T); const nx = -T.z, nz = T.x;
-      const e = Math.min(u, 1 - u), cap = Math.min(1, e / 0.010), k = Math.sqrt(1 - (1 - cap) ** 2), wide = (0.0120 + 0.0045 * THREE.MathUtils.smoothstep(e, 0.02, 0.10)) * Math.max(k, 0.02), thick = (0.0068 + 0.0014 * THREE.MathUtils.smoothstep(e, 0.02, 0.10)) * Math.max(k, 0.02);
-      for (let r = 0; r <= NR; r++) { const a2 = r / NR * Math.PI * 2, c = Math.cos(a2), s2 = Math.sin(a2), w2 = Math.sign(c) * Math.abs(c) ** 0.8 * wide; pos.push(P.x + nx * w2, Math.sign(s2) * Math.abs(s2) ** 0.8 * thick, P.z + nz * w2); }
-    }
-    for (let i = 0; i < NS; i++) for (let r = 0; r < NR; r++) { const a2 = i * (NR + 1) + r, b2 = a2 + NR + 1; idx.push(a2, a2 + 1, b2, a2 + 1, b2 + 1, b2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const N2 = g.attributes.normal; for (let i = 0; i <= NS; i++) { const a2 = i * (NR + 1), b2 = a2 + NR, v = new THREE.Vector3(N2.getX(a2) + N2.getX(b2), N2.getY(a2) + N2.getY(b2), N2.getZ(a2) + N2.getZ(b2)).normalize(); N2.setXYZ(a2, v.x, v.y, v.z); N2.setXYZ(b2, v.x, v.y, v.z); }
-    return g;
-  })();
-  const grip = new THREE.Mesh(barG, inWhite); grip.castShadow = grip.receiveShadow = true; grip.name = 'hekiGrip'; handle.add(grip);
-  // side linkages on the lid: slim plate up to the inner pane, with a dark slot and two screws, where the feet pivot
-  const linkMeshes = [];
-  for (const sd of [-1, 1]) {
-    const pl = rbox(0.190, 0.032, 0.006, mat('plasticWhite'), { r: 0.0025 }); lidAt(pl, PX - 0.040, 0.043, sd * (sz / 2 - 0.012)); linkMeshes.push(pl);
-    for (const [dx, wx, hy] of [[-0.052, 0.034, 0.0055], [0.028, 0.022, 0.0050]]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(wx, hy, 0.0008), mat('plasticBlack')); sl.position.set(dx, -0.004, -sd * 0.0033); pl.add(sl); }
-    for (const dx of [-0.084, 0.080]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0014, 12).rotateX(Math.PI / 2), mat('stainlessDark')); sc.position.set(dx, -0.004, -sd * 0.0034); pl.add(sc); }
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.018, 16).rotateX(Math.PI / 2), mat('plasticGrey')); pin.position.set(0, 0, sd * (ZF + 0.014)); handle.add(pin); linkMeshes.push(pin);
-  }
-  markDynamic(hinge, handle, moving, stays.map((q) => q.st));
+  const { inner, fixed, moving, blindAct, flyAct, setBlind, setFly, label: blindLabel } = buildHekiInside(app, root, { y: ceilAt - yR, yGlass: 0.0565 });
+  // the bow and what holds it, all of the frame's cream plastic; the bow alone carries the open lid
+  const cream = fixed[0].material, part = (geo, name, m = cream) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = true; root.add(o); return o; };
+  const bar = part(barGeo(), 'hekiBar'), housing = part(catchGeo(), 'hekiCatch'), plates = part(wallPlates(), 'hekiPlates'), tongue = part(tongueGeo(), 'hekiTongue'), button = part(buttonGeo(), 'hekiButton'), walls = wallPicture(); root.add(walls, hekiWall(WALL, 0.0568));
+  button.rotation.z = BUTTON.tilt; const rails = lidRails(), rail = lidAt(new THREE.Mesh(rails.light, mat('plasticWhite')), ...JOINT), railDark = lidAt(new THREE.Mesh(rails.dark, mat('plasticBlack')), ...JOINT); rail.name = 'hekiRails'; railDark.name = 'hekiRailsDark'; rail.castShadow = true;
+  markDynamic(hinge, bar, button, tongue, moving);
+  let locked = true, stop = 0, was = 0;      // is the bar held by the button? which of the STOPS is it on or on its way to, and from which?
+  const hooked = (t) => Math.max(...[stop, was].map((i) => (i === 1 || i === 2 ? THREE.MathUtils.smoothstep(0.03 - Math.abs(t - STOPS[i]), 0, 0.03) : 0)));      // the pegs slip into their hook at the end of the way, and out of it at the beginning
+  const buttonAct = new Actuator({ duration: 0.12, ease: ease.inOut, apply: (t) => { const d = -0.0035 * t; button.position.set(BUTTON.at[0] + d * Math.cos(BUTTON.tilt), BUTTON.at[1] + d * Math.sin(BUTTON.tilt), 0); }, onArrive: (t) => { if (t) buttonAct.set(0); } });
+  const tongueAct = new Actuator({ duration: 0.10, ease: ease.inOut, apply: (t) => { tongue.position.x = -TONGUE * t; } });
   const lidAct = new Actuator({
-    duration: 1.6, ease: ease.linear,
+    duration: 2.2, ease: ease.linear,
     apply: (t) => {
-      hinge.rotation.z = -THREE.MathUtils.degToRad(45) * ease.inOut(t);
-      handle.rotation.z = Math.min(1, t * 4) * 0.45 + t * 0.55;   // the bow swings down first, then hangs from the rising lid
-      for (const s of stays) {
-        s.b.copy(s.q).applyAxisAngle(AX, hinge.rotation.z).add(hinge.position); const dy = s.b.y - s.a.y; s.a.x = s.b.x + Math.sqrt(SL * SL - dy * dy); s.foot.copy(s.a).y = 0.0320;
-        along.subVectors(s.b, s.a).normalize(); s.st.position.copy(s.a).lerp(s.b, 0.5); s.st.quaternion.setFromRotationMatrix(turn.makeBasis(AX, side.crossVectors(along, AX), along));
-        s.st.visible = t > 0.03;
-      }
+      const q = bowAt(t, hooked(t));
+      hinge.rotation.z = -q.lid; bar.position.set(q.joint[0], q.joint[1], 0); bar.rotation.z = q.arm;
     },
+    onArrive: (t) => { if (t > 0) return; locked = true; tongueAct.set(0); playSfx('latch', inner, { zone: 'camper', volume: 0.5 }); },      // pushed up again it snaps in over the tongue
   });
-  for (const s of stays) addStay({ name: `skylight ${s.s < 0 ? 'left' : 'right'}`, act: lidAct, from: 0.05, space: root, a: s.a, b: s.b, foot: s.foot, move: hinge, tip: [s.q.x, s.q.y, s.s * 0.4070], tube: s.st, rod: s.st, radius: 0.0025, own: [] });
-  const DET = [0, 1 / 3, 2 / 3, 1]; // 0°, 15°, 30°, 45°
-  const detIdx = () => DET.reduce((b, v, i) => (Math.abs(v - lidAct.target) < Math.abs(DET[b] - lidAct.target) ? i : b), 0);
-  const toDet = (i) => { lidAct.set(DET[i]); playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); };
-  registerInteractable([lid, lidFrame, pane, grip, curb, clips, ...linkMeshes, ...fixed], {
+  const press = () => { buttonAct.set(1); playSfx('click', inner, { zone: 'camper' }); }, free = () => { press(); if (!locked) return; locked = false; tongueAct.set(1); stop = 0; lidAct.set(FREE); };
+  const go = (i) => { if (locked && i) free(); if (i !== stop) was = stop; stop = i; lidAct.set(STOPS[i]); if (i) { playSfx('click', inner, { zone: 'camper' }); setTimeout(() => playSfx('latch', inner, { zone: 'camper', volume: 0.5 }), 900); } };
+  const NAMES = ['Closed', 'Vent 15°', '30°', 'Open 45°'], next = () => (stop >= 3 ? 0 : stop + 1), how = () => (stop >= 3 ? 'Push the bar back up: closes' : `Pull the bar down: ${['15°', '30°', '45°'][stop]}`);
+  registerInteractable([button, housing, tongue], {
+    id: 'heki.button', label: 'Skylight: release button', group: 'Bed',
+    action: () => { if (!locked && !stop) go(0); else free(); }, state: () => (locked ? 'Holds the bar' : stop ? 'The bar is down' : 'The bar is free'), verb: () => (locked ? 'Press: frees the bar' : stop ? 'Press' : 'Push the bar back in'),
+  });
+  registerInteractable([bar, plates, walls], {
+    id: 'heki.bar', label: 'Skylight: bow handle', group: 'Bed', enabled: () => !locked || 'Press the round button first',
+    action: () => go(next()), state: () => (locked ? 'Held by the button' : stop ? NAMES[stop] : 'Free'), verb: how,
+  });
+  registerInteractable([lid, lidFrame, pane, rim, curb, clips, rail, railDark, ...fixed], {      // the skylight as a whole: does both, the button too
     id: 'heki', label: 'Heki skylight (over bed)', group: 'Bed',
-    action: () => { const i = detIdx(); toDet(i >= 3 ? 0 : i + 1); },
-    state: () => `${lidAct.moving ? 'Moving…' : ['Closed', 'Vent 15°', '30°', 'Open 45°'][detIdx()]} · ${blindLabel()}`,
-    verb: () => (detIdx() >= 3 ? 'Pull bar down — close' : 'Push bar up — next detent'),
+    action: () => go(next()), state: () => `${lidAct.moving ? 'Moving…' : NAMES[stop]} · ${blindLabel()}`, verb: () => (locked ? 'Press the button and pull the bar down: 15°' : how()),
     extra: [
-      { label: 'Close', action: () => toDet(0) }, { label: '15°', action: () => toDet(1) }, { label: '30°', action: () => toDet(2) }, { label: '45°', action: () => toDet(3) },
+      ...['Close', '15°', '30°', '45°'].map((label, i) => ({ label, action: () => go(i) })),
       { label: 'Blackout', action: () => setBlind(blindAct.target > 0.5 ? 0 : 1) },
       { label: 'Screen', action: () => setFly(flyAct.target > 0.5 ? 0 : 1) },
       { label: '½ + ½', action: () => { blindAct.set(0.5); flyAct.set(0.5); } },

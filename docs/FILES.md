@@ -50,9 +50,11 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [hatch-parts.js](../src/camper/exterior/hatch-parts.js): Parts of the moulded compartment doors, from the photos of the open ones: 5662 (battery: white frame with a recessed ledge, screws, black rubber on the inner lip.
 - [hatch-skin.js](../src/camper/exterior/hatch-skin.js): The painted aluminium of the hatch doors and their frames (6070, 2824, 9458): cooler than the cream wall, as glossy, and as calm: it looks like the fibreglass body beside it (owner, 729).
 - [hatch.js](../src/camper/exterior/hatch.js): Generic exterior compartment: moulded frame, hinged door, latches, the box behind it. The parts are in hatch-parts.js, the paint in hatch-skin.js, the daylight inside the box in hatch-light.js.
+- [heki-bow.js](../src/camper/exterior/heki-bow.js): The bow that opens the skylight, as on the real Midi Heki with a lever (four pictures of the owner, 2026-12-26; 3078 shows arm and guides through the flyscreen).
 - [heki-inside.js](../src/camper/exterior/heki-inside.js): The skylight as one sees it from the bed (3078, 3085, 3121, 8408, 2796).
 - [heki-lid.js](../src/camper/exterior/heki-lid.js): The skylight from outside: a flat stepped foot on the roof and on it one low white lid. Its four sides lean in and bulge a little.
-- [heki.js](../src/camper/exterior/heki.js): Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js).
+- [heki-motion.js](../src/camper/exterior/heki-motion.js): How the skylight's bow moves, in plain numbers (shapes: heki-bow.js; test: tests/heki.test.mjs). After four pictures of the real Midi Heki from the owner (2026-12-26).
+- [heki.js](../src/camper/exterior/heki.js): Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds.
 - [index.js](../src/camper/exterior/index.js): Camper shell + everything on it or through it (Northern Lite 10-2EXCD LE wet bath). See docs/ARCHITECTURE.md (ownership) and docs/FEATURE_MAP.md (photo mapping).
 - [jack-rear.js](../src/camper/exterior/jack-rear.js): What holds a rear jack and drives it (5813, 5911, 5597, 8489, 8330; every size through their solved cameras).
 - [jacks.js](../src/camper/exterior/jacks.js): HappiJac electric jacks (4): white square outer tubes on corner brackets, inner legs drive down to the ground (foot pads), motor whine while moving.
@@ -438,6 +440,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [files.test.mjs](../tests/files.test.mjs): docs/FILES.md says for every file what it does. It is made from the files' own first comments; a new, renamed or gone file, or one without such a comment, shows up here.
 - [geomfast.test.mjs](../tests/geomfast.test.mjs): src/core/geomfast.js gives what three.js gives, bit for bit. No browser needed.
 - [governor.test.mjs](../tests/governor.test.mjs): The governor against made-up graphics chips: a picture takes `own` seconds of the processor and the shapes, and `px` seconds of the pixels at full size; `light` halves the pixels' part.
+- [heki.test.mjs](../tests/heki.test.mjs): The skylight's bow (src/camper/exterior/heki-motion.js): arms that keep their length push the lid up while the pegs run in their guide. In plain numbers, without a browser.
 - [intrusions.test.mjs](../tests/intrusions.test.mjs): Nothing that belongs outside (compartment boxes, tanks, hardware) may poke into the living space, and nothing from the living space may poke out through the shell.
 - [joints.test.mjs](../tests/joints.test.mjs): The fronts along the aisle are closed: boards that touch in reality touch here too.
 - [keys.test.mjs](../tests/keys.test.mjs): V and Esc with real key presses: V only frees or takes the mouse; it never moves you or turns your head (user, 2026-12-23).
