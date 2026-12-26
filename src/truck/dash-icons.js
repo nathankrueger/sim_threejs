@@ -14,6 +14,7 @@ const seat = (c) => { c.beginPath(); c.moveTo(-14, -34); c.quadraticCurveTo(-4, 
 const wave = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 7 * s, y - 7, x - 7 * s, y - 15, x, y - 22); c.stroke(); };
 const car = (c) => { c.beginPath(); c.moveTo(-30, 6); c.lineTo(-26, -8); c.lineTo(-14, -20); c.lineTo(14, -20); c.lineTo(26, -8); c.lineTo(30, 6); c.closePath(); c.stroke(); };
 const wind = (c) => { c.beginPath(); c.moveTo(-34, 22); c.lineTo(-28, -14); c.quadraticCurveTo(0, -26, 28, -14); c.lineTo(34, 22); c.quadraticCurveTo(0, 10, -34, 22); c.stroke(); for (const x of [-13, 0, 13]) wave(c, x, 26, 1); };
+const ceiling = (c, rays) => { c.lineWidth = 6; L(c, -34, -24, 34, -24); c.beginPath(); c.moveTo(-22, -24); c.quadraticCurveTo(0, 6, 22, -24); c.stroke(); for (const [x, dx] of rays) L(c, x, 2 - Math.abs(x) * 0.35, x + dx * 1.6, 26 - Math.abs(x) * 0.45); };
 const truckI = (c) => { L(c, -42, 12, -42, -8, -20, -8, -12, -24, 8, -24, 14, -8, 42, -8, 42, 12, -42, 12); arc(c, -24, 14, 7); arc(c, 24, 14, 7); };
 const spk = (c) => { P(c, -34, -10, -22, -10, -6, -24, -6, 24, -22, 10, -34, 10); c.stroke(); };
 
@@ -40,22 +41,28 @@ export const ICON = {
   dualL: (c, W, H) => { c.translate(W / 2, H / 2); c.lineWidth = 5; arc(c, 0, 1, 12, -0.9, 4.04); L(c, 0, -15, 0, -3); c.lineWidth = 7; c.strokeStyle = INK.blue; arc(c, 0, 0, 56, Math.PI - 0.75, Math.PI + 0.55); c.strokeStyle = INK.red; arc(c, 0, 0, 56, -0.55, 0.75); },
   dualR: (c, W, H) => { c.translate(W / 2, H / 2); T(c, 'DUAL', 0, 1, 25); c.lineWidth = 7; c.strokeStyle = INK.blue; arc(c, 0, 0, 56, Math.PI - 0.75, Math.PI + 0.55); c.strokeStyle = INK.red; arc(c, 0, 0, 56, -0.55, 0.75); },
   h2: text('2H'), h4: text('4H'), l4: text('4L'),
-  exh: I(120, 74, (c) => { c.lineWidth = 5; arc(c, 0, 0, 24); arc(c, 0, 0, 36, 2.45, 3.85); arc(c, 0, 0, 36, -0.7, 0.7); T(c, 'EXH', 0, 1, 19, 700); }),
+  /** exhaust brake: a puff out of a pipe in a ring between two brackets (manual, p. 258; 5490, 0119); rear locker: propeller shaft, two axles, a cross under the rear one (p. 235, 247) */
+  exh: I(104, 92, (c) => { c.lineWidth = 6; arc(c, 0, 0, 27); arc(c, 0, 0, 41, 2.45, 3.83); arc(c, 0, 0, 41, -0.69, 0.69); c.lineWidth = 5; L(c, -16, -5, -7, -5); L(c, -16, 6, -7, 6); c.beginPath(); c.arc(0, -5, 5, 2.6, 5.4); c.arc(9, -6, 6, 3.8, 7.2); c.arc(11, 5, 5, -0.9, 2.2); c.arc(1, 7, 5, 0.4, 3.4); c.stroke(); }),
+  locker: I(84, 84, (c) => { c.lineWidth = 6; for (const y of [-26, 10]) { L(c, -20, y, 20, y); for (const x of [-20, 20]) { c.lineWidth = 10; L(c, x, y - 7, x, y + 7); c.lineWidth = 6; } } L(c, 0, -26, 0, 10); L(c, -9, 22, 9, 38); L(c, 9, 22, -9, 38); }),
   driveMode: (c, W, H) => { T(c, 'DRIVE', W / 2, H / 2 - 12, 25); T(c, 'MODE', W / 2, H / 2 + 14, 25); },
   trailerKnob: I(100, 100, (c) => { c.strokeStyle = 'rgba(200,204,210,0.75)'; c.lineWidth = 5; arc(c, 0, 0, 32, 0.9, 5.4); c.strokeRect(-14, -12, 26, 18); L(c, 12, 2, 24, 2); arc(c, -2, 10, 5); }),
   glovebox: I(110, 80, (c) => { c.strokeStyle = 'rgba(150,154,160,0.85)'; c.lineWidth = 5; P(c, -34, -26, 34, -22, 38, 14, -30, 16); c.stroke(); L(c, -30, 16, -40, 24, -34, -26); L(c, -6, 4, 8, 4); L(c, -20, 26, 28, 26); }),
-  hold: I(100, 88, (c) => { c.lineWidth = 6; arc(c, 0, 0, 22); arc(c, 0, 0, 36, 2.3, 3.98); arc(c, 0, 0, 36, -0.84, 0.84); T(c, 'A', 0, 1, 26); }),
   descent: I(100, 88, (c) => { c.lineWidth = 6; L(c, -40, -6, 40, 34); c.save(); c.rotate(0.46); c.translate(-2, -22); c.scale(0.62, 0.62); truckI(c); c.restore(); }),
+  // overhead console, after the drawings on p. 118 of the manual: a lamp with rays to its own side, all lamps, the lamp that follows the doors
+  mapLeft: I(100, 84, (c) => ceiling(c, [[-10, 2], [2, 4]])), mapRight: I(100, 84, (c) => ceiling(c, [[10, 2], [-2, 4]])), allLamps: I(100, 84, (c) => ceiling(c, [[-22, -6], [-12, -3], [0, 0], [12, 3], [22, 6]])),
+  doorLamp: I(100, 84, (c) => { c.lineWidth = 5; c.strokeRect(-20, -26, 40, 24); L(c, -8, -14, 8, -14); for (let i = -2; i < 3; i++) for (let j = 0; j < 3; j++) c.fillRect(i * 8 - 2, 6 + j * 9, 4, 4); }),
+  /** the amber sign beside PASSENGER AIRBAG while nobody sits there: a small seated figure, a framed field and a round sign (0119; what is inside the two is blurred there) */
+  airbagOff: (c, W, H) => { col(c, INK.amber); const at = (x, k, f) => { c.save(); c.translate(x, H / 2); c.scale(k, k); f(); c.restore(); }; at(30, 0.62, () => { c.lineWidth = 7; seat(c); c.beginPath(); c.arc(2, -34, 8, 0, 7); c.fill(); }); at(132, 1, () => { c.beginPath(); c.roundRect(-24, -21, 42, 42, 6); c.fill(); c.fillStyle = 'rgba(40,16,0,0.75)'; c.fillRect(-9, -8, 12, 16); }); at(180, 1, () => { c.lineWidth = 9; arc(c, 0, 0, 18); L(c, -11, 11, 11, -11); }); },
   // lamp switch panel
   lampSun: I(100, 100, (c) => { c.lineWidth = 8; arc(c, 0, 0, 17); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; L(c, Math.cos(a) * 29, Math.sin(a) * 29, Math.cos(a) * 41, Math.sin(a) * 41); } }),
   fog: I(110, 90, (c) => { c.lineWidth = 6; c.translate(8, 0); beam(c, 6, 0); c.beginPath(); c.moveTo(-26, -28); c.bezierCurveTo(-34, -12, -18, 4, -28, 28); c.stroke(); }),
-  truckLamp: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, 8); truckI(c); L(c, -30, -16, -40, -26); L(c, -22, -20, -24, -32); }),
-  trailer2x: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, -10); truckI(c); T(c, '2x', -8, 40, 30); }),
-  lampPos: (c, W, H) => { c.lineWidth = 4; const y = (i) => 32 + i * 62; arc(c, W / 2 + 6, y(0), 14); c.save(); c.translate(W / 2 + 6, y(1)); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 9, 0, 9, s > 0 ? -1.5 : 1.65, s > 0 ? 1.5 : 4.65); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) L(c, s * 24, i * 7, s * 32, i * 9); } c.restore(); c.save(); c.translate(W / 2 + 12, y(2)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); T(c, 'A', W - 14, y(2) + 2, 20); c.save(); c.translate(W / 2 + 12, y(3)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); c.fillStyle = INK.amber; c.fillRect(2, y(2) - 4, 12, 8); },
+  cargoLamp: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, 8); truckI(c); L(c, -30, -16, -40, -26); L(c, -22, -20, -24, -32); }),
+  tailgate: I(110, 110, (c) => { c.lineWidth = 5; c.translate(0, -10); truckI(c); T(c, '2x', -8, 40, 30); }),
+  lampPos: (c, W, H) => { c.lineWidth = 4; const y = (i) => 32 + i * 62; arc(c, W / 2 + 6, y(0), 14); c.save(); c.translate(W / 2 + 6, y(1)); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 9, 0, 9, s > 0 ? -1.5 : 1.65, s > 0 ? 1.5 : 4.65); c.closePath(); c.stroke(); for (let i = -1; i < 2; i++) L(c, s * 24, i * 7, s * 32, i * 9); } c.restore(); c.save(); c.translate(W / 2 + 12, y(2)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); T(c, 'A', W - 14, y(2) + 2, 20); c.save(); c.translate(W / 2 + 12, y(3)); c.scale(0.62, 0.62); beam(c, 8, 8); c.restore(); },
   dimUp: I(100, 96, (c) => { T(c, '+', -26, -24, 40); c.lineWidth = 5; arc(c, 6, 14, 12, 3.4, 6.0); for (let i = 0; i < 5; i++) { const a = 3.5 + i * 0.6; L(c, 6 + Math.cos(a) * 20, 14 + Math.sin(a) * 20, 6 + Math.cos(a) * 29, 14 + Math.sin(a) * 29); } }),
   dimDn: I(100, 96, (c) => { T(c, '−', -26, -24, 40); c.lineWidth = 5; arc(c, 6, 14, 12, 3.4, 6.0); for (let i = 0; i < 5; i++) { const a = 3.5 + i * 0.6; L(c, 6 + Math.cos(a) * 20, 14 + Math.sin(a) * 20, 6 + Math.cos(a) * 29, 14 + Math.sin(a) * 29); } }),
-  cargo: I(110, 96, (c) => { c.lineWidth = 5; L(c, -8, -22, 30, -22, 30, 20, -8, 20, -8, -22); L(c, 4, 20, 4, 30, 18, 30, 18, 20); for (let i = -1; i < 2; i++) L(c, -16, i * 11 - 4, -36, i * 13 - 4); }),
-  bedLamp: I(110, 96, (c) => { c.lineWidth = 5; L(c, -30, -22, 8, -22, 8, 20, -30, 20, -30, -22); for (let i = -1; i < 2; i++) L(c, 16, i * 11 - 14, 34, i * 13 - 18); L(c, -18, 20, -18, 30, -4, 30, -4, 20); }),
+  spotLeft: I(110, 96, (c) => { c.lineWidth = 5; L(c, -8, -22, 30, -22, 30, 20, -8, 20, -8, -22); L(c, 4, 20, 4, 30, 18, 30, 18, 20); for (let i = -1; i < 2; i++) L(c, -16, i * 11 - 4, -36, i * 13 - 4); }),
+  spotRight: I(110, 96, (c) => { c.lineWidth = 5; L(c, -30, -22, 8, -22, 8, 20, -30, 20, -30, -22); for (let i = -1; i < 2; i++) L(c, 16, i * 11 - 14, 34, i * 13 - 18); L(c, -18, 20, -18, 30, -4, 30, -4, 20); }),
   /** print on the turn stalk, unrolled: left = its end, top = its upper side (5490, 7664) */
   stalk: (c, W, H) => {
     const at = (x, y, k, f) => { c.save(); c.translate(x, y); c.scale(k, k); f(); c.restore(); }, wash = () => { c.lineWidth = 7; c.beginPath(); c.moveTo(-34, 12); c.lineTo(-24, -20); c.quadraticCurveTo(0, -30, 24, -20); c.lineTo(34, 12); c.quadraticCurveTo(0, 0, -34, 12); c.stroke(); L(c, 0, 8, 0, 34); for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 6, -34); c.quadraticCurveTo(q * 20, -48, q * 30, -34); c.stroke(); } };

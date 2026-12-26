@@ -69,7 +69,7 @@ export const TRUCK = {
     driver:    { x: 2.800, y: 1.160, z: -0.420 },
     passenger: { x: 2.800, y: 1.160, z:  0.420 },
     rearBench: { x: 1.900, y: 1.170 },
-    driverEye: { x: 2.640, y: 1.880, z: -0.420 },
+    driverEye: { x: 2.800, y: 1.770, z: -0.420 },      // over the seat as it stands in 5488; the photos from the driver's place were held 10 to 20 cm in front of it (0111, 1524, 1527, 7664)
   },
 };
 

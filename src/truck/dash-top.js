@@ -4,7 +4,7 @@
 // (0111); the passenger's airbag pad, rolled over at the front, with one seam that
 // runs straight along the roll, turns the corner and goes forward; and lower down at each side the outer pad between the vent's
 // brushed ring, the pillar and the glass, with the side demister on the driver's side (7874 and 5490 show none on the other).
-// The defroster slot along the glass shows only at its left end (1527); its length is inferred.
+// The defroster shows from the seat only at its left end (1527), from outside along the whole glass (2772).
 import * as THREE from 'three';
 import { relief, wrapOn, fillet, dense } from './sculpt.js';
 import { DM, ss, lerp, grainUV, skin, boMark } from './dash-kit.js';
@@ -102,8 +102,8 @@ export function buildDashTop(g, { FX, FY, sT, cT, d: D0, c: C0, IN, label, label
     q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeVertexNormals(); if (q.attributes.normal.getY(40) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; q.setIndex(idx); q.computeVertexNormals(); } add(q, l1.m, 'demisterLeaf').castShadow = false;
     for (let i = 0; i <= 2 * N; i++) { const u = i <= N ? i / N : 2 - i / N, w = i <= N ? 1 : -1, p = pt(u, w), m = pt(u, w * 1.09), o = pt(u, w * 1.18); rim.push([p, [m[0], m[1] + 0.0008, m[2]], [o[0], o[1] - 0.0008, o[2]]]); } rim.push(rim[0]); add(skin(rim, [0, 1, 0]), pad, 'demisterRim');
   }
-  { // defroster slot: one thin even dark line in the shadow at the foot of the glass
-    for (const sd of [1, -1]) add(skin(Array.from({ length: 23 }, (_, i) => { const z = sd * lerp(0.05, sd > 0 ? 0.62 : 0.66, i / 22), x = xEnd(z) - 0.034, y = (q) => Math.max(sd > 0 && z > 0.06 ? padY(q) : 0, Math.abs(z) > 0.56 && !(sd > 0 && z < 0.64) ? outerY(q, sd) : 0, Math.abs(z) < 0.57 && z < 0.2 ? H(q, Math.max(-0.6, z)) : 0) + 0.0006; return [[x - 0.0045, y(x - 0.0045), z], [x + 0.0045, y(x + 0.0045), z]]; }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
+  { // the defroster's left end behind the side demister, all that is seen of it from the seat (1527, 7664); the rest lies on the far deck below. Drawn along the whole glass this strip dipped in and out of the pads: a broken line
+    const y = (x, z) => Math.max(outerY(x, -1), Math.abs(z) < 0.57 ? H(x, z) : 0) + 0.0011; add(skin(Array.from({ length: 17 }, (_, i) => { const z = lerp(-0.660, -0.480, i / 16), x = xEnd(z) - 0.034; return [-0.0045, -0.0015, 0.0015, 0.0045].map((d) => [x + d, y(x + d, z), z]); }), [0, 1, 0]), dark, 'defrostSlot').castShadow = false;
   }
 
   // ------------------------------------------------- the far deck, a little lower behind the pads, up to the bulging glass (2772, seen from outside)

@@ -11,6 +11,7 @@ import { mergeGeometries } from '../core/geomfast.js';
 import { slab, shapeFrom, roofY, headRim, rimOff, rimBlack, glassAt, glassPoint, paneAt, paneNormal, PANE, pillarRim, PATCH, RIM_T, RIM_V } from './body-cab.js';
 import { PM } from './doorpanel.js';
 import { DM, label, labelMesh, skin } from './dash-kit.js';
+import { ICON } from './dash-icons.js';
 import { ss, lerp, fillet, dense, relief, bead, sdf } from './sculpt.js';
 
 /** rounded rectangle for small parts: three steps per corner are enough */
@@ -123,27 +124,51 @@ export function buildOverhead(g, cab, out) {
     // flat oval pads on either side, the hands-free microphone on the driver's (5491, 7874)
     const oval = (x, z, a, b, m, name) => { const o = slab(new THREE.Shape(new THREE.EllipseCurve(0, 0, a, b).getPoints(20)), 0.006, 0.0018, m, 2), e = 0.02; o.geometry.rotateX(Math.PI / 2); o.position.set(x, headY(x, z) - 0.0022, z); o.rotation.set(Math.atan((headY(x, z + e) - headY(x, z - e)) / (2 * e)), 0, Math.atan((headY(x + e, z) - headY(x - e, z)) / (2 * e))); put(g, o, name); return o; };
     for (const s of [-1, 1]) oval(2.930, s * 0.455, 0.055, 0.029, cloth, 'headlinerPad');
-    const mic = oval(2.992, -0.3155, 0.021, 0.0125, plastic, 'microphone'); for (let i = -3; i <= 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, 0.017 - Math.abs(i) * 0.0022), black); r.position.set(i * 0.0042, -0.0004, 0); put(mic, r, 'microphoneSlot'); }
-    const hook = oval(3.0600, -0.2150, 0.019, 0.0115, plastic, 'visorClip'); void hook;
+    // hands-free microphone: an oval ring round a fine mesh (7874); beside the visor's rear corner a flat clip with two slots (5491, 7874), what it holds is not known
+    const mic = oval(2.992, -0.3155, 0.0215, 0.0128, plastic, 'microphone'), under = (l, w, h, x, z, name, dy) => { const p = labelMesh(l, w, h); p.rotation.set(Math.PI / 2, 0, Math.PI / 2); p.position.set(x, dy, z); p.name = name; return p; };
+    mic.add(under(label('micMesh', 190, 120, (k, W, H2) => { k.beginPath(); k.ellipse(W / 2, H2 / 2, W / 2 - 2, H2 / 2 - 2, 0, 0, 7); k.clip(); k.fillStyle = '#0d0d0e'; k.fillRect(0, 0, W, H2); k.fillStyle = '#6d6f73'; for (let y = 1; y < H2; y += 8) for (let x = 1; x < W; x += 8) k.fillRect(x, y, 5, 5); }, false), 0.0195, 0.0340, 0, 0, 'microphoneMesh', -0.0004));
+    const clip = slab(small(0.0265, 0.0440, 0.0085, 5), 0.0070, 0.0024, plastic, 2); clip.geometry.rotateX(Math.PI / 2); clip.position.set(3.0600, headY(3.06, -0.2150) - 0.0026, -0.2150); clip.rotation.z = Math.atan((headY(3.08, -0.215) - headY(3.04, -0.215)) / 0.04); put(g, clip, 'visorClip');
+    for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.0150, 0.0012, 0.0042), black); q.position.set(-0.0010, -0.0001, s * 0.0068); put(clip, q, 'visorClipSlot'); }
   }
 
   // ---- console: a long shallow pod, flush in the headliner. Its own frame: x forward along the face, y toward the driver, +n down into the cab
   {
     const c = new THREE.Group(); c.name = 'overheadConsole'; c.position.set(OC[0], OC[1], ZC); const f = new THREE.Vector3(Math.cos(TILT), -Math.sin(TILT), 0), up = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, new THREE.Vector3(0, 0, -1), up)); g.add(c);
-    const sq = (x, a, b, w) => ss(a - w, a, x) * ss(b + w, b, x), field = (x, y) => sq(x, -0.074, -0.0235, 0.007) * sq(y, -0.076, 0.082, 0.010), groove = (x, y) => Math.exp(-(((x + 0.0145) / 0.0011) ** 2)) * ss(0.119, 0.115, Math.abs(y)), rec = (x, y) => sq(x, 0.004, 0.022, 0.0012) * sq(y, -0.027, 0.013, 0.0012);
-    const n = (x, y) => -0.0045 * field(x, y) - 0.0016 * groove(x, y) - 0.011 * rec(x, y) - 0.004 * ss(0.10, 0.128, Math.abs(y)) ** 2 - 0.0035 * ss(0.120, 0.140, x);
-    mesh(c, relief(fillet([[-0.1420, -0.112], [-0.108, -0.130], [0.100, -0.130], [0.1400, -0.098], [0.1400, 0.098], [0.100, 0.130], [-0.108, 0.130], [-0.1420, 0.112]], [0.03, 0.05, 0.05, 0.035, 0.035, 0.05, 0.05, 0.03], 6), [], n, { roll: 0.0065, skirt: -0.035, cell: 0.021, k: 3, step: 0.03, fine: (x, y) => Math.abs(x + 0.0145) < 0.006 || (x > -0.006 && x < 0.034 && y > -0.038 && y < 0.024) || (Math.abs(x + 0.049) < 0.036 && Math.abs(Math.abs(y) - 0.080) < 0.014) }), plastic, 'overheadPod', true);
+    const sq = (x, a, b, w) => ss(a - w, a, x) * ss(b + w, b, x), rec = (x, y) => sq(x, 0.004, 0.022, 0.0012) * sq(y, -0.027, 0.013, 0.0012);
+    const n = (x, y) => -0.011 * rec(x, y) - 0.004 * ss(0.10, 0.128, Math.abs(y)) ** 2 - 0.0035 * ss(0.120, 0.140, x);
+    // the glasses holder's door fills the rear half between a fine joint and the groove (7874); it hinges at the groove, its rear edge comes down (manual, p. 188)
+    const leaf = (d) => fillet([[-0.1290 - d, -0.1080], [-0.1080, -0.1205 - d], [-0.0150 + d, -0.1205 - d], [-0.0150 + d, 0.1205 + d], [-0.1080, 0.1205 + d], [-0.1290 - d, 0.1080]], [0.020, 0.035, 0.0012, 0.0012, 0.035, 0.020], 5);
+    mesh(c, relief(fillet([[-0.1420, -0.112], [-0.108, -0.130], [0.100, -0.130], [0.1400, -0.098], [0.1400, 0.098], [0.100, 0.130], [-0.108, 0.130], [-0.1420, 0.112]], [0.03, 0.05, 0.05, 0.035, 0.035, 0.05, 0.05, 0.03], 6), [leaf(0.0007)], n, { roll: 0.0016, rollOuter: 0.0065, skirt: -0.035, holeSkirt: (x, y) => n(x, y) - 0.0060, cell: 0.021, k: 3, step: 0.03, fine: (x, y) => (x > -0.006 && x < 0.034 && y > -0.038 && y < 0.024) }), plastic, 'overheadPod', true);
     const plate = (x, y, w, h, r, d, m, name, z = 0) => { const o = slab(small(w, h, r), d, Math.min(0.0012, d * 0.35), m, 1); o.geometry.rotateY(Math.PI); o.position.set(x, y, -z); put(c, o, name); return o; };   // z: how far it stands out of the face
-    { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0034, 0.098, 4, 10), TM.chrome()); b.position.set(-0.0760, 0.0040, -0.0012); put(c, b, 'binPull'); }
-    plate(0.0130, -0.0070, 0.0165, 0.0380, 0.0020, 0.003, black, 'sliderPocket', -0.0090); plate(0.0100, -0.0070, 0.0070, 0.0130, 0.0020, 0.006, plastic, 'slider', -0.0040);
+    {
+      const H = out.glassesHolder = new THREE.Group(), D = new THREE.Group(), lin = PM.pocket(), X = -0.0150, tub = fillet([[-0.1130, -0.1000], [-0.0290, -0.1000], [-0.0290, 0.1000], [-0.1130, 0.1000]], 0.022, 5), box = fillet([[-0.1300, -0.1210], [X + 0.0010, -0.1210], [X + 0.0010, 0.1210], [-0.1300, 0.1210]], 0.012, 3); H.name = 'glassesHolder'; H.position.x = X; D.position.x = -X; H.add(D); c.add(H);
+      mesh(D, relief(leaf(-0.0007), [], n, { roll: 0.0016, skirt: (x, y) => n(x, y) - 0.0035, cell: 0.021, k: 3, step: 0.03 }), plastic, 'glassesDoor', true);
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0034, 0.098, 4, 10), TM.chrome()); b.position.set(-0.0760, 0.0040, -0.0012); put(D, b, 'binPull');
+      // the lined tray that swings with it, and the dark box over it (inferred)
+      const M = -0.0710, wall = (P, za, zb, s, closed) => skin([...P, P[0]].map(([x, y]) => [[x, y, za], [x, y, zb], ...(closed ? [[M, 0, zb]] : [])]), (p) => [s * (p[0] - M), s * p[1], 0]);
+      mesh(D, wall(tub, 0.0300, 0.0045, -1, true), lin, 'glassesTray'); mesh(D, wall(tub, 0.0300, 0.0030, 1), lin, 'glassesTrayOuter'); mesh(c, wall(box, 0.0030, 0.0460, -1, true), lin, 'glassesHousing');
+    }
+    plate(0.0130, -0.0070, 0.0165, 0.0380, 0.0020, 0.003, black, 'sliderPocket', -0.0090); out.sliderSwitch = plate(0.0100, -0.0070, 0.0070, 0.0130, 0.0020, 0.006, plastic, 'slider', -0.0040);      // opens and closes the rear window (manual, p. 122)
     // chrome-framed panel with the two map lamps and their switches; ahead of it the black bar with the airbag lamp between two slotted grilles
     { const fr = small(0.0522, 0.1852, 0.0036); fr.holes.push(small(0.0490, 0.1820, 0.0026)); const o = slab(fr, 0.005, 0.0008, TM.chrome(), 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, 0.0025, -0.0014); put(c, o, 'mapLampFrame'); }
     plate(0.0632, 0.0025, 0.0494, 0.1824, 0.0026, 0.004, DM.key(), 'mapLampPanel', 0.0002);
-    for (const y of [0.0205, -0.0300]) plate(0.0632, y, 0.0170, 0.0230, 0.0020, 0.004, black, 'mapLampSwitch', 0.0012);
+    // beside each lamp a small light that shows where it is, and two keys one behind the other (5490); which key does what is on the drawing on p. 118 of the manual: the rear ones work the lamp beside them, the
+    // front ones all lamps and whether the lamps follow the doors
+    const legend = (l, w, h, x, y, z, name) => { const t = labelMesh(l, w, h); t.position.set(x, y, -z); t.rotation.set(0, Math.PI, 0); t.rotation.order = 'ZYX'; t.rotation.z = Math.PI / 2; return put(c, t, name); };
+    out.overhead = {}; for (const [id, x, y] of [['mapLeft', 0.0522, 0.0205], ['allLamps', 0.0742, 0.0205], ['mapRight', 0.0522, -0.0300], ['doorLamp', 0.0742, -0.0300]]) { out.overhead[id] = plate(x, y, 0.0196, 0.0220, 0.0020, 0.004, DM.key(), 'mapLampSwitch', 0.0012); legend(label(id, 84, 70, ICON[id]), 0.0120, 0.0100, x, y, 0.0017, 'mapLampIcon'); }
+    for (const y of [0.0361, -0.0458]) legend(label('mapDot' + (y > 0), 20, 20, (k) => { k.beginPath(); k.arc(10, 10, 7, 0, 7); k.fill(); }), 0.0026, 0.0026, 0.0632, y, 0.0006, 'mapLampDot');
     out.lamps = {}; for (const [k, y] of [['mapL', 0.0584], ['mapR', -0.0681]]) { const o = slab(small(0.0200, 0.0360, 0.0030), 0.004, 0.0008, null, 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, y, -0.0016); c.add(o); o.name = k; out.lamps[k] = o; }
     plate(0.1085, 0.0025, 0.0250, 0.1000, 0.0040, 0.004, DM.key(), 'overheadBar', 0.0004);
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.0270 - (i > 6 ? (i - 6) * 0.004 : 0), 0.0024, 0.0016), black); o.position.set(0.1080 - (i > 6 ? (i - 6) * 0.0015 : 0), 0.0025 + s * (0.0580 + i * 0.0047), 0.0006); put(c, o, 'overheadGrille'); }
-    const t = labelMesh(label('airbagLamp', 300, 48, (k, w, h) => { k.fillStyle = '#4b86ff'; k.font = '700 34px "Arial Narrow", Arial'; k.fillText('PASSENGER AIRBAG', w / 2, h / 2 + 2, w - 8); }), 0.0330, 0.0053); t.position.set(0.1085, 0.0230, -0.00095); t.rotation.set(0, Math.PI, 0); t.rotation.order = 'ZYX'; t.rotation.z = Math.PI / 2; put(c, t, 'airbagLamp');
+    legend(label('airbagLamp', 300, 48, (k, w, h) => { k.fillStyle = '#4b86ff'; k.font = '700 34px "Arial Narrow", Arial'; k.fillText('PASSENGER AIRBAG', w / 2, h / 2 + 2, w - 8); }), 0.0330, 0.0053, 0.1085, 0.0230, 0.00095, 'airbagLamp'); legend(label('airbagOff', 210, 60, ICON.airbagOff), 0.0260, 0.0074, 0.1085, -0.0215, 0.00095, 'airbagOff');
+  }
+
+  // ---- lamp over the rear bench (manual, p. 118: "above the rear seat", pressed to switch it): two frosted lenses in a flat black frame, a key between them. Its shape is inferred
+  {
+    const X = 1.980, L = new THREE.Group(), e = 0.03; L.name = 'rearLamp'; L.position.set(X, headY(X, 0) + 0.0010, 0); L.rotation.z = Math.atan((headY(X + e, 0) - headY(X - e, 0)) / (2 * e)); g.add(L);
+    const flat = (w, h, r, d, b, m, x, z, y, name) => { const o = slab(small(w, h, r, 5), d, b, m, 2); o.geometry.rotateX(Math.PI / 2); o.position.set(x, y, z); return put(L, o, name); };
+    flat(0.0860, 0.1760, 0.0160, 0.0120, 0.0040, plastic, 0, 0, -0.0060, 'rearLampFrame'); out.lamps.dome = [-1, 1].map((s) => flat(0.0600, 0.0560, 0.0080, 0.0050, 0.0016, null, 0, s * 0.0480, -0.0076, 'rearLampLens'));
+    out.overhead.rear = flat(0.0340, 0.0260, 0.0040, 0.0050, 0.0014, DM.key(), 0, 0, -0.0078, 'rearLampKey'); const t = labelMesh(label('rearLamp', 84, 70, ICON.allLamps), 0.0120, 0.0100); t.rotation.set(Math.PI / 2, 0, Math.PI / 2); t.position.y = -0.0081; put(L, t, 'mapLampIcon');
   }
 
   // ---- sensor cover: one moulded pod between headliner and glass, its underside nearly level, with a wide hollow and in the middle of that a flat wedge framed by a fine line; slots in the hollow's slope

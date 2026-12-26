@@ -42,6 +42,7 @@ export function buildLighting(app, root, parts) {
     turn: null,           // 'left' | 'right' | null
     hazard: false,
     cargo: false,         // cargo lamp (switch on the headlight panel)
+    spot: { L: false, R: false },      // spot lamps in the mirrors, one key each beside it
     blinkT: 0, phase: false,
   };
   let lastMarkers = null;
@@ -68,7 +69,7 @@ export function buildLighting(app, root, parts) {
     L.tail.set(parking);
     const gear = engine()?.gear?.() ?? 'P';
     const throttle = engine()?.throttle?.() ?? 0;
-    const brake = ign && (gear === 'D' || gear === 'R') && throttle < 0.05;
+    const brake = (ign && (gear === 'D' || gear === 'R') && throttle < 0.05) || !!app.devices.cab?.squeezed();      // or the trailer brake's levers (cabin-keys.js)
     L.brake.set(brake);
     L.reverse.set(ign && gear === 'R');
     L.cargo.set(st.cargo);
@@ -87,7 +88,8 @@ export function buildLighting(app, root, parts) {
     for (const [k, off, lit] of CLEAR) L[k].lensMat.color.setHex(L[k].on ? lit : off);
     // puddle lamps when any front door open or approach at night
     const doorsOpen = parts.doorsOpen?.() ?? false;
-    L.puddleL.set(doorsOpen && night); L.puddleR.set(doorsOpen && night);
+    // each mirror's spot lamp lights up what lies ahead of it and beside the truck (manual, p. 112); it shares the lamp under the mirror, which then turns outward and shines five times as bright: where its own lens sits is not to be seen in any photo
+    for (const k of ['L', 'R']) { const fx = L['puddle' + k], s = st.spot[k], p = fx.light; if (p && s !== p.userData.spot) { p.userData.spot = s; p.distance = s ? 14 : 4; fx.intensity = s ? 30 : 6; p.target.position.set(...(s ? [2.6, -1.7, 1.5] : [0, -2, 0.25])); } fx.set(s || (doorsOpen && night)); }
     // 7-pin harness → camper
     const vl = app.vehicleLights;
     vl.running = parking; vl.brake = brake; vl.left = left; vl.right = right; vl.reverse = ign && gear === 'R'; vl.hazard = st.hazard;
@@ -103,6 +105,6 @@ export function buildLighting(app, root, parts) {
     toggleFog() { st.fog = !st.fog; },
     setTurn(dir) { st.turn = st.turn === dir ? null : dir; },
     toggleHazard() { st.hazard = !st.hazard; },
-    toggleCargo() { st.cargo = !st.cargo; },
+    toggleCargo() { st.cargo = !st.cargo; }, toggleSpot(k) { st.spot[k] = !st.spot[k]; },
   };
 }

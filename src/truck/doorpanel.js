@@ -12,59 +12,18 @@
 // Estimated, not in any photo: pocket depths, the foot of the panel between rim and seal but for its front corner (5491), the front half of the rear doors (they repeat the front's design).
 // Panel coordinates: x forward from the hinge, y world height, n inboard of the door's inner shell.
 import * as THREE from 'three';
-import { mergeGeometries } from '../core/geomfast.js';
 import { D, GHO, beltAt, ghZ, offPath, skinY } from './dims.js';
 import { TM } from './mats.js';
-import { mat } from '../core/materials.js';
 import { roundedRectShape } from '../core/geom.js';
 import { slab, shapeFrom } from './body-cab.js';
-import { label, labelMesh } from './dash.js';
-import { boMark, printOn } from './dash-kit.js';
-import { ss, lerp, edge, sdf, fillet, dense, loft, cap, bead } from './sculpt.js';
+import { printOn } from './dash-kit.js';
+import { once, PITCH, PM } from './door-mats.js';
+import { addSwitches, icon } from './door-switches.js';
+import { ss, lerp, edge, fillet, dense, loft, cap, bead } from './sculpt.js';
 import { mould, arcs, beside, area2 } from './mould.js';
 
+export { PM } from './door-mats.js';
 export const SHELL = 0.050;                                      // inner shell plane: this far inside the door skin
-const cache = new Map();
-const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
-const std = (k, o) => once(k, () => { const m = new THREE.MeshStandardMaterial(o); m.name = k; return m; });
-export const PM = {
-  tan: () => mat('dashTan'),
-  arm: () => mat('leatherTan'),
-  upper: () => std('doorUpper', { color: 0x343436, roughness: 0.66 }),
-  satin: () => std('bridgeSatin', { color: 0x38383a, roughness: 0.40, metalness: 0.10 }),
-  piano: () => std('dashPiano2', { color: 0x070708, roughness: 0.14, metalness: 0.2 }),
-  pocket: () => std('pocketBlack', { color: 0x1c1c1d, roughness: 0.84, side: THREE.DoubleSide }),
-  strip: () => std('grilleStrip', { color: 0x8b8e92, roughness: 0.34, metalness: 0.40 }),
-  thread: () => once('doorThread', () => threadMat('doorThread', 0x7d7a74)),       // pale on the black upper (5488, 7874)
-  threadTan: () => once('doorThreadTan', () => threadMat('doorThreadTan', 0x6d5438)),
-  lever: () => std('releaseLever', { color: 0x2b2b2d, roughness: 0.5 }),
-  wood: () => once('wood', () => new THREE.MeshPhysicalMaterial({ name: 'doorWood', map: woodTex(), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.09 })),
-  grille: () => once('grille', () => { const t = perfTex(); return new THREE.MeshStandardMaterial({ name: 'speakerPerf', map: t, roughness: 0.50, metalness: 0.10 }); }),
-};
-/** stitching as a see-through ribbon: thin threads average out to a soft line at a distance instead of breaking up into dots */
-const PITCH = 0.0052;
-function threadMat(name, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 64);
-  g.lineCap = 'round'; for (let i = 0; i < 4; i++) for (const [w, a] of [[21, 70], [15, 190], [9, 235]]) { g.lineWidth = w; g.strokeStyle = `rgb(${a},${a},${a})`; g.beginPath(); g.moveTo(i * 64 + 17, 33); g.lineTo(i * 64 + 47, 31); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ name, color, alphaMap: t, transparent: true, depthWrite: false, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-}
-/** near-black open-pore wood under gloss: faint warm streaks running along the panel */
-function woodTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#120e0c'; g.fillRect(0, 0, 512, 256);
-  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 420; i++) { const y = R() * 256, a = 0.05 + R() * 0.12; g.strokeStyle = R() < 0.6 ? `rgba(58,40,31,${a * 0.8})` : `rgba(4,3,3,${a * 2})`; g.lineWidth = 0.6 + R() * 1.6; g.beginPath(); g.moveTo(-10, y); g.bezierCurveTo(150, y + (R() - 0.5) * 16, 350, y + (R() - 0.5) * 16, 522, y + (R() - 0.5) * 10); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1.6, 1.6); return t;
-}
-/** grey perforated metal (7875, 5491: half as bright as the tan beside it), hexagonal 3 mm pitch: one tile = 4 × 2√3 pitches. From a distance the holes average out to an even grey. */
-function perfTex() {
-  const N = 4, P = 32, W = N * P, H = Math.round(N * P * Math.sqrt(3) / 2), c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.scale(128 / W, 128 / H);
-  g.fillStyle = '#7e8084'; g.fillRect(0, 0, W, H);
-  for (let r = -1; r <= N; r++) for (let q = -1; q <= N; q++) { const x = (q + (r & 1 ? 0.5 : 0)) * P, y = (r + 0.5) * (H / N); g.fillStyle = '#a0a2a6'; g.beginPath(); g.arc(x, y + 1.3, P * 0.385, 0, 7); g.fill(); g.fillStyle = '#1a1b1d'; g.beginPath(); g.arc(x, y, P * 0.352, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  t.repeat.set(1 / (2.5 * N * 0.003), 1 / (2.5 * N * 0.003 * Math.sqrt(3) / 2)); return t;   // uv = metres × 2.5
-}
-
 const YT = 1.266, YB = 1.250, YL = 1.192, FLANGE = 1.2247;      // armrest top, bridge rim, hidden lower end of the black upper; behind the armrest that ends higher, on the tan flange (level with the armrest's seam, 5488)
 const LEAN = 0.17, LEAN2 = 0.32;                                  // the switch deck rises toward the wood; its climbing part turns further to the cabin
 const SPEC = {
@@ -80,10 +39,10 @@ const SPEC = {
     grille: [[-0.270, 1.162], [-0.118, 1.142], [-0.130, 0.975], [-0.306, 0.984], [-0.340, 1.038]], strip: [[-0.284, 1.129], [-0.121, 1.113]], bo: [-0.254, 1.1435],
   },
   rear: {
-    xr: -0.984, xf: -0.074, arm: [-0.950, -0.694], recess: [-0.652, -0.567], seamR: -0.924, seam: [0.052, 0.052],
-    rim: [[-0.702, YB], [-0.236, YB]], rimR: 0, out: [[-0.702, 1.169], [-0.236, 1.169]], outR: 0,
-    deck: [-0.557, -0.262], cup: -0.688,
-    pocket: [[-0.766, 1.165], [-0.735, 1.062], [-0.318, 1.064], [-0.286, 1.170]], pocketR: [0.012, 0.03, 0.008, 0.01],
+    xr: -0.984, xf: -0.074, arm: [-0.950, -0.629], recess: [-0.587, -0.502], seamR: -0.924, seam: [0.052, 0.052],
+    rim: [[-0.637, YB], [-0.236, YB]], rimR: 0, out: [[-0.637, 1.169], [-0.236, 1.169]], outR: 0,
+    deck: [-0.492, -0.262], cup: -0.623,
+    pocket: [[-0.690, 1.165], [-0.659, 1.062], [-0.318, 1.064], [-0.286, 1.170]], pocketR: [0.012, 0.03, 0.008, 0.01],
     step: [[-0.318, 1.064], [-0.385, 0.968]], field: [[-0.334, 0.930], [-0.130, 0.926]],
     front: [[-0.092, 0.944], [-0.0785, 1.141], [-0.0755, 1.200]], mapR: [[-0.560, 0.836], [-0.612, 0.968]],
     grille: [[-0.232, 1.150], [-0.120, 1.136], [-0.128, 0.975], [-0.262, 0.982], [-0.288, 1.030]], strip: [[-0.246, 1.119], [-0.122, 1.106]], bo: [-0.216, 1.133],
@@ -214,14 +173,15 @@ function buildKit(kind, S, x1) {
     }
   }
   const NP = ST.length, faceN = (x, y) => (front ? -0.017 * ss(-0.62, -0.26, x) - 0.006 * ss(1.27, 1.34, y) : -0.013);
-  const cupAt = (x, n) => { const r = 0.012 * (1 - Math.min(1, Math.abs((n - 0.090) / 0.032)) ** 2.2), e = S.deck[0]; return ss(S.cup - 0.004, S.cup + 0.050, x) * ss(e - 0.002 - r, e - 0.0125 - r, x); };   // the switch pod's round end, a ramp up to the armrest (5490, 7875)
+  const cupAt = (x) => ss(S.cup - 0.004, S.cup + 0.050, x) * ss(S.deck[0] - 0.002, S.deck[0] - 0.0125, x);   // a wall under the switch pod, a ramp up to the armrest (5490, 7875)
+  const round = (x, n) => 0.012 * (1 - Math.min(1, Math.abs((n - 0.090) / 0.032)) ** 2.2) * ss(S.deck[0] - 0.080, S.deck[0] - 0.018, x) * ss(S.deck[0] + 0.036, S.deck[0] + 0.004, x);   // the pod's end is round: the sections bend back with it, so the wall under it has no ripples
   const deckY = (n, x) => Math.tan(front ? lerp(LEAN, lerp(LEAN2, 0.19, ss(-0.272, -0.256, x)), ss(S.deck[1] + 0.004, -0.275, x)) : LEAN) * Math.max(0, 0.1245 - Math.max(front ? 0.060 : 0, n));   // how far the deck has risen toward the wood
   const gCol = (i) => {
     const [a, b] = ST[i], w = Math.hypot(a[0] - b[0], a[1] - b[1]), d = [(a[0] - b[0]) / w, (a[1] - b[1]) / w], endD = front ? 1 : S.rim[1][0] - a[0], e = edge(endD, 0.028), k = (1 - Math.exp(-w * 26)) / 0.876, flat = a[0] < S.deck[1], dn = faceN(...a), inCup = a[0] < S.deck[0] + 0.001, g = front ? 0 : e, top = 0.034 + (0.1236 + dn * 0.8 - 0.034), nose = (m) => 0.034 + (m - 0.034) * (1 - g / (top - 0.034));      // `nose`: at the rounded end of the rear doors' bridge the deck narrows with it
-    const nk = (0.1236 + dn * 0.8 - 0.034) / (0.1232 - 0.034), lift = (n, m) => { const c = inCup ? cupAt(a[0], m) : 0, sink = flat ? 0.0135 : 0.0035; return (deckY(m, a[0]) - lerp(sink, 0.047, c) * ss(0.1262, 0.1235, n)) * (0.4 + 0.6 * k); };
+    const nk = (0.1236 + dn * 0.8 - 0.034) / (0.1232 - 0.034), lift = (n, m) => { const c = inCup ? cupAt(a[0]) : 0, sink = flat ? 0.0135 : 0.0035; return (deckY(m, a[0]) - lerp(sink, 0.047, c) * ss(0.1262, 0.1235, n)) * (0.4 + 0.6 * k); };
     const lo = [[0.024, 0.030], [0.004, 0.036], [0, 0.046], [0, 0.112], [0.0010, 0.1215], [0.0036, 0.1285], [0.0085, 0.1322], [0.0170, 0.1342]], hi = [[0.0135, 0.1372], [0.0070, 0.1358], [0.0028, 0.1330], [0.0007, 0.1300], [0, 0.1272], [0.0004, 0.1258]];
     const P = [...lo.map(([p, n]) => [p * k, n > 0.1 ? n + dn : n]), ...[[0.4, 0.1362], [0.7, 0.1370]].map(([t, n]) => [lerp(0.0170 * k, w - 0.0135 * k, t), n + dn * lerp(1, 0.8, t)]), ...hi.map(([p, n]) => [w - p * k, n + dn * 0.8])]; for (const n of [0.1232, 0.1190, 0.1110, 0.1010, 0.0910, 0.0810, 0.0710, 0.0600, 0.0470, 0.0340]) { const m = nose(0.034 + (n - 0.034) * nk); P.push([w + lift(n, m), m, 1]); }
-    return P.map(([p, n, q], j) => [b[0] + d[0] * p, b[1] + d[1] * p, q || j <= 2 ? n : Math.max(0.05, n - g)]);
+    return P.map(([p, n, q], j) => [b[0] + d[0] * p - (q ? round(a[0], n) : 0), b[1] + d[1] * p, q || j <= 2 ? n : Math.max(0.05, n - g)]);
   };
   {
     const rows = []; for (let i = 0; i < NP; i++) rows.push(gCol(i));
@@ -234,7 +194,7 @@ function buildKit(kind, S, x1) {
     if (front) { const n0 = last[13][2]; line.pop(); for (const n of [n0 - 0.0010, n0 - 0.0060, 0.100, 0.084, 0.070]) line.push([xe - 0.0002, ye + 0.0004, n]); line.push([S.wood.ft - 0.0020, ye + 0.0014, colAt(S.wood.ft - 0.002, 1.3490) - 0.0020]); }   // along the end's edge outboard to the wood's corner
     add(bead(line, 0.0013, { per: 1.2 }), PM.strip(), 'bridgeRimLine');
   }
-  K.plate = { xa: S.deck[0], xb: S.deck[1], edge: (x) => 0.1222 + faceN(x, YB) * 0.8 };
+  K.plate = { y: YB, lean: LEAN, climb: LEAN2, xa: S.deck[0], xb: S.deck[1], edge: (x) => 0.1222 + faceN(x, YB) * 0.8 };
 
   // --------------------------------------------------- lower tan panel (main)
   // Three moulded pieces that share every line they meet in: the panel (A) with its lip over the pocket, the map pocket's rim and front bar; the field round the grille
@@ -250,8 +210,9 @@ function buildKit(kind, S, x1) {
   const nA = (x, y) => { const w = ss(-0.250, -0.156, x - dx) * ss(0.990, 0.950, y); return lerp(0.0900 + 0.0190 * ss(1.00, 1.22, y) - 0.022 * ss(0.90, 0.64, y) - 0.0045 * ss(0.170, 0, Math.hypot(x - tip[0], y - tip[1])), w && bar(x, y), w); };      // (at the tip 95 mm off the door, hardly prouder than the field)
   const nFl = (x, y) => lerp(0.0110, nA(ar + 0.004, y) - 0.022 - 0.017 * ss(1.06, 1.19, y) - 0.012 * ss(1.185, 1.215, y), ss(YU - 0.012, YU + 0.030, y));                               // recessed flange behind the panel's rear edge (5488)
   const barIn = [[-0.1375 + dx, 0.915], [-0.1490 + dx, YW]], rBar = [0.05, 0.024], onStep = (x, y) => y < tip[1] - 0.0004 && y > cr[1] + 0.0004 && Math.abs(x - lerp(tip[0], cr[0], (tip[1] - y) / (tip[1] - cr[1]))) < 0.0012;
-  const A = arcs([[ar - 0.002, 1.196], [ar - 0.002, YU], [-0.1085 + dx, YU], [-0.1070 + dx, 0.868], [-0.1008 + dx, 0.924], [-0.0995 + dx, 0.948], [-0.1360 + dx, 0.948], ...barIn, m0, m1, cr, tip, pb, pr, [pr[0], 1.196]],
-    [0.004, 0.010, 0.026, 0.060, 0.05, 0.003, 0.003, ...rBar, 0.024, 0.018, 0.0028, 0.0024, S.pocketR[1], 0.012, 0.004]);
+  const TA = 1.2046;                                               // its top edge goes 5 mm up into the armrest, whose underside is highest at the rear: there a slit was left
+  const A = arcs([[ar - 0.002, TA], [ar - 0.002, YU], [-0.1085 + dx, YU], [-0.1070 + dx, 0.868], [-0.1008 + dx, 0.924], [-0.0995 + dx, 0.948], [-0.1360 + dx, 0.948], ...barIn, m0, m1, cr, tip, pb, pr, [pr[0], TA]],
+    [0.001, 0.010, 0.026, 0.060, 0.05, 0.003, 0.003, ...rBar, 0.024, 0.018, 0.0028, 0.0024, S.pocketR[1], 0.012, 0.004]);
   const outside = (x, y) => y < YU + 0.004 || x > -0.1100 + dx || (y < YU + 0.028 && x > -0.1400 + dx);      // edges that face the door's sheet or C
   // ------------------------------------------- forward tan field with the grille
   const GR = front ? [0.011, 0.008, 0.011, 0.013, 0.013] : [0.010, 0.008, 0.010, 0.011, 0.011], gr0 = arcs(S.grille, GR);
@@ -263,7 +224,7 @@ function buildKit(kind, S, x1) {
     return 0.0435 + (front ? 0.0430 : 0.0400) * f - 0.006 * ss(1.06, 0.95, y) * f + (front ? 0.0075 * soft(Math.min(1, Math.hypot(ss(0.062, 0.006, dWrap(x, y)) * ss(1.100, 1.210, y), 0.7 * ss(0.060, 0.004, dSail(x, y))))) : -0.020 * f * ss(1.140, 1.184, y));
   }
   const rollA = (x, y) => (x < ar + 0.001 ? 0.008 : outside(x, y) ? 0.006 : EA), yC = front ? 0.876 : 0.850, overC = (x, y) => y < yC - 0.020;
-  add(mould(A, [], nA, { roll: rollA, skirt: (x, y) => (outside(x, y) ? (x < ar + 0.016 ? nFl(x, y) - 0.0004 : overC(x, y) ? nC(x, y) - 0.0004 : shellN(x, y) - 0.0010) : x < ar + 0.001 ? nFl(x, y) - 0.0004 : onStep(x, y) ? nB(x, y) - 0.0004 : nA(x, y) - EA - DEEP) }), PM.tan(), 'doorPanelMain');
+  add(mould(A, [], nA, { roll: rollA, skirt: (x, y) => (outside(x, y) ? (x < ar + 0.016 ? nFl(x, y) - 0.0018 : overC(x, y) ? nC(x, y) - 0.0004 : shellN(x, y) - 0.0010) : x < ar + 0.001 ? nFl(x, y) - 0.0018 : onStep(x, y) ? nB(x, y) - 0.0004 : nA(x, y) - EA - DEEP) }), PM.tan(), 'doorPanelMain');
   add(mould(arcs([[ar - 0.002, YU + 0.0018], [ar - 0.002, YBOT], [xl, YBOT], [xl, 0.785], [-0.1120 + dx, yC], [-0.1250 + dx, yC], [-0.1250 + dx, YU + 0.0018]], [0.016, 0.018, 0.100, 0.060, 0.004, 0.003, 0.002]), [], nC, { roll: (x, y) => (y > YU || x < -0.1100 + dx ? 0.0004 : 0.006), skirt: (x, y) => (x < ar + 0.001 ? nFl(x, y) : shellN(x, y)) - 0.0010 }), PM.tan(), 'doorPanelFoot');
   add(mould(arcs([[xr + 0.0016, YBOT + 0.0040], [ar + 0.016, YBOT + 0.0040], [ar + 0.016, FLANGE + 0.0075], [xr + 0.0016, FLANGE + 0.0075]], [0.022, 0.003, 0.003, 0.004]), [], nFl, { roll: (x, y) => (y > FLANGE ? 0.004 : 0.010), skirt: (x, y) => shellN(x, y) - 0.0010, turn: 0.3, tol: 0.0002 }), PM.tan(), 'doorPanelFlange');
   const inn = (i, d) => { const p = wrap[i], a = wrap[Math.max(0, i - 1)], b = wrap[Math.min(wrap.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * d, p[1] + ((b[0] - a[0]) / l) * d]; };   // wrap line moved under the bridge
@@ -313,85 +274,28 @@ function buildKit(kind, S, x1) {
     add(mould(arcs(pts, 0.03, true, 0.0002), [], shellN, { roll: 0.006, skirt: (x, y) => Math.max(-0.035, base - skin(y, x) + 0.012), cell: 0.05, tol: 0.0006, turn: 0.6, min: 0.006 }), TM.paint(), 'doorInnerShell');
     const q = 0.030, sp = arcs([[-len + q, y0 + q * 0.7], [-q, y0 + q * 0.7], [-q, belt(-q) - 0.03], [-len + q, belt(-len + q) - 0.03]], [0.05, 0.100, 0.05, 0.05], true, 0.00025); add(cord(dense(sp, 0.12, true).map(([x, y]) => [x, y, shellN(x, y) + 0.004]), 0.0075), PM.pocket(), 'doorSeal');
   }
+  if (!front) { for (const [geo, , name] of K.parts) if (!/InnerShell|Seal$/.test(name)) lift(geo); K.plate.y += RAISE; }
   return K;
+}
+/** In the rear doors armrest and grip lie 23 mm higher than in front (5488). Both kinds are drawn with the same heights; here the band from the pocket's top to the padded field moves up, the leather above it gives way. */
+const RAISE = 0.023;
+function lift(geo) {
+  const p = geo.attributes.position, n = geo.attributes.normal, up = (y) => RAISE * ss(1.150, 1.168, y) * ss(1.360, 1.285, y);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = up(y); if (!d) continue; p.setY(i, y + d); const k = 1 + (up(y + 0.0005) - up(y - 0.0005)) / 0.001, a = n.getX(i), b = n.getY(i) / k, c = n.getZ(i), l = Math.hypot(a, b, c); n.setXYZ(i, a / l, b / l, c / l); }
 }
 /** offset a convex polygon outward */
 function growPoly(P, d) { const n = P.length; let cx = 0, cy = 0; P.forEach((p) => { cx += p[0] / n; cy += p[1] / n; }); return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], N = (q, r) => { let x = r[1] - q[1], y = -(r[0] - q[0]); const l = Math.hypot(x, y); x /= l; y /= l; return x * (q[0] - cx) + y * (q[1] - cy) < 0 ? [-x, -y] : [x, y]; }, u = N(a, p), v = N(p, b), k = 1 / (1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + (u[0] + v[0]) * k * d, p[1] + (u[1] + v[1]) * k * d]; }); }
 /** part of a polygon where f(p) >= 0 (f linear) */
 function clip(P, f) { const o = [], n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], fa = f(a), fb = f(b); if (fa >= 0) o.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; }
 
-/** Switch graphics (share the dash's backlit label atlas). */
-const label1 = (k, w, h, f) => once('lab_' + k, () => label(k, w, h, f));
-const icon = {
-  seat: (n) => label1('seat' + n, 64, 48, (c) => { c.font = 'bold 26px Arial'; c.fillText(String(n), 44, 26); c.lineWidth = 4; c.beginPath(); c.moveTo(10, 12); c.lineTo(16, 34); c.lineTo(30, 34); c.stroke(); }),
-  lock: (open) => label1('lock' + open, 64, 64, (c) => { c.lineWidth = 5; c.fillRect(18, 30, 28, 20); c.beginPath(); c.arc(open ? 42 : 32, 28, 9, Math.PI, 0); c.stroke(); }),
-  mirror: (k) => label1('mirror' + k, 64, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(k === 'R' ? 12 : 20, 10, 32, 24, 6); const x = k === 'R' ? 44 : 20, d = k === 'R' ? 1 : -1; c.moveTo(x, 30); c.lineTo(x + d * 9, 38); c.stroke(); if (k === 'fold') { c.beginPath(); c.moveTo(12, 14); c.lineTo(4, 22); c.lineTo(12, 30); c.stroke(); } if (k === 'heat') { c.beginPath(); c.moveTo(32, 16); c.lineTo(32, 28); c.moveTo(40, 16); c.lineTo(40, 28); c.stroke(); } }),
-  key: () => label1('mirrorKey', 96, 48, (c) => { c.lineWidth = 4; c.beginPath(); c.roundRect(32, 12, 32, 24, 6); c.moveTo(22, 18); c.lineTo(14, 24); c.lineTo(22, 30); c.moveTo(74, 18); c.lineTo(82, 24); c.lineTo(74, 30); c.stroke(); }),
-  pad: () => label1('mirrorPad', 96, 96, (c) => { c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.save(); c.translate(48, 48); c.rotate((k * Math.PI) / 2); c.beginPath(); c.moveTo(-6, -22); c.lineTo(0, -29); c.lineTo(6, -22); c.stroke(); c.restore(); } }),
-  bo: () => label1('bo', 256, 256, (c) => { c.fillStyle = c.strokeStyle = '#1b1c1e'; boMark(c, 256); }),
-};
-
-/** bright lip at a window switch's front edge and the small window on its top (1524), in one mesh: one drawing call per switch */
-let _lip = null; const roundLip = () => (_lip ||= (() => {
-  const lip = new THREE.CapsuleGeometry(0.0011, 0.0140, 3, 8).rotateX(Math.PI / 2).translate(0.0112, 0.0088, 0).toNonIndexed(), k = 0.0062 / 56, w = 0.00022, pos = [], P = [[12, 34], [12, 20], [24, 8], [44, 8], [44, 34], [12, 34], null, [12, 24], [44, 24]].map((p) => p && [(p[0] - 28) * k, (22 - p[1]) * k]);
-  for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (!a || !b) continue; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l * w, y = (b[1] - a[1]) / l * w, q = [[a[0] - x + y, a[1] - y - x], [b[0] + x + y, b[1] + y - x], [b[0] + x - y, b[1] + y + x], [a[0] - x - y, a[1] - y + x]]; for (const m of [0, 1, 2, 0, 2, 3]) pos.push(...q[m], 0.0001); }
-  const sign = new THREE.BufferGeometry(); sign.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sign.computeVertexNormals(); sign.rotateX(-Math.PI / 2 + 0.10).translate(-0.0020, 0.0049, 0); lip.deleteAttribute('uv'); return mergeGeometries([lip, sign]);
-})()).clone();
 /** Attach a finished panel to door `d` (from buildCab). Sets d.trim, d.windowSwitch and, on the driver's door, d.windowSwitches. */
 export function buildDoorPanel(key, d) {
-  const kind = d.front ? 'front' : 'rear', K = kit(kind, d.x1), S = K.S, driver = key === 'fl', g = new THREE.Group(); g.name = 'doorPanel_' + key; g.position.z = -SHELL; d.inner.add(g);
+  const K = kit(d.front ? 'front' : 'rear', d.x1), S = K.S, flip = d.side < 0, g = new THREE.Group(); g.name = 'doorPanel_' + key; g.position.z = -SHELL; d.inner.add(g);
   const mesh = (geo, m, name, parent = g, cast = false) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
   for (const [geo, m, name, cast] of K.parts) mesh(geo, m, name, g, cast);
   d.trim = g;
 
-  // ---- controls on the bridge's deck. `spot`: a frame at (x, y, n): X = forward along the deck, Y = toward the cabin, Z = up out of the surface; tilt = climb of the bridge, all leaning with the deck
-  const spot = (x, y, n, tilt = 0, lean = LEAN) => { const f = new THREE.Group(); f.position.set(x, y, -n); const t = new THREE.Vector3(Math.cos(tilt), Math.sin(tilt), 0), c = Math.cos(lean), up = new THREE.Vector3(-Math.sin(tilt) * c, Math.cos(tilt) * c, -Math.sin(lean)); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(t, new THREE.Vector3().crossVectors(up, t), up)); g.add(f); return f; };
-  const flip = d.side < 0;                                       // left doors are mirrored: turn the lettering back
-  const mark = (l, w, h, parent, x, y, z) => { const m = labelMesh(l, w, h); m.position.set(x, y, z); if (flip) m.scale.y = -1; m.name = 'switchLabel'; parent.add(m); return m; };
-  const { xa, xb } = K.plate, N0 = 0.092, deck = spot(0, YB - 0.0040 + Math.tan(LEAN) * (0.1245 - N0), N0), V = (n) => n - N0;   // the plate's upper face
-  {
-    // switch plate: fills the deck from the pod's round end to the bend (5490, 5491); the passenger's has a small tray ahead of the switch
-    const w0 = kind === 'front' ? -0.036 : -0.0285, E = (x) => (V(K.plate.edge(x)) - 0.0004) / Math.cos(LEAN), xm = (xa + xb) / 2, sh = shapeFrom(fillet([[xa - 0.0098, w0], [xb + 0.0004, w0], [xb + 0.0004, E(xb)], [lerp(xm, xb, 0.5), E(lerp(xm, xb, 0.5))], [xm, E(xm)], [lerp(xm, xa, 0.5), E(lerp(xm, xa, 0.5))], [xa - 0.0098, E(xa)]], kind === 'front' ? [0.022, 0.001, 0.001, 0, 0, 0, 0.020] : [0.022, 0.012, 0.012, 0, 0, 0, 0.020], 8));
-    const tray = kind === 'front' && !driver; if (tray) sh.holes.push(roundedRectShape(0.106, 0.030, 0.010, { cx: -0.3865, cy: -0.004, path: true }));
-    const o = slab(sh, 0.0100, 0.0008, PM.satin(), 2); o.name = 'switchPlate'; deck.add(o);
-    if (tray) { const f = slab(roundedRectShape(0.112, 0.036, 0.010, { cx: -0.3865, cy: -0.004 }), 0.002, 0.0004, PM.pocket(), 1); f.position.z = -0.0078; f.name = 'switchTray'; deck.add(f); }
-  }
-  const rocker = (x, n, name) => {
-    const w = new THREE.Group(); w.name = name; w.position.set(x, V(n), 0); w.rotation.x = Math.PI / 2; deck.add(w);   // inside: X forward, Y up, Z away from the cabin
-    const bed = slab(roundedRectShape(0.0275, 0.0215, 0.004), 0.004, 0.0008, PM.piano(), 2); bed.geometry.rotateX(-Math.PI / 2); bed.position.y = 0.0012; bed.name = 'windowSwitchBed'; w.add(bed);
-    const rows = [], N = 14; for (let i = 0; i <= N; i++) { const t = i / N, X = (t - 0.5) * 0.0225, e = edge(Math.min(t, 1 - t) * 0.0225, 0.0022), top = 0.0052 + 0.0042 * ss(0.45, 1, t) - 0.0016 * Math.sin(Math.PI * ss(0.1, 0.7, t)) - e; rows.push([[X, 0.0, -0.0082], [X, top - 0.0018, -0.0082], [X, top - 0.0005, -0.0076], [X, top, -0.0060], [X, top, 0.0060], [X, top - 0.0005, 0.0076], [X, top - 0.0018, 0.0082], [X, 0.0, 0.0082]]); }
-    mesh(loft(rows, { flip: true }), PM.piano(), 'windowSwitch', w);
-    mesh(roundLip(), PM.strip(), 'windowSwitchLip', w);
-    mesh(cap(rows[N], [1, 0, 0]), PM.piano(), 'windowSwitchTip', w); mesh(cap(rows[0], [-1, 0, 0]), PM.piano(), 'windowSwitchTip', w);
-    return w;
-  };
-  if (driver) {
-    // two rows of window switches with a gap between them, the front windows' ahead; each opens its own window (1524: rows at 3.27 and 3.31, mirror control at 3.37, key at 3.42)
-    const x2 = -0.4815, x1 = -0.4415, own = 0.0805, far = 0.1035, a = rocker(x1, own, 'windowSwitch_fl'), b = rocker(x1, far, 'windowSwitch_fr'), c = rocker(x2, own, 'windowSwitch_rl'), e = rocker(x2, far, 'windowSwitch_rr');      // the row beside the door is for the driver's side, the inner one for the passenger's (owner, 717: they were the wrong way round)
-    d.windowSwitch = a; d.windowSwitches = { fr: b, rl: c, rr: e };
-    // mirror control: a shallow dial with four arrows in one plate, a key in each of its corners, a bright crescent round the dial
-    const m = new THREE.Group(); m.position.set(-0.3850, V(0.0910), 0); deck.add(m); const W = 0.0262, H = 0.0200, R = 0.0172, G = 0.0006;
-    const bed = slab(roundedRectShape(0.0545, 0.0420, 0.0090), 0.004, 0.0008, PM.pocket(), 1); bed.position.z = 0.0006; bed.name = 'mirrorPlate'; m.add(bed);
-    for (const [sx, sy, k] of [[1, 1, 'R'], [1, -1, 'L'], [-1, 1, 'heat'], [-1, -1, 'fold']]) {
-      const q = Math.sqrt(R * R - G * G), a0 = Math.atan2(G, q), P = [[G, q], ...fillet([[G, H], [W, H], [W, G]], [0, 0.0080, 0], 6, false), [q, G]]; for (let i = 1; i < 8; i++) { const t = lerp(a0, Math.PI / 2 - a0, i / 8); P.push([R * Math.cos(t), R * Math.sin(t)]); }
-      const o = slab(shapeFrom((sx * sy > 0 ? P : P.slice().reverse()).map(([u, v]) => [u * sx, v * sy])), 0.004, 0.0007, PM.lever(), 2); o.position.z = 0.0018; o.name = 'mirrorCornerKey'; m.add(o); const t = mark(icon.mirror(k), 0.0074, 0.0056, m, sx * 0.0204, sy * 0.0148, 0.0022); t.rotation.z = Math.PI / 2;
-    }
-    const kn = new THREE.LatheGeometry([[0.0156, 0], [0.0156, 0.0016], [0.0148, 0.0026], [0.0120, 0.0024], [0.0070, 0.0014], [0, 0.0011]].map(([p, q]) => new THREE.Vector2(p, q)), 36); kn.rotateX(Math.PI / 2); mesh(kn, PM.satin(), 'mirrorKnob', m).position.z = 0.0010; mark(icon.pad(), 0.0190, 0.0190, m, 0, 0, 0.0036);
-    const cr = new THREE.TorusGeometry(0.0163, 0.0008, 6, 30, 2.5); cr.rotateZ(-1.25); mesh(cr, TM.chrome(), 'mirrorCrescent', m).position.z = 0.0020; const c2 = new THREE.TorusGeometry(0.0163, 0.0006, 6, 24, 1.7); c2.rotateZ(Math.PI - 0.85); mesh(c2, TM.chrome(), 'mirrorCrescent', m).position.z = 0.0018;
-    // flat key ahead of it that folds the mirrors
-    const f = new THREE.Group(); f.position.set(-0.3325, V(0.0880), 0); deck.add(f); const bt = slab(roundedRectShape(0.0150, 0.0370, 0.0030), 0.004, 0.0007, PM.lever(), 2); bt.position.z = 0.0010; bt.name = 'mirrorFoldButton'; f.add(bt); { const q = mark(icon.key(), 0.0220, 0.0110, f, 0, 0, 0.0014); q.rotation.z = Math.PI / 2; }
-    d.mirrorFoldButton = f;
-  } else {
-    d.windowSwitch = rocker(kind === 'front' ? -0.4665 : xb - 0.040, kind === 'front' ? 0.0885 : 0.0925, 'windowSwitch_' + key);
-  }
-  if (kind === 'front') {                                        // on the climbing part, in a bright frame: seat memory and locks on the driver's door (5491), a single narrow lock switch on the passenger's (5490)
-    const [, r0, r1] = S.rim, tilt = Math.atan2(r1[1] - r0[1], r1[0] - r0[0]), y = S.cluster, n = 0.0875, off = 0.0035 - Math.tan(LEAN2) * (0.1245 - n), x = lerp(r0[0], r1[0], (y - r0[1]) / (r1[1] - r0[1])), c = spot(x + Math.sin(tilt) * off, y - Math.cos(tilt) * off, n, tilt, LEAN2); c.scale.setScalar(0.92);
-    const [W, H] = driver ? [0.040, 0.039] : [0.044, 0.0195], bz = (dx, r) => [W - dx, H - dx, r], fr = roundedRectShape(...bz(0, 0.0080)); fr.holes.push(roundedRectShape(...bz(0.0032, 0.0064), { path: true })); const fm = slab(fr, 0.005, 0.0006, PM.strip(), 2); fm.position.z = 0.0022; fm.name = 'clusterFrame'; c.add(fm);
-    const bk = slab(roundedRectShape(...bz(0.0022, 0.0070)), 0.004, 0.0004, PM.pocket(), 1); bk.position.z = 0.0010; bk.name = 'clusterBack'; c.add(bk);
-    const key2 = (x, y, w, h, l, lw, lh) => { const b = slab(roundedRectShape(w, h, 0.0022), 0.0045, 0.0009, PM.piano(), 2); b.position.set(x, y, 0.0024); b.name = 'clusterButton'; c.add(b); const m = mark(l, lw, lh, c, x, y, 0.00285); m.rotation.z = Math.PI / 2; };
-    if (driver) { for (let k = 0; k < 3; k++) key2(0.0110 - k * 0.0110, 0.0080, 0.0102, 0.0152, icon.seat(k + 1), 0.0088, 0.0066); key2(0.0083, -0.0080, 0.0156, 0.0152, icon.lock(true), 0.0092, 0.0092); key2(-0.0083, -0.0080, 0.0156, 0.0152, icon.lock(false), 0.0092, 0.0092); }
-    else { key2(0.0095, 0, 0.0178, 0.0120, icon.lock(true), 0.0084, 0.0084); key2(-0.0095, 0, 0.0178, 0.0120, icon.lock(false), 0.0084, 0.0084); }
-  }
+  addSwitches(key, d, g, K, mesh);                              // on the bridge's deck (door-switches.js)
   // maker's mark on the grille strip: 12 mm square, letters 10 mm tall (7875, 5491)
   { const m = printOn(K.strip, icon.bo(), { at: S.bo, w: 0.0122, h: 0.0122, rt: [flip ? 1 : -1, 0] }); m.name = 'grilleMark'; m.receiveShadow = true; g.add(m); }
   return g;

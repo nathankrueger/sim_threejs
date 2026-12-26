@@ -4,7 +4,7 @@
 // seats (seats.js), door trims (attached to door groups), everything overhead (overhead.js).
 import * as THREE from 'three';
 import { pause } from '../core/pace.js';
-import { D, ghZ, backX } from './dims.js';
+import { D } from './dims.js';
 import { TM } from './mats.js';
 import { mat } from '../core/materials.js';
 import { rbox } from '../core/geom.js';
@@ -16,15 +16,11 @@ import { buildDoorPanel } from './doorpanel.js';
 import { buildApertures } from './aperture.js';
 import { buildConsole } from './bins.js';
 import { buildFootwells } from './footwell.js';
+import { buildMonitor } from './camera-monitor.js';
+import { buildRearWall } from './rear-wall.js';
 import { buildSeats } from './seats.js';
-import { buildOverhead, headY, print } from './overhead.js';
+import { buildOverhead, print } from './overhead.js';
 
-function patchQuad(f, nu, nv) {
-  const pos = [], idx = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
 const std = (name, o) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; return m; };
 
 /** The cab's rear top corners are well rounded: trims there are drawn in to stay `d` behind the painted surface. */
@@ -81,11 +77,13 @@ export async function buildInterior(app, root, { cab }) {
     for (let i = 0; i < ribs; i++) { const f = ((i + 0.5) / ribs - 0.5) * 0.88, k = 1.6 * Math.max(0, Math.abs(f * w) - (w / 2 - cut)), r = rbox(0.004, h * 0.90 - k - Math.max(0, lip - k / 2), (w * 0.5) / ribs, pedalMat, { r: 0.0012 }); r.position.set(-0.0070, -Math.max(0, lip - k / 2) / 2, f * w); p.add(r); }
     const arm = rbox(0.012, 0.22, 0.014, TM.satinBlack(), { r: 0.004 }); arm.position.set(0.026, h * 0.2 + 0.09, 0); arm.rotation.z = -0.17; p.add(arm); return p;
   };
-  pedal(0.108, 0.058, 3.604, 1.005, -0.5255, -0.40, 14, 0.019, 0.017);      // wider than high, its upper quarter smooth
+  out.brakePedal = pedal(0.108, 0.058, 3.604, 1.005, -0.5255, -0.40, 14, 0.019, 0.017);      // wider than high, its upper quarter smooth
   out.gasPedal = pedal(0.054, 0.120, 3.630, 1.021, -0.402, -0.52, 6, 0.010);
 
   // ------------------------------------------------------------ console (bins.js)
-  out.consoleLid = buildConsole(gs, { floorY }).lid;
+  ({ lid: out.consoleLid, door: out.mediaDoor } = buildConsole(gs, { floorY }));
+
+  out.monitor = buildMonitor(app, g, out.socket12);             // the backup camera's, lying in the console (camera-monitor.js)
 
   // -------------------------------------------------------------- seats and belts (seats.js)
   await pause(); buildSeats(g, { floorY }); await pause();
@@ -93,12 +91,7 @@ export async function buildInterior(app, root, { cab }) {
   // ------------------------------------------- cab walls, headliner, pillars
   const headliner = mat('headliner');
   buildOverhead(g, cab, out);                                  // headliner, overhead console, sensor cover, mirror, visors (overhead.js)
-  const backTrim = new THREE.Mesh(patchQuad((u, v) => { const y = floorY + (D.roofRailY - 0.012 - floorY) * v; return [backX(y) + 0.030, y, (1 - 2 * u) * Math.min(0.90, ghZ(y) - 0.045)]; }, 2, 14), new THREE.MeshStandardMaterial({ color: 0x2b2a29, roughness: 0.9, side: THREE.DoubleSide }));   // leans and narrows with the cab
-  backTrim.name = 'cabBackTrim'; g.add(backTrim);
-  // cut a window opening in the back trim visually (dark glass frame from inside)
-  const rwIn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.36), TM.glassTint()); rwIn.rotation.y = Math.PI / 2; rwIn.position.set(backX(1.72) + 0.036, 1.72, 0); rwIn.rotation.order = 'ZYX'; rwIn.rotation.z = -Math.atan(0.142); g.add(rwIn);
-  backTrim.visible = true;
-  const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.12), null); dome.position.set(2.3, headY(2.3, 0) - 0.004, 0); g.add(dome); out.lamps.dome = dome;
+  buildRearWall(g, cab, floorY);
   const pillarTrim = new THREE.MeshStandardMaterial({ name: 'pillarTrim', color: 0x3b3b3d, roughness: 0.66, side: THREE.DoubleSide });
   // pillar trims with grab handles and tweeters, sills, seals and the rails over the doors: aperture.js
 
@@ -114,6 +107,6 @@ export async function buildInterior(app, root, { cab }) {
   hud.position.set(3.72, 1.637, -0.4415); hud.rotation.y = -Math.PI / 2; hud.renderOrder = 5;
   g.add(hud); out.hud = hud;
 
-  out.update = (dt, t) => screens.update(dt, t);
+  out.update = (dt, t) => { screens.update(dt, t); out.monitor.update(t, app.devices.truck?.ignitionOn() ?? false, screens.dim); };
   return out;
 }

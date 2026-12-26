@@ -55,7 +55,7 @@ export async function buildTruck(app) {
   }
 
   await pause(); // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)
-  const dynamic = [front.hoodPivot, ...front.hoodUnder.moving, bed.fuel.door, bed.fuel.recess, interior.consoleLid, interior.glovebox, interior.gasPedal, interior.wheelPivot, engineBay?.fan, ...(interior.visors || [])];
+  const dynamic = [front.hoodPivot, ...front.hoodUnder.moving, bed.fuel.door, bed.fuel.recess, interior.consoleLid, interior.mediaDoor, ...Object.values(interior.outlets), interior.glassesHolder, interior.glovebox, interior.gasPedal, interior.brakePedal, interior.wheelPivot, engineBay?.fan, ...(interior.visors || [])];
   for (const d of Object.values(cab.doors)) dynamic.push(d.hinge, d.glass);
   for (const m of Object.values(cab.mirrors)) dynamic.push(m.fold, m.tele);
   for (const b of Object.values(chassis.boards)) dynamic.push(b.board, ...b.links.map((l) => l.link));

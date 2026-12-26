@@ -21,7 +21,9 @@ export const lowY = { R: mono([[3.02, 0.8080], [3.16, 0.8240], [3.30, 0.8420], [
 /** the driver's pocket is the shorter one: x of the passenger's side that belongs to the driver's x */
 const back = (x) => x + 0.030 * ss(3.24, 3.45, x) * ss(3.72, 3.58, x), fore = (x) => { let q = x; for (let i = 0; i < 24; i++) q = x - (back(q) - q); return q; };
 
-const TIP = 3.5530, boxN = (y) => 0.1455 + 0.0115 * ss(1.206, 1.104, y) + 0.007 * ss(1.09, 0.99, y);
+const TIP = 3.5530;
+/** half width of the armrest's box at height y: it spreads toward the floor */
+export const boxN = (y) => 0.1455 + 0.0115 * ss(1.206, 1.104, y) + 0.007 * ss(1.09, 0.99, y);
 /** one side's shape; `L`: the driver's */
 export function flank(L) {
   const u = L ? back : (x) => x, low = L ? lowY.L : lowY.R, sN = (x) => seamN(x) - leanN(u(x)), sY = (x) => stripY(u(x)), lY = (x) => lipY(u(x));

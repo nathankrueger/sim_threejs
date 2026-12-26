@@ -5,11 +5,15 @@
 import * as THREE from 'three';
 import { Actuator, ease } from '../core/anim.js';
 import { registerInteractable, flash } from '../core/interact.js';
-import { createLight } from '../core/lights.js';
+import { createLight, lampDaylight } from '../core/lights.js';
 import { playSfx, resumeAudio } from '../core/audio.js';
 import { DieselSound } from '../audio/diesel.js';
 import { D } from './dims.js';
 import { TRAVEL } from './tow-mirror.js';
+import { buildCabinKeys } from './cabin-keys.js';
+import { setLamp, lampMat } from './dash-kit.js';
+
+const _eye = new THREE.Vector3();
 
 export function buildControls(app, root, parts) {
   const { cab, front, bed, chassis, interior, lighting, engineBay } = parts;
@@ -51,8 +55,10 @@ export function buildControls(app, root, parts) {
       action: () => { act['door.' + k].toggle(); syncBoards(); },
       state: () => (act['door.' + k].isOpen ? 'Open' : 'Closed'),
       verb: () => (act['door.' + k].isOpen ? 'Close' : 'Open'),
+      enabled: () => !app.devices.cab?.locked || act['door.' + k].isOpen || inCab() || 'Locked. The keys are on the front doors\' panels, inside.',
     });
   }
+  const inCab = () => { const c = app.root.worldToLocal(_eye.copy(app.camera.position)); return Math.abs(c.z) < 0.95 && c.x > D.cabBackX && c.x < D.windshield.bx && c.y > 0.9; };
   const doorOpen = (k) => act['door.' + k].isOpen || act['door.' + k].value > 0.02;
   const anyDoorOpen = () => Object.keys(cab.doors).some(doorOpen);
   // the light that falls in through open doors (gi.js), in five steps while they swing
@@ -66,16 +72,15 @@ export function buildControls(app, root, parts) {
   }
 
   // ------------------------------------------------------- power windows
+  let windowLock = false;
   const winNames = { fl: 'Driver window', fr: 'Passenger window', rl: 'Rear left window', rr: 'Rear right window' };
   for (const [k, d] of Object.entries(cab.doors)) {
     const travel = d.H - 0.05;
     act['win.' + k] = new Actuator({ duration: 3.2, ease: ease.linear, apply: (t) => { d.glass.position.y = -t * travel; } });
-    registerInteractable([d.windowSwitch, cab.doors.fl.windowSwitches?.[k]].filter(Boolean), {   // the driver's door carries a switch for every window
-      id: 'truck.window.' + k, label: winNames[k], group: G,
-      action: () => { if (!ignitionOn() && !accessoryDelay()) { flash('Windows need the ignition on (push START once without the brake).'); return; } playSfx('switch', d.windowSwitch, { zone: 'cab' }); act['win.' + k].toggle(); },
-      state: () => (act['win.' + k].value < 0.02 ? 'Up' : act['win.' + k].value > 0.98 ? 'Down' : `${Math.round(act['win.' + k].value * 100)}% down`),
-      verb: () => (act['win.' + k].isOpen ? 'Raise' : 'Lower'),
-    });
+    // the driver's door carries a switch for every window; the one in the passenger's own door goes dead with the window lock
+    const own = d.windowSwitch, theirs = cab.doors.fl.windowSwitches?.[k], work = (o) => () => { if (!ignitionOn()) { flash('Windows need the ignition on (push START once without the brake).'); return; } playSfx('switch', o, { zone: 'cab' }); act['win.' + k].toggle(); }, shown = { group: G, state: () => (act['win.' + k].value < 0.02 ? 'Up' : act['win.' + k].value > 0.98 ? 'Down' : `${Math.round(act['win.' + k].value * 100)}% down`), verb: () => (act['win.' + k].isOpen ? 'Raise' : 'Lower') };
+    registerInteractable(theirs || own, { ...shown, id: 'truck.window.' + k, label: winNames[k], action: work(theirs || own) });
+    if (theirs) registerInteractable(own, { ...shown, id: 'truck.doorSwitch.' + k, label: `${winNames[k]}: switch in its own door`, enabled: () => !windowLock || 'Locked with the key beside the mirror control in the driver\'s door.', action: work(own) });
   }
 
   // ---------------------------------------------------------- tow mirrors (extended from the start: user)
@@ -93,13 +98,19 @@ export function buildControls(app, root, parts) {
     });
   }
 
-  if (cab.doors.fl.mirrorFoldButton) {                           // power-fold button on the driver's door (photo 5491)
-    const both = ['fl', 'fr'].map((k) => act['mirror.fold.' + k]);
-    registerInteractable(cab.doors.fl.mirrorFoldButton, {
-      id: 'truck.mirrorFold', label: 'Power-fold mirrors', group: G,
-      action: () => { playSfx('switch', cab.doors.fl.mirrorFoldButton, { zone: 'cab' }); const to = both.some((a) => !a.isOpen) ? 1 : 0; both.forEach((a) => a.set(to)); },
-      state: () => (both.every((a) => a.isOpen) ? 'Folded' : 'Open'), verb: () => (both.every((a) => a.isOpen) ? 'Unfold' : 'Fold'),
-    });
+  // the driver's mirror control (manual, p. 124 and 125): fold, telescope, choose a mirror and turn its glass with the four arrows
+  {
+    const fl = cab.doors.fl, keys = fl.mirrorKeys, both = (what) => ['fl', 'fr'].map((k) => act[`mirror.${what}.${k}`]), press = (o) => playSfx('switch', o, { zone: 'cab' }), all = (what) => both(what).every((a) => a.isOpen), move = (what) => { const to = all(what) ? 0 : 1; both(what).forEach((a) => a.set(to)); };
+    registerInteractable(keys.fold, { id: 'truck.mirrorFold', label: 'Power-fold mirrors', group: G, action: () => { press(keys.fold); move('fold'); }, state: () => (all('fold') ? 'Folded' : 'Open'), verb: () => (all('fold') ? 'Unfold' : 'Fold') });
+    registerInteractable(fl.mirrorSlideButton, { id: 'truck.mirrorTelescope', label: 'Power-telescope mirrors', group: G, action: () => { press(fl.mirrorSlideButton); move('tele'); }, state: () => (all('tele') ? 'Extended' : 'In'), verb: () => (all('tele') ? 'Retract' : 'Extend') });
+    let chosen = null; const STEP = 0.022, MOST = 0.13, aim = { L: [0, 0], R: [0, 0] }, glass = { L: cab.mirrors.fl.head, R: cab.mirrors.fr.head }, rest = {};
+    for (const [k, who] of [['L', 'Left'], ['R', 'Right']]) { const g = glass[k] = glass[k].getObjectByName('towMirrorGlass'); g.rotation.order = 'YXZ'; rest[k] = [g.rotation.y, g.rotation.z]; registerInteractable(keys[k], { id: 'truck.mirrorSelect.' + who.toLowerCase(), label: `${who} mirror: adjust`, group: G, action: () => { press(keys[k]); chosen = chosen === k ? null : k; setLamp('mirrorL', chosen === 'L'); setLamp('mirrorR', chosen === 'R'); }, state: () => (chosen === k ? 'Chosen: use the arrows' : 'Off'), verb: () => (chosen === k ? 'Done' : 'Choose') }); }
+    const turn = (yaw, up) => { const a = aim[chosen], side = chosen === 'R' ? 1 : -1, g = glass[chosen]; a[0] = Math.min(MOST, Math.max(-MOST, a[0] + yaw * STEP)); a[1] = Math.min(MOST, Math.max(-MOST, a[1] + up * STEP)); g.rotation.y = rest[chosen][0] + side * a[0]; g.rotation.z = rest[chosen][1] - a[1]; };      // the left mirror is the right one mirrored: there the glass turns the other way round for the same arrow
+    for (const [k, yaw, up] of [['left', -1, 0], ['right', 1, 0], ['up', 0, 1], ['down', 0, -1]]) registerInteractable(fl.mirrorDial[k], { id: 'truck.mirrorAim.' + k, label: `Mirror glass ${k}`, group: G, enabled: () => (chosen ? true : 'Choose the left or the right mirror first (the two keys behind the dial).'), action: () => { press(fl.mirrorDial[k]); turn(yaw, up); }, state: () => (chosen ? `${chosen === 'L' ? 'Left' : 'Right'} mirror` : 'No mirror chosen'), verb: () => 'Turn' });
+    // the three memories (manual, p. 164) keep pedals and mirrors; the seat itself stands still in this model
+    const kept = [null, null, null], recall = (i) => { const m = kept[i], cab = app.devices.cab; if (!m) { flash(`Memory ${i + 1} is empty: set mirrors and pedals, then Store.`); return; } cab.pedals = m.pedals; const was = chosen; for (const k of ['L', 'R']) { aim[k] = [...m.aim[k]]; chosen = k; turn(0, 0); } chosen = was; cab.say(`Position ${i + 1} recalled`); };
+    fl.memoryKeys.forEach((key, i) => registerInteractable(key, { id: 'truck.memory.' + (i + 1), label: `Memory ${i + 1} (pedals, mirrors)`, group: G, action: () => { press(key); recall(i); }, state: () => (kept[i] ? 'Stored' : 'Empty'), verb: () => 'Recall', extra: [{ label: 'Store', action: () => { press(key); kept[i] = { pedals: app.devices.cab.pedals, aim: { L: [...aim.L], R: [...aim.R] } }; app.devices.cab.say(`Position ${i + 1} stored`); } }] }));
+    registerInteractable(keys.lock, { id: 'truck.windowLock', label: 'Window lock (passengers\' switches)', group: G, action: () => { press(keys.lock); windowLock = !windowLock; setLamp('mirrorlock', windowLock); }, state: () => (windowLock ? 'Locked' : 'Off'), verb: () => (windowLock ? 'Unlock' : 'Lock') });
   }
 
   // ----------------------------------------------------------------- hood
@@ -119,11 +130,19 @@ export function buildControls(app, root, parts) {
   // --------------------------------------------------- rear sliding window
   const slider = cab.rearPanes[1];
   act.slider = new Actuator({ duration: 2.0, ease: ease.inOut, apply: (t) => { slider.position.z = -0.36 * t; slider.position.x = -0.004 - 0.0045 * Math.min(1, t * 8); } });
-  registerInteractable(slider, { id: 'truck.rearSlider', label: 'Power rear slider', group: G, action: () => act.slider.toggle(), state: () => (act.slider.isOpen ? 'Open' : 'Closed'), verb: () => (act.slider.isOpen ? 'Close' : 'Open') });
+  registerInteractable([slider, interior.sliderSwitch], { id: 'truck.rearSlider', label: 'Power rear slider', group: G, action: () => act.slider.toggle(), state: () => (act.slider.isOpen ? 'Open' : 'Closed'), verb: () => (act.slider.isOpen ? 'Close' : 'Open') });
 
   // --------------------------------------------------- console, visors, glovebox
   act.console = new Actuator({ duration: 0.8, ease: ease.out, apply: (t) => { interior.consoleLid.rotation.z = t * 1.7; }, onArrive: (tg) => { if (tg < 0.5) playSfx('thunk', interior.consoleLid, { zone: 'cab', volume: 0.6 }); } });
   registerInteractable(interior.consoleLid, { id: 'truck.console', label: 'Center console lid', group: G, action: () => act.console.toggle(), state: () => (act.console.isOpen ? 'Open' : 'Closed'), verb: () => (act.console.isOpen ? 'Close' : 'Open') });
+  act.media = new Actuator({ duration: 0.7, ease: ease.inOut, apply: (t) => { interior.mediaDoor.position.set(...interior.mediaDoor.userData.travel.map((v) => v * t), 0); }, onArrive: () => playSfx('click', interior.mediaDoor, { zone: 'cab', volume: 0.5 }) });      // it stands open at first, as in the photos: 1 is shut
+  registerInteractable(interior.mediaDoor, { id: 'truck.mediaBin', label: 'Media bin (charging pad)', group: G, action: () => act.media.toggle(), state: () => (act.media.isOpen ? 'Closed' : 'Open'), verb: () => (act.media.isOpen ? 'Push open' : 'Close') });
+  // the covers of the two outlets; the 12 V one stands open for the camera monitor's plug (7874, 7875)
+  interior.outlets.o12.rotation.x = -1.56; registerInteractable(interior.outlets.o12, { id: 'truck.outlet.12V', label: '12 V outlet', group: 'Truck Dash', enabled: () => 'The backup camera monitor is plugged in here.', action: () => {}, state: () => 'In use', verb: () => 'Cover' });
+  act.o110 = new Actuator({ duration: 0.4, ease: ease.out, apply: (t) => { interior.outlets.o110.rotation.x = -1.66 * t; }, onArrive: () => playSfx('click', interior.outlets.o110, { zone: 'cab', volume: 0.4 }) });
+  registerInteractable(interior.outlets.o110, { id: 'truck.outlet.120V', label: '120 V outlet cover (400 W)', group: 'Truck Dash', action: () => act.o110.toggle(), state: () => (act.o110.isOpen ? 'Open' : 'Closed'), verb: () => (act.o110.isOpen ? 'Close' : 'Open') });
+  act.glasses = new Actuator({ duration: 0.6, ease: ease.out, apply: (t) => { interior.glassesHolder.rotation.y = -0.62 * t; }, onArrive: (tg) => { if (tg < 0.5) playSfx('click', interior.glassesHolder, { zone: 'cab', volume: 0.5 }); } });
+  registerInteractable(interior.glassesHolder, { id: 'truck.glassesHolder', label: 'Glasses holder', group: G, action: () => act.glasses.toggle(), state: () => (act.glasses.isOpen ? 'Open' : 'Closed'), verb: () => (act.glasses.isOpen ? 'Close' : 'Open') });
   // The mirror in each visor: nothing of it is drawn while the visor is up, its picture only while the visor is down and the lid open. Folding the visor up shuts the lid on the way. It swings a little past upright, so that the glass looks at the eyes of whoever sits there
   interior.visors.forEach((v, i) => {
     const k = i ? 'right' : 'left', who = i ? 'Passenger' : 'Driver', { g: mirror, lid, glass } = interior.vanities[i]; let down = 0, open = 0;
@@ -150,7 +169,6 @@ export function buildControls(app, root, parts) {
     brakeEB: 0, lastThr: 0, accSince: -99, currentGear: 1, ebEnabled: true,
   };
   const ignitionOn = () => E.state !== 'off';
-  const accessoryDelay = () => false;
   const running = () => E.state === 'running';
   // displays wake like the real truck: ignition/accessory on, or the cab occupied / driver's door opened
   const displaysOn = () => ignitionOn() || app.mode === 'seat' || doorOpen('fl') || doorOpen('fr');
@@ -243,11 +261,28 @@ export function buildControls(app, root, parts) {
     action: () => { lighting.toggleCargo(); playSfx('switch', interior.controls.cargoBtn, { zone: 'cab' }); },
     state: () => (lighting.st.cargo ? 'On' : 'Off'), verb: () => (lighting.st.cargo ? 'Turn off' : 'Turn on'),
   });
-  const dome = createLight({ id: 'truck.dome', label: 'Dome light', group: GL, parent: root, kind: 'point', position: [1.95, D.roofRailY - 0.06, 0], intensity: 1.6, distance: 3, color: 0xfff1dc, lenses: [interior.lamps.dome], lensGlow: 4 });
-  const map = createLight({ id: 'truck.mapLights', label: 'Map lights', group: GL, parent: root, kind: 'point', position: [3.215, 1.800, -0.012], intensity: 1.2, distance: 2.2, color: 0xfff1dc, lenses: [interior.lamps.mapL, interior.lamps.mapR], lensGlow: 5 });
-  // courtesy: dome on when any door opens
-  let domeAuto = false;
+  for (const [k, who, key] of [['L', 'Left', interior.keys.spotLeft], ['R', 'Right', interior.keys.spotRight]]) registerInteractable(key, { id: 'truck.spotLamp.' + (k === 'L' ? 'left' : 'right'), label: `${who} mirror spot lamp`, group: GL, action: () => { lighting.toggleSpot(k); playSfx('switch', key, { zone: 'cab' }); }, state: () => (lighting.st.spot[k] ? 'On' : 'Off'), verb: () => (lighting.st.spot[k] ? 'Turn off' : 'Turn on') });
+  registerInteractable(interior.keys.tailgate, { id: 'truck.tailgate', label: 'Tailgate (press twice)', group: G, enabled: () => 'The tailgate is off: the camper stands in the bed.', action: () => {}, state: () => 'Taken off', verb: () => 'Open' });
+  const dome = createLight({ id: 'truck.dome', label: 'Rear lamp (over the bench)', group: GL, parent: root, kind: 'point', position: [1.95, D.roofRailY - 0.06, 0], intensity: 1.6, distance: 3, color: 0xfff1dc, lenses: interior.lamps.dome, clickTargets: [...interior.lamps.dome, interior.overhead.rear], lensGlow: 4 });
+  // each map lamp is worked by itself, by its key or by pressing the lens; one real lamp between the two gives the light of either or both
+  const map = createLight({ id: 'truck.mapLights', parent: root, kind: 'point', position: [3.215, 1.800, -0.012], intensity: 1.2, distance: 2.2, color: 0xfff1dc, register: false }), over = interior.overhead;
+  const spots = [['left', 'Driver map lamp', interior.lamps.mapL, over.mapLeft], ['right', 'Passenger map lamp', interior.lamps.mapR, over.mapRight]].map(([k, label, lens, key]) => {
+    const fx = createLight({ id: 'truck.mapLamp.' + k, kind: 'none', color: 0xfff1dc, lenses: [lens], lensGlow: 5, register: false });
+    registerInteractable([lens, key], { id: 'truck.mapLamp.' + k, label, group: GL, action: () => { click(key); light(fx, !fx.on); }, state: () => (fx.on ? 'On' : 'Off'), verb: () => (fx.on ? 'Turn off' : 'Turn on') }); return fx;
+  });
+  function light(fx, on) { fx.set(on); const n = spots.filter((q) => q.on).length; if (n) map.dim = n / 2; map.set(n > 0); }
+  const click = (key) => playSfx('switch', key, { zone: 'cab', volume: 0.5 }), all = () => dome.on && spots.every((q) => q.on);
+  registerInteractable(over.allLamps, { id: 'truck.allLamps', label: 'All interior lamps', group: GL, action: () => { click(over.allLamps); const on = !all(); domeAuto = false; dome.set(on); spots.forEach((q) => light(q, on)); }, state: () => (all() ? 'On' : 'Off'), verb: () => (all() ? 'Turn off' : 'Turn on') });
+  // Ice-blue lamps under the dash, one over each footwell: at night they light liners, shoe and the console's side (0119), with a door open and the ignition on they make the brake pedal shine blue (5490, 5491).
+  // Their place behind the knee panel's lower edge is inferred; the manual (p. 119) switches them in SYNC's settings
+  const foot = [[3.585, 1.050, -0.500], [3.600, 0.985, 0.470]].map(([x, y, z], i) => createLight({ id: 'truck.footwell' + (i ? 'R' : 'L'), parent: root, kind: 'spot', position: [x, y, z], target: [x - 0.10, 0.80, z], color: 0x9fdcec, intensity: 0.032, distance: 1.1, angle: 1.25, penumbra: 0.7, register: false })); let ambient = true, footDim = -1;
+  registerInteractable([], { id: 'truck.ambient', label: 'Ambient lighting (footwells)', group: GL, action: () => { ambient = !ambient; }, state: () => (ambient ? 'On' : 'Off'), verb: () => (ambient ? 'Turn off' : 'Turn on') });
+  // courtesy: dome on when any door opens, unless the driver has switched that off
+  let domeAuto = false, follow = true;
+  registerInteractable(over.doorLamp, { id: 'truck.doorLamp', label: 'Lamps follow the doors', group: GL, action: () => { click(over.doorLamp); follow = !follow; }, state: () => (follow ? 'On' : 'Off'), verb: () => (follow ? 'Turn off' : 'Turn on') });
   registerInteractable(interior.syncScreen, { id: 'truck.sync', label: 'SYNC screen (tap to change page)', group: G, action: () => { if (!ignitionOn()) { flash('Screen is off — ignition is off.'); return; } interior.screens.nextPage(); playSfx('beep', interior.syncScreen, { zone: 'cab', volume: 0.4 }); }, state: () => (ignitionOn() ? 'On' : 'Off'), verb: () => 'Next page' });
+
+  const keys = buildCabinKeys(app, { interior, cab, engine: { ignition: ignitionOn, running, gear: () => E.gear } });
 
   // ----------------------------------------------------------------- loop
   function update(dt) {
@@ -291,7 +326,8 @@ export function buildControls(app, root, parts) {
     if (interior.gasPedal) interior.gasPedal.rotation.z = -0.52 - E.throttle * 0.20;
     if (interior.startCapMat) interior.startCapMat.emissiveIntensity = (ignitionOn() ? 1 : 0.12) * interior.screens.dim * (app.isNight ? 1 : 0.6);
     if (interior.labelMat) interior.labelMat.emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;
-    if (interior.ebLed) interior.ebLed.material.emissiveIntensity = ignitionOn() && E.ebEnabled ? interior.screens.dim * (app.isNight ? 0.9 : 0.4) : 0;      // as bright as the legends beside it
+    if (lampMat()) lampMat().emissiveIntensity = ignitionOn() ? interior.screens.dim * (app.isNight ? 1.1 : 0.8) : 0;      // the keys' lamps: a little brighter than the legends beside them (0119)
+    setLamp('exh', ignitionOn() && E.ebEnabled); for (const m of ['off', 'parking', 'auto', 'on']) setLamp('head' + m, ignitionOn() && lighting.st.headlights === m); keys.update(dt);
     const shake = running() ? (0.0004 + E.throttle * 0.0007) * Math.sin(E.t * (E.rpm / 60) * 2 * Math.PI) : 0;
     front.hoodPivot.position.y = front.hoodRestY + shake; { const seen = front.hoodPivot.rotation.z > 0.002 || !!app.explode?.active; if (seen !== underSeen) front.hoodUnder.show(underSeen = seen); }      // its underside is drawn only while it can be seen
     // running boards: delayed retract once every door is shut
@@ -300,7 +336,8 @@ export function buildControls(app, root, parts) {
       if (retractIn <= 0) { retractIn = 0; if (boardMode === 'auto' && !anyDoorOpen()) { boardsWant = 0; for (const side of ['left', 'right']) boardAct[side].set(0); } }
     }
     // courtesy dome light
-    const anyDoor = anyDoorOpen();
+    { const to = ambient && (ignitionOn() || anyDoorOpen()) ? lampDaylight() * (ignitionOn() && !anyDoorOpen() ? 0.45 : 1) * (0.4 + 0.6 * app.devices.cab.dim / 6) : 0; if (Math.abs(to - footDim) > 0.004) { footDim = to; for (const f of foot) { f.dim = to; f.set(to > 0); } } }
+    const anyDoor = follow && anyDoorOpen();
     if (anyDoor && !dome.on) { dome.set(true); domeAuto = true; }
     if (!anyDoor && domeAuto) { dome.set(false); domeAuto = false; }
   }
