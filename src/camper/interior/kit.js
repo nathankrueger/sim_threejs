@@ -104,7 +104,7 @@ function stripeTex() {
 
 /** Solid Greystokes oak: doors, drawer fronts, frames, trim. */
 export const wood = () => mat('greystokes');
-/** The same oak, stained darker: round the bed opening (3085). */
+/** The same oak, stained darker: faces of the upper cabinets (6178, 2340, 5576). */
 export const woodDark = () => mat('greystokesDark');
 /** The darker ply behind them: face frames, end panels, big walls (2340, 3103, 3104). */
 export const ply = () => mat('greystokesPly');
