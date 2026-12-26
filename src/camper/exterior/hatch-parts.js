@@ -42,10 +42,10 @@ function openBead(w, h, r, d, z, q, s, [top, bot]) {
   const P = outline(w, h, r, 8).filter(([x]) => x * s > Math.min(top, bot)).map(([x, y, c, n]) => new THREE.Vector3(x + c * d, y + n * d, z)).sort((a, b) => b.y - a.y || (a.x - b.x) * s), T = P[0], B = P[P.length - 1];
   return pipe([new THREE.Vector3(s * top, T.y, z), ...P, new THREE.Vector3(s * bot, B.y, z)], q, 10);
 }
-/** Hand-smoothed strip of sealant round a part (3060, 3061, 5662): `band` wide and a millimetre high, its outer edge a little uneven, a shade darker than the paint. */
+/** Hand-smoothed strip of sealant round a part (3060, 3061, 5662): `band` wide and a millimetre high, its outer edge a hair uneven (twice as much read as a wavy joint in low light: 6070 shows an even line), a shade darker than the paint. */
 export function sealantRing(w, h, r, { band = 0.0038, high = 0.0010, seed = 1, arc = 10 } = {}) {
   const O = outline(w, h, r, arc, 0.018), n = O.length, pos = [], nor = [], idx = []; let s = 0;
-  O.forEach(([x, y, c, q], i) => { const p = O[(i + n - 1) % n]; s += i ? Math.hypot(x - p[0], y - p[1]) : 0; const k = 1 + 0.16 * Math.sin(s * 118 + seed) + 0.12 * Math.sin(s * 187 + seed * 2.7), out = band * k;
+  O.forEach(([x, y, c, q], i) => { const p = O[(i + n - 1) % n]; s += i ? Math.hypot(x - p[0], y - p[1]) : 0; const k = 1 + 0.07 * Math.sin(s * 118 + seed) + 0.05 * Math.sin(s * 187 + seed * 2.7), out = band * k;
     for (const [d, z, nz] of [[-0.0004, high, 0.96], [out * 0.55, high * 0.72, 0.93], [out, -0.0003, 0.90]]) { const l = Math.sqrt(1 - nz * nz); pos.push(x + c * d, y + q * d, z); nor.push(c * l, q * l, nz); } });
   for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k, e = ((i + 1) % n) * 3 + k; idx.push(a, a + 1, e, e, a + 1, e + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
