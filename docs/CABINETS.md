@@ -83,7 +83,8 @@ The bath's dinette-facing wall has no cabinet, only wallpaper and controls (3065
 - The low part stands 3 cm behind the fridge column. In that step one sees the partition's white paper, on its edge a strip of oak, both down to the floor (5576, 2817, 3103).
 - Two boards at the foot: the sink's, and one from there to the partition that carries the drawer under the oven. Between them a fine seam (3103).
 - Inside the sink cabinet the floor is flat and just above the camper's floor (user).
-- Round floor vent under the oven drawer (3101). 3103 also shows one on the panel under the left sink door; the user says there is none, so it is left out.
+- Two round floor vents of the same size: under the oven drawer (3101, 5576) and on the panel under the left sink door (3103; the user first said there is none, then to put it back, 2026-12-23).
+- Between the oven's door and the drawer below it 13 cm of plain dark panel (5576, 3101, 2817).
 - Drawers run on slim zinc slides along the lower edge of their sides; pulled out, a middle piece shows half the way (3108).
 - Roller catches with a small strike on the back of the door: pantry (3108), wardrobe (3071), lift-up doors (3091, 3109), closet beside the bed (3081), cubby under the TV (3080); a brown one in the remote cubby (3070). No photo shows the others from behind: left out there.
 - Over the hood: the small door ends at y 3.082, the hood's steel lip runs from 3.024 to 3.065 and its underside falls 7.3 cm from there to the wall (6178, 3091).

@@ -62,10 +62,10 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Nose valance | from wall to wall, ends cut square on the side walls, upper corners in the corner of wall and ceiling (owner, 662; 3079). Upper edge along the ceiling: 3.152 to 3.160 measured, built 3.165 in the middle, 3.140 at 1 m, 3.131 at the ends (|z| 1.160): the roof's rounded edge outside leaves no more height there, and beside the ends the wall leans in by 1.7 cm (`noseLean`). Upper edge at x 2.776, leaning forward toward its lower edge. Black down to 3.078, arched from 0.62 m outward to 2.985 at the walls; the grey board behind it ends level at 3.00. White bead 8.5 mm along the joints ceiling/wall and slope/wall (3079, 3083) | 3085 (upper and lower edges point by point), 8408 (buttons, arch), 3079 and 3083 (how it leans, its ends on the walls), owner's picture 662 | A |
 | Platform under the dinette, front step | 1.608 and 1.652 | 3104, 3095 | A |
 | Bench deck, cushion, table top | 2.003, 2.095, 2.355 | 3077, 2340, 5576, 1488 | A |
-| Counter top | 2.335 | 3101, 5576, 6178 | A |
+| Counter top | 2.342 (it had been taken as 2.335 from 3101, 5576, 6178) | its front edge unrolled out of 3096, 2338, 6178, 5576: 2.344; the mosaic's foot in 2817, 5576, 3098: 2.341, 7879: 2.352; strip beside the range in 3101: 2.340; only on 2.342 to 2.346 do four photos give the sink's rim the same size | A |
 | Kitchen uppers | 2.940 to 3.290 | 3096, 3085, 6178 | A |
 | Dinette uppers, doors from the walls and between them | 13.3 cm from the rear wall, 13.7 from the front one, 11.2 between the doors; both doors 78.5 wide, 12 mm larger than their openings on every side | 2340, 3103, 3077 (rear 12.5 to 13.5); 1488, 3077, 3109 (front 13.8); 3103, 1488, 3077 (between them 10.6 to 11.2) | A |
-| Water-heater panel | 8.5 x 7 cm, middle at x 0.710, y 2.258 | 3096, 2338, 6178 | A |
+| Water-heater panel | 8.5 x 7 cm, middle at x 0.702, y 2.2625; sticker's middle 54 mm lower | 3096, 2338, 6178 | A |
 | Baskets of the spice rack | 0.165, 0.470 and 0.870 above the cabinet's floor | 3072 | C |
 | Fridge | 1.850 to 3.280 | 6518, 5576, 3108 | A |
 | Fridge, gap between its doors | 2.755 (was 2.792) | 6518 (2.748), 5576 (2.757), maker's picture (2.755), 3108 (2.775) | A |
@@ -86,7 +86,9 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Wall with the clock | x -0.636 | 3065, 3066, 2340 | A |
 | Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
-| Range, sink cut-out | x -0.386 to 0.191, 0.229 to 0.690 | 3096, 3098, 6178, 3101 | A |
+| Range | x -0.363 to 0.191 (its frame; middle -0.086, read again beside the simulator through the same cameras) | 3098, 3099, 3100, 2338, 2817 | A |
+| Sink | rim x 0.235 to 0.757, z 0.578 to 1.106 (522 x 528 mm); bowl 0.260 to 0.731, 0.603 to 1.015, 123 mm deep, drain 0.482, 0.852 | the rim unrolled onto the counter's plane out of 3097, 2817, 3091, 5576: they agree within 5 mm; depth from the leaning walls and the strainer's flange (3097) | A; depth B |
+| Tap, heights over the rim | axis x 0.489, z 1.050; cone's seam 142, middle of the arch 386, barrel 92, its end 83 beside the axis; head's joint 232 in front and 265 high, its foot 178, leaning out by 9 degrees; lever's tip 63 in front and 82 high | rays of 3096, 3097, 3101, 6178, 5576, 3091 laid through each other: they pass within 2 to 9 mm | A |
 | Benches and table | x -0.636 to -0.040, table to 0.731, front bench to 1.305; the table's front edge stands 3 cm over the benches | 3077, 3095, 3104 | A |
 | Table's support (Cass Hudson "Dream Dinette", sticker) | wooden box on the wall 50.5 cm wide, 4.4 deep, its cap 2.199 to 2.2195; cream frame 39.5 cm wide, deck to 2.1625, 2.2 deep, window 1.680 to 2.088; the plate that slides in it 37 cm wide, 2.31 to 1.977 with the table up, 35 cm lower as a bed; leg 84 cm, slide under the table 52 cm in front of its foot (up) and 78 cm (down) | 3095, 3102, 3104 (they agree within 5 mm), 3110 | A |
 | Aisle face of benches and spice cabinet | z -0.188 | 3104, 3105, 3095, 3072, 3103 | A |
@@ -139,6 +141,14 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | 120 V outlet on the passenger's wall | middle x 0.015, y 1.612; 12 x 7.7 cm; stands out 25 to 31 mm along its top edge, 14 to 22 mm at the lower one (one reading of 27) | 3128, 6070, 9458, 5546 | A |
 | Speaker outside, both alike | ring 15.4 cm across, grille 12 cm with twelve slots 9.6 mm apart, round bars at 23.5 and 11 mm from the middle, screws 65 mm from it | 2824 (slots counted), 5546, 9458 | A |
 | Cutting board on the sink | 523 x 440 mm, 13.5 thick on a dark layer of 4, corners 40 round; groove 10 wide, its middle 14.5 inside the edge, round the slot in a bow up to 78 from the front edge; slot 49 x 27, its middle 47 from the front edge | one rectangle fitted to 3096, 2338 and 2796, 8 mm rms (it lay a little differently each time) | B |
+| Range, from a zero 4.5 mm under the counter's top down | knob panel 0.025 to 0.095, its middle at z 0.488; door 0.105 to 0.383; mouth 0.147 to 0.358, 416 wide; underside 0.404; drawer below 0.513 to 0.747 (x -0.360 to 0.185) | 3101 and 5576 (door open), 2817 (shut), within 1.5 cm | A |
+| Low fronts (x, y of their outlines, plane z 0.509) | sink's tilt-out front 0.2195 to 0.6445, 2.206 to 2.307, its pull's feet at 2.276; doors 0.225 to 0.733, top 2.191; forward drawer 0.792 to 1.238, 2.1445 to 2.3005, pull 2.223 | 6178, 2338, 5576, 3096 unrolled, within 5 mm | A |
+| Knobs of the range | stand 34 mm out of the panel: collar 8.7, ring 2.4, skirt 8.2, grip 15; middles 107, 90, 90, 90 mm apart, 63 mm under the range's zero | 3099 from straight above, 3098; 3101, 6178 unrolled onto the panel's plane | A |
+| Oven door, inner side, from its foot | raised frame 424 x 206 from 32 up, glass 384 x 162, clear part 360 x 139; eight holes at 17, 42 apart; screws at 123 and 239, 241 from the middle; slots for the hinges at 240 | 3101, 5576 | B |
+| Cooktop frame | tube 26.5 wide, 27.5 high round three sides; low ledge in front 19.5 under the counter, 38 deep; the bar over it belongs to the front pane, 25 high | 3098, 2796, 2338, 2817, 7879 | A |
+| Front edge of the counter | oak strip cut at 45 degrees, 4.4 leg; laminate below it 23; board 4 to 5 | 3096, 2817 | A |
+| Wall under the radio (z, y) | outlet 70 x 114, middle 0.834, 2.4995; Station 106 x 43.5, middle 0.942, 2.5255, sockets 44 apart; rack 0.8785 to 1.178, 2.370 to 2.465, 93 deep, 28 over the counter | 4465, 3101, 2796, 2338, 6178, within 5 mm | A |
+| Paper towel holder | plates 54.5 x 131, middles x 0.7535 and 1.1625, y 2.835; arms reach 67.5; dowel 19 thick, y 2.8455; the roll's tube hangs on it | 2338, 3096, 6178, within 2 mm | A |
 | Cooktop grate, side bars' lower stretch | from 168 to 231.6 mm behind the back edge, 3.6 lower, slopes 5 long | 3100 | B |
 | Badge "Limited Edition" | 30.4 x 10.1 cm, middle x -1.257, y 2.593 | 2824 | A |
 | Antenna | x 1.590 | 9458, 1518, 5614 | B |

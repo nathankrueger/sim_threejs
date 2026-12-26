@@ -44,7 +44,7 @@ export function buildFridge(ctx) {
   const run = makeRun(root, '-z', K.KF);
   const [wx0, wx1] = KITCHEN.fridgeX;
   const x0 = -wx1 + 0.008, x1 = -wx0 - 0.008;    // local x
-  const yb = K.CT - 0.480, yt = K.CT + 0.939;     // tall 2-door, nearly to the ceiling (3108), its foot well above the floor (6518)
+  const yb = 1.855, yt = 3.274;     // tall 2-door, nearly to the ceiling (3108), its foot well above the floor (6518)
   const D = 0.56;
   const split = 2.755;                               // the gap between the doors: 6518, 5576 and the maker's picture agree within 5 mm
   const w = x1 - x0, cx = (x0 + x1) / 2;
