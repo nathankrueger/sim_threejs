@@ -156,8 +156,16 @@ export function cap(ring, dir) {
   for (let i = 0; i < ring.length; i++) idx.push(0, 1 + i, 1 + ((i + 1) % ring.length));
   return build(pos, nor, idx);
 }
-/** Round bead along (x, y, n) points. */
-export function bead(pts, r, { seg = 6, closed = false, tension = 0.1, per = 2 } = {}) {
+/** a path that is asked only at its own points: a tube along it has one ring at each of them */
+class Knots extends THREE.Curve {
+  constructor(P, closed) { super(); this.P = P; this.closed = closed; this.n = closed ? P.length : P.length - 1; }
+  at(i) { const n = this.P.length; return this.P[this.closed ? ((i % n) + n) % n : Math.min(n - 1, Math.max(0, i))]; }
+  getPointAt(t, out = new THREE.Vector3()) { return out.copy(this.at(Math.round(t * this.n))); }
+  getTangentAt(t, out = new THREE.Vector3()) { const i = Math.round(t * this.n); return out.subVectors(this.at(i + 1), this.at(i - 1)).normalize(); }
+}
+/** Round bead along (x, y, n) points. `rings`: one ring at each point, close together in the corners, far apart on straight runs; otherwise `per` rings a point, evenly spread. */
+export function bead(pts, r, { seg = 6, closed = false, tension = 0.1, per = 2, rings = false } = {}) {
+  if (rings) { const k = new Knots(pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2])), closed); return new THREE.TubeGeometry(k, k.n, r, seg, closed); }
   const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], -p[2])), closed, 'catmullrom', tension);
   return new THREE.TubeGeometry(c, Math.max(2, Math.round(pts.length * per)), r, seg, closed);
 }
