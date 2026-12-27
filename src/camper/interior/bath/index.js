@@ -1,6 +1,6 @@
 // Wet bath, driver-rear corner (3072–3075, 3093, 3094): the molded fiberglass unit (mold.js), its fixtures
-// (fixtures.js) and toilet (toilet.js) behind a wood-panelled wall. The SLIDING wood door runs in a two-track
-// wood sill at floor level, mirror in its upper part, under a black padded valance; it slides REARWARD to
+// (fixtures.js) and toilet (toilet.js) behind a wood-panelled wall. The SLIDING wood door runs on a
+// wood sill one steps over, mirror in its upper part, under a black padded valance; it slides REARWARD to
 // open. The tall spice cabinet is just forward of it. The dinette-facing wall is wallpaper (controls in panels.js).
 import * as THREE from 'three';
 import { mat, matTiled } from '../../../core/materials.js';
@@ -23,7 +23,7 @@ const BZ = -K.basement;
 export function buildBath(ctx) {
   const { app, root } = ctx;
   const G = 'Bath';
-  const B = BATH, FY = M.pan, SILL = 1.434, zF = K.dinetteAisleZ - 0.012;      // zF: the strip and post in front of the door, a centimetre behind the spice cabinet's frame (3094)
+  const B = BATH, FY = M.pan, SILL = M.sill, TRACK = 1.489, zF = K.dinetteAisleZ - 0.012;      // the sill's inner rail and the board the door runs on (solved from 3074, 3092 and 3094); zF: the strip and post in front of the door, a centimetre behind the spice cabinet's frame (3094)
   const wp = matTiled('wallpaper', 1, 1);
 
   // ---------------------------------------------------------------- walls (low parts stay inside the basement)
@@ -33,32 +33,36 @@ export function buildBath(ctx) {
   const zw = [B.z1 + 0.002, K.bathZ], woodWall = (xa, xb, ya, yb) => slab(root, [xa, ya, zw[0]], [xb, yb, zw[1]], ply(), { grain: 'y' });
   const top = K.ceil(0, K.bathZ) + 0.005, IN = 0.0015; woodWall(B.x0, B.door[0] - IN, K.F, top); woodWall(B.door[1] + IN, B.pantry[0], K.F, top); woodWall(B.door[0], B.door[1], B.doorTop, top);
   slab(root, [B.door[1] + 0.036, K.F, K.bathZ], [B.pantry[0] + 0.001, top, zF], ply(), { grain: 'y' }).name = 'bathStrip';      // plain strip in front of the door, up to the spice cabinet
-  slab(root, [B.door[0] - 0.03, SILL, K.bathZ], [B.door[0] + 0.004, B.doorTop, K.bathZ + 0.003], wood(), { grain: 'y' });
+  slab(root, [B.door[0] - 0.03, TRACK, K.bathZ], [B.door[0] + 0.004, B.doorTop, K.bathZ + 0.003], wood(), { grain: 'y' });
   // the doorway's sides, from the white unit to the door: a flat strip, a slim bead standing out, a wider strip, all of oak (3073: 1.4, 0.9 and 2.3 cm; 3074, 3094)
-  { const zi = B.z1 + DOORWAY.back, y0 = SILL + 0.006, h = B.doorTop - y0; for (const [x, q] of [[B.door[0], 1], [B.door[1], -1]]) { const strips = [[0, 0.014, 0.0012], [0.014, 0.023, 0.0040], [0.023, K.bathZ - zi, 0.0020]].map(([a, b, out]) => [boxGeo(out + IN, h, b - a, { grain: 'y', r: out > 0.003 ? 0.0014 : 0 }), [x + q * (out - IN) / 2, y0 + h / 2, zi + (a + b) / 2]]), m = new THREE.Mesh(mergeAt(strips), wood()); m.name = 'bathJamb'; m.castShadow = m.receiveShadow = true; root.add(m); } }
+  { const zi = B.z1 + DOORWAY.back, y0 = SILL, h = B.doorTop - y0; for (const [x, q] of [[B.door[0], 1], [B.door[1], -1]]) { const strips = [[0, 0.014, 0.0012], [0.014, 0.023, 0.0040], [0.023, K.bathZ - zi, 0.0020]].map(([a, b, out]) => [boxGeo(out + IN, h, b - a, { grain: 'y', r: out > 0.003 ? 0.0014 : 0 }), [x + q * (out - IN) / 2, y0 + h / 2, zi + (a + b) / 2]]), m = new THREE.Mesh(mergeAt(strips), wood()); m.name = 'bathJamb'; m.castShadow = m.receiveShadow = true; root.add(m); } }
   // the front post, with the groove the door's edge runs into behind a thin lip (3094)
   const zPost = zF - 0.004, lip = 0.0045;
   slab(root, [B.door[1] + 0.010, K.F, K.bathZ], [B.door[1] + 0.036, top, zPost - lip], wood(), { grain: 'y' }).name = 'bathPost'; slab(root, [B.door[1], K.F, K.bathZ], [B.door[1] + 0.0102, top, K.bathZ + 0.0008], lmat('edgeDark'), { tile: 1, cast: false }).name = 'bathPost'; slab(root, [B.door[1] - 0.002, K.F, zPost - lip], [B.door[1] + 0.036, top, zPost], wood(), { grain: 'y' }).name = 'bathPost';      // sharp-edged: a round edge left a slit beside the plain strip (test joints)
-  // two-track wood sill just above the carpet: inner rail, groove the door rolls in, right up to the wall behind the door (the pale floor looked through as a white line), outer rail
-  const sx1 = B.pantry[0] - 0.002, sx0 = B.x0 + 0.004;
-  slab(root, [B.door[0], K.F, B.z1 + DOORWAY.back - 0.012], [B.door[1], SILL + 0.006, K.bathZ + 0.004], wood()).name = 'bathSillInner';
-  slab(root, [sx0, K.F, K.bathZ + 0.0003], [sx1, K.F + 0.014, K.bathZ + 0.050], lmat('edgeDark')); slab(root, [sx0, K.F, K.bathZ + 0.050], [sx1, SILL - 0.010, K.bathZ + 0.066], wood()).name = 'bathSillOuter';
+  // The sill one steps over (3072, 3074, 3092, 3094; owner, 797: the pan's floor lies lower than what the door runs on): between the pan and the aisle a step of oak. Its inner rail stands 15 cm over the
+  // aisle's floor and 13 over the pan's, with the same strip, bead and strip on top as the doorway's sides; outside it, 6 cm lower, the board the door runs on, whose face goes straight down to the floor.
+  // Only beside the doorway, where the open door stands, a board as high as the inner rail keeps it in; it ends 3 cm into the doorway
+  const sx0 = B.x0 + 0.004, zi = B.z1 + DOORWAY.back;
+  slab(root, [B.door[0], K.F, zi - 0.001], [B.door[1], SILL - 0.0068, K.bathZ + 0.0002], wood()).name = 'bathSillInner';
+  { const strips = [[-0.0055, 0.014, 0.0000], [0.014, 0.023, 0.0028], [0.023, K.bathZ - zi + 0.0002, 0.0008]].map(([a, b, up]) => [boxGeo(B.door[1] - B.door[0], 0.0075 + up, b - a, { r: up > 0.002 ? 0.0014 : 0.0008 }), [(B.door[0] + B.door[1]) / 2, SILL + up - (0.0075 + up) / 2, zi + (a + b) / 2]]), m = new THREE.Mesh(mergeAt(strips), wood()); m.name = 'bathSillInner'; m.castShadow = m.receiveShadow = true; root.add(m); }
+  slab(root, [sx0, K.F, K.bathZ + 0.0003], [B.door[1] - 0.0002, TRACK, zF], wood(), { r: 0.0016 }).name = 'bathSillTrack';
+  slab(root, [sx0, K.F + 0.0062, zF + 0.0030], [B.door[0] + 0.031, SILL, zF + 0.0215], wood(), { r: 0.0020 }).name = 'bathSillGuard';
 
   // ---------------------------------------------------------------- the molded unit and everything mounted on it
   const RF = OPENINGS.roof.bathFan;
   buildMold(ctx, { door: B.door, doorTop: B.doorTop, fan: { x: RF.x, z: RF.z, half: 0.181 } });
   const fx = buildFixtures(ctx), drain = fx.drain;
-  walkable(app, [M.panX0, K.F, M.panZ0], [M.xR, M.pan, K.bathZ]);                                  // shower pan
+  walkable(app, [M.panX0, K.F, M.panZ0], [M.xR, M.pan, -0.292]); walkable(app, [B.door[0], K.F, -0.292], [B.door[1], SILL, zF]);      // shower pan; the sill
   walkable(app, [M.xL, K.F, M.zB], [M.panX0, M.ledge, M.zD]); walkable(app, [M.panX0, K.F, M.zB], [M.xR, M.ledge, M.panZ0]);   // platform: toilet leg, ledge
   solid(app, [B.x0, K.F, B.z1], [B.door[0], K.CEIL, K.bathZ]);
   solid(app, [B.door[1], K.F, B.z1], [B.pantry[0], K.CEIL, K.bathZ]);
   solid(app, [B.pantry[0], K.F, BZ], [K.bathX1, K.CEIL, zP]);
   solid(app, [M.xR, K.F, K.zL], [K.bathX1, K.CEIL, K.bathZ]);
   solid(app, [B.x0, K.F, K.zL], [M.xL, K.CEIL, B.z1]); solid(app, [M.xL, K.F, K.zL], [M.xR, K.CEIL, M.zB]);
-  solid(app, [-1.46, M.ledge, M.zB], [M.xR, M.counter, -0.665]); solid(app, [M.xL, M.ledge, M.zB], [-1.46, M.counter, -1.03]);   // vanity, soap ledge
+  solid(app, [-1.44, M.ledge, M.zB], [M.xR, M.counter, -0.800]); solid(app, [M.xL, M.ledge, M.zB], [-1.44, M.counter, -1.045]);   // vanity, soap ledge
 
   // ---------------------------------------------------------------- sliding door (mirror outside) under a black padded valance
-  const dW = B.door[1] - B.door[0] + 0.025, doorBot = K.F + 0.016, dH = B.doorTop - doorBot - 0.004;
+  const dW = B.door[1] - B.door[0] + 0.025, doorBot = TRACK + 0.003, dH = B.doorTop - doorBot - 0.004;
   const slider = new THREE.Group(); root.add(slider);
   const leaf = meshBox(dW, dH, 0.028, wood(), [0, 0, 0], { r: 0.004, grain: 'y' }); slider.add(leaf);
   const mLow = 2.565 - (doorBot + dH / 2), mh = dH / 2 - 0.010 - mLow, my0 = mLow + mh / 2, fz = 0.0175;      // the mirror ends 1.17 m over the floor, its upper end is behind the valance: no rail above it (3093, 3092)

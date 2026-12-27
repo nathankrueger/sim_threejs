@@ -70,7 +70,7 @@ function lowPart({ app, root }) {
   const well = hollowBox(base, sx0, sx1, sinkFloor, trayY[1], sinkDeep, { noTop: true, dip: { z: KITCHEN.sinkZ[0] - K.KB - 0.012, y: K.CT - 0.137, back: K.CT - 0.250 } });   // the back stops below the drain, which hangs over it
   // forward drawer bay: a thin deck over the propane locker (compartments.js, top 2.151), closed in front below the drawer box
   hollowBox(base, fx0, fx1, 2.1560, drawerY[1], K.zR - K.KB - 0.02, { t: 0.0045 });
-  slab(base, [fx0 - 0.004, drawerY[0] - 0.008, -0.031], [fx1 + 0.004, 2.1512, -0.0200], lmat('cabInterior'), { cast: false });
+  slab(base, [fx0 - 0.004, 2.1512, -0.031], [fx1 + 0.004, drawerY[0] - 0.008, -0.0200], lmat('cabInterior'), { cast: false });
   // under the sink: the trap (above the wing floor; no photo looks in here)
   { const abs = lmat('black'), px = -KITCHEN.drain[0], pz = K.KB - KITCHEN.drain[1], top = K.CT - 0.186, low = K.CT - 0.385, r = 0.034;
     const f = 0.030, pts = [[0, top, 0], [0, top - 0.040, f], [0, low, f], ...Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return [r - Math.cos(a) * r, low - Math.sin(a) * r, f]; }), [2 * r, low + 0.028, f], [2 * r, low + 0.045, f - 0.010], [2 * r, low + 0.045, -(sinkDeep - 0.013) - pz]];      // from the drain it bends forward, and the bow lies along the back, which stands right behind it

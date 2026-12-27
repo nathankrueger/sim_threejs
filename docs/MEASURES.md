@@ -93,6 +93,17 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Rear wall, front wall (room side) | x -2.065, 1.305 | 3067, 3085, 3091 | A |
 | Wall with the clock | x -0.636 | 3065, 3066, 2340 | A |
 | Bath doorway | x -1.495 to -0.980 (51.5 cm) | 3072, 3093, 3094 | B |
+| Wet bath: sill | inner rail's top 1.545 (white unit ends at z -0.285), board the door runs on 1.489, its face z -0.200 straight down to the floor, 2.4 cm of plank before the carpet; board that keeps the open door: as high as the inner rail, ends 3 cm into the doorway | 3072, 3074, 3092, 3094 solved together | B, heights within 2 cm |
+| Wet bath: pan | floor 1.412 (7.7 cm under the door's board: one steps over the sill); foot x -1.481 to -0.952, far side z -0.666; edge on the ledge x -1.527, z -0.756, ledge 1.625. Its far side fits exactly inside the 9 cm by which the basement is wider there outside | 3074 and 3094 agree within 4 mm; 9458, 5421 | B |
+| Wet bath: drain | x -1.005, z -0.361, rim 7.7 cm across | 3074, 3094 | A |
+| Wet bath: vanity | top 2.268, edge z -0.784 from x -1.28 forward, S-curve to the soap ledge at x -1.51; no lip: it rolls over (3 cm radius) and runs down to z -0.842 at the ledge; low boss at its front end, x -1.038 to -0.897, z to -0.786, top 1.657 | edge: 3074 and 3075 agree within 5 mm; foot and boss: 3073 and 3074 within 1 cm | A |
+| Wet bath: soap dish | tray x -1.769 to -1.545, z -1.130 to -1.058, six ribs every 36.8 mm, channel at x -1.5815 | 3074 and 3075 within 4 mm | A |
+| Wet bath: sink, faucet | rim's middle x -1.258, z -0.956, 35.6 x 24.2 cm; faucet's bar x -1.050, z -0.955 | 3074, 3075, 3073 | A |
+| Wet bath: aluminium strip | y 2.322, a screw every 6 in, one at x -1.184 | 3073, 3074, 3075 | A |
+| Wet bath: walls | front wall x -0.893, 45 degree corner 14 cm; door's wall z -0.290 | 3074, 3075 | B |
+| Medicine cabinet | door x -1.484 to -1.080, y 2.655 to 3.223; frame behind it y 2.689 to 3.197; boards' tops 2.796, 2.870, 3.020, floor 2.7175 | 3073, 3074, 3075 agree within 8 mm | A |
+| Hand shower | holder x -0.922, y 3.068, z -0.995; head's face -1.038, 3.231, -0.931; hose clip -0.968, 2.659, -1.045 | 3073, 3074, 3075 | A |
+| Towel | print's field 505 x 850 mm from z -0.493, y 3.100 | flattened out of 3073; 3074 agrees | A |
 | Wood of its sides, from the door to the white unit | 4.65 cm: strip 2.3, bead 0.9, strip 1.4 | 3073; 3094 gives 4.4 | B |
 | Toilet | lid's upper side 2.085, its rear edge x -1.82, 36 cm wide, about 45 long; sticker 12.5 cm across, its middle 23.5 cm from the hinge | 3073 with 3074 (their rays miss each other by 1 mm at the lid's corner) | B |
 | Fridge column, partition | x -1.046 to -0.432 | 5576, 6518, 3108 | A |
@@ -197,7 +208,7 @@ Behind the bumper one looks into a dark recess: the sill under the end of the be
 - Heights of the truck against the camper differ by up to 11 cm between trips (load, tyres). They are not errors of the camper.
 - The kitchen's aisle face comes out 1.5 cm nearer to the wall than modelled; left alone, the low drawers need the depth.
 - The rear wall's inside comes out at x -2.02 instead of -2.065, by one lock and one switch plate (C); left alone.
-- 3073, 3074 and 3075 (bath) are the least certain cameras inside: good to about 3 cm around the middle of the picture, wrong by up to 20 cm near its lower edge (3092 and 3094 from the aisle are right there). All three want the bath's ceiling 6 to 7 cm higher at the driver's wall than built (lamp and fan against the medicine cabinet); left alone, because the border between room and outdoors would have to follow. 3107 was solved again with the counter's front edge as a line; the first solution hung on the front wall alone and lay 11 cm too low.
+- 3073, 3074 and 3075 (bath) were wrong by up to 20 cm near their lower edge, because each had been given a lens of its own (2374 to 2435 pixels). All photos of that evening come from one lens (14 mm). Solved together with 3092 and 3094 and one lens of 2290 pixels they agree within a few pixels ("Wet bath" above). Heights near the floor still float together by up to 4 cm; the aisle's floor and the toilet's known height (18 in) hold them. Lamp and fan come out 3 cm higher than built; left alone, the roof's shoulder is right above. 3107 was solved again with the counter's front edge as a line; the first solution hung on the front wall alone and lay 11 cm too low.
 - The ceiling is not quite straight along the cabin. The roll's crease lies at y 3.40 by the clock, 3.37 under the air conditioner, 3.39 at x 0.8 and 3.43 at the front wall's room side (3085 and 3109 agree), but 3.39 on the wall's bed side (2802). Built is one height, 3.383. The rise in front would need a higher roof than the outside photos allow; so the dark strip over the front upper door is 2.5 cm high instead of 6.
 
 ## Measured, not yet built

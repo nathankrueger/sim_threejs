@@ -159,6 +159,8 @@ export function buildShell(app, group) {
   }
   // the sink cabinet goes down to the camper's own floor (kitchen/cabinets.js): its box replaces the wing floor and the basement wall there
   { const w = SINK_WELL, y1 = C.wingFloorY + 0.030, z0 = 0.505; addCut('sinkWell', [(w.x[0] + w.x[1]) / 2, (w.y0 + y1) / 2, (z0 + w.z) / 2], [(w.x[1] - w.x[0]) / 2, (y1 - w.y0) / 2, (w.z - z0) / 2], 0.001, 1); }
+  // and the wet bath's pan (interior/bath/mold.js): it reaches 9 cm further to the side than the aisle's floor, just as far as the basement gets wider there outside, and its flared upper edge lies on the wing floor
+  { const x = [-1.560, -0.860], cut = (name, y0, y1, z0, z1) => addCut(name, [(x[0] + x[1]) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [(x[1] - x[0]) / 2, (y1 - y0) / 2, (z1 - z0) / 2], 0.001, 1); cut('bathPan', C.floorY + 0.004, C.wingFloorY + 0.030, -0.7095, -0.570); cut('bathLedge', C.wingBottomY + 0.005, C.wingFloorY + 0.030, -0.800, -0.700); }
   app.pointInCut = pointInCut;                 // for the head-room map (core/headspace.js)
   buildInnerSkin(app, group);
   buildSeam(group);
@@ -403,7 +405,7 @@ function buildColliders(app) {
     B([C.rearWallX, C.wingBottomY, s > 0 ? hw - 0.06 : -hw], [C.frontWallX, C.roofY, s > 0 ? hw : -hw + 0.06], { walkable: false, name: 'sideWall' });
     B([C.frontWallX, C.caboverUndersideY, s > 0 ? hw - 0.06 : -hw], [C.noseTipX, C.roofY, s > 0 ? hw : -hw + 0.06], { walkable: false, name: 'sideWall' });      // the cabover hangs over the cab: under it you can walk up to the truck's doors
     // basement aisle walls inside
-    B([I.xRear, C.yB, s > 0 ? I.basementInnerHalf : -I.basementInnerHalf - 0.04], [I.xFront, C.wingFloorY, s > 0 ? I.basementInnerHalf + 0.04 : -I.basementInnerHalf], { walkable: false, name: 'basementWall' });
+    for (const [a, b, d] of s > 0 ? [[I.xRear, I.xFront, 0]] : [[I.xRear, -1.527, 0], [-1.527, -0.865, 0.088], [-0.865, I.xFront, 0]]) B([a, C.yB, s > 0 ? I.basementInnerHalf : -I.basementInnerHalf - d - 0.04], [b, C.wingFloorY, s > 0 ? I.basementInnerHalf + 0.04 : -I.basementInnerHalf - d], { walkable: false, name: 'basementWall' });      // behind the bath's pan it stands further out
   }
   // front lower wall (interior)
   B([I.xFront, C.yB, -hw], [C.frontWallX, C.caboverUndersideY, hw], { walkable: false, name: 'frontWall' });

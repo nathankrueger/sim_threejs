@@ -17,7 +17,7 @@ export const zoneUniforms = {
   lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   lzBathMin: { value: V3() }, lzBathMax: { value: V3() },
   lzNicheMin: { value: V3(9, 9, 9) }, lzNicheMax: { value: V3(9, 9, 9) },
-  lzWellMin: { value: V3(9, 9, 9) }, lzWellMax: { value: V3(9, 9, 9) },
+  lzWellMin: { value: V3(9, 9, 9) }, lzWellMax: { value: V3(9, 9, 9) }, lzPanMin: { value: V3(9, 9, 9) }, lzPanMax: { value: V3(9, 9, 9) },
   lzWin: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   lzExplode,
 };
@@ -39,6 +39,8 @@ uniform vec3 lzNicheMin;                   // the outdoor shower's box is let in
 uniform vec3 lzNicheMax;
 uniform vec3 lzWellMin;                    // the sink cabinet reaches down past the wing floor to the camper's own floor
 uniform vec3 lzWellMax;
+uniform vec3 lzPanMin;                     // and so does the wet bath's pan
+uniform vec3 lzPanMax;
 centroid varying vec3 vLzView;
 uniform float lzOutGain;
 uniform vec2 lzWallOut;                    // outer faces of the rear wall (x) and, at the seam, of the side walls (|z|), which lean in above it
@@ -64,7 +66,7 @@ int lzZoneW( vec3 w ) {
   if ( lzExplode > 0.5 ) return 0;
   vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz;
   if ( all( greaterThan( p, lzNicheMin ) ) && all( lessThan( p, lzNicheMax ) ) ) return 0;
-  if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
+  if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) || all( greaterThan( p, lzPanMin ) ) && all( lessThan( p, lzPanMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
   if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) + 4.4 * lzRim( p.z ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
        && dot( lzPlanes[ 1 ].xyz, p ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
   if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
@@ -110,8 +112,8 @@ export function placeZones(app) {
   Z.lzWing.value.set(C.wingBottomY + 0.014, C.basementHalfWidth - 0.010);
   ['kitchen', 'caboverRight', 'dinetteExit', 'caboverLeft'].forEach((k, i) => { const w = OPENINGS.windows[k], m = 0.08; Z.lzWin.value[i].set(w.x[0] - m, w.x[1] + m, w.y[0] - m, w.y[1] + m); });
   Z.lzWallOut.value.set(C.rearWallX + 0.006, BODY.seamHalf - 0.0105);
-  Z.lzWellMin.value.set(0.2030, C.floorY + 0.0050, 0.50); Z.lzWellMax.value.set(0.7540, C.wingBottomY + 0.05, 0.8740);      // the white skin round it is outdoors
-  Z.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); Z.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.306);   // the whole moulded room: a wall left out mirrors the brown kitchen
+  Z.lzWellMin.value.set(0.2030, C.floorY + 0.0050, 0.50); Z.lzWellMax.value.set(0.7540, C.wingBottomY + 0.05, 0.8740); Z.lzPanMin.value.set(-1.56, C.floorY + 0.0050, -0.7130); Z.lzPanMax.value.set(-0.855, C.wingBottomY + 0.05, -0.50);      // the white skin round it is outdoors
+  Z.lzBathMin.value.set(I.xRear, C.floorY - 0.05, I.zLeft); Z.lzBathMax.value.set(ZONES.wetBath.x[1] + 0.004, C.ceilingY + 0.02, -0.286);   // the whole moulded room: a wall left out mirrors the brown kitchen
   { const S = OPENINGS.compartments.shower; Z.lzNicheMin.value.set(S.x[0], S.y[0], -1.3); Z.lzNicheMax.value.set(S.x[1], S.y[1], -1.1500); }      // the bath's own liner starts at z −1.145
   const zc = TRUCK.bodyHalfWidthFront - 0.03;
   Z.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
@@ -134,8 +136,8 @@ const underNose = (p) => {
   return roof.x * p.x + roof.y * noseY(p) + roof.z * p.z + 4.4 * rim ** 2 < roof.w && chamfer.x * p.x + chamfer.y * p.y + chamfer.z * p.z + 0.40 * rim < chamfer.w;
 };
 export function zoneAt(p) {
-  const { lzBoxMin: { value: lo }, lzBoxMax: { value: hi }, lzWing: { value: wing }, lzWellMin, lzWellMax } = zoneUniforms;
-  if (between(p, lo[0], hi[0]) && inShell(p)) return p.y < wing.x && Math.abs(p.z) > wing.y && !between(p, lzWellMin.value, lzWellMax.value) ? 0 : 1;
+  const { lzBoxMin: { value: lo }, lzBoxMax: { value: hi }, lzWing: { value: wing }, lzWellMin, lzWellMax, lzPanMin, lzPanMax } = zoneUniforms;
+  if (between(p, lo[0], hi[0]) && inShell(p)) return p.y < wing.x && Math.abs(p.z) > wing.y && !between(p, lzWellMin.value, lzWellMax.value) && !between(p, lzPanMin.value, lzPanMax.value) ? 0 : 1;
   if (between(p, lo[1], hi[1]) && inShell(p) && underNose(p)) return 1;
   return between(p, lo[2], hi[2]) ? 2 : 0;
 }

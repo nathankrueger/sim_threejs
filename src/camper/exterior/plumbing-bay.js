@@ -42,7 +42,8 @@ export function plumbing(app, group) {
   const s = OC.plumbing, hw = (s.x[1] - s.x[0]) / 2, hh = (s.y[1] - s.y[0]) / 2;
   let lamp = null, blackV = null, greyV = null;
   const H = buildHatch(app, group, s, { id: 'plumbing', label: 'Plumbing / valve bay', hinge: 'left', depth: -BACK * G, r: 0.074, ledge: 0.034, flangeGrow: 0.044, openAngle: 2.2, bounce: 0.8, ownGloss: true,   // 3063, 3064: swings well past square; a wide landing, then the rubber
-    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G }, latches: [{ x: hw - 0.064, y: 0.087, tee: true, turn: 1.45 }, { x: hw - 0.064, y: -0.120 }],
+    box: { x0: X0 * G, x1: X1 * G, y0: FLOOR * G, y1: TOP * G, notch: { x: -0.232, y: 0.150, z: -0.455 } },      // the wet bath's pan comes down into its far upper corner (mold.js; inferred, no photo shows that corner)
+    latches: [{ x: hw - 0.064, y: 0.087, tee: true, turn: 1.45 }, { x: hw - 0.064, y: -0.120 }],
     beforeToggle: (act) => { if (act.target > 0.5 && blackV?.target > 0.5) { flash('The black tank valve is pulled out: push it closed first'); return false; } },
     onMove: (t) => { lamp?.fx.setDim(t > 0.01 ? 1 : 0); } });                 // shut, the lamp stays as it was switched, but no light may leave the bay
   { // sticker on the back of the door, near the hinge (3064)

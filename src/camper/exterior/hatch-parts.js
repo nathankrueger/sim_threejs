@@ -167,13 +167,15 @@ export function camLatch(zf, zb, { pad = true, tee = false, turn = 0, level = fa
   return { front, back };
 }
 
-/** Inside of a box seen from the opening (+z): four walls and a back, uv in metres. x0…y1 in the opening frame, from z0 back to z1. */
-export function boxInside(x0, x1, y0, y1, z0, z1) {
+/** Inside of a box seen from the opening (+z): four walls and a back, uv in metres. x0…y1 in the opening frame, from z0 back to z1. `notch` { x, y, z }: something of the room behind reaches into its far upper corner at x0: there the walls step back to x, y, z. */
+export function boxInside(x0, x1, y0, y1, z0, z1, notch = null) {
   const pos = [], nor = [], uv = [], idx = [], quad = (p, n, f) => { const b = pos.length / 3; for (const q of p) { pos.push(...q); nor.push(...n); uv.push(...f(q)); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
-  quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], (q) => [q[0], q[1]]);
+  const n = notch || { x: x0, y: y1, z: z1 }, B = (a, b, c, d, z) => quad([[a, c, z], [b, c, z], [b, d, z], [a, d, z]], [0, 0, 1], (q) => [q[0], q[1]]), U = (a, b, c, d, y) => quad([[a, y, c], [b, y, c], [b, y, d], [a, y, d]], [0, -1, 0], (q) => [q[0] + 0.62, q[2] + 0.43]), S = (a, b, c, d, x) => quad([[x, c, b], [x, c, a], [x, d, a], [x, d, b]], [1, 0, 0], (q) => [q[2] + 0.11, q[1] + 0.71]);
+  if (notch) { B(x0, x1, y0, n.y, z1); B(n.x, x1, n.y, y1, z1); B(x0, n.x, n.y, y1, n.z); U(n.x, x1, z1, z0, y1); U(x0, n.x, n.z, z0, y1); U(x0, n.x, z1, n.z, n.y); S(z1, z0, y0, n.y, x0); S(n.z, z0, n.y, y1, x0); S(z1, n.z, n.y, y1, n.x); }
+  else quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], (q) => [q[0], q[1]]);
   quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, 1, 0], (q) => [q[0] + 0.31, q[2] + 0.17]);
-  quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, -1, 0], (q) => [q[0] + 0.62, q[2] + 0.43]);
-  quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [1, 0, 0], (q) => [q[2] + 0.11, q[1] + 0.71]);
+  if (!notch) quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, -1, 0], (q) => [q[0] + 0.62, q[2] + 0.43]);
+  if (!notch) quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [1, 0, 0], (q) => [q[2] + 0.11, q[1] + 0.71]);
   quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [-1, 0, 0], (q) => [q[2] + 0.53, q[1] + 0.29]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   return g;

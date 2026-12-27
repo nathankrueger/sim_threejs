@@ -62,8 +62,9 @@ test('doors, drawer fronts and lids lie on their cabinets, not in them', { timeo
     ins.traverse((o) => { if (!o.isMesh || !shown(o)) return; for (let p = o; p; p = p.parent) if (movers.has(p)) return; for (const m of [o.material].flat()) m.side = THREE.DoubleSide; fixed.push(o); });
     const ray = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), L = THREE.MathUtils.lerp, e = 0.005;
     for (const [f, id, [X, Y, Z]] of fronts) {
-      f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi[Z] - min[Z], far = /medicine/.test(id) ? 7 : 3, back = {}, rim = {}; d.set(0, 0, 0); d[Z] = -1; d.transformDirection(f.matrixWorld);
-      const sides = (e2) => ({ left: (k) => [min[X] + e2, L(min[Y], hi[Y], k)], right: (k) => [hi[X] - e2, L(min[Y], hi[Y], k)], bottom: (k) => [L(min[X], hi[X], k), min[Y] + e2], top: (k) => [L(min[X], hi[X], k), hi[Y] - e2] });
+      f.geometry.computeBoundingBox(); const { min, max: hi } = f.geometry.boundingBox, t = hi[Z] - min[Z], far = /medicine/.test(id) ? 7 : 3, back = {}, rim = {}; d.set(0, 0, 0); d[Z] = -1; d.transformDirection(f.matrixWorld); const
+      over = /medicine/.test(id) ? [0.034, 0.026] : [0, 0], q = (e2, i) => (e2 > 0 ? e2 + over[i] : e2);      // that mirror stands over its frame below and above, with the wall behind it (3075)
+      const sides = (e2) => ({ left: (k) => [min[X] + e2, L(min[Y] + over[0], hi[Y] - over[1], k)], right: (k) => [hi[X] - e2, L(min[Y] + over[0], hi[Y] - over[1], k)], bottom: (k) => [L(min[X], hi[X], k), min[Y] + q(e2, 0)], top: (k) => [L(min[X], hi[X], k), hi[Y] - q(e2, 1)] });
       const cast = (at, k, on = fixed) => { const [u, v] = at(k); a[X] = u; a[Y] = v; a[Z] = hi[Z]; ray.set(a.applyMatrix4(f.matrixWorld), d); ray.far = 0.2; const h = ray.intersectObjects(on, false)[0]; return h ? (h.distance - t) * 1000 : Infinity; }, mid = (at) => [0.15, 0.32, 0.5, 0.68, 0.85].map((k) => cast(at, k)).sort((x, y) => x - y)[2];      // the middle one of five
       for (const [n, at] of Object.entries(sides(e))) back[n] = mid(at); for (const [n, at] of Object.entries(sides(-0.004))) rim[n] = mid(at);
       const say = (q) => Object.entries(q).map(([k, v]) => `${k} ${v === Infinity ? 'none' : v.toFixed(1) + ' mm'}`).join(', '), ok = Object.values(back).filter((g) => g > -0.05 && g < far);

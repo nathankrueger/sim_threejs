@@ -57,7 +57,7 @@ export function buildHatch(app, group, spec, opts) {
   const X0 = bx.x0 ?? -w / 2 + e, X1 = bx.x1 ?? w / 2 - e, Y0 = bx.y0 ?? -h / 2 + e, Y1 = bx.y1 ?? h / 2 - e;
   const throat = X0 > -w / 2 + e + 1e-4 || X1 < w / 2 - e - 1e-4 || Y0 > -h / 2 + e + 1e-4 || Y1 < h / 2 - e - 1e-4;
   const zT = own ? 0 : 0.0225; // the box starts where the moulded frame ends
-  if (!opts.noLiner) { const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner); }
+  if (!opts.noLiner) { const inner = new THREE.Mesh(boxInside(X0, X1, Y0, Y1, -zT, -depth, bx.notch), liner); inner.receiveShadow = true; inner.name = 'hatchLiner.' + opts.id; tub.add(inner); }
   if (throat && !own) { const tf = throatFace(w + 0.01, h + 0.01, X0, X1, Y0, Y1, -zT); if (tf) { const face = new THREE.Mesh(tf, liner); face.name = 'hatchThroat.' + opts.id; face.receiveShadow = true; tub.add(face); } }
   const lc = new THREE.Color(opts.lining ?? 0x2a2b2d), lip = own ? 0 : ledge, hb = registerBox(app, root, own ? own.light?.[0] ?? cw : w - 2 * lip, own ? own.light?.[1] ?? ch : h - 2 * lip, own ? { x0: -cw / 2, x1: cw / 2, y0: -ch / 2, y1: ch / 2, depth } : { x0: Math.min(X0, -w / 2), x1: Math.max(X1, w / 2), y0: Math.min(Y0, -h / 2), y1: Math.max(Y1, h / 2), depth }, opts.bounce ?? 0.13 + 0.5 * (lc.r + lc.g + lc.b) / 3, opts.ownGloss);
 

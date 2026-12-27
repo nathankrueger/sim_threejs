@@ -11,7 +11,7 @@ import { sys, has12V, addToTank, useFresh } from '../../../core/systems.js';
 import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { loft, join } from './parts.js';
 
-const RISE = 0.087;      // all heights below are those of the bowl: the pedestal reaches this much further down
+const RISE = 0.062;      // all heights below are those of the bowl: the pedestal reaches this much further down
 
 export function buildToilet(ctx, { x, z, floorY }) {
   const { app, root } = ctx;
@@ -95,7 +95,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
 
   let flushing = 0, rinse = false;
   registerInteractable([pedal, ped], {
-    id: 'bath.flush', label: 'Toilet flush pedal', group: G,
+    id: 'bath.flush', label: 'Toilet flush pedal', group: G, around: [ball, seal, well],      // the outline goes round the outlet's flap too: left out, a half circle ran across it (owner, 796)
     action: () => {
       if (flushing > 0) return;
       flushing = 0.0001;

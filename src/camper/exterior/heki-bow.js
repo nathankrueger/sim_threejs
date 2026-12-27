@@ -24,7 +24,7 @@ export function barGeo() {
     const t = i / NS; path.getPointAt(t, P); path.getTangentAt(t, T); const k = half(-P.x, 0.006, 0.040), rw = THREE.MathUtils.lerp(0.0039, BAR.r, k), rh = THREE.MathUtils.lerp(0.0080, BAR.h, k);      // flat toward the eye, round from the S on
     for (let j = 0; j <= NR; j++) { const a = j / NR * Math.PI * 2, c = Math.cos(a) * rw; pos.push(P.x - T.z * c, Math.sin(a) * rh, P.z + T.x * c); }
   }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }      // facing outward: turned round, one saw the tube's inside, and at the corner the arm's bore as a disc (owner, 795; tests/inside.test.mjs)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals();
   { const n = g.attributes.normal, v = V3(); for (let i = 0; i <= NS; i++) { const a = i * (NR + 1), b = a + NR; v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); } }
   const turned = (pts, n) => new THREE.LatheGeometry(pts.map(([q, y]) => new THREE.Vector2(q, y)), n);      // [radius, height], bottom to top
