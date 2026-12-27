@@ -215,13 +215,13 @@ export function duvet({ x0, top }) {
  * them and gathers a little toward the corners. Rings from the middle of the underside over the side to the middle of the top. (It was a box with rounded edges of two steps: owner, 776)
  */
 export function mattress(w, h, d) {
-  const RC = 0.075, top = 0.052, foot = 0.030, plan = [], per = 34, arc = 14;      // corners seen from above, rounding at the top and at the foot
-  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let i = 0; i <= arc; i++) { const a = (a0 + 90 * i / arc) * Math.PI / 180; plan.push([sx * (w / 2 - RC), sz * (d / 2 - RC), Math.cos(a), Math.sin(a)]); if (i === arc) { const [ex, ez] = a0 === 0 ? [-1, 1] : a0 === 90 ? [-1, -1] : a0 === 180 ? [1, -1] : [1, 1], A = plan.at(-1), B = [ex * (w / 2 - RC), ez * (d / 2 - RC), A[2], A[3]]; for (let k = 1; k < per; k++) plan.push([lerp(A[0], B[0], k / per), lerp(A[1], B[1], k / per), A[2], A[3]]); } }
-  const rings = [[RC * 0.98, -h / 2]]; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; rings.push([foot * (1 - Math.sin(a)), -h / 2 + foot * (1 - Math.cos(a))]); } for (let i = 1; i < 8; i++) rings.push([0, lerp(-h / 2 + foot, h / 2 - top, i / 8)]); for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; rings.push([top * (1 - Math.cos(a)), h / 2 - top + top * Math.sin(a)]); } rings.push([RC * 0.98, h / 2 + 0.0008]);
+  const RC = 0.075, top = 0.052, foot = 0.030, plan = [], arc = 12, near = [0.010, 0.020, 0.031, 0.043, 0.057, 0.074, 0.097, 0.130, 0.190, 0.300];      // corners seen from above, rounding at the top and at the foot; along a side the points crowd toward the corners, where the sheet gathers
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let i = 0; i <= arc; i++) { const a = (a0 + 90 * i / arc) * Math.PI / 180; plan.push([sx * (w / 2 - RC), sz * (d / 2 - RC), Math.cos(a), Math.sin(a)]); if (i === arc) { const [ex, ez] = a0 === 0 ? [-1, 1] : a0 === 90 ? [-1, -1] : a0 === 180 ? [1, -1] : [1, 1], A = plan.at(-1), B = [ex * (w / 2 - RC), ez * (d / 2 - RC), A[2], A[3]], L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (const k of [...near.map((q) => q / L), 0.36, 0.5, 0.64, ...near.map((q) => 1 - q / L).reverse()]) plan.push([lerp(A[0], B[0], k), lerp(A[1], B[1], k), A[2], A[3]]); } }
+  const rings = [[RC * 0.98, -h / 2]]; for (let i = 0; i <= 3; i++) { const a = i / 3 * Math.PI / 2; rings.push([foot * (1 - Math.sin(a)), -h / 2 + foot * (1 - Math.cos(a))]); } for (let i = 1; i < 4; i++) rings.push([0, lerp(-h / 2 + foot, h / 2 - top, i / 4)]); for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; rings.push([top * (1 - Math.cos(a)), h / 2 - top + top * Math.sin(a)]); } rings.push([RC * 0.98, h / 2 + 0.0008]);
   const n = plan.length, pos = [], uv = [], idx = [];
   rings.forEach(([inn, y]) => plan.forEach(([cx, cz, nx, nz], i) => {
-    const v = clamp((y + h / 2) / h, 0, 1), swell = 0.007 * Math.sin(Math.PI * v) ** 0.8, near = Math.exp(-(Math.min(Math.abs(Math.abs(cx) - (w / 2 - RC)), 1) + Math.min(Math.abs(Math.abs(cz) - (d / 2 - RC)), 1)) / 0.10), t = cx * nz - cz * nx + Math.atan2(nz, nx) * RC;
-    const pull = near * 0.0022 * Math.sin(t * 190 + 2.4 * vnoise(t * 9, v * 2)) * smooth(v, 0.10, 0.45) * (1 - smooth(v, 0.93, 1)) + 0.0020 * (vnoise(t * 5 + 3, v * 3 + 7) - 0.5), r = Math.max(0, RC - inn) + swell + pull;
+    const v = clamp((y + h / 2) / h, 0, 1), swell = 0.007 * Math.sin(Math.PI * v) ** 0.8, corner = Math.exp(-(Math.min(Math.abs(Math.abs(cx) - (w / 2 - RC)), 1) + Math.min(Math.abs(Math.abs(cz) - (d / 2 - RC)), 1)) / 0.10), t = cx * nz - cz * nx + Math.atan2(nz, nx) * RC;
+    const pull = corner * 0.0022 * Math.sin(t * 190 + 2.4 * vnoise(t * 9, v * 2)) * smooth(v, 0.10, 0.45) * (1 - smooth(v, 0.93, 1)) + 0.0020 * (vnoise(t * 5 + 3, v * 3 + 7) - 0.5), r = Math.max(0, RC - inn) + swell + pull;
     pos.push(cx + nx * r, y, cz + nz * r); uv.push(t, y + inn); }));
   for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
   for (const [k, y, up] of [[0, -h / 2, false], [rings.length - 1, h / 2 + 0.0008, true]]) { const c = pos.length / 3; pos.push(0, y, 0); uv.push(0, 0); for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; up ? idx.push(a, c, b) : idx.push(a, b, c); } }
@@ -269,7 +269,12 @@ export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz
     let y = sg * (t / 2 * f * soft) + pucker * sg; if (sg < 0) { const flat = -t / 2 * (1 - 0.30 * rest); if (y < flat) y = flat + (y - flat) * (1 - rest); }
     if (plush) y -= sg * f * 0.001 * (1 + Math.cos(v * b / PANEL * Math.PI * 2));
     pos.push(x, y, z); if (plush) uv.push(v * b, u * a); else uv.push(z, x); const q = (1 - 0.30 * Math.exp(-e / 0.035)) * (plush ? nap(x, z, sg) : 1); col.push(q, q, q);
-    if (i && j) { const o = sg > 0 ? 0 : (nx + 1) * W, A = o + (i - 1) * W + j - 1, B = A + 1, C = A + W, D = C + 1; if (sg > 0) idx.push(A, B, C, B, D, C); else idx.push(A, C, B, B, C, D); }
+    if (i && j && sg > 0) { const A = (i - 1) * W + j - 1, B = A + 1, C = A + W, D = C + 1; idx.push(A, B, C, B, D, C); }
+  }
+  // the lower face lies on the bed: half as fine, only at the seam it takes every point of the upper one, so nothing gapes (nx and nz are even)
+  for (let i = 0; i < nx; i += 2) for (let j = 0; j < nz; j += 2) {
+    const at = (x, z) => (nx + 1 + i + x) * W + j + z, round = [at(2, 2), ...(j + 2 === nz ? [at(1, 2)] : []), at(0, 2), ...(i ? [] : [at(0, 1)]), at(0, 0), ...(j ? [] : [at(1, 0)]), at(2, 0), ...(i + 2 === nx ? [at(2, 1)] : [])];
+    const n = round.length, s = round.indexOf(at(i ? 0 : 2, j ? 0 : 2)); for (let k = 1; k + 1 < n; k++) idx.push(round[s], round[(s + k) % n], round[(s + k + 1) % n]);      // a fan from the corner farthest from the seam
   }
   // sew the two faces together: the bottom's rim uses the top's rim points
   const o2 = (nx + 1) * W, rim = new Map(); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (!i || !j || i === nx || j === nz) rim.set(o2 + i * W + j, i * W + j); for (let k = 0; k < idx.length; k++) if (rim.has(idx[k])) idx[k] = rim.get(idx[k]);
@@ -287,5 +292,8 @@ export function pillow(w, d, t, { flange = 0, seed = 1, rest = 0.45, nx = 40, nz
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   if (twin) { const n = g.attributes.normal, q = new THREE.Vector3(), r = new THREE.Vector3(), [A, B, m] = twin; for (let k = 0; k < m; k++) { q.fromBufferAttribute(n, A + k).add(r.fromBufferAttribute(n, B + k)).normalize(); n.setXYZ(A + k, q.x, q.y, q.z); n.setXYZ(B + k, q.x, q.y, q.z); } }     // no crease where it closes
+  // the points the coarser lower face passes over are dropped
+  const used = new Map(), ix = g.index.array.map((k) => used.get(k) ?? (used.set(k, used.size), used.size - 1)); g.setIndex([...ix]);
+  for (const name of Object.keys(g.attributes)) { const q = g.attributes[name], out = new Float32Array(used.size * q.itemSize); for (const [from, to] of used) for (let c = 0; c < q.itemSize; c++) out[to * q.itemSize + c] = q.array[from * q.itemSize + c]; g.setAttribute(name, new THREE.Float32BufferAttribute(out, q.itemSize)); }
   return g;
 }

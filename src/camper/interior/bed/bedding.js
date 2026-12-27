@@ -19,6 +19,6 @@ export function buildBedding({ root }) {
   // two plump black shams, plush with thin quilting seams inside a loose flat border (user: a seam round the edge, no pleats, but texture), leaning back on two cream
   // sleeping pillows that lie flat against the nose (3083, 3085: cream shows in the gap between them)
   const black = clothMat('black'), cream = clothMat('cream');
-  [[-0.350, 4, 0.03], [0.345, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = place(root, pillow(0.44, 0.66, 0.165, { seed, rest: 0.8, nx: 72, nz: 88 }), cream, 'pillowBack'); q.rotation.set(0, yaw, 0.05); q.position.set(3.058, mTop + 0.072, z); });
-  [[-0.366, 3, 0.03], [0.372, 8, -0.04]].forEach(([z, seed, yaw]) => { const q = place(root, pillow(0.50, 0.70, 0.185, { seed, flange: 0.042, rest: 0.2, plush: true, nx: 64, nz: 80 }), black, 'pillow'); q.rotation.set(0, yaw, 0.74); q.position.set(2.868, mTop + 0.232, z); });
+  [[-0.350, 4, 0.03], [0.345, 9, -0.04]].forEach(([z, seed, yaw]) => { const q = place(root, pillow(0.44, 0.66, 0.165, { seed, rest: 0.8, nx: 60, nz: 72 }), cream, 'pillowBack'); q.rotation.set(0, yaw, 0.05); q.position.set(3.058, mTop + 0.072, z); });
+  [[-0.366, 3, 0.03], [0.372, 8, -0.04]].forEach(([z, seed, yaw]) => { const q = place(root, pillow(0.50, 0.70, 0.185, { seed, flange: 0.042, rest: 0.2, plush: true, nx: 56, nz: 68 }), black, 'pillow'); q.rotation.set(0, yaw, 0.74); q.position.set(2.868, mTop + 0.232, z); });
 }
