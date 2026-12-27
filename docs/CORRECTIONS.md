@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 480** · screenshots sent: **310** · videos sent: **4** · as of message 755, 2026-12-26 13:06
+**Fixes suggested by human: 505** · screenshots sent: **332** · videos sent: **4** · as of message 783, 2026-12-26 16:40
 
-That is 480 corrections in 755 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 429 of the 755 messages, or 57%, contain at least one.
+That is 505 corrections in 783 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 453 of the 783 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 464 |
+| fixed: the code, the notes or a commit shows it | 489 |
 | fixed?: probably, but nothing on record proves it | 15 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **480** |
+| **Total** | **505** |
 
 ## By day
 
@@ -30,33 +30,33 @@ How things are counted:
 | Wed 23 Dec | 363 | 152 | 245 |
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
-| Sat 26 Dec (until 13:06) | 16 | 11 | 11 |
-| **Total** | **755** | **310** | **480** |
+| Sat 26 Dec (until 16:40) | 44 | 33 | 36 |
+| **Total** | **783** | **332** | **505** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Camper shell, roof and trim | 50 | – |
+| Camper shell, roof and trim | 52 | – |
+| Truck body | 51 | – |
 | Cabinets and drawers | 49 | – |
-| Truck body | 47 | – |
 | Camera, walking, performance | 41 | 1 |
-| Lights and lighting | 37 | – |
+| Lights and lighting | 39 | – |
+| Bed and cabover | 38 | – |
 | Kitchen | 34 | – |
-| Bed and cabover | 30 | – |
 | Truck cab | 27 | – |
-| Buttons and controls (UI) | 24 | – |
-| Entry and screen door | 24 | – |
-| Windows and skylight | 21 | – |
+| Windows and skylight | 26 | – |
+| Buttons and controls (UI) | 25 | – |
+| Entry and screen door | 25 | – |
+| Dinette | 19 | – |
 | Bath | 17 | – |
-| Dinette | 17 | – |
 | Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
 | Build and hosting | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **480** | **1** |
+| **Total** | **505** | **1** |
 
 ## Repeat offenders
 
@@ -81,13 +81,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-37 of the 480 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+38 of the 505 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 36 times, in 36 messages. 23 of those messages contain a correction.
+"lol" was used 37 times, in 37 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -595,9 +595,34 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 478 | 12-26 12:45 | 749 | the button looks like this, not whatever you made. the handle comes under the button after it's depressed | Windows and skylight | fixed |
 | 479 | 12-26 13:03 | 750 | the blue light ont he backup camera should be a little more noticable | Camper shell, roof and trim | fixed |
 | 480 | 12-26 13:06 | 752 | why does the resolution drop with time? | Camera, walking, performance | fixed |
+| 481 | 12-26 15:56 | 756 | looks off. the button to release the handle is more oval than round, study the photos plz | Windows and skylight | fixed |
+| 482 | 12-26 15:57 | 757 | looks a littel jank | Windows and skylight | fixed |
+| 483 | 12-26 15:57 | 758 | looks off | Windows and skylight | fixed |
+| 484 | 12-26 16:00 | 760 | weird triangles looks wrong | Buttons and controls (UI) | fixed |
+| 485 | 12-26 16:06 | 761 | check this against photos looks funny | Bed and cabover | fixed |
+| 486 | 12-26 16:06 | 762 | in this case, i don't want it here. please remove | Bed and cabover | fixed |
+| 487 | 12-26 16:08 | 763 | i think this is clearly too long, please check the photos | Bed and cabover | fixed |
+| 488 | 12-26 16:13 | 764 | this shouldn't be banded like this | Windows and skylight | fixed |
+| 489 | 12-26 16:14 | 765 | pretty damn sure this is a square with 90 degreee edges and corners, please investigate and fix | Bed and cabover | fixed |
+| 490 | 12-26 16:16 | 766 | this is all chrome | Truck body | fixed |
+| 491 | 12-26 16:17 | 767 | same here | Truck body | fixed |
+| 492 | 12-26 16:18 | 768 | this is convex | Truck body | fixed |
+| 493 | 12-26 16:21 | 771 | these dont come to a point where they connect to the raiing they are slightly cupped like a c | Camper shell, roof and trim | fixed |
+| 494 | 12-26 16:22 | 772 | the foam is tight arounnd the metal handle, there's certianly no air gap to the ground lol | Camper shell, roof and trim | fixed |
+| 495 | 12-26 16:27 | 773 | this super duty label is actually sunked into the hood slightly not popping out as you have it | Truck body | fixed |
+| 496 | 12-26 16:31 | 774 | wahts with the 4 quadrants? | Lights and lighting | fixed |
+| 497 | 12-26 16:32 | 776 | also cord goes into door | Bed and cabover | fixed |
+| 498 | 12-26 16:32 | 776 | also bed rounded edge looks shitty | Bed and cabover | fixed |
+| 499 | 12-26 16:32 | 777 | cloth looks unnatural from this angle | Bed and cabover | fixed |
+| 500 | 12-26 16:34 | 778 | this middle latch handle is pointing down when opened it points up, or inwards to the glass like the other two in reality | Windows and skylight | fixed |
+| 501 | 12-26 16:35 | 779 | whats this gap | Dinette | fixed |
+| 502 | 12-26 16:35 | 780 | this lamp by the dinette should look the same as the ones in the bed area | Dinette | fixed |
+| 503 | 12-26 16:37 | 781 | this is an indent, not a handle. from the oustide, its a bump you can grab, but not a handle ever | Entry and screen door · invented | fixed |
+| 504 | 12-26 16:38 | 782 | weird quadrant lighting again | Lights and lighting | fixed |
+| 505 | 12-26 16:40 | 783 | these are where the cloth is mounted they should spread out and move inwards when the blinds are closed | Bed and cabover | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=755` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=783` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **755** (2026-12-26 13:06).
+Last message covered: **783** (2026-12-26 16:40).
