@@ -4,7 +4,7 @@ Interactive simulator of a Northern Lite 10-2EXCD LE wet bath camper on a 2025 F
 
 | Command | What it does |
 |---|---|
-| `./run_app.sh [port]` | build and serve on port 5173 (or the given one) |
+| `./run_app.sh [options] [port]` | build from the files as they are now and serve on port 5173; `--status`, `--restart`, `--kill`, and `--help` for the rest |
 | `./share.sh [options]` | share the simulator over the internet with one secret link, through Tailscale Funnel; `--help` lists the options |
 | `./run_tests.sh [words]` | run the test suites, three at a time; `--plain` only those that need no browser (half a minute), `--list` names them |
 | `./cloc.sh [--files]` | count our own code by language and by area, without libraries, build output or generated data |
