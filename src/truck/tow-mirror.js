@@ -144,7 +144,11 @@ export function buildTowMirror(key) {
   const up = mirrorMat.clone(); up.name = 'mirror'; up.userData.unique = true;
   const glassUp = pane(-0.103, 0.095, -0.0355, 0.1255, 0.066, up, 'towMirrorGlass'); glassUp.userData.noMerge = true;
   glassUp.addEventListener('childadded', ({ child }) => { if (child.isReflector || child.name === 'mirrorReflector') { child.geometry.dispose(); child.geometry = glassUp.geometry; } });
-  const glassLo = pane(-0.103, 0.095, -0.129, -0.0485, 0, mirrorMat, 'mirrorWideGlass'); glassLo.rotation.order = 'YXZ'; glassLo.rotation.x = 0.06;
+// the lower one is convex (owner, 768): it bulges by 6 mm, and shows a wide view, small (core/mirrors.js; a phone, which has no real mirrors, sees the woods in it as a curved glass shows them)
+  const R = 0.55, glassLo = pane(-0.103, 0.095, -0.129, -0.0485, 0, mirrorMat, 'mirrorWideGlass'); glassLo.rotation.order = 'YXZ'; glassLo.rotation.x = 0.06; glassLo.userData.convex = { w: 0.198, h: 0.0805, R };
+  glassLo.geometry.dispose(); glassLo.geometry = new THREE.PlaneGeometry(0.198, 0.0805, 32, 14);
+  { const p = glassLo.geometry.attributes.position, m = glassLo.geometry.attributes.normal, v = new THREE.Vector3(), r = 0.012, A = 0.099 - r, B = 0.04025 - r; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i); const dx = Math.abs(x) - A, dy = Math.abs(y) - B; if (dx > 0 && dy > 0) { const k = Math.max(dx, dy) / Math.hypot(dx, dy); x = Math.sign(x) * (A + dx * k); y = Math.sign(y) * (B + dy * k); p.setXY(i, x, y); }      // rounded corners
+      const z = Math.sqrt(R * R - x * x - y * y); p.setZ(i, z - R + 0.0055); v.set(x, y, z).normalize(); m.setXYZ(i, v.x, v.y, v.z); } }
 
   // turn lamp round the outer front edge (2772 lit; 6271, 7811, 9575 unlit): a slim clear lens with rounded ends in a dark seam; behind it a bright shelf above and
   // below, two light bars, and between them bright fields on the side, a dark window with fine ribs on the front

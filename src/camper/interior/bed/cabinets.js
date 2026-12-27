@@ -10,15 +10,19 @@ import { E, P, zW, zIn, CLOSET_X, CLOSET_Z, CUBBY_X, CUBBY_TOP, LEDGE_Z, TV_BOX,
 export function buildCubby(ctx) {
   const { root } = ctx, wp = matTiled('wallpaper', 1, 1);
   const bx = TV_BOX.x + 0.001, tvRun = makeRun(root, '-z', zIn);      // the cubby starts at the front of the TV's box
-  const tvx = [-CUBBY_X + 0.071, -bx - 0.022], cb0 = 2.434, cb1 = 2.664, topY = CUBBY_TOP, tvDepth = zW - zIn - 0.004;
+  const tvx = [-CUBBY_X + 0.059, -bx - 0.022], cb0 = 2.434, cb1 = 2.664, topY = CUBBY_TOP, tvDepth = zW - zIn - 0.004;
   flamePanel(faceFrame(tvRun, -CUBBY_X, -bx, P, topY, [[tvx[0], tvx[1], cb0, cb1]], { material: ledgeOak() })).name = 'tvCubbyFace';
   hollowBox(tvRun, tvx[0], tvx[1], P + 0.004, cb1, tvDepth);              // the inside goes down to the bed base, well below the door (user)
   slab(root, [CUBBY_X - 0.012, P, zIn + 0.0195], [CUBBY_X, topY, zW - 0.003], wp, { tile: 0.9 }).name = 'tvCubbySide';
-  // its top is one dark board, 29 mm thick, 2 cm further out than the face, with a rounded lip along the end toward the nose only (3090, 3080, 3088)
-  slab(root, [bx, topY, zIn - 0.021], [CUBBY_X + 0.008, topY + 0.029, zW - 0.003], ledgeOak(), { grain: 'x', r: 0.003 }).name = 'tvCubbyTop';
-  slab(root, [CUBBY_X - 0.017, topY + 0.024, zIn - 0.020], [CUBBY_X + 0.008, topY + 0.054, zW - 0.003], ledgeOak(), { grain: 'z', r: 0.0095 }).name = 'tvCubbyLip';
+  // Its top is a dark board, sunk 12 mm into an edging of the same oak, 10.5 mm thick and 32 mm high with rounded upper edges: one piece along the front, 2 cm out from the face, and behind it, at the same
+  // height, one along the end toward the nose, 15 mm wide, 2 cm out from the papered side (3080, 3084, 3087, 3090; measured with their cameras. The broad dark band inside the end piece is only its shadow: taken for wood, it had become a thick
+  // round bar that ended bare at the front: owner, 761)
+  const T = 0.0105, W = 0.0150, rim = [topY - 0.002, topY + 0.030], xe = CUBBY_X + 0.020, zf = zIn - 0.021;
+  slab(root, [bx, topY, zf + T - 0.002], [xe - W + 0.002, topY + 0.018, zW - 0.003], ledgeOak(), { grain: 'x', r: 0.001 }).name = 'tvCubbyTop';
+  slab(root, [bx, rim[0], zf], [xe, rim[1], zf + T], ledgeOak(), { grain: 'x', r: 0.0042 }).name = 'tvCubbyFront';
+  slab(root, [xe - W, rim[0], zf + T - 0.004], [xe, rim[1], zW - 0.003], ledgeOak(), { grain: 'z', r: 0.0042 }).name = 'tvCubbyLip';
   tipDoor({ run: tvRun, x0: tvx[0] - 0.009, x1: tvx[1] + 0.009, y0: cb0 - 0.009, y1: cb1 + 0.006, id: 'bed.tvCabinet', label: 'Cubby under the TV (drop-front)', group: 'Bed', maxAngle: THREE.MathUtils.degToRad(78), over: 0.009, catches: true, onPose: (e) => ctx.tvStrapLift?.(e), pull: {} });      // hinges along its foot, a roller catch in either upper corner (3080)
-  ctx.tvCubbyTop = topY + 0.029;
+  ctx.tvCubbyTop = topY + 0.018; ctx.tvCubbyRim = rim[1];
   // the round speaker in the cubby's end (3079, 3083, 3088), and the same black round a second time in the ledge's face just ahead of the cubby, half behind the bedding
   // (3083, 3080, 3090; what it is cannot be seen, only that it looks alike, and only this side of the bed is on a photo)
   { const sp = new THREE.Group(), g = speakerGeo(), mesh = speakerMesh(), at = [[[CUBBY_X + 0.0006, 2.597, 0.9585], Math.PI / 2], [[2.003, 2.380, LEDGE_Z - 0.0006], Math.PI]]; sp.position.set(...at[0][0]); sp.userData.static = true; root.add(sp); ctx.bedSpeaker = sp;

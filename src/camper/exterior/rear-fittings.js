@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox } from '../../core/geom.js';
+import { toCreasedNormals } from '../../core/geomfast.js';
 import { Actuator, ease } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
@@ -13,10 +14,10 @@ import { markDynamic } from './merge.js';
 
 const C = CAMPER, V = (x, y, z) => new THREE.Vector3(x, y, z), V2 = (x, y) => new THREE.Vector2(x, y);
 
-/** Pipe along points lying in one plane (normal N): a ring only where it bends, so straight pieces cost next to nothing. */
-export function pipe(P, r, N, { seg = 14, caps = false } = {}) {
+/** Pipe along points lying in one plane (normal N): a ring only where it bends, so straight pieces cost next to nothing. r: its radius, or one for each point */
+export function pipe(P, radius, N, { seg = 14, caps = false } = {}) {
   const pos = [], nor = [], idx = [], t = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0), B = V(0, 0, 0), n = V(0, 0, 0);
-  P.forEach((p, i) => { a.copy(p).sub(P[Math.max(0, i - 1)]).normalize(); b.copy(P[Math.min(P.length - 1, i + 1)]).sub(p).normalize(); t.copy(a).add(b).normalize(); B.crossVectors(t, N).normalize(); const k = 1 / Math.max(0.5, i && i < P.length - 1 ? t.dot(a) : 1);
+  P.forEach((p, i) => { const r = radius[i] ?? radius; a.copy(p).sub(P[Math.max(0, i - 1)]).normalize(); b.copy(P[Math.min(P.length - 1, i + 1)]).sub(p).normalize(); t.copy(a).add(b).normalize(); B.crossVectors(t, N).normalize(); const k = 1 / Math.max(0.5, i && i < P.length - 1 ? t.dot(a) : 1);
     for (let j = 0; j <= seg; j++) { const w = j / seg * Math.PI * 2, c = Math.cos(w), s = Math.sin(w); n.copy(N).multiplyScalar(c).addScaledVector(B, s); nor.push(n.x, n.y, n.z); pos.push(p.x + r * (N.x * c + B.x * s * k), p.y + r * (N.y * c + B.y * s * k), p.z + r * (N.z * c + B.z * s * k)); } });
   const M = seg + 1; for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < seg; j++) { const q = i * M + j; idx.push(q, q + 1, q + M, q + 1, q + M + 1, q + M); }
   if (caps) for (const [i, f] of [[0, 1], [P.length - 1, -1]]) { const c = pos.length / 3, d = P[i ? i - 1 : 1].clone().sub(P[i]).normalize().negate(); for (let j = 0; j <= seg; j++) { const q = (i * M + j) * 3; pos.push(pos[q], pos[q + 1], pos[q + 2]); nor.push(d.x, d.y, d.z); } for (let j = 1; j < seg - 1; j++) f > 0 ? idx.push(c, c + j + 1, c + j) : idx.push(c, c + j, c + j + 1); }
@@ -33,6 +34,14 @@ export function rounded(pts, to3, n = 6) {
 export const boltGeo = (r, h, seg = 12) => new THREE.LatheGeometry([[0, h], [r * 0.30, h * 0.96], [r * 0.58, h * 0.66], [r * 0.64, h * 0.30], [r, h * 0.26], [r, 0]].map(([a, b]) => V2(a, b)).reverse(), seg).rotateZ(-Math.PI / 2);
 
 // ---------------------------------------------------------------------------
+/** The end of a stand-off at the ladder's rail (radius R, upright, middle at xr), from the tube's end x1: hollowed out to lie round the rail like a C */
+function saddle(x1, xr, R) {
+  const N = 40, K = 8, pos = [], idx = [], rail = (z) => Math.sqrt(Math.max(0, (R + 0.0003) ** 2 - z * z)), put = (r, a, x) => pos.push(x, r * Math.cos(a), r * Math.sin(a));
+  for (let k = 0; k <= K; k++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, t = k / K, r = 0.0198 + 0.0014 * t * t * (3 - 2 * t), end = xr + Math.max(0.0025, rail(0.0212 * Math.sin(a))) - 0.0002; put(r, a, x1 + 0.0010 + (end - x1 - 0.0010) * t); }      // from the tube's end to the lips
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; put(0.0190, a, xr + rail(0.0190 * Math.sin(a)) - 0.0004); }      // and in to the rail
+  for (let k = 0; k <= K; k++) for (let i = 0; i < N; i++) { const a = k * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return toCreasedNormals(g, 0.8);
+}
 export function buildLadder(root, deckY) {
   const g = new THREE.Group(); g.name = 'ladder'; root.add(g);
   const white = mat('powderWhite'), black = mat('rubberBlack'), steel = mat('steelGalv'), dark = new THREE.MeshStandardMaterial({ color: 0x50504d, metalness: 0.4, roughness: 0.5 });
@@ -47,8 +56,8 @@ export function buildLadder(root, deckY) {
       add(new THREE.CylinderGeometry(R + 0.0012, R + 0.0055, 0.010, 16, 1, true).rotateZ(Math.PI / 2), white, xw - 0.0090, y, z);      // weld collar on the plate
       if (y === yHoop) continue;
       const x1 = xr + R + 0.0165; add(pipe([V(x1, y, z), V(xw, y, z)], R, Zn, { seg: 16 }), white);
-      // black plug: closes the tube and runs out in a blunt point against the rail (3059); on the rail's other side the head of its bolt under a black cap
-      add(new THREE.LatheGeometry([[0, -0.0195], [0.0045, -0.0180], [0.0110, -0.0100], [0.0160, -0.0045], [0.0190, -0.0010], [0.0198, 0.0008], [0.0194, 0.0010]].map(([r, h]) => V2(r, h)), 18).rotateZ(-Math.PI / 2), black, x1, y, z);
+      // black saddle: closes the tube and holds the rail in a hollow like a C, its two lips reaching half round it (owner, 771); on the rail's other side the head of its bolt under a black cap
+      add(saddle(x1, xr, R), black, 0, y, z);
       add(new THREE.SphereGeometry(0.0075, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1).rotateZ(Math.PI / 2), black, xr - R + 0.0008, y, z);
     }
   }
@@ -70,8 +79,12 @@ export function buildLadder(root, deckY) {
 export function buildGrabHandle(app, root) {
   const D = OPENINGS.entryDoor, zP = D.frameZ[0] - 0.057, xW = C.rearWallX, u0 = 0.050, yb = 1.4955, yt = 2.1310, reach = 0.315 - u0, blk = mat('plasticBlack'), steel = mat('steelGalv');
   const grab = markDynamic(new THREE.Group()); grab.position.set(xW - u0, 0, zP); root.add(grab);
-  const gh = new THREE.Mesh(pipe(rounded([[0.018, yb], [-reach + 0.128, yb, 0.075], [-reach, yb + 0.165, 0.075], [-reach, yt - 0.165, 0.075], [-reach + 0.128, yt, 0.075], [0.018, yt]], (x, y) => V(x, y, 0), 7), 0.0132, V(0, 0, 1), { caps: true }), blk); gh.castShadow = gh.receiveShadow = true; grab.add(gh);
-  const foam = new THREE.Mesh(new THREE.LatheGeometry([[0.0132, -0.156], [0.0185, -0.156], [0.0205, -0.153], [0.0205, 0.153], [0.0185, 0.156], [0.0132, 0.156]].map(([r, h]) => V2(r, h)), 18), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95 })); foam.position.set(-reach, 1.815, 0); foam.castShadow = foam.receiveShadow = true; grab.add(foam);
+  const bar = rounded([[0.018, yb], [-reach + 0.128, yb, 0.075], [-reach, yb + 0.165, 0.075], [-reach, yt - 0.165, 0.075], [-reach + 0.128, yt, 0.075], [0.018, yt]], (x, y) => V(x, y, 0), 7), RB = 0.0132;
+  const gh = new THREE.Mesh(pipe(bar, RB, V(0, 0, 1), { caps: true }), blk); gh.castShadow = gh.receiveShadow = true; grab.add(gh);
+  // the foam lies tight on the bar, along its bends as well, and its ends close down onto it: a straight tube left a gap beside the bar where that begins to bend (owner, 772)
+  const way = [0]; for (let i = 1; i < bar.length; i++) way.push(way[i - 1] + bar[i].distanceTo(bar[i - 1])); const at = (d) => { let i = 1; while (i < bar.length - 1 && way[i] < d) i++; return bar[i - 1].clone().lerp(bar[i], (d - way[i - 1]) / (way[i] - way[i - 1])); }, mid = way.at(-1) / 2, L = 0.156;
+  const ends = [[0, RB - 0.0004], [0.0004, 0.0176], [0.0012, 0.0192], [0.0030, 0.0205]], along = [...ends.map(([d, q]) => [mid - L + d, q]), ...way.filter((d) => Math.abs(d - mid) < L - 0.004).map((d) => [d, 0.0205]), ...ends.map(([d, q]) => [mid + L - d, q]).reverse()];
+  const foam = new THREE.Mesh(toCreasedNormals(pipe(along.map(([d]) => at(d)), along.map(([, q]) => q), V(0, 0, 1), { seg: 20 }), 0.7), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95 })); foam.castShadow = foam.receiveShadow = true; grab.add(foam);
   for (const y of [yb, yt]) { // cast bracket: a flange on the wall with two screws each side, a narrower block standing out from it, and the bolt through both ends of the tube (5911, 3059)
     const put = (o, x, yy, z) => { o.position.set(x, yy, zP + z); o.castShadow = o.receiveShadow = true; root.add(o); return o; }, top = y + 0.0075, H = 0.0755;
     put(rbox(0.0075, H, 0.0560, blk, { r: 0.002, seg: 1 }), xW - 0.0030, top - H / 2, 0);

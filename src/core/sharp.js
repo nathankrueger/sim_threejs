@@ -53,7 +53,7 @@ export function installSharp(app, now = false, tell = null) {
       const why = st.now, clock = /^picture/.test(why); if ((why && !clock) || document.hidden) { hide(); return false; } if (app.measuring || st.hold) return false;      // measure.js draws beside the screen: what is there stays
       // a clock's next minute: the sharp picture stays, its tiles are drawn again. Pictures that follow each other quickly are a television: while it plays there is no sharp picture, only the usual one whenever it changes
       const t = performance.now(); if (clock) { if (t - ticked < 1600) { plays = t + 2500; hide(); } ticked = t; k = 0; S.done = S.busy = false; return false; } if (t < plays) return false;
-      if (st.calm < CALM) return false; layout(); if (!plan) return false;
+      if (st.calm < CALM) return false; layout(); if (!plan) return false; if (app.gtao && !app.gtao.off && !app.gtao.fits(app.camera)) return false;      // the tiles take their corner shadows from the usual picture (ao.js): one of those first
       if (S.done) { if (rests) return false; k = turn++ % plan.length; draw(plan[k]); return true; }      // the one picture a second that is drawn at rest in any case: one of the tiles, in turn
       S.busy = true; if (!k) began = performance.now(); draw(plan[k++]); if (k >= plan.length) { S.done = true; S.busy = false; show(); } return true;
     },

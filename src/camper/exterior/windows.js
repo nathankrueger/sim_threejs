@@ -55,6 +55,7 @@ class RollerShade {
     const shield = new THREE.MeshStandardMaterial({ name: 'shadeHeatShield', color: 0xb4b8bb, roughness: 0.42, metalness: 0.7 });
     this.front = new THREE.Mesh(new THREE.PlaneGeometry(width, 1).rotateY(Math.PI), cloth); this.back = new THREE.Mesh(new THREE.PlaneGeometry(width, 1), shield);
     this.front.position.z = -0.0004; this.back.position.z = 0.0004;
+    this.front.userData.noBatch = true;      // its weave moves with the rail: the batch kept that of the rolled-up cloth and stretched 7 mm of it over the whole window, in broad bands (owner, 764)
     for (const m of [this.front, this.back]) { m.castShadow = m.receiveShadow = true; this.mesh.add(m); }
     this.set(0);
   }
@@ -195,7 +196,7 @@ function buildS4(app, group, id, label, spec) {
   for (const k of [-1, 0, 1]) {      // k: 1 the viewer's left corner, 0 the middle, -1 the right one
     const lx = k ? off[0] + k * (w / 2 - CORNER) : off[0] + 0.0220, ly = sill + (k ? 0.0620 : 0.0370), lever = new THREE.Group(), arm = new THREE.Mesh(leverGeometry(k > 0 ? -1 : 1), latchMat), rest = k ? -k * Math.PI / 2 : 0;
     arm.castShadow = arm.receiveShadow = true; lever.add(arm); lever.position.set(lx, ly, LZ); lever.rotation.set(0, Math.PI, rest); sash.add(lever);
-    latches.push({ lever, arm, rest, turn: k ? -k : -1 });
+    latches.push({ lever, arm, rest, turn: k ? -k : 1 });      // the middle one turns its tip up (owner, 778)
     const [pw, ph] = k ? [0.0200, bed ? 0.0760 : 0.0500] : [0.0500, 0.0200], py = ly + (k ? (bed ? 0.0210 : 0.0060) : 0.0030);
     onGlass(rbox(pw, ph, 0.0045, null, { r: 0.0021 }).geometry.clone(), lx, py, -0.0180); onGlass(new THREE.CylinderGeometry(0.0070, 0.0078, 0.0110, 20).rotateX(-Math.PI / 2), lx, ly, -0.0220); onGlass(new THREE.CylinderGeometry(0.0033, 0.0036, 0.0076, 16).rotateX(-Math.PI / 2), lx, ly, -0.0296);
     for (const q of [-1, 1]) onGlass(new THREE.CylinderGeometry(0.0021, 0.0026, 0.0010, 12).rotateX(-Math.PI / 2), lx + (k ? 0 : q * 0.0165), py + (k ? q * 0.0165 : 0), -0.0206);

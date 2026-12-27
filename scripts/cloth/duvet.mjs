@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NU = 150, NV = 156;                         // cells along (foot → head) and across the bed
 const LEN = 1.50, HALF = 0.752;                   // footprint on the mattress
-const EXL = 1.065, EXW = 1.075;                  // how much larger the cover is than its footprint
+const EXL = 1.085, EXW = 1.10, TALL = 0.034, MANY = 26;      // TALL: no fold higher than this and 1 cm: "the problem was they were too tall not too many" (owner, 740). MANY: small tugs besides the sleeper's six                  // how much larger the cover is than its footprint
 // room around it, from bed/opening.js, bed/ledges.js, kit.js: opening jambs, notch over the counter end, rail, side ledges
 const OZ0 = -0.700, OZ1 = 0.640, NZ = 0.420, NZL = -0.150, NY = 0.0126, RAIL = -0.1404, WALL_BED = -0.018, WALL_ROOM = -0.048, SIDE = 0.774;
 
@@ -69,7 +69,7 @@ function collide(k, th) {
     if (x < WALL_BED + 0.006 && (z > NZ - 0.004 || z < NZL + 0.004) && y < NY + 0.008 && y > NY - 0.03) { y = NY + 0.008; hit = 1; }
     if (x < 0 && y < RAIL + 0.006) { y = RAIL + 0.006; hit = 1; }
   }
-  const c = ceil(x, z); if (y > c) y = c;
+  const c = Math.min(ceil(x, z), S[k] > 0.05 ? TALL + 0.010 * vnoise(S[k] * 3 + 5, T[k] * 3 + 9) : 1); if (y > c) y = c;      // low folds only
   if (dn > 0 || hit) { // cotton on cotton: small slips are held, larger ones dragged
     const m = hit && dn === 0 ? 0.0006 : MU * dn + 0.0002, tx = x - q[a], ty = x < 0.02 ? y - q[a + 1] : 0, tz = z - q[a + 2], l = Math.hypot(tx, ty, tz), k2 = l < m ? 1 : 0.7 * m / l;
     x -= tx * k2; y -= ty * k2; z -= tz * k2;
@@ -113,6 +113,7 @@ else {
 for (let n = 0; n < 40; n++) step(0.9, G, 10);
 // the sleeper: grab [s, z], drag by [dx, dz], let go. They pull the cover together toward the middle of the foot half (3085)
 const PINCH = [[0.50, 0.40, -0.035, -0.060], [0.44, -0.36, 0.020, 0.060], [0.88, 0.08, -0.060, -0.020], [1.02, -0.44, -0.030, 0.050], [1.08, 0.44, -0.045, -0.045], [0.26, 0.02, 0.040, 0.012]];
+{ let q = 11; const rnd = () => { q = (q * 1103515245 + 12345) & 0x7fffffff; return q / 0x7fffffff; }; for (let i = 0; i < MANY; i++) { const a = rnd() * 6.283, l = 0.018 + 0.022 * rnd(); PINCH.push([0.16 + 1.18 * rnd(), -0.62 + 1.24 * rnd(), Math.cos(a) * l, Math.sin(a) * l]); } }      // many small tugs all over
 for (const [s, z, dx, dz] of PINCH) {
   const g = []; for (let k = 0; k < N; k++) { const d = Math.hypot(p[k * 3] - s, p[k * 3 + 2] - z); if (d < 0.05) g.push([k, p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]); }
   const n = 24; for (let i = 1; i <= n; i++) { const t = smooth(i / n, 0, 1); step(0.9, G, 10, g.map(([k, x, y, zz]) => [k, x + dx * t, y + 0.03 * Math.sin(Math.PI * t), zz + dz * t])); }
@@ -165,7 +166,7 @@ if (process.argv[2]) {
       }
     }
   };
-  view([-1.15, 0.42, -0.02], [0.4, -0.08, 0.0], 1150, 0, 700); zb.fill(1e9); view([0.70, 2.6, 0.0], [0.7001, 0, 0], 1150, 700, 800);
+  view([1.55, 0.42, 0.10], [0.45, -0.02, -0.05], 1050, 0, 700); zb.fill(1e9); view([0.70, 2.6, 0.0], [0.7001, 0, 0], 1150, 700, 800);
   const buf = Buffer.alloc(W * H); for (let i = 0; i < W * H; i++) buf[i] = 255 * Math.pow(clamp(img[i], 0, 1), 1 / 1.6);
   fs.writeFileSync(process.argv[2], Buffer.concat([Buffer.from(`P5\n${W} ${H}\n255\n`), buf]));
 }

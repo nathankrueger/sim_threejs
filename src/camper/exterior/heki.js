@@ -1,4 +1,4 @@
-// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on a round
+// Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on an oval
 // knob; pressed in, that lets it drop under the knob, pulled on it pushes the lid up to 15, 30 or 45 degrees (owner and their pictures of 2026-12-26; how it moves: heki-motion.js, its shapes: heki-bow.js).
 // What one sees of the skylight from the bed, frame, blackout blind and flyscreen: heki-inside.js.
 import * as THREE from 'three';

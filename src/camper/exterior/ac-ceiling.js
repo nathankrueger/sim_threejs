@@ -124,7 +124,7 @@ export function buildCeilingUnit(host) {
   { const J = canvas(64, 4, 1), j = J.g, q = j.createLinearGradient(0, 0, 64, 0); [[0, 0], [0.3, 0.05], [0.42, 0.35], [0.47, 0.8], [0.53, 0.8], [0.58, 0.35], [0.7, 0.05], [1, 0]].forEach(([t, v]) => q.addColorStop(t, `rgba(38,34,29,${v})`)); j.fillStyle = q; j.fillRect(0, 0, 64, 4);
     const m = add(mergeGeometries(joints), new THREE.MeshStandardMaterial({ map: J.t, transparent: true, depthWrite: false, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.castShadow = false; m.userData.noCast = m.userData.noPick = true; m.name = 'acJoints'; }
   return {
-    fixed: [body, grille, panel, ...knobs.map((k) => k.m)], front: doors.f.m, rear: doors.b.m, driver: flaps.r.m, passenger: flaps.l.m,
+    at: u, fixed: [body, grille, panel, ...knobs.map((k) => k.m)], front: doors.f.m, rear: doors.b.m, driver: flaps.r.m, passenger: flaps.l.m,
     door: (which, k) => { const d = which === 'front' ? doors.f : doors.b; d.h.rotation.x = -d.s * k * 0.80; },
     flap: (which, k) => { const d = which === 'driver' ? flaps.r : flaps.l; d.h.rotation.y = d.s * k * 1.15; },
     knob: (n, a) => { knobs[n].h.rotation.z = a; },

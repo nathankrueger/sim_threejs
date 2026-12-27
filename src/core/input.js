@@ -6,7 +6,7 @@
 // State it keeps on app: walk.keys, locked, _mouse ([x, y, clientX, clientY] or null), _hover (the control pointed at), _wantLock, _zoomBack. ui/hud.js hangs on to _onLock, _onHover and _onHoverMove.
 import * as THREE from 'three';
 import { resumeAudio } from './audio.js';
-import { activate } from './interact.js';
+import { activate, outlined } from './interact.js';
 import { setZoom, tellZoom, unwarp } from './lens.js';
 
 /** a letter for the search box; a slider you just moved must not swallow the walking keys */
@@ -131,7 +131,7 @@ export function listenToPointer(app) {
 
 /** touch has no hover: briefly outline what a tap activated */
 function flashOutline(app, entry) {
-  app.outline.selectedObjects = entry.targets || [];
+  app.outline.selectedObjects = outlined(entry);
   clearTimeout(app._flashT);
   app._flashT = setTimeout(() => { if (!app._hover) app.outline.selectedObjects = []; }, 600);
 }
@@ -157,7 +157,7 @@ export function updateHover(app) {
   const e = hit ? hit.entry : null;
   if (e !== app._hover) {
     app._hover = e;
-    app.outline.selectedObjects = e ? e.targets : [];
+    app.outline.selectedObjects = e ? outlined(e) : [];
     app._onHover?.(e, hit);
   }
   if (e) app._onHoverMove?.(e, app.locked ? null : app._mouse);

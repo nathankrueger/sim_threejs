@@ -1,5 +1,5 @@
 // Wheels: Michelin LTX LT245/75R17 tires on 17" polished-aluminum DRW wheels.
-// Front singles (thick forged cone, black drum, chrome hub ring), rear duals (outer: deep bowl +
+// Front singles (thick forged cone, chrome drum and hub ring in one), rear duals (outer: deep bowl +
 // round chrome cap; inner: reversed). Each wheel exposes a `spin` group that
 // rotates about the axle (for driving later) and a `steer` group (fronts).
 import * as THREE from 'three';
@@ -144,8 +144,8 @@ export function buildWheel(kind) {
   if (kind === 'front') {
     const face = new THREE.Mesh(wheelFace(frontCone, { r1: 0.2162, wr: 0.1866, wh: 0.0274, wa: 0.276, inner: 0.80, rows: [-0.020, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.aluPolished());
     face.castShadow = true; spin.add(face);
-    // dull black drum between the cone and the hub cover, 4 cm of it; the cover is one chrome ring, 2 cm thick, with rounded edges and a wide smooth bore (6271, 0230)
-    spin.add(latheZ([[0.1185, 0.136], [0.1185, 0.180]], hubDrum(), 48));
+    // the hub cover is chrome all over (owner, 766): its drum, 4 cm of it between the cone and the ring, and the ring, 2 cm thick, with rounded edges and a wide smooth bore (6271, 0230)
+    spin.add(latheZ([[0.1200, 0.1360], [0.1190, 0.1400], [0.1185, 0.1460], [0.1185, 0.1725], [0.1195, 0.1758], [0.1215, 0.1770]], TM.capChrome(), 72));
     spin.add(latheZ([[0.112, 0.1765], [0.1230, 0.1765], [0.1254, 0.1778], [0.1264, 0.1805], [0.1264, 0.1890], [0.1256, 0.1950], [0.1234, 0.1988], [0.1196, 0.2006], [0.1130, 0.2010], [0.0760, 0.2010], [0.0690, 0.1995], [0.0645, 0.1950], [0.0622, 0.1880], [0.0615, 0.1700]], TM.capChrome(), 72));      // as bright as the cone behind it (1957, 9458): standing upright, a plain mirror shows only the dark of the woods
     spin.add(latheZ([[0.0615, 0.1702], [0.0596, 0.1690], [0.0590, 0.1250]], once('hubBore', () => new THREE.MeshStandardMaterial({ name: 'hubBore', color: 0x1a1a1a, metalness: 0.4, roughness: 0.45 })), 48));      // the chrome goes 3 cm down, then the dark hub begins (6271)
     spin.add(latheZ([[0.0612, 0.126], [0.050, 0.126], [0.049, 0.148], [0.032, 0.150], [0.030, 0.141], [0, 0.141]], once('hubCore', () => new THREE.MeshStandardMaterial({ name: 'hubCore', color: 0x2c2b2a, metalness: 0.7, roughness: 0.5 })), 40));
@@ -154,10 +154,10 @@ export function buildWheel(kind) {
     const stem = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.0030, 0.0030, 0.040, 8).translate(0, 0.003, 0), new THREE.CylinderGeometry(0.0050, 0.0050, 0.024, 12).translate(0, 0.034, 0)]), hubDrum()); stem.name = 'valveStem';
     stem.position.set(0, 0.2070, 0.0400); stem.rotation.x = Math.PI / 2 + 0.42; spin.add(stem);
   } else if (kind === 'rearOuter') {
-    // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a dark drum in the middle (2824, 9458)
+    // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a drum in the middle (2824, 9458), chrome like the cap (owner, 767)
     const face = new THREE.Mesh(wheelFace(rearBowl, { r1: BOWL.r1, wr: 0.1685, wh: 0.0238, wa: 0.320, K: 64, rows: [-0.016, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1175, BOWL.z + 0.004], [0.1175, CZ - 0.0003]], hubDrum(), 48));
+    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1195, BOWL.z + 0.002], [0.1183, BOWL.z + 0.007], [0.1175, BOWL.z + 0.014], [0.1175, CZ - 0.0003]], TM.capChrome(), 72));
     spin.add(new THREE.Mesh(capOval(CZ), fordOvalMat()));
     lugNuts(spin, CZ, 0.1012, DOME, TM.capChrome());
   } else {

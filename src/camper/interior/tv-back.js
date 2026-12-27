@@ -75,7 +75,9 @@ export function tvBackGeo(W, H) {
   // their plugs: a ribbed one, a smooth one, and the short lead of the stick
   at(dark, boxGeo(0.0112, 0.0188, 0.0250), [-0.0262, 0.0095, 0.2142]); for (const z of [0.2085, 0.2115, 0.2145, 0.2175]) at(dark, boxGeo(0.0118, 0.0120, 0.0012), [-0.0264, 0.0095, z]); at(metal, boxGeo(0.0116, 0.0150, 0.0014), [-0.0262, 0.0095, 0.2262]);
   at(dark, boxGeo(0.0110, 0.0178, 0.0240), [-0.0262, -0.0115, 0.2137]); at(dark, boxGeo(0.0114, 0.0168, 0.0226), [-0.0262, -0.0345, 0.2130]);
-  for (const [y, z, n, r] of [[0.0095, 0.2285, 4, 0.0046], [-0.0115, 0.2275, 4, 0.0045], [-0.0345, 0.2255, 3, 0.0036]]) for (let i = 0; i < n; i++) at(dark, cyl(r, 0.0019, 10), [-0.0262, y, z + i * 0.0030], ALONG_Z);
+  for (const [y, z, n, r] of [[0.0095, 0.2285, 4, 0.0046], [-0.0115, 0.2275, 4, 0.0045], [-0.0345, 0.2255, 3, 0.0036]]) { for (let i = 0; i < n; i++) at(dark, cyl(r, 0.0019, 10), [-0.0262, y, z + i * 0.0030], ALONG_Z); at(dark, cyl(r * 0.7, n * 0.0030, 8), [-0.0262, y, z + (n - 1) * 0.0015], ALONG_Z); }      // ribs, and what they sit on: without it they hung in the air, and with them the stick on its cable
+  for (const y of [0.0095, -0.0115, -0.0345]) at(dark, boxGeo(0.0046, 0.0136, 0.0120), [-0.0262, y, 0.1975]);      // the plugs' tongues, in their sockets,
+  at(dark, boxGeo(FLOOR + 0.0372 + 0.0010, 0.1500, 0.0010), [(FLOOR + 0.0010 - 0.0372) / 2, 0.0250, zP - 0.0016]);      // and the black board behind the bright plate, which holds those (tests/touch.test.mjs)
   // lower row: the 12 V plug, three round sockets, the aerial's screwed plug
   at(dark, cyl(0.0046, 0.0170, 14), [-0.0300, yL - 0.0085, 0.0145]); for (let i = 0; i < 3; i++) at(dark, cyl(0.0042, 0.0016, 14), [-0.0300, yL - 0.0190 - i * 0.0026, 0.0147]);
   for (const z of [0.1184, 0.1308, 0.1440]) { at(metal, cyl(0.0040, 0.0085, 18), [-0.0300, yL - 0.0042, z]); at(dark, cyl(0.0027, 0.0090, 14), [-0.0300, yL - 0.0042, z]); at(metal, boxGeo(0.0100, 0.0012, 0.0100), [-0.0300, yL - 0.0004, z]); }

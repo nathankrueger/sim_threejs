@@ -41,24 +41,29 @@ export function buildLights(ctx) {
     for (const m of [fx.lensMat, fx.lensMat2]) { const t = lensTextures(); Object.assign(m, { name: 'domeLens', map: t.map, emissiveMap: t.glow, bumpMap: t.bump, bumpScale: 0.35, roughness: 0.22, needsUpdate: true }); }
     return fx;
   };
-  // Dinette reader (3077; all silver: user): flat round nickel base with a small push button, a short six-sided stem, and a small spot that
-  // widens into a bright ribbed collar round the lens
+  // The head of a reading lamp, the same over the bed and at the dinette (owner, 780): along its axis (y up, turned by q, its closed end at `top`) a brushed barrel, beside it a flat strap that carries a wide
+  // ring under it, between barrel and ring the glass reflector of the bulb
+  const spotHead = (g, put, top, q, nickel) => {
+    const lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), n);
+    // along the axis, y up: a closed barrel 3 cm across and 5 long, open below; the ring under it
+    const body = put(mergeAt([[lathe([[0, 0.0020], [0.0132, 0.0016], [0.0148, 0], [0.0150, -0.0020], [0.0150, -0.0480], [0.0142, -0.0484], [0.0138, -0.0440]], 32), [0, 0, 0]], [lathe([[0.0272, -0.0560], [0.0284, -0.0556], [0.0288, -0.0572], [0.0288, -0.0664], [0.0282, -0.0680], [0.0270, -0.0676], [0.0272, -0.0560]], 40), [0, 0, 0]]]), mat('satinNickel'), top, q);      // brushed and dark like the plate: chrome shone white in its own light (3079, 3083)
+    { const s = new THREE.Group(); s.position.copy(top); s.quaternion.copy(q); s.userData.static = true; g.add(s); const f = new THREE.Mesh(mergeAt([[boxGeo(0.0024, 0.0470, 0.0110, { r: 0.0008, tile: 1 }), [0.0162, -0.0235, 0]], [boxGeo(0.0136, 0.0020, 0.0110, { r: 0.0008, tile: 1 }), [0.0220, -0.0468, 0]], [boxGeo(0.0024, 0.0200, 0.0110, { r: 0.0008, tile: 1 }), [0.0286, -0.0560, 0]]]), nickel); f.castShadow = true; s.add(f); }
+    // the bulb: a cone of small facets (its picture), bright in the middle
+    const cone = lathe([[0.0136, -0.0440], [0.0190, -0.0490], [0.0236, -0.0560], [0.0250, -0.0620], [0.0246, -0.0640]], 32);
+    const lens = put(mergeAt([[cone, [0, 0, 0]], [new THREE.CircleGeometry(0.0246, 36).rotateX(Math.PI / 2), [0, -0.0640, 0]]]), new THREE.MeshStandardMaterial(), top, q); lens.castShadow = false;
+    return { body, lens };
+  };
+  const plateGeo = () => new THREE.LatheGeometry([[0, 0.0190], [0.0080, 0.0188], [0.0200, 0.0178], [0.0320, 0.0150], [0.0355, 0.0130], [0.0365, 0.0105], [0.0365, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 40), glassy = (l) => { const t = facets(); Object.assign(l.lensMat, { name: 'readerLens', map: t, emissiveMap: t, roughness: 0.22, needsUpdate: true }); return l; };
+  // Dinette reader: the bed's lamp, hanging from the underside of the uppers (3077; owner, 780: it had been another model): domed steel plate with two screws and a USB socket in its edge (3109, 3077; usb: where
+  // on the edge), a short straight arm, the same head, turned to the table
   const reader = (id, label, pos, target, usb, group = 'Lights') => {
     const g = new THREE.Group(); g.userData.static = true; g.name = 'dinetteReader'; g.position.set(...pos); root.add(g);
-    const nickel = mat('satinNickel'), put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-    const turn = (P, n = 36) => new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), n);
-    const base = put(turn([[0, -0.0145], [0.0325, -0.0145], [0.0352, -0.0135], [0.0360, -0.0115], [0.0360, 0]]), nickel);
-    const btn = put(new THREE.BoxGeometry(0.0075, 0.0055, 0.003), nickel); btn.position.set(Math.sin(0.42) * 0.0362, -0.0088, Math.cos(0.42) * 0.0362); btn.rotation.y = 0.42;
-    // a USB socket in the edge of the base, in a rounded bright frame (3109, 3077); usb: where on the edge
-    for (const [w, h, d, r, o, m] of [[0.0190, 0.0112, 0.0060, 0.0022, 0.0345, nickel], [0.0130, 0.0056, 0.0010, 0, 0.0373, lmat('black')]]) { const q = put(r ? rbox(w, h, d, m, { r }).geometry : new THREE.BoxGeometry(w, h, d), m); q.position.set(Math.sin(usb) * o, -0.0070, Math.cos(usb) * o); q.rotation.y = usb; }
-    const stem = put(new THREE.CylinderGeometry(0.0050, 0.0050, 0.027, 6), nickel); stem.position.y = -0.0275;
-    const joint = new THREE.Vector3(0, -0.047, 0), dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)).sub(joint).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), at = (t) => joint.clone().addScaledVector(dir, t);
-    const ball = put(new THREE.SphereGeometry(0.0062, 16, 12), nickel); ball.position.copy(joint);
-    const body = put(turn([[0.0170, -0.0200], [0.0140, 0.0060], [0.0128, 0.0090], [0, 0.0095]]), nickel); body.quaternion.copy(q); body.position.copy(at(0.006));
-    const collar = put(turn([[0.0184, -0.0345], [0.0206, -0.0345], [0.0210, -0.0330], [0.0204, -0.0300], [0.0206, -0.0285], [0.0196, -0.0255], [0.0198, -0.0240], [0.0188, -0.0210], [0.0168, -0.0195]]), mat('chrome')); collar.quaternion.copy(q); collar.position.copy(at(0.006));
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0184, 28), new THREE.MeshStandardMaterial()); lens.position.copy(at(0.0400)); lens.lookAt(lens.position.clone().add(dir)); g.add(lens);
-    const local = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos));
-    return createLight({ id, label, group, parent: g, position: lens.position.toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xf4f6ff, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, collar, base, btn] });
+    const UP = new THREE.Vector3(0, 1, 0), nickel = readerSteel(), put = (geo, m, p, q) => { const o = new THREE.Mesh(geo, m); if (p) o.position.copy(p); if (q) o.quaternion.copy(q); o.castShadow = o.receiveShadow = true; g.add(o); return o; }, down = new THREE.Quaternion().setFromUnitVectors(UP, UP.clone().negate());
+    const base = put(plateGeo(), nickel, null, down); for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.0036, 0.0036, 0.002, 14), mat('chrome'), new THREE.Vector3(Math.sin(usb + s * 1.571) * 0.0180, -0.0178, Math.cos(usb + s * 1.571) * 0.0180));
+    for (const [w, h, d, r, o, m] of [[0.0190, 0.0100, 0.0060, 0.0022, 0.0345, nickel], [0.0130, 0.0056, 0.0010, 0, 0.0373, lmat('black')]]) { const q = put(r ? rbox(w, h, d, m, { r }).geometry : new THREE.BoxGeometry(w, h, d), m); q.position.set(Math.sin(usb) * o, -0.0058, Math.cos(usb) * o); q.rotation.y = usb; }
+    const end = new THREE.Vector3(0, -0.0660, 0), local = new THREE.Vector3(...target).sub(new THREE.Vector3(...pos)), dir = local.clone().sub(end).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP.clone().negate(), dir), top = end.clone().addScaledVector(dir, -0.0060), at = (t) => top.clone().addScaledVector(dir, t);
+    put(new THREE.CylinderGeometry(0.0040, 0.0040, 0.0540, 14), nickel, new THREE.Vector3(0, -0.0410, 0)); const { body, lens } = spotHead(g, put, top, q, nickel);
+    return glassy(createLight({ id, label, group, parent: g, position: at(0.0660).toArray(), kind: 'spot', target: local.toArray(), angle: 0.5, penumbra: 0.7, color: 0xf4f6ff, intensity: 0.6, distance: 3, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, base] }));
   };
   // Bed reader (3079, 3083, 3084, 3089; all silver: user): a domed steel plate screwed to the linen in the corner between window trim and nose, a short straight arm from its upper half,
   // and right in front of the plate a brushed barrel that hangs nearly straight down. A flat strap carries a wide ring under it; between barrel and ring one sees the glass reflector of the
@@ -67,26 +72,23 @@ export function buildLights(ctx) {
     const g = new THREE.Group(); g.userData.static = true; g.name = 'bedReader'; root.add(g);
     const W = (u, y, d) => new THREE.Vector3(cx + u, cy + y, side * (K.zR + 0.0030 - d));                                                       // u toward the nose, d out from the wall
     const UP = new THREE.Vector3(0, 1, 0), wallQ = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(0, 0, -side)), nickel = readerSteel(), chrome = mat('chrome'), black = lmat('black');
-    const put = (geo, m, p, q) => { const o = new THREE.Mesh(geo, m); if (p) o.position.copy(p); if (q) o.quaternion.copy(q); o.castShadow = o.receiveShadow = true; g.add(o); return o; }, lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), n), bar = (a, b, r, m) => put(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 14), m, a.clone().lerp(b, 0.5), new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()));
-    const puck = put(lathe([[0, 0.0190], [0.0080, 0.0188], [0.0200, 0.0178], [0.0320, 0.0150], [0.0355, 0.0130], [0.0365, 0.0105], [0.0365, 0]]), nickel, W(0, 0, 0), wallQ);
+    const put = (geo, m, p, q) => { const o = new THREE.Mesh(geo, m); if (p) o.position.copy(p); if (q) o.quaternion.copy(q); o.castShadow = o.receiveShadow = true; g.add(o); return o; }, bar = (a, b, r, m) => put(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 14), m, a.clone().lerp(b, 0.5), new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()));
+    const puck = put(plateGeo(), nickel, W(0, 0, 0), wallQ);
     for (const u of [-0.0150, 0.0150]) put(new THREE.CylinderGeometry(0.0036, 0.0036, 0.002, 14), chrome, W(u, 0.0100, 0.0180), wallQ);
     const top = W(0.006, 0.036, 0.086), dir = W(0.023, -0.022, 0.097).sub(top).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP.clone().negate(), dir), at = (t) => top.clone().addScaledVector(dir, t);      // its axis: 17 degrees toward the nose
     bar(W(0.002, 0.020, 0.014), W(0.005, 0.0290, 0.078), 0.0040, nickel);
-    // along the axis, y up: a closed barrel 3 cm across and 5 long, open below; the ring under it
-    const body = put(mergeAt([[lathe([[0, 0.0020], [0.0132, 0.0016], [0.0148, 0], [0.0150, -0.0020], [0.0150, -0.0480], [0.0142, -0.0484], [0.0138, -0.0440]], 32), [0, 0, 0]], [lathe([[0.0272, -0.0560], [0.0284, -0.0556], [0.0288, -0.0572], [0.0288, -0.0664], [0.0282, -0.0680], [0.0270, -0.0676], [0.0272, -0.0560]], 40), [0, 0, 0]]]), mat('satinNickel'), top, q);      // brushed and dark like the plate: chrome shone white in its own light (3079, 3083)
-    { const s = new THREE.Group(); s.position.copy(top); s.quaternion.copy(q); s.userData.static = true; g.add(s); const f = new THREE.Mesh(mergeAt([[boxGeo(0.0024, 0.0470, 0.0110, { r: 0.0008, tile: 1 }), [0.0162, -0.0235, 0]], [boxGeo(0.0136, 0.0020, 0.0110, { r: 0.0008, tile: 1 }), [0.0220, -0.0468, 0]], [boxGeo(0.0024, 0.0200, 0.0110, { r: 0.0008, tile: 1 }), [0.0286, -0.0560, 0]]]), nickel); f.castShadow = true; s.add(f); }
-    // the bulb: a cone of small facets (its picture), bright in the middle
-    const cone = lathe([[0.0136, -0.0440], [0.0190, -0.0490], [0.0236, -0.0560], [0.0250, -0.0620], [0.0246, -0.0640]], 32);
-    const lens = put(mergeAt([[cone, [0, 0, 0]], [new THREE.CircleGeometry(0.0246, 36).rotateX(Math.PI / 2), [0, -0.0640, 0]]]), new THREE.MeshStandardMaterial(), top, q); lens.castShadow = false;
+    const { body, lens } = spotHead(g, put, top, q, nickel);
     put(new THREE.BoxGeometry(0.0085, 0.0170, 0.0065), black, W(0, -0.0440, 0.0075));
     // the cord: free fall in a slack curve to the nose, across the front lid, over its corner (on the driver's side taken for the same: no photo)
-    const lid = K.PLAT + 0.2962 + 0.0021, w = (x, y, z) => new THREE.Vector3(x, y, side * z), P = [W(0, -0.0500, 0.0075), W(0.002, -0.0900, 0.0110), W(0.006, -0.1700, 0.0220), w(cx + 0.030, 2.640, 1.135), w(cx + 0.062, 2.555, 1.105), w(cx + 0.096, lid + 0.006, 1.062), w(2.885, lid, 1.044), w(2.906, lid - 0.0080, 1.018), w(2.932, lid - 0.0080, 0.985), w(2.957, lid, 0.952), w(2.990, lid - 0.0002, 0.890), w(3.004, lid + 0.0004, 0.846), w(3.016, lid - 0.0100, 0.8255), w(3.024, lid - 0.0500, 0.8000), w(3.030, K.PLAT + 0.170, 0.775)];
+    const lid = K.PLAT + 0.2962 + 0.0021, w = (x, y, z) => new THREE.Vector3(x, y, side * z), P = [W(0, -0.0500, 0.0075), W(0.002, -0.0900, 0.0110), W(0.006, -0.1700, 0.0220), w(cx + 0.030, 2.640, 1.135), w(cx + 0.062, 2.555, 1.105), w(cx + 0.096, lid + 0.006, 1.062), w(2.885, lid, 1.044), w(2.906, lid - 0.0080, 1.018), w(2.932, lid - 0.0080, 0.985), w(2.957, lid + 0.0008, 0.952), w(2.990, lid + 0.0010, 0.890), w(3.004, lid + 0.0012, 0.849), w(3.008, lid + 0.0010, 0.8375), w(3.0105, lid - 0.0020, 0.8306), w(3.012, lid - 0.0140, 0.8296), w(3.0135, lid - 0.0200, 0.8262), w(3.016, lid - 0.0204, 0.8190),
+      w(3.0175, lid - 0.0206, 0.8135), w(3.0190, lid - 0.0236, 0.8096), w(3.0205, lid - 0.0340, 0.8088), w(3.024, lid - 0.0650, 0.8070),      // down the lid's front, across the ledge's border and round its edge (owner, 776: it went through both)
+      w(3.030, K.PLAT + 0.170, 0.775)];
     // it lies on the lid: with the lid up it has been laid aside, along the wall into the corner
     const ly = K.PLAT + 0.2775 - cy, Q = [W(0, -0.0500, 0.0075), W(0.004, -0.110, 0.010), W(-0.010, -0.220, 0.016), W(0.006, -0.330, 0.020), W(0.030, ly + 0.035, 0.024), W(0.075, ly, 0.030), W(0.180, ly, 0.026), W(Math.min(3.247 - cx, 0.34), ly, 0.014)];
     const cords = [P, Q].map((p, i) => { const o = put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), 100, 0.0020, 6), black); o.name = 'readerCord'; o.userData.noMerge = o.userData.noPick = true; o.visible = !i; return o; }), lid2 = ctx.ledgeLids?.[side * 2];
     if (lid2) app.onUpdate(() => { const up = lid2.act.raw > 0 || lid2.act.moving; cords[0].visible = !up; cords[1].visible = up; });
     const l = createLight({ id, label, group: 'Bed', parent: g, position: at(0.0660).toArray(), kind: 'spot', target: at(1).add(new THREE.Vector3(0, 0, side * 0.10)).toArray(), angle: 0.62, penumbra: 0.75, color: 0xfff0dc, intensity: 0.6, distance: 2.5, lenses: [lens], lensGlow: GLOW, clickTargets: [lens, body, puck] });
-    const t = facets(); Object.assign(l.lensMat, { name: 'readerLens', map: t, emissiveMap: t, roughness: 0.22, needsUpdate: true }); return l;
+    return glassy(l);
   };
 
   const L = {};

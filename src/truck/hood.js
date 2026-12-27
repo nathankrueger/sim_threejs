@@ -86,21 +86,22 @@ export function buildHood(root, out, paint) {
   const nose = patch((u, v) => { const X = 5.215, z = (v - 0.5) * 2 * (HOOD.shut.zu(X) - 0.007), a = [X, flat(X, z) - depth(X, z)], b = [noseX(1.262) - 0.030, Math.max(1.268, noseEdge(z) + 0.016)], c = [noseX(NOSE.lip) - 0.014, noseEdge(z) + 0.0004], p = u < 0.5 ? a.map((q, k) => q + (b[k] - q) * u * 2) : b.map((q, k) => q + (c[k] - q) * (u * 2 - 1)); return at(p[0], p[1], z * Math.min(1, (shutZ(p[1]) - 0.008) / (HOOD.shut.zu(X) - 0.007))); }, 12, 160);
   out.hoodUnder = buildHoodUnder(pivot, root, nose);
 
-  // --------------------------------------------- SUPER DUTY, pressed out of the nose in body colour (9575)
+  // --------------------------------------------- SUPER DUTY, pressed 2 mm INTO the nose, in body colour (owner, 773; 9575). Nothing is cut out of the sheet: the letters lie on it as thin as paint, and
+  // their edges have the directions of walls that lead down into it, so light and woods show in them as in a hollow. They used to stand out by 5 mm and broke the hood's outline from the side
   {
     const H = 0.0385, LW = 0.083, ADV = 0.0985, SP = 0.056, yMid = 1.2875, letters = superDutyShapes(), geos = []; let pen = 0;
     const W = [...'SUPER DUTY'].reduce((w, ch) => w + (ch === ' ' ? SP : ADV), 0) - (ADV - LW), slant = (P) => P.map((q) => new THREE.Vector2(pen + q.x * LW - W / 2 + 0.32 * (q.y - 0.5) * H, (q.y - 0.5) * H * 0.91));
-    for (const ch of 'SUPER DUTY') {                               // 3 mm of wall and a 2 mm bevel, as wide on every edge
+    for (const ch of 'SUPER DUTY') {                               // walls 2.2 mm wide, falling at 45 degrees
       if (ch === ' ') { pen += SP; continue; }
       const L = letters[ch], sh = new THREE.Shape(slant(L.getPoints(2))); sh.holes = L.holes.map((h) => new THREE.Path(slant(h.getPoints(2))));
-      const q = new THREE.ExtrudeGeometry(sh, { depth: 0.0030, bevelEnabled: true, bevelThickness: 0.0020, bevelSize: 0.0022, bevelOffset: -0.0022, bevelSegments: 1, curveSegments: 2 }); q.deleteAttribute('uv'); geos.push(q); pen += ADV;
+      const q = new THREE.ExtrudeGeometry(sh, { depth: 0.0001, bevelEnabled: true, bevelThickness: 0.0020, bevelSize: 0.0022, bevelOffset: -0.0022, bevelSegments: 1, curveSegments: 2 }); q.deleteAttribute('uv'); geos.push(q); pen += ADV;
     }
     const g = subdivide(mergeGeometries(geos), 0.011);           // short edges: strokes follow the curved nose
     const roll = new Map(), faceX = (z, y) => { const k = Math.round(Math.abs(z) * 500); if (!roll.has(k)) roll.set(k, lip(k / 500, () => k / 500)); const L = roll.get(k); if (y <= L.yb) return noseX(y); let lo = 0, hi = 1; for (let i = 0; i < 18; i++) { const t = (lo + hi) / 2; if (L.at(t)[1] > y) lo = t; else hi = t; } return L.at(lo)[0]; };
     const face = (z, y) => new THREE.Vector3(...at(faceX(z, y), y, z)), pos = g.attributes.position, nor = g.attributes.normal, e = 1e-3, a = new THREE.Vector3(), b = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {                          // set on the nose with its own frame, so faces and bevels take the nose's curve into their reflections
-      const y = yMid + pos.getY(i), z = -pos.getX(i), h = pos.getZ(i) - 0.0024, P = face(z, y); a.subVectors(face(z, y + e), P).normalize(); b.subVectors(P, face(z + e, y)).normalize(); const N = b.clone().cross(a).normalize();
-      pos.setXYZ(i, P.x + N.x * h, P.y + N.y * h, P.z + N.z * h); const n = b.multiplyScalar(nor.getX(i)).addScaledVector(a, nor.getY(i)).addScaledVector(N, nor.getZ(i)).normalize(); nor.setXYZ(i, n.x, n.y, n.z);
+    for (let i = 0; i < pos.count; i++) {                          // laid on the nose with its own frame, so floors and walls take the nose's curve into their reflections
+      const y = yMid + pos.getY(i), z = -pos.getX(i), h = 0.0004, wall = nor.getZ(i) < 0.95 ? -1 : 1, P = face(z, y); a.subVectors(face(z, y + e), P).normalize(); b.subVectors(P, face(z + e, y)).normalize(); const N = b.clone().cross(a).normalize();
+      pos.setXYZ(i, P.x + N.x * h, P.y + N.y * h, P.z + N.z * h); const n = b.multiplyScalar(wall * nor.getX(i)).addScaledVector(a, wall * nor.getY(i)).addScaledVector(N, nor.getZ(i)).normalize(); nor.setXYZ(i, n.x, n.y, n.z);
     }
     add(g, paint, 'hoodSuperDutyLetters');
   }

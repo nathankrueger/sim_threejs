@@ -170,7 +170,7 @@ export function noseBand({ hw, end = hw, top, x, mid = 3.078, tip = 2.984, grey 
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).sub(o); const r = v.length() / R, slope = 0.80 * Math.sin(Math.PI * Math.min(1, r)) ** 1.3; v.normalize().multiplyScalar(-slope).add(f).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; };
   const at = [[0, 0.036], [-0.55, 0.036], [0.55, 0.036], ...[-1, 1].flatMap((s) => [[s * (hw - 0.121), 0.036], [s * (hw - 0.152), 0.098]])].map(([z, d]) => hollow(z, top(z) - d));      // the pairs at the ends: 3079 and 3089, 1 cm apart
   const roll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z) => new THREE.Vector3(x(low(z)) + T * 0.62, low(z) + 0.0020, z))), 110, 0.0080, 12, false);
-  return { board: mergeAt([[board(low, T, T, 0.004), [0, 0, 0]], ...at.map((g) => [g, [0, 0, 0]])]), liner: board(() => grey, T + 0.012, 0.0125, 0.002, (z) => low(z) + 0.030), piping: roll };
+  return { board: mergeAt([[board(low, T, T, 0.0025), [0, 0, 0]], ...at.map((g) => [g, [0, 0, 0]])]), liner: board(() => grey, T + 0.012, 0.0125, 0.002, (z) => low(z) + 0.030), piping: roll };
 }
 
 /** planar UVs by dominant normal axis, in metres / tile */
@@ -186,7 +186,8 @@ export function worldUV(g, tile = 0.6) {
 
 // ---------------------------------------------------------------- duvet cover (3085, 3088, 3083)
 /**
- * The rumpled cover, a stored cloth simulation (scripts/cloth/duvet.mjs). Placed with the mattress foot face
+ * The rumpled cover, a stored cloth simulation (scripts/cloth/duvet.mjs): many folds, none high (owner, 740). They are all real: for a while two thirds of them were only drawn, by bent stripes and light on a
+ * nearly flat cover, and from a low angle that looked like contour lines (owner, 777). Placed with the mattress foot face
  * at x0 and its top at y = top. UVs are cloth metres, so the stripes run with the folds.
  * Also returns { at(i, j) → { p, n } } for the buttons along the hem.
  */
@@ -198,7 +199,6 @@ export function duvet({ x0, top }) {
   // its two long edges run softly beside the ledges: single points of the simulation stood out as little notches (3083, 3088)
   { const w = [1, 0.85, 0.6, 0.3], src = pos.slice(), R = 6; for (const side of [0, 1]) w.forEach((q, n) => { const j = side ? NV - n : n; for (let i = 12; i <= NU; i++) for (const c of [1, 2]) { let t = 0, m = 0; for (let d = -R; d <= R; d++) if (i + d >= 6 && i + d <= NU) { const e = R + 1 - Math.abs(d); t += e * src[((i + d) * (NV + 1) + j) * 3 + c]; m += e; } const k = (i * (NV + 1) + j) * 3 + c; pos[k] = lerp(src[k], t / m, q * Math.min(1, (i - 11) / 6)); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  softFolds(pos, uv, g.attributes.normal.array);
   { // the folds shade themselves: how far a point lies below its surroundings, over two sizes
     const nr = g.attributes.normal.array, W = NV + 1, blur = (r) => {
       let a = pos.slice(); for (const [n1, n2, s1, s2] of [[NU + 1, W, W, 1], [W, NU + 1, 1, W]]) { const o = new Float32Array(a.length); for (let u = 0; u < n1; u++) for (let c = 0; c < 3; c++) for (let v = 0; v < n2; v++) { let t = 0, w = 0; for (let d = -r; d <= r; d++) { const q = v + d; if (q < 0 || q >= n2) continue; t += a[(u * s1 + q * s2) * 3 + c]; w++; } o[(u * s1 + v * s2) * 3 + c] = t / w; } a = o; } return a; };
@@ -211,21 +211,21 @@ export function duvet({ x0, top }) {
 }
 
 /**
- * The low folds that lie all over a cover somebody has slept under (2802, 3085, 3088). The owner had found the duvet too wrinkly: "the problem was they were too tall not too many". So there are many of
- * them, in three sizes (two hands wide, a hand, three fingers), fanning out from the foot, and none is high: the shape itself rises by no more than LOW, the rest is only light. The directions of the
- * corners lean as folds of this height would, the cloth
- * gathered in them pulls the stripes a little (PULL; more smears them), and between them it has slid sideways by a few centimetres (drift): bent stripes, not height, are what one sees of the folds in the photos.
+ * The mattress under its fitted sheet, w (along the camper) x h x d (across), its middle at the origin: filled, so its sides swell a little and its edges are round and soft; the sheet is drawn tight over
+ * them and gathers a little toward the corners. Rings from the middle of the underside over the side to the middle of the top. (It was a box with rounded edges of two steps: owner, 776)
  */
-function softFolds(pos, uv, nor) {
-  const LOW = 0.26, PULL = 1.0, ridge = (a, b) => { const t = 1 - Math.abs(2 * vnoise(a, b) - 1); return t * t * (3 - 2 * t); };
-  const h = (x, z) => { const u = x + 0.05 * vnoise(x * 5, z * 5), w = z + 0.05 * vnoise(x * 4 + 9, z * 4 + 5);
-    return 0.0165 * ridge(u * 2.3 + w * 1.5 + 4, w * 5.6 - u * 1.7 + 2) + 0.0125 * ridge(u * 3.4 - w * 2.0 + 21, w * 8.6 + u * 2.4 + 13) + 0.0065 * ridge(u * 6.5 + w * 3.0 + 11, w * 13 - u * 4.2 + 7); };
-  const drift = (x, z, s) => 0.085 * (vnoise(x * 1.9 + s, z * 2.1 + s) - 0.5) + 0.028 * (vnoise(x * 4.6 + s, z * 5.2 - s) - 0.5);
-  for (let k = 0, e = 0.006; k < pos.length; k += 3) {
-    const x = pos[k], z = pos[k + 2], lie = smooth(nor[k + 1], 0.45, 0.85); if (lie <= 0) continue;                  // not on what hangs over the foot
-    const H = h(x, z), a = lie * (h(x + e, z) - H) / e, b = lie * (h(x, z + e) - H) / e, nx = nor[k] - a, nz = nor[k + 2] - b, l = Math.hypot(nx, nor[k + 1], nz);
-    nor[k] = nx / l; nor[k + 1] /= l; nor[k + 2] = nz / l; pos[k + 1] += lie * LOW * (H - 0.0150); uv[k / 3 * 2] += lie * (H * PULL + drift(x, z, 3)); uv[k / 3 * 2 + 1] += lie * (H * PULL + drift(x, z, 8));
-  }
+export function mattress(w, h, d) {
+  const RC = 0.075, top = 0.052, foot = 0.030, plan = [], per = 34, arc = 14;      // corners seen from above, rounding at the top and at the foot
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let i = 0; i <= arc; i++) { const a = (a0 + 90 * i / arc) * Math.PI / 180; plan.push([sx * (w / 2 - RC), sz * (d / 2 - RC), Math.cos(a), Math.sin(a)]); if (i === arc) { const [ex, ez] = a0 === 0 ? [-1, 1] : a0 === 90 ? [-1, -1] : a0 === 180 ? [1, -1] : [1, 1], A = plan.at(-1), B = [ex * (w / 2 - RC), ez * (d / 2 - RC), A[2], A[3]]; for (let k = 1; k < per; k++) plan.push([lerp(A[0], B[0], k / per), lerp(A[1], B[1], k / per), A[2], A[3]]); } }
+  const rings = [[RC * 0.98, -h / 2]]; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; rings.push([foot * (1 - Math.sin(a)), -h / 2 + foot * (1 - Math.cos(a))]); } for (let i = 1; i < 8; i++) rings.push([0, lerp(-h / 2 + foot, h / 2 - top, i / 8)]); for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; rings.push([top * (1 - Math.cos(a)), h / 2 - top + top * Math.sin(a)]); } rings.push([RC * 0.98, h / 2 + 0.0008]);
+  const n = plan.length, pos = [], uv = [], idx = [];
+  rings.forEach(([inn, y]) => plan.forEach(([cx, cz, nx, nz], i) => {
+    const v = clamp((y + h / 2) / h, 0, 1), swell = 0.007 * Math.sin(Math.PI * v) ** 0.8, near = Math.exp(-(Math.min(Math.abs(Math.abs(cx) - (w / 2 - RC)), 1) + Math.min(Math.abs(Math.abs(cz) - (d / 2 - RC)), 1)) / 0.10), t = cx * nz - cz * nx + Math.atan2(nz, nx) * RC;
+    const pull = near * 0.0022 * Math.sin(t * 190 + 2.4 * vnoise(t * 9, v * 2)) * smooth(v, 0.10, 0.45) * (1 - smooth(v, 0.93, 1)) + 0.0020 * (vnoise(t * 5 + 3, v * 3 + 7) - 0.5), r = Math.max(0, RC - inn) + swell + pull;
+    pos.push(cx + nx * r, y, cz + nz * r); uv.push(t, y + inn); }));
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
+  for (const [k, y, up] of [[0, -h / 2, false], [rings.length - 1, h / 2 + 0.0008, true]]) { const c = pos.length / 3; pos.push(0, y, 0); uv.push(0, 0); for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; up ? idx.push(a, c, b) : idx.push(a, b, c); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 const _cloth = new Map();

@@ -235,14 +235,17 @@ export function buildDoor(app, group) {
   // flat panel whose lower latch-side corner is cut to the latch's own outline, 1 mm of air (3123, 3124; user: it must fit the surround)
   const SX = slideTrackW / 2, SY = (bandH + 0.004) / 2, lx = -SX + 0.002, ly = -bandH / 2 - 0.002, bite = latchCurve(0.0010).map(([a, b]) => [lx + a, ly + b]);
   const slideShape = new THREE.Shape(); { const e = bite[bite.length - 1]; slideShape.moveTo(e[0], -SY); slideShape.lineTo(SX, -SY); slideShape.lineTo(SX, SY); slideShape.lineTo(-SX, SY); slideShape.lineTo(-SX, bite[0][1]); for (const q of bite) slideShape.lineTo(q[0], Math.max(-SY, q[1])); slideShape.closePath(); }
+  // the grip near the hinge-side edge (3123, 3124; owner, 781): no handle but a narrow hollow pressed into the plastic, 9 cm long and bent like a bracket; from outside it stands out as a bump to take hold of
+  const GRIP = { x: slideTrackW / 2 - 0.045, y: 0.012, L: 0.047, sag: 0.0105 }, gripAt = (q, half, t) => { const y = q * GRIP.L, n = Math.hypot(1, 2 * GRIP.sag * q / GRIP.L); return [GRIP.x + GRIP.sag * (1 - q * q) - GRIP.sag * 0.5 + half * t / n, GRIP.y + y + half * t * 2 * GRIP.sag * q / GRIP.L / n]; };
+  const gripBowl = (half, deep, z0) => { const NS = 44, NT = 14, pos = [], idx = []; for (let i = 0; i <= NS; i++) { const q = Math.sin((i / NS - 0.5) * Math.PI), end = Math.sqrt(Math.max(0, 1 - Math.max(0, (Math.abs(q) - 0.90) / 0.10) ** 2)); for (let j = 0; j <= NT; j++) { const t = Math.sin((j / NT - 0.5) * Math.PI); pos.push(...gripAt(q, half, t), z0 + deep * end * (1 - t * t) ** 0.62); } }
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  { const ring = []; for (let i = 0; i <= 30; i++) ring.push(gripAt(-1 + i / 15, 0.0046, 1)); for (let i = 30; i >= 0; i--) ring.push(gripAt(-1 + i / 15, 0.0046, -1)); slideShape.holes.push(new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y)))); }
   const slideG = new THREE.ExtrudeGeometry(slideShape, { depth: 0.008, bevelEnabled: false, curveSegments: 12 }); slideG.translate(0, 0, -0.004);
   const slide = new THREE.Mesh(slideG, new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.6, metalness: 0.0 }));
   const slideClosedX = -sw / 2 + bar + slideTrackW / 2 - 0.004;
   slide.position.set(slideClosedX, bandY, -railD / 2 + 0.0075); slide.castShadow = true;
   scr.add(slide);
-  // slim curved pull near the hinge-side edge, a short finger rib at the other
-  const slideKnob = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.052, 0.002], [0.003, -0.036, -0.012], [0.004, 0, -0.016], [0.003, 0.036, -0.012], [0, 0.052, 0.002]].map((p) => new THREE.Vector3(...p))), 24, 0.0045, 10), mat('plasticBlack'));
-  slideKnob.position.set(slideTrackW / 2 - 0.045, 0.012, -0.004); slide.add(slideKnob);
+  const grips = [[0.0048, 0.0085, -0.0040, 'screenGripHollow'], [0.0082, 0.0070, 0.0038, 'screenGripBump']].map(([half, deep, z0, name]) => { const m = new THREE.Mesh(gripBowl(half, deep, z0), slide.material.clone()); m.material.side = THREE.DoubleSide; m.name = name; m.castShadow = m.receiveShadow = true; slide.add(m); return m; });
   // pressed ridge (3124, 3123): straight down beside the stile, a tight corner, level toward the hinge side, then round the cut-out, ending just above the rail
   const RO = 0.0105, RR = 0.0032, rc = 0.007, rx = lx + 0.0085, arc = latchCurve(RO, 40).slice(1), ry = ly + arc[0][1];
   const ridge = [[rx, SY * 0.46], [rx, ry + rc]];
@@ -332,7 +335,7 @@ export function buildDoor(app, group) {
     state: () => (locked ? 'Locked' : 'Unlocked'), verb: () => (locked ? 'Unlock' : 'Lock'),
     enabled: () => (doorAct.target > 0.5 || slideAct.target > 0.5 ? true : 'Slide the screen-door panel open to reach the latch'),
   });
-  registerInteractable([slide, slideKnob, slideRib], {
+  registerInteractable([slide, ...grips, slideRib], {
     id: 'door.screen.slider', label: 'Screen door slide panel', group: 'Entry',
     action: () => { playSfx('drawer', root, { zone: 'any', volume: 0.5 }); slideAct.toggle(); },
     state: () => (slideAct.target > 0.5 ? 'Open (reach the latch)' : 'Closed'),

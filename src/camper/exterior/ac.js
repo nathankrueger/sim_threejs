@@ -80,8 +80,10 @@ export function buildAC(app, group) {
       if (!has120V()) flash('AC needs 120V — plug in shore power or run the generator');
     }
   };
+  // the gaps round its doors and knobs would each get a line of their own in the outline: a block inside it, never drawn otherwise, closes them
+  let block = null; const core = () => { block ||= new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.50, 0.052).translate(0, 0, 0.034)); block.matrixWorld.copy(unit.at.matrixWorld); return block; };
   registerInteractable(unit.fixed, {
-    id: 'ac.ceiling', label: 'Air conditioner (ceiling unit)', group: 'Climate',
+    id: 'ac.ceiling', label: 'Air conditioner (ceiling unit)', group: 'Climate', around: () => [unit.front, unit.rear, unit.driver, unit.passenger, core()].flat(),
     action: toggle,
     state: () => (sys.acRunning ? `Cooling → ${sys.thermostat.setF}°F` : sys.thermostat.mode === 'cool' ? (has120V() ? 'Satisfied' : 'No 120V') : 'Off'),
     verb: () => (sys.thermostat.mode === 'cool' ? 'Turn off' : 'Cool'),

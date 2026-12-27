@@ -61,6 +61,38 @@ function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefine
   return m;
 }
 
+/**
+ * A mirror that bulges toward you (radius R of its curve): the lower glass of the tow mirrors. It shows more, and all of it smaller. Its picture is what an eye behind the glass sees through it: a flat
+ * mirror's eye lies as far behind it as you stand before it (d), a convex one's R / (R + 2 d) times as far. So the scene is drawn from there, through a view that just fits the glass, into a picture of its
+ * own, and laid on it with the shader of the flat ones. mesh: a pane in its local XY plane, facing +Z, w x h
+ */
+export function convexMirror(app, mesh, w, h, { R = 0.55, maxDist = 6, size = 768 } = {}) {
+  const S = Reflector.ReflectorShader, mat = new THREE.ShaderMaterial({ name: S.name, uniforms: THREE.UniformsUtils.clone(S.uniforms), fragmentShader: S.fragmentShader, vertexShader: S.vertexShader }), was = mesh.material;
+  const rt = likeScene(app.renderer, new THREE.WebGLRenderTarget(size, Math.round(size * h / w / 8) * 8, { samples: 4 })), cam = new THREE.PerspectiveCamera(), plain = new THREE.DataTexture(new Uint8Array([5, 5, 5, 255]), 1, 1), pic = mat.uniforms.tDiffuse; plain.needsUpdate = true;
+  const C = new THREE.Vector3(), n = new THREE.Vector3(), E = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), v = new THREE.Vector3(), M = new THREE.Matrix4(); let lastFrame = -1, drawn = -1e9; const seen = new Float64Array(32);
+  mat.uniforms.color.value = new THREE.Color(0xb4b8b6); mat.uniforms.textureMatrix.value = new THREE.Matrix4(); mesh.material = mat; mesh.userData.noMerge = mesh.userData.noBatch = true; mesh.userData.flatMaterial = was;
+  mesh.onBeforeRender = function (renderer, scene, camera) {
+    if (mirrorState.frozen || mirrorState.depth > 0) { pic.value = plain; return; }
+    const f = app._frames || 0; if (f === lastFrame) { pic.value = rt.texture; return; }
+    this.getWorldPosition(C); n.set(0, 0, 1).transformDirection(this.matrixWorld); E.setFromMatrixPosition(camera.matrixWorld); const d = v.subVectors(E, C).dot(n);
+    if (d < 0.01 || C.distanceTo(E) > maxDist || app.zoneOf?.(camera.position) === 1) { pic.value = plain; return; }
+    pic.value = rt.texture; const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700;
+    for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false;
+    if (same) return; seen.set(e); seen.set(g, 16); drawn = now; lastFrame = f;
+    // the eye behind the glass: as far to the side of its middle and behind it as yours, times k
+    const k = R / (R + 2 * d); cam.position.copy(v).addScaledVector(n, -2 * d).multiplyScalar(k).add(C); Y.set(0, 1, 0).transformDirection(this.matrixWorld); X.crossVectors(Y, n);      // not the glass's own x: the driver's mirror is the other one turned inside out
+   
+    M.makeBasis(v.copy(X).negate(), Y, E.copy(n).negate()); cam.quaternion.setFromRotationMatrix(M); cam.updateMatrixWorld();      // it looks straight out through the glass; the view reaches from edge to edge of it, and begins at the glass
+    const off = v.subVectors(C, cam.position), near = off.dot(n), a = -off.dot(X), b = off.dot(Y), far = camera.far; cam.near = near * 1.0; cam.far = far;
+    cam.projectionMatrix.makePerspective(a - w / 2, a + w / 2, b + h / 2, b - h / 2, near, far, cam.coordinateSystem, cam.reversedDepth); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    mat.uniforms.textureMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(this.matrixWorld);
+    const target = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate; mirrorState.depth++; this.visible = false; renderer.shadowMap.autoUpdate = false;
+    try { renderer.setRenderTarget(rt); renderer.state.buffers.depth.setMask(true); if (renderer.autoClear === false) renderer.clear(); renderer.render(scene, cam); } finally { renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(target); this.visible = true; mirrorState.depth--; }
+    if (camera.viewport !== undefined) renderer.state.viewport(camera.viewport);
+  };
+  mirrorState.list.push(mesh); return mesh;
+}
+
 // Line of sight against the walk colliders (walls, closed doors): ~100 box tests, far cheaper than a render.
 const _ray = new THREE.Ray(), _hit = new THREE.Vector3(), _grow = new THREE.Box3();
 function occluded(app, from, to) {
@@ -132,6 +164,7 @@ export function installMirrors(app, root = app.root) {
     if (o.userData.interactable) r.userData.interactable = o.userData.interactable;
     n++;
   }
+  root.traverse((o) => { const q = o.userData.convex; if (q && !o.userData.flatMaterial) { convexMirror(app, o, q.w, q.h, { R: q.R }); n++; } });
   console.info(`[mirrors] ${n} mirror surface(s) made reflective`);
   return n;
 }

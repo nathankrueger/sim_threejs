@@ -20,6 +20,7 @@ let version = 0;
  *   state    () => string         — short state text ('On', 'Open 50%')
  *   verb     () => string         — hint for the tooltip ('Open', 'Turn on')
  *   enabled  () => boolean|string — false/explanation string to block with a reason
+ *   around   [meshes]|() => […]   — parts set into it that are controls of their own: its outline goes round them too (outlined())
  *   extra    [{label, action}]    — extra panel buttons (e.g. awning In/Out, fan speed)
  */
 export function registerInteractable(targets, o) {
@@ -35,6 +36,9 @@ export function registerInteractable(targets, o) {
   changed();
   return entry;
 }
+
+/** What the outline goes round: the control's own parts and those set into it that are controls of their own (`around`, a list or a function): left out they were holes, and round every hole ran a line */
+export const outlined = (e) => [...e.targets || [], ...(typeof e.around === 'function' ? e.around() : e.around || [])];
 
 export function getInteractable(id) { return entries.get(id); }
 export function allInteractables() { return [...entries.values()]; }

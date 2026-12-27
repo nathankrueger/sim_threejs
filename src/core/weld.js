@@ -22,6 +22,7 @@ export function weld(g) {
     }
   }
   const per = S * 4; if (m * per + n * (m > 65535 ? 4 : 2) > n * per * 0.92) return 0;                     // hardly anything shared: leave it
+  for (const a of A) a.gone = true;                                                                         // who still writes to them moves nothing: such a part needs userData.noWeld (tests/moving.test.mjs)
   names.forEach((k, q) => { const s = size[q], u = U[q], a = new A[q].array.constructor(m * s), w = new Uint32Array(a.buffer); for (let v = 0; v < m; v++) for (let c = 0, o = first[v] * s; c < s; c++) w[v * s + c] = u[o + c]; const b = new THREE.BufferAttribute(a, s, A[q].normalized); b.name = A[q].name; b.gpuType = A[q].gpuType; g.setAttribute(k, b); });
   g.setIndex(new THREE.BufferAttribute(m > 65535 ? ix : new Uint16Array(ix), 1)); return n - m;
 }

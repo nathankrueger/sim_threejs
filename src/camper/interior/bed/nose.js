@@ -12,9 +12,9 @@ export function buildNoseWall({ root }) {
   slab(root, [NX0, P + 0.045, -zW + 0.003], [NX0 + 0.008, 2.505, zW - 0.003], felt, { tile: 0.5, cast: false }).name = 'noseFelt';
   slab(root, [NX0 - 0.056, P + 0.002, -zW + 0.003], [NX0 - 0.041, P + 0.21, zW - 0.003], ply(), { grain: 'z', cast: false }); slab(root, [NX0 - 0.056, P + 0.20, -zW + 0.003], [NX0 - 0.001, 2.552, zW - 0.003], ply(), { grain: 'z', cast: false });
   { const y1 = 2.9995, dy = y1 - 2.5, L = Math.hypot(dy, NXS * dy), m = meshBox(0.004, L, 2 * zW - 0.006, felt, [(noseX(2.5) + noseX(y1)) / 2 - 0.004, (2.5 + y1) / 2 - 0.003, 0], { tile: 0.5, cast: false }); m.rotation.z = Math.atan(NXS); m.name = 'noseFeltSlope'; root.add(m); }      // ends behind the grey board: higher up it cut through the valance's rolled edge (owner, 662)
-  // its upper edge lies straight along the ceiling at x 2.776 from wall to wall; from there it leans forward, 36 cm to the metre, until its tips rest on the nose's slope (in the photos up to 70:
+  // its upper edge is one straight level line under the ceiling at x 2.78 from wall to wall, its corners square (3085, 3089; owner, 765); from there it leans forward, 36 cm to the metre, until its tips rest on the nose's slope (in the photos up to 70:
   // the slope as built, taken from outside, leaves no more room). Black down to 3.08 in the middle, the grey board behind it ends level at 3.00 (3079, 3083, 3085, 8408)
-  { const x = (y) => 2.776 + 0.36 * (3.157 - y), top = (z) => { const a = Math.min(Math.abs(z), NOSE_END.z); let y = 3.157; for (let i = 0; i < 8; i++) y = K.ceil(x(y), a) + 0.003; return y; };
+  { const x = (y) => 2.776 + 0.36 * (3.157 - y), top = () => 3.1455;
     hangValance(root, noseBand({ hw: zW - 0.0015, end: NOSE_END.z, top, x }), [0, 0, 0], 0, 'noseValance').traverse((o) => { o.userData.fitted = true; }); }      // it already keeps inside the shell: nose.js would bend its ends into the room
   for (const [key, side] of [['caboverLeft', -1], ['caboverRight', 1]]) {
     const w = OPENINGS.windows[key];

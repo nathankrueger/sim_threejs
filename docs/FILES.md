@@ -54,7 +54,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [heki-inside.js](../src/camper/exterior/heki-inside.js): The skylight as one sees it from the bed (3078, 3085, 3121, 8408, 2796).
 - [heki-lid.js](../src/camper/exterior/heki-lid.js): The skylight from outside: a flat stepped foot on the roof and on it one low white lid. Its four sides lean in and bulge a little.
 - [heki-motion.js](../src/camper/exterior/heki-motion.js): How the skylight's bow moves, in plain numbers (shapes: heki-bow.js; test: tests/heki.test.mjs). After the owner's pictures of the real Midi Heki (2026-12-26).
-- [heki.js](../src/camper/exterior/heki.js): Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on a round knob.
+- [heki.js](../src/camper/exterior/heki.js): Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on an oval knob.
 - [index.js](../src/camper/exterior/index.js): Camper shell + everything on it or through it (Northern Lite 10-2EXCD LE wet bath). See docs/ARCHITECTURE.md (ownership) and docs/FEATURE_MAP.md (photo mapping).
 - [jack-rear.js](../src/camper/exterior/jack-rear.js): What holds a rear jack and drives it (5813, 5911, 5597, 8489, 8330; every size through their solved cameras).
 - [jacks.js](../src/camper/exterior/jacks.js): HappiJac electric jacks (4): white square outer tubes on corner brackets, inner legs drive down to the ground (foot pads), motor whine while moving.
@@ -339,7 +339,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [tiedowns.js](../src/truck/tiedowns.js): Torklift frame-mounted tie-downs and FastGun turnbuckles, all four corners. Camper end (3061, 5683, 9458): a steel tab under the wing with a hole in it, and a stainless J-hook through the hole. Below it the FastGun.
 - [tow-mirror.js](../src/truck/tow-mirror.js): PowerScope tow mirrors (6271, 9575, 7811, 9458, 2772, 5490, 7875). Two brackets leave a foot on the door's black sail. Each one is a chunky angular sleeve with an inset cover plate, and a slimmer tube slides out of it.
 - [underbody.js](../src/truck/underbody.js): What sits under the bed and behind the wheels: wheel housings, frame, axles, springs, shocks, driveline, tank, spare. From the photos.
-- [wheels.js](../src/truck/wheels.js): Wheels: Michelin LTX LT245/75R17 tires on 17" polished-aluminum DRW wheels. Front singles (thick forged cone, black drum, chrome hub ring), rear duals (outer: deep bowl + round chrome cap; inner: reversed).
+- [wheels.js](../src/truck/wheels.js): Wheels: Michelin LTX LT245/75R17 tires on 17" polished-aluminum DRW wheels. Front singles (thick forged cone, chrome drum and hub ring in one), rear duals (outer: deep bowl + round chrome cap; inner: reversed).
 
 ### src/truck/tools/
 
@@ -446,6 +446,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [keys.test.mjs](../tests/keys.test.mjs): V and Esc with real key presses: V only frees or takes the mouse; it never moves you or turns your head (user, 2026-12-23).
 - [labels.test.mjs](../tests/labels.test.mjs): Every small lettering of the cab can be read whole. The B&O on the door grilles was a flat label over a domed strip: half of it lay under the metal, "B&" and an arc were left (user, 2026-12-24). So.
 - [lamps.test.mjs](../tests/lamps.test.mjs): Ceiling lamps cast shadows from one shared depth map (core/lampshadows.js). Two things went wrong while building it.
+- [moving.test.mjs](../tests/moving.test.mjs): Parts whose shape changes while they move (cloth, cables, gliders, flames) must be drawn with the shape they have now. Two steps after building work with copies: weld.js puts new lists of corners in place of the old, …
 - [names.test.mjs](../tests/names.test.mjs): Parts find what belongs to others by a name in quotes; a letter wrong, or a name that has gone, only shows when that line is reached, and `mat()` then takes a whole part of the rig down.
 - [node-hooks.mjs](../tests/node-hooks.mjs): For tests that take modules of the page into plain node: `file.js?worker&inline` is Vite's way to a worker, node gets a stand-in that does nothing.
 - [openings-in.test.mjs](../tests/openings-in.test.mjs): The same as openings-out inside the camper: cabinets, fridge, oven, drawers, closets, bench lids, the ledges by the bed, the cubby under the TV, the bath. You look into them from in front of them.

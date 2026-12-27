@@ -146,9 +146,10 @@ export const CEIL = { slope: 0.07, fold: [0.612, 0.70], drop: 0.105, side: 0.19,
   roll: [[0, 0], [-0.007, 0.17], [-0.010, 0.36], [-0.0088, 0.56], [-0.0048, 0.73], [0.0035, 0.87], [0.014, 0.97], [0.028, 1.03], [0.052, 1.045], [0.088, 1]] };
 /** The side ceiling lies higher over the bed than the slope from the ridge would have it (joints of wall and ceiling in 3079 and 3088), and level across the cabin, y 3.156, where the
  * nose valance hangs (its straight upper edge in 3085, 8408). The valance's ends are cut square and reach into the corner of wall and ceiling (owner, 662; 3079); the roof's rounded edge right
- * above leaves 2 cm less there than in the middle, so the line falls by that much over the whole width, and up there the wall leans in by 1.4 cm (shell.js). Behind the valance this ends. */
-export const NOSE_END = { z: 1.156 };                  // where the valance's upper edge ends, at either wall. The outer skin is at 1.1585 there: 4 mm more and the leather showed through it (scripts/leaks.mjs)
-const noseLine = (a) => 3.160 - 0.032 * (Math.min(a, NOSE_END.z) / NOSE_END.z) ** 2 - 1.8 * Math.max(0, a - NOSE_END.z);
+ * above leaves little room there, so the valance ends 3.6 cm inside the wall below, which leans in to it at the top (shell.js). It used to keep the wall's place and to fall by 3 cm toward it: the
+ * upper edge then bulged (owner, 765: straight, square corners; 3085 has it at 3.150 to 3.153 over the whole width). Behind the valance this ends. */
+export const NOSE_END = { z: 1.144 };                  // where the valance's upper edge ends, at either wall. The outer skin is at 1.150 there, 3 mm behind the edge: much more and the leather shows through it (scripts/leaks.mjs)
+const noseLine = (a) => 3.146 - 1.8 * Math.max(0, a - NOSE_END.z);
 const S01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const nearLift = (x, a) => { const w = S01(2.64, 2.77, x) * (1 - S01(2.785, 2.86, x)), y = w && noseLine(a);
   return 0.013 * S01(0.62, 1.0, a) * S01(1.6, 2.1, x) * (1 - S01(2.64, 2.77, x)) + (w && w * (y - plainCeil(2.776 + 0.36 * (3.157 - y), a))); };

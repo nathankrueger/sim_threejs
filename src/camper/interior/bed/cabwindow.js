@@ -44,7 +44,8 @@ function curtainPanel(root, { side, x, yTop, yBot, zMeet, tieY }) {
   // the outer edge's place at the track, at the tie, at the hem, and how wide it is there (3105, 3107)
   const [zt, zk, zh] = side < 0 ? [-0.1110, -0.133, -0.170] : [0.3900, 0.427, 0.482], [wt, wk, wh] = [0.0820, 0.064, 0.138], vk = (yTop - tieY) / H, dir = -side, full = Math.abs(zMeet - zt), pos = g.attributes.position;
   // the gliders are all alike (owner, 721): the cloth comes to them, not they to the cloth. Each stands 9 mm out of the track, and the top of the curtain runs through their ends
-  const TIP = K.bulkX - 0.0180, rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0105, 0.0024, 0.0085).translate(TIP + 0.0042, 0, 0).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = true; root.add(gl);
+  const TIP = K.bulkX - 0.0180, rider = [0.05, 0.35, 0.65, 0.95], tab = new THREE.BoxGeometry(0.0105, 0.0024, 0.0085).translate(TIP + 0.0042, 0, 0).toNonIndexed(), tn = tab.attributes.position.count, gl = new THREE.Mesh(mergeAt(rider.map(() => [tab, [0, 0, 0]])), lmat('jointBead')), gp = gl.geometry.attributes.position, base = gp.array.slice(); gl.name = 'curtainGliders'; gl.receiveShadow = true; gl.userData.noMerge = gl.userData.noWeld = true;      // (its corners are moved: weld.js would put others in their place, and the gliders stood still: owner, 783)
+   root.add(gl);
   const mix = THREE.MathUtils.lerp;
   function pose(t) {
     const o = 1 - t, edge = (v) => mix(v < vk ? mix(zt, zk, smooth(0.02, vk - 0.02, v)) : mix(zk, zh, smooth(vk + 0.02, 1.0, v)), zt, t), wide = (v) => mix(v < vk ? mix(wt, wk, smooth(0.04, vk - 0.03, v)) : mix(wk, wh, smooth(vk + 0.02, 0.98, v)), full, t);

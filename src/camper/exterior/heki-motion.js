@@ -1,5 +1,5 @@
 // How the skylight's bow moves, in plain numbers (shapes: heki-bow.js; test: tests/heki.test.mjs). After the owner's pictures of the real Midi Heki (2026-12-26): the bow is hinged to the lid, two pegs
-// on it run in a guide in the shaft's side walls. Shut, its middle rests on a round knob. Pressed in, the knob lets it drop straight down under the knob, the lid still shut; from there the pegs go
+// on it run in a guide in the shaft's side walls. Shut, its middle rests on an oval knob. Pressed in, the knob lets it drop straight down under the knob, the lid still shut; from there the pegs go
 // forward, and because the arms keep their length the lid has to rise.
 // Lengths in the skylight's own frame: origin on the roof at the middle of the opening, x forward along the roof, y off it.
 
@@ -9,10 +9,11 @@ export const HINGE = { x: 0.372, y: 0.036 };
 export const JOINT = [0.086, 0.043];
 const PEG = [-0.166, 0.0405], END_X = 0.160, OPEN = Math.PI / 4, FOOT_Y = -0.028;
 /** half the distance between the arms, how far the bar runs on beyond the pegs at its ends and in the middle, its half thickness and half height */
-export const BAR = { z: 0.303, end: 0.027, mid: 0.040, r: 0.0098, h: 0.0090 };
+export const BAR = { z: 0.303, end: 0.021, mid: 0.040, r: 0.0098, h: 0.0090 };
 export const WALL = { x: 0.2408, z: 0.3408 };      // the shaft's walls (heki-inside.js)
-/** the knob on the rear wall: its radius, the height of its middle, how far its face stands off the wall and how far it goes in; the bar lies on top of it */
-export const KNOB = { r: 0.0195, y: 0.0115, out: 0.0370, travel: 0.0135 };
+/** The knob on the rear wall, an oval lying along it: half its width and half its height, the height of its middle, how far its face stands off the wall and how far it goes in; the bar lies on top of it.
+ *  Measured (2026-12-26): from above it is 2.4 times as wide as the bar is thick; traced in the picture from inside, on the wall's plane, it is 1.45 times as wide as high */
+export const KNOB = { w: 0.0245, h: 0.0170, y: 0.0140, out: 0.0370, travel: 0.0135 };
 const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mix = (a, b, k) => [0, 1].map((i) => a[i] + (b[i] - a[i]) * k), smooth = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const H = [HINGE.x, HINGE.y], ARM = len(JOINT, PEG), R = len(JOINT, H), SHUT = Math.atan2(JOINT[1] - H[1], JOINT[0] - H[0]);
 export const ARM_LENGTH = ARM;
@@ -53,4 +54,4 @@ export function bowAt(t, hook = null) {
 /** the middle of the bar, where it lies on the knob */
 export const middleOf = (q) => [0, 1].map((i) => q.peg[i] - (q.joint[i] - q.peg[i]) * BAR.mid / ARM);
 /** how far the bar, on its way past, keeps the knob pressed in (0 to 1): it lies on it or hangs under it with the knob out, between the two only with the knob in */
-export const pushed = (t) => { if (t <= 0 || t >= 1) return 0; const y = middleOf(bowAt(t))[1], up = KNOB.y + KNOB.r, down = KNOB.y - KNOB.r; return smooth(y + BAR.h, down - 0.006, down - 0.001) * (1 - smooth(y - BAR.h, up - 0.0012, up)); };
+export const pushed = (t) => { if (t <= 0 || t >= 1) return 0; const y = middleOf(bowAt(t))[1], up = KNOB.y + KNOB.h, down = KNOB.y - KNOB.h; return smooth(y + BAR.h, down - 0.006, down - 0.001) * (1 - smooth(y - BAR.h, up - 0.0012, up)); };
