@@ -39,7 +39,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   const cols = [...rows, ...xi.map((x) => ({ x, k: 0 })), ...rows.map((r) => ({ x: -r.x, k: r.k })).reverse()];
   // ---- profile around the thickness: bottom edge, up the end, over the top, down the other end
   const cuts = bands.map((b) => -hl + b * len), path = [], arc = (cz, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); path.push({ z: cz + r * Math.cos(a), y: cy + r * Math.sin(a), nz: Math.cos(a), ny: Math.sin(a) }); } };
-  arc(-hl + Rb, -hh + Rb, Rb, -Math.PI / 2, -Math.PI, 3);
+  arc(-hl + Rb, -hh + Rb, Rb, -Math.PI / 2, -Math.PI, 5);
   path.push({ z: -hl, y: (Rb - Ry) / 2, nz: -1, ny: 0 });
   const over = (s, n = 8, e = 2.25) => Array.from({ length: n + 1 }, (_, i) => { const a = (s < 0 ? i : n - i) / n * Math.PI / 2, c = Math.max(0, Math.cos(a)), d = Math.sin(a), nz = c ** (2 - 2 / e) / rEnd, ny = d ** (2 - 2 / e) / Ry, l = Math.hypot(nz, ny); return { z: s * (hl - rEnd + rEnd * c ** (2 / e)), y: hh - Ry + Ry * d ** (2 / e), nz: s * nz / l, ny: ny / l }; });      // a quarter of a slightly squarish ellipse
   path.push(...over(-1));
@@ -48,7 +48,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   zt.sort((p, q) => p - q).forEach((z) => path.push({ z, y: hh, nz: 0, ny: 1 }));
   path.push(...over(1));
   path.push({ z: hl, y: (Rb - Ry) / 2, nz: 1, ny: 0 });
-  arc(hl - Rb, -hh + Rb, Rb, 0, -Math.PI / 2, 3);
+  arc(hl - Rb, -hh + Rb, Rb, 0, -Math.PI / 2, 5);
   let v = 0; path.forEach((q, i) => { if (i) v += Math.hypot(q.z - path[i - 1].z, q.y - path[i - 1].y); q.v = v; });
   // ---- surface
   const nc = cols.length, np = path.length, pos = new Float32Array(nc * np * 3), uv = new Float32Array(nc * np * 2);
@@ -70,23 +70,30 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   const idx = [], bandOf = (z) => (z < cuts[0] - 1e-6 ? 0 : z < cuts[1] - 1e-6 ? 1 : 2), tri = [[], [], []];
   for (let i = 0; i + 1 < nc; i++) for (let j = 0; j + 1 < np; j++) { const a = i * np + j, b = a + 1, c = a + np, d = c + 1, t = [a, b, c, b, d, c]; idx.push(...t); tri[bandOf((path[j].z + path[j + 1].z) / 2)].push(...t); }
   const all = new THREE.BufferGeometry(); all.setAttribute('position', new THREE.BufferAttribute(pos, 3)); all.setIndex(idx); all.computeVertexNormals();
-  const nor = all.attributes.normal.array;
+  const nor = all.attributes.normal.array; for (let i = 0; i < nc; i++) for (const j of [0, np - 1]) nor.set([0, -1, 0], (i * np + j) * 3);      // it runs on into the flat back
   const pick = (list) => { const g = new THREE.BufferGeometry(), P = [], M = [], U = []; for (const k of list) { P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); M.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); U.push(uv[k * 2], uv[k * 2 + 1]); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; };
   const sheet = tri.map(pick);
-  // ---- boxing on the long sides, padded and a little uneven, and a flat bottom. The same vinyl as the sheet, laid between two of its seams (a plain one-colour side looked flat beside it: owner, 713)
-  const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Ry - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], F = pitch, nr = j0 + 1;
-  const put = (b, A, B, C, N) => { for (const p of [A, B, C]) { side[b].push(...p); sN[b].push(...N(p)); sU[b].push(flat ? 0.5 + 0.35 * p[0] / hw : 0.13 + 0.74 * (p[1] + hh) / h, p[2] / F); } }; let flat = false;
+  // ---- boxing on the long sides, padded and a little uneven, that rolls round into the flat back. The same vinyl as the sheet, laid between two of its seams, to and fro, in its true size (a plain one-colour side looked
+  // flat beside it: owner, 713). Boxing and back used to meet at a sharp edge with an open slit of 2 mm, a hard black line along the backrest's top, the grain on the back drawn out into streaks (owner, 822)
+  const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Ry - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], nr = j0 + 1, TURN = 5;
+  const fold = (d) => { const t = Math.abs(d / pitch) % 1.48; return 0.13 + (t < 0.74 ? t : 1.48 - t); }, put = (b, ...T) => { for (const p of T) { side[b].push(p[0], p[1], p[2]); sN[b].push(p[3], p[4], p[5]); sU[b].push(p[6], p[2] / pitch); } };
+  const hem = (z) => 0.011 * smooth(hl - Math.abs(z), Rb, Rb + 0.035), within = (y, z) => { const d = y + hh; return d >= Rb ? z : Math.sign(z) * Math.min(Math.abs(z), hl - Rb + Math.sqrt(Math.max(0, Rb ** 2 - (Rb - d) ** 2))); };      // hem: radius of the roll into the back, nothing where the ends' own hem begins; within: not past that hem
   const pad = (t, z) => Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2 * smooth(hl - Math.abs(z), 0.015, 0.07) * (0.0062 + 0.0044 * (vnoise(z * 8 + seed * 5 + 40, t * 1.4 + seed) - 0.5) + 0.0016 * (vnoise(z * 23 + seed * 3 + 60, t * 4) - 0.5));
+  const low = [[], []];      // where the two long sides end: the back lies between these very points
   for (const sg of [-1, 1]) {
     const ci = sg < 0 ? 0 : nc - 1, at = (j) => { const a = (ci * np + j) * 3; return [pos[a], pos[a + 1], pos[a + 2]]; };
-    const col = (j) => {
-      if (j === j0) return Array.from({ length: nr }, (_, r) => at(r)); if (j === j1) return Array.from({ length: nr }, (_, r) => at(np - 1 - r));      // the ends share the sheet's own edge
-      const [x, yt, z] = at(j); return Array.from({ length: nr }, (_, r) => { const t = r / (nr - 1); return [x + sg * pad(t, z), lerp(-hh + 0.0024, yt, t), z]; });
-    };
     const N = (p) => { const t = (p[1] + hh) / h, e = 0.004, ny = -(pad(t + e / h, p[2]) - pad(t - e / h, p[2])) / (2 * e), nz = -(pad(t, p[2] + e) - pad(t, p[2] - e)) / (2 * e), L = Math.hypot(1, ny, nz); return [sg / L, ny / L, nz / L]; };
-    for (let j = j0; j < j1; j++) { const A = col(j), B = col(j + 1), b = bandOf((A[0][2] + B[0][2]) / 2); for (let r = 0; r + 1 < nr; r++) { const q = [A[r], B[r], B[r + 1], A[r + 1]]; if (sg > 0) { put(b, q[1], q[0], q[3], N); put(b, q[1], q[3], q[2], N); } else { put(b, q[0], q[1], q[2], N); put(b, q[0], q[2], q[3], N); } } }
+    const full = (p) => [...p, ...N(p), fold(p[1] + hh)];
+    const col = (j) => {      // from the back's edge round the roll and up to the sheet
+      if (j === j0 || j === j1) { const E = Array.from({ length: nr }, (_, r) => full(at(j === j0 ? r : np - 1 - r))), f = [E[0][0], E[0][1], E[0][2], 0, -1, 0, E[0][6]]; return [...Array(TURN).fill(f), ...E]; }      // the ends share the sheet's own edge
+      const [x, yt, z] = at(j), R = hem(z), out = []; for (let k = 0; k < TURN; k++) { const a = (1 - k / TURN) * Math.PI / 2, y = -hh + 0.0005 + R * (1 - Math.sin(a)); out.push([x - sg * R * (1 - Math.cos(a)), y, within(y, z), sg * Math.cos(a), -Math.sin(a), 0, fold(R * (a - 1))]); }
+      for (let r = 0; r < nr; r++) { const t = r / (nr - 1), y = lerp(-hh + 0.0005 + R, yt, t); out.push(full([x + sg * pad(t, z), y, within(y, z)])); } return out;
+    };
+    const C = Array.from({ length: j1 - j0 + 1 }, (_, i) => col(j0 + i)); low[sg < 0 ? 0 : 1] = C.map((c) => [c[0], c.at(-1)[2]]);
+    for (let j = j0; j < j1; j++) { const A = C[j - j0], B = C[j - j0 + 1], b = bandOf((A.at(-1)[2] + B.at(-1)[2]) / 2); for (let r = 0; r + 1 < A.length; r++) { const q = [A[r], B[r], B[r + 1], A[r + 1]]; if (sg > 0) put(b, q[1], q[0], q[3], q[1], q[3], q[2]); else put(b, q[0], q[1], q[2], q[0], q[2], q[3]); } }
   }
-  flat = true; { const N = () => [0, -1, 0], X = hw, Z = hl - Rb, y = -hh + 0.0005; for (let b = 0; b < 3; b++) { const za = b ? cuts[b - 1] : -Z, zb = b < 2 ? cuts[b] : Z; put(b, [-X, y, za], [X, y, za], [X, y, zb], N); put(b, [-X, y, za], [X, y, zb], [-X, y, zb], N); } }
+  { const n = Math.ceil(w / (0.37 * pitch)), P = (i, [p], [q]) => { const t = i / n; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t), 0, -1, 0, 0.13 + (i % 4 < 3 ? (i % 4) * 0.37 : 0.37)]; };      // two strips to a fold
+    for (let k = 0; k + 1 < low[0].length; k++) { const [a, b, c, d] = [low[0][k], low[1][k], low[1][k + 1], low[0][k + 1]]; if (Math.abs(d[0][2] - a[0][2]) < 1e-6 && Math.abs(c[0][2] - b[0][2]) < 1e-6) continue; const m = bandOf((a[1] + d[1]) / 2); for (let i = 0; i < n; i++) { const [A, B, C, D] = [P(i, a, b), P(i + 1, a, b), P(i + 1, d, c), P(i, d, c)]; put(m, A, B, C, A, C, D); } } }
   const sides = side.map((p, b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(sN[b], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(sU[b], 2)); return g; });
   return { sheet, side: sides };
 }
