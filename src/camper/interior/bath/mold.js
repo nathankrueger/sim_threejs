@@ -1,8 +1,8 @@
 // The wet bath's molded fiberglass unit (3073, 3074, 3075, 3094): one continuous glossy surface.
 // Sizes: six photos (3072 to 3075, 3092, 3094) solved together with one and the same lens (docs/MEASURES.md, "Wet bath"); before, each had a lens of its own, and everything near the floor was wrong.
 //   a pan at the aisle's level by the door, sunk behind a sill one steps over · one step up, over the wing, an L-shaped ledge: the toilet's leg at the rear, a strip along the vanity · the vanity,
-//   whose top rolls over into its front without a lip and runs down into the ledge in a wide hollow; it bulges where the sink sits and sweeps back in an S to a narrow soap ledge · a shallow tray
-//   sunk into the ledge at the vanity's front end · tub walls to an aluminium strip just above the counter · plain liner sheets with chamfered corners above it, coved into a white ceiling.
+//   whose top rolls over into its front without a lip and runs down into the ledge in a wide hollow; it bulges where the sink sits and sweeps back in an S to a narrow soap ledge · tub walls to an aluminium strip just above the counter · plain liner sheets with chamfered corners above it, coved into a white ceiling.
+// The ledge runs plain into the front wall. The oval on its end in 3073 and 3074 is the shadow of the shower hose's loop; 3094 and the magazine's picture show none. It had been built as a block, a box and a ramp (owner, 806, 809, 821).
 // The tub is modelled as a solid (distances, exact fillet radii) and its surface is meshed once.
 import { made } from '../../../core/made.js';
 import * as THREE from 'three';
@@ -63,20 +63,9 @@ const pressed = (x, z) => {
   let up = 0; for (let i = 0; i < 6; i++) { const l = Math.hypot(x + 1.7490 - 0.0368 * i, Math.max(0, Math.abs(z + 1.0940) - 0.0150)) / 0.0200; if (l < 1) up = Math.max(up, (1 - l ** 2.3) ** 1.5); }
   return deep - 0.0053 * up * smooth01(0.5 - tray / 0.0070);
 };
-/**
- * The shallow tray at the ledge's front end, between the vanity and the front wall (3073, 3074; the magazine's picture of the 10-2 shows it without a shadow on it). Its floor is a ramp: level with the ledge at the
- * rear, a good 8 mm deep at its rounded end toward the front wall. So its rim fades out toward the rear, and the whole floor is a shade darker than the ledge; toward the vanity it is open. Built as a box with a step
- * across the ledge it had a pale stripe there (owner, 809). The dark band across it in 3073 and 3074 is the shadow of the shower hose's loop: it had been taken for the side of a block (owner, 806). Depth: from the
- * distance between the two lights on its rounded end, 1.8 cm. How deep, at x, z:
- */
-const foot = (x, z) => {
-  if (x < -1.060 || z < -0.95 || z > -0.60) return 0;
-  const k = Math.min(1, Math.max(0, (x + 1.020) / 0.112)), qx = x + 0.908 + 0.022, qz = z + 0.7606 + 0.0160 * k + 0.022, t = Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - 0.022;
-  return 0.0012 * smooth01((x + 1.055) / 0.070) + 0.0075 * k ** 1.25 * smooth01(0.5 - t / 0.0110);
-};
 /** The unit with its door wall whole: the doorway is cut out of the finished surface. Under the sill the wall goes on without a break (3094; built in pieces it had a torn step at the jamb's foot: owner, 810) */
 export function tubDistance(x, y, z) {
-  if (y > 2.215 && y < 2.300 && x < -1.535 && x > -1.780 && z < -1.010) y += pressed(x, z) * smooth01((y - 2.215) / 0.025); else if (y > 1.550 && y < 1.740 && x > -1.060) y += foot(x, z) * smooth01((y - 1.550) / 0.040) * smooth01((1.740 - y) / 0.050);
+  if (y > 2.215 && y < 2.300 && x < -1.535 && x > -1.780 && z < -1.010) y += pressed(x, z) * smooth01((y - 2.215) / 0.025);
   const low = Math.min(1, Math.max(0, (M.ledge + 0.05 - y) / (M.ledge + 0.052 - M.pan))), lean = 0.052 * low * low * (3 - 2 * low);          // the pan's front side slopes in
   // walls and chamfered corners
   const wl = x - M.xL, wr = (M.xR - lean - x), wb = z - M.zB, wd = M.zD - z;
