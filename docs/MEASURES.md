@@ -123,7 +123,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Edge of the counter | z 0.502 | 2817 | B |
 | Oak strip on the partition's edge | z 0.493 to 0.502, 11 mm wide, flush with the paper | 2817, 5576, 3101 | A |
 | Bed opening, outer edge of its wood | z -0.711 to 0.665, y 3.294 (upper corners within 2 mm); boards 20 mm thick, 8 mm in front of the wall, inner edge rounded off by 5 x 7 mm, all corners mitred. Clear width inside them -0.6905 to 0.6445, top 3.274 | 3085, 3119, 3121 | A |
-| … its sill, steps and rail | sill 2.400 outside, 2.420 inside; both steps with a slanting board: corners at z 0.4765 / y 2.362 and 0.5145 / 2.400, on the driver's side -0.212 and -0.250; feet of the two posts 2.159; rail between them 2.164 to 2.218, 6 mm behind their front | 3085; 3103 and 3102 for the driver's side (joint at z -0.249); 3105, 3109 | A, driver's side B |
+| … its sill, steps and rail | sill 2.400 outside, 2.420 inside; both steps with a slanting board: corners at z 0.4765 / y 2.362 and 0.5145 / 2.400, on the driver's side z -0.2415 / y 2.384 and -0.2575 / 2.400 (the post's inner face -0.221: joint with the rail beside the seat back, 3085; joint of the slant -0.249: 3102, 3103); feet of the two posts 2.159; rail between them 2.164 to 2.218, 6 mm behind their front | 3085; 3103 and 3102 for the driver's side (joint at z -0.249); 3105, 3109 | A, driver's side B |
 | Moulding across the front wall | y 2.170 to 2.181, from the driver's wall to the post and from the other post to the kitchen | 3109, 3105, 3085, 3107 | A |
 | Closet beside the bed | face at \|z\| 0.818, from x 1.413 to 1.875; opening x 1.468 to 1.836, y 2.655 to 3.220; moulding inside on the side wall y 2.536 | 3081 with 3085, 3077, 1488 | A |
 

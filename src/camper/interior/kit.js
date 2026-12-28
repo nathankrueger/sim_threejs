@@ -38,7 +38,7 @@ export const K = {
   bedEdgeX: 1.335,                  // front wall, bed side
   partX: [-0.432, -0.420],          // wallpapered partition between the fridge column and the range (5576, 3091)
   bedOpenZ: [-0.6905, 0.6445],      // bed opening, inside its wood (3085, 3119, 3121); its outline with the steps on both sides: bed/opening.js
-  bedPostZ: -0.212,                 // outer edge of that wood beside the dinette bench: the post that stands at the bench's aisle end (3105; user)
+  bedPostZ: -0.2415,                // outer edge of that wood beside the dinette bench: the post that stands at the bench's aisle end (3105; user)
   bathX1: -0.636,                   // bath front wall plane
   bathZ: -0.240,                    // bath aisle wall plane (aisle face) behind the parked door; the strip in front of the door stands 4 cm further out (bath/index.js)
   seatTop: 2.095,                   // cushion tops / bench decks / table: the table runs just under the window's trim and 2 cm above the counter (3077, 2340, 5576)

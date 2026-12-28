@@ -9,7 +9,8 @@ import { E, WX, P, zW, TV_BOX, ledgeOak, place, roundRect } from './common.js';
 
 // Outer edge of the wood [z, y], from the foot of the post beside the dinette bench round to the foot of the one beside the counter. Upper corners from three photos (3085, 3119, 3121: 2 mm), the
 // steps from 3085; both have a short board at 45 degrees in their corner (3085 over the counter, 3103 and 3102 over the bench: its joint lies at z -0.249).
-const OUTLINE = [[-0.212, 2.159], [-0.212, 2.362], [-0.250, 2.400], [-0.711, 2.400], [-0.711, 3.294], [0.665, 3.294], [0.665, 2.400], [0.5145, 2.400], [0.4765, 2.362], [0.4765, 2.159]];
+// The post beside the bench hides behind the seat back (owner, 826): in 3085 only the joint of the foot rail with its inner face can be seen there, at z -0.221. So the slanting board over it is the shorter of the two.
+const OUTLINE = [[K.bedPostZ, 2.159], [K.bedPostZ, 2.384], [K.bedPostZ - 0.016, 2.400], [-0.711, 2.400], [-0.711, 3.294], [0.665, 3.294], [0.665, 2.400], [0.5145, 2.400], [0.4765, 2.362], [0.4765, 2.159]];
 const T = 0.0205, FRONT = WX - 0.0080, DEPTH = E + 0.0040 - FRONT;      // the boards are 20 mm thick and stand 8 mm in front of the wall
 const RAIL = { y: [P - 0.056, P - 0.002], x: WX - 0.0020 };             // the slim rail across the foot of the bed stands 6 mm behind the front of its two posts, which end 5 mm lower (3105, 3085)
 
