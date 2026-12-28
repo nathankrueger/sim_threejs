@@ -92,7 +92,8 @@ async function shot(S, list, o, say) {
   const size = +(o.size || 1400), all = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : {};
   for (const n of list) {
     const P = photo(n), cam = all[P.key]; if (!cam?.pos) { say(`${P.key} has no camera yet (solve … --save)`); continue; }
-    const ids = String(o.ids ?? cam.ids ?? '').split('+').filter(Boolean);
+    // a press works both ways: what the photo before had opened stays or goes back, or the second picture shows the shut door (its mirror, in the bath's case)
+    const want = String(o.ids ?? cam.ids ?? '').split('+').filter(Boolean), had = S.pressed || [], ids = [...had.filter((i) => !want.includes(i)), ...want.filter((i) => !had.includes(i))]; S.pressed = want;
     await S.look(cam, P, size); await S.page.evaluate(async ({ time, ids, js }) => { const app = window.__app; app.setTimeOfDay(time); for (const id of ids) app.press(id, true); if (js) await (0, eval)(`(async (app) => { ${js} })`)(app); }, { time: +(o.time ?? cam.time ?? 0.5), ids, js: o.js || cam.js || '' });
     await S.page.waitForTimeout(+(o.settle || 2500)); if (!o.settle) await settled(S.page); const [ex, mv, mb] = await S.page.evaluate(() => { const a = window.__app, m = a.viewMeter || {}; return [a.renderer.toneMappingExposure, m.value ?? 0, m.bright ?? 0]; }), out = path.resolve(`${OUT}/${P.key}${o.tag ? '_' + o.tag : ''}`), sim = out + '_sim.png'; await S.page.screenshot({ path: sim });
     execFileSync('python3', ['-c', `

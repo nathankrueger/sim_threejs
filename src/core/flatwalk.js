@@ -5,6 +5,7 @@
 // Not used for the sun's shadows (three has a walk of its own for them), while Explode is open, or when a comparison wants the plain way.
 import * as THREE from 'three';
 import { shown as vis } from './seenswitch.js';
+import { mirrorState } from './mirrors.js';
 
 const NONE = [];
 /** at opacity 0 nothing of it reaches the picture (steam, drops, lamps' halos that wait for their moment) */
@@ -36,7 +37,7 @@ export function installFlatWalk(app) {
   const sync = () => { if (fast.version < 0) return false; if (version !== fast.version) gather(); if (!fine) return false; if (frame !== fast.frame) { frame = fast.frame; refresh(); } if (seenAt !== vis.version) { seenAt = vis.version; for (let i = 0; i < keep.length; i++) { const p = par[i]; shown[i] = (p < 0 || shown[p]) && keep[i].visible ? 1 : 0; } } return true; };
   const walk = (cam) => {
     if (!sync()) return;
-    const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, B = app.batch, k2 = (cull.k / cull.minPx) ** 2; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const F = frames[depth], want = cam.layers.mask, H = cull.hidden, T = cull.through, e = cull.cam, main = cull.main, noBath = cull.shut && (main || mirrorState.depth > 0), B = app.batch, k2 = (cull.k / cull.minPx) ** 2; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     // a mirror fills only its own part of the picture (scissor, mirrors.js): what lies outside it need not be drawn at all
     const t = r.getRenderTarget(), v = t?.viewport, c = t?.scissor; if (t?.scissorTest && c.z > 0 && c.w > 0) { const x0 = Math.max(-1, 2 * (c.x - v.x) / v.z - 1), x1 = Math.min(1, 2 * (c.x + c.z - v.x) / v.z - 1), y0 = Math.max(-1, 2 * (c.y - v.y) / v.w - 1), y1 = Math.min(1, 2 * (c.y + c.w - v.y) / v.w - 1);
       if (x1 > x0 && y1 > y0) M.premultiply(crop.set(2 / (x1 - x0), 0, 0, -(x1 + x0) / (x1 - x0), 0, 2 / (y1 - y0), 0, -(y1 + y0) / (y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1)); }
@@ -47,7 +48,7 @@ export function installFlatWalk(app) {
     next: for (let d = 0, k = 0; d < draw.length; d++, k += 4) {
       if (!(mask[d] & want) || !shown[at[d]]) continue; const s = ball[k + 3];
       if (own[d] === 0 && s < 1e8 && room[d] !== cull.spare) { // everything is known: the same questions as in detailcull.js, in the same order
-        if (H[room[d]]) continue; const x = ball[k], y = ball[k + 1], z = ball[k + 2]; for (let q = 0; q < 24; q += 4) if (P[q] * x + P[q + 1] * y + P[q + 2] * z + P[q + 3] < -s) continue next;
+        if (H[room[d]] || (noBath && room[d] === cull.bath)) continue; const x = ball[k], y = ball[k + 1], z = ball[k + 2]; for (let q = 0; q < 24; q += 4) if (P[q] * x + P[q + 1] * y + P[q + 2] * z + P[q + 3] < -s) continue next;
         const z2 = (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2, thru = main && !stay[d] && T[room[d]] === 1; if (!stay[d] && s * s * k2 <= z2) continue; if (thru && !cull.linedAt(x, y, z, s)) continue;
         const o = draw[d], p = part[d]; if (main) o._cull.at = cull.shot; if (p && B.quick(p, z2, F, thru ? cull.cones : null, e)) continue; if (!clear(o.material)) out.push(o); continue;
       }

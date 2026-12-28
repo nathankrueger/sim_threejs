@@ -1,6 +1,6 @@
 // Everything mounted on the molded bath unit (3073–3075): oval sink, two-knob faucet with the shower hose
 // on it, hand shower in its wall holder, medicine cabinet and its contents, towel on a rod, curtain track,
-// corner shelf, floor drain. Positions are triangulated from the photos.
+// toilet paper under its cover, floor drain. Positions are triangulated from the photos.
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { lmat, makeRun, hingedDoor, hollowBox, faceFrame, meshBox, boxGeo, mergeAt } from '../kit.js';
@@ -8,6 +8,7 @@ import { M, ceilAt } from './mold.js';
 import { tint, join, lathe, at, loft } from './parts.js';
 import { towel } from './towel.js';
 import { goods } from './medicine.js';
+import { hood, HOOD, sheet } from './paperhood.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const tubeAt = (pts, r, seg = 40, rad = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), seg, r, rad, false);
@@ -91,35 +92,24 @@ export function buildFixtures(ctx) {
 
   // ---------------------------------------------------------------- rear wall: white rod with a black towel, curtain track, corner shelf (3073, 3074)
   const xr = M.xL + 0.062, yr = 3.100;
-  add(join([new THREE.CylinderGeometry(0.0095, 0.0095, 0.60, 18).rotateX(Math.PI / 2).translate(xr, yr, -0.700), ...[-0.988, -0.412].flatMap((z) => [new THREE.CylinderGeometry(0.017, 0.021, 0.010, 22).rotateZ(-Math.PI / 2).translate(M.xL + 0.005, yr, z), new THREE.CylinderGeometry(0.0085, 0.0085, 0.056, 14).rotateZ(Math.PI / 2).translate(M.xL + 0.036, yr, z), new THREE.SphereGeometry(0.0125, 14, 10).translate(xr, yr, z)])]), white, 'bathTowelRod');
+  // its front bracket shows over the towel's shoulder at z -0.946 (3074); a rail of 24 inches puts the other one, which no photo shows, at -0.336
+  add(join([new THREE.CylinderGeometry(0.0090, 0.0090, 0.610, 18).rotateX(Math.PI / 2).translate(xr, yr, -0.641), ...[-0.946, -0.336].flatMap((z) => [new THREE.CylinderGeometry(0.017, 0.0225, 0.010, 28).rotateZ(-Math.PI / 2).translate(M.xL + 0.005, yr, z), new THREE.CylinderGeometry(0.0085, 0.0085, 0.056, 14).rotateZ(Math.PI / 2).translate(M.xL + 0.036, yr, z), new THREE.SphereGeometry(0.0094, 16, 12).translate(xr, yr, z)])]), white, 'bathTowelRod');
   { const t = towel(xr, yr); add(t.geometry, t.material, 'bathTowel'); }
   { // the curtain's rail: a slim white one right in the hollow between wall and ceiling, which it follows; its hooks are pushed together at the far end (3073, 3074)
     const L = 0.62, zc = -0.660, x = M.xL + 0.0190, y = (z) => ceilAt(z) - 0.0215, fall = Math.atan(M.fall), end = zc - L / 2 - 0.006;
     add(mergeAt([[boxGeo(0.0150, 0.0130, L / Math.cos(fall), { r: 0.0025, tile: 1 }), [x, y(zc), zc], [-fall, 0, Math.PI / 4]], [boxGeo(0.026, 0.022, 0.013, { r: 0.003, tile: 1 }), [x + 0.004, y(end) - 0.004, end]]]), white, 'bathCurtainTrack');
     const rg = [], hook = (i) => end + 0.022 + i * 0.0088; for (let i = 0; i < 9; i++) rg.push(new THREE.TorusGeometry(0.0085, 0.0011, 5, 14).rotateY(0.25).translate(x + 0.0070, y(hook(i)) - 0.0133, hook(i))); add(join(rg), mat('satinNickel'), 'bathCurtainGlides'); }
-  { // toilet paper holder on the rear corner's chamfer (3073, 3074): a white plastic hood, screwed to the wall along its top edge, arches out over
-    // the roll so the shower can't soak it; a lip along its foot. It is fixed: nothing of it moves (owner)
-    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2 - 0.0004, 2.574, M.zB + M.chL / 2 - 0.0004); s.rotation.y = Math.PI / 4; root.add(s);
-    const w = 0.142, H = 0.176, D = 0.118, th = 0.0024, TY = 0.158, V2 = (z, y) => new THREE.Vector2(z, y);
-    const arc = (o) => Array.from({ length: 27 }, (_, i) => { const t = i / 26 * Math.PI / 2; return V2(0.003 + (D - o) * Math.sin(t) ** 0.94, 0.004 + (TY - 0.004 - o) * Math.cos(t) ** 0.94); });
-    const band = new THREE.Shape([V2(0.0002, H), V2(0.0002, TY - 0.012), ...arc(th).map((q) => (q.x < 0.004 ? V2(0.0002 + th, q.y - 0.002) : q)), ...arc(0).reverse(), V2(th + 0.0006, TY + 0.004), V2(th, H)]);
-    const eb = (sh, d) => new THREE.ExtrudeGeometry(sh, { depth: d - 0.0012, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: 4 }).rotateY(-Math.PI / 2);
-    const cheek = new THREE.Shape([V2(0.0002, TY - 0.004), V2(0.0002, 0.020), V2(0.012, 0.008), V2(D - 0.002, 0.004), ...arc(0.0012).reverse()]);
-    const hood = new THREE.Group(); hood.name = 'tpHood'; hood.position.set(0, TY + 0.004, 0.002); s.add(hood);
-    const hg = mergeAt([[eb(band, w), [w / 2 - 0.0006, -TY - 0.004, -0.002]], [eb(cheek, th), [-w / 2 + th - 0.0006, -TY - 0.004, -0.002]], [eb(cheek, th), [w / 2 - 0.0006, -TY - 0.004, -0.002]], [boxGeo(w + 0.0010, 0.0100, 0.0040, { r: 0.0012 }), [0, 0.0072 - TY, D - 0.0010]]]);      // with a lip along its lower edge
-    const hm = white.clone(); hm.side = THREE.DoubleSide; add(hg, hm, 'bathPaperHood', hood);
-    for (const k of [-1, 1]) { const sc = add(new THREE.SphereGeometry(0.0042, 16, 8).scale(1, 1, 0.45).translate(k * (w / 2 - 0.014), H - 0.0085, th + 0.0006), mat('stainlessDark'), 'bathPaperScrew', s); sc.userData.static = true; }
-    // roll on its spindle between two bracket arms
-    const ry = 0.060, rz = 0.057, R = 0.0465, L = 0.104;
-    add(mergeAt([[boxGeo(w - 0.012, 0.060, 0.003, { r: 0.001 }), [0, ry + 0.02, 0.0018]], ...[-1, 1].map((k) => [boxGeo(0.003, 0.022, rz + 0.006, { r: 0.001 }), [k * (L / 2 + 0.007), ry, (rz + 0.006) / 2]]), [new THREE.CylinderGeometry(0.0085, 0.0085, L + 0.014, 20).rotateZ(Math.PI / 2), [0, ry, rz]]]), white, 'bathPaperBracket', s).userData.static = true;
-    const paper = new THREE.MeshStandardMaterial({ name: 'toiletPaper', color: 0xf4f2ee, roughness: 1, side: THREE.DoubleSide });
-    const ro = ry - 0.0118;      // it hangs with its tube on the spindle
+  { // toilet paper on the rear corner's chamfer, under its splash cover (paperhood.js); the cover is fixed (owner)
+    const s = new THREE.Group(); s.position.set(M.xL + M.chL / 2, 2.598, M.zB + M.chL / 2); s.rotation.y = Math.PI / 4; root.add(s);
+    const cover = new THREE.Group(); cover.name = 'tpHood'; s.add(cover); add(hood(), white, 'bathPaperHood', cover);
+    for (const [x, y] of HOOD.screws) add(mergeAt([[new THREE.SphereGeometry(0.0043, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.55), [x, y, 0.0042]], [new THREE.CylinderGeometry(0.0043, 0.0045, 0.0008, 18).rotateX(Math.PI / 2), [x, y, 0.0044]]]), mat('stainlessDark'), 'bathPaperScrew', s).userData.static = true;
+    // the roll on its spindle between two arms: how much is left on it is not to be seen in the photos
+    const ry = 0.058, rz = 0.058, R = 0.0350, L = 0.104, half = HOOD.half - 0.0036, V2 = (z, y) => new THREE.Vector2(z, y);
+    add(mergeAt([[boxGeo(half * 2, 0.060, 0.003, { r: 0.001 }), [0, ry + 0.012, 0.0018]], ...[-1, 1].map((k) => [boxGeo(0.0020, 0.022, rz + 0.006, { r: 0.0008 }), [k * (half - 0.0012), ry, (rz + 0.006) / 2]]), [new THREE.CylinderGeometry(0.0085, 0.0085, half * 2 - 0.003, 20).rotateZ(Math.PI / 2), [0, ry, rz]]]), white, 'bathPaperBracket', s).userData.static = true;
+    const paper = new THREE.MeshStandardMaterial({ name: 'toiletPaper', color: 0xf4f2ee, roughness: 1, side: THREE.DoubleSide }), ro = ry - 0.0118;      // it hangs with its tube on the spindle
     add(new THREE.LatheGeometry([V2(0.0205, -L / 2), V2(R - 0.002, -L / 2), V2(R, -L / 2 + 0.0015), V2(R, L / 2 - 0.0015), V2(R - 0.002, L / 2), V2(0.0205, L / 2)], 56).rotateZ(-Math.PI / 2).translate(0, ro, rz), paper, 'bathPaperRoll', s);
     add(new THREE.CylinderGeometry(0.0205, 0.0205, L, 32, 1, true).rotateZ(Math.PI / 2).translate(0, ro, rz), new THREE.MeshStandardMaterial({ name: 'cardboardTube', color: 0x9c8266, roughness: 1, side: THREE.DoubleSide }), 'bathPaperTube', s).userData.static = true;
-    // the loose sheet: off the front of the roll. Its end stays behind the hood: 3073 and 3074 show none below it
-    const NX = 6, NY = 8, len = 0.040, sg = new THREE.PlaneGeometry(L - 0.002, len, NX, NY), sp = sg.attributes.position;
-    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), d = len / 2 - sp.getY(i), k = d / len; sp.setXYZ(i, x + 0.004 * k * k, ro - d + 0.004 + (k > 0.98 ? 0.0012 * Math.sin(x * 900) : 0), rz + R + 0.0008 - 0.010 * k * k + 0.0030 * k * Math.sin(x * 46 + k * 3)); } sg.computeVertexNormals();
-    add(sg, paper, 'bathPaperSheet', s); }
+    add(sheet({ y: ro, z: rz, R, half: L / 2, foot: -0.0530 }), paper, 'bathPaperSheet', s); }
 
   // ---------------------------------------------------------------- shower drain: chrome ring, perforated strainer (3074, 3094)
   const D = V(M.drain.x, M.pan, M.drain.z);

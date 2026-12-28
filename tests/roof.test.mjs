@@ -57,3 +57,19 @@ test('nothing on the roof hovers over it', { timeout: 100000 }, async () => {
   }, Object.keys(OVERHANG));
   console.log(`   ${r.n} pieces near the roof; largest gap of those that touch it, mm: ${r.worst.join(', ')}`); assert.ok(r.n > 60, `only ${r.n} pieces found`); assert.deepEqual(r.out, []);
 });
+
+test('with their lids shut, nothing of the roof shows in the mouths of the fans', { timeout: 100000 }, async () => {      // the bath fan's white curb did: a bright sliver between dark blades (owner, 808)
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, { pickAt } = await import('/src/core/pickat.js'), cam = app.camera, seen = {}, gauze = {}; let n = 0; app.root.updateMatrixWorld(true);
+    app.root.traverse((o) => { if (/^fanScreen(\.bath)?$/.test(o.name)) gauze[o.name] = o; });
+    for (const [id, o] of Object.entries(gauze)) { const mid = app.root.worldToLocal(cam.position.clone().setFromMatrixPosition(o.matrixWorld)), R = o.geometry.parameters?.radius || 0.1455;
+      for (let k = 0; k < 8; k++) for (const [far, y] of [[0.25, 2.75], [0.42, 2.85], [0.55, 2.95]]) { // eyes round about and below, inside the walls
+        const e = mid.clone().set(mid.x + far * Math.cos(k * Math.PI / 4 + 0.2), y, mid.z + far * Math.sin(k * Math.PI / 4 + 0.2)); if (e.z < -1.10) continue; cam.position.copy(app.root.localToWorld(e)); const eye = o.worldToLocal(cam.position.clone()), away = Math.atan2(-eye.z, -eye.x);
+        // through the gauze, toward the far side of its rim: there one looks along the throat's edge
+        for (const q of [0.60, 0.70, 0.78, 0.85, 0.91, 0.96]) for (let i = -6; i <= 6; i++) { const a = away + i * 0.17; cam.lookAt(o.localToWorld(eye.clone().set(q * R * Math.cos(a), 0, q * R * Math.sin(a)))); cam.updateMatrixWorld(true); n++;
+          const h = pickAt(app, 0, 0, { solid: true }); if (h && /Curb|Flange|[sS]ealant|Shell|Frame/.test(h.name)) { const s = `${id}: ${h.name}`; seen[s] = (seen[s] || 0) + 1; } }
+      } }
+    return { n, fans: Object.keys(gauze), seen };
+  });
+  assert.equal(r.fans.length, 2); assert.ok(r.n > 2500, `only ${r.n} looks`); assert.deepEqual(r.seen, {});
+});

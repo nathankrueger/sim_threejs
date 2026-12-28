@@ -3,8 +3,11 @@
 import * as THREE from 'three';
 import { CREAM, FIELD, RED } from './towel.data.js';
 
-const CLOTH = '#25252a', Z = [-0.468, -0.984], LONG = 0.850, BACK = 0.44, TOP = 0.040;      // edges; how far it hangs in front and behind; cloth over the rod that the picture shows too
+const CLOTH = '#25252a', Z = [-0.468, -1.069], LONG = 0.850, BACK = 0.44, TOP = 0.040;      // edges; how far it hangs in front and behind; cloth over the rod that the picture shows too
 const PX = 1.7;                                                                            // pixels of the picture per millimetre
+// its free edge runs outward on the way down, 11 cm from the rod's end to the foot; up at the rod it is gathered (3073 and 3074 agree within two centimetres): [below the rod, z]
+const EDGE = [[0, -0.956], [0.05, -0.960], [0.13, -0.971], [0.20, -0.983], [0.30, -1.000], [0.40, -1.020], [0.50, -1.034], [0.65, -1.054], [0.86, -1.067], [2, -1.067]], WIDE = Z[0] - Z[1];
+const edge = (s) => { let i = 0; while (s > EDGE[i + 1][0]) i++; const [a, b] = [EDGE[i], EDGE[i + 1]], k = Math.max(0, (s - a[0]) / (b[0] - a[0])); return a[1] + (b[1] - a[1]) * k; };
 const smooth = THREE.MathUtils.smoothstep, wide = (Z[0] - Z[1]) * 1000, high = (LONG + TOP) * 1000;
 
 function outlines(text) { // number of corners, then x, y of each, in half millimetres
@@ -36,18 +39,25 @@ export function towel(xr, yr) {
   const pos = [], uv = [], idx = [], vAt = (s) => 1 - (TOP + s) / (LONG + TOP), DARK = [0.985, 0.30], Rz = 0.0101;
   // how far the cloth hangs in front of the rod, s down from it, f across from the fold (0) to the free edge (1): it lies on the rod and falls away from it further down, over the open lid it leans back to the wall
   // (3074); a sharp crease where it had lain folded, 41 cm from the print's left, drifts to the left on its way down
-  const front = (f, s) => { const sag = Math.min(1, s / 0.45), z = f * 0.516, c = 0.415 - 0.075 * s / LONG, d = z - c;
-    return Rz + 0.0062 * (1 - Math.max(0, 1 - s / 0.10) ** 2) + sag * (0.0058 * Math.sin(f * 7.2 + 0.4) + 0.0030 * Math.sin(f * 17 + 1.7 + s * 2.2) + 0.0085 * Math.exp(-Math.abs(d) / 0.016) - 0.010 * smooth(d, 0.0, 0.10) + 0.006 * Math.sin(f * Math.PI)) - 0.030 * smooth(s, 0.50, LONG); };
-  const foot = (f) => LONG - 0.012 + 0.014 * f + 0.0030 * Math.sin(f * 9), across = (f, s) => Z[0] + (Z[1] - Z[0]) * f - 0.010 * f * Math.min(1, s / 0.6);
+  const front = (f, s) => { const sag = Math.min(1, s / 0.45), z = f * WIDE, q = z / 0.516, c = 0.415 - 0.075 * s / LONG, d = z - c;
+    return Rz + 0.0062 * (1 - Math.max(0, 1 - s / 0.10) ** 2) + sag * (0.0058 * Math.sin(q * 7.2 + 0.4) + 0.0030 * Math.sin(q * 17 + 1.7 + s * 2.2) + 0.0085 * Math.exp(-Math.abs(d) / 0.016) - 0.010 * smooth(d, 0.0, 0.10) + 0.006 * Math.sin(Math.min(1, q) * Math.PI)) - 0.030 * smooth(s, 0.50, LONG); };
+  const foot = (f) => 0.822 + 0.036 * Math.min(1, f * WIDE / 0.33) + 0.0030 * Math.sin(f * 9);
+  // column f (0 to 1) lies at z; the black border right of the print takes up what the edge leaves
+  const across = (f, s) => { const z = Z[0] - WIDE * f - 0.010 * Math.min(1, f * WIDE / 0.516) * Math.min(1, s / 0.6), E = edge(s), c = Math.max(-0.985, E + 0.075), n = Z[1] - 0.010 * Math.min(1, s / 0.6); return z >= c ? z : c + (z - c) * (E - c) / (n - c); };
+  // lower down it lies over the toilet paper's cover, whose corner stands 12 cm out of the wall there (3073, 3074: it hides the cover's left half): how far it is pushed out. What is pushed out toward the photos'
+  // cameras was seen further to the side than it is: it comes back by 1.39 of that
+  const pushed = (z, s) => { const q = -0.915 - z; return smooth(s, 0.12, 0.35) * (1 - smooth(s, 0.52, 0.80)) * (q + Math.sqrt(q * q + 0.0009)) / 2 / 2.39; };
+  // the print stays where it is, only the last ten centimetres give so that the hem ends up at the foot
+  const down = (S, F) => S + (LONG - F) * smooth(S, F - 0.10, F);
   const sheet = (rows, cols, at) => { const o = pos.length / 3; rows.forEach((r) => cols.forEach((c) => { const [x, y, z, u, v] = at(r, c); pos.push(x, y, z); uv.push(u, v); })); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < cols.length - 1; i++) { const a = o + j * cols.length + i, b = a + cols.length; idx.push(a, a + 1, b, b, a + 1, b + 1); } };
-  const path = [...Array.from({ length: 12 }, (_, i) => [-1, BACK * (1 - i / 12)]), ...Array.from({ length: 11 }, (_, i) => [0, i / 10]), ...Array.from({ length: 40 }, (_, i) => [1, (i + 1) / 40])], U = Array.from({ length: 61 }, (_, i) => i / 60);
+  const path = [...Array.from({ length: 12 }, (_, i) => [-1, BACK * (1 - i / 12)]), ...Array.from({ length: 11 }, (_, i) => [0, i / 10]), ...Array.from({ length: 40 }, (_, i) => [1, (i + 1) / 40])], U = [...Array.from({ length: 51 }, (_, i) => i / 50 * 0.855), ...Array.from({ length: 22 }, (_, i) => 0.855 + (i + 1) / 22 * 0.145)];
   sheet(path, U, ([side, s], f) => {
     if (side < 0) return [xr - Rz - 0.003 * Math.min(1, s / 0.3) * Math.sin(f * 12), yr - s, across(f, 0), 0.985 * f, vAt(-TOP * 0.95)];
     if (!side) { const a = Math.PI * (1 - s); return [xr + Math.cos(a) * Rz, yr + Math.sin(a) * Rz, across(f, 0), f, vAt(-Rz * a)]; }
-    const S = s * foot(f); return [xr + front(f, S), yr - S, across(f, S), f, vAt(s * LONG)]; });
+    const F = foot(f), S = s * F, z = across(f, S), l = pushed(z, S); return [xr + front(f, S) + l, yr - S, z + 1.39 * l, f, vAt(down(S, F))]; });
   // the left edge, turned forward: a soft lobe that stands two centimetres in front of the print and goes over the rod with it
   const lobe = [[-0.4040, 0.0040], [-0.4060, 0.0130], [-0.4180, 0.0205], [-0.4420, 0.0235], [-0.4680, 0.0230], [-0.4880, 0.0205], [-0.4985, 0.0160], [-0.5015, 0.0110], [-0.4990, 0.0065], [-0.4900, 0.0035], [-0.4700, 0.0015]], rows = [...Array.from({ length: 9 }, (_, i) => [0, i / 8]), ...Array.from({ length: 30 }, (_, i) => [1, (i + 1) / 30])];
-  sheet(rows, lobe.map((_, i) => i), ([side, s], i) => { const [z, h] = lobe[i], f = Math.max(0, (Z[0] - z) / 0.516), H = h * 0.55; if (!side) { const a = Math.PI * (1 - s) * 0.98 + 0.02, r = Rz + H * 0.6; return [xr + Math.cos(a) * r, yr + Math.sin(a) * r, z, ...DARK]; }
+  sheet(rows, lobe.map((_, i) => i), ([side, s], i) => { const [z, h] = lobe[i], f = Math.max(0, (Z[0] - z) / WIDE), H = h * 0.55; if (!side) { const a = Math.PI * (1 - s) * 0.98 + 0.02, r = Rz + H * 0.6; return [xr + Math.cos(a) * r, yr + Math.sin(a) * r, z, ...DARK]; }
     const S = s * (foot(0) + 0.010 + 0.35 * h), k = smooth(S, 0, 0.12); return [xr + front(f, S) + H * 0.6 * (1 - k) + h * k, yr - S, z - 0.010 * smooth(S, 0.2, 0.8) * (i > 4 ? 0.7 : 0.2), DARK[0] - 0.010 * i / 10, 0.55 - 0.4 * s]; });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, material());
 }

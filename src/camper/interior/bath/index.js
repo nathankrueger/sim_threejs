@@ -90,6 +90,7 @@ export function buildBath(ctx) {
     onArrive: (t) => playSfx(t ? 'click' : 'latch', slider, { zone: 'camper', volume: 0.5 }),
   });
   { const kp = new THREE.Mesh(mergeAt([[boxGeo(0.0145, 0.040, 0.0018, { r: 0.0007 }), [0, 0, 0.0009]], [boxGeo(0.0030, 0.016, 0.0130, { r: 0.0010 }), [-0.0045, 0.012, 0.0070]], [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [0.0015, -0.012, 0.0019]]]), nickel); kp.name = 'bathKeeper'; kp.position.set(closedX + dW / 2 + 0.0090, doorY + latchY, zF - 0.0038); kp.userData.static = true; root.add(kp); }
+  root.userData.bathDoor = slide;      // shut: nothing in here is drawn for an eye in the cabin (core/detailcull.js)
   slider.userData.entry = registerInteractable([leaf, mirror, lp, knob], { id: 'bath.door', label: 'Bathroom sliding door', group: G, action: () => slide.toggle(), state: () => (slide.target > 0.5 ? 'Open' : 'Closed'), verb: () => (slide.target > 0.5 ? 'Slide closed' : 'Slide open') });
   solid(app, [B.door[0], K.F, B.z1], [B.door[1], B.doorTop, K.bathZ], { enabled: () => slide.value < 0.4 });
 
@@ -110,7 +111,7 @@ export function buildBath(ctx) {
   rack = buildSpiceRack(ctx, { run: pr, x0: po[0] + 0.0105, x1: po[1] - 0.006, zf: -0.030, depth: 0.352, y: [0.165, 0.470, 0.870].map((k) => po[2] + k), yFloor: po[2] + 0.0003, yTop: po[3] - 0.006, yLid: po[3] + 0.0096, doorOpen: () => spDoor.act.target > 0.5 && spDoor.act.value > 0.9 });
 
   // ---------------------------------------------------------------- toilet on the platform's rear leg, facing forward (3073, 3074)
-  buildToilet(ctx, { x: -1.580, z: -0.525, floorY: M.ledge });
+  buildToilet(ctx, { x: -1.642, z: -0.505, floorY: M.ledge });
   solid(app, [M.xL, M.ledge, -0.70], [-1.37, M.ledge + 0.47, -0.35]);
 
   // ---------------------------------------------------------------- faucet (its hose feeds the hand shower) and water

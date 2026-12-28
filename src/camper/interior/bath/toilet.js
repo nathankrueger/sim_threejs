@@ -1,7 +1,7 @@
-// White RV toilet of the tall kind on the raised platform (3073, 3074, 3072, 3092): two stepped tiers over a pedestal set far back, scoop-shaped foot pedal under the bowl,
-// a seat with a straight rear edge, in front of it the plate that covers the hinges. Its lid lies 48 cm over the platform: its rear corner seen from two sides (3073, 3074: they miss
-// each other by 1 mm), and the length of the pedestal under the bowl in 3073. Seat + lid hinge; pedal press → ball valve opens, rinse swirl, water drains to black
-// tank, bowl refills. Needs water pressure for the rinse (pump/city water).
+// White RV toilet, the low kind (Thetford Aqua-Magic V: rim 13.5 in over the floor, 38 cm wide, 45 long; the sticker in its lid names the maker): two tiers over a stubby pedestal, scoop-shaped foot pedal under the
+// bowl, a seat with a straight rear edge, in front of it the plate that covers the hinges. Heights: the plate's corner in 3074 and 3092 (their rays miss each other by 5 mm) lies 34 cm over the ledge, and 3073 seen
+// through its solved camera gives rim 0.346, step between the tiers 0.262, foot of the lower tier 0.145; 3072 shows how short the pedestal is. (Until then it stood 9 cm too tall: two different corners had been taken for
+// one.) Seat + lid hinge; pedal press → ball valve opens, rinse swirl, water drains to black tank, bowl refills. Needs water pressure for the rinse (pump/city water).
 import * as THREE from 'three';
 import { mat } from '../../../core/materials.js';
 import { Actuator, ease, seg } from '../../../core/anim.js';
@@ -11,13 +11,11 @@ import { sys, has12V, addToTank, useFresh } from '../../../core/systems.js';
 import { lmat, meshBox, boxGeo, mergeAt } from '../kit.js';
 import { loft, join } from './parts.js';
 
-const RISE = 0.062;      // all heights below are those of the bowl: the pedestal reaches this much further down
-
 export function buildToilet(ctx, { x, z, floorY }) {
   const { app, root } = ctx;
   const G = 'Bath';
   const g = new THREE.Group();
-  g.position.set(x, floorY + RISE, z);
+  g.position.set(x, floorY, z);
   g.rotation.y = Math.PI / 2;      // local +z (front of bowl) → world +x; back/hinge toward the rear wall (3074)
   root.add(g);
   // its own cream white, warmer than the moulded walls (3073, 3074: blue to green 0.84 where the wall beside it has 1.00)
@@ -26,27 +24,27 @@ export function buildToilet(ctx, { x, z, floorY }) {
   // the points round every ring lie at the same angles from the front, close together where the seat's rear corners are
   const HALF = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 97, 104, 111, 118, 125, 131, 136, 140, 143, 146, 148.5, 151, 153.5, 156, 159, 163, 168, 174], TURN = [...HALF, 180, ...HALF.slice(1).reverse().map((q) => 360 - q)].map((q) => q * Math.PI / 180);
   // the bowl's plan: round in front, squarer and narrower toward the rear. dz shifts it, k scales it
-  const bowl = (k, y, { dz = 0, W = 0.172, F = 0.213, B = 0.205, kz = k } = {}) => TURN.map((a) => {
+  const bowl = (k, y, { dz = 0, W = 0.189, F = 0.215, B = 0.210, kz = k } = {}) => TURN.map((a) => {
     const c = Math.cos(a), q = Math.sin(a); if (c >= 0) return [W * k * q, y, F * kz * c + dz];
     const b = -c; return [W * k * Math.sign(q) * Math.abs(q) ** 0.80 * (1 - 0.30 * b ** 1.6), y, -B * kz * b ** 0.72 + dz]; });
-  // the plan of rim, seat and lid: its sides draw in from 34 cm to 27 toward a straight rear edge with round corners (3073, 3074)
-  const plan = (() => { const F = 0.213, B = 0.232, W = 0.172, WR = 0.135, R = 0.030, side = (z) => WR + (W - WR) * THREE.MathUtils.smoothstep(z, -B, -0.02), line = [];
+  // the plan of rim, seat and lid: its sides draw in from 38 cm to 30 toward a straight rear edge with round corners (3073, 3074)
+  const plan = (() => { const F = 0.215, B = 0.234, W = 0.189, WR = 0.148, R = 0.030, side = (z) => WR + (W - WR) * THREE.MathUtils.smoothstep(z, -B, -0.02), line = [];
     for (let i = 0; i <= 40; i++) line.push([side(-(B - R) * i / 40), -(B - R) * i / 40]); const [x0] = line.at(-1); for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI / 2; line.push([x0 - R * (1 - Math.cos(a)), -B + R - R * Math.sin(a)]); } line.push([0, -B]);
     const at = (a) => { const c = Math.cos(a), q = Math.sin(a), h = Math.abs(q); if (c >= 0) return [W * q, F * c]; for (let i = 1; i < line.length; i++) { const [x1, z1] = line[i - 1], [x2, z2] = line[i], d1 = x1 * c - z1 * h, d2 = x2 * c - z2 * h; if (d1 <= 1e-9 && d2 >= -1e-9) { const t = d1 / (d1 - d2 || 1); return [Math.sign(q) * (x1 + (x2 - x1) * t), z1 + (z2 - z1) * t]; } } return [0, -B]; };
     const P = TURN.map(at); return (k, y) => P.map(([px, pz]) => [px * k, y, pz * k]); })();
   const oval = (rx, rz, y, dz) => TURN.map((a) => [rx * Math.sin(a), y, rz * Math.cos(a) + dz]);
-  const foot = (k, y) => TURN.map((a) => { const c = Math.cos(a), q = Math.sin(a), p = (v, e) => Math.sign(v) * Math.abs(v) ** e; return [0.078 * k * p(q, 0.55), y, 0.112 * k * p(c, 0.6) - 0.070]; });
+  const foot = (k, y) => TURN.map((a) => { const c = Math.cos(a), q = Math.sin(a), p = (v, e) => Math.sign(v) * Math.abs(v) ** e; return [0.100 * k * p(q, 0.62), y, 0.135 * k * p(c, 0.72) - 0.060]; });
   const ped = new THREE.Mesh(loft([
-    foot(1.10, -RISE), foot(1.10, 0.006 - RISE), foot(1.0, 0.012 - RISE), foot(0.985, 0.020), foot(1.0, 0.118), foot(1.06, 0.128),
-    bowl(0.70, 0.134, { dz: -0.012 }), bowl(0.735, 0.142, { dz: -0.010 }), bowl(0.790, 0.170, { dz: -0.007 }), bowl(0.835, 0.196, { dz: -0.004 }), bowl(0.840, 0.2005, { dz: -0.004 }),    // lower tier
-    bowl(0.868, 0.2035, { dz: -0.003 }), bowl(0.880, 0.208, { dz: -0.003 }), bowl(0.925, 0.250), bowl(0.957, 0.298), bowl(0.960, 0.3025),                                         // main bowl
-    plan(0.976, 0.3050), plan(0.984, 0.310), plan(0.990, 0.340), plan(0.982, 0.3475), plan(0.962, 0.3500),                                                                       // rim
-    oval(0.126, 0.158, 0.3500, 0.040), oval(0.119, 0.151, 0.3470, 0.040), oval(0.116, 0.148, 0.338, 0.040), oval(0.112, 0.143, 0.300, 0.036), oval(0.098, 0.124, 0.250, 0.026), oval(0.072, 0.090, 0.205, 0.008), oval(0.050, 0.054, 0.1815, -0.010), oval(0.0435, 0.0440, 0.1762, -0.012), oval(0.0425, 0.0425, 0.1735, -0.012), oval(0.0425, 0.0425, 0.1640, -0.012),
+    foot(1.10, 0), foot(1.10, 0.006), foot(1.0, 0.012), foot(0.985, 0.060), foot(0.99, 0.126), foot(1.03, 0.137),
+    bowl(0.665, 0.1425, { dz: -0.012 }), bowl(0.715, 0.1480, { dz: -0.010 }), bowl(0.780, 0.1720, { dz: -0.007 }), bowl(0.838, 0.2080, { dz: -0.004 }), bowl(0.872, 0.2400, { dz: -0.002 }), bowl(0.882, 0.2565, { dz: -0.002 }), bowl(0.883, 0.2592, { dz: -0.002 }),    // lower tier
+    bowl(0.905, 0.2622), bowl(0.916, 0.2665), bowl(0.950, 0.3000),                                                                                                               // upper tier, up to the rim
+    plan(0.976, 0.3250), plan(0.986, 0.3380), plan(0.980, 0.3440), plan(0.962, 0.3465),
+    oval(0.126, 0.158, 0.3465, 0.040), oval(0.119, 0.151, 0.3440, 0.040), oval(0.116, 0.148, 0.338, 0.040), oval(0.112, 0.143, 0.300, 0.036), oval(0.098, 0.124, 0.250, 0.026), oval(0.072, 0.090, 0.205, 0.008), oval(0.050, 0.054, 0.1815, -0.010), oval(0.0435, 0.0440, 0.1762, -0.012), oval(0.0425, 0.0425, 0.1735, -0.012), oval(0.0425, 0.0425, 0.1640, -0.012),
   ]), porcelain);
   ped.castShadow = ped.receiveShadow = true;
   g.add(ped);
   // in shade: a slot in the pedestal's side toward the aisle, right under the bowl (3072, 3073, 3092), and the seam round the plate over the hinges (3074)
-  const slot = new THREE.Mesh(mergeAt([[boxGeo(0.0012, 0.056, 0.036, { tile: 1 }), [-0.0778, 0.082, -0.020]], [boxGeo(0.2192, 0.0010, 0.0688, { tile: 1 }), [0, 0.3718, -0.1948]]]), cream(lmat('whitePlastic'), 'toiletShade')); slot.material.color.setHex(0x7b7972); slot.name = 'toiletShade'; slot.receiveShadow = true; g.add(slot);
+  const slot = new THREE.Mesh(mergeAt([[boxGeo(0.0030, 0.056, 0.036, { tile: 1 }), [-0.0983, 0.082, -0.050]], [boxGeo(0.2352, 0.0010, 0.0688, { tile: 1 }), [0, 0.3668, -0.1948]]]), cream(lmat('whitePlastic'), 'toiletShade')); slot.material.color.setHex(0x7b7972); slot.name = 'toiletShade'; slot.receiveShadow = true; g.add(slot);
   // ball valve (3074): closed, a white dished disc fills the round outlet with a thin black seal round it; the pedal swings it
   // out of the way and the whole outlet is one round black hole
   const OY = 0.1700, OZ = -0.012, OR = 0.0425, PY = 0.112;
@@ -73,12 +71,12 @@ export function buildToilet(ctx, { x, z, floorY }) {
   const HZ = -0.230, sh = (r) => r.map(([a, b, c]) => [a, b, c - HZ]);
   const seatGeo = loft([oval(0.116, 0.147, 0.0015, 0.042), oval(0.1125, 0.1435, 0.006, 0.042), oval(0.1125, 0.1435, 0.013, 0.042), oval(0.117, 0.148, 0.0185, 0.042), oval(0.124, 0.156, 0.0205, 0.041), plan(0.965, 0.0205), plan(0.990, 0.0185), plan(1.002, 0.0135), plan(1.002, 0.005), plan(0.990, 0.0008), oval(0.116, 0.147, 0.0015, 0.042)].map(sh));
   const lidGeo = loft([plan(0.90, 0.0045), plan(0.965, 0.0035), plan(0.985, 0.0002), plan(1.000, 0.0012), plan(1.007, 0.006), plan(1.006, 0.013), plan(0.994, 0.0185), plan(0.965, 0.0212), plan(0.80, 0.0232), plan(0.45, 0.0248), plan(0.12, 0.0252)].map(sh), { capStart: true, capEnd: true });
-  const seatPivot = new THREE.Group(); seatPivot.position.set(0, 0.3515, HZ); g.add(seatPivot);
+  const seatPivot = new THREE.Group(); seatPivot.position.set(0, 0.3465, HZ); g.add(seatPivot);
   const seat = new THREE.Mesh(seatGeo, plastic); seat.castShadow = seat.receiveShadow = true; seatPivot.add(seat);
-  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.3708, HZ); g.add(lidPivot);
+  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.3658, HZ); g.add(lidPivot);
   const lid = new THREE.Mesh(lidGeo, plastic); lid.castShadow = lid.receiveShadow = true; lidPivot.add(lid);
   { // the plate over the hinges, let into the seat, and the maker's round sticker inside the lid, its words upright while the lid is up (3074)
-    const bar = meshBox(0.216, 0.0233, 0.0672, plastic, [0, 0.36115, -0.1956], { r: 0.0015, tile: 1 }); bar.name = 'toiletHingeBar'; g.add(bar);      // through the seat down to the bowl: it carries both
+    const bar = meshBox(0.232, 0.0233, 0.0672, plastic, [0, 0.35615, -0.1956], { r: 0.0015, tile: 1 }); bar.name = 'toiletHingeBar'; g.add(bar);      // through the seat down to the bowl: it carries both
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f7f7f4'; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill(); x.textAlign = 'center'; x.fillStyle = '#17181b'; x.font = 'italic 900 34px Arial'; x.fillText('THETFORD', 128, 76); x.fillStyle = '#3a3b3e'; x.font = '700 14px Arial'; x.fillText('Learn more about your new', 128, 112); x.fillText('Thetford toilet!', 128, 134); for (const [y, w] of [[92, 188], [146, 176], [212, 104]]) x.fillRect(128 - w / 2, y, w, 2);
     let q = 9; for (let i = 0; i < 144; i++) { q = (q * 16807) % 2147483647; if (q % 2) x.fillRect(104 + (i % 12) * 4, 156 + Math.floor(i / 12) * 4, 4, 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const st = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.125).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'toiletSticker', map: t, transparent: true, alphaTest: 0.5, roughness: 0.6 })); st.position.set(0, 0.0036, 0.235); st.name = 'toiletSticker'; lidPivot.add(st); }
@@ -88,7 +86,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
   registerInteractable(seat, { id: 'bath.toiletSeat', label: 'Toilet seat', group: G, action: () => { if (lidAct.target < 0.5) lidAct.open(); seatAct.toggle(); }, state: () => (seatAct.target > 0.5 ? 'Up' : 'Down'), verb: () => (seatAct.target > 0.5 ? 'Lower seat' : 'Lift seat') });
 
   // foot pedal: a rounded white scoop right under the bowl, driver side (3073)
-  const pedalPivot = new THREE.Group(); pedalPivot.position.set(0.030, 0.082, 0.022); g.add(pedalPivot);
+  const pedalPivot = new THREE.Group(); pedalPivot.position.set(0.004, 0.078, 0.050); g.add(pedalPivot);
   const po = (k, y, l = 1) => Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); return [0.047 * k * Math.sign(q) * Math.abs(q) ** 0.8, y, (c > 0 ? 0.062 : 0.040) * l * k * Math.sign(c) * Math.abs(c) ** 0.85 + 0.048]; });
   const pedal = new THREE.Mesh(join([loft([po(0.35, -0.034, 0.8), po(0.72, -0.028, 0.95), po(0.93, -0.012), po(1.0, 0.002), po(0.985, 0.0075), po(0.93, 0.0095), po(0.80, 0.0065), po(0.3, 0.0045)], { capStart: true, capEnd: true })]), plastic); pedal.castShadow = pedal.receiveShadow = true;
   pedal.rotation.x = 0.10; pedalPivot.add(pedal);
