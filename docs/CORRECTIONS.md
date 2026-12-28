@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 517** · screenshots sent: **344** · videos sent: **4** · as of message 808, 2026-12-27 19:33
+**Fixes suggested by human: 520** · screenshots sent: **346** · videos sent: **4** · as of message 811, 2026-12-27 22:30
 
-That is 517 corrections in 808 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 465 of the 808 messages, or 58%, contain at least one.
+That is 520 corrections in 811 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 468 of the 811 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 501 |
+| fixed: the code, the notes or a commit shows it | 504 |
 | fixed?: probably, but nothing on record proves it | 15 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **517** |
+| **Total** | **520** |
 
 ## By day
 
@@ -31,8 +31,8 @@ How things are counted:
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
-| Sun 27 Dec (until 19:33) | 19 | 12 | 12 |
-| **Total** | **808** | **344** | **517** |
+| Sun 27 Dec (until 22:30) | 22 | 14 | 15 |
+| **Total** | **811** | **346** | **520** |
 
 ## By area
 
@@ -45,7 +45,7 @@ How things are counted:
 | Lights and lighting | 39 | – |
 | Bed and cabover | 38 | – |
 | Kitchen | 34 | – |
-| Bath | 28 | – |
+| Bath | 31 | – |
 | Truck cab | 27 | – |
 | Windows and skylight | 27 | – |
 | Buttons and controls (UI) | 25 | – |
@@ -57,7 +57,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **517** | **1** |
+| **Total** | **520** | **1** |
 
 ## Repeat offenders
 
@@ -83,7 +83,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-40 of the 517 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+41 of the 520 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -634,9 +634,12 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 515 | 12-27 18:31 | 806 | this is junk, why are you missin gdetails like this, when getting so many others right? | Bath · invented | fixed |
 | 516 | 12-27 18:33 | 807 | wrong | Bath | fixed |
 | 517 | 12-27 19:33 | 808 | plz fix | Bath | fixed |
+| 518 | 12-27 22:29 | 809 | still looking odd my dude | Bath | fixed |
+| 519 | 12-27 22:29 | 810 | (picture only: a torn step at the foot of the bath doorway) | Bath | fixed |
+| 520 | 12-27 22:30 | 811 | also, the inside of the bathroom door is wood, not white | Bath · invented | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=808` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=811` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **808** (2026-12-27 19:33).
+Last message covered: **811** (2026-12-27 22:30).
