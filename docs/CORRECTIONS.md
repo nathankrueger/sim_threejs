@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 513** · screenshots sent: **340** · videos sent: **4** · as of message 803, 2026-12-27 11:26
+**Fixes suggested by human: 517** · screenshots sent: **344** · videos sent: **4** · as of message 808, 2026-12-27 19:33
 
-That is 513 corrections in 803 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 461 of the 803 messages, or 57%, contain at least one.
+That is 517 corrections in 808 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 465 of the 808 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 497 |
+| fixed: the code, the notes or a commit shows it | 501 |
 | fixed?: probably, but nothing on record proves it | 15 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **513** |
+| **Total** | **517** |
 
 ## By day
 
@@ -31,8 +31,8 @@ How things are counted:
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
-| Sun 27 Dec (until 11:26) | 14 | 8 | 8 |
-| **Total** | **803** | **340** | **513** |
+| Sun 27 Dec (until 19:33) | 19 | 12 | 12 |
+| **Total** | **808** | **344** | **517** |
 
 ## By area
 
@@ -45,11 +45,11 @@ How things are counted:
 | Lights and lighting | 39 | – |
 | Bed and cabover | 38 | – |
 | Kitchen | 34 | – |
+| Bath | 28 | – |
 | Truck cab | 27 | – |
 | Windows and skylight | 27 | – |
 | Buttons and controls (UI) | 25 | – |
 | Entry and screen door | 25 | – |
-| Bath | 24 | – |
 | Dinette | 19 | – |
 | Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
@@ -57,7 +57,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **513** | **1** |
+| **Total** | **517** | **1** |
 
 ## Repeat offenders
 
@@ -74,6 +74,7 @@ Faults reported three times or more.
 | Entry door: corners and frame around the edge | 4 | 321, 324, 332, 340 |
 | Truck proportions | 3 | 35, 60, 304 |
 | Mud flaps | 3 | 48, 62, 306 |
+| The toilet paper holder in the bath | 3 | 290, 743, 807 |
 | The cubby under the TV | 3 | 99, 187, 316 |
 | Picture flashing or turning black | 4 | 161, 178, 193, 642 |
 | The page still serving an old build | 3 | 164, 257, 259 |
@@ -82,7 +83,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-39 of the 513 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+40 of the 517 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -629,9 +630,13 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 511 | 12-27 11:01 | 800 | there's no bump / lip on the edge of the countertop, it should roll off and go to the floor | Bath · invented | fixed |
 | 512 | 12-27 11:02 | 801 | looks banded and weird | Bath | fixed |
 | 513 | 12-27 11:02 | 802 | a good start, lets make this hyperealistic though from the photos we have | Bath | fixed |
+| 514 | 12-27 18:31 | 805 | so, i know the real thing has a small shute here, but unless you can model it better, it's better omitted | Bath | fixed |
+| 515 | 12-27 18:31 | 806 | this is junk, why are you missin gdetails like this, when getting so many others right? | Bath · invented | fixed |
+| 516 | 12-27 18:33 | 807 | wrong | Bath | fixed |
+| 517 | 12-27 19:33 | 808 | plz fix | Bath | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=803` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=808` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **803** (2026-12-27 11:26).
+Last message covered: **808** (2026-12-27 19:33).
