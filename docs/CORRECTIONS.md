@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 520** · screenshots sent: **346** · videos sent: **4** · as of message 811, 2026-12-27 22:30
+**Fixes suggested by human: 528** · screenshots sent: **357** · videos sent: **4** · as of message 820, 2026-12-28 10:01
 
-That is 520 corrections in 811 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 468 of the 811 messages, or 58%, contain at least one.
+That is 528 corrections in 820 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 476 of the 820 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 504 |
-| fixed?: probably, but nothing on record proves it | 15 |
+| fixed: the code, the notes or a commit shows it | 511 |
+| fixed?: probably, but nothing on record proves it | 16 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **520** |
+| **Total** | **528** |
 
 ## By day
 
@@ -31,22 +31,23 @@ How things are counted:
 | Thu 24 Dec | 100 | 54 | 55 |
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
-| Sun 27 Dec (until 22:30) | 22 | 14 | 15 |
-| **Total** | **811** | **346** | **520** |
+| Sun 27 Dec | 22 | 14 | 15 |
+| Mon 28 Dec (until 10:01) | 9 | 11 | 8 |
+| **Total** | **820** | **357** | **528** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Camper shell, roof and trim | 52 | – |
-| Truck body | 51 | – |
+| Camper shell, roof and trim | 53 | – |
+| Truck body | 53 | – |
 | Cabinets and drawers | 49 | – |
+| Bed and cabover | 41 | – |
 | Camera, walking, performance | 41 | 1 |
 | Lights and lighting | 39 | – |
-| Bed and cabover | 38 | – |
-| Kitchen | 34 | – |
+| Kitchen | 35 | – |
 | Bath | 31 | – |
-| Truck cab | 27 | – |
+| Truck cab | 28 | – |
 | Windows and skylight | 27 | – |
 | Buttons and controls (UI) | 25 | – |
 | Entry and screen door | 25 | – |
@@ -57,7 +58,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **520** | **1** |
+| **Total** | **528** | **1** |
 
 ## Repeat offenders
 
@@ -83,7 +84,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-41 of the 520 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+43 of the 528 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -637,9 +638,17 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 518 | 12-27 22:29 | 809 | still looking odd my dude | Bath | fixed |
 | 519 | 12-27 22:29 | 810 | (picture only: a torn step at the foot of the bath doorway) | Bath | fixed |
 | 520 | 12-27 22:30 | 811 | also, the inside of the bathroom door is wood, not white | Bath · invented | fixed |
+| 521 | 12-28 09:21 | 812 | left edge is all glitchy, the black line isn't real | Bed and cabover · invented | fixed |
+| 522 | 12-28 09:34 | 813 | gltichies along this edge | Kitchen | fixed |
+| 523 | 12-28 09:48 | 814 | this sunken in part is fake, remove it at once | Bed and cabover · invented | fixed |
+| 524 | 12-28 09:51 | 815 | this looks wrong | Bed and cabover | fixed? |
+| 525 | 12-28 09:53 | 816 | this looks totally fake | Truck cab | fixed |
+| 526 | 12-28 09:54 | 817 | this little part isnt recessed | Truck body | fixed |
+| 527 | 12-28 09:59 | 818 | radius of logos needs to be reduced a little | Truck body | fixed |
+| 528 | 12-28 10:00 | 819 | these aren't sunken in, actually a thin piece of plastic screwed to the outside of the fiberglas | Camper shell, roof and trim | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=811` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=820` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **811** (2026-12-27 22:30).
+Last message covered: **820** (2026-12-28 10:01).
