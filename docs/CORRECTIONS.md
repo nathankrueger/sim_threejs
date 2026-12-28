@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 528** · screenshots sent: **357** · videos sent: **4** · as of message 820, 2026-12-28 10:01
+**Fixes suggested by human: 532** · screenshots sent: **361** · videos sent: **4** · as of message 825, 2026-12-28 10:53
 
-That is 528 corrections in 820 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 476 of the 820 messages, or 58%, contain at least one.
+That is 532 corrections in 825 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 480 of the 825 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 511 |
+| fixed: the code, the notes or a commit shows it | 515 |
 | fixed?: probably, but nothing on record proves it | 16 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **528** |
+| **Total** | **532** |
 
 ## By day
 
@@ -32,33 +32,33 @@ How things are counted:
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
 | Sun 27 Dec | 22 | 14 | 15 |
-| Mon 28 Dec (until 10:01) | 9 | 11 | 8 |
-| **Total** | **820** | **357** | **528** |
+| Mon 28 Dec (until 10:53) | 14 | 15 | 12 |
+| **Total** | **825** | **361** | **532** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
+| Truck body | 54 | – |
 | Camper shell, roof and trim | 53 | – |
-| Truck body | 53 | – |
 | Cabinets and drawers | 49 | – |
 | Bed and cabover | 41 | – |
 | Camera, walking, performance | 41 | 1 |
 | Lights and lighting | 39 | – |
 | Kitchen | 35 | – |
-| Bath | 31 | – |
+| Bath | 32 | – |
 | Truck cab | 28 | – |
 | Windows and skylight | 27 | – |
+| Entry and screen door | 26 | – |
 | Buttons and controls (UI) | 25 | – |
-| Entry and screen door | 25 | – |
-| Dinette | 19 | – |
+| Dinette | 20 | – |
 | Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
 | Build and hosting | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **528** | **1** |
+| **Total** | **532** | **1** |
 
 ## Repeat offenders
 
@@ -69,6 +69,7 @@ Faults reported three times or more.
 | Dots, dashes and shimmer where nothing should be | 14 | 91, 102, 127, 147, 297, 312, 332, 338, 347, 384, 385, 391, 398, 413 |
 | The camper's outside seam running straight through the door, the hatches and the speaker | 6 | 94, 96, 111, 121, 131, 134 |
 | Truck side windows with a shape Ford never drew | 5 | 83, 118, 153, 237, 281 |
+| Light or shadow in a photo built as a part: the tray in the bath's ledge, the slot beside the bed's closet, the panel on the entry door's inside | 5 | 806, 809, 814, 821, 823 |
 | No engine start / no diesel sound / wrong diesel sound | 4 | 24, 50, 70, 74 |
 | Cabinets that do not exist | 4 | 25, 38, 49, 97 |
 | Walking into the camper and falling through its floor | 4 | 117, 150, 162, 173 |
@@ -84,7 +85,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-43 of the 528 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+45 of the 532 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -646,9 +647,13 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 526 | 12-28 09:54 | 817 | this little part isnt recessed | Truck body | fixed |
 | 527 | 12-28 09:59 | 818 | radius of logos needs to be reduced a little | Truck body | fixed |
 | 528 | 12-28 10:00 | 819 | these aren't sunken in, actually a thin piece of plastic screwed to the outside of the fiberglas | Camper shell, roof and trim | fixed |
+| 529 | 12-28 10:38 | 821 | still looks weird to me | Bath · invented | fixed |
+| 530 | 12-28 10:41 | 822 | seam looks a little dramatic and funky | Dinette | fixed |
+| 531 | 12-28 10:47 | 823 | this is fake | Entry and screen door · invented | fixed |
+| 532 | 12-28 10:53 | 824 | this is chrome, and just like the front hubcap, and not recessed | Truck body | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=820` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=825` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **820** (2026-12-28 10:01).
+Last message covered: **825** (2026-12-28 10:53).
