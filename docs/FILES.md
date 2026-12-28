@@ -138,10 +138,6 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [nose.js](../src/camper/interior/bed/nose.js): The rounded nose over the pillows (3079, 3083, 3085, 8408): cloth on the slope, a strip of wood at its foot, the arched black valance under the ceiling and the two over the side windows.
 - [opening.js](../src/camper/interior/bed/opening.js): The front wall and the wood round the bed's opening (3085, 3107, 3109, 3119), and the wood box beside it that carries the TV (3086, 3087, 3089, 3090). The wall is ONE plane. The opening is low only in the middle.
 
-### src/camper/interior/dev/
-
-- [zfprobe.js](../src/camper/interior/dev/zfprobe.js): Dev-only: interior z-fight probe (same test as core/zfight.js) that also reports whether the two faces point the same way (visible flicker) or face each other (touching), plus world boxes so each pair can be traced …
-
 ### src/camper/interior/kitchen/
 
 - [bowl.js](../src/camper/interior/kitchen/bowl.js): The drop-in stainless sink of photo 3097: a rim with a faucet ledge at the back, sloped walls with big rounded corners, coved into a brushed floor, and a basket strainer in the middle.
@@ -269,7 +265,6 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [walker.js](../src/core/walker.js): Walking physics, free of three.js and the DOM so it can be tested on its own (tests/walker.test.mjs).
 - [warmup.js](../src/core/warmup.js): The last step of loading, in small slices. Pictures, shapes and finished shaders only reach the graphics chip when they are first drawn.
 - [weld.js](../src/core/weld.js): Shared corners. Most shapes arrive as loose triangles: every corner is stored, sent and worked out again for each triangle that touches it, up to six times.
-- [zfight.js](../src/core/zfight.js): Z-fighting detector: finds pairs of meshes with coplanar, overlapping faces (the flickering "checkerboard" when two surfaces occupy the same plane).
 - [zones.js](../src/core/zones.js): Where is a place: outdoors (0), in the camper (1) or in the truck's cab (2)? The rooms are boxes in the rig's own axes, cut to the camper's leaning, stepped and rounded shell, and everything that asks gets the answer …
 
 ### src/truck/
@@ -399,7 +394,6 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [sundots.mjs](../scripts/sundots.mjs): Searches the whole rig for one fault: single pixels along edges that catch the sun although the surface is in shade (bright dots and dashes). Every view is drawn twice, with the sun and without it.
 - [touch.mjs](../scripts/touch.mjs): Finds what floats, and what stands inside something else, over the whole rig ("tv is floating, there is no gap in reality of course", user, 2026-12-24).
 - [towel.py](../scripts/towel.py): The print on the towel in the wet bath, as outlines (src/camper/interior/bath/towel.data.js).
-- [zfight.mjs](../scripts/zfight.mjs): Find z-fighting (coplanar overlapping faces) across the whole rig. Prints mesh pairs (module: path) with hit counts and a world position; writes shots/zfight.json. Exit code 1 if any pairs are found.
 
 ### scripts/cloth/
 
@@ -422,10 +416,12 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [allowed.mjs](../scripts/touch/allowed.mjs): What may hang free, and why. Everything else that touches nothing is a fault (tests/touch.test.mjs).
 - [core.mjs](../scripts/touch/core.mjs): What touches what, by real triangles (scripts/touch.mjs, tests/touch.test.mjs). A mesh falls apart into islands.
 - [dump.mjs](../scripts/touch/dump.mjs): All finished shapes of the rig into one file, for scripts/touch.mjs and tests/touch.test.mjs.
+- [fight.mjs](../scripts/touch/fight.mjs): Surfaces that fight: two different materials in one plane, facing the same way, one over the other, nothing in front of them. Which of the two is drawn is up to rounding, pixel by pixel.
 - [find.mjs](../scripts/touch/find.mjs): What floats and what stands inside something else, in a dump of the rig (dump.mjs).
 - [rig.mjs](../scripts/touch/rig.mjs): The rig of a dump (dump.mjs) as islands of triangles in the rig's frame, and which of them hang together (scripts/touch.mjs, tests/touch.test.mjs).
 - [see.mjs](../scripts/touch/see.mjs): Who can see it? Rays from every place where a visitor can stand, sit or lie, and from the outside view that turns round the rig, to a part.
 - [sheet.mjs](../scripts/touch/sheet.mjs): Pictures of findings, each from where a visitor would see it best, on one sheet (scripts/touch.mjs look): judging is done with the eyes, the numbers only say where to look.
+- [turned.mjs](../scripts/touch/turned.mjs): Parts turned inside out: a surface that is drawn from one side only, whose back somebody sees while nobody can see its front. Such a part is simply missing in the picture.
 
 ## Tests (`tests/`)
 

@@ -196,7 +196,7 @@ function seatBase(g, on, y0, floorY) {
   // inboard side and the pan underneath
   put(on, rbox(0.54, 0.075, 0.018, pl, { r: 0.006 }), -0.045, yt - 0.036, -0.196, 'seatSideInner');
   put(on, rbox(0.52, 0.020, 0.40, TM.frameBlack(), { r: 0.006 }), -0.055, yt - 0.018, 0.008, 'seatPan');
-  put(on, rbox(0.018, 0.090, 0.39, pl, { r: 0.006 }), -0.322, yt - 0.030, 0.006, 'seatPanRear');
+  put(on, rbox(0.018, 0.090, 0.387, pl, { r: 0.006 }), -0.322, yt - 0.030, 0.006, 'seatPanRear');
   for (const z of [-0.170, 0.186]) {
     put(g, rbox(0.44, 0.020, 0.046, TM.frameBlack(), { r: 0.003 }), -0.125, floorY + 0.020, z, 'seatRail'); put(g, rbox(0.40, 0.022, 0.030, TM.exhaust(), { r: 0.003 }), -0.130, floorY + 0.038, z, 'seatSlide');
     for (const x of [-0.345, 0.092])   // the front ones stop short of the floor liner

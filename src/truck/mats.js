@@ -155,25 +155,25 @@ function webbingTex() {
 
 /**
  * Sidewall of the Michelin LTX A/T2, u once round, v from the rim (0) to the tread (1), after 6271 and 0230: twice the maker's name with his figure in a darker, finely ribbed field, between them twice LTX A/T2 in
- * outlined letters, small print nearer to the rim, two fine rings. Half a millimetre to the point. All of it lies in the picture; its relief is worked out only where something is printed.
+ * outlined letters, small print nearer to the rim. The names stand in a band 30.0 to 33.7 cm from the axle between two fine rings, well inside the shoulder with its own three (6271 unrolled through its camera; owner, 818). Half a millimetre to the point. All of it lies in the picture; its relief is worked out only where something is printed.
  */
 function michelinSidewall() {
   return once('michelin', () => {
-    const W = 4096, H = 256, SQUEEZE = 0.70 / 0.61, blank = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, tone = blank(), high = blank(), t = tone.getContext('2d'), h = high.getContext('2d', { willReadFrequently: true });      // SQUEEZE: a point is wider than high at the letters
+    const W = 4096, H = 256, R0 = 0.2219, DR = 0.1781, V = (r) => (r - R0) / DR, squeeze = (v) => (DR / H) / (2 * Math.PI * (R0 + DR * v) / W), blank = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, tone = blank(), high = blank(), t = tone.getContext('2d'), h = high.getContext('2d', { willReadFrequently: true });      // V: from metres off the axle (wheels.js, sideGeo); squeeze: how many times higher than wide a point is there
     t.fillStyle = '#e6e6e6'; t.fillRect(0, 0, W, H); h.fillStyle = '#404040'; h.fillRect(0, 0, W, H);
-    for (const y of [20, 27]) { t.fillStyle = '#cfcfcf'; t.fillRect(0, y, W, 2); }
     const boxes = [], at = (v) => H * (1 - v), both = (f) => { f(t, 0); f(h, 1); };
-    const print = (u, v, str, size, { font = '"Arial Black", Arial, sans-serif', weight = 'bold', wide = 1, outline = false } = {}) => { const x = W * u, y = at(v); both((g, k) => { g.save(); g.translate(x, y); g.scale(SQUEEZE * wide, 1); g.font = `${weight} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (outline) { g.fillStyle = k ? '#4a4a4a' : '#dcdcdc'; g.fillText(str, 0, 0); g.lineWidth = 2.2; g.strokeStyle = k ? '#a0a0a0' : '#ffffff'; g.strokeText(str, 0, 0); } else { g.fillStyle = k ? '#a0a0a0' : '#ffffff'; g.fillText(str, 0, 0); } g.restore(); }); const w = t.measureText(str).width; boxes.push([x - size * str.length * 0.55 * wide, y - size * 0.7, size * str.length * 1.1 * wide, size * 1.4]); return w; };
+    const print = (u, v, str, size, { font = '"Arial Black", Arial, sans-serif', weight = 'bold', wide = 1, outline = false } = {}) => { const x = W * u, y = at(v); both((g, k) => { g.save(); g.translate(x, y); g.scale(squeeze(v) * wide, 1); g.font = `${weight} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (outline) { g.fillStyle = k ? '#4a4a4a' : '#dcdcdc'; g.fillText(str, 0, 0); g.lineWidth = 2.2; g.strokeStyle = k ? '#a0a0a0' : '#ffffff'; g.strokeText(str, 0, 0); } else { g.fillStyle = k ? '#a0a0a0' : '#ffffff'; g.fillText(str, 0, 0); } g.restore(); }); t.font = `${weight} ${size}px ${font}`; const w = t.measureText(str).width * squeeze(v) * wide; boxes.push([x - w / 2 - 6, y - size * 0.6, w + 12, size * 1.2]); };
+    for (const [q, a] of [[0.3000, '#cdcdcd'], [0.3370, '#cdcdcd'], [0.3445, '#d2d2d2'], [0.3475, '#d2d2d2'], [0.3505, '#d2d2d2']]) { const y = Math.round(at(V(q))); t.fillStyle = a; t.fillRect(0, y - 1, W, 2); h.fillStyle = '#6a6a6a'; h.fillRect(0, y - 1, W, 2); boxes.push([0, y - 4, W, 8]); }
     for (const u of [0.13, 0.63]) {
-      const x0 = W * (u - 0.082), x1 = W * (u + 0.082), y0 = at(0.80), y1 = at(0.50);      // the field: ribs run toward the axle, its ends are cut at a slant
+      const x0 = W * (u - 0.082), x1 = W * (u + 0.082), y0 = at(V(0.3365)), y1 = at(V(0.3005));      // the field: ribs run toward the axle, its ends are cut at a slant
       both((g, k) => { g.save(); g.beginPath(); g.moveTo(x0 + 14, y0); g.lineTo(x1, y0); g.lineTo(x1 - 14, y1); g.lineTo(x0, y1); g.closePath(); g.clip(); g.fillStyle = k ? '#303030' : '#b4b4b4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.fillStyle = k ? '#444444' : '#bebebe'; for (let x = x0; x < x1; x += 4) g.fillRect(x, y0, 2, y1 - y0); g.restore(); });
-      boxes.push([x0, y0 - 2, x1 - x0, y1 - y0 + 4]); print(u + 0.012, 0.645, 'MICHELIN', 47, { wide: 1.30 });
+      boxes.push([x0, y0 - 2, x1 - x0, y1 - y0 + 4]); print(u + 0.013, V(0.3190), 'MICHELIN', 48, { wide: 1.33 });
       // the figure made of tyres, walking: a stack of rounds
-      both((g, k) => { g.save(); g.translate(W * (u - 0.060), at(0.65)); g.scale(SQUEEZE, 1); g.fillStyle = k ? '#a0a0a0' : '#ffffff'; for (const [x, y, a, b] of [[0, -21, 7, 7], [0, -10, 9, 5], [0, -2, 11, 5.5], [0, 7, 10, 5.5], [-12, -9, 5, 4], [-16, -16, 4, 5], [12, -3, 5, 4], [15, 4, 4, 4], [-6, 17, 5, 7], [7, 16, 5, 7]]) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); } g.restore(); });
+      both((g, k) => { g.save(); g.translate(W * (u - 0.066), at(V(0.3185))); g.scale(squeeze(V(0.3185)), 1); g.fillStyle = k ? '#a0a0a0' : '#ffffff'; for (const [x, y, a, b] of [[0, -21, 7, 7], [0, -10, 9, 5], [0, -2, 11, 5.5], [0, 7, 10, 5.5], [-12, -9, 5, 4], [-16, -16, 4, 5], [12, -3, 5, 4], [15, 4, 4, 4], [-6, 17, 5, 7], [7, 16, 5, 7]]) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); } g.restore(); });
     }
-    for (const u of [0.38, 0.88]) { print(u, 0.66, 'LTX A/T', 58, { outline: true, wide: 1.30 }); print(u + 0.047, 0.71, '2', 34, { outline: true, wide: 1.2 }); }
-    for (const [u, str] of [[0.29, 'LT245/75R17'], [0.47, '121/118S  M+S'], [0.79, 'LT245/75R17'], [0.97, 'LOAD RANGE E']]) print(u, 0.33, str, 17, { font: 'Arial, sans-serif', weight: 'normal' });
+    for (const u of [0.38, 0.88]) { print(u, V(0.3190), 'LTX A/T', 44, { outline: true, wide: 1.92 }); print(u + 0.0710, V(0.3245), '2', 34, { outline: true, wide: 1.25 }); }
+    for (const [u, str] of [[0.29, 'LT245/75R17'], [0.47, '121/118S  M+S'], [0.79, 'LT245/75R17'], [0.97, 'LOAD RANGE E']]) print(u, V(0.2595), str, 17, { font: 'Arial, sans-serif', weight: 'normal' });
     // the road's dust: thickest under the blocks, thinner toward the rim, in blotches, with fine scratches (1957, 6271, 0230)
     { const R = rng(88), g = t.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,248,236,0.55)'); g.addColorStop(0.45, 'rgba(255,248,236,0.12)'); g.addColorStop(1, 'rgba(255,248,236,0)'); t.fillStyle = g; t.fillRect(0, 0, W, H);
       const pale = '255,248,236', dark = '70,68,66', spot = (a) => `rgba(${R() < 0.55 ? pale : dark},${a})`;

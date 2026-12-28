@@ -84,7 +84,7 @@ export function buildBed(root, cab) {
     // tail-lamp pillar inner face
   }
   const fw = new THREE.Mesh(new THREE.BoxGeometry(0.03, yr - D.bed.floorY - 0.003, 2 * D.bed.innerHalfWidth), bl);   // top tucked 3 mm under the front cap
-  fw.name = 'bedFrontWall'; fw.position.set(D.bed.frontX + 0.015, (yr - 0.003 + D.bed.floorY) / 2, 0); bedIn.add(fw);
+  fw.name = 'bedFrontWall'; fw.position.set(D.bed.frontX + 0.0162, (yr - 0.003 + D.bed.floorY) / 2, 0); bedIn.add(fw);
   // bed front cap (body colour, top of front wall) + CHMSL on cab
   const fcap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.026, 2 * D.bedOuterHalfW), paint);
   fcap.position.set(D.bed.frontX + 0.02, yr - 0.008, 0); root.add(fcap);

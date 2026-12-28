@@ -145,10 +145,10 @@ function trimmedNow(outer, holes, X0, hf, { cell = 0.008, roll = 0 } = {}) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nz; i++) { const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); clip([a, b, c]); clip([a, c, d]); }
   return meshGeo(verts, tris);
 }
-/** Black tub behind an opening: walls along the contour from depth h0 back to h1, plus a back plate. */
-export function tubGeo(loop, X0, h0, h1, grow = 0.003) {
+/** Black tub behind an opening: walls along the contour from depth h0 back to h1, seen from inside; out: a rim round something, seen from outside. */
+export function tubGeo(loop, X0, h0, h1, grow = 0.003, out = false) {
   const n = loop.length, verts = [], tris = []; let cz = 0, cy = 0; loop.forEach(([z, y]) => { cz += z / n; cy += y / n; });
-  const ring = loop.map(([z, y], i) => { const a = loop[(i - 1 + n) % n], b = loop[(i + 1) % n]; let tz = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tz, ty) || 1; let nz = ty / l, ny = -tz / l; if (nz * (z - cz) + ny * (y - cy) < 0) { nz = -nz; ny = -ny; } return [z + nz * grow, y + ny * grow, -nz, -ny]; });
+  const ring = loop.map(([z, y], i) => { const a = loop[(i - 1 + n) % n], b = loop[(i + 1) % n]; let tz = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tz, ty) || 1; let nz = ty / l, ny = -tz / l; if (nz * (z - cz) + ny * (y - cy) < 0) { nz = -nz; ny = -ny; } const s = out ? 1 : -1; return [z + nz * grow, y + ny * grow, nz * s, ny * s]; });
   ring.forEach(([z, y, nz, ny]) => { verts.push(vtx(X0, h0(z, y), y, z, 0, ny, nz), vtx(X0, h1, y, z, 0, ny, nz)); });
   for (let i = 0; i < n; i++) { const a = i * 2, b = ((i + 1) % n) * 2; tris.push([a, b, a + 1], [b, b + 1, a + 1]); }
   return meshGeo(verts, tris);

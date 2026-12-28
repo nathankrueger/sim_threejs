@@ -110,7 +110,7 @@ export function buildConsole(parent, { floorY }) {
       mesh(g, skin(rows, [0, 1, 0]), deck, 'cupholderTab', true); if (d > 0) { const p = print('grip', 0.0115, 0.0098); p.rotation.set(-Math.PI / 2 - 0.72, 0, Math.PI); p.position.set(3.1710, YI + 0.0050, z - 0.0036); g.add(p); } }
     { const p = print('cup', 0.0115, 0.0200); p.rotation.x = -Math.PI / 2; p.position.set(3.1677, YI + 0.0003, 0.0262); g.add(p); }
   }
-  for (const [x, w, h] of [[3.3040, 0.0190, 0.0100], [3.3420, 0.0095, 0.0130]]) { const b = rbox(w, h, 2 * W - 0.010, satin, { r: 0.0030 }); b.position.set(x, 1.1440 - h / 2, 0); b.name = 'consoleCrossBar'; g.add(b); }
+  for (const [x, w, h] of [[3.3040, 0.0190, 0.0100], [3.3420, 0.0095, 0.0130]]) { const b = rbox(w, h, 2 * W, satin, { r: 0.0030 }); b.position.set(x, 1.1440 - h / 2, 0); b.name = 'consoleCrossBar'; g.add(b); }
   mesh(g, wellGeo(tray, YD - 0.002, 0.060, { taper: 0.003, cove: 0.007 }), liner, 'consoleWell'); { const b = rbox(0.006, 0.034, 2 * W - 0.026, deck, { r: 0.002 }); b.position.set(3.3420, 1.1130, 0); b.name = 'consoleTrayWall'; g.add(b); }
   // ---- media bin ahead of that wall. On the driver's side a ledge 23 mm below the deck carries the ribbed charging field, on the passenger's side it falls away into a deep pocket (rays of 5806 on the ledge's edges and the
   // field's corners; the drawings on p. 185 of the 2025 owner's manual show the same, and the USB ports on the pocket's front wall)
@@ -118,13 +118,22 @@ export function buildConsole(parent, { floorY }) {
     const pad = rbox(0.0660, 0.0050, 0.0960, TM.rubber(), { r: 0.0024 }); pad.position.set(3.4280, top - 0.0008, -0.0570); pad.name = 'phonePad'; g.add(pad);
     const rib = new THREE.BoxGeometry(0.0115, 0.0022, 0.0145); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const r = new THREE.Mesh(rib, TM.rubber()); r.receiveShadow = true; r.position.set(3.4280 + (i - 1.5) * 0.0137, top + 0.0024, -0.0570 + (j - 2) * 0.0172); r.name = 'phonePadRib'; g.add(r); }
     const usb = rbox(0.0040, 0.0260, 0.0340, PM.piano(), { r: 0.0014 }); usb.position.set(3.4855, 1.1010, 0.0660); usb.name = 'mediaUsb'; g.add(usb); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0036, 0.0094), liner); q.position.set(3.4833, 1.1010, 0.0660 + s * 0.0080); q.name = 'mediaUsbPort'; g.add(q); } }
-  // its door slides back over the bin; open, as in every photo, it lies under the stack and only its gloss edge with the knurled grip looks out (5488, 7875; the manual: "Push the door forward until it clicks").
-  // The panel itself is seen in the manual's drawing only
-  const door = new THREE.Group(); door.name = 'mediaDoor'; door.userData.travel = [-0.0950, -0.0040]; g.add(door);
-  { const T = new THREE.Group(); T.position.set(3.4470, 1.1530, 0); T.rotation.z = 0.35; door.add(T); const put = (o, x, y, z, n) => { o.position.set(x, y, z); o.name = n; o.receiveShadow = true; T.add(o); };
-    put(rbox(0.034, 0.008, 0.240, PM.piano(), { r: 0.003 }), 0, 0, 0, 'trayBar'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), -0.0148, 0.0040, 0, 'trayBarEdge'); put(new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.234, 6, 1).rotateX(Math.PI / 2), PM.strip()), 0.0148, 0.0040, 0, 'trayBarEdge');
-    const kn = loft([-1, 1].map((q) => [[-0.0105, 0.0042], [-0.0095, 0.0054], [0.0095, 0.0054], [0.0105, 0.0042]].map(([x, y]) => [x, y, -(0.030 + q * 0.050)])), { flip: true }); put(new THREE.Mesh(kn, DM.knurl()), 0, 0, 0, 'trayBarKnurl');
-    const leaf = rbox(0.1080, 0.0040, 0.2360, deck, { r: 0.0015 }); leaf.position.set(3.5140, 1.1590, 0); leaf.rotation.z = 0.040; leaf.name = 'mediaDoorLeaf'; leaf.receiveShadow = true; door.add(leaf); }
+  // on both sides a ledge, level with the cross bar, fills the way from the bin to the rails: the shut door lies in this frame, wall to wall (manual, p. 185; its height is inferred)
+  for (const q of [-1, 1]) { const xs = [3.3440, 3.3580, 3.3690, 3.3850, 3.4020, 3.4250, 3.4480, 3.4780], out = xs.map((x) => [x, q * (ridgeN(x) - 0.0042)]), P = [...out, [3.4780, q * 0.1190], [3.3440, q * 0.1190]];
+    flatPlate(g, q < 0 ? P : P.reverse(), [], 1.1440, 0.0040, 0.0008, deck, 'mediaFrame'); mesh(g, skin([1.1432, 1.1200].map((y) => [[3.3440, y, q * 0.1190], [3.4780, y, q * 0.1190]]), [0, 0, -q]), deck, 'mediaFrame'); }
+  // its door: ONE gloss black panel that fills the frame and slopes up under the stack (drawing on p. 185). Its rear edge is a wing that overhangs a thin rail with one bright line; in the middle the wing rises to a flat hump
+  // between two slants and carries the ribbed grip, 5 cm to either side (5806 and 5488 through their cameras). Open, as in every photo, it lies under the stack and only this edge looks out; the manual: "Push the door
+  // forward until it clicks"
+  const door = new THREE.Group(); door.name = 'mediaDoor'; door.userData.travel = [-0.1040, -0.0040]; g.add(door); const leaf = new THREE.Group(); leaf.position.x = 0.0040; door.add(leaf);
+  { const HW = 0.1225, C = 0.0030, hump = (z) => { const t = Math.min(1, Math.max(0, (0.0850 - Math.abs(z - C)) / 0.0290)); return t < 0.12 ? t * t / 0.24 : t > 0.88 ? 1 - (1 - t) * (1 - t) / 0.24 : t; }, lap = (a, b, k) => a + (b - a) * Math.min(1, k * 1.0638), gloss = PM.piano();
+    const TOP = [[3.4486, 1.1538, 1.1546], [3.4500, 1.1541, 1.1552], [3.4560, 1.1548, 1.1572], [3.4630, 1.1556, 1.1592], [3.4690, 1.1562, 1.1604], [3.4712, 1.1564, 1.1605], [3.4740, 1.1567, 1.1600], [3.4800, 1.1572, 1.1582], [3.4860, 1.1577, 1.1577], [3.5200, 1.1590, 1.1590], [3.5900, 1.1617, 1.1617]];
+    const zs = [HW, 0.1222, 0.1212, 0.1195, 0.1170, 0.1050, C + 0.0850, C + 0.0815, C + 0.0700, C + 0.0595, C + 0.0560, C + 0.0300, C].flatMap((z, k, a) => (z === C ? [z] : [z, k < 6 ? -z : 2 * C - z])).sort((a, b) => a - b);
+    const row = (z) => { const b = hump(z), e = Math.max(0, (Math.abs(z) - 0.1170) / 0.0055), d = 0.0016 * (1 - Math.sqrt(1 - e * e)); return [[3.4680, 1.1489], [3.4498, 1.1489], [3.4479, 1.1494], [3.4469, 1.1505], [3.4468, 1.1519], [3.4474, 1.1531 - d * 0.5], ...TOP.map(([x, y0, y1]) => [x, lap(y0, y1, b) - d])].map(([x, y]) => [x, y, z]); };
+    mesh(leaf, skin(zs.map(row), [-0.2, 1, 0]), gloss, 'mediaDoorPanel', true);
+    for (const q of [-1, 1]) { const top = row(q * HW).slice(2); mesh(leaf, skin([top, top.map(([x, , z]) => [x, 1.1488, z])], [0, 0, q]), gloss, 'mediaDoorSide'); }
+    { const r = rbox(0.1410, 0.0068, 0.2360, gloss, { r: 0.0030 }); r.position.set(3.5165, 1.1434, 0); r.name = 'mediaDoorRail'; leaf.add(r); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.2340, 6, 1).rotateX(Math.PI / 2), PM.strip()); l.position.set(3.4466, 1.1460, 0); l.name = 'mediaDoorLine'; leaf.add(l); }
+    const G = TOP.slice(1, 6), grip = (k, up) => G.map(([x, , y], i) => { const u = i / (G.length - 1), half = 0.0545 - 0.0040 * u; return [x, y + up * (i === 0 || i === G.length - 1 ? 0.0001 : 0.0007 + 0.0006 * Math.sin(Math.PI * u)), C + k * half]; });
+    mesh(leaf, skin([[-1, 0], [-0.988, 1], [-0.5, 1], [0, 1], [0.5, 1], [0.988, 1], [1, 0]].map(([k, up]) => grip(k, up)), [0, 1, 0]), DM.knurl(), 'mediaDoorGrip'); }
 
   // ---- box under the lid: black front wall, rim, flocked bin with a mat, rails and a lift-out tray (inside: inferred)
   { const b = rbox(0.012, 0.330, 0.288, deck, { r: 0.004 }); b.position.set(3.0140, YL - 0.1660, 0); b.name = 'consoleBoxEnd'; g.add(b); }

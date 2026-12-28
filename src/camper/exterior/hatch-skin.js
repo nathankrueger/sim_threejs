@@ -36,5 +36,7 @@ export function skinOf(color) {
   return skins.get(color);
 }
 export const skinMat = () => skinOf(0xe8ebea);
+/** The body's own gelcoat with the same picture: for small covers that lie on the shell and take its light, but need shades of their own (under the wing: utilities.js). */
+let onShell = null; export const shellSkin = () => (onShell ||= gelGloss(new THREE.MeshPhysicalMaterial({ name: 'shellSkin', map: picture(), color: 0xf3f0e8, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.035 })));
 /** Give a shape the place in the picture for all its corners (plain paint unless told otherwise). */
 export function toned(g, v = PLAIN) { const n = g.attributes.position.count, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = GLOSS; uv[i * 2 + 1] = v; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }

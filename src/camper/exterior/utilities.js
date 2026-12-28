@@ -12,6 +12,7 @@ import { onWall, labelPlane } from './util.js';
 import { surfacePoint } from './contour.js';
 import { markDynamic } from './merge.js';
 import { joined } from './hatch-parts.js';
+import { shellSkin, toned, creaseV, louvreV, PLAIN } from './hatch-skin.js';
 import { buildOutlet } from './outlet.js';
 import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.js';
 
@@ -134,20 +135,28 @@ export function buildUtilities(app, group) {
     const p = new THREE.Vector3(); app.onUpdate(() => { at.forEach((w, i) => { const d = w.getWorldPosition(p).distanceTo(app.camera.position), on = nears[i].visible ? d < 2.3 : d < 2.1; if (on !== nears[i].visible) { nears[i].visible = on; fars[i].visible = !on; } }); });
   }
   buildOutlet(app, group);
-  // ---- under the passenger wing (6070, 2824): three round vents with five slots each, a fourth under the rear box, below the generator (it shows under the edge in 2824), the white backing plate of the rear tie-down with two bolts and a red warning. All in the
+  // ---- under the passenger wing (6070, 2824): three round vents, a fourth under the rear box, below the generator (it shows under the edge in 2824), the white backing plate of the rear tie-down with two bolts and a red warning. All in the
   // rig's own coordinates, because the gelcoat's light under there goes by the place on the body (core/gloss.js)
   {
     const Y = CAMPER.wingBottomY, white = [], black = [], bolts = [], down = (g, x, z, y = Y, turn = 0) => g.rotateY(turn).rotateX(Math.PI).translate(x, y, z), lat = (P, n = 40) => new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)), n);
-    for (const [x, z, y, turn] of [[-0.757, 1.020, Y, -1.5], [1.040, 0.885, Y, 0.95], [1.197, 0.970, Y, 0.95], [-1.625, 1.050, CAMPER.rearLowerBottomY, 0.95]]) {      // turn: read through the camera of 6070 for the first, the others' is not to be seen
-      white.push(down(lat([[0.0690, -0.001], [0.0672, 0.0030], [0.0640, 0.0055], [0.0600, 0.0066], [0.0560, 0.0068], [0, 0.0068]].reverse()), x, z, y));
-      // five long slots in the flat disc, dark, side by side, the outer ones shorter, and four dark screws (6070). As fins standing out they had covered the slots like shingles
-      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125, L = 2 * Math.sqrt(0.0400 ** 2 - o * o); black.push(down(new THREE.PlaneGeometry(L, 0.0072).rotateX(-Math.PI / 2).translate(0, 0.0071, o), x, z, y, turn)); }
-      for (const a of [0.4, 1.97, 3.54, 5.11]) bolts.push(down(new THREE.CylinderGeometry(0.0034, 0.0038, 0.0010, 10).translate(Math.cos(a) * 0.0500, 0.0072, Math.sin(a) * 0.0500), x, z, y)); }
+    // each a thin round plastic cover screwed on from outside: its rim slopes up from the fibreglass to a flat face 5 mm out, four sunk screws, five louvres across the travel (6070 through its camera: rim 14 cm, 12.5 mm
+    // apart, the longest 78 mm). The louvres are hoods that rise from the front and open to the rear, so that no water is driven in (owner, 819; seen from behind under the rear box in 6070)
+    // The light under the wing goes by the place, not by the way a face looks, so a cover in plain gelcoat melted into the body and its louvres read as slots cut into the wing: it wears that gelcoat with the hatches' shades in
+    // the picture (hatch-skin.js): the rim lighter toward the open side, a soft shadow round it on the fibreglass, each hood dark at its root under the next one
+    const cover = [], dark = (k) => (k <= 0 ? PLAIN : creaseV(0.58 + 0.34 * Math.min(1, k))), shade = (g, f) => { toned(g); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setY(i, f(p.getX(i), p.getY(i), p.getZ(i))); return g; }, side = (z, r) => 0.5 + 0.5 * z / r;      // z is turned over by down(): + is inboard
+    const F = 0.0050, prism = (P, z0, z1) => new THREE.ExtrudeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(...p))), { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
+    for (const [x, z, y] of [[-0.745, 1.015, Y], [1.040, 0.885, Y], [1.197, 0.970, Y], [-1.625, 1.050, CAMPER.rearLowerBottomY]]) {      // the first is measured, the others' direction is inferred from it
+      cover.push(down(shade(lat([[0.0700, -0.001], [0.0700, 0.0008], [0.0694, 0.0016], [0.0640, 0.0040], [0.0630, 0.0041], [0.0624, 0.0047], [0.0616, F], [0.0590, F], [0, F]], 56), (a, b, c) => { const q = Math.hypot(a, c); return q > 0.0692 ? dark(0.5 + 0.5 * side(c, q)) : q > 0.0635 ? dark(0.05 + 0.60 * side(c, q)) : q > 0.0612 ? dark(1) : PLAIN; }), x, z, y),
+        down(shade(new THREE.RingGeometry(0.0695, 0.0790, 56, 2).rotateX(-Math.PI / 2).translate(0, 0.0004, 0), (a, b, c) => { const q = Math.hypot(a, c); return dark((0.0785 - q) / 0.0085 * (0.55 + 0.45 * side(c, q))); }), x, z, y), down(shade(new THREE.BoxGeometry(0.0042, 0.0016, 0.0190), () => dark(0.1)).translate(-0.0660, 0.0036, 0).rotateY(0.66), x, z, y));
+      for (let i = 0; i < 5; i++) { const o = (i - 2) * 0.0125 + 0.0030, L = Math.sqrt(0.0390 ** 2 - o * o), a = o + 0.0058, b = o - 0.0034, h = F + 0.0068, k = (q) => F + (h - 0.0013 - F) * (a - 0.0020 - q) / (a - 0.0020 - b), m = b + 0.0024;
+        cover.push(down(shade(prism([[a, F - 0.0004], [a, F], [b + 0.0004, h], [b, h - 0.0003], [b, h - 0.0013], [a - 0.0020, F - 0.0004]], -L, L), (q) => louvreV(0.17 + 0.17 * Math.min(1, (a - q) / (a - b)))), x, z, y)); for (const q of [-1, 1]) cover.push(down(shade(prism([[a - 0.0010, F - 0.0004], [b + 0.0002, h - 0.0006], [b + 0.0002, F - 0.0004]], q * L - 0.0006, q * L + 0.0006), () => dark(0.45 + 0.35 * q)), x, z, y));
+        black.push(down(prism([[a - 0.0022, F - 0.0004], [m, k(m) - 0.0001], [m, F - 0.0004]], -L + 0.0004, L - 0.0004), x, z, y), down(new THREE.PlaneGeometry(0.0030, 2 * L - 0.0020).rotateX(-Math.PI / 2).translate(b + 0.0010, F + 0.0003, 0), x, z, y)); }
+      for (const a of [0, 1, 2, 3]) { const at = [Math.cos(a * Math.PI / 2) * 0.0530, Math.sin(a * Math.PI / 2) * 0.0530]; black.push(down(new THREE.CircleGeometry(0.0046, 18).rotateX(-Math.PI / 2).translate(at[0], F + 0.0003, at[1]), x, z, y)); bolts.push(down(new THREE.CylinderGeometry(0.0026, 0.0031, 0.0008, 12).translate(at[0], F + 0.0004, at[1]), x, z, y)); } }
     // the plate's edge falls away over 6 mm, a soft light band (6070); as a square edge 3 mm high it broke up into dots
     { const plate = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2 * 0.92, 0.0030, 4, 1).rotateY(Math.PI / 4).scale(0.186, 1, 0.150).toNonIndexed(); plate.computeVertexNormals(); white.push(plate.translate(-1.057, Y - 0.0013, 1.070)); }
-    for (const [x, z] of [[-0.984, 1.1290], [-0.990, 1.0340]]) bolts.push(down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
-    for (const z of [-1.108, -1.056]) bolts.push(down(joined([lat([[0.0100, 0], [0.0100, 0.0016], [0, 0.0018]].reverse(), 18), new THREE.CylinderGeometry(0.0072, 0.0076, 0.0070, 6).translate(0, 0.0048, 0)]), -1.934, z, CAMPER.rearLowerBottomY));      // two bolts under the rear box, driver's side (5911)
-    const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
+    for (const [x, z] of [[-0.984, 1.1290], [-0.990, 1.0340]]) bolts.push(down(joined([lat([[0.0095, 0], [0.0095, 0.0016], [0, 0.0018]], 18), new THREE.CylinderGeometry(0.0062, 0.0066, 0.0055, 6).translate(0, 0.0040, 0)]), x, z, Y - 0.0026));
+    for (const z of [-1.108, -1.056]) bolts.push(down(joined([lat([[0.0100, 0], [0.0100, 0.0016], [0, 0.0018]], 18), new THREE.CylinderGeometry(0.0072, 0.0076, 0.0070, 6).translate(0, 0.0048, 0)]), -1.934, z, CAMPER.rearLowerBottomY));      // two bolts under the rear box, driver's side (5911)
+    const add = (g, m) => { const o = new THREE.Mesh(joined(g), m); o.name = 'wingUnderside'; o.receiveShadow = true; o.userData.noCast = true; group.add(o); }; add(white, mat('gelcoat')); add(cover, shellSkin()); add(black, mat('plasticBlack')); add(bolts, mat('steelGalv'));
     const tag = labelPlane(0.092, 0.034, (g, X, H) => { g.fillStyle = 'rgba(150,34,40,0.92)'; g.fillRect(X * 0.10, H * 0.42, X * 0.55, H * 0.54); g.fillStyle = 'rgba(240,226,220,0.9)'; g.textAlign = 'center'; g.font = `bold ${H * 0.24}px Arial, sans-serif`; g.fillText('WARNING', X * 0.375, H * 0.77, X * 0.46); g.fillStyle = 'rgba(140,50,50,0.85)'; for (let i = 0; i < 2; i++) for (let x = 0.10; x < 0.90; x += 0.085) g.fillRect(X * x, H * (0.10 + i * 0.15), X * 0.065, H * 0.07); }, { pxPerM: 5000 });      // only the red field and two lines of small print can be made out
     tag.rotation.set(Math.PI / 2, 0, 0); tag.position.set(-1.062, Y - 0.0031, 1.1240);      // outboard of the tab, its small print toward the outside (6070)
     group.add(tag);

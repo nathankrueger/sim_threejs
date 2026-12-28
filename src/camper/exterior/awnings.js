@@ -281,7 +281,7 @@ function rearAwning(app, group) {
     return { z,
       outer: piece('Arm', [[M(prof), 0, -0.015, 0], [M(headGeo, creamMat()), -OFF, LC, k ? 0 : 0.008], slot, [M(boltGeo(0.0088, 0.0050, 10).rotateY(Math.PI), steel), -0.0238, LC - 0.200, 0], [box(0.0040, 0.0100, 0.0040, dark), 0.0300, 0.330, 0.0290]]),
       slides: piece('Slides', slides),
-      brace: piece('Brace', [[bar(LB + 0.026), 0, LB / 2 - 0.001, 0], [box(0.0170, 0.0900, 0.0008, red), 0.001, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), 0.004, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0010, pale), -0.003, LB - 0.090, -0.0222]]),      // a red warning label by the elbow, on the side the photo shows
+      brace: piece('Brace', [[bar(LB + 0.026), 0, LB / 2 - 0.001, 0], [box(0.0170, 0.0900, 0.0008, red), 0.001, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0014, pale), 0.004, LB - 0.090, -0.0222], [box(0.0020, 0.0700, 0.0014, pale), -0.003, LB - 0.090, -0.0222]]),      // a red warning label by the elbow, on the side the photo shows
       link: piece('Link', [[rbox(0.025, 0.480, 0.038, white, SHARP), 0, 0.221, 0]]),
       strut: piece('Strut', [[M(new THREE.CylinderGeometry(0.0088, 0.0088, 0.640, 12), mat('plasticBlack')), 0, 0.320, 0], [M(new THREE.CylinderGeometry(0.0104, 0.0104, 0.030, 12), mat('plasticBlack')), 0, 0.628, 0]]),
       rod: piece('StrutRod', [[M(new THREE.CylinderGeometry(0.0040, 0.0040, 0.420, 10), dark), 0, 0.210, 0]]) }; });

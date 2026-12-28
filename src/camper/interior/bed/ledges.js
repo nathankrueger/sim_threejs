@@ -31,11 +31,10 @@ export function buildLedges(ctx) {
     // pale beads in the joints. Three meet in the corner at the foot of the bed: ledge and cabinet, ledge and wall, cabinet and wall (3079, 3083 on the passenger side)
     { const h = 0.0065, x = nsX[0], w = side * (zW + 0.002), c = side * (zW - h); joint([x, nsTop, zi], [x + h, nsTop + h, c]); joint([x, nsTop, c], [nsX[1], nsTop + h, w]); joint([x, nsTop + h, c], [x + h, side < 0 ? K.ceil(x, zW) : CUBBY_TOP, w]);
       const e = nsX[1]; joint([e - h, nsTop, zi], [e, nsTop + h, c], 0.5); joint([e - h, mTop - 0.02, zi - side * h], [e, nsTop + h, zi], 0.5); }      // and along the wood at the foot of the nose, round the ledge's corner and down (3083)
-    { // one open space under both lids, no partition (user, 2026-12-23), papered. It runs on under the board to the side wall (3083: 9 cm past the opening) and, inferred, to the ledge's face; on its floor
-      // a joint in the paper, 7 cm from the wall (3083). Seen from above only: the wood between the lids is only a top
-      const t = 0.01, x0 = holes[0][0], x1 = holes[1][1], yb = P + t, yt = nsTop - 0.0200, w = x1 - x0, [z0, z1] = lo(side * (zLedge + 0.012), side * (zW - 0.006)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, d = z1 - z0, B = (a, h, c) => boxGeo(a, h, c, { tile: 0.9 });
+    { // one open space under both lids, no partition (user, 2026-12-23), papered. It runs on under the board to the side wall (3083: 9 cm past the opening) and, inferred, to the ledge's face. (The hairline in the
+      // paper of its floor in 3083 is no joint: owner, 812.) Its ends stand 3 mm behind the openings' wooden edging: in one plane with it they flickered. Seen from above only: the wood between the lids is only a top
+      const t = 0.01, x0 = holes[0][0] - 0.003, x1 = holes[1][1] + 0.003, yb = P + t, yt = nsTop - 0.0200, w = x1 - x0, [z0, z1] = lo(side * (zLedge + 0.012), side * (zW - 0.006)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, d = z1 - z0, B = (a, h, c) => boxGeo(a, h, c, { tile: 0.9 });
       const m = new THREE.Mesh(mergeAt([[B(w + 2 * t, t, d + 0.004), [cx, P + t / 2, cz]], ...[x0 - t / 2, x1 + t / 2].map((x) => [B(t, yt - yb, d), [x, (yb + yt) / 2, cz]]), ...[z0 - 0.001, z1 + 0.001].map((z) => [B(w, yt - yb, 0.002), [cx, (yb + yt) / 2, z]])]), wp); m.name = 'ledgeCavity'; m.receiveShadow = true; root.add(m);
-      const seam = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.0016).rotateX(-Math.PI / 2), lmat('blackMatte')); seam.name = 'ledgeSeam'; seam.position.set(cx, yb + 0.0004, side * 1.107); seam.receiveShadow = true; root.add(seam);
     }
     const holder = new THREE.Group(); holder.userData.static = true; holder.position.set(0, nsTop, side * LZ[1]); root.add(holder);            // hinge line: the lids' wall edge on the board
     holder.rotation.set(-Math.PI / 2, 0, side > 0 ? Math.PI : 0);   // local y: hinge → bed is -y, local z up; local x = world x (driver) / -world x (passenger)

@@ -114,12 +114,12 @@ export function buildCeilingUnit(host) {
   const doors = {}, flaps = {};
   for (const [key, s] of [['f', 1], ['b', -1]]) {
     const p = patch(key, (at, W, H) => { for (let i = 0; i < W; i++) { const x = at(i, H - 1).p[0], h = Math.abs(x) < 17 ? 8.5 * Math.sqrt(1 - (x / 17) ** 2) : 0; if (h <= 0) continue; const a = at(i, H - 1), b = at(i, H - 2), L = Math.hypot(...a.p.map((v, k) => v - b.p[k])), t = Math.min(0.94, h / L); a.p = a.p.map((v, k) => v + (b.p[k] - v) * t); } });   // finger notch in the lower edge
-    add(funnel(p.loop, ([x, y, z]) => [x * 0.97, s * 222, Math.min(z, 58)]), duct); const yh = Math.max(...p.loop.map((o) => s * o[1])); doors[key] = { ...hung(p.g, [0, s * (yh - 2.4), 8]), s };
+    add(funnel(p.loop.map(([x, y, z]) => [x * 1.003, y, z]), ([x, y, z]) => [x * 0.97, s * 222, Math.min(z, 58)]), duct); const yh = Math.max(...p.loop.map((o) => s * o[1])); doors[key] = { ...hung(p.g, [0, s * (yh - 2.4), 8]), s };
     { const e = outer.end(0, s) - s * 24, sc = []; for (let i = 0; i < 12; i++) { const a = -20 + i * 40 / 12, b = a + 40 / 12, f = (x) => e + s * 9 * (x / 20) ** 2, P = [[a, f(a), 46], [b, f(b), 46], [b, f(b), 63], [a, f(a), 63]]; for (const k of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) sc.push(...P[k]); } add(flat(g3(sc)).translate(0, -s * (yh - 2.4) * mm, -8 * mm), white, doors[key].h); }   // the hollow for the fingertip, part of the door
   }
   for (const [key, s] of [['r', 1], ['l', -1]]) {
     const p = patch(key), xh = Math.max(...p.loop.map((o) => s * o[0])), zh = Math.min(...p.loop.map((o) => o[2]));
-    add(funnel(p.loop, ([x, y, z]) => [s * 180, y, Math.min(56, Math.max(4, z))]), duct); flaps[key] = { ...hung(p.g, [s * (xh - 2.4), 0, zh + 1]), s };     // hinged along its upper edge, swings out and up like an overhead cabinet (user)
+    add(funnel(p.loop.map(([x, y, z]) => [x, y * 1.003, z]), ([x, y, z]) => [s * 180, y, Math.min(56, Math.max(4, z))]), duct); flaps[key] = { ...hung(p.g, [s * (xh - 2.4), 0, zh + 1]), s };     // hinged along its upper edge, swings out and up like an overhead cabinet (user)
   }
   { const J = canvas(64, 4, 1), j = J.g, q = j.createLinearGradient(0, 0, 64, 0); [[0, 0], [0.3, 0.05], [0.42, 0.35], [0.47, 0.8], [0.53, 0.8], [0.58, 0.35], [0.7, 0.05], [1, 0]].forEach(([t, v]) => q.addColorStop(t, `rgba(38,34,29,${v})`)); j.fillStyle = q; j.fillRect(0, 0, 64, 4);
     const m = add(mergeGeometries(joints), new THREE.MeshStandardMaterial({ map: J.t, transparent: true, depthWrite: false, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.castShadow = false; m.userData.noCast = m.userData.noPick = true; m.name = 'acJoints'; }

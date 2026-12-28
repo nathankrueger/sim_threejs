@@ -85,7 +85,7 @@ function clock({ app }, ck) {
   [['SET', 45], ['ALARM', 75.5], ['UP', 105.5], ['DOWN', 134.8], ['SNZ/L', 163.8]].forEach(([s, u]) => text(g, s, u, 142.7, 3.55, '#d6d5d1'));
   const body = mesh(moulded(rrect(size[0], size[1], 0.0195, { n: 12 }), edge(D, 0.0042, 5), size, { hole: rrect(0.150, 0.0925, 0.0016, { cx: X(103.5), cy: Y(72.75), n: 3 }), well: [[D - 0.0008, 0.0004], [D - 0.0042, 0.0009]] }), plastic(t, 0.46)); ck.add(body);
   // five satin silver keys in one trough
-  const trough = mesh(moulded(rrect(0.1492, 0.0088, 0.0044, { n: 6 }), [[D - 0.002, 0], [D + 0.0001, 0]], [1, 1], { at: [X(103.5), Y(132.5), 0] }), new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 0.8 }), false); ck.add(trough);
+  const trough = mesh(moulded(rrect(0.1492, 0.0088, 0.0044, { n: 6 }), [[D - 0.002, 0], [D + 0.0003, 0]], [1, 1], { at: [X(103.5), Y(132.5), 0] }), new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 0.8 }), false); ck.add(trough);
   const cuts = [29.6, 60, 90.3, 120, 149.2, 177.4], keyR = 0.0036;
   const keys = cuts.slice(0, 5).map((a, i) => { const b = cuts[i + 1], w = (b - a - 0.35) * mm, h = 0.0072, e = 0.0004, c = [i === 0 ? keyR : e, i === 4 ? keyR : e], o = (n) => { const hx = w / 2 - n, hy = h / 2 - n, l = Math.max(1e-4, c[0] - n), r = Math.max(1e-4, c[1] - n); return arcs([[hx - r, hy - r, r, 0], [l - hx, hy - l, l, Math.PI / 2], [l - hx, l - hy, l, Math.PI], [hx - r, r - hy, r, Math.PI * 1.5]], 6); }; return moulded(o, [[0, 0], [0.0016, 0], [0.0024, 0.0005], [0.0030, 0.0014], [0.0032, 0.0024]], [1, 1], { at: [X((a + b) / 2), Y(132.5), D - 0.0008], crease: 0.9 }); });
   const silver = mesh(mergeGeometries(keys), new THREE.MeshStandardMaterial({ color: 0xb4b2ad, metalness: 0.35, roughness: 0.42 }), false); ck.add(silver);

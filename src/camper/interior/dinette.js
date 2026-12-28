@@ -63,11 +63,11 @@ export function buildDinette(ctx) {
   const rDrawer = [R.x0 + 0.069, R.x1 - 0.096, 1.707, 1.918];      // the opening: the front laps 12 mm over it all round
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
   const LT = 0.018, ZS = -0.7000;                                                   // the front bench's lid lies on its box, its edge shows as a strip under the cushion (3104-3106, 3116; user). ZS: behind it the deck is fixed (3115)
-  faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base - LT, [CONVERTER.hole]).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
+  faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base - LT - 0.0003, [CONVERTER.hole]).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
   slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
-    slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT, zA - 0.019], ply(), { grain: 'y' });      // its grain stands upright (3095)
+    slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT - 0.0003, zA - 0.019], ply(), { grain: 'y' });      // its grain stands upright (3095)
     slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'y' });
     // seat deck: raw birch on both benches, a wood edge on its table side (3110, 3115); behind the front bench's lid it is fixed
     slab(root, [isR ? b.x0 + 0.001 : b.x0 + 0.0020, base - LT, zW + 0.002], [isR ? b.x1 - 0.019 : x1 - 0.001, base, isR ? zA - 0.019 : ZS - 0.0010], lmat('birch'), { cast: false, grain: 'z' }).name = 'benchDeck';
@@ -119,7 +119,7 @@ export function buildDinette(ctx) {
   const lidG = new THREE.Group(); lidG.name = 'frontSeat'; root.add(lidG); let lid;
   { const [lx0, lx1, lz0, lz1] = [Fr.x0 + 0.0020, X1 - 0.0010, ZS, zA - 0.0020], sh = new THREE.Shape([[lx0, -lz1], [lx1, -lz1], [lx1, -lz0], [lx0, -lz0]].map((q) => new THREE.Vector2(...q))); sh.holes.push(new THREE.Path().absarc(Fr.x0 + 0.034 + 0.030, -(ZS + 0.236), 0.0125, 0, Math.PI * 2, true));
     const g = new THREE.ExtrudeGeometry(sh, { depth: LT, bevelEnabled: false, curveSegments: 14 }).rotateX(-Math.PI / 2).translate(0, base - LT, 0); boxProjectUV(g, 0.6, { grainAxis: 'z' }); lid = new THREE.Mesh(g, lmat('birch')); lid.castShadow = lid.receiveShadow = true; lid.name = 'frontSeatLid'; lid.userData.lid = 'dinette.frontSeatLid'; lidG.add(lid);
-    const edge = new THREE.Mesh(mergeAt([[boxGeo(X1 - 0.0010 - Fr.x0, LT + 0.0004, 0.0140, { grain: 'x' }), [(Fr.x0 + X1 - 0.0010) / 2, base - LT / 2, zA - 0.0070]], [boxGeo(0.0140, LT + 0.0004, lz1 - lz0 - 0.0120, { grain: 'z' }), [Fr.x0 + 0.0070, base - LT / 2, (lz0 + lz1) / 2 - 0.0060]]]), ply()); edge.castShadow = edge.receiveShadow = true; edge.name = 'frontSeatLidEdge'; lidG.add(edge); }
+    const edge = new THREE.Mesh(mergeAt([[boxGeo(X1 - 0.0007 - Fr.x0, LT + 0.0004, 0.0140, { grain: 'x' }), [(Fr.x0 + X1 - 0.0007) / 2, base - LT / 2, zA - 0.0070]], [boxGeo(0.0140, LT + 0.0004, lz1 - lz0 - 0.0117, { grain: 'z' }), [Fr.x0 + 0.0070, base - LT / 2, (lz0 + lz1) / 2 - 0.00615]]]), ply()); edge.castShadow = edge.receiveShadow = true; edge.name = 'frontSeatLidEdge'; lidG.add(edge); }
   { // the raw wood frame round the opening that carries it, 4.5 cm high, less over the breakers' bay (3115-3117)
     const y1 = base - LT, y0 = y1 - 0.045, [x0, x1, z0, z1] = [Fr.x0 + 0.0192, X1 - 0.0010, ZS - 0.0360, zA - 0.0192], [ix0, ix1, iz0, iz1] = [0.7640, 1.2660, ZS + 0.0020, -0.2360];
     for (const [a, b, lift] of [[[x0, z0], [x1, iz0], 0], [[x0, iz1], [x1, z1], 0.0165], [[x0, iz0], [ix0, iz1], 0], [[ix1, iz0], [x1, iz1], 0]]) slab(root, [a[0], y0 + lift, a[1]], [b[0], y1, b[1]], lmat('birch'), { cast: false }).name = 'frontSeatFrame'; }

@@ -38,7 +38,7 @@ Each file has one task and says at its top what it does, what it needs and who c
 | Speed with the same picture | `fastpath.js`, `flatwalk.js`, `seenswitch.js`, `batch.js`, `patches.js` + `patchsplit.js`, `lod.js` + `lodpick.js`, `detailcull.js`, `raychunks.js`, `still.js`, `sharp.js`, `asyncnumber.js` |
 | Slow or small devices | `governor.js` (decides) + `adapt.js` (carries it out), `slim.js` |
 | The rig as a machine | `anim.js`, `clash.js`, `systems.js`, `audio.js`, `stays.js`, `explode.js` |
-| Looking after it | `report.js`, `measure.js`, `shadercost.js`, `bench.js`, `qa.js`; only for scripts: `seamcheck.js`, `zfight.js`, `pickat.js` |
+| Looking after it | `report.js`, `measure.js`, `shadercost.js`, `bench.js`, `qa.js`; only for scripts: `seamcheck.js`, `pickat.js` |
 
 ## Core APIs (import from `src/core/…`)
 - **Materials:** `mat(name)` returns a shared material; `matTiled(name, rx, ry)`; `emissiveMat()`.
@@ -271,14 +271,14 @@ Compare renders against the photos in `_assets/`. See `docs/FEATURE_MAP.md`.
 | `attempt`, `governor`, `geomfast`, `preheat` | which version a device gets after a visit that died; what is given up on slow graphics chips, against made-up ones; the quick shape functions against three's own; shader programs compiled twice (no browser) |
 | `awning` | awning arms coming through the cloth, awnings touching the wall, ladder, door or lamps, a gap between cloth and roll (40 steps from in to out) |
 | `clearance` | truck and camper standing in each other anywhere, by their real triangles (allowed: the tie-downs' tabs screwed to the wings); a gap behind the bed that is too small, too wide or uneven; a hole or something shiny in the recess behind the bumper |
-| `touch` | parts that float: every connected piece of every mesh must hang on the shell, the truck or the ground through pieces that touch (1 mm), at rest and with each of the 129 movements at its other end. What may hang free, and why, and what is still open stands in `scripts/touch/allowed.mjs` |
+| `touch` | parts that float: every connected piece of every mesh must hang on the shell, the truck or the ground through pieces that touch (1 mm), at rest and with each of the 129 movements at its other end. What may hang free, and why, and what is still open stands in `scripts/touch/allowed.mjs`; surfaces that fight: two different materials (or two pieces of a patterned one) in one plane, one over the other, at rest, behind everything that opens and at the other end of every movement (`scripts/touch/fight.mjs`): set one of them back by a few tenths of a millimetre; parts turned inside out, seen from the back only and so not drawn (`scripts/touch/turned.mjs`) |
 
 ### Tools for looking by hand (each says at its top how to use it; they start with `scripts/lib.mjs`: Chrome, the sources or a finished build)
 | Script | Finds |
 |---|---|
 | `alias.mjs`, `sundots.mjs`, `dots.py` | lines that break up into dots and dashes; stray bright dots; specks in pictures that are there already |
 | `leaks.mjs`, `seams.mjs truck` | gaps in the camper's shell; seams and holes in one part of the rig |
-| `zfight.mjs`, `bayclash.mjs` | surfaces in the same place that flicker; engine parts that stand in each other |
+| `bayclash.mjs` | engine parts that stand in each other |
 | `limits.mjs phone`, `pipelines.mjs URL` | shaders too big for some phones; finished shaders an Apple chip has to build, and when |
 | `heldarrays.mjs URL` | large arrays the page keeps, and who holds them |
 | `gi/stats.mjs` | how bright a bake is, by room and lamp |

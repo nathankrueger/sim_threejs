@@ -3,6 +3,8 @@
 //   node scripts/touch.mjs float FILE [rest]    what hangs on nothing: size, gap to the nearest part, where, from where it can be seen
 //   node scripts/touch.mjs look FILE OUT.jpg WORD,WORD   pictures of the floating ones whose name or place has one of the words, from where they show best
 //   node scripts/touch.mjs clash FILE           moving parts (doors, lids, arms, cloth) that stand inside what they do not move with, at rest and at the other end
+//   node scripts/touch.mjs fight FILE           surfaces of different materials in one plane, one over the other, that can be seen: torn, flickering edges
+//   node scripts/touch.mjs turned FILE          parts turned inside out: seen from the back only, so not drawn at all
 //   node scripts/touch.mjs deep FILE            what stands deep inside another solid part, the most visible first
 // Every part falls apart into islands of triangles that hang together; islands closer than 1 mm touch; what does not hang on the shell or the truck through any chain of contacts floats.
 import { dumpRig, readDump } from './touch/dump.mjs';
@@ -24,6 +26,12 @@ if (what === 'float') {
 } else if (what === 'clash') {
   const r = clash(D, { say: (s) => console.error(s) }); console.log(`${r.length} pairs`);
   for (const f of r) console.log(`[${f.pose} ${f.end}] ${mm(f.depth)} mm  ${f.a} in ${f.b}  at ${f.at.join(', ')}  ×${f.n}  ${f.see ? `seen ${f.see.from} ${f.see.eye.join(',')} (${f.see.v.toExponential(1)})` : 'nobody sees it'}`);
+} else if (what === 'fight') {
+  const { fights } = await import('./touch/fight.mjs'), r = fights(D); console.log(`${r.pairs} pairs in one plane, ${r.list.length} of them in sight`);
+  for (const g of r.list) console.log(`${g.area.toFixed(1)} cm²  ${g.a} and ${g.b}  at ${g.at.join(', ')} facing ${g.N.join(' ')}  spots ${g.box}  ${g.pose ? `[${g.pose}] ` : ""}${g.from}`);
+} else if (what === 'turned') {
+  const { turned } = await import('./touch/turned.mjs'), r = turned(D); console.log(`${r.looked} open or turned pieces looked at, ${r.list.length} seen from the back only`);
+  for (const g of r.list) console.log(`${g.area.toFixed(1)} cm²  ${g.name}${g.n > 1 ? ` ×${g.n}` : ''}  at ${g.at.join(', ')}  ${g.pose ? `[${g.pose}] ` : ''}${g.from}`);
 } else if (what === 'deep') {
   const r = deep(D, { say: (s) => console.error(s) }); console.log(`${r.length} pairs`);
   for (const f of r) console.log(`${f.through ? 'THROUGH ' : ''}${mm(f.depth)} mm  ${f.a} in ${f.b}  at ${f.at.join(', ')}  ${f.see ? `seen ${f.see.from} ${f.see.eye.join(',')} (${f.see.v.toExponential(1)})` : 'nobody sees it'}`);

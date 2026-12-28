@@ -54,7 +54,7 @@ export function buildSmokeAlarm({ app, root }) {
   const plate = add(moulded(inset([...Array.from({ length: 77 }, (_, i) => rim(a0 + (a1 - a0) * i / 76)), ...curve]), [[(FLOOR - 0.2) * mm, 0], [(FLOOR + 0.3) * mm, 0.0001], [(FLOOR + 1.0) * mm, 0.0006], [(FLOOR + 1.6) * mm, 0.0013], [DEEP * mm, 0.0024]], size, { crease: 0.3 }), faceM);
   // push button in the far end of the teardrop, a dark gap round it
   const B = [[-43, -24.2], [-41.6, -31], [-36, -39.4], [-27, -44], [-17, -41.4], [-9.4, -34.4], [-11.6, -28.2]].map(([x, y]) => new THREE.Vector3(x * mm, y * mm, 0)), ring = (grow) => inset(inset(new THREE.CatmullRomCurve3(B, true, 'catmullrom', 0.35).getPoints(56).slice(0, 56).map((p) => [p.x, p.y]))(-grow * mm));
-  add(moulded(ring(0.55), [[(FLOOR - 0.3) * mm, 0], [(FLOOR + 0.06) * mm, 0]], [1, 1]), new THREE.MeshStandardMaterial({ color: 0x3a352f, roughness: 0.9 }));
+  add(moulded(ring(0.55), [[(FLOOR - 0.3) * mm, 0], [(FLOOR + 0.16) * mm, 0]], [1, 1]), new THREE.MeshStandardMaterial({ color: 0x3a352f, roughness: 0.9 }));
   const button = new THREE.Group(); g.add(button); const cap = add(moulded(ring(0), [[(FLOOR - 0.4) * mm, 0], [(FLOOR + 0.7) * mm, 0.0001], [(FLOOR + 1.1) * mm, 0.0006], [(FLOOR + 1.2) * mm, 0.0014]], size, { crease: 0.9 }), faceM, button);
   const led = add(new THREE.SphereGeometry(0.0014, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.6).translate(-0.0480, -0.0085, FLOOR * mm), new THREE.MeshStandardMaterial({ color: 0x5a2420, roughness: 0.25, emissive: 0xff2020, emissiveIntensity: 0 }));
 

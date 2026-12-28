@@ -35,7 +35,7 @@ export function buildFrontBay(root, { x0, x1, zA, base }) {
   const L = [], put = (geo, m, name) => { const q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; g.add(q); return q; }, top = base - 0.018;
   const birch = 0xd6bd92, pale = 0xe3d0a8, xi = x0 + 0.0195, zi = zA - 0.0195, white = 0xe9e8e2, zinc = 0x9fa2a3;
   // ---- the inside of the bench: plywood on the wing's floor, its papered step down to the lower floor, birch panels with their battens
-  L.push(box(xi, x1, WING - 0.012, WING, W + 0.006, -0.566, pale), box(xi, x1, FL, WING - 0.012, -0.5795, -0.5680, 0xb9b4a8), box(xi, xi + 0.0025, FL, top, -0.5670, zi, birch), box(xi, xi + 0.0025, WING, top, W + 0.006, -0.5670, birch));
+  L.push(box(xi, x1, WING - 0.012, WING, W + 0.006, -0.566, pale), box(xi, x1, FL, WING - 0.012, -0.5795, -0.5680, 0xb9b4a8), box(xi, xi + 0.0025, FL, top - 0.0008, -0.5670, zi, birch), box(xi, xi + 0.0025, WING, top - 0.0008, W + 0.006, -0.5670, birch));
   for (const z of [-0.655, -0.545, -0.452, -0.375]) L.push(box(xi + 0.0025, xi + 0.0205, FL + (z < -0.567 ? WING - FL : 0), top - 0.030, z - 0.019, z + 0.019, pale, 0.0012));
   for (const [y0, y1] of [[1.7360, 1.7560], [1.985 - 0.040, 1.985 - 0.031]]) L.push(box(xi + 0.02, x1, y0, y1, zi - 0.0180, zi, pale, 0.0012));
   // ---- water heater: a foam block with cut corners against the outer wall, two outlets

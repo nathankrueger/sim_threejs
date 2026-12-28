@@ -127,7 +127,7 @@ function buildKit(kind, S, x1) {
   }
   if (front) {
     const rows = [], n = 14;
-    for (let i = 0; i <= n; i++) { const t = i / n, probe = colU(lerp(S.wood.rt, S.wood.ft, t), true); rows.push(probe.map((p, j) => { const q = colU(lerp(woodX(p[1]) - 0.0030, woodF(p[1]) + lerp(0.014, 0.004, ss(1.268, 1.292, p[1])), t), true)[j]; return [q[0], q[1] - (j < 7 ? 0.0009 : 0), q[2] - (j > 3 ? 0.0010 : 0)]; })); }      // begins 3 mm under the leather, whose edge is turned in
+    for (let i = 0; i <= n; i++) { const t = i / n, probe = colU(lerp(S.wood.rt, S.wood.ft, t), true); rows.push(probe.map((p, j) => { const q = colU(lerp(woodX(p[1]) - 0.0030, woodF(p[1]) + lerp(0.014, 0.004, ss(1.268, 1.292, p[1])), t), true)[j]; return [q[0], q[1] - (j < 7 ? 0.0009 : j > probe.length - 4 ? -0.0005 : 0), q[2] - (j > 3 ? 0.0010 : 0)]; })); }      // begins 3 mm under the leather, whose edge is turned in
     rows.unshift(rows[0].map(([x, y, q], j) => [x - 0.0002, y - (j < 7 ? 0.004 : 0), q - (j > 3 ? 0.007 : 0)]), rows[0]);
     rows.push(rows[n + 2], rows[n + 2].map(([x, y, q]) => [x + 0.0002, y - 0.0010, Math.max(0.020, q - 0.030)]));      // its front end is turned in, behind the bridge's deck, which it runs into
     add(loft(rows, { flip: true }), PM.wood(), 'doorWoodPanel');

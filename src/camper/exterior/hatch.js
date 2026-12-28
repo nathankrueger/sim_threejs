@@ -52,7 +52,7 @@ export function buildHatch(app, group, spec, opts) {
   // furniture the interior builds tight around the locker. opts.box narrows
   // the box behind the wall (local x0/x1/y0/y1) where cabinetry needs room:
   // the opening then gets a short jamb through the wall and a dark frame face.
-  const e = 0.008;
+  const e = 0.0084;
   const bx = opts.box || {};
   const X0 = bx.x0 ?? -w / 2 + e, X1 = bx.x1 ?? w / 2 - e, Y0 = bx.y0 ?? -h / 2 + e, Y1 = bx.y1 ?? h / 2 - e;
   const throat = X0 > -w / 2 + e + 1e-4 || X1 < w / 2 - e - 1e-4 || Y0 > -h / 2 + e + 1e-4 || Y1 < h / 2 - e - 1e-4;

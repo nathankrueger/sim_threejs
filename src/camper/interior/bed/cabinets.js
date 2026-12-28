@@ -29,22 +29,20 @@ export function buildCubby(ctx) {
     for (const [q, m, name] of [[mergeAt([[g.ring, [0, 0, 0]], [g.cone, [0, 0, 0]]]), mesh, 'speaker'], [g.screws, lmat('pull'), 'speakerScrews']]) place(root, mergeAt(at.map(([p, ry]) => [q, p, [0, ry, 0]])), m, name).castShadow = false; }
 }
 
-// Closet on the driver side inside the bed opening (3081, 3085). Its side toward the front wall stands 8 cm off it: in that slot the drape parks. Behind the slot the closet reaches to the front wall:
-// inside one sees the camper's own walls and ceiling, with a moulding over a joint in the side wall 13 cm below the opening, and the papered bed base as its floor. No shelves (user).
+// Closet on the driver side inside the bed opening (3081, 3085). Its face is one flat board that runs on to the front wall, behind the parked drape (3081 brightened, owner 814: the slot I had there was the drape's shadow).
+// Inside one sees the camper's own walls and ceiling, with a moulding over a joint in the side wall 13 cm below the opening, and the papered bed base as its floor. No shelves (user).
 export function buildCloset({ root }) {
-  const x0 = E + 0.078, x1 = CLOSET_X, z = CLOSET_Z, zs = z + 0.0195, wood = ledgeOak(), wp = matTiled('wallpaper', 1, 1), top = 3.250;      // x0: its side at the slot; zs: |z| where its sides begin, behind the face
+  const x0 = E - 0.001, x1 = CLOSET_X, z = CLOSET_Z, zs = z + 0.0195, wood = ledgeOak(), wp = matTiled('wallpaper', 1, 1), top = 3.250;      // zs: |z| where its side begins, behind the face
   const run = makeRun(root, '+z', -z), hole = [1.468, 1.836, 2.655, 3.220];
   const face = flamePanel(faceFrame(run, x0, x1, P, top, [hole], { material: wood })); face.name = 'closetFace';
   { // it runs right up to the ceiling and follows its slope (3081, 3085; user)
     const p = face.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) + face.position.y > top - 0.004) p.setY(i, p.getY(i) + K.ceil(p.getX(i), z) + 0.003 - top);
     p.needsUpdate = true; face.geometry.computeBoundingBox(); face.geometry.computeBoundingSphere(); }
-  const slot = 0.862, t = 0.012, side = (a, b, m, o) => ceilWall(root, [a[0], P, -b[1]], [b[0], -a[1]], m, o);                       // sides given as [x, |z|] of two corners; slot: |z| of its end, 3 cm past the parked drape (inferred)
-  side([x0, zs], [x0 + t, slot + t], wood, { tile: 0.6 }).name = 'closetBack'; side([E, slot], [x0 + t, slot + t], wood, { tile: 0.6 }).name = 'closetBack';
-  side([x0 + t, zs], [x0 + t + 0.001, slot + t + 0.001], wp).name = 'closetPaper'; side([E, slot + t], [x0 + t + 0.001, slot + t + 0.001], wp).name = 'closetPaper';
+  const side = (a, b, m, o) => ceilWall(root, [a[0], P, -b[1]], [b[0], -a[1]], m, o);                       // given as [x, |z|] of two corners
   side([x1 - 0.014, zs - 0.0040], [x1 - 0.0006, zW - 0.003], wp).name = 'closetSide';      // its end sits inside the wood: flush with it, it shone past the edge as a dotted line. Papered like the walls, up to the edge of the wood face (user; so is the cubby's side opposite: 3083, 3088)
   const bead = lmat('jointBead');
   place(root, mergeAt([[boxGeo(x1 - E - 0.014, 0.0105, 0.0050, { r: 0.0018, tile: 0.5 }), [(E + x1 - 0.014) / 2, 2.536, -zW + 0.0022]], [boxGeo(0.0095, 2.531 - P, 0.0030, { tile: 0.5 }), [E + 0.0060, (P + 2.531) / 2, -zW + 0.0012]]]), bead, 'closetMoulding').castShadow = false;
-  topBead(root, [[x0, -z], [x1, -z], [x1, -zW + 0.001]]);      // the pale bead where face and side meet the ceiling (3081, 3085; user). Nothing hangs in the closet behind the opening's upper edge (user)
+  topBead(root, [[E, -z], [x1, -z], [x1, -zW + 0.001]]);      // the pale bead where face and side meet the ceiling (3081, 3085; user). Nothing hangs in the closet behind the opening's upper edge (user)
   hingedDoor({ run, x0: hole[0] - 0.010, x1: hole[1] + 0.010, y0: hole[2] - 0.010, y1: hole[3] + 0.010, hinge: 'right', over: 0.010, catches: 'side', id: 'bed.closet', label: 'Cabover closet (driver side)', group: 'Bed', pull: { vertical: true } });
 }
 

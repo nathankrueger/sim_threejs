@@ -147,7 +147,7 @@ function rearAxle(root) {
     leaf(-0.72, 0.68, 0, 0.012); leaf(-0.60, 0.58, -0.0135, 0.012); leaf(-0.44, 0.44, -0.027, 0.012);
     leaf(-0.36, 0.36, -0.052, 0.022, 'overloadLeaf', (x) => 0.525);                                    // thick flat helper at the bottom
     leaf(-0.50, 0.50, 0.030, 0.014, 'overloadLeaf', (x) => 0.525 + 0.34 * x * x);                      // the upper one works against pads on the frame
-    for (const x of [-0.50, 0.50]) box(x - 0.045, x + 0.045, 0.630, 0.740, ZF, zs + hw, UM.frame(), 'overloadPad', g);
+    for (const x of [-0.50, 0.50]) box(x - 0.045, x + 0.045, 0.630, 0.740, ZF, zs + hw + 0.0012, UM.frame(), 'overloadPad', g);
     box(-0.065, 0.065, WY + 0.040, 0.474, zs - 0.045, zs + 0.045, UM.cast(), 'springSeat', g); box(-0.075, 0.075, 0.570, 0.590, zs - 0.050, zs + 0.050, UM.cast(), 'springPlate', g);
     for (const x of [-0.055, 0.055]) for (const z of [zs - 0.0455, zs + 0.0455]) rod([x, WY - 0.07, z], [x, 0.605, z], 0.0075, UM.spring(), 'uBolt', g, { radialSegments: 8 });
     // eyes: hanger in front, shackle behind

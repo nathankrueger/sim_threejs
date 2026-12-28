@@ -104,3 +104,4 @@ Two steps: (1) the door swings open; (2) a metal rack with 3 levels slides out, 
 
 ## Cabover closet, driver side (user, 2026-12-22)
 No shelves: one open space whose floor is down at the bed base, deeper than the bottom of the opening.
+Its front is one flat board from the front wall to its front side, running on behind the parked privacy drape (3081; user, 2026-12-28).
