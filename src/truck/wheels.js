@@ -84,7 +84,7 @@ function wheelFace(depthFn, { r0 = 0.105, r1 = RIM_R - 0.006, wr = 0.158, wh = 0
 const frontCone = mono([[0.105, 0.1385], [0.1185, 0.1385], [0.126, 0.1383], [0.134, 0.1365], [0.142, 0.1328], [0.150, 0.1272], [0.160, 0.1185], [0.172, 0.1075], [0.182, 0.0975], [0.190, 0.0912], [0.197, 0.0875], [0.205, 0.0852], [0.2125, 0.0840], [0.2170, 0.0838]]);
 /** Rear bowl: flat bottom, then a quarter ellipse up into the wall. The windows reach up that curve (2824: 14.5 to 19.3 cm from the axle, 6 to 7 cm behind the cap). */
 const BOWL = { z: -0.068, r0: 0.151, a: 0.0448, b: 0.034, r1: 0.1945 };
-const rearBowl = (r) => { const u = Math.min(0.985, Math.max(0, (r - BOWL.r0) / BOWL.a)); return BOWL.z + BOWL.b * (1 - Math.sqrt(1 - u * u)) + 0.010 * Math.max(0, (0.143 - r) / 0.038); };
+const rise = (t) => t * t * (3 - 2 * t), rearBowl = (r) => { const u = Math.min(0.985, Math.max(0, (r - BOWL.r0) / BOWL.a)); return BOWL.z + BOWL.b * (1 - Math.sqrt(1 - u * u)) + 0.010 * rise(Math.min(1, Math.max(0, (0.150 - r) / 0.045))); };      // toward the hub it rises a little, gently: with a kink there its reflections had saw teeth (owner's picture, 824)
 const latheZ = (pts, material, seg = 56) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg), material); m.rotation.x = Math.PI / 2; return m; };   // profile (r, z), z outward
 
 const hubDrum = () => once('hubDrum', () => new THREE.MeshStandardMaterial({ name: 'hubDrum', color: 0x141414, roughness: 0.92 }));
@@ -107,11 +107,12 @@ function lugNuts(group, z, radius, prof, chrome = TM.chrome(), n = 8) {
  */
 const DISH = [0.0690, 0.0600];                                                                                    // outer and inner radius of the dish's slope (2824)
 const capZ = (r) => { const t = Math.min(1, Math.max(0, (r - 0.1180) / 0.0068)), d = Math.min(1, Math.max(0, (DISH[0] - r) / (DISH[0] - DISH[1]))); return -0.0085 * (1 - Math.sqrt(1 - t * t)) - 0.0110 * d * d * (3 - 2 * d) + 0.0022 * Math.max(0, 1 - (r / DISH[1]) ** 2); };
+/** [cap, barrel]: one piece in two parts, because the barrel stands inside the polished bowl and gets its light from it. The barrel goes straight down from the cap's rolled edge, as wide as the cap (owner, 824) */
 function rearCap(z) {
-  const NA = 96, R = [0.1248, 0.12465, 0.1241, 0.1230, 0.1212, 0.1180, 0.1100, 0.0900, 0.0705, DISH[0], 0.0668, 0.0645, 0.0622, DISH[1], 0.0400, 0.0200], pos = [], idx = [], M = R.length;
-  R.forEach((r, j) => { for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, q = r - 0.0004 * Math.cos(8 * a) * Math.min(1, Math.max(0, (r - 0.110) / 0.012)); pos.push(Math.cos(a) * q, Math.sin(a) * q, z + capZ(R[j])); } });
-  const c = pos.length / 3; pos.push(0, 0, z + capZ(0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx.push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx.push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const NA = 96, ROLL = [0.1248, 0.12465, 0.1241, 0.1230, 0.1212, 0.1180], P = [[0.1248, BOWL.z + 0.001], [0.1248, BOWL.z + 0.020], [0.1248, BOWL.z + 0.040], ...[...ROLL, 0.1100, 0.0900, 0.0705, DISH[0], 0.0668, 0.0645, 0.0622, DISH[1], 0.0400, 0.0200].map((r) => [r, z + capZ(r)])], pos = [], idx = [[], []], M = P.length, S = 3 + ROLL.length - 1;
+  for (const [r, h] of P) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, q = r - 0.0004 * Math.cos(8 * a) * Math.min(1, Math.max(0, (r - 0.110) / 0.012)); pos.push(Math.cos(a) * q, Math.sin(a) * q, h); }
+  const c = pos.length / 3; pos.push(0, 0, z + capZ(0)); for (let j = 0; j + 1 < M; j++) for (let i = 0; i < NA; i++) { const n = (i + 1) % NA, a = j * NA + i, b = j * NA + n; idx[j < S ? 1 : 0].push(a, b, a + NA, b, b + NA, a + NA); } for (let i = 0; i < NA; i++) idx[0].push((M - 1) * NA + i, (M - 1) * NA + (i + 1) % NA, c);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx.flat()); g.computeVertexNormals(); return idx.map((x) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('normal', g.attributes.normal); q.setIndex(x); return q.toNonIndexed(); });
 }
 /** The Ford oval in the dish, 79 mm long (2824), bent to the dish's own bulge. */
 function capOval(z) { const g = new THREE.PlaneGeometry(0.079, 0.0302, 8, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, z + capZ(Math.hypot(p.getX(i), p.getY(i))) + 0.0006); return g; }
@@ -155,9 +156,9 @@ export function buildWheel(kind) {
     stem.position.set(0, 0.2070, 0.0400); stem.rotation.x = Math.PI / 2 + 0.42; spin.add(stem);
   } else if (kind === 'rearOuter') {
     // deep dish: the face lies far inside the bowl, a closed cap with the Ford oval stands on a drum in the middle (2824, 9458), chrome like the cap (owner, 767)
-    const face = new THREE.Mesh(wheelFace(rearBowl, { r1: BOWL.r1, wr: 0.1685, wh: 0.0238, wa: 0.320, K: 64, rows: [-0.016, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.25, 0.45, 0.70, 1] }), TM.wheelBowl());
+    const face = new THREE.Mesh(wheelFace(rearBowl, { r1: BOWL.r1, wr: 0.1685, wh: 0.0238, wa: 0.320, K: 64, rows: [-0.016, -0.004, 0, 0.0015, 0.004, 0.06, 0.13, 0.22, 0.33, 0.45, 0.58, 0.72, 0.86, 1] }), TM.wheelBowl());
     spin.add(face); const CZ = -0.0020;
-    spin.add(new THREE.Mesh(rearCap(CZ), TM.capChrome()), latheZ([[0.1195, BOWL.z + 0.002], [0.1183, BOWL.z + 0.007], [0.1175, BOWL.z + 0.014], [0.1175, CZ - 0.0003]], TM.capChrome(), 72));
+    { const [cap, barrel] = rearCap(CZ); spin.add(new THREE.Mesh(cap, TM.capChrome())); const b = new THREE.Mesh(barrel, TM.capBarrel()); b.name = 'rearHubBarrel'; spin.add(b); }
     spin.add(new THREE.Mesh(capOval(CZ), fordOvalMat()));
     lugNuts(spin, CZ, 0.1012, DOME, TM.capChrome());
   } else {

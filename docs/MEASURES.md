@@ -50,7 +50,7 @@ The owner's words come before every number (`docs/CORRECTIONS.md`), then the mak
 | Front wheel (z outward from the lip's edge) | lip 237.5 mm from the axle; cone 33 mm at r 150, 12 at 172, -5 at 190; meets the hub cover at 43; the cover is one straight barrel, r 126, its face at 105; windows r 159 to 214, half angle 0.276 | 6271: the wheel's place solved from the lip (1.8 mm), face and windows from 48 points on three windows (2 mm) | A |
 | Lettering on the tyres' sidewalls | band r 300 to 337 between two fine rings, MICHELIN and LTX A/T each 45 degrees long, capitals 23 mm, small print r 260, three fine rings at the shoulder r 344 to 351 | 6271 unrolled through its camera | B |
 | Round vents under the wing | plate 140 mm across, 5 thick, screws on r 53, five louvres 12.5 apart, up to 78 long, across the travel | 6070 | A |
-| Rear wheel | lip r 237, cap r 124, dish r 67, lug covers 28 mm on r 101 in rings of 35.5, Ford oval 79 mm, windows 108 mm long, r 145 to 193, 65 mm behind the cap | 2824; seen the same in 5683 and 9458 | A |
+| Rear wheel | lip r 237, cap r 124 and its barrel as wide (owner, 824), dish r 67, lug covers 28 mm on r 101 in rings of 35.5, Ford oval 79 mm, windows 108 mm long, r 145 to 193, 65 mm behind the cap | 2824; seen the same in 5683 and 9458 | A |
 | Tow hooks | middle 445 mm from the centre line, y 0.609, front end level with the chrome | 9575, both hooks agree | A |
 | Fog lamp's pocket | upright edge between panel and recess at z 0.855, lamp at z 0.778, y 0.635 | 9575 | B |
 | Sill, passenger's side | hex bolt x 3.450, y 0.466; plate 3.358 to behind the arm, lower edge 0.456 then 0.4215; beam's lower edge 0.467, front end x 3.335; hanger x 3.206 to 3.291, y 0.431 | 7811, taken on the plane z 0.645 | B |
