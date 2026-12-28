@@ -98,7 +98,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Wet bath: drain | x -1.005, z -0.361, rim 7.7 cm across | 3074, 3094 | A |
 | Wet bath: vanity | top 2.268, edge z -0.784 from x -1.28 forward, S-curve to the soap ledge at x -1.51; no lip: it rolls over (3 cm radius) and runs down to z -0.842 at the ledge; hollow along its foot 2.4 cm (the wider band in the photos is the counter's shadow) | edge: 3074 and 3075 agree within 5 mm; foot: 3073 and 3074 within 1 cm | A |
 | Wet bath: soap dish | tray x -1.769 to -1.545, z -1.130 to -1.058, 6.5 mm deep, six ribs every 36.8 mm that almost touch, gap in the front rim at x -1.582 at the tray's own depth, nothing stands out | 3074 and 3075 within 4 mm; shape: close-up of the same dish in Truck Camper Magazine's review of a 2017 10-2 EX CD | A |
-| Wet bath: tray at the ledge's front end | from x -1.024 to -0.908, near rim z -0.761 to -0.777, end rounded by 2.2 cm; ledge 3 mm lower there, tray 6 to 9.5 mm deep | outline: 3073 and 3074 laid flat on the ledge, and the same review's picture; depths from the distance of the two lights on its end | outline B, depth C |
+| Wet bath: tray at the ledge's front end | from x -1.02 to -0.908, near rim z -0.761 to -0.777, end rounded by 2.2 cm; its floor is a ramp: level with the ledge at the rear, 8.7 mm deep at the front end, so its rim fades out toward the rear | outline: 3073 and 3074 laid flat on the ledge, and the same review's picture, where the whole floor is a shade darker than the ledge; depth from the distance of the two lights on its end | outline B, depth C |
 | Wet bath: sink, faucet | rim's middle x -1.258, z -0.956, 35.6 x 24.2 cm; faucet's bar x -1.050, z -0.955 | 3074, 3075, 3073 | A |
 | Wet bath: aluminium strip | y 2.322, a screw every 6 in, one at x -1.184 | 3073, 3074, 3075 | A |
 | Wet bath: walls | rear wall x -1.912, 45 degree corner 12 cm toward the driver's wall z -1.145; front wall x -0.893, corner 14 cm; door's wall z -0.290 | rear corner: both its edges in 3073 and 3074 within 5 mm; front 3074, 3075 | B |
@@ -132,7 +132,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Cubby in the control wall | door x -1.642 to -1.401, y 1.632 to 1.941; hole in the panel x -1.632 to -1.415, y 1.652 to 1.936 | 3122, 3070 | A |
 | Jack remote | 11.2 x 5.25 x 2.55 cm; on the cubby's floor, head to the rear, x -1.470 to -1.582, its front edge 9 cm behind the wood | 3070 for length, height and place, the owner's picture for its shape | B |
 | Wardrobe pulls | feet at y 2.684 and 2.831 | 3068, 3092 | A |
-| Bath door | mirror's lower edge y 2.565, latch 3 cm under it | 3093 | B |
+| Bath door | mirror's lower edge y 2.565, latch 3 cm under it; wood on the inside too (owner), there without a frame (inferred) | 3093 | B |
 | Privacy drape | lower edge y 2.614, post 5 cm wide, latch holes y 3.050 to 3.078, strap y 2.96 | 3121, 3119 | A |
 | Cubby under the TV | top board y 2.700 to 2.718 inside an edging 10.5 mm thick and 32 mm high (y 2.698 to 2.730) along the front (z 0.761 to 0.7715) and the nose end (x 1.919 to 1.934), level with each other, 2 cm out from face and papered side (x 1.914); the TV's strap ends at y 2.535; door x 1.442 to 1.864, y 2.425 to 2.670 | 3080, 3084, 3088, 3089, 3090 within 5 mm; door 3088 and 3090 within 1 cm | A, lip and door B |
 | Wood box beside the bed opening | front x 1.428, its corner toward the aisle z 0.780 (was 0.803), flush with the cubby's face | 3086, 3087 | A |

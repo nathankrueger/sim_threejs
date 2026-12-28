@@ -98,3 +98,22 @@ test('in the bath there is nothing but the bath: no ceiling cloth, no wallpaper,
   });
   assert.deepEqual(seen, {}, 'seen from inside the bath: ' + JSON.stringify(seen));
 });
+
+// The wet bath's pan lies between the wheel wells right inside the outer skin. A lip of that skin 0.7 mm behind the pan's side came through between the points of its surface as a dark dashed line. The moulded unit is
+// described by a formula (bath/mold.js): every spot of every outside part near it has to lie a good millimetre behind its surface.
+test('the outside stays behind the wet bath\'s moulded unit', { timeout: 120000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, { tubDistance, M } = await import('/src/camper/interior/bath/mold.js'), V = app.camera.position.constructor, M4 = app.root.matrixWorld.constructor, out = {}, p = [new V(), new V(), new V()], q = new V(); let n = 0;
+    app.scene.updateMatrixWorld(true); const inv = new M4().copy(app.root.matrixWorld).invert(), m = new M4(), lo = [M.xL - 0.02, M.pan - 0.02, M.zB - 0.02], hi = [M.xR + 0.02, M.strip, M.zD + 0.02];
+    app.root.getObjectByName('camperExterior').traverse((o) => { if (!o.isMesh || !o.geometry?.attributes?.position) return; for (let s = o; s; s = s.parent) if (!s.visible) return;
+      const P = o.geometry.attributes.position, X = o.geometry.index, N = X ? X.count : P.count, cut = o.material.userData?.cutMat; m.multiplyMatrices(inv, o.matrixWorld);
+      for (let i = 0; i + 2 < N; i += 3) { p.forEach((v, k) => v.fromBufferAttribute(P, X ? X.getX(i + k) : i + k).applyMatrix4(m)); const [a, b, c] = p.map((v) => v.toArray()); if ([0, 1, 2].some((k) => Math.max(a[k], b[k], c[k]) < lo[k] || Math.min(a[k], b[k], c[k]) > hi[k])) continue;
+        const S = Math.min(150, Math.ceil(Math.max(p[0].distanceTo(p[1]), p[1].distanceTo(p[2]), p[2].distanceTo(p[0])) / 0.010));
+        for (let u = 0; u <= S; u++) for (let v = 0; u + v <= S; v++) { const [x, y, z] = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u / S + (c[k] - a[k]) * v / S); if (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2]) continue; n++;
+          const d = tubDistance(x, y, z); if (d < -0.0015 || (cut && app.pointInCut(q.set(x, y, z)))) continue; const e = (out[o.name || o.parent?.name || '?'] ||= { n: 0, d: -9, at: '' }); e.n++; if (d > e.d) { e.d = d; e.at = [x, y, z].map((w) => w.toFixed(3)).join(' '); } } }
+    });
+    return { n, out: Object.entries(out).map(([k, e]) => `${k}: ${e.n} spots, the worst ${Math.abs(e.d * 1000).toFixed(1)} mm ${e.d > 0 ? 'in front of' : 'behind'} the surface, at ${e.at}`) };
+  });
+  assert.ok(r.n > 3000, `only ${r.n} spots looked at`); assert.deepEqual(r.out, []);
+});

@@ -64,7 +64,7 @@ export function buildBath(ctx) {
   // ---------------------------------------------------------------- sliding door (mirror outside) under a black padded valance
   const dW = B.door[1] - B.door[0] + 0.025, doorBot = TRACK + 0.003, dH = B.doorTop - doorBot - 0.004;
   const slider = new THREE.Group(); root.add(slider);
-  const leaf = meshBox(dW, dH, 0.028, wood(), [0, 0, 0], { r: 0.004, grain: 'y' }); slider.add(leaf);
+  const leaf = meshBox(dW, dH, 0.030, wood(), [0, 0, -0.001], { r: 0.004, grain: 'y' }); slider.add(leaf);      // wood on the inside too (owner, 811); no photo shows that side: plain, without a frame, is a guess
   const mLow = 2.565 - (doorBot + dH / 2), mh = dH / 2 - 0.010 - mLow, my0 = mLow + mh / 2, fz = 0.0175;      // the mirror ends 1.17 m over the floor, its upper end is behind the valance: no rail above it (3093, 3092)
   const mirror = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.115, mh), mat('mirror')); mirror.position.set(0, my0, 0.0155); slider.add(mirror);
   // applied frame: stiles, a rail right under the mirror and one at the foot (3093)
@@ -73,7 +73,7 @@ export function buildBath(ctx) {
   // its only hardware: a small nickel turn latch on the forward stile, 3 cm lower than the mirror's edge, catching a keeper on the post (3093); no handle
   const latchY = my0 - mh / 2 - 0.030, nickel = lmat('hingeNickel'), latch = new THREE.Group(); latch.position.set(dW / 2 - 0.020, latchY, fz + 0.004); slider.add(latch);
   const BUMP = [dW / 2, latchY - 0.012];      // a round pale bumper let into the door's front edge, held by a screw (3073, 3074)
-  { const m = new THREE.Mesh(mergeAt([[boxGeo(dW - 0.02, dH - 0.02, 0.003), [0, 0, -0.0145]], [new THREE.CylinderGeometry(0.0082, 0.0086, 0.0024, 24).rotateZ(-Math.PI / 2), [BUMP[0] + 0.0004, BUMP[1], 0]]]), lmat('whitePlastic')); m.name = 'bathDoorBack'; m.receiveShadow = true; slider.add(m); }
+  { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0082, 0.0086, 0.0024, 24).rotateZ(-Math.PI / 2).translate(BUMP[0] + 0.0004, BUMP[1], 0), lmat('whitePlastic')); m.name = 'bathDoorBumper'; m.receiveShadow = true; slider.add(m); }
   const lp = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0030, 0.0030, 0.0008, 12).rotateZ(Math.PI / 2), [0.0200 + 0.0017, BUMP[1] - latchY, -fz - 0.004]], [boxGeo(0.026, 0.052, 0.0020, { r: 0.0008 }), [0, 0, 0.0010]], [boxGeo(0.021, 0.024, 0.0110, { r: 0.0022 }), [0.0005, 0.013, 0.0070]], [boxGeo(0.018, 0.010, 0.0050, { r: 0.0012 }), [0.0085, 0.013, 0.0120]], ...[-0.0205, 0.0215].map((y) => [new THREE.SphereGeometry(0.0026, 12, 8).scale(1, 1, 0.5), [-0.007, y + 0.0002, 0.0022]])]), nickel); lp.castShadow = true; latch.add(lp);
   const turn = new THREE.Group(); turn.position.set(-0.0030, -0.0085, 0.0030); latch.add(turn);
   const knob = new THREE.Mesh(mergeAt([[new THREE.CylinderGeometry(0.0085, 0.0098, 0.0080, 28).rotateX(Math.PI / 2), [0, 0, 0.0045]], [new THREE.CylinderGeometry(0.0066, 0.0074, 0.0040, 28).rotateX(Math.PI / 2), [0, 0, 0.0102]], [boxGeo(0.0042, 0.026, 0.0050, { r: 0.0018 }), [0, -0.0070, 0.0126], [0.18, 0, 0]]]), nickel); knob.castShadow = true; turn.add(knob);
