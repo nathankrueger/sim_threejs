@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 532** · screenshots sent: **361** · videos sent: **4** · as of message 825, 2026-12-28 10:53
+**Fixes suggested by human: 533** · screenshots sent: **362** · videos sent: **4** · as of message 826, 2026-12-28 11:41
 
-That is 532 corrections in 825 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 480 of the 825 messages, or 58%, contain at least one.
+That is 533 corrections in 826 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 481 of the 826 messages, or 58%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 515 |
+| fixed: the code, the notes or a commit shows it | 516 |
 | fixed?: probably, but nothing on record proves it | 16 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **532** |
+| **Total** | **533** |
 
 ## By day
 
@@ -32,8 +32,8 @@ How things are counted:
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
 | Sun 27 Dec | 22 | 14 | 15 |
-| Mon 28 Dec (until 10:53) | 14 | 15 | 12 |
-| **Total** | **825** | **361** | **532** |
+| Mon 28 Dec (until 11:41) | 15 | 16 | 13 |
+| **Total** | **826** | **362** | **533** |
 
 ## By area
 
@@ -42,7 +42,7 @@ How things are counted:
 | Truck body | 54 | – |
 | Camper shell, roof and trim | 53 | – |
 | Cabinets and drawers | 49 | – |
-| Bed and cabover | 41 | – |
+| Bed and cabover | 42 | – |
 | Camera, walking, performance | 41 | 1 |
 | Lights and lighting | 39 | – |
 | Kitchen | 35 | – |
@@ -58,7 +58,7 @@ How things are counted:
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **532** | **1** |
+| **Total** | **533** | **1** |
 
 ## Repeat offenders
 
@@ -85,7 +85,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-45 of the 532 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+45 of the 533 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -651,9 +651,10 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 530 | 12-28 10:41 | 822 | seam looks a little dramatic and funky | Dinette | fixed |
 | 531 | 12-28 10:47 | 823 | this is fake | Entry and screen door · invented | fixed |
 | 532 | 12-28 10:53 | 824 | this is chrome, and just like the front hubcap, and not recessed | Truck body | fixed |
+| 533 | 12-28 11:41 | 826 | left side of entry way to bed is not visible behind seat back, move it to the left more so its just hidden behind the seatback | Bed and cabover | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=825` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=826` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **825** (2026-12-28 10:53).
+Last message covered: **826** (2026-12-28 11:41).
