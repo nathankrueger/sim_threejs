@@ -22,10 +22,10 @@ export class HoverPass extends OutlinePass {
   }
   render(renderer, writeBuffer, readBuffer) {
     if (!this.selectedObjects.length) return;
-    const r = renderer, { app, stage } = this, quad = this._fsQuad, was = r.autoClear, B = app.batch, on = B?.on; r.getClearColor(this._oldClearColor); this.oldClearAlpha = r.getClearAlpha(); r.autoClear = false; r.setClearColor(0xffffff, 1);
+    const r = renderer, { app, stage } = this, quad = this._fsQuad, was = r.autoClear, B = app.batch; r.getClearColor(this._oldClearColor); this.oldClearAlpha = r.getClearAlpha(); r.autoClear = false; r.setClearColor(0xffffff, 1);
     this._updateTextureMatrix(); const u = this.prepareMaskMaterial.uniforms; u.cameraNearFar.value.set(app.camera.near, app.camera.far); u.depthTexture.value = app.mainDepth; u.textureMatrix.value = this.textureMatrix;
-    stage.children = this.selectedObjects.filter((o) => { for (; o && o !== app.scene; o = o.parent) if (!o.visible) return false; return true; }); if (B) B.on = false;       // borrowed, not moved: they stay where they belong
-    r.setRenderTarget(this.renderTargetMaskBuffer); r.clear(); try { r.render(stage, app.camera); } finally { stage.children = []; if (B) B.on = on; }
+    stage.children = this.selectedObjects.filter((o) => { for (; o && o !== app.scene; o = o.parent) if (!o.visible) return false; return true; });       // borrowed, not moved: they stay where they belong
+    r.setRenderTarget(this.renderTargetMaskBuffer); r.clear(); const mask = () => r.render(stage, app.camera); try { B ? B.single(stage.children, mask) : mask(); } finally { stage.children = []; }
     const step = (mat, target, set) => { quad.material = mat; for (const k in set) mat.uniforms[k].value = set[k]; r.setRenderTarget(target); r.clear(); quad.render(r); }, small = this.renderTargetMaskDownSampleBuffer, e1 = this.renderTargetEdgeBuffer1, e2 = this.renderTargetEdgeBuffer2, X = OutlinePass.BlurDirectionX, Y = OutlinePass.BlurDirectionY;
     step(this.materialCopy, small, { tDiffuse: this.renderTargetMaskBuffer.texture });
     this.edgeDetectionMaterial.uniforms.texSize.value.set(small.width, small.height);

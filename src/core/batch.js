@@ -82,6 +82,8 @@ function fetchBack(p, gl) {
   const b = p.batch, G = b.geometry; for (const k of Object.keys(G.attributes)) { const a = p.g.attributes[k]; if (!a?.onChip) continue; const s = G.attributes[k].itemSize, d = new Float32Array(p.n * s); gl.bindBuffer(gl.COPY_READ_BUFFER, G.attributes[k].buffer); gl.getBufferSubData(gl.COPY_READ_BUFFER, p.v0 * s * 4, d); gl.bindBuffer(gl.COPY_READ_BUFFER, null);
     if (p.flip && !G.index) for (let t = 0; t + 2 < p.n; t += 3) for (let c = 0; c < s; c++) { const i = (t + 1) * s + c, x = d[i]; d[i] = d[i + s]; d[i + s] = x; } a.array = d; a.onChip = false; a.needsUpdate = true; }
 }
+const bare = new WeakMap(); /** the same shape with nothing but its corners and triangles */
+const outlineOf = (g) => { let b = bare.get(g); if (!b) { b = new THREE.BufferGeometry(); b.setAttribute('position', g.attributes.position); b.setIndex(g.index); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.setDrawRange(g.drawRange.start, g.drawRange.count); bare.set(g, b); } return b; };
 class Batch extends THREE.Mesh {
   constructor(parts, use, table, own, gl) {
     const first = parts[0].material, notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun, room: first.userData.room };
@@ -161,6 +163,12 @@ export function installBatches(app, { least = 2 } = {}) {
     /** patches.js: the triangles are sorted; what was waiting for that begins */
     arranged() { st.sorted = true; if (!st.thin) { st.slimming = true; simplify(app); } },
     get on() { return one; }, set on(v) { if (one && !v) for (const b of batches) for (const p of b.parts) fetchBack(p, app.renderer.getContext()); one = v; },      // drawn one by one the parts need their own lists again
+    /** These are drawn by themselves, for the shape alone (outline.js): corners and triangles, which the page has kept. `on = false` for it fetched everything back from the chip at the first touch of the mouse,
+     *  60 MB in a fifth of a second, and kept it (2026-12-29) */
+    single(list, draw) {
+      const was = one, swapped = []; one = false; for (const o of list) o.traverse((q) => { if (q._part && !q._part.off) { swapped.push([q, q.geometry]); q.geometry = outlineOf(q.geometry); } });
+      try { draw(); } finally { one = was; for (const [q, g] of swapped) q.geometry = g; }
+    },
     fine: true, sorted: false, lod: true, batches, table, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
      *  patches (patches.js); without it the part is drawn whole. holes: only through these openings, seen from `from` */
