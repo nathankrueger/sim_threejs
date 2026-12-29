@@ -134,7 +134,7 @@ function tallColumn(ctx, goodsIn) {
   carcass(col, ox0, ox1, pUpperY[0], pUpperY[1], DEEP, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });   // open from top to bottom: no cabinet in this camper has shelves (user; 3108)
   pDrawers.forEach(([a, b]) => carcass(col, ox0, ox1, a, b, DEEP));
   carcass(col, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], DEEP, [], { mat: matTiled('wallpaper', 1, 1), cap: capT });
-  carcass(col, cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1], 0.24, [], { mat: matTiled('wallpaper', 1, 1) });
+  carcass(col, cb0, cb1, KITCHEN.cubby.y[0], KITCHEN.cubby.y[1], 0.48, [], { mat: matTiled('wallpaper', 1, 1) });      // 48 cm deep (owner, 2026-12-29: "about twice as deep" as the 24 I had; in 3070 the lamp does not reach its back)
   const pantry = goodsIn(col), wardrobe = goodsIn(col); pantryGoods(pantry.g, ox0, ox1, pUpperY[0], pUpperY[1], DEEP); wardrobeGoods(wardrobe.g, qx0 + 0.015, qx1 - 0.02, wardY[0], wardY[1], DEEP);
 
   drawer({ run: col, x0: ux0, x1: ux1, y0: fDrawerY[0] - LAP, y1: fDrawerY[1] + LAP, depth: 0.48, id: 'kitchen.drawerFridge', label: 'Drawer under fridge', group: G });
