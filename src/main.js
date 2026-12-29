@@ -8,7 +8,8 @@
 // and left out. performance.mark('lap …') notes the end of every step for scripts/buildprof.mjs and the time log (report.js).
 import './core/seenswitch.js';                                      // first of all: before any object exists
 import './core/geomfast.js';
-import './core/raychunks.js';
+import { boxesAhead } from './core/raychunks.js';
+import { pause } from './core/pace.js';
 import { watchBuild, restorePlace } from './ui/new-build.js';
 import { App } from './core/app.js';
 import { headSpaceBeside } from './core/onfoot.js';
@@ -157,6 +158,9 @@ await rest(30); lap('slim');
 tryStep('twosided', () => splitTwoSided(app), { when: !params.has('nosplit') });
 tryStep('batch', () => installBatches(app), { when: !params.has('nobatch'), as: 'batches' });
 tryStep('one', () => { shareShaders(app); evenCorners(app); }, { when: !params.has('nolz'), as: 'one shader' });
+// What was left for after the opening and then fell on the first look about (owner, 2026-12-29) is done here, while the page only waits: the boxes by which the mouse finds what it points at, and the sorting of the big
+// parts on another core. Phones and small computers have neither the memory nor a core to spare: there the sorting comes afterwards, as before
+const pointing = boxesAhead(app.root, pause).catch((e) => console.warn('[pointing]', e.message)), early = !phone && !attempt.level && navigator.hardwareConcurrency > 4 && !params.has('nopatch') && app.batch; if (early) tryStep('patches', () => patchUp(app), { as: '' });
 const heads = headSpaceBeside(app).catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
 const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
 allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
@@ -166,14 +170,14 @@ try { // as long as programs go on being finished, it waits
   const all = app.precompile().then(() => ''); let was = -1; while (await within(all, 60000) === 'late' && was !== heat.through) was = heat.through;
 } catch (e) { console.warn('[precompile]', e.message); } lap('programs');
 if (heat.drawn) await within(heat.drawn, 40000); lap('first drawings');
-await heads; lap('headspace'); dismiss(); counted();
+await heads; await pointing; lap('headspace'); dismiss(); counted();
 if (!params.has('nowarm')) try { say('Warming up'); await warmUp(app, { sent }); } catch (e) { console.error('[warmup] failed', e); } lap('warmup');
 tryStep('fastpath', () => installFastPath(app), { when: !params.has('nofast') });
 tryStep('flatwalk', () => installFlatWalk(app), { when: !params.has('nofast') && !params.has('noflat') });
 tryStep('still', () => installStill(app), { as: '' });
 tryStep('sharp', () => { installSharp(app, false, tell); app.sharpen = () => installSharp(app, true); app.shaderCost = () => import('./core/shadercost.js').then((m) => m.shaderCost(app)); }, { as: 'still' });
 // one whole picture, with shadows and everything that is done to it afterwards, while the loading screen still stands in front of it
-try { app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; app.composer.render(0); await rest(0); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
+try { const done = app.outline?.rehearse(); app.beforeFrame?.(); app._shadowDirty = true; app.renderer.shadowMap.needsUpdate = true; try { app.composer.render(0); } finally { done?.(); } await rest(0); } catch (e) { console.warn('[first picture]', e.message); } lap('first picture');
 app.start();
 tryStep('slim', () => releaseCopies(app), { when: phone, as: '' });
 loading.classList.add('done'); window.__loadDone?.();
@@ -181,7 +185,7 @@ window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.inf
 window.__ready = true; stage('first pictures'); report(app);
 
 // ---------------------------------------------------------------- 5. what can wait
-const sortUp = () => { if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); };
+const sortUp = () => { if (!early && !params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); };
 if (attempt.level) gi.then(() => Promise.resolve(app.gi?.full).catch(() => {})).finally(sortUp); else sortUp();      // little memory: one thing after the other, the lamps' light first
 setTimeout(() => stage('open'), 8000);
 if (!attempt.level) setTimeout(() => prepareAudio(() => rest(120)), 5000);

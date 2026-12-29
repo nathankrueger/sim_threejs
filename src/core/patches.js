@@ -4,7 +4,7 @@
 // at once: is it in the picture? could it be seen through that window? does any of it face the camera? The triangles stay the same, only their order in the
 // part changes, and what is left out would not have painted a single pixel: the picture is the same (scripts/lossless.mjs, column `patches`).
 //
-// The sorting is done after the page has opened, on another core (patchworker.js); until a part is sorted it is drawn whole, as before.
+// The sorting is done on another core (patchworker.js): on computers while the page waits for its shaders, on phones and small ones after it has opened; until a part is sorted it is drawn whole, as before.
 // Whole they stay for the sun's and the lamps' shadows, and while Explode moves every corner about.
 
 import * as THREE from 'three';
@@ -75,7 +75,7 @@ class Singles {
   }
 }
 
-/** After the page has opened: sort one shape after the other, on another core. */
+/** Sort one shape after the other, on another core. */
 export function patchUp(app) {
   const B = app.batch; if (!B) return; const jobs = [], single = new Singles(app), byShape = new Map(); let tris = 0, patches = 0, got = [], job = null; const t0 = performance.now(); B.singles = single;
   for (const b of B.batches) { const big = b.geometry.index ? b.parts.filter((p) => p.count / 3 >= WORTH && !p.off && p.g.index?.array.length && p.pos.array.length) : []; if (big.length) jobs.push({ b, big: big.map((p) => ({ p, g: p.g, flip: p.flip, count: p.count })) }); }

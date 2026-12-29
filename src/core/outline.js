@@ -14,6 +14,12 @@ export class HoverPass extends OutlinePass {
     this.stage.overrideMaterial = m; this.renderTargetDepthBuffer.dispose(); this.renderTargetDepthBuffer.setSize(1, 1);
   }
   setSize(w, h) { super.setSize(w, h); this.renderTargetDepthBuffer.setSize(1, 1); }
+  /** A small box in front of the camera stands in for a pointed-at part while the first picture is drawn behind the loading screen: the outline's five shaders were made at the first touch of the mouse, and the
+   *  picture stood still for it (owner, 2026-12-29). done(): away with it */
+  rehearse() {
+    const c = this.app.camera, m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2)), was = this.selectedObjects; c.updateMatrixWorld(); m.position.set(0, 0, -3).applyMatrix4(c.matrixWorld); m.updateMatrixWorld(true); this.selectedObjects = [m];
+    return () => { this.selectedObjects = was; m.geometry.dispose(); };
+  }
   render(renderer, writeBuffer, readBuffer) {
     if (!this.selectedObjects.length) return;
     const r = renderer, { app, stage } = this, quad = this._fsQuad, was = r.autoClear, B = app.batch, on = B?.on; r.getClearColor(this._oldClearColor); this.oldClearAlpha = r.getClearAlpha(); r.autoClear = false; r.setClearColor(0xffffff, 1);

@@ -11,6 +11,12 @@ function boxes(g, n) {
     const s = 1e-4 + 1e-5 * (Math.abs(x0) + Math.abs(x1) + Math.abs(y0) + Math.abs(y1) + Math.abs(z0) + Math.abs(z1)); b.set([x0 - s, y0 - s, z0 - s, x1 + s, y1 + s, z1 + s], c * 6); }
   store.set(g, { P, v: P.version, I, n, b }); return b;
 }
+const boxed = (o) => { const g = o.geometry, m = o.material, P = g?.attributes.position, n = g?.index ? g.index.count : P?.count || 0; return m && n >= BIG * 3 && !Array.isArray(m) && !o.isSkinnedMesh && !g.morphAttributes.position && P.usage === THREE.StaticDrawUsage && P.array?.length ? n : 0; };
+/** All boxes made beforehand, a few milliseconds at a time (`pause` lets others have their turn). Made at the first look they stopped the picture just when the mouse moved for the first time */
+export async function boxesAhead(root, pause) {
+  const list = []; root.traverse((o) => { if (o.isMesh && boxed(o)) list.push(o); }); let t = performance.now(), made = 0;
+  for (const o of list) { const n = boxed(o); if (!n) continue; boxes(o.geometry, n); if (o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); made++; if (performance.now() - t > 6) { await pause(); t = performance.now(); } } return made;
+}
 THREE.Mesh.prototype.raycast = function (caster, hits) {
   const g = this.geometry, m = this.material, P = g?.attributes.position, n = g?.index ? g.index.count : P?.count || 0;
   if (!m || n < BIG * 3 || Array.isArray(m) || this.isSkinnedMesh || g.morphAttributes.position || P.usage !== THREE.StaticDrawUsage || !P.array?.length) return plain.call(this, caster, hits);

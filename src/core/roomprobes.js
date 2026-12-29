@@ -150,7 +150,7 @@ export function installProbes(app) {
         p.pmremRT = pmrem.fromCubemap(p.rt.texture, p.pmremRT);
         probeUniforms[p.uni].value = p.pmremRT.texture;
         probeUniforms.lzEnvOn.value[p.on] = 1;
-        if (!p.lum) p.lum = measure(p.pmremRT.texture); else measureSoon(p.pmremRT.texture, (x) => { p.lum = x; });
+        if (!p.lum && !app.gi) p.lum = measure(p.pmremRT.texture); else measureSoon(p.pmremRT.texture, (x) => { p.lum = x; });
         p.face = -1; p.todo--; p.captures = (p.captures || 0) + 1;
       }
     } finally {
@@ -169,6 +169,7 @@ export function installProbes(app) {
   };
   const markAll = (n) => { for (const p of probes) p.todo = Math.max(p.todo, n); }, idle = (p) => p.todo === 0 && p.face < 0;
   const phone = app.quality === 'mobile', [camper, cab] = probes, eye = makeEye(app, { measure, measureSoon });
+  const seen = new THREE.Matrix4(); let steady = 99, beat = 0;      // pictures since the camera moved last
   let sig = '', clock = 0, relistClock = 0, cabLook, cabStir = false, giSeen = !!app.gi, hour = app.timeOfDay, hold = 0;
   markAll(giSeen ? 1 : 4);       // without baked light: a first guess lit from outside, then three rounds of light thrown back
 
@@ -196,7 +197,10 @@ export function installProbes(app) {
     if (here && eye.settled && idle(here) && Math.abs(Math.log(signalGain.value / (here.gain || signalGain.value))) > 0.14) here.todo = 1;
     // at most one step per frame, the room you are in first
     const order = here ? [here, ...probes.filter((p) => p !== here)] : probes, p = order.find((x) => x.todo > 0 || x.face >= 0);
-    if (hold > 0) hold--; else if (p) { if (p.face < 0) p.face = 0; step(p); }
+    // From outside, the rooms' reflections are only seen through the glass, and right after opening there are 56 such steps, each half a picture more: while one looks about out there only every fifth picture
+    // carries one; standing still, or in the room itself, every one does. What comes out is the same
+    if (seen.equals(app.camera.matrixWorld)) steady++; else { steady = 0; seen.copy(app.camera.matrixWorld); } const wait = !here && steady < 12 && ++beat % 5;
+    if (hold > 0) hold--; else if (p && !wait) { if (p.face < 0) p.face = 0; step(p); }
     eye.look(dt, here);
   });
   const status = () => probes.map((p) => ({ zone: p.zone, captures: p.captures || 0, lum: +p.lum.toFixed(4), todo: p.todo }));
