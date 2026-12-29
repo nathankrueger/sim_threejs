@@ -82,8 +82,8 @@ function fetchBack(p, gl) {
   const b = p.batch, G = b.geometry; for (const k of Object.keys(G.attributes)) { const a = p.g.attributes[k]; if (!a?.onChip) continue; const s = G.attributes[k].itemSize, d = new Float32Array(p.n * s); gl.bindBuffer(gl.COPY_READ_BUFFER, G.attributes[k].buffer); gl.getBufferSubData(gl.COPY_READ_BUFFER, p.v0 * s * 4, d); gl.bindBuffer(gl.COPY_READ_BUFFER, null);
     if (p.flip && !G.index) for (let t = 0; t + 2 < p.n; t += 3) for (let c = 0; c < s; c++) { const i = (t + 1) * s + c, x = d[i]; d[i] = d[i + s]; d[i + s] = x; } a.array = d; a.onChip = false; a.needsUpdate = true; }
 }
-const bare = new WeakMap(); /** the same shape with nothing but its corners and triangles */
-const outlineOf = (g) => { let b = bare.get(g); if (!b) { b = new THREE.BufferGeometry(); b.setAttribute('position', g.attributes.position); b.setIndex(g.index); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.setDrawRange(g.drawRange.start, g.drawRange.count); bare.set(g, b); } return b; };
+const bare = new WeakMap(); /** the same shape with nothing but its corners and triangles. The corners stand in for the directions, which the outline does not look at: without any three.js made a shader of its own for it */
+const outlineOf = (g) => { let b = bare.get(g); if (!b) { b = new THREE.BufferGeometry(); b.setAttribute('position', g.attributes.position); b.setAttribute('normal', g.attributes.position); b.setIndex(g.index); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.setDrawRange(g.drawRange.start, g.drawRange.count); bare.set(g, b); } return b; };
 class Batch extends THREE.Mesh {
   constructor(parts, use, table, own, gl) {
     const first = parts[0].material, notes = first.userData; first.userData = {}; const mat = first.clone(); first.userData = notes; mat.name = 'batch:' + (first.name || first.type); mat.defines = { ...first.defines }; mat.userData = { noSun: first.userData.noSun, room: first.userData.room };

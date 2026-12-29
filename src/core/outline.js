@@ -14,11 +14,12 @@ export class HoverPass extends OutlinePass {
     this.stage.overrideMaterial = m; this.renderTargetDepthBuffer.dispose(); this.renderTargetDepthBuffer.setSize(1, 1);
   }
   setSize(w, h) { super.setSize(w, h); this.renderTargetDepthBuffer.setSize(1, 1); }
-  /** A small box in front of the camera stands in for a pointed-at part while the first picture is drawn behind the loading screen: the outline's five shaders were made at the first touch of the mouse, and the
-   *  picture stood still for it (owner, 2026-12-29). done(): away with it */
+  /** Small boxes in front of the camera stand in for a pointed-at part while the first picture is drawn behind the loading screen: the outline's shaders were made at the first touch of the mouse, and the picture stood
+   *  still for it (owner, 2026-12-29). Two kinds, for the mask has a shader for each: a part by itself and one of many alike. done(): away with them */
   rehearse() {
-    const c = this.app.camera, m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2)), was = this.selectedObjects; c.updateMatrixWorld(); m.position.set(0, 0, -3).applyMatrix4(c.matrixWorld); m.updateMatrixWorld(true); this.selectedObjects = [m];
-    return () => { this.selectedObjects = was; m.geometry.dispose(); };
+    const c = this.app.camera, g = new THREE.BoxGeometry(0.2, 0.2, 0.2), was = this.selectedObjects, many = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), 1); many.setMatrixAt(0, new THREE.Matrix4());
+    c.updateMatrixWorld(); this.selectedObjects = [new THREE.Mesh(g), many]; for (const m of this.selectedObjects) { m.position.set(0, 0, -3).applyMatrix4(c.matrixWorld); m.updateMatrixWorld(true); }
+    return () => { this.selectedObjects = was; g.dispose(); many.dispose(); };
   }
   render(renderer, writeBuffer, readBuffer) {
     if (!this.selectedObjects.length) return;
