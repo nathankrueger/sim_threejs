@@ -34,7 +34,7 @@ export function converterPanel(ctx, aisle) {
     put(cp, mergeAt([[grain(face)], [grain(quads([0, 1, 2, 3].map((i) => { const k = (i + 1) % 4; return [b[i], b[k], a[k], a[i]]; })))]]), black, { cast: true }); }
   // louvres: 20 slats over a dark hole, held by one upright rib
   const grille = new THREE.Group(); grille.name = 'chargerGrille'; grille.userData.static = true; grille.position.set((LV[0] + LV[1]) / 2, (LV[2] + LV[3]) / 2, 0); cp.add(grille);
-  { const w = LV[1] - LV[0], h = LV[3] - LV[2], n = 20, p = h / n; grille.add(meshBox(w + 0.001, h + 0.001, 0.0010, lmat('blackMatte'), [0, 0, F - 0.0145], { cast: false }));
+  { const w = LV[1] - LV[0], h = LV[3] - LV[2], n = 20, p = h / n; grille.add(meshBox(w + 0.001, h + 0.001, 0.0010, lmat('blackMatte'), [0, 0, F - 0.0138], { cast: false }));
     put(grille, mergeAt([...Array.from({ length: n }, (_, k) => [new THREE.BoxGeometry(w, 0.0014, 0.0088), [0, -h / 2 + (k + 0.5) * p, F - 0.0044], [-0.45, 0, 0]]), [new THREE.BoxGeometry(0.0021, h, 0.0030), [0, 0, F - 0.0014]]]), black); }
 
   // ---- the bay behind the door
