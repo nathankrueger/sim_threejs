@@ -38,6 +38,7 @@ for n, (t, p, _) in msgs.items(): d = days.setdefault(t[:5], [0, 0, 0]); d[0] +=
 for r in rows: days[r[1][:5]][2] += 1
 name = lambda d: datetime.date(year, int(d[:2]), int(d[3:])).strftime('%a %-d %b')
 s = s[:i] + '## By day\n\n| Day | Messages | Screenshots | Corrections |\n|---|---:|---:|---:|\n' + '\n'.join(f'| {name(d)}{" (until " + w[6:] + ")" if d == w[:5] else ""} | {v[0]} | {v[1]} | {v[2]} |' for d, v in sorted(days.items())) + f'\n| **Total** | **{last}** | **{pics}** | **{N}** |\n\n' + s[j:]
+D = [d[3:].lstrip('0') for d in sorted(days)]; sub(r'messages over \d+ days \([^)]*\)', f'messages over {len(D)} days ({", ".join(D[:-1])} and {D[-1]} December 2026)')      # (all in December so far)
 i = s.index('## By area'); k = s.index('|---|', i); k = s.index('\n', k) + 1; j = s.index('\n\n', k); area = C(r[4].split(' · ')[0] for r in rows); op = C(r[4].split(' · ')[0] for r in rows if r[5] in ('open', 'in progress'))
 s = s[:k] + '\n'.join(f'| {x} | {v} | {op[x] or "–"} |' for x, v in sorted(area.items(), key=lambda q: (-q[1], q[0]))) + f'\n| **Total** | **{N}** | **{sum(op.values())}** |' + s[j:]
 sub(r'\d+ of the \d+ corrections \(\d+%\)', f'{inv} of the {N} corrections ({round(100 * inv / N)}%)'); sub(r'"lol" was used \d+ times, in \d+ messages', f'"lol" was used {lol} times, in {sum(bool(re.search(chr(92) + "blol" + chr(92) + "b", v[2], re.I)) for v in msgs.values())} messages')

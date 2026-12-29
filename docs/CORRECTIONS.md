@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 533** · screenshots sent: **362** · videos sent: **4** · as of message 826, 2026-12-28 11:41
+**Fixes suggested by human: 547** · screenshots sent: **376** · videos sent: **4** · as of message 874, 2026-12-29 11:42
 
-That is 533 corrections in 826 messages over 5 days (19, 20, 22, 23 and 24 December 2026). 481 of the 826 messages, or 58%, contain at least one.
+That is 547 corrections in 874 messages over 10 days (19, 20, 22, 23, 24, 25, 26, 27, 28 and 29 December 2026). 494 of the 874 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 516 |
+| fixed: the code, the notes or a commit shows it | 530 |
 | fixed?: probably, but nothing on record proves it | 16 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **533** |
+| **Total** | **547** |
 
 ## By day
 
@@ -32,8 +32,9 @@ How things are counted:
 | Fri 25 Dec | 52 | 26 | 31 |
 | Sat 26 Dec | 50 | 33 | 36 |
 | Sun 27 Dec | 22 | 14 | 15 |
-| Mon 28 Dec (until 11:41) | 15 | 16 | 13 |
-| **Total** | **826** | **362** | **533** |
+| Mon 28 Dec | 15 | 16 | 13 |
+| Tue 29 Dec (until 11:42) | 48 | 14 | 14 |
+| **Total** | **874** | **376** | **547** |
 
 ## By area
 
@@ -41,24 +42,24 @@ How things are counted:
 |---|---:|---:|
 | Truck body | 54 | – |
 | Camper shell, roof and trim | 53 | – |
-| Cabinets and drawers | 49 | – |
+| Cabinets and drawers | 50 | – |
+| Camera, walking, performance | 43 | 1 |
 | Bed and cabover | 42 | – |
-| Camera, walking, performance | 41 | 1 |
 | Lights and lighting | 39 | – |
 | Kitchen | 35 | – |
-| Bath | 32 | – |
+| Bath | 34 | – |
+| Dinette | 29 | – |
 | Truck cab | 28 | – |
 | Windows and skylight | 27 | – |
 | Entry and screen door | 26 | – |
 | Buttons and controls (UI) | 25 | – |
-| Dinette | 20 | – |
 | Propane and outside hatches | 16 | – |
 | Dots, dashes and shimmer | 14 | – |
 | Build and hosting | 13 | – |
 | Engine and sound | 9 | – |
 | Scenery | 5 | – |
 | Steps | 5 | – |
-| **Total** | **533** | **1** |
+| **Total** | **547** | **1** |
 
 ## Repeat offenders
 
@@ -74,6 +75,7 @@ Faults reported three times or more.
 | Cabinets that do not exist | 4 | 25, 38, 49, 97 |
 | Walking into the camper and falling through its floor | 4 | 117, 150, 162, 173 |
 | Entry door: corners and frame around the edge | 4 | 321, 324, 332, 340 |
+| The picture losing its sharpness by itself, on the phone and the MacBook | 4 | 169, 692, 752, 869 |
 | Truck proportions | 3 | 35, 60, 304 |
 | Mud flaps | 3 | 48, 62, 306 |
 | The toilet paper holder in the bath | 3 | 290, 743, 807 |
@@ -85,13 +87,13 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-45 of the 533 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+46 of the 547 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
 ## Tone
 
-"lol" was used 37 times, in 37 messages. 23 of those messages contain a correction.
+"lol" was used 39 times, in 39 messages. 23 of those messages contain a correction.
 
 ## Greatest hits
 
@@ -112,6 +114,8 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "model is looking beuatiful … you should now be proud … and you did blow opus 5.5 out of the water" (23 December, messages 451 to 453: morale again)
 - "it fucks up when i light the stove" (24 December, message 642)
 - "it was sharp and now it looks like ass" (26 December, message 755)
+- "fix this looks all fuct up" (29 December, message 863)
+- "what is this, it needs to go LOL" (29 December, message 864: the furnace's warm air, drawn as two peach-coloured sheets)
 
 ## The log
 
@@ -652,9 +656,23 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 531 | 12-28 10:47 | 823 | this is fake | Entry and screen door · invented | fixed |
 | 532 | 12-28 10:53 | 824 | this is chrome, and just like the front hubcap, and not recessed | Truck body | fixed |
 | 533 | 12-28 11:41 | 826 | left side of entry way to bed is not visible behind seat back, move it to the left more so its just hidden behind the seatback | Bed and cabover | fixed |
+| 534 | 12-29 08:58 | 856 | here's some pics showing the medicine cabinet clip | Bath | fixed |
+| 535 | 12-29 09:33 | 860 | i notice some lag and dropped frames right after loading and the truck is visible, my first couple moves / look around its laggy. | Camera, walking, performance | fixed |
+| 536 | 12-29 09:36 | 861 | the leather looks odd texture from this angle. | Dinette | fixed |
+| 537 | 12-29 09:36 | 861 | also the little black square is the same GFCI outlet as by the radio in the camper. | Dinette | fixed |
+| 538 | 12-29 09:48 | 862 | V are vents, S is a speaker. | Dinette | fixed |
+| 539 | 12-29 09:48 | 863 | fix this looks all fuct up | Dinette | fixed |
+| 540 | 12-29 09:50 | 864 | what is this, it needs to go LOL | Dinette · invented | fixed |
+| 541 | 12-29 09:50 | 865 | this is not part of the furnace, this is a vent for the charge controller | Dinette | fixed |
+| 542 | 12-29 09:54 | 866 | the white stuff here fills the seam, its not a gap | Dinette | fixed |
+| 543 | 12-29 09:57 | 867 | this shape is looking pretty odd | Dinette | fixed |
+| 544 | 12-29 10:07 | 868 | the vent near the outlet has only 3 screws, not 4 | Dinette | fixed |
+| 545 | 12-29 10:23 | 869 | it noticed it start to look jagged and shitty on my macbook which is usually very sharp | Camera, walking, performance | fixed |
+| 546 | 12-29 10:36 | 872 | this cubby is about twice as deep | Cabinets and drawers | fixed |
+| 547 | 12-29 11:42 | 874 | light sits next to fan not on top of it | Bath | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=826` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=874` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **826** (2026-12-28 11:41).
+Last message covered: **874** (2026-12-29 11:42).
