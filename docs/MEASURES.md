@@ -103,7 +103,8 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Wet bath: sink, faucet | rim's middle x -1.258, z -0.956, 35.6 x 24.2 cm; faucet's bar x -1.050, z -0.955 | 3074, 3075, 3073 | A |
 | Wet bath: aluminium strip | y 2.322, a screw every 6 in, one at x -1.184 | 3073, 3074, 3075 | A |
 | Wet bath: walls | rear wall x -1.912, 45 degree corner 12 cm toward the driver's wall z -1.145; front wall x -0.893, corner 14 cm; door's wall z -0.290 | rear corner: both its edges in 3073 and 3074 within 5 mm; front 3074, 3075 | B |
-| Medicine cabinet | door x -1.484 to -1.080, y 2.655 to 3.223; frame behind it y 2.689 to 3.197; boards' tops 2.796, 2.870, 3.020, floor 2.7175 | 3073, 3074, 3075 agree within 8 mm | A |
+| Medicine cabinet's catch | one strip of white plastic 27.5 mm high (y 2.930 to 2.9575), about 1.8 thick: tab 21 mm wide on the frame's right side, hairpin 13 mm behind its face, front turn 29 mm before it, 14 mm out to the side at the blunt corner, free end 14 mm before the face | 3075 for the places, the owner's close-ups of 2026-12-29 for the section | A |
+| Medicine cabinet | door x -1.484 to -1.074 (its edge lies in the catch, 6 mm past the frame, whose edge is at -1.080), y 2.655 to 3.223; frame behind it y 2.689 to 3.197; boards' tops 2.796, 2.870, 3.020, floor 2.7175 | 3073, 3074, 3075 agree within 8 mm | A |
 | Hand shower | holder x -0.922, y 3.068, z -0.995; head's face -1.038, 3.231, -0.931; hose clip -0.968, 2.659, -1.045 | 3073, 3074, 3075 | A |
 | Towel | print's field 505 x 850 mm from z -0.493, y 3.100; free edge z -0.956 at the rail, -1.002 at 30 cm, -1.034 at 50, -1.067 at the foot, 86 cm down | flattened out of 3073; 3074 agrees; edge within 2 cm | A; edge B |
 | Towel rail | 6.2 cm off the wall, y 3.100, front bracket z -0.946 | 3074; the rear one is hidden (24 in rail taken) | B |

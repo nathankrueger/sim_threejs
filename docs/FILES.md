@@ -115,6 +115,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 
 ### src/camper/interior/bath/
 
+- [clip.js](../src/camper/interior/bath/clip.js): The catch of the medicine cabinet (the owner's three close-ups, 2026-12-29; 3075, 3073, 3074): one strip of white plastic, 27.5 mm high all along. A flat tab stuck on the face of the frame's right side.
 - [fixtures.js](../src/camper/interior/bath/fixtures.js): Everything mounted on the molded bath unit (3073–3075): oval sink, two-knob faucet with the shower hose on it, hand shower in its wall holder, medicine cabinet and its contents, towel on a rod, curtain track, toilet …
 - [index.js](../src/camper/interior/bath/index.js): Wet bath, driver-rear corner (3072–3075, 3093, 3094): the molded fiberglass unit (mold.js), its fixtures (fixtures.js) and toilet (toilet.js) behind a wood-panelled wall.
 - [medicine.js](../src/camper/interior/bath/medicine.js): What stands on the medicine cabinet's shelves (3075, read off at full size).

@@ -8,6 +8,7 @@ import { M, ceilAt } from './mold.js';
 import { tint, join, lathe, at, loft } from './parts.js';
 import { towel } from './towel.js';
 import { goods } from './medicine.js';
+import { medicineClip } from './clip.js';
 import { hood, HOOD, sheet } from './paperhood.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -76,14 +77,15 @@ export function buildFixtures(ctx) {
   for (const y of lv.slice(1)) mc.add(meshBox(ox[1] - ox[0] + 0.002, 0.005, 0.0620, white, [(ox[0] + ox[1]) / 2, y - 0.0025, -0.0440]), meshBox(ox[1] - ox[0] + 0.002, 0.0115, 0.0030, white, [(ox[0] + ox[1]) / 2, y - 0.0057, -0.0122], { r: 0.0009 }));      // as deep as what stands on them, with a lip in front (3075)
   faceFrame(mc, mx[0], mx[1], fy[0], fy[1], [[ox[0], ox[1], oy[0], oy[1]]], { t: 0.004, material: white }).name = 'medicineFrame';
   for (const [a, b] of [[[mx[0], fy[0]], [mx[0] + 0.004, fy[1]]], [[mx[1] - 0.004, fy[0]], [mx[1], fy[1]]], [[mx[0] + 0.004, fy[0]], [mx[1] - 0.004, fy[0] + 0.004]], [[mx[0] + 0.004, fy[1] - 0.004], [mx[1] - 0.004, fy[1]]]]) mc.add(meshBox(b[0] - a[0], b[1] - a[1], 0.0785, white, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -0.0430]));
-  const mw = mx[1] - mx[0], mh = my[1] - my[0], door = hingedDoor({ run: mc, x0: mx[0], x1: mx[1], y0: my[0], y1: my[1], z: 0.0062, hinge: 'left', over: 0.030, t: 0.005, geo: boxGeo(mw, mh, 0.005, { r: 0.0022 }), material: mat('mirror'), maxAngle: 1.52, hinges: false, id: 'bath.medicineCabinet', label: 'Medicine cabinet', group: 'Bath', pull: false });
-  door.pivot.add(meshBox(mw - 0.004, mh - 0.004, 0.0032, lmat('black'), [mw / 2, 0, -0.0017]), meshBox(mw - 0.012, mh - 0.012, 0.0012, white, [mw / 2, 0, -0.0040]), meshBox(0.017, 0.040, 0.0035, white, [mw - 0.026, -0.030, -0.0056], { r: 0.0015 }));
+  // toward the catch it stands 6 mm past the frame: only so its edge lies in the catch's arm (3073 and 3074, put right by the catch itself)
+  const dx1 = mx[1] + 0.006, mw = dx1 - mx[0], mh = my[1] - my[0], door = hingedDoor({ run: mc, x0: mx[0], x1: dx1, y0: my[0], y1: my[1], z: 0.0072, hinge: 'left', over: 0.030, t: 0.005, geo: boxGeo(mw, mh, 0.005, { r: 0.0022 }), material: mat('mirror'), maxAngle: 1.52, hinges: false, id: 'bath.medicineCabinet', label: 'Medicine cabinet', group: 'Bath', pull: false });
+  door.pivot.add(meshBox(mw - 0.004, mh - 0.004, 0.0032, lmat('black'), [mw / 2, 0, -0.0017]), meshBox(mw - 0.012, mh - 0.012, 0.0012, white, [mw / 2, 0, -0.0040]), meshBox(0.017, 0.040, 0.0035, white, [mw - 0.032, -0.030, -0.0056], { r: 0.0015 }));
   { const st = new THREE.Mesh(new THREE.CircleGeometry(0.0150, 24).rotateY(Math.PI).scale(0.55, 1, 1), new THREE.MeshStandardMaterial({ name: 'cabinetSticker', color: 0x2b3f66, roughness: 0.4 })); st.position.set(0.0150, 0.036 - mh / 2, -0.0049); st.name = 'cabinetSticker'; door.pivot.add(st); }      // the maker's small blue oval beside the hinge (3075)
-  // the door hangs on one white piano hinge over its whole height, small screws along it; four round caps cover the screws in the frame's corners; the catch on the right is a clip of clear plastic (3075)
+  // the door hangs on one white piano hinge over its whole height, small screws along it; four round caps cover the screws in the frame's corners; the catch on the right: clip.js
   { const cy = (fy[0] + fy[1]) / 2, fh = fy[1] - fy[0], sc = new THREE.CylinderGeometry(0.0021, 0.0024, 0.0008, 10).rotateX(Math.PI / 2), cap = lathe([[0, 0.0016], [0.0044, 0.0014], [0.0056, 0.0007], [0.0058, 0]].reverse(), 18).rotateX(Math.PI / 2);
     mc.add(new THREE.Mesh(mergeAt([[boxGeo(0.0110, fh - 0.030, 0.0010), [mx[0] + 0.0075, cy, 0.0005]], [new THREE.CylinderGeometry(0.0026, 0.0026, fh - 0.030, 12), [mx[0] - 0.0004, cy, 0.0052]], [boxGeo(0.0024, fh - 0.030, 0.0058), [mx[0] + 0.0002, cy, 0.0021]], ...[[mx[0] + 0.0190, fy[1] - 0.0190], [mx[1] - 0.0120, fy[1] - 0.0190], [mx[1] - 0.0120, fy[0] + 0.0175], [mx[0] + 0.0190, fy[0] + 0.0175]].map(([x, y]) => [cap, [x, y, 0]])]), white));
     mc.add(new THREE.Mesh(mergeAt([0.06, 0.22, 0.39, 0.56, 0.73, 0.90].map((t) => [sc, [mx[0] + 0.0080, fy[0] + fh * t, 0.0013]])), mat('satinNickel')));
-    const clip = new THREE.Mesh(mergeAt([[boxGeo(0.0180, 0.0230, 0.0022, { r: 0.0008 }), [mx[1] + 0.0050, 2.9400, 0.0010]], [boxGeo(0.0085, 0.0310, 0.0120, { r: 0.0030 }), [mx[1] + 0.0170, 2.9400, 0.0055]]]), acrylic); clip.name = 'medicineClip'; clip.renderOrder = 1; mc.add(clip); }
+    medicineClip(ctx.app, mc, { x: mx[1], y: 2.9300, angle: () => door.pivot.rotation.y, reach: mw, entry: door.entry }); }
   { // what stands on its shelves (medicine.js), and the white pins between the boards, left over from the shelves' other places (3075)
     const G = goods({ width: (ox[1] - ox[0]) * 1000, levels: lv.map((v) => ((v - lv[0]) * 1000 + 0.2) / 1.045), clearMaterial: new THREE.MeshPhysicalMaterial({ name: 'bathGoodsClear', color: 0xeef4f6, roughness: 0.1, transparent: true, opacity: 0.32, clearcoat: 0.6, depthWrite: false }) }), all = new THREE.Group(); all.name = 'medicineInside'; all.userData.mergeKids = true; all.visible = false; ctx.app.onUpdate(() => { all.visible = door.act.raw > 0.001 || door.act.moving; }); all.position.set(ox[0], lv[0], 0);      // drawn only while the door is open
     all.scale.setScalar(1.045); mc.add(all);
