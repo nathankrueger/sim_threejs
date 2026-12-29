@@ -1,5 +1,5 @@
 // The power converter in the front bench's aisle face (3104, 3105, 3106): one black panel, grained, 29.5 x 21 cm, with a broad sloping edge on top; on its left the
-// louvres of the converter's fan, on its right a door that lies flush in it, hinged on the louvres' side (user), its two free corners cut off. Behind the door a bay 3 cm
+// louvres of the converter's fan (it charges the batteries; not the furnace's: owner, 2026-12-29), on its right a door that lies flush in it, hinged on the louvres' side (user), its two free corners cut off. Behind the door a bay 3 cm
 // deep: the green end of the circuit board, three twin breakers, the fuses in their slot, the maker's label, the latch. All places are measured in the three photos.
 // What stands in the bay is drawn only while the door is open.
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ export function converterPanel(ctx, aisle) {
     const a = [[-HW, -HH, F], [HW, -HH, F], [HW, HH, F], [-HW, HH, F]], b = [[-HW - 0.0035, -HH - 0.0035, 0], [HW + 0.0035, -HH - 0.0035, 0], [HW + 0.0035, HH + 0.0090, 0], [-HW - 0.0035, HH + 0.0090, 0]];
     put(cp, mergeAt([[grain(face)], [grain(quads([0, 1, 2, 3].map((i) => { const k = (i + 1) % 4; return [b[i], b[k], a[k], a[i]]; })))]]), black, { cast: true }); }
   // louvres: 20 slats over a dark hole, held by one upright rib
-  const grille = new THREE.Group(); grille.name = 'furnaceGrille'; grille.userData.static = true; grille.position.set((LV[0] + LV[1]) / 2, (LV[2] + LV[3]) / 2, 0); cp.add(grille); ctx.furnaceGrille = grille;
+  const grille = new THREE.Group(); grille.name = 'chargerGrille'; grille.userData.static = true; grille.position.set((LV[0] + LV[1]) / 2, (LV[2] + LV[3]) / 2, 0); cp.add(grille);
   { const w = LV[1] - LV[0], h = LV[3] - LV[2], n = 20, p = h / n; grille.add(meshBox(w + 0.001, h + 0.001, 0.0010, lmat('blackMatte'), [0, 0, F - 0.0145], { cast: false }));
     put(grille, mergeAt([...Array.from({ length: n }, (_, k) => [new THREE.BoxGeometry(w, 0.0014, 0.0088), [0, -h / 2 + (k + 0.5) * p, F - 0.0044], [-0.45, 0, 0]]), [new THREE.BoxGeometry(0.0021, h, 0.0030), [0, 0, F - 0.0014]]]), black); }
 

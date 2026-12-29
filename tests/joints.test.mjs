@@ -72,3 +72,20 @@ test('the pale bead round the closet beside the bed closes up to the ceiling clo
   });
   console.log(`   the bead was hit ${r.seen} times`); assert.ok(r.seen > 200); assert.deepEqual(r.bad.slice(0, 6), []);
 });
+
+// "the white stuff here fills the seam, its not a gap" (owner, 2026-12-29): the step's edge was rounded off just where it meets the bench, and the bead hung in the air beside a dark slit. All along every bead, rays
+// leave its middle in 36 directions: one part alone is met by a third of them at most, a corner between two parts by more than half.
+test('every white bead lies in the corner between two parts, all along', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior,camperInterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'), V = THREE.Vector3, { DINETTE } = await import('/src/camper/interior/dinette.js'), ins = app.parts.camperInterior.group; app.root.updateMatrixWorld(true); const M = app.root.matrixWorld, inv = M.clone().invert(), solid = [];
+    ins.traverse((o) => { if (!o.isMesh || !o.geometry?.attributes?.position) return; for (let p = o; p; p = p.parent) if (!p.visible) return; if (!/Beads?$/.test(o.name) && !o.userData.noPick) solid.push([o, new THREE.Box3().setFromObject(o).applyMatrix4(inv).expandByScalar(0.006)]); });
+    const ray = new THREE.Raycaster(), a = new V(), b = new V(), p = new V(), u = new V(), v = new V(), w = new V(), d = new V(), bad = []; ray.camera = app.camera; ray.far = 0.0032 + 0.0004; let n = 0, least = 36;
+    for (const [from, to] of DINETTE.beads) { a.set(...from); b.set(...to); w.subVectors(b, a); const len = w.length(); w.normalize(); u.set(Math.abs(w.y) > 0.9 ? 1 : 0, Math.abs(w.y) > 0.9 ? 0 : 1, 0).cross(w).normalize(); v.crossVectors(w, u); let open = 0, at = null;
+      for (let s = 0.02; s < len - 0.01; s += 0.02) { p.copy(a).addScaledVector(w, s); const near = solid.filter(([, q]) => q.containsPoint(p)).map(([o]) => o); let hit = 0; const c = p.clone().applyMatrix4(M);
+        for (let k = 0; k < 36; k++) { const f = k * Math.PI / 18; d.copy(u).multiplyScalar(Math.cos(f)).addScaledVector(v, Math.sin(f)).transformDirection(M); ray.set(c, d); if (ray.intersectObjects(near, false).length) hit++; } n++; least = Math.min(least, hit); if (hit < 16) { open += 0.02; at ||= p.toArray().map((q) => +q.toFixed(3)); } }
+      if (open > 0.03) bad.push(`${from.map((q) => q.toFixed(3))} to ${to.map((q) => q.toFixed(3))}: open for ${(open * 100).toFixed(0)} of ${(len * 100).toFixed(0)} cm, first at ${at}`); }
+    return { n, beads: DINETTE.beads.length, least, bad };
+  });
+  console.log(`   ${r.beads} beads, ${r.n} places, at least ${r.least} of 36 rays meet something`); assert.ok(r.beads >= 8); assert.deepEqual(r.bad, []);
+});

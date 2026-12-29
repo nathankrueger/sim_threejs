@@ -1,6 +1,5 @@
-// Utilities outside: the furnace vent's shimmer and roar, the shore-power cord and pedestal (the fittings themselves are in
+// Utilities outside: the furnace vent's roar, the shore-power cord and pedestal (the fittings themselves are in
 // driver-fittings.js), exterior speakers and the range-hood vent on the passenger side.
-import { near } from '../../core/anim.js';
 import * as THREE from 'three';
 import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
@@ -18,33 +17,11 @@ import { buildDriverFittings, furnaceVent, shoreInlet } from './driver-fittings.
 
 const U = OPENINGS.utilities;
 
-function shimmerMaterial() {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uAmp: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec2 vUv; uniform float uTime; uniform float uAmp;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      void main(){ float w = n(vec2(vUv.x*6.0, vUv.y*5.0 - uTime*3.0)) * n(vec2(vUv.x*11.0+3.0, vUv.y*9.0 - uTime*5.0));
-        float edge = smoothstep(0.0,0.25,vUv.x)*smoothstep(1.0,0.75,vUv.x)*smoothstep(1.0,0.2,vUv.y);
-        gl_FragColor = vec4(1.0, 0.97, 0.92, w * edge * uAmp * 0.22); }`,
-  });
-}
-
 export function buildUtilities(app, group) {
-  // ---- furnace vent (driver-fittings.js) with its heat shimmer and roar ----
+  // ---- furnace vent (driver-fittings.js) with its roar ----
   const { g: fv, targets: fvParts } = furnaceVent(group);
-  const shimmer = markDynamic(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), shimmerMaterial()));
-  shimmer.position.set(0, 0.32, 0.06); shimmer.userData.noPick = true; fv.add(shimmer);
   const roar = noiseLoop({ type: 'brown', filters: [{ type: 'lowpass', frequency: 600 }], gain: 0.35, object: fv, zone: 'outside', refDistance: 1 });
-  app.onUpdate((dt, t) => {
-    const on = sys.furnaceRunning;
-    if (shimmer.material.uniforms.uAmp.value > 0.001) shimmer.material.uniforms.uTime.value = t;      // cold: it stands still (still.js)
-    shimmer.material.uniforms.uAmp.value = near(shimmer.material.uniforms.uAmp.value, on ? 1 : 0, dt * 1.5);
-    shimmer.visible = shimmer.material.uniforms.uAmp.value > 0.01;
-    roar.setLevel(on ? 1 : 0, 0.5);
-  });
+  app.onUpdate(() => roar.setLevel(sys.furnaceRunning ? 1 : 0, 0.5));
   registerInteractable(fvParts, {
     id: 'furnace.vent', label: 'Furnace exhaust / intake', group: 'Climate',
     action: () => flash(sys.furnaceRunning ? 'Furnace burning — hot exhaust!' : 'Furnace off — set the thermostat to HEAT'),

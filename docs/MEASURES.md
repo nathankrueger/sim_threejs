@@ -144,6 +144,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | TV's places (first tube, second tube, screen; 0 = nose, 90 = driver) | in the opening 66.5, 100.6, 129.5; at the bed -10.5, 10.5, 45 | 3086; 3088, 3089 | A |
 | Streaming stick | 99 x 30 x 14 mm, middle 28.5 cm to the right of the set's middle seen from behind, lower end 19 cm below it, turned 22 degrees | 3085, 3086, 3088 | B |
 | Second round black speaker, in the passenger ledge's face | middle x 2.003, y 2.380 | 3090 (top edge and both sides) | C |
+| Speaker and vents on the benches' table sides | speaker 15.5 cm across, four screws on the slant; vents 14.1 cm, screws at 30, 150 and 270 degrees; middles 11.2 cm behind the bench's face, 1.8765 and 1.7205 high | 3095 (drawn beside it), 3104, 3116; owner | B |
 
 ## Openings
 

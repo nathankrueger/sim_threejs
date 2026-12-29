@@ -31,7 +31,7 @@ function buildStep({ app, root }) {
   const vinyl = matTiled('vinylPlank', 1, 1), stepTop = K.stepTop;
   const sx = STEP_X, sz = [K.dinetteAisleZ + 0.001, K.KB - 0.001];
   // seven rows of tiles ACROSS the camper, joints where 3105 has them (scripts/tex/gen.mjs plank)
-  layTiles(slab(root, [sx - 0.012, stepTop - 0.030, sz[0]], [WX - 0.001, stepTop, sz[1]], vinyl, { tile: 2.4, r: 0.0149 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';
+  layTiles(slab(root, [sx - 0.012, stepTop - 0.030, sz[0] - 0.016], [WX + 0.014, stepTop, sz[1] + 0.016], vinyl, { tile: 2.4, r: 0.0149 }), 'z', [sx - 0.012, sz[0]]).name = 'stepTop';      // round only along its free front edge: at the bench, the kitchen and the wall it runs on into them. Rounded there too, it fell away under the white bead (owner, 2026-12-29)
   // the drawer front covers the middle 71% of the riser, with a strip of plain wood on either side (2796); it lies on that face, under the tiles' edge
   const sw = sz[1] - sz[0], dm = sw * 0.145, d0 = sz[0] + dm, d1 = sz[1] - dm, dy0 = K.F + 0.034, dy1 = stepTop - 0.042, fa = sx + 0.0200, fb = fa + 0.012;
   slab(root, [fa, K.F + 0.001, sz[0]], [fb, stepTop - 0.0305, d0 + 0.020], ply(), { grain: 'y', cast: false }).name = 'stepFace'; slab(root, [fa, K.F + 0.001, d1 - 0.020], [fb, stepTop - 0.0305, sz[1]], ply(), { grain: 'y', cast: false }).name = 'stepFace';

@@ -27,7 +27,7 @@ Full organized list: `docs/PHOTO_INDEX.md`. These override anything below:
     - Battery disconnect
 - **Dinette:** the table hangs on a plate that slides up and down a steel frame on the wall; one leg under it, linked in its middle, slides outward as the table sinks (3095; user); bed conversion is shown in 3102–3104.
 - **Front bench:**
-  - aisle face: furnace grille + breaker/converter panel (3104–3106);
+  - aisle face: breaker/converter panel with the charger's louvred grille, the furnace's round vent (3104–3106); table side: GFCI outlet, speaker, round vent with three screws (3095, 3116); the rear bench has another vent opposite (3104);
   - inside: water heater tank + plumbing (3115–3117).
 - **Entry door:**
   - the screen door is on the inside of the main door;

@@ -232,7 +232,7 @@ export function lx(run, worldAlong) {
 let ductDark = null;
 /** Round black register: a wide domed flange around six thin slats (3101, 3104, 3105, 3106). Faces +z, centred on its axis. `slant`: the kitchen's show their
  * tops from above (3101); those on the benches are turned the other way, from above one looks in between them and sees only their front edges, and no screws (3104, 3105). */
-export function roundVent(r = 0.058, { slant = 0.75, screws = true } = {}) {
+export function roundVent(r = 0.058, { slant = 0.75, screws = [0.25, 0.75, 1.25, 1.75], head = null } = {}) {      // screws: where they sit, in half turns from the right
   const g = new THREE.Group(); g.name = 'roundVent'; g.userData.static = true; const ri = r * 0.65, blk = lmat('black'), V2 = (x, y) => new THREE.Vector2(x, y);
   const ring = new THREE.LatheGeometry([V2(ri, -0.010), V2(ri, 0.0052), V2(ri + 0.0012, 0.0066), V2(r * 0.86, 0.0070), V2(r * 0.955, 0.0052), V2(r, 0.0018), V2(r, 0)], 64).rotateX(Math.PI / 2); ring.computeVertexNormals();
   const m = new THREE.Mesh(ring, Object.assign(blk.clone(), { name: 'registerRing', roughness: 0.34, side: THREE.DoubleSide }));      // smoother than the slats, light runs round it (3104, 3105)
@@ -240,7 +240,7 @@ export function roundVent(r = 0.058, { slant = 0.75, screws = true } = {}) {
   const back = new THREE.Mesh(new THREE.CircleGeometry(ri, 48), ductDark ||= new THREE.MeshStandardMaterial({ name: 'ductDark', color: 0x040404, roughness: 1 })); back.position.z = 0.0006; back.receiveShadow = true; g.add(back);      // lit like the rest: an unlit one glowed grey once the eye had got used to the cabin
   const parts = []; for (let i = 0; i < 6; i++) { const y = (i - 2.5) * ri * 0.313, hw = Math.sqrt(Math.max(0, ri * ri - y * y)); if (hw > 0.004) parts.push([boxGeo(hw * 2, 0.0014, 0.0105, { r: 0.0005 }), [0, y, 0.0032], [slant, 0, 0]]); }
   g.add(new THREE.Mesh(mergeAt(parts), blk));
-  const sc = new THREE.SphereGeometry(0.0034, 14, 8).scale(1, 1, 0.5); if (screws) g.add(new THREE.Mesh(mergeAt([0.25, 0.75, 1.25, 1.75].map((a) => [sc, [Math.cos(a * Math.PI) * r * 0.86, Math.sin(a * Math.PI) * r * 0.86, 0.0070]])), lmat('blackMatte')));
+  const sc = new THREE.SphereGeometry(0.0034, 14, 8).scale(1, 1, 0.5); if (screws.length) g.add(new THREE.Mesh(mergeAt(screws.map((a) => [sc, [Math.cos(a * Math.PI) * r * 0.86, Math.sin(a * Math.PI) * r * 0.86, 0.0070]])), head || lmat('blackMatte')));
   return g;
 }
 

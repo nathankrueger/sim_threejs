@@ -4,8 +4,8 @@
 // double keys; lower bar with AUX · headphone · HDMI IN · USB · RESET · MIC), one bright line, a big round control: silver
 // VOLUME ring round six silver keys (ZONE 1 / 2 / 3, phone, mute, light/OK) and a pad with play, stop, back, forward; a round
 // power key over it. What hangs on the wall below it: radio-wall.js.
-// Plays a generative station; ZONE 1 = the two round
-// speakers in the rear dinette bench (3095), ZONE 2 = the exterior speakers on
+// Plays a generative station; ZONE 1 = the round
+// speaker in the front dinette bench (3095), ZONE 2 = the exterior speakers on
 // the passenger side, ZONE 3 = the speaker in the cabover ledge (3083).
 import * as THREE from 'three';
 import { registerInteractable, flash } from '../../core/interact.js';
@@ -93,7 +93,7 @@ export function buildRadio(ctx) {
   buildRadioWall(ctx);
 
   // ---- speakers per zone (real places in the photos)
-  const zone1 = ctx.dinetteSpeakers;                       // two round speakers on the front bench's table side (3095)
+  const zone1 = ctx.dinetteSpeakers;                       // the round speaker on the front bench's table side (3095; owner, 2026-12-29)
   const zone2 = OPENINGS.speakers.map((s) => { const o = new THREE.Object3D(); o.position.set(s.x, s.y, 1.26); root.add(o); return o; });
   const zone3 = [ctx.bedSpeaker || (() => { const o = new THREE.Object3D(); o.position.set(1.7, K.PLAT + 0.16, -0.75); root.add(o); return o; })()];
 

@@ -17,38 +17,42 @@ const pad = (w, h, d, r, b, seg = 3) => new THREE.ExtrudeGeometry(roundedRectSha
 /** the screw caps of the wooden parts on the kitchen's walls: brown-grey plastic domes, 14 mm across (4465, 2338, 3096) */
 export const screwCap = () => lathe([[0.0070, 0], [0.0069, 0.0012], [0.0060, 0.0030], [0.0040, 0.0043], [0, 0.0049]], 20);
 /** what is dark in a hole: a flat dark shape on the face, never drawn thinner than it is */
-let hole; const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'socketHole', color: 0x050505, roughness: 0.9 }));
+let GLOSS, DULL, hole; const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'socketHole', color: 0x050505, roughness: 0.9 }));
 
 /** the wall's own frame: x = the world's z, y = its y, z out of the wall into the room */
-export function buildRadioWall({ root }) {
+export function buildRadioWall({ app, root }) {
   const wall = new THREE.Group(); wall.name = 'radioWall'; wall.userData.static = true; wall.position.x = K.bulkX - 0.001; wall.rotation.y = -Math.PI / 2; root.add(wall);
-  const add = (to, g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-  outlet(at(wall, 'outlet120', 0.8340, 2.4995), add);
+  outlet(app, wall, 0.8340, 2.4995);
   station(at(wall, 'usbStation', 0.9420, 2.5255), add);
   rack(at(wall, 'counterRack', 0, 0), add);
 }
+const add = (to, g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; to.add(o); return o; };
 const at = (wall, name, x, y) => { const g = new THREE.Group(); g.name = name; g.userData.static = true; g.position.set(x, y, 0); wall.add(g); return g; };
 
 // ---------------------------------------------------------------- 120 V outlet
 /** 4465: glossy cover with a rounded rim, in it a dull face of 33 x 66.6 mm; both sockets have their round earth hole below, the left slot is the longer one; between them two wide buttons, the
- * upper one standing out a little further. Which of them is TEST cannot be read; like on the outlet outside it is the first one (inferred) */
-function outlet(g, add) {
-  const gloss = new THREE.MeshStandardMaterial({ name: 'outletGloss', color: 0x0c0c0d, roughness: 0.16 });      // plain, so that it goes into one draw with other plain parts
+ * upper one standing out a little further. Which of them is TEST cannot be read; like on the outlet outside it is the first one (inferred). The same outlet sits in the front bench's face (owner, 2026-12-29), where
+ * 3095 shows its lamp: green while there is power. wall: a frame with z out of the wall; x, y: its middle there */
+export function outlet(app, wall, x, y, { id = 'outlet.kitchen', label = 'Kitchen outlet (GFCI)', group = 'Kitchen' } = {}) {
+  const g = at(wall, id.replace('.', '120'), x, y);
+  const gloss = GLOSS ||= new THREE.MeshStandardMaterial({ name: 'outletGloss', color: 0x0c0c0d, roughness: 0.16 });      // plain, so that it goes into one draw with other plain parts
   const FACE = 0.0068, B = [0.0166, 0.0076];
   const plate = add(g, pad(0.070, 0.114, 0.0055, 0.0030, 0.0042, 4), gloss, 'outletPlate');
-  const dull = new THREE.MeshStandardMaterial({ name: 'outletFace', color: 0x212426, roughness: 0.62 }), face = add(g, pad(0.0331, 0.0666, FACE, 0.0016, 0.0007, 2), dull, 'outletFace');
+  const dull = DULL ||= new THREE.MeshStandardMaterial({ name: 'outletFace', color: 0x212426, roughness: 0.62 }), face = add(g, pad(0.0331, 0.0666, FACE, 0.0016, 0.0007, 2), dull, 'outletFace');
   const holes = [[new THREE.ShapeGeometry(roundedRectShape(0.0341, 0.0676, 0.0020), 3), [0, 0, 0.0059]]];      // the fine dark gap round the face
   const earth = new THREE.Shape(); earth.moveTo(-0.0029, -0.0027); earth.lineTo(0.0029, -0.0027); earth.lineTo(0.0029, 0); earth.absarc(0, 0, 0.0029, 0, Math.PI); earth.closePath();
   for (const [slots, hole] of [[0.0253, 0.0126], [-0.0170, -0.0291]]) holes.push([new THREE.PlaneGeometry(0.0026, 0.0088), [-0.0064, slots, FACE + 0.0004]], [new THREE.PlaneGeometry(0.0026, 0.0073), [0.0066, slots + 0.0004, FACE + 0.0004]], [new THREE.ShapeGeometry(earth, 6), [0, hole, FACE + 0.0004]]);
   holes.push([new THREE.PlaneGeometry(B[0] + 0.0012, 2 * B[1] + 0.0026), [0, -0.0004, FACE + 0.0004]], [new THREE.PlaneGeometry(0.0018, 0.0024), [0.0116, -0.0306, FACE + 0.0004]]);      // the buttons' well; the little window of its lamp
   add(g, mergeAt(holes), holeMat(), 'outletHoles').castShadow = false;
   add(g, mergeAt([0.0484, -0.0484].map((y) => [lathe([[0.0037, 0], [0.0033, 0.0010], [0.0018, 0.0016], [0, 0.0018]], 16), [0, y, 0.0054]])), gloss, 'outletScrews');
+  const glow = new THREE.MeshStandardMaterial({ name: 'outletLamp', color: 0x021a06, emissive: 0x00ff18, emissiveIntensity: 0.03 }), lamp = add(g, new THREE.CircleGeometry(0.0010, 12).translate(0.0116, -0.0306, FACE + 0.0007), glow, 'outletLamp'); lamp.castShadow = false;
   // TEST cuts the power and RESET jumps out; pressed, it is on again
   const IN = 0.0009, OUT = 0.0024; let tripped = false; const live = () => has120V() && !tripped;
   const button = (y, name, rest) => { const o = add(g, pad(...B, 0.0030, 0.0008, 0.0006, 2).translate(0, 0, -0.0030), dull, name); o.position.set(0, y, FACE + rest); o.userData.noMerge = true; return o; };
   const test = button(0.0040, 'outletTest', 0.0014), reset = button(-0.0049, 'outletReset', IN);
   const push = () => { tripped = tripped ? !has120V() : live(); reset.position.z = FACE + (tripped ? OUT : IN); playSfx(tripped ? 'latch' : 'click', g, { zone: 'camper', volume: 0.4 }); };
-  registerInteractable([test, reset, face, plate], { id: 'outlet.kitchen', label: 'Kitchen outlet (GFCI)', group: 'Kitchen', action: push, state: () => (tripped ? 'Tripped: no power' : live() ? '120 V on' : 'no 120 V'), verb: () => (tripped ? 'Press RESET' : 'Press TEST') });
+  registerInteractable([test, reset, face, plate], { id, label, group, action: push, state: () => (tripped ? 'Tripped: no power' : live() ? '120 V on' : 'no 120 V'), verb: () => (tripped ? 'Press RESET' : 'Press TEST') });
+  app.onUpdate(() => { const v = live() ? 0.03 : 0; if (glow.emissiveIntensity !== v) glow.emissiveIntensity = v; });
 }
 
 // ---------------------------------------------------------------- USB and 12 V

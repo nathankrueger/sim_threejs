@@ -22,21 +22,23 @@ export function vnoise(x, y) {
 /**
  * One upholstered cushion centred at the origin: w (x) across the channels, h (y) thick, len (z) along
  * them. A foam slab in one top sheet that rolls over both ends in one full curve from the top down to the hem, `rEnd` long (upright only just above
- * the hem: the lamps' broad sheen lies across the whole front, 3104, 3105) and is sewn to plain boxing on the long sides; shallow channels at an ~8 cm pitch, narrower at the edges (8 panels on a seat, 6 on a
+ * the hem: the lamps' broad sheen lies across the whole front, 3104, 3105; with `down` the curve ends that far below the top and the end goes straight on to a small turn at the hem: the backs, 3104) and is sewn to plain boxing on the long sides; shallow channels at an ~8 cm pitch, narrower at the edges (8 panels on a seat, 6 on a
  * back: 3104, 3085); a light band across the middle third. `flip` puts the narrowest panel at +x.
  * Returns { sheet: [aisle, middle, wall], side: [..] }: sheets and sides wear the same vinyl.
  */
 export function channelCushion(...a) { return made('soft.channelCushion', channelCushionNow, a); }
-function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.060, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
-  const hw = w / 2, hh = h / 2, hl = len / 2, Rz = h * 0.40, Rb = 0.02, Re = rEdge, Ry = h - Rb - 0.004;      // Ry: how far down the curve over the ends reaches
+function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rEnd = 0.060, down = null, rEdge = 0.02, puff = 0.0056, flip = false, seed = 1 } = {}) {
+  const hw = w / 2, hh = h / 2, hl = len / 2, Rz = h * 0.40, Rb = down ? 0.013 : 0.02, Re = rEdge, Ry = down || h - Rb - 0.004;      // Ry: how far down the curve over the ends reaches
   const pitch = w / (channels - 2 + 0.6 + 0.8), s0 = (flip ? 0.8 : 0.6) * pitch - hw, seams = Array.from({ length: channels - 1 }, (_, i) => s0 + i * pitch);
   // ---- stations across: packed at the seams and around the edge radius
   const off = [0, 0.0013, 0.0036, 0.008, 0.016, 0.027, 0.041], xs = [];
   for (const s of seams) for (const o of off) { xs.push(s + o); if (o) xs.push(s - o); }
   const xe = hw - Re, x0 = seams[0] - pitch / 2, x1 = seams.at(-1) + pitch / 2;
   const xi = [...new Set(xs.filter((x) => Math.abs(x) < xe - 0.004 && (x > x0 - 1 && x < x1 + 1)).map((x) => +x.toFixed(5)))].sort((p, q) => p - q).filter((x, i, l) => !i || x - l[i - 1] > 0.0009);
-  const rows = [-90, -66, -44, -22, 0].map((d) => ({ x: -xe - Re * Math.sin(-d * Math.PI / 180), k: Re * (1 - Math.cos(d * Math.PI / 180)) }));
-  const cols = [...rows, ...xi.map((x) => ({ x, k: 0 })), ...rows.map((r) => ({ x: -r.x, k: r.k })).reverse()];
+  const rows = [-90, -66, -44, -22, 0].map((d) => ({ x: -xe - Re * Math.sin(-d * Math.PI / 180), k: Re * (1 - Math.cos(d * Math.PI / 180)), round: -Re * -d * Math.PI / 180 }));      // round: the way over the edge, for the grain: laid by x alone it was drawn out five times where the sheet turns down, into a band of hairs (owner, 2026-12-29)
+  const CUT = 0.0013, DROP = 0.0027; rows.unshift({ x: -hw + CUT, k: Re + DROP, round: -Re * Math.PI / 2 - 0.0030 });      // the seam between sheet and boxing pulls both in: a small crease along the edge (3104)
+  const cols = [...rows, ...xi.map((x) => ({ x, k: 0 })), ...rows.map((r) => ({ x: -r.x, k: r.k, round: -r.round })).reverse()];
+  const across = ({ x, round }) => { if (!round) return (x - s0) / pitch; const e = Math.sign(round) * xe, u = (e - s0) / pitch, way = round / pitch, next = Math.sign(round) > 0 ? Math.floor(u) + 1 - u : u - Math.ceil(u) + 1; return u + way * Math.min(1, (next - 0.09) / Math.abs(way)); };      // never as far as the next stitch line
   // ---- profile around the thickness: bottom edge, up the end, over the top, down the other end
   const cuts = bands.map((b) => -hl + b * len), path = [], arc = (cz, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); path.push({ z: cz + r * Math.cos(a), y: cy + r * Math.sin(a), nz: Math.cos(a), ny: Math.sin(a) }); } };
   arc(-hl + Rb, -hh + Rb, Rb, -Math.PI / 2, -Math.PI, 5);
@@ -54,7 +56,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   const nc = cols.length, np = path.length, pos = new Float32Array(nc * np * 3), uv = new Float32Array(nc * np * 2);
   const prof = (d) => { const t = Math.min(1, d / (pitch / 2)); return puff * (0.68 * (1 - Math.exp(-d / 0.0048)) + 0.32 * (1 - (1 - t) * (1 - t))); };
   for (let i = 0; i < nc; i++) for (let j = 0; j < np; j++) {
-    const { x, k } = cols[i], q = path[j], d = Math.min(...seams.map((s) => Math.abs(x - s)));
+    const q = path[j], { k } = cols[i], x = i && i < nc - 1 ? cols[i].x : Math.sign(cols[i].x) * (hw - CUT * smooth(q.y, -hh + 0.006, -hh + 0.024)), d = Math.min(...seams.map((s) => Math.abs(x - s)));
     const low = smooth(q.y, -hh + 0.004, -hh + 0.04), edge = 1 - smooth(Math.abs(x), xe - 0.012, hw);          // channels fade out toward the bottom hem and the side seams
     let o = (prof(d) - puff) * low * edge;
     if (q.ny > 0.99) {
@@ -65,7 +67,7 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
     const cz = Math.max(0, q.nz * Math.sign(q.z)), ear = 0.0009 * Math.exp(-(((q.y - (hh - Ry * 0.30)) / 0.026) ** 2)) * Math.exp(-(((Math.abs(q.z) - hl + rEnd * 0.30) / 0.026) ** 2)) * smooth(Math.abs(x), hw - 0.04, hw);
     const m = o - k * lerp(0.12, 1, smooth(q.y, -hh + 0.002, hh - Rz)), a = (i * np + j) * 3;     // square at the bottom hem, rounded at the top seam
     pos[a] = x + Math.sign(x) * ear; pos[a + 1] = q.y + q.ny * m + ear; pos[a + 2] = q.z + q.nz * m + Math.sign(q.z) * ear * cz;
-    uv[(i * np + j) * 2] = (x - s0) / pitch; uv[(i * np + j) * 2 + 1] = q.v / pitch;
+    uv[(i * np + j) * 2] = across(cols[i]); uv[(i * np + j) * 2 + 1] = q.v / pitch;
   }
   const idx = [], bandOf = (z) => (z < cuts[0] - 1e-6 ? 0 : z < cuts[1] - 1e-6 ? 1 : 2), tri = [[], [], []];
   for (let i = 0; i + 1 < nc; i++) for (let j = 0; j + 1 < np; j++) { const a = i * np + j, b = a + 1, c = a + np, d = c + 1, t = [a, b, c, b, d, c]; idx.push(...t); tri[bandOf((path[j].z + path[j + 1].z) / 2)].push(...t); }
@@ -76,18 +78,23 @@ function channelCushionNow(w, h, len, { channels = 8, bands = [0.335, 0.665], rE
   // ---- boxing on the long sides, padded and a little uneven, that rolls round into the flat back. The same vinyl as the sheet, laid between two of its seams, to and fro, in its true size (a plain one-colour side looked
   // flat beside it: owner, 713). Boxing and back used to meet at a sharp edge with an open slit of 2 mm, a hard black line along the backrest's top, the grain on the back drawn out into streaks (owner, 822)
   const j0 = path.findIndex((q) => q.ny >= 0 && q.nz < 0 && q.y >= hh - Ry - 1e-6), j1 = np - 1 - j0, side = [[], [], []], sN = [[], [], []], sU = [[], [], []], nr = j0 + 1, TURN = 5;
-  const fold = (d) => { const t = Math.abs(d / pitch) % 1.48; return 0.13 + (t < 0.74 ? t : 1.48 - t); }, put = (b, ...T) => { for (const p of T) { side[b].push(p[0], p[1], p[2]); sN[b].push(p[3], p[4], p[5]); sU[b].push(p[6], p[2] / pitch); } };
+  // `fold`: place across the picture at `d` metres round from the back's edge. It turns round every 0.74 of a pitch, and a row of corners has to lie on every turn: between two rows astride of one the grain was drawn
+  // out into a band of hairs (owner, 2026-12-29)
+  const LAP = 0.74 * pitch, fold = (d) => { const t = (d / pitch) % 1.48; return 0.13 + (t < 0.74 ? t : 1.48 - t); }, put = (b, ...T) => { for (const p of T) { side[b].push(p[0], p[1], p[2]); sN[b].push(p[3], p[4], p[5]); sU[b].push(p[6], p[2] / pitch); } };
   const hem = (z) => 0.011 * smooth(hl - Math.abs(z), Rb, Rb + 0.035), within = (y, z) => { const d = y + hh; return d >= Rb ? z : Math.sign(z) * Math.min(Math.abs(z), hl - Rb + Math.sqrt(Math.max(0, Rb ** 2 - (Rb - d) ** 2))); };      // hem: radius of the roll into the back, nothing where the ends' own hem begins; within: not past that hem
   const pad = (t, z) => Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2 * smooth(hl - Math.abs(z), 0.015, 0.07) * (0.0062 + 0.0044 * (vnoise(z * 8 + seed * 5 + 40, t * 1.4 + seed) - 0.5) + 0.0016 * (vnoise(z * 23 + seed * 3 + 60, t * 4) - 0.5));
   const low = [[], []];      // where the two long sides end: the back lies between these very points
   for (const sg of [-1, 1]) {
     const ci = sg < 0 ? 0 : nc - 1, at = (j) => { const a = (ci * np + j) * 3; return [pos[a], pos[a + 1], pos[a + 2]]; };
     const N = (p) => { const t = (p[1] + hh) / h, e = 0.004, ny = -(pad(t + e / h, p[2]) - pad(t - e / h, p[2])) / (2 * e), nz = -(pad(t, p[2] + e) - pad(t, p[2] - e)) / (2 * e), L = Math.hypot(1, ny, nz); return [sg / L, ny / L, nz / L]; };
-    const full = (p) => [...p, ...N(p), fold(p[1] + hh)];
+    const BACK = 0.011 * Math.PI / 2, turns = Array.from({ length: Math.floor((h + BACK) / LAP) }, (_, k) => (k + 1) * LAP - BACK - hh).filter((y) => y > -hh + 0.013 && y < hh - 0.003);      // heights where the picture turns round; the roll into the back is counted with its full 11 mm everywhere
+    const full = (p) => [...p, ...N(p), fold(p[1] + hh + BACK)], more = (L) => { const out = L.map(full); for (const y of turns) { const k = L.findIndex((p, i) => i && L[i - 1][1] < y && p[1] >= y); if (k < 0) { out.push(null); continue; } const [a, b] = [L[k - 1], L[k]], t = (y - a[1]) / (b[1] - a[1]); out.push(full([0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * t))); }
+      return out.map((p, i) => p || out[i - 1]).sort((a, b) => a[1] - b[1]); };
     const col = (j) => {      // from the back's edge round the roll and up to the sheet
-      if (j === j0 || j === j1) { const E = Array.from({ length: nr }, (_, r) => full(at(j === j0 ? r : np - 1 - r))), f = [E[0][0], E[0][1], E[0][2], 0, -1, 0, E[0][6]]; return [...Array(TURN).fill(f), ...E]; }      // the ends share the sheet's own edge
-      const [x, yt, z] = at(j), R = hem(z), out = []; for (let k = 0; k < TURN; k++) { const a = (1 - k / TURN) * Math.PI / 2, y = -hh + 0.0005 + R * (1 - Math.sin(a)); out.push([x - sg * R * (1 - Math.cos(a)), y, within(y, z), sg * Math.cos(a), -Math.sin(a), 0, fold(R * (a - 1))]); }
-      for (let r = 0; r < nr; r++) { const t = r / (nr - 1), y = lerp(-hh + 0.0005 + R, yt, t); out.push(full([x + sg * pad(t, z), y, within(y, z)])); } return out;
+      const crease = (L, y, z) => { const e = L.at(-1), l = Math.hypot(1, y, z); e[3] = sg / l; e[4] = y / l; e[5] = z / l; return L; };
+      if (j === j0 || j === j1) { const E = more(Array.from({ length: nr }, (_, r) => at(j === j0 ? r : np - 1 - r))), f = [E[0][0], E[0][1], E[0][2], 0, -1, 0, fold(BACK)]; return crease([...Array(TURN).fill(f), ...E], 0.35, 0.35 * Math.sign(E[0][2])); }      // the ends share the sheet's own edge
+      const [xt, yt, z] = at(j), x = sg * hw, R = hem(z), out = []; for (let k = 0; k < TURN; k++) { const a = (1 - k / TURN) * Math.PI / 2, y = -hh + 0.0005 + R * (1 - Math.sin(a)); out.push([x - sg * R * (1 - Math.cos(a)), y, within(y, z), sg * Math.cos(a), -Math.sin(a), 0, fold(BACK + R - 0.011 * a)]); }
+      return crease([...out, ...more(Array.from({ length: nr }, (_, r) => { if (r === nr - 1) return [xt, yt, z]; const t = r / (nr - 2), y = lerp(-hh + 0.0005 + R, yt - DROP, t); return [x + sg * pad(t, z), y, within(y, z)]; }))], 0.45, 0);
     };
     const C = Array.from({ length: j1 - j0 + 1 }, (_, i) => col(j0 + i)); low[sg < 0 ? 0 : 1] = C.map((c) => [c[0], c.at(-1)[2]]);
     for (let j = j0; j < j1; j++) { const A = C[j - j0], B = C[j - j0 + 1], b = bandOf((A.at(-1)[2] + B.at(-1)[2]) / 2); for (let r = 0; r + 1 < A.length; r++) { const q = [A[r], B[r], B[r + 1], A[r + 1]]; if (sg > 0) put(b, q[1], q[0], q[3], q[1], q[3], q[2]); else put(b, q[0], q[1], q[2], q[0], q[2], q[3]); } }

@@ -1,7 +1,7 @@
 // Face-to-face dinette, driver side (2340, 2818, 3077, 3095, 3102–3106, 3109–3117, 5576):
 // all-wood bench boxes standing on the wing-height vinyl platform, black / grey channel-stitched
 // cushions, a round-cornered table that slides up and down a cream frame on the wall, one leg under it, rear-bench aisle face = drawer front lying on it +
-// round register, front-bench aisle face = the converter's one-piece panel (converter.js) + round vent, two speakers on the front bench's table side, one opposite;
+// round register, front-bench aisle face = the converter's one-piece panel (converter.js) + round vent, a speaker over a vent on the front bench's table side, another vent opposite;
 // the front bench's cushions come off and its loose birch panel slides back over the water heater (frontbay.js), Greystokes panel around the EXIT window,
 // arched black valance, two identical thin lift-up uppers wall to wall, and the animated
 // conversion to the 40×75 bed (the table slides down level with the benches, cushions crosswise, 3103).
@@ -11,12 +11,14 @@ import { Actuator, ease, seg, lerp } from '../../core/anim.js';
 import { registerInteractable } from '../../core/interact.js';
 import { playSfx } from '../../core/audio.js';
 import { boxProjectUV } from '../../core/geom.js';
-import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, boxGeo, mergeAt, plate, layTiles } from './kit.js';
+import { K, lmat, wood, woodDark, ply, makeRun, faceFrame, hollowBox, liftDoor, drawer, slab, solid, walkable, boxGeo, mergeAt, layTiles, roundVent } from './kit.js';
 import { dinetteUpperGoods } from './kitchen/cabinet-goods.js';
 import { channelCushion, cushionVinyl, valance, hangValance } from './soft.js';
 import { ZONES, OPENINGS } from '../../layout.js';
 import { converterPanel, CONVERTER } from './converter.js';
 import { buildFrontBay } from './frontbay.js';
+import { outlet } from './radio-wall.js';
+import { speakerGeo, speakerMesh } from './speaker.js';
 
 export const DINETTE = {
   rear: { x0: ZONES.rearBench.x[0], x1: ZONES.rearBench.x[1] },     // [-0.636, -0.040]
@@ -30,9 +32,9 @@ const roundedPath = (x, y, w, h, r) => { const p = new THREE.Shape(); p.moveTo(x
 
 let _tan = null, _cream = null;
 /** Three-band channel cushion as a group; `turn` rotates the stitched face (about z) from +y. `under`: 'tan' = the seats' cloth underside, which shows as a band a centimetre high below the vinyl (3104, 3105, 3106); 'cream' = the plain back of the seat backs inside its black border (3112) */
-export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, seed = 1, under = null, rEnd }) {
+export function cushion(parent, w, h, len, { channels, turn = 0, flip = false, seed = 1, under = null, rEnd, down }) {
   const g = new THREE.Group(); g.userData.mergeKids = true; const low = under === 'tan' ? 0.010 : 0;
-  const { sheet, side } = channelCushion(w, h - low, len, { channels, flip, seed, rEnd });
+  const { sheet, side } = channelCushion(w, h - low, len, { channels, flip, seed, rEnd, down });
   const tone = ['black', 'grey', 'black'], put = (geo, m) => { if (low) geo.translate(0, low / 2, 0); geo.rotateZ(turn); const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
   if (low) { const b = boxGeo(w - 0.008, low + 0.010, len, { r: 0.0022, tile: 0.4 }), P = b.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, P.getY(i) + 0.0006 * Math.sin(P.getX(i) * 60) + 0.0006); put(b.translate(0, -h / 2 + 0.0050 - low / 2 + 0.0060, 0), _tan ||= new THREE.MeshStandardMaterial({ name: 'cushionUnderside', color: 0x574a37, roughness: 0.95 })).name = 'cushionUnderside'; }
   if (under === 'cream') { const b = boxGeo(w - 0.050, 0.0016, len - 0.050, { r: 0.0007, tile: 0.4 }).translate(0, -h / 2 - 0.0001, 0); g.userData.back = put(b, _cream ||= new THREE.MeshStandardMaterial({ name: 'cushionBack', color: 0xcbbd99, roughness: 0.55 })); g.userData.back.name = 'cushionBack'; g.userData.back.visible = false; }
@@ -62,29 +64,31 @@ export function buildDinette(ctx) {
   const aisle = makeRun(root, '+z', zA);
   const rDrawer = [R.x0 + 0.069, R.x1 - 0.096, 1.707, 1.918];      // the opening: the front laps 12 mm over it all round
   faceFrame(aisle, R.x0 + 0.001, R.x1, K.F + 0.006, base, [rDrawer]).name = 'rearBenchFace';
-  const LT = 0.018, ZS = -0.7000;                                                   // the front bench's lid lies on its box, its edge shows as a strip under the cushion (3104-3106, 3116; user). ZS: behind it the deck is fixed (3115)
+  const LT = 0.018, LAP = 0.0006, ZS = -0.7000;                                                   // the front bench's lid lies on its box, its edge shows as a strip under the cushion (3104-3106, 3116; user), a hair proud of the box and over its upper edge: a joint left open drew a dotted line of light (owner's picture, 2026-12-29). ZS: behind it the deck is fixed (3115)
   faceFrame(aisle, Fr.x0, X1, K.stepTop - 0.025, base - LT - 0.0003, [CONVERTER.hole]).name = 'frontBenchFace';      // runs on behind the step's rounded edge: no dark slit there
-  slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.045, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
+  slab(aisle, [Fr.x0, K.F + 0.006, -0.019], [Fr.x0 + 0.050, K.stepTop - 0.025, 0], ply(), { grain: 'y' }).name = 'frontBenchCorner';      // it reaches the floor in the 3 cm between the bench's corner and the step (3095)
   for (const [b, x1] of [[R, R.x1], [Fr, X1]]) {
     const isR = b === R, tx = isR ? b.x1 - 0.019 : b.x0;                                    // table-facing panel
     slab(root, [tx, deckY, zW], [tx + 0.019, isR ? base : base - LT - 0.0003, zA - 0.019], ply(), { grain: 'y' });      // its grain stands upright (3095)
     slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'y' });
     // seat deck: raw birch on both benches, a wood edge on its table side (3110, 3115); behind the front bench's lid it is fixed
     slab(root, [isR ? b.x0 + 0.001 : b.x0 + 0.0020, base - LT, zW + 0.002], [isR ? b.x1 - 0.019 : x1 - 0.001, base, isR ? zA - 0.019 : ZS - 0.0010], lmat('birch'), { cast: false, grain: 'z' }).name = 'benchDeck';
-    if (!isR) slab(root, [b.x0, base - LT, zW + 0.002], [b.x0 + 0.0021, base - 0.0002, ZS - 0.0010], ply(), { cast: false, grain: 'z' });
+    if (!isR) slab(root, [b.x0 - LAP, base - LT - 0.0014, zW + 0.002], [b.x0 + 0.0021, base - 0.0002, ZS - 0.0006], ply(), { cast: false, grain: 'z' });
     solid(app, [b.x0, K.F, zW], [x1, K.seatTop, zA]);
   }
 
   // ---------------------------------------------------------------- white beads in the joints, the moulding on the front wall, the strips that hold the seat backs, the bars that carry the table as a bed
-  { const parts = [], box = (a, b) => parts.push([new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]), a.map((v, i) => (v + b[i]) / 2)]), BR = 0.0032, WX = K.bulkX, up = (x, z, y0, y1) => parts.push([new THREE.CylinderGeometry(BR, BR, y1 - y0, 8, 1, true), [x, (y0 + y1) / 2, z]]);
+  { const parts = [], seams = [], box = (a, b) => parts.push([new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]), a.map((v, i) => (v + b[i]) / 2)]), BR = 0.0032, WX = K.bulkX, up = (x, z, y0, y1) => { parts.push([new THREE.CylinderGeometry(BR, BR, y1 - y0, 8, 1, true), [x, (y0 + y1) / 2, z]]); seams.push([[x, y0, z], [x, y1, z]]); };
     parts.push([boxGeo(0.0050, 0.0100, K.bedPostZ - zW - 0.0045, { r: 0.0018 }), [WX - 0.0021, 2.1750, (K.bedPostZ + zW + 0.0045) / 2]]);                 // moulding across the front wall above the seat, as far as the post of the bed opening (3104, 3105, 3109, 3115)
     box([WX - 0.0022, base, zW + 0.0045], [WX + 0.0005, 2.1702, zW + 0.0140]); box([K.bathX1 - 0.0005, base, zW + 0.0045], [K.bathX1 + 0.0022, 3.0640, zW + 0.0140]);      // corner strips: below the moulding (3109), and the wall with the clock up to the cabinet (3102, 3077)
-    const along = (pts) => parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, 'centripetal'), pts.length > 2 ? 14 : 1, BR, 8), [0, 0, 0]]);
-    along([[Fr.x0 + 0.0170, K.stepTop + 0.0018, zA + 0.0020], [WX - 0.0010, K.stepTop + 0.0018, zA + 0.0020]]);                                                                        // front bench on the step (3106)
-    for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018; along([[X, deckY + 0.0018, zW + 0.006], [X, deckY + 0.0018, zA - 0.130], [X, deckY + 0.0018, zA - 0.020], [X, deckY - 0.0010, zA - 0.0060], [X, deckY - 0.0120, zA + 0.0020]]); up(X, zW + 0.0062, deckY, base - 0.051); }      // both benches on the platform and in the corners at the wall (3095, 3104, 3110)
-    for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018, Z = PROP.z + 0.0018, y = K.F + 0.0060; up(X, Z, y, deckY - 0.029); along([[X, y + 0.0018, Z], [x + q * PROP.w, y + 0.0018, Z]]); }      // in the corner beside the boards that carry the platform, and along their feet (3104, 3095)
-    up(Fr.x0 + 0.0465, zA + 0.0020, K.F + 0.006, K.stepTop - 0.030); up(WX - 0.0020, zA + 0.0020, K.stepTop, base - LT);                                                              // beside the bench's corner from the floor to the step (3095); the bench's face at the front wall (3104)
-    const m = new THREE.Mesh(mergeAt(parts), lmat('jointBead')); m.name = 'dinetteBeads'; m.receiveShadow = true; root.add(m);
+    const end = (...q) => parts.push([new THREE.SphereGeometry(BR, 8, 6), q]), along = (a, b) => { parts.push([new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...b)), 1, BR, 8), [0, 0, 0]]); end(...a); end(...b); seams.push([a, b]); };
+    const NR = 0.0149, nose = new THREE.Curve(); nose.getPoint = (t, v = new THREE.Vector3()) => { const a = Math.PI / 2 - t * 1.62; return v.set(0, Math.sin(a) * (NR + 0.0018), Math.cos(a) * (NR + 0.0018)); };      // over the platform's round front edge, down to the middle of its front (3104, 3095)
+    along([Fr.x0 + 0.0170, K.stepTop + 0.0018, zA + 0.0020], [WX - 0.0010, K.stepTop + 0.0018, zA + 0.0020]);                                                                        // front bench on the step (3106)
+    for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018; along([X, deckY + 0.0018, zW + 0.006], [X, deckY + 0.0018, zA - NR]); parts.push([new THREE.TubeGeometry(nose, 12, BR, 8), [X, deckY - NR, zA - NR]]); { const e = nose.getPoint(1); end(X, deckY - NR + e.y, zA - NR + e.z); } up(X, zW + 0.0062, deckY, base - 0.051); }      // both benches on the platform and in the corners at the wall (3095, 3104, 3110)
+    for (const [x, q] of [[R.x1, 1], [Fr.x0, -1]]) { const X = x + q * 0.0018, Z = PROP.z + 0.0018, y = K.F + 0.0060; up(X, Z, y, deckY - 0.029); along([X, y + 0.0018, Z], [x + q * PROP.w, y + 0.0018, Z]); }      // in the corner beside the boards that carry the platform, and along their feet (3104, 3095)
+    up(Fr.x0 + 0.0462, zA + 0.0018, K.F + 0.006, K.stepTop - 0.030); up(WX - 0.0020, zA + 0.0020, K.stepTop, base - LT);                                                              // beside the bench's corner from the floor to the step (3095); the bench's face at the front wall (3104)
+    const m = new THREE.Mesh(mergeAt(parts), lmat('jointBead')); m.name = 'dinetteBeads'; DINETTE.beads = seams;      // from where to where each runs (tests/joints.test.mjs)
+    m.receiveShadow = true; root.add(m);
     // short strips of tan webbing, stapled to both end walls behind the seat backs: they show when the backs lie in the bed (3102, 3109, 3105)
     const TX = [[K.bathX1, 1, -0.348, 2.3475], [K.bathX1, 1, -1.095, 2.3455], [WX, -1, -0.326, 2.3560], [WX, -1, -1.076, 2.3600]], tape = new THREE.Mesh(mergeAt(TX.map(([x, q, z, y]) => [new THREE.BoxGeometry(0.0016, 0.095, 0.025), [x + q * 0.0008, y, z]])), new THREE.MeshStandardMaterial({ name: 'backWebbing', color: 0xb0a274, roughness: 0.85 })); tape.name = 'backWebbing'; tape.receiveShadow = true; root.add(tape);
     const st = new THREE.Mesh(mergeAt(TX.flatMap(([x, q, z, y]) => [-0.037, 0.001, 0.038].map((d) => [new THREE.BoxGeometry(0.0006, 0.0013, 0.0150), [x + q * 0.0018, y + d, z]]))), mat('steelGalv')); st.receiveShadow = true; root.add(st);
@@ -94,16 +98,13 @@ export function buildDinette(ctx) {
   // ---------------------------------------------------------------- rear bench aisle face: the drawer's front lies on the panel like the doors, all its thickness proud (3104; user); its round register is in furnace.js
   drawer({ run: aisle, x0: rDrawer[0] - 0.012, x1: rDrawer[1] + 0.012, y0: rDrawer[2] - 0.012, y1: rDrawer[3] + 0.012, depth: 0.36, id: 'dinette.benchDrawer', label: 'Dinette bench drawer', group: G });
 
-  // ---------------------------------------------------------------- three round speakers: two on the front bench's table side (3095, 3104), one on the rear bench's opposite them (5576, 3104): flat matte
-  // discs 15.5 cm across with a slightly raised rim and four small screws; the lower one of the pair is turned by an eighth. Beside them a tall black plate with a green light (3095)
-  { const SR = 0.0775, disc = new THREE.LatheGeometry([[0.0002, 0.0036], [SR - 0.0050, 0.0036], [SR - 0.0040, 0.0050], [SR - 0.0012, 0.0046], [SR, 0.0030], [SR, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 56).rotateX(Math.PI / 2), head = new THREE.CylinderGeometry(0.0023, 0.0029, 0.0016, 12).rotateX(Math.PI / 2);
-    const at = [[Fr.x0, -1, 1.8765, 0.785], [Fr.x0, -1, 1.7205, 0.14], [R.x1, 1, 1.8765, 0.785]], zs = zA - 0.112;
-    const all = (g, off) => mergeAt(at.flatMap(([x, s, y, turn]) => off(turn).map(([u, v, w]) => [g, [x + s * w, y + v, zs - s * u], [0, s * Math.PI / 2, 0]])));
-    const q = new THREE.Mesh(all(disc, () => [[0, 0, 0]]), lmat('blackMatte')), sc = new THREE.Mesh(all(head, (a) => [0, 1, 2, 3].map((k) => [Math.cos(a + k * Math.PI / 2) * 0.0665, Math.sin(a + k * Math.PI / 2) * 0.0665, 0.0042])), mat('steelGalv')); q.name = 'dinetteSpeakers'; q.castShadow = q.receiveShadow = sc.receiveShadow = true; root.add(q, sc);
-    ctx.dinetteSpeakers = at.map(([x, s, y]) => { const o = new THREE.Object3D(); o.position.set(x + s * 0.004, y, zs); root.add(o); return o; }); }
+  // ---------------------------------------------------------------- on the benches' table sides: a speaker, the same as by the bed, and below it a round vent of the kind in the aisle's faces, with screws; opposite them,
+  // on the rear bench, another vent (owner, 2026-12-29; 3095 brightened shows the slats and three screws, 3104 the rear bench's shiny rim, 3116 speaker and vent from behind: no duct leads to that one)
+  { const zs = zA - 0.112, y = 1.8765, SR = 0.0775 / 0.0740, g = speakerGeo(), sp = new THREE.Group(); sp.position.set(Fr.x0 - 0.0006, y, zs); sp.rotation.set(0, -Math.PI / 2, 0.07 * Math.PI); sp.scale.setScalar(SR); sp.name = 'dinetteSpeaker'; sp.userData.static = true;
+    for (const [q, m] of [[mergeAt([[g.ring, [0, 0, 0]], [g.cone, [0, 0, 0]]]), speakerMesh()], [g.screws, mat('steelGalv')]]) { const k = new THREE.Mesh(q, m); k.receiveShadow = true; sp.add(k); } root.add(sp); ctx.dinetteSpeakers = [sp];
+    for (const [x, s, h] of [[Fr.x0, -1, 1.7205], [R.x1, 1, 1.8765]]) { const v = roundVent(0.0705, { slant: -0.75, screws: [1 / 6, 5 / 6, 1.5], head: mat('steelGalv') }); v.name = 'benchVent'; v.position.set(x, h, zs); v.rotation.y = s * Math.PI / 2; root.add(v); } }
   const tside = makeRun(root, '-x', Fr.x0);                                                 // local x = world z
-  { const px = zA - 0.239, p = plate(0.070, 0.119, 0.0045, 0.003, lmat('black')); p.position.set(px, 1.8875, 0.0045); tside.add(p);
-    const led = new THREE.Mesh(new THREE.CircleGeometry(0.0015, 14), new THREE.MeshStandardMaterial({ color: 0x021a06, emissive: 0x00ff18, emissiveIntensity: 0.03 })); led.position.set(px + 0.010, 1.8550, 0.0048); tside.add(led); }
+  outlet(app, tside, zA - 0.239, 1.8875, { id: 'outlet.dinette', label: 'Dinette outlet (GFCI)', group: G });
 
   // ---------------------------------------------------------------- front bench aisle face: the converter's one-piece black panel (converter.js)
   converterPanel(ctx, aisle);
@@ -119,11 +120,11 @@ export function buildDinette(ctx) {
   const lidG = new THREE.Group(); lidG.name = 'frontSeat'; root.add(lidG); let lid;
   { const [lx0, lx1, lz0, lz1] = [Fr.x0 + 0.0020, X1 - 0.0010, ZS, zA - 0.0020], sh = new THREE.Shape([[lx0, -lz1], [lx1, -lz1], [lx1, -lz0], [lx0, -lz0]].map((q) => new THREE.Vector2(...q))); sh.holes.push(new THREE.Path().absarc(Fr.x0 + 0.034 + 0.030, -(ZS + 0.236), 0.0125, 0, Math.PI * 2, true));
     const g = new THREE.ExtrudeGeometry(sh, { depth: LT, bevelEnabled: false, curveSegments: 14 }).rotateX(-Math.PI / 2).translate(0, base - LT, 0); boxProjectUV(g, 0.6, { grainAxis: 'z' }); lid = new THREE.Mesh(g, lmat('birch')); lid.castShadow = lid.receiveShadow = true; lid.name = 'frontSeatLid'; lid.userData.lid = 'dinette.frontSeatLid'; lidG.add(lid);
-    const edge = new THREE.Mesh(mergeAt([[boxGeo(X1 - 0.0007 - Fr.x0, LT + 0.0004, 0.0140, { grain: 'x' }), [(Fr.x0 + X1 - 0.0007) / 2, base - LT / 2, zA - 0.0070]], [boxGeo(0.0140, LT + 0.0004, lz1 - lz0 - 0.0117, { grain: 'z' }), [Fr.x0 + 0.0070, base - LT / 2, (lz0 + lz1) / 2 - 0.00615]]]), ply()); edge.castShadow = edge.receiveShadow = true; edge.name = 'frontSeatLidEdge'; lidG.add(edge); }
+    const edge = new THREE.Mesh(mergeAt([[boxGeo(X1 - 0.0007 - Fr.x0 + LAP, LT + 0.0016, 0.0140 + LAP, { grain: 'x' }), [(Fr.x0 + X1 - 0.0007 - LAP) / 2, base - LT / 2 - 0.0006, zA - 0.0070 + LAP / 2]], [boxGeo(0.0140 + LAP, LT + 0.0016, lz1 - lz0 - 0.0117, { grain: 'z' }), [Fr.x0 + 0.0070 - LAP / 2, base - LT / 2 - 0.0006, (lz0 + lz1) / 2 - 0.00615]]]), ply()); edge.castShadow = edge.receiveShadow = true; edge.name = 'frontSeatLidEdge'; lidG.add(edge); }
   { // the raw wood frame round the opening that carries it, 4.5 cm high, less over the breakers' bay (3115-3117)
     const y1 = base - LT, y0 = y1 - 0.045, [x0, x1, z0, z1] = [Fr.x0 + 0.0192, X1 - 0.0010, ZS - 0.0360, zA - 0.0192], [ix0, ix1, iz0, iz1] = [0.7640, 1.2660, ZS + 0.0020, -0.2360];
     for (const [a, b, lift] of [[[x0, z0], [x1, iz0], 0], [[x0, iz1], [x1, z1], 0.0165], [[x0, iz0], [ix0, iz1], 0], [[ix1, iz0], [x1, iz1], 0]]) slab(root, [a[0], y0 + lift, a[1]], [b[0], y1, b[1]], lmat('birch'), { cast: false }).name = 'frontSeatFrame'; }
-  const BL = 0.945, backs = [cushion(root, BH, BT, BL, { channels: 5, turn: -Math.PI / 2, seed: 8, under: 'cream', rEnd: 0.038 }), cushion(root, BH, BT, BL, { channels: 5, turn: Math.PI / 2, seed: 11, under: 'cream', rEnd: 0.038 })];      // five channels each, their ends boxier than the seats' (3102, 3104)
+  const BL = 0.945, backs = [cushion(root, BH, BT, BL, { channels: 5, turn: -Math.PI / 2, seed: 8, under: 'cream', rEnd: 0.038, down: 0.046 }), cushion(root, BH, BT, BL, { channels: 5, turn: Math.PI / 2, seed: 11, under: 'cream', rEnd: 0.038, down: 0.046 })];      // five channels each, their ends boxier than the seats': round at the front, then straight to the back (3102, 3104; owner, 2026-12-29: "this shape is looking pretty odd")
   const upY = K.seatTop + BH / 2 - 0.012;
   const up = [{ x: R.x0 + 0.078, y: upY, rz: 0.11 }, { x: X1 - 0.078, y: upY, rz: -0.11 }];
   const tableW = tableX[1] - tableX[0];

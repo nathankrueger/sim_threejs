@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { matTiled } from '../../../core/materials.js';
 import { K, lmat, boxGeo, makeRun, faceFrame, flamePanel, hollowBox, hingedDoor, tipDoor, slab, mergeAt, ceilWall, topBead } from '../kit.js';
+import { speakerGeo, speakerMesh } from '../speaker.js';
 import { E, P, zW, zIn, CLOSET_X, CLOSET_Z, CUBBY_X, CUBBY_TOP, LEDGE_Z, TV_BOX, ledgeOak, place } from './common.js';
 
 // cubby under the TV (passenger, 3083, 3089, 3090): stands above the mattress,
@@ -44,17 +45,4 @@ export function buildCloset({ root }) {
   place(root, mergeAt([[boxGeo(x1 - E - 0.014, 0.0105, 0.0050, { r: 0.0018, tile: 0.5 }), [(E + x1 - 0.014) / 2, 2.536, -zW + 0.0022]], [boxGeo(0.0095, 2.531 - P, 0.0030, { tile: 0.5 }), [E + 0.0060, (P + 2.531) / 2, -zW + 0.0012]]]), bead, 'closetMoulding').castShadow = false;
   topBead(root, [[E, -z], [x1, -z], [x1, -zW + 0.001]]);      // the pale bead where face and side meet the ceiling (3081, 3085; user). Nothing hangs in the closet behind the opening's upper edge (user)
   hingedDoor({ run, x0: hole[0] - 0.010, x1: hole[1] + 0.010, y0: hole[2] - 0.010, y1: hole[3] + 0.010, hinge: 'right', over: 0.010, catches: 'side', id: 'bed.closet', label: 'Cabover closet (driver side)', group: 'Bed', pull: { vertical: true } });
-}
-
-/** The round black speaker: a glossy flange 2 cm wide with four sunk screws (three can be counted in 3079) round a domed grille of perforated metal. Faces +z. */
-function speakerGeo() {
-  const V = (r, y) => new THREE.Vector2(r, y), turn = (p, n) => new THREE.LatheGeometry(p.map(([r, y]) => V(r, y)), n).rotateX(Math.PI / 2);
-  const ring = turn([[0.0530, 0.0006], [0.0532, 0.0030], [0.0545, 0.0042], [0.0700, 0.0046], [0.0728, 0.0036], [0.0740, 0.0014], [0.0740, 0]].reverse(), 44), cone = turn([[0, 0.0104], [0.0170, 0.0099], [0.0330, 0.0080], [0.0450, 0.0052], [0.0533, 0.0022]].reverse(), 32), uv = cone.attributes.uv, P = cone.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, P.getX(i) / 0.0168, P.getY(i) / 0.0168); { const u = ring.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.5, 0.5); }      // the flange takes one dark dot of the sheet's picture
-  const head = turn([[0, 0.0012], [0.0010, 0.0003], [0.0024, 0.0010], [0.0036, 0.0006], [0.0038, 0]].reverse(), 12); return { ring, cone, screws: mergeAt([0.18, 0.68, 1.18, 1.68].map((a) => [head, [Math.cos(a * Math.PI) * 0.0630, Math.sin(a * Math.PI) * 0.0630, 0.0043]])) };
-}
-/** its perforated sheet: staggered round holes 2.1 mm apart, a picture that turns even grey-black with distance */
-function speakerMesh() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#151617'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#040404'; for (let j = 0; j < 9; j++) for (let i = -1; i < 9; i++) { g.beginPath(); g.arc((i + (j % 2 ? 0.5 : 0)) * 16, j * 16, 5.2, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ name: 'speakerMesh', color: 0x6a6a6a, map: t, roughness: 0.72 });
 }
