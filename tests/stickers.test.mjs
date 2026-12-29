@@ -31,3 +31,15 @@ test('nothing raised stands on a sticker', { timeout: 200000 }, async (t) => {
   const bad = r.flatMap((q) => Object.entries(q.by).filter(([k, [share]]) => share > 0.02 && !NEAR.test(`${q.name} < ${k}`)).map(([k, [share, mm]]) => `${q.name} < ${k}: ${Math.round(share * 100)} % of the sticker, up to ${mm} mm above it`));
   console.log(`   ${r.length} stickers looked at`); assert.ok(r.length > 40, 'stickers found'); assert.deepEqual([...new Set(bad)], []);
 });
+
+// "light sits next to fan not on top of it" (owner, 2026-12-29): the bath's lamp lay 3.5 cm over the plate of the fan. What is screwed to the ceiling has its own piece of it: lamps, fans' plates, the air conditioner, the skylight's frame
+test('lamps, fans and all else on the ceiling lie beside each other, never on each other', { timeout: 100000 }, async (t) => {
+  const rig = await openRig('&nophoto&nogi&noprobe&nomirror&noao&q=low&nomerge&only=camperExterior,camperInterior'); t.after(() => rig.close());
+  const r = await rig.page.evaluate(async () => {
+    const app = window.__app, THREE = await import('/tests/three.mjs'); app.root.updateMatrixWorld(true); const inv = app.root.matrixWorld.clone().invert(), L = [], b = new THREE.Box3(), mm = (v) => Math.round(v * 1000);
+    app.root.traverse((o) => { if (!/^(twinDome|fanGarnish\..*|acCeilingHousing|hekiInnerFrame)$/.test(o.name)) return; const box = new THREE.Box3(); o.traverse((q) => { if (q.isMesh && !q.material.transparent) box.union(b.setFromObject(q, true).applyMatrix4(inv)); }); L.push({ name: `${o.name} at ${((box.min.x + box.max.x) / 2).toFixed(2)}, ${((box.min.z + box.max.z) / 2).toFixed(2)}`, box }); });
+    const bad = [], near = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i].box, B = L[j].box, gap = Math.max(A.min.x - B.max.x, B.min.x - A.max.x, A.min.z - B.max.z, B.min.z - A.max.z); if (A.min.y > B.max.y + 0.05 || B.min.y > A.max.y + 0.05) continue; if (gap < 0) bad.push(`${L[i].name} lies ${mm(-gap)} mm over ${L[j].name}`); else if (gap < 0.03) near.push(`${L[i].name} and ${L[j].name}: ${mm(gap)} mm apart`); }
+    return { n: L.length, names: L.map((q) => q.name), bad, near };
+  });
+  console.log(`   ${r.n} fittings; close neighbours: ${r.near.join('; ') || 'none'}`); assert.ok(r.n >= 10, r.names.join(', ')); assert.deepEqual(r.bad, []);
+});

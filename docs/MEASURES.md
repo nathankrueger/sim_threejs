@@ -171,6 +171,7 @@ The old model had the floor 9 cm lower and the ceiling flat at 3.337. Inside pho
 | Side windows over the bed, inside | stays: elbow y 2.920, tube 12 mm thick, 17.2 cm long; grey board behind the valance ends at y 2.964 | 3079, 3083, 3088, 3089 | A |
 | Main fan | x -1.330, z 0.245 | 3067, 3076, 5614 | A |
 | Bath fan | x -1.470, z -0.875; its lid a wedge, 38 cm long, 7 cm high toward the rear, 2.5 cm at the hinge in front, on a curb 3 cm high; bed of sealant straight, its inner edge at the roof's step | 3073, 3075; 5614, 5683, 8489 | B |
+| Bath lamp | right beside the fan's plate (42.5 cm wide), 3 mm from it; x -1.1975, z -0.86 | 3073, 3074, 3075 drawn beside them; owner | A |
 | Cover of the air conditioner on the roof | x -0.36 to 0.71 (middle 0.175), 74 cm wide; top level at y 3.72 from x -0.27 to 0.37, 3.70 at 0.47, 3.65 at 0.55, 3.57 at 0.63; rear face leans 9 cm over the last 10 cm of height; three rows of holes at y 3.605, 3.63, 3.655; DOMETIC on both sides, middle x 0.34, y 3.63 | 5546, 9458, 5683 within 3 cm; footprint 5614 | A |
 | Solar panels, top of the frame | across: x -1.10 to -0.43, y 3.502; the long ones x -0.35 to 1.13, inner edge (z 0.46) y 3.505 at the rear and 3.530 in front, outer edge (z 1.105) 3.348 and 3.373 | 5546, 9458, 5683 within 2 cm | A |
 | Range hood's outlet | x -0.272 to 0.053, y 2.933 to 3.084, at its lower edge 4.5 cm deep in the middle and 3 cm at the ends, upper corners rounded by 3.4 cm, under it a box down to 2.910 | 9458, 5546, 2824 within 1 cm; its bulge 3128 | A |

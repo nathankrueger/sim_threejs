@@ -109,7 +109,7 @@ export function buildLights(ctx) {
     const w = OPENINGS.windows[key];
     L['gooseneck' + side] = bedReader(side < 0 ? 'int.readerBedLeft' : 'int.readerBedRight', `Bed reading light (${side < 0 ? 'driver' : 'passenger'})`, side, [w.x[1] + 0.085, w.y[1] - 0.092]);
   }
-  L.bath = dome('int.bath', 'Bathroom light', [-1.235, ceilAt(-0.86) - 0.0015, -0.86], { rotY: Math.PI / 2, roll: -Math.atan(M.fall), intensity: 0.8, distance: 3 });
+  L.bath = dome('int.bath', 'Bathroom light', [OPENINGS.roof.bathFan.x + 0.2125 + 0.0030 + 0.0570, ceilAt(-0.86) - 0.0015, -0.86], { rotY: Math.PI / 2, roll: -Math.atan(M.fall), intensity: 0.8, distance: 3 });
   ctx.lights = L;
 
   let had = true;
