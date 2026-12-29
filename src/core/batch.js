@@ -166,7 +166,7 @@ export function installBatches(app, { least = 2 } = {}) {
     /** These are drawn by themselves, for the shape alone (outline.js): corners and triangles, which the page has kept. `on = false` for it fetched everything back from the chip at the first touch of the mouse,
      *  60 MB in a fifth of a second, and kept it (2026-12-29) */
     single(list, draw) {
-      const was = one, swapped = []; one = false; for (const o of list) o.traverse((q) => { if (q._part && !q._part.off) { swapped.push([q, q.geometry]); q.geometry = outlineOf(q.geometry); } });
+      const was = one, swapped = new Map(); one = false; for (const o of list) o.traverse((q) => { if (q._part && !q._part.off && !swapped.has(q)) { swapped.set(q, q.geometry); q.geometry = outlineOf(q.geometry); } });      // (a part and the group it stands in may both be in the list)
       try { draw(); } finally { one = was; for (const [q, g] of swapped) q.geometry = g; }
     },
     fine: true, sorted: false, lod: true, batches, table, parts: total, left: 0, order,

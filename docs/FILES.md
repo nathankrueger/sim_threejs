@@ -445,6 +445,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [geomfast.test.mjs](../tests/geomfast.test.mjs): src/core/geomfast.js gives what three.js gives, bit for bit. No browser needed.
 - [governor.test.mjs](../tests/governor.test.mjs): The governor against made-up graphics chips: a picture takes `own` seconds of the processor and the shapes, and `px` seconds of the pixels at full size; `light` halves the pixels' part.
 - [heki.test.mjs](../tests/heki.test.mjs): The skylight's bow (src/camper/exterior/heki-motion.js): it rests on a knob, drops under it, and arms that keep their length push the lid up while the pegs run in their guide. In plain numbers, without a browser.
+- [highlight.test.mjs](../tests/highlight.test.mjs): The highlight round the part one points at borrows the parts for a moment (batch.js, single()). It has to give every one of them back as it was.
 - [inside.test.mjs](../tests/inside.test.mjs): No part is inside out. A closed piece whose triangles are wound the wrong way shows its far inner wall instead of its skin.
 - [intrusions.test.mjs](../tests/intrusions.test.mjs): Nothing that belongs outside (compartment boxes, tanks, hardware) may poke into the living space, and nothing from the living space may poke out through the shell.
 - [joints.test.mjs](../tests/joints.test.mjs): The fronts along the aisle are closed: boards that touch in reality touch here too.

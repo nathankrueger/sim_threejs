@@ -109,9 +109,9 @@ function chunksOf(g) {
   if (g.userData.chunks) return g.userData.chunks;
   const pos = g.attributes.position, idx = g.index, n = (idx ? idx.count : pos.count) / 3, out = [];
   for (let s = 0; s < n; s += CHUNK) {
-    const e = Math.min(n, s + CHUNK), box = new THREE.Box3();
-    for (let t = s * 3; t < e * 3; t++) box.expandByPoint(_a.fromBufferAttribute(pos, idx ? idx.getX(t) : t));
-    box.expandByScalar(1e-4); out.push([s, e, box]);
+    const e = Math.min(n, s + CHUNK); let x0 = 1 / 0, y0 = 1 / 0, z0 = 1 / 0, x1 = -1 / 0, y1 = -1 / 0, z1 = -1 / 0;
+    for (let t = s * 3; t < e * 3; t++) { const i = idx ? idx.getX(t) : t, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    out.push([s, e, new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)).expandByScalar(1e-4)]);
   }
   return (g.userData.chunks = out);
 }
@@ -134,6 +134,8 @@ function chunkedRaycast(raycaster, hits) {
     }
   }
 }
+
+chunkedRaycast.ahead = chunksOf;      // raychunks.js makes them beforehand
 
 /** Give every heavy mesh under root the chunked raycast. Safe for any static-geometry mesh. */
 export function acceleratePicking(root, minTris = 400) {

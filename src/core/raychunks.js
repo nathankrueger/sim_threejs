@@ -14,8 +14,8 @@ function boxes(g, n) {
 const boxed = (o) => { const g = o.geometry, m = o.material, P = g?.attributes.position, n = g?.index ? g.index.count : P?.count || 0; return m && n >= BIG * 3 && !Array.isArray(m) && !o.isSkinnedMesh && !g.morphAttributes.position && P.usage === THREE.StaticDrawUsage && P.array?.length ? n : 0; };
 /** All boxes made beforehand, a few milliseconds at a time (`pause` lets others have their turn). Made at the first look they stopped the picture just when the mouse moved for the first time */
 export async function boxesAhead(root, pause) {
-  const list = []; root.traverse((o) => { if (o.isMesh && boxed(o)) list.push(o); }); let t = performance.now(), made = 0;
-  for (const o of list) { const n = boxed(o); if (!n) continue; boxes(o.geometry, n); if (o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); made++; if (performance.now() - t > 6) { await pause(); t = performance.now(); } } return made;
+  const list = []; root.traverse((o) => { if (o.isMesh && (o.raycast.ahead ? o.geometry.attributes.position : boxed(o))) list.push(o); }); let t = performance.now(), made = 0;      // `ahead`: the merged shells have boxes of their own (truck/merge.js)
+  for (const o of list) { if (o.raycast.ahead) o.raycast.ahead(o.geometry); else { const n = boxed(o); if (!n) continue; boxes(o.geometry, n); } if (o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); made++; if (performance.now() - t > 6) { await pause(); t = performance.now(); } } return made;
 }
 THREE.Mesh.prototype.raycast = function (caster, hits) {
   const g = this.geometry, m = this.material, P = g?.attributes.position, n = g?.index ? g.index.count : P?.count || 0;
