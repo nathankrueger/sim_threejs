@@ -4,7 +4,7 @@
 // at once: is it in the picture? could it be seen through that window? does any of it face the camera? The triangles stay the same, only their order in the
 // part changes, and what is left out would not have painted a single pixel: the picture is the same (scripts/lossless.mjs, column `patches`).
 //
-// The sorting is done on another core (patchworker.js): on computers while the page waits for its shaders, on phones and small ones after it has opened; until a part is sorted it is drawn whole, as before.
+// The sorting is done on another core (patchworker.js): as soon as the page has opened, on phones and small computers a little later; until a part is sorted it is drawn whole, as before.
 // Whole they stay for the sun's and the lamps' shadows, and while Explode moves every corner about.
 
 import * as THREE from 'three';

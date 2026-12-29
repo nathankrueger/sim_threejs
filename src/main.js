@@ -158,13 +158,11 @@ await rest(30); lap('slim');
 tryStep('twosided', () => splitTwoSided(app), { when: !params.has('nosplit') });
 tryStep('batch', () => installBatches(app), { when: !params.has('nobatch'), as: 'batches' });
 tryStep('one', () => { shareShaders(app); evenCorners(app); }, { when: !params.has('nolz'), as: 'one shader' });
-// What was left for after the opening and then fell on the first look about (owner, 2026-12-29) is done here, while the page only waits: the boxes by which the mouse finds what it points at, and (as soon as the
-// graphics driver has its programs) the sorting of the big parts on another core. Phones and small computers have neither the memory nor a core to spare: there the sorting comes afterwards, as before
-const pointing = boxesAhead(app.root, pause).catch((e) => console.warn('[pointing]', e.message)), early = !phone && !attempt.level && navigator.hardwareConcurrency > 4 && !params.has('nopatch') && app.batch;
+// What was left for after the opening and then fell on the first look about (owner, 2026-12-29) is done here, while the page only waits: the boxes by which the mouse finds what it points at
+const pointing = boxesAhead(app.root, pause).catch((e) => console.warn('[pointing]', e.message));
 const heads = headSpaceBeside(app).catch((e) => console.warn('[headspace]', e.message));      // fills the time in which the page only waits for the graphics driver
 const sent = phone ? freeAsSent(app) : null, some = sendEarly(app, heat.done, sent).catch((e) => console.warn('[warmup]', e.message));
 allHands(); await heat.done; await some;                                                        // the rest of the list, if the rig was built faster than the driver compiles
-if (early) tryStep('patches', () => patchUp(app), { as: '' });      // not before: beside the driver's own work it made the page open half a second later
 try { await app.photoEnv?.lit; } catch (e) { console.warn('[photoenv] no light from the photo:', e.message); } lap('list and light');
 heat.compiling = true;
 try { // as long as programs go on being finished, it waits
@@ -186,7 +184,8 @@ window.__loadSeconds = (Date.now() - performance.timeOrigin) / 1000; console.inf
 window.__ready = true; stage('first pictures'); report(app);
 
 // ---------------------------------------------------------------- 5. what can wait
-const sortUp = () => { if (!early && !params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, 1500); };
+// the sorting of the big parts, on another core: a computer with cores to spare begins at once. (During loading it took the driver's cores away: half a second to a second more)
+const sortUp = () => { if (!params.has('nopatch')) setTimeout(() => { try { patchUp(app); } catch (e) { console.warn('[patches]', e.message); } }, phone || attempt.level || !(navigator.hardwareConcurrency > 4) ? 1500 : 0); };
 if (attempt.level) gi.then(() => Promise.resolve(app.gi?.full).catch(() => {})).finally(sortUp); else sortUp();      // little memory: one thing after the other, the lamps' light first
 setTimeout(() => stage('open'), 8000);
 if (!attempt.level) setTimeout(() => prepareAudio(() => rest(120)), 5000);
