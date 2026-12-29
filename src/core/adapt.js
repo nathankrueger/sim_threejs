@@ -6,6 +6,7 @@ import { Governor } from './governor.js';
 import { recall, remember } from './remember.js';
 
 let calm = 0;      // seconds in which nothing changed
+let programs = -1; const own = (app) => { const n = app.renderer.info.programs.length, late = programs >= 0 && n !== programs; programs = n; return late || !!app.probes?.busy?.(); };      // is the page busy with something it does only once?
 export function adapt(app, rawDt) {
   // a good device that has rested has cooled down: it gets everything back meanwhile. Nobody sees it happen: the picture on the screen stays, only the buffers for the next one change
   calm = app.still?.calm > 40 ? calm + Math.min(rawDt, 1) : 0; if (calm > 6 && app._governor?.able && !app.measuring && !app.sharp?.busy && !app._fixedRes && (app._pr < app._prBase - 0.01 || app._light)) { app.still.quiet = !app._light; app._governor.fresh(); }
@@ -15,7 +16,7 @@ export function adapt(app, rawDt) {
     if (light !== !!app._light) app.setLight(light); else app.composer.setPixelRatio(pr * (app._boost || 1));
   };
   app._governor ||= new Governor({ max: app._prMax, base: app._prBase, light: !!app._light, set, able: knows('able', 90, app.quality), proven: () => remember('able', [Date.now(), app.quality]) });
-  app._governor.max = app._prMax; app._governor.step(rawDt);
+  app._governor.max = app._prMax; app._governor.step(rawDt, own(app));
 }
 
 /** was this noted on this device, for this quality, in the last days? */

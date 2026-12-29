@@ -23,3 +23,11 @@ test('a good device that gets hot, again and again, stays at four fifths of the 
 test('and has everything back two minutes after it has cooled down, however often it was hot before', () => { const r = warm(0.004, 0.025, (t) => (t > 60 && t < 700 ? 2.5 : 1), { secs: 830 }); assert.ok(r.log.length > 2, 'it never went down, so this proved nothing'); assert.ok(r.pr > 1.49 && !r.light, JSON.stringify(r.log.slice(-4))); });
 test('after a rest it starts with everything', () => { const r = warm(0.004, 0.025, () => 2.5, { able: true, secs: 200, rests: [[100, 110]] }); assert.ok(r.log.some((q) => q.t < 100 && q.pr < 1.4)); assert.deepEqual(r.at.map(([, pr]) => pr), [1.5]); });
 test('a device that never kept up is no good one: it still gets the light pictures', () => { const r = warm(0.03, 0.24, () => 1, { secs: 120, rests: [[60, 70]] }); assert.ok(!r.known && r.light && r.pr < 1.08, JSON.stringify(r)); });
+// "it start to look jagged and shitty on my macbook which is usually very sharp" (owner, 2026-12-29): the page's own work right after opening, 56 steps for the rooms' reflections and a few late shaders, was taken for a slow chip
+test('the work right after opening is not held against the chip, but a chip that is really slow is still helped', () => {
+  const open = (own, px, first, excuse = true) => { const log = []; let s = { pr: 1.5, light: false }, t = 0, n = 0; const g = new Governor({ max: 1.5, set: (q) => { s = q; log.push([t, q.pr, q.light]); } });
+    while (t < 90) { const more = first[n] || 0, dt = Math.max(1 / 60, own + px * (s.pr / 1.5) ** 2 * (s.light ? 0.5 : 1) + more); t += dt; g.step(dt, excuse && more > 0); n++; } return { log, s }; };
+  for (const extra of [0.015, 0.04, 0.08, 0.15, 0.2]) { const first = [0.3, 0.5, 0.7, ...Array(56).fill(extra)]; assert.deepEqual(open(0.006, 0.024, first).log, [], `steps of ${extra * 1000} ms`); }
+  assert.ok(open(0.006, 0.024, Array(56).fill(0.08), false).log.some((q) => q[2]), 'without the excuse the edges go: this test can tell');
+  const old = open(0.03, 0.24, Array(400).fill(0.1)); assert.ok(old.s.light && old.log[0][0] < 25, `an old chip is helped after ${old.log[0]?.[0].toFixed(0)} s`);
+});

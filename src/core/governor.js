@@ -12,9 +12,12 @@
 export class Governor {
   /** max: the most pixels; base: what counts as full (a phone's 1.5, though its screen has 3). Above it only while pictures stay really quick: more than 43 a second, also with the added pixels.
    *  The full pixel ratio. set({ pr, light }) carries a decision out. able: it has kept up before; proven(): it just showed that it can */
-  constructor({ max, base = max, set, light = false, goal = 1 / 30, able = false, proven = () => {} }) { Object.assign(this, { max, base, set, goal, able, proven, good: 0, pr: base, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, wait: 20, raised: -99, back: false }); }
-  /** dt: how long the last picture took, in seconds. true: something was changed */
-  step(dt) {
+  constructor({ max, base = max, set, light = false, goal = 1 / 30, able = false, proven = () => {} }) { Object.assign(this, { max, base, set, goal, able, proven, good: 0, pr: base, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, wait: 20, raised: -99, back: false, late: 0, excused: 0 }); }
+  /** dt: how long the last picture took, in seconds. own: the page is still busy with something of its own that it does only once (reflections of the rooms, late shaders). Such pictures say nothing about the chip: right
+   *  after opening they cost the owner's M4 its smoothed edges for half a minute (2026-12-29). Nothing is judged then, for fifteen seconds at most. true: something was changed */
+  step(dt, own = false) {
+    if (own) this.late = 3; else if (this.late > 0) this.late--; else this.excused = Math.max(0, this.excused - dt / 4);      // the chip runs a few pictures behind
+    if ((own || this.late > 0) && this.excused < 15) { this.excused += Math.min(dt, 1); this.now += Math.min(dt, 1); this.since = this.n = this.slow = this.ft = 0; return false; }
     if (dt > 3) { this.since = this.n = 0; return dt > 8 && this.fresh(); }                                     // another tab, a computer that slept
     this.now += dt; if (dt > 0.25 && ++this.slow < 4) return false; if (dt <= 0.25) this.slow = 0;        // one slow picture is a hitch, four in a row are a slow chip
     const k = 1 - Math.exp(-dt / 0.9); this.ft = this.ft ? this.ft + (Math.min(dt, 1.5) - this.ft) * k : dt; this.since += dt; this.n++;
