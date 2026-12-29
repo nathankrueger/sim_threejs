@@ -73,7 +73,7 @@ export function buildDinette(ctx) {
     slab(root, [tx, K.F + 0.006, BZ], [tx + 0.019, deckY, zA - 0.019], ply(), { grain: 'y' });
     // seat deck: raw birch on both benches, a wood edge on its table side (3110, 3115); behind the front bench's lid it is fixed
     slab(root, [isR ? b.x0 + 0.001 : b.x0 + 0.0020, base - LT, zW + 0.002], [isR ? b.x1 - 0.019 : x1 - 0.001, base, isR ? zA - 0.019 : ZS - 0.0010], lmat('birch'), { cast: false, grain: 'z' }).name = 'benchDeck';
-    if (!isR) slab(root, [b.x0 - LAP, base - LT - 0.0014, zW + 0.002], [b.x0 + 0.0021, base - 0.0002, ZS - 0.0006], ply(), { cast: false, grain: 'z' });
+    if (!isR) slab(root, [b.x0 - 0.0002, base - LT - 0.0014, zW + 0.002], [b.x0 + 0.0021, base - 0.0002, ZS - 0.0006], ply(), { cast: false, grain: 'z' });
     solid(app, [b.x0, K.F, zW], [x1, K.seatTop, zA]);
   }
 
