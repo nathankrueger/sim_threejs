@@ -20,7 +20,7 @@ void main() {
   vec4 c = vec4( s.xyz + mat3( modelMatrix ) * p, 1.0 ); vS = c.xyz; vW = rel + p; gl_Position = projectionMatrix * viewMatrix * c; }`;
 const FAR_FRAG = `${LIGHT_GLSL}
 uniform sampler2D colours, faces; varying vec2 vA; varying vec2 vB; varying float vMix; varying vec3 vRt; varying vec3 vFw; varying float vHue; varying float vKeep;
-void main() { vec4 a = texture( colours, vA ), b = texture( colours, vB ); float m = smoothstep( 0.35, 0.65, vMix ); vec4 c = mix( a, b, m ); if ( wAboard() ) discard; float al = c.a * 1.15; al = clamp( ( al - 0.42 ) / max( fwidth( al ), 0.08 ) + 0.5, 0.0, 1.0 ) * vKeep; if ( al < 0.06 ) discard;
+void main() { vec4 a = texture( colours, vA ), b = texture( colours, vB ); float m = smoothstep( 0.35, 0.65, vMix ); vec4 c = mix( a, b, m ); if ( wAboard() ) discard; float al = c.a * 1.15; al = clamp( ( al - 0.42 ) / max( fwidth( al ), 0.08 ) + 0.5, 0.0, 1.0 ) * vKeep; float see = wThrough(); if ( see < 1.0 ) al *= wThin( see, textureLod( colours, vA, 2.0 ).a ); if ( al < 0.06 ) discard;
   vec3 q = mix( texture( faces, vA ).xyz, texture( faces, vB ).xyz, m ) * 2.0 - 1.0, n = normalize( vRt * q.x + vec3( 0.0, 1.0, 0.0 ) * ( q.y * 0.8 + 0.15 ) + vFw * q.z ); vec3 col = c.rgb / max( c.a, 0.3 ) * mix( vec3( 1.22, 1.28, 1.20 ), vec3( 1.85, 1.66, 1.25 ), vHue );
   float d = length( vW ), sunny = d < 220.0 ? wSunny( n ) * 0.85 + 0.15 : 1.0; outC = vec4( wAir( wLit( col, n, sunny * 0.92, 1.0, 0.28 ) ), al ); }`;
 const NEAR_VERT = `${PLACE}
@@ -58,6 +58,7 @@ void main() { vec3 c, n = normalize( vN ); float al = 1.0, wrap = 0.0; if ( wAbo
     #endif
   }
   else { vec2 uv = vec2( ( clamp( vU.x, 0.01, 0.99 ) + twig ) / ${BOUGHS.toFixed(1)}, clamp( vU.y, 0.004, 0.996 ) ); vec4 t = texture( twigs, uv ); al = clamp( ( t.a * 1.12 - 0.42 ) / max( fwidth( t.a ), 0.06 ) + 0.5, 0.0, 1.0 ); c = t.rgb * mix( vec3( 1.22, 1.28, 1.20 ), vec3( 1.85, 1.66, 1.25 ), vHue ); wrap = 0.30; if ( dot( n, vW ) > 0.0 ) n = normalize( n - 0.6 * normalize( vW ) ); }
+  float see = wThrough(); if ( see < 1.0 ) al *= wThin( see, vU.x < - 0.5 ? 0.5 + 0.4 * sin( vU.x * 41.0 ) * sin( vU.y * 9.0 ) : textureLod( twigs, vec2( ( clamp( vU.x, 0.01, 0.99 ) + twig ) / ${BOUGHS.toFixed(1)}, clamp( vU.y, 0.004, 0.996 ) ), 3.0 ).a );
   al *= vKeep; if ( al < 0.06 ) discard; c *= 0.30 + 0.70 * vD; float sunny = wSunny( n ) * 0.9 + 0.1, thru = vU.x < - 0.5 ? 0.0 : pow( max( 0.0, dot( normalize( vW ), wSun ) ), 3.0 ) * 0.55 * sunny; vec3 l = wLit( c, n, sunny * ( 0.45 + 0.55 * vD ), 0.50 + 0.60 * vD, wrap ) + c * vec3( 1.1, 1.15, 0.5 ) * wSunC * thru; outC = vec4( wAir( l ), al ); }`;
 const quad = (() => { let g = null; return () => { if (g) return g; g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }; })();
 const instanced = (base, n, a, b) => { const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.instanceCount = n; g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('how', new THREE.InstancedBufferAttribute(b, 3)); return g; };

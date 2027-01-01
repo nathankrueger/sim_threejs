@@ -10,10 +10,10 @@ export const light = {
   wSun: { value: V(0.5, 0.7, 0.4) }, wSunC: { value: V(1, 1, 1) }, wSky: { value: V(0.4, 0.45, 0.65) }, wGround: { value: V(0.1, 0.09, 0.07) }, wHaze: { value: V(0.45, 0.49, 0.6) }, wHazeK: { value: 1 / 21000 }, wEye: { value: V(0, 0, 0) },
   wRigMap: { value: one }, wRigM: { value: new THREE.Matrix4() }, wRigOn: { value: 0 }, wTreeMap: { value: one }, wTreeM: { value: new THREE.Matrix4() }, wTreeOn: { value: 0 },
   wToRig: { value: new THREE.Matrix4() }, wToCamp: { value: new THREE.Matrix4() }, wCamp: { value: 0 },      // into the truck's axes and the camper's: for the dark under them; wCamp: the camper stands by itself
-  wLampN: { value: 0 }, wLampP: { value: many() }, wLampD: { value: many() }, wLampR: { value: many() }, wLampC: { value: many() }, wLampK: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, wOut: { value: 1 }, wTime: { value: 0 },
+  wLampN: { value: 0 }, wLampP: { value: many() }, wLampD: { value: many() }, wLampR: { value: many() }, wLampC: { value: many() }, wLampK: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, wOut: { value: 1 }, wTime: { value: 0 }, wSee: { value: new THREE.Vector4() },      // wSee: from the eye to the rig, and 1 while one looks at it from outside
 };
 export const LIGHT_VALUES = /* glsl */`
-uniform vec3 wSun, wSunC, wSky, wGround, wHaze, wEye;
+uniform vec3 wSun, wSunC, wSky, wGround, wHaze, wEye; uniform vec4 wSee;
 uniform float wHazeK, wRigOn, wTreeOn, wOut, wCamp;
 uniform highp sampler2DShadow wRigMap, wTreeMap;
 uniform mat4 wRigM, wTreeM, wToRig, wToCamp;
@@ -43,6 +43,12 @@ bool wAboard() {
   if ( dot( vS, vS ) > 900.0 && dot( vW, vW ) > 900.0 ) return false; vec3 p = ( wToRig * vec4( vS, 1.0 ) ).xyz; if ( abs( p.z ) < 0.93 && p.y > 0.60 && p.y < 2.03 && p.x > 1.47 && p.x < 3.86 - 1.46 * max( 0.0, p.y - 1.50 ) && abs( p.z ) < 0.93 - 0.42 * max( 0.0, p.y - 1.45 ) ) return true;
   p = ( wToCamp * vec4( vS, 1.0 ) ).xyz; return abs( p.z ) < 1.16 && p.y > 1.15 && p.y < 3.38 && ( p.x > - 2.02 && p.x < 1.33 || p.y > 2.30 && p.x > 0.0 && p.x < 3.45 - 0.55 * abs( p.y - 2.85 ) );
 }
+/** seen from outside: boughs between the eye and the rig let it show through. A felled tree across the camera filled the whole picture with its crown (2026-12-31) */
+float wThrough() {
+  if ( wSee.w < 0.5 ) return 1.0; float q = dot( vW, wSee.xyz ) / dot( wSee.xyz, wSee.xyz ); if ( q > 0.94 ) return 1.0; q = max( q, 0.0 ); float r = 2.6 + 1.2 * q; return smoothstep( 0.5 * r, r, length( vW - wSee.xyz * q ) );
+}
+/** how much of it is left where the bough is h dense (0…1): it thins out from its edges inward. Faded by the chip's own dots it looked like a screen door */
+float wThin( float through, float h ) { return clamp( ( h - ( 1.0 - through ) * 1.1 ) * 10.0 + 1.0, 0.0, 1.0 ); }
 /** boughs give way to the rig: a place in the shape (screen's side) that is inside its outline goes to the nearest side of it */
 /** the lamps of the rig on what is round about (beams.js). soft: leaves, needles and dust, which are lit from wherever the lamp stands. Rough ground sends light back to where it came from: seen from beside the
  *  lamp a gravel road stays bright far out, though the beam only skims it (Oren and Nayar) */
