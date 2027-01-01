@@ -8,6 +8,7 @@
 // 40 frames without any change before resting (the exposure settles in that time), and once a second one picture is drawn in any case. tests/rest.test.mjs and the release check see to it that it
 // really comes to that: something that is off must not go on writing the same shape or picture (2026-12-24: it had not rested for a day, and a MacBook ran hot).
 // ?stillcheck draws while resting and compares; differences are listed in app.still.wrong.
+import { bend } from './bendstate.js';
 import { mirrorState } from './mirrors.js';
 
 export function installStill(app) {
@@ -24,10 +25,10 @@ export function installStill(app) {
     mats = [...M]; geos = [...G]; const skip = /^(modelViewMatrix|normalMatrix|viewMatrix|projectionMatrix|textureMatrix)$/;      // textureMatrix: a mirror's, follows from the camera and its own place, which are looked at anyway
     for (const m of mats) { for (const k in m) { const t = m[k]; if (t?.isTexture) add(T, t, k, m); } const u = { ...(props.get(m).uniforms || {}), ...(m.uniforms || {}) }; for (const k in u) { const q = u[k]; if (!q || typeof q !== 'object' || !('value' in q) || skip.test(k) || (k === 'tDiffuse' && glass.has(m))) continue; const v = q.value; if (v?.isTexture) add(T, v, k, m); add(U, q, k, m); } }
     for (const p of app.composer.passes) for (const m of Object.values(p)) if (m?.isMaterial && m.uniforms) for (const k in m.uniforms) if (typeof m.uniforms[k].value === 'number') U.set(m.uniforms[k], { name: 'pass ' + k, mats: null });
-    texs = [...T]; unis = [...U]; programs = r.info.programs.length; objects = app.fast?.count ?? -1; was = new Float64Array(400000).fill(NaN); reason = 'something new';
+    texs = [...T]; unis = [...U]; programs = r.info.programs.length - bend.ahead; objects = app.fast?.count ?? -1; was = new Float64Array(400000).fill(NaN); reason = 'something new';
   };
   const look = (short) => {
-    reason = ''; if (programs !== r.info.programs.length || objects !== (app.fast?.count ?? -1)) gather(); n = 0; const c = app.camera;
+    reason = ''; if (programs !== r.info.programs.length - bend.ahead || objects !== (app.fast?.count ?? -1)) gather(); n = 0; const c = app.camera;
     value(c.matrixWorld, 'camera'); value(c.projectionMatrix, 'camera'); put(r.toneMappingExposure, 'exposure'); value(app.whiteBalance, 'white balance'); put(app.composer.readBuffer.width * 1e5 + app.composer.readBuffer.height, st.quiet ? '' : 'size'); st.quiet = false;
     put(scene.environment?.id ?? 0, 'sky'); put(scene.environmentIntensity, 'sky'); put(scene.fog?.density ?? 0, 'fog'); put(app.outline.selectedObjects.length ? app.outline.selectedObjects[0].id + app.outline.selectedObjects.length * 1e6 : 0, 'outline'); for (const p of app.composer.passes) put(p.enabled ? 1 : 0, 'passes');
     if (app.fast?.moved) reason ||= 'moved: ' + app.fast.moved; if (app.probes?.busy?.()) reason ||= 'light probes'; if (app.moving) reason ||= 'actuator'; if (app.explode?.active) reason ||= 'explode'; if (app.drive?.on) reason ||= 'road';      // out there wind goes through grass and trees: it never rests, and looking for a reason cost 11 ms a picture

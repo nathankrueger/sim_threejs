@@ -10,7 +10,7 @@ import { gelCab } from './gloss.js';
 import { installLampShadows, lampUniforms } from './lampshadows.js';
 import { lightingText } from './lightshader.js';
 import { addSwitches, shareLate } from './oneshader.js';
-import { bend } from './bend.js';
+import { bend } from './bendstate.js';
 import { lzOutGain, lzReflCap } from './outgain.js';
 import { installProbes, probeUniforms } from './roomprobes.js';
 import { dataUniforms, writeLamps } from './shaderdata.js';
@@ -54,11 +54,11 @@ function patchMaterial(m) {
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
-    if (bend.armed) shader.vertexShader = '#define BENDS\n' + shader.vertexShader;      // bend.js
+    if (bend.text) shader.vertexShader = '#define BENDS\n' + shader.vertexShader;      // bend.js
     addSwitches(m, shader); texts.push({ v0, f0, one: !!m.userData.one, v: shader.vertexShader, f: shader.fragmentShader }); if (texts.length > 24) texts.shift();
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
-  m.customProgramCacheKey = () => (bend.armed ? 'lz37|bent|' : 'lz37|') + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => (bend.text ? 'lz37|bent|' : 'lz37|') + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 

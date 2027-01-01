@@ -19,7 +19,7 @@ import { fitLens, tellZoom } from './lens.js';
 import { tickSignals } from './lights.js';
 import { walk } from './onfoot.js';
 import { buildPostChain } from './postchain.js';
-import { precompile } from './precompile.js';
+import { bendAhead, precompile } from './precompile.js';
 import { makeRenderer } from './renderer.js';
 import { tickSystems } from './systems.js';
 import { toggleTruckSeat, truckSeatAt } from './truckseat.js';
@@ -205,6 +205,7 @@ export class App {
   }
 
   _applyFov() { fitLens(this); }
+  bendAhead(o) { return bendAhead(this, o); }
   precompile() { return precompile(this); }      // scripts that only want the rig stop here (scripts/buildprof.mjs, geohash.mjs)
   _updateWalk(dt) { walk(this, dt); }
   _governRes(dt) { adapt(this, dt); }      // a measurement puts nothing in its place

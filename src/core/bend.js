@@ -1,14 +1,14 @@
 // Bent metal in every shader of the rig: each corner looks up in a small picture with depth (32 × 12 × 24 points, drive/crush.js: the truck's cage, behind it the camper's) how far the metal round it has moved, goes along,
 // turns its direction with it, and gets folds where the metal is squeezed. While nothing is damaged it costs one question a corner. A corner is looked up where it was when all was whole (`home`, batch.js),
 // so a part that has come off keeps its shape.
-// The lit surfaces get this text only when somebody drives off (armed: precompile.js, armBend): in all of the rig's 70 shaders from the start it kept everybody waiting a second longer, for a crash that most never have.
+// The lit surfaces get this text only when somebody drives off (bendstate.js; precompile.js, armBend): in all of the rig's 70 shaders from the start it kept everybody waiting a second longer, for a crash that most never have.
 //   bendUniforms     on: [1 or 0, camper off, …]; cab, camp: from the world into truck's and camper's axes      setCages(truck, camper)      update()
 import * as THREE from 'three';
 
 const on = new Float32Array(4), cab = new Float32Array(16), camp = new Float32Array(16), N = [32, 12, 12]; let cages = null; for (const m of [cab, camp]) m[0] = m[5] = m[10] = m[15] = 1;
 const box = new Float32Array(16);      // four times four numbers: where the truck's cage begins, and 1 / its size; the camper's
 const data = new Float32Array(N[0] * N[1] * N[2] * 2 * 4), map = new THREE.Data3DTexture(data, N[0], N[1], N[2] * 2); map.format = THREE.RGBAFormat; map.type = THREE.FloatType; map.minFilter = map.magFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true; map.name = 'bend'; map.clone = () => map;      // one for all materials: three copies a material's values when it is made
-export const bend = { armed: false, on, cab, camp, map, get active() { return on[0] > 0.5; } };
+export const bend = { on, cab, camp, map, get active() { return on[0] > 0.5; } };
 
 THREE.ShaderChunk.uv_pars_vertex += `
 #if ! defined( BEND_DECL ) && ( ! defined( STANDARD ) || defined( BENDS ) )

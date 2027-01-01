@@ -191,6 +191,7 @@ const sortUp = () => { if (!params.has('nopatch')) setTimeout(() => { try { patc
 if (attempt.level) gi.then(() => Promise.resolve(app.gi?.full).catch(() => {})).finally(sortUp); else sortUp();      // little memory: one thing after the other, the lamps' light first
 setTimeout(() => stage('open'), 8000);
 if (!attempt.level) setTimeout(() => prepareAudio(() => rest(120)), 5000);
+if (!attempt.level && app.drive && !navigator.webdriver) setTimeout(() => app.bendAhead().catch((e) => console.warn('[compile]', e.message)), 15000);      // (a script calls it itself: it counts shaders)
 setTimeout(() => { try { preheatDone(app); } catch (e) { console.warn('[preheat]', e.message); } }, 20000);
 if (params.has('bench')) import('./core/bench.js').then((m) => m.bench(app));
 if (hud && attempt.died) flash(`The page had to start again: it stopped at ${attempt.died}. Now it uses smaller pictures.`, 12);

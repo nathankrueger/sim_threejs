@@ -184,6 +184,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [batch.js](../src/core/batch.js): Many small parts, one draw. The rig has some 1,500 parts painted in one plain colour (knobs, brackets, hinges, trim), nearly each with a material of its own, and three.js hands every one of them to the graphics chip …
 - [bench.js](../src/core/bench.js): ?bench: how fast is this very device, and what holds it up? Four views, each drawn in several ways; the table on the screen is meant to be photographed.
 - [bend.js](../src/core/bend.js): Bent metal in every shader of the rig: each corner looks up in a small picture with depth (32 × 12 × 24 points, drive/crush.js.
+- [bendstate.js](../src/core/bendstate.js): Whether the rig's shaders know how to bend (bend.js holds their text, precompile.js makes them). By itself, so that whoever asks does not bring that text in before explode.js has put in its own.
 - [clash.js](../src/core/clash.js): Doors, lids and drawers never go through each other (user, 2026-12-23).
 - [colliders.js](../src/core/colliders.js): The boxes that stop or carry you when you walk (app.colliders). Parts of the rig register theirs with app.addCollider(); onfoot.js walks on and against them, mirrors.js asks what hides a mirror.
 - [daylight.js](../src/core/daylight.js): The light of the hour: sun, moon, stars, fog and the evening sky, and the blurred picture of the sky that lights and is mirrored by everything (`scene.environment`).

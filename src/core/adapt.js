@@ -2,11 +2,12 @@
 // frame each time).
 //   adapt(app, dt)       after every frame, by app.js, as app._governRes (measuring scripts put nothing in its place, so that the size stays)
 //   setLight(app, on)    app.setLight(): the governor's last step, and main.js for a device that needed it last week
+import { bend } from './bendstate.js';
 import { Governor } from './governor.js';
 import { recall, remember } from './remember.js';
 
 let calm = 0;      // seconds in which nothing changed
-let programs = -1; const own = (app) => { const n = app.renderer.info.programs.length, late = programs >= 0 && n !== programs; programs = n; return late || !!app.probes?.busy?.(); };      // is the page busy with something it does only once?
+let programs = -1; const own = (app) => { const n = app.renderer.info.programs.length - bend.ahead, late = programs >= 0 && n !== programs; programs = n; return late || !!app.probes?.busy?.(); };      // is the page busy with something it does only once?
 export function adapt(app, rawDt) {
   // a good device that has rested has cooled down: it gets everything back meanwhile. Nobody sees it happen: the picture on the screen stays, only the buffers for the next one change
   calm = app.still?.calm > 40 ? calm + Math.min(rawDt, 1) : 0; if (calm > 6 && app._governor?.able && !app.measuring && !app.sharp?.busy && !app._fixedRes && (app._pr < app._prBase - 0.01 || app._light)) { app.still.quiet = !app._light; app._governor.fresh(); }

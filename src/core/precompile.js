@@ -1,7 +1,7 @@
 // Every shader the scene needs is made behind the loading screen, for the very kind of picture it will be drawn into. Called by main.js as app.precompile(), when the rig stands and preheat.js has
 // handed over the programs of the build's list: what is ready already costs nothing here. What the graphics chip refuses is reported in app.refused, with the chip's own reason.
 import { withoutParts } from './batch.js';
-import { bend } from './bend.js';
+import { bend } from './bendstate.js';
 import { refreshEnvironment } from './daylight.js';
 import { pacer, pause } from './pace.js';
 import { preheatFailed } from './preheat.js';
@@ -17,14 +17,38 @@ function onePerShader(app) {
   return first;
 }
 
-/** Somebody drives off: from now on the rig can be bent (bend.js), and every lit surface needs a shader that knows how. They are made behind the card that says what is being loaded; the picture stands still
- *  meanwhile, for drawing with a shader that is not ready would stop the page. The old ones are let go: two sets are more than an iPhone gives a page */
+/** makes the shader for one object, if there is none yet: (o) => the new programs. three.js looks for the lamps in the whole tree of 4,700 objects for each (half of this step's time): meanwhile the tree is nothing
+ *  but its lamps */
+function maker(app) {
+  const r = app.renderer, lamps = [], tree = app.scene.children; app.scene.traverseVisible((q) => { if (q.isLight) lamps.push(q); });
+  const under = lamps.map((q) => q.children), bare = (on) => { app.scene.children = on ? lamps : tree; lamps.forEach((q, i) => { q.children = on ? [] : under[i]; }); };
+  return (o) => {
+    const n = r.info.programs.length, kids = o.children, target = r.getRenderTarget(); o.children = []; bare(true); r.setRenderTarget(app.composer.readBuffer);
+    try { r.compile(o, app.camera, app.scene); } finally { bare(false); o.children = kids; r.setRenderTarget(target); } return r.info.programs.slice(n);
+  };
+}
+const bends = (o) => [].concat(o.material).some((m) => m.isMeshStandardMaterial);
+
+/** The shaders that know how to bend (bend.js) are made while nobody moves, one at a time, and the page goes on drawing with the others. Whoever drives off later finds them ready: made only then, they kept one
+ *  waiting five seconds longer. Not on a device that has run out of memory before (main.js). hurry: also while something moves (scripts) */
+export async function bendAhead(app, { hurry = false } = {}) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), list = onePerShader(app).filter(bends);
+  for (const o of list) {
+    while (!hurry && !bend.armed && (document.hidden || !(app.still?.resting ?? true))) await wait(400); if (bend.armed) return;
+    let made; const make = maker(app); bend.text = true; try { made = make(o); } finally { bend.text = false; bend.ahead += made?.length || 0; make(o); }      // the second time: back to the one it is drawn with
+    for (const p of made) while (!p.isReady()) await wait(30); if (made.length && !hurry) await wait(60);
+  }
+  console.info(`[compile] ${bend.ahead} programs made ahead, for driving`);
+}
+
+/** Somebody drives off: from now on the rig can be bent, and every lit surface needs a shader that knows how. What bendAhead() has not made yet is made behind the card that says what is being loaded; the picture
+ *  stands still meanwhile, for drawing with a shader that is not ready would stop the page. The old ones are let go */
 export async function armBend(app) {
-  if (bend.armed) return; bend.armed = true; app.holding = true; const r = app.renderer, P = r.properties, all = r.info.programs, mine = new Set();
+  if (bend.armed) return; bend.armed = bend.text = true; app.holding = true; const P = app.renderer.properties, all = app.renderer.info.programs, mine = new Set();
   try {
     for (const o of onePerShader(app)) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && !mine.has(m)) { mine.add(m); m.needsUpdate = true; }
     for (const b of app.batch?.batches || []) for (const p of b.parts) if (mine.has(p.m)) p.ver = p.m.version;      // else a part thinks its material was changed, and leaves the batch
-    await precompile(app);
+    bend.ahead = 0; await precompile(app); for (const p of [...all]) while (!p.isReady()) await new Promise((r) => setTimeout(r, 8));      // also one that bendAhead() had just begun
     for (const m of mine) { const own = P.get(m).programs; if (own) for (const [k, p] of own) if (!p.cacheKey.includes('bent|')) { own.delete(k); if (--p.usedTimes === 0) { all.splice(all.indexOf(p), 1); p.destroy(); } } }
   } finally { app.holding = false; if (app.still) app.still.why = 'new shaders'; app._stirred = true; }
 }
@@ -34,14 +58,10 @@ export async function precompile(app) {
   const r = app.renderer, t = performance.now();
   // one material after another, so the loading screen keeps moving (pace.js). Programs that are ready already (preheat.js) cost nothing here.
   const gl = r.getContext(), pace = pacer(gl, { ahead: 3 }), first = onePerShader(app);
-  // three.js looks for the lamps in the whole tree of 4,700 objects again for each of these materials (half of this step's time): meanwhile the tree is nothing but its lamps
-  const lamps = [], tree = app.scene.children; app.scene.traverseVisible((q) => { if (q.isLight) lamps.push(q); });
-  const under = lamps.map((q) => q.children), bare = (on) => { app.scene.children = on ? lamps : tree; lamps.forEach((q, i) => { q.children = on ? [] : under[i]; }); };
+  const make = maker(app);
   const waiting = []; let t1 = performance.now();
   for (const o of first) {
-    const n = r.info.programs.length, kids = o.children; o.children = []; bare(true); r.setRenderTarget(app.composer.readBuffer);
-    try { r.compile(o, app.camera, app.scene); } finally { bare(false); o.children = kids; r.setRenderTarget(null); }
-    if (r.info.programs.length > n) { waiting.push(...r.info.programs.slice(n)); if (!waiting[waiting.length - 1].isReady()) await pace.sent(); }
+    const made = make(o); if (made.length) { waiting.push(...made); if (!made[made.length - 1].isReady()) await pace.sent(); }
     if (performance.now() - t1 > 14) { await pause(); t1 = performance.now(); }
   }
   for (const p of waiting) while (!p.isReady()) await new Promise((k) => setTimeout(k, 8));

@@ -69,7 +69,7 @@ export class World {
     const s = this.sky = new THREE.Mesh(g, m); s.name = 'photoSky'; s.frustumCulled = false; s.renderOrder = -4; s.scale.setScalar(900); s.raycast = () => {}; s.userData.noDetailCull = true; s.visible = false; app.scene.add(s);
     // what paint, chrome and glass mirror, and the light it gives: the same way as the forest's photo
     const flip = (t) => { const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height; const q = c.getContext('2d'); q.translate(0, c.height); q.scale(1, -1); q.drawImage(t.image, 0, 0); const n = new THREE.Texture(c); n.flipY = false; n.colorSpace = THREE.SRGBColorSpace; n.generateMipmaps = false; n.minFilter = n.magFilter = THREE.LinearFilter; n.needsUpdate = true; return n; };
-    this.lit = lightFrom(app, flip(D.skyLight), brightPixels(i, D.hi), D.lite ? 2048 : 4096).then((rt) => { this.env = rt.texture; });
+    this.lit = lightFrom(app, flip(D.skyLight), brightPixels(i, D.hi), app.envSize * 4 /* as large as the clearing's: the size is written into every shader of the rig, and another one had all of them made anew on setting off */).then((rt) => { this.env = rt.texture; });
   }
   /** by day the photographed sky, at dusk and at night the drawn one (core/eveningsky.js) with the same sun */
   hour() {
