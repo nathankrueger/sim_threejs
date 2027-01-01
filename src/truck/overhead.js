@@ -146,11 +146,13 @@ export function buildOverhead(g, cab, out) {
       const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0034, 0.098, 4, 10), TM.chrome()); b.position.set(-0.0760, 0.0040, -0.0012); put(D, b, 'binPull');
       // the lined tray that swings with it, and the dark box over it (inferred)
       const M = -0.0710, wall = (P, za, zb, s, closed) => skin([...P, P[0]].map(([x, y]) => [[x, y, za], [x, y, zb], ...(closed ? [[M, 0, zb]] : [])]), (p) => [s * (p[0] - M), s * p[1], 0]);
-      mesh(D, wall(tub, 0.0300, 0.0045, -1, true), lin, 'glassesTray'); mesh(D, wall(tub, 0.0300, 0.0030, 1), lin, 'glassesTrayOuter'); mesh(c, wall(box, 0.0030, 0.0460, -1, true), lin, 'glassesHousing');
+      mesh(D, wall(tub, 0.0300, 0.0045, -1, true), lin, 'glassesTray'); { // its outside is a wall of its own, 1.5 mm further out, with a rim: in the same place as the inside the two fought for every pixel (owner, 2026-12-31: "shimmering strangeness")
+        const t = 0.0015, far = fillet([[-0.1130 - t, -0.1000 - t], [-0.0290 + t, -0.1000 - t], [-0.0290 + t, 0.1000 + t], [-0.1130 - t, 0.1000 + t]], 0.022 + t, 5); mesh(D, skin([...far, far[0]].map(([x, y], i) => { const [a, b] = tub[i % tub.length]; return [[a, b, 0.0300], [x, y, 0.0300], [x, y, 0.0030]]; }), (p) => [p[0] - M, p[1], 0]), lin, 'glassesTrayOuter'); } mesh(c, wall(box, 0.0030, 0.0460, -1, true), lin, 'glassesHousing');
     }
     plate(0.0130, -0.0070, 0.0165, 0.0380, 0.0020, 0.003, black, 'sliderPocket', -0.0090); out.sliderSwitch = plate(0.0100, -0.0070, 0.0070, 0.0130, 0.0020, 0.006, plastic, 'slider', -0.0040);      // opens and closes the rear window (manual, p. 122)
     // chrome-framed panel with the two map lamps and their switches; ahead of it the black bar with the airbag lamp between two slotted grilles
-    { const fr = small(0.0522, 0.1852, 0.0036); fr.holes.push(small(0.0490, 0.1820, 0.0026)); const o = slab(fr, 0.005, 0.0008, TM.chrome(), 1); o.geometry.rotateY(Math.PI); o.position.set(0.0632, 0.0025, -0.0014); put(c, o, 'mapLampFrame'); }
+    { const fr = small(0.0522, 0.1852, 0.0036); fr.holes.push(small(0.0490, 0.1820, 0.0026)); const satin = TM.chrome().clone(); satin.name = 'mapLampFrame'; satin.roughness = 0.42; satin.color.setHex(0x8b8e93); const o = slab(fr, 0.005, 0.0008, satin, 1);      // a bead of 1.6 mm: mirror-bright it broke up into flickering dashes
+       o.geometry.rotateY(Math.PI); o.position.set(0.0632, 0.0025, -0.0014); put(c, o, 'mapLampFrame'); }
     plate(0.0632, 0.0025, 0.0494, 0.1824, 0.0026, 0.004, DM.key(), 'mapLampPanel', 0.0002);
     // beside each lamp a small light that shows where it is, and two keys one behind the other (5490); which key does what is on the drawing on p. 118 of the manual: the rear ones work the lamp beside them, the
     // front ones all lamps and whether the lamps follow the doors

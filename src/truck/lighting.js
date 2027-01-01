@@ -26,11 +26,12 @@ export function buildLighting(app, root, parts) {
   }
   L.drl = createLight({ ...common, id: 'truck.drl', parent: root, kind: 'none', lenses: front.lamps.drl, lensColor: 0xc4d8ff, lensGlow: 1.3, lensBase: 0xaeaeac });   // light guides: milky grey plastic when off, bluish white when lit (9575, 2772)
   L.fog = createLight({ ...common, id: 'truck.fog', parent: root, kind: 'none', lenses: front.lamps.fog, lensColor: 0xfff6e6, lensGlow: 2.0, lensBase: 0xa3a8ad });   // modest: stays under the bloom threshold
+  L.fog.at = Object.fromEntries([['L', -1], ['R', 1]].map(([k, s]) => { const b = new THREE.Box3(); for (const m of byZ(front.lamps.fog, s)) b.expandByObject(m); return [k, root.worldToLocal(b.getCenter(new THREE.Vector3()))]; }));      // for the light they throw on the road (drive/world/beams.js)
   L.roof = createLight({ ...common, id: 'truck.clearance', parent: root, kind: 'none', lenses: [...cab.lamps.roof, ...(bed.lamps.markersFront || [])], lensColor: 0xff8a10, signal: true, lensGlow: 0.85, lensBase: 0xd2d5d4 });      // clear lenses, amber only when lit (9575, 2772, 7811)
   L.tail = createLight({ ...common, id: 'truck.tail', parent: root, kind: 'none', lenses: [...bed.lamps.tail, ...bed.lamps.markersRear], lensColor: 0xff0a05, signal: true, lensGlow: 0.34, lensBase: 0xc4131d });
   L.brake = createLight({ ...common, id: 'truck.brake', parent: root, kind: 'none', lenses: [...bed.lamps.brake, ...bed.lamps.chmsl], lensColor: 0xff1208, signal: true, lensGlow: 3.0, lensBase: 0xb8121b });
   L.cargo = createLight({ ...common, id: 'truck.cargo', parent: root, kind: 'none', lenses: bed.lamps.cargo || [], lensColor: 0xffffff, lensGlow: 7, lensBase: 0x3a3a3c });
-  L.reverse = createLight({ ...common, id: 'truck.reverse', parent: root, kind: 'point', position: [-1.25, 1.1, 0], color: 0xffffff, intensity: 6, distance: 7, lenses: bed.lamps.reverse, lensColor: 0xffffff, lensGlow: 6, lensBase: 0x0b0a0b });
+  L.reverse = createLight({ ...common, id: 'truck.reverse', parent: root, kind: 'spot', position: [-2.85, 0.95, 0], target: [-6, 0.1, 0], angle: 1.3, penumbra: 1, color: 0xffffff, intensity: 6, distance: 7, lenses: bed.lamps.reverse, lensColor: 0xffffff, lensGlow: 6, lensBase: 0x0b0a0b });
 
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR', 'drl', 'roof']) L[k].lensMat.roughness = 0.12;      // glossy lenses
   for (const k of ['tail', 'brake', 'turnRL', 'turnRR']) { const m = L[k].lensMat; m.map = m.emissiveMap = TM.tailInside(); m.color.setHex(0xe2202b); }      // the mirrors and hollows behind the red show, lit or not (6070)
@@ -72,8 +73,9 @@ export function buildLighting(app, root, parts) {
     L.tail.set(parking);
     const gear = engine()?.gear?.() ?? 'P';
     const throttle = engine()?.throttle?.() ?? 0;
-    const brake = (ign && (gear === 'D' || gear === 'R') && throttle < 0.05) || !!app.devices.cab?.squeezed();      // or the trailer brake's levers (cabin-keys.js)
+    const brake = (app.drive?.on ? app.drive.input.brake > 0.02 : ign && (gear === 'D' || gear === 'R') && throttle < 0.05) || !!app.devices.cab?.squeezed();      // or the trailer brake's levers (cabin-keys.js)
     L.brake.set(brake);
+    { const l = L.reverse.light, x = app.camperOff ? -1.30 : -2.85; if (l && l.position.x !== x) { l.position.x = x; l.target.position.x = x - 3.15; } }      // both lamps in one, behind whatever hangs over the bumper: from inside the bed it shone through the camper onto its ladder and trim (2026-12-31)
     L.reverse.set(ign && gear === 'R');
     L.cargo.set(st.cargo);
     // blinkers ~ 85 flashes/min
@@ -95,7 +97,7 @@ export function buildLighting(app, root, parts) {
     for (const k of ['L', 'R']) { const fx = L['puddle' + k], s = st.spot[k], p = fx.light; if (p && s !== p.userData.spot) { p.userData.spot = s; p.distance = s ? 14 : 4; fx.intensity = s ? 30 : 6; p.target.position.set(...(s ? [2.6, -1.7, 1.5] : [0, -2, 0.25])); } fx.set(s || (doorsOpen && night)); }
     // 7-pin harness → camper
     const vl = app.vehicleLights;
-    vl.running = parking; vl.brake = brake; vl.left = left; vl.right = right; vl.reverse = ign && gear === 'R'; vl.hazard = st.hazard;
+    vl.running = parking; vl.brake = brake; vl.left = left; vl.right = right; vl.reverse = ign && gear === 'R'; vl.hazard = st.hazard; if (app.camperOff) vl.running = vl.brake = vl.left = vl.right = vl.reverse = vl.hazard = false;      // unplugged: the truck has driven off
     if (parking !== lastMarkers) { const m = getLight('ext.markers'); if (m) { m.set(parking); lastMarkers = parking; } }
   }
 

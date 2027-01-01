@@ -35,7 +35,7 @@ export function makeEye(app, { measure, measureSoon }) {
 
   /** outdoors, 0 to 1: how much of what you look at is the cab, through one of its open doors */
   const intoCab = () => {
-    let cab = 0; app.camera.getWorldDirection(ahead).transformDirection(app.root.matrixWorld.clone().invert());
+    let cab = 0; app.camera.getWorldDirection(ahead).transformDirection(app.truck.matrixWorld.clone().invert()); app.truck.worldToLocal(at.copy(app.camera.position));
     for (const [x0, x1, , , side, open] of app.cabDoorways?.() ?? []) {
       if (side * at.z <= 0) continue;
       const X = (x0 + x1) / 2 - at.x, Y = 1.25 - at.y, Z = side * 0.6 - at.z, away = Math.hypot(max(x0 - at.x, 0, at.x - x1), max(0, side * at.z - 0.95));
@@ -59,7 +59,7 @@ export function makeEye(app, { measure, measureSoon }) {
   const wanted = (here) => {
     if (!app.gi) return here && here.captures ? clamp(Math.pow((outLum + 1e-4) / (here.lum + 1e-4), 0.55), 0.6, 3.5) : 1;      // without the baked light: from the room's reflections
     const zone = app.zoneOf(app.camera.position), seen = app.viewMeter?.value, b0 = max(0.05, base), lo = zoneUniforms.lzBathMin.value, hi = zoneUniforms.lzBathMax.value;
-    app.root.worldToLocal(at.copy(app.camera.position));
+    app.camper.worldToLocal(at.copy(app.camera.position));
     if (zone) return forRoom(zone, seen, zone === 1 && at.x < hi.x && at.z < hi.z && at.x > lo.x) / b0;
     return seen != null && outLum > 0 ? outdoors(seen, b0) : 1;
   };

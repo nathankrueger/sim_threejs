@@ -8,7 +8,7 @@ export async function openRig(qs = '&nophoto&nogi&noprobe&nomirror&noao&q=low', 
   const browser = await chrome().catch(async (e) => { await server.close(); throw e; });
   const { dpr = 1, ...size } = viewport, page = await browser.newPage({ viewport: size, deviceScaleFactor: dpr });
   const errors = [], logs = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
-  if (before) await page.addInitScript(before, given); const bare = /&hud\b/.test(qs) ? '?hud' : '?nohud';
+  if (before) await page.addInitScript(before, given); const bare = (/&hud\b/.test(qs) ? '?hud' : '?nohud') + (/&road\b/.test(qs) ? '' : '&noroad');      // &road: shifting out of P sets off, as on the page
   try { await page.goto(server.url + bare + qs, { waitUntil: 'load' }); await page.waitForFunction(() => window.__ready === true, null, { timeout: patience }); } catch (e) { await browser.close(); await server.close(); throw e; }      // or the suite hangs until it is stopped, with its browser
   const want = new URLSearchParams(qs).get('only')?.split(',') || ['truck', 'camperExterior', 'camperInterior'], parts = await page.evaluate((w) => w.filter((k) => !window.__app.parts[k]), want);
   if (parts.length) { await browser.close(); await server.close(); throw new Error(`these parts of the rig failed to build, so walking can't be tested: ${parts.join(', ')}\n${logs.join('\n')}`); }

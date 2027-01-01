@@ -19,6 +19,8 @@ import { runQA, nanGuard, repairNormals, installRuntimeNanGuard } from './core/q
 import { installLightZones } from './core/lightzones.js';
 import { installMirrors } from './core/mirrors.js';
 import { installExplode } from './core/explode.js';
+import './core/bend.js';
+import { installDrive } from './drive/drive.js';
 import { installFastPath } from './core/fastpath.js';
 import { installFlatWalk } from './core/flatwalk.js';
 import { paintSmall, paintedAll } from './core/smallcanvas.js';
@@ -116,7 +118,7 @@ tryStep('picking', () => acceleratePicking(app.root));                          
 tryStep('detailcull', () => { app.detailCull = installDetailCulling(app); }, { when: !params.has('nocull') });
 tryStep('mirrors', () => installMirrors(app), { when: !params.has('nomirror') && !phone });
 tryStep('lightzones', () => installLightZones(app, { probes: !params.has('noprobe') }), { when: !params.has('nolz') });
-tryStep('explode', () => installExplode(app)); built();
+tryStep('explode', () => installExplode(app)); tryStep('drive', () => installDrive(app), { as: '' }); built();
 
 // Photographic environment (HDRI + PBR ground); without its files the procedural sky is used.
 // The drawn meadow and trees are only made when the photo is not there (half a second of building, and memory a phone needs).

@@ -7,7 +7,7 @@ const { ZONE_GLSL, placeZones, zoneAt, zoneUniforms } = await import('../src/cor
 const script = (name) => {
   const at = ZONE_GLSL.search(new RegExp(`(bool|float|vec3|int) ${name}\\(`)); assert.ok(at >= 0, name); let i = ZONE_GLSL.indexOf('{', at), deep = 0; for (;; i++) { if (ZONE_GLSL[i] === '{') deep++; else if (ZONE_GLSL[i] === '}' && !--deep) break; }
   const [head, ...rest] = ZONE_GLSL.slice(at, i + 1).split('{');
-  return `function ${name}(${head.match(/\((.*)\)/)[1].replace(/\b(vec3|int|float) /g, '')}) {${rest.join('{')}`.replace('( lzWorldToRig * vec4( w, 1.0 ) ).xyz', 'w').replace(/\b(float|vec3|int|bool) (\w+ =)/g, 'let $2');
+  return `function ${name}(${head.match(/\((.*)\)/)[1].replace(/\b(vec3|int|float) /g, '')}) {${rest.join('{')}`.replace(/\( lzWorldTo(Rig|Cab) \* vec4\( w, 1\.0 \) \)\.xyz/g, 'w').replace(/\b(float|vec3|int|bool) (\w+ =)/g, 'let $2');
 };
 const names = ['lzShell', 'lzRim', 'lzNose', 'lzIn', 'lzZoneW'];
 const shader = (() => {

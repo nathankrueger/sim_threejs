@@ -10,6 +10,7 @@ import { gelCab } from './gloss.js';
 import { installLampShadows, lampUniforms } from './lampshadows.js';
 import { lightingText } from './lightshader.js';
 import { addSwitches, shareLate } from './oneshader.js';
+import { bend } from './bend.js';
 import { lzOutGain, lzReflCap } from './outgain.js';
 import { installProbes, probeUniforms } from './roomprobes.js';
 import { dataUniforms, writeLamps } from './shaderdata.js';
@@ -33,7 +34,7 @@ const FACE = '#ifdef FLIP_SIDED\n#define lzOuterFace false\n#else\n#define lzOut
 function patchMaterial(m) {
   if (m.userData.lzPatched || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
   m.userData.lzPatched = true;
-  const noSun = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
+  const noSun = m.userData.sunOff = { value: m.userData.noSun ? 1 : m.userData.pleated ? -1 : 0 };          // thin upholstery hanging right beside a window: the shadow map is too coarse for it, its edges caught the sun
   const own = m.userData.room ?? -1, room = own === 1 ? { get value() { return lzExplode.value > 0.5 ? -1 : 1; } } : { value: own };      // in Explode everything stands outdoors
   const prev = m.onBeforeCompile; m.userData.ownShader = Object.hasOwn(m, 'onBeforeCompile') || Object.hasOwn(m, 'customProgramCacheKey');      // slim.js
   m.onBeforeCompile = function (shader, renderer) {                          // `this` is m or its twin for the far side (twosided.js), which differs in nothing but the side
@@ -53,10 +54,11 @@ function patchMaterial(m) {
       .replace('#include <lights_fragment_begin>', chunks.lf)
       .replace('#include <envmap_physical_pars_fragment>', chunks.ep)
       .replace('#include <opaque_fragment>', 'if ( lzFragZone == 0 ) outgoingLight *= lzOutGain;\n#include <opaque_fragment>');
+    if (bend.armed) shader.vertexShader = '#define BENDS\n' + shader.vertexShader;      // bend.js
     addSwitches(m, shader); texts.push({ v0, f0, one: !!m.userData.one, v: shader.vertexShader, f: shader.fragmentShader }); if (texts.length > 24) texts.shift();
   };
   const prevKey = m.customProgramCacheKey?.bind(m); ownCompile.set(m, { compile: prev, key: () => (prevKey ? prevKey() : '') });
-  m.customProgramCacheKey = () => 'lz37|' + (prevKey ? prevKey() : '');
+  m.customProgramCacheKey = () => (bend.armed ? 'lz37|bent|' : 'lz37|') + (prevKey ? prevKey() : '');
   m.needsUpdate = true;
 }
 
@@ -89,10 +91,10 @@ export function installLightZones(app, { probes = true } = {}) {
   softLamps();
   let frame = 0; const truck = app.root.getObjectByName('truck');
   app.onUpdate(() => {
-    // the rig hangs directly off the scene, so its local matrix is its world matrix
+    // camper and truck hang on the root, which never moves, so their own matrix is their place in the world
     // (a full updateMatrixWorld() here walked all ~2,700 objects every frame)
-    app.root.updateMatrix(); gelCab.value = lzExplode.value > 0.5 || !truck?.visible ? 0 : 1;
-    shared.lzWorldToRig.value.copy(app.root.matrix).invert();
+    gelCab.value = lzExplode.value > 0.5 || !truck?.visible || app.camperOff ? 0 : 1;
+    app.camper.updateMatrix(); shared.lzWorldToRig.value.copy(app.camper.matrix).invert(); if (truck) { truck.updateMatrix(); shared.lzWorldToCab.value.copy(truck.matrix).invert(); }
     if (++frame % 90 === 0 || late) { late = false; sweep(); softLamps(); } // materials created later (clones, dynamic parts)
   });
   if (!app.lite && app.parts?.camperInterior) try { app.lampShadows = installLampShadows(app); } catch (e) { console.error('[lampshadows] failed', e); }

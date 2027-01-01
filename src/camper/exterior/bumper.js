@@ -159,7 +159,7 @@ export function buildBumper(app, group) {
 
   // ---------- walk colliders (names used by core): each level reaches back to the wall and starts
   // a little ahead of its real edge so the eased climb stays ≤ 0.36 m per step ----------
-  const add = (a, b, enabled) => app.addCollider(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), { object: app.root, walkable: true, solid: false, enabled, name: 'step' });
+  const add = (a, b, enabled) => app.addCollider(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), { object: app.camper, walkable: true, solid: false, enabled, name: 'step' });
   const wx = xW - depth - 0.035;                                             // walking edges: a touch outside the visible deck
   add([xW - 0.42, yT - 0.078, -B.halfWidth], [xW, yT, B.halfWidth]);
   add([wx, yT - 0.078, zc - 0.48], [xW, yT, zc + 0.48]);
@@ -170,7 +170,7 @@ export function buildBumper(app, group) {
   add([x0 + 0.2, yT + T1 - 0.03, zA], [xW, yT + T1, zB], deployed);
   add([x0 + 0.42, yT - 0.03, zA], [xW, yT, zB], deployed);
   add([x0 + 0.85, yT + stepH - 0.01, zA], [xW, yT + stepH + 0.02, zB], () => deployed() && stepAct.value > 0.95);
-  for (const f of steps.folded) app.addCollider(new THREE.Box3(new THREE.Vector3(xW - depth + f.from, yT, zc - steps.halfWidth), new THREE.Vector3(xW, yT + f.y, zc + steps.halfWidth)), { object: app.root, walkable: true, solid: false, enabled: () => hangAct.value < 0.05, name: 'stepFolded' });   // folded, their undersides are the steps
+  for (const f of steps.folded) app.addCollider(new THREE.Box3(new THREE.Vector3(xW - depth + f.from, yT, zc - steps.halfWidth), new THREE.Vector3(xW, yT + f.y, zc + steps.halfWidth)), { object: app.camper, walkable: true, solid: false, enabled: () => hangAct.value < 0.05, name: 'stepFolded' });   // folded, their undersides are the steps
 
   // ---------- ladder, grab handle, licence lamp (rear-fittings.js) ----------
   buildLadder(root, yT); grabAct = buildGrabHandle(app, root); buildLicenceLamp(root);

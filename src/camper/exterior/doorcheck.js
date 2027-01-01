@@ -45,7 +45,7 @@ function edgesHit(A, B, ray) {
 }
 
 export function checkEntryDoorClearance(app, { steps = 20 } = {}) {
-  const root = app.root.getObjectByName('entryDoor');
+  const root = app.camper.getObjectByName('entryDoor');
   const dp = root.getObjectByName('entryDoorPivot'), sp = root.getObjectByName('screenDoorPivot');
   const OPEN = root.userData.doorOpenAngle;
   const save = [dp.rotation.y, sp.rotation.y];

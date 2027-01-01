@@ -97,9 +97,9 @@ export function installLampShadows(app) {
   // casters: opaque things in the cabin; fixtures that hold a lamp must not shade it
   const box = new THREE.Box3(new THREE.Vector3(I.xRear - 0.1, CAMPER.floorY - 0.1, I.zLeft - 0.08), new THREE.Vector3(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.08)), b = new THREE.Box3(), m = new THREE.Matrix4();
   const mark = () => {
-    const inv = m.copy(app.root.matrixWorld).invert().clone();
+    const inv = m.copy(app.camper.matrixWorld).invert().clone();
     // only the interior's own parts: the outer shell's boxes have their openings cut in their shaders and would lid the aisle
-    (app.root.getObjectByName('camperInterior') || app.root).traverse((o) => {
+    (app.root.getObjectByName('camperInterior') || app.camper).traverse((o) => {
       if (!o.isMesh || !o.castShadow) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!mt || mt.transparent) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
       const c = b.getCenter(new THREE.Vector3()); if (box.containsPoint(c)) o.layers.enable(LAYER);
@@ -108,9 +108,9 @@ export function installLampShadows(app) {
   for (const k of lamps) k.f.light.userData.shadowTile = k.i;             // shaderdata.js hands it to the shader
   const p = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
   const draw = (k) => {
-    k.f.light.getWorldPosition(p); app.root.getWorldQuaternion(q); p.addScaledVector(up.set(0, 1, 0).applyQuaternion(q), RISE); cam.position.copy(p);
+    k.f.light.getWorldPosition(p); app.camper.getWorldQuaternion(q); p.addScaledVector(up.set(0, 1, 0).applyQuaternion(q), RISE); cam.position.copy(p);
     cam.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); cam.updateMatrixWorld(true);
-    app.root.worldToLocal(lampUniforms.lzLampPos.value[k.i].copy(p));
+    app.camper.worldToLocal(lampUniforms.lzLampPos.value[k.i].copy(p));
     const s = app.scene, bg = s.background, om = s.overrideMaterial, prev = r.getRenderTarget(), ac = r.autoClear, sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate;
     lampUniforms.lzLampMap.value = null;            // never read the map while drawing into it
     s.background = null; s.overrideMaterial = ink; r.autoClear = false; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;

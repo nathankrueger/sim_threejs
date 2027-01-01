@@ -37,7 +37,7 @@ export const giUniforms = {
   giSize: { value: new THREE.Vector3(1, 1, 1) },
 };
 
-/** GLSL: vec3 giIrradiance(worldPos, worldNormal, zone) — uses lzWorldToRig from zones.js */
+/** GLSL: vec3 giIrradiance(worldPos, worldNormal, zone) — uses lzWorldToRig and lzWorldToCab from zones.js */
 export const GI_GLSL = /* glsl */`
 uniform float giOn;
 uniform highp sampler3D giTex;
@@ -47,7 +47,8 @@ uniform vec3 giDim[ 3 ];
 uniform float giSlab[ 3 ];
 uniform vec3 giSize;
 vec3 giIrradiance( vec3 w, vec3 n, int zone ) {
-  vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, nr = mat3( lzWorldToRig ) * n, mn, dim; float inv, slab;
+  vec3 p, nr, mn, dim; float inv, slab;
+  if ( zone == 2 ) { p = ( lzWorldToCab * vec4( w, 1.0 ) ).xyz; nr = mat3( lzWorldToCab ) * n; } else { p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz; nr = mat3( lzWorldToRig ) * n; }
   if ( zone == 1 ) { mn = giMin[ 1 ]; dim = giDim[ 1 ]; inv = giInv[ 1 ]; slab = giSlab[ 1 ]; }
   else if ( zone == 2 ) { mn = giMin[ 2 ]; dim = giDim[ 2 ]; inv = giInv[ 2 ]; slab = giSlab[ 2 ]; }
   else { mn = giMin[ 0 ]; dim = giDim[ 0 ]; inv = giInv[ 0 ]; slab = giSlab[ 0 ]; }
@@ -171,7 +172,7 @@ export async function installGI(app, D) {
   /** mean irradiance (luminance) of the baked light around a world position */
   const irradianceAt = (p, zone = app.zoneOf(p)) => {
     const v = vols.find((q) => q.zone === zone); if (!v?.acc) return 0;
-    app.root.worldToLocal(lp.copy(p)); const q = [lp.x, lp.y, lp.z].map((c, i) => Math.min(v.dims[i] - 1, Math.max(0, Math.round((c - v.min[i]) / v.cell)))), i = 12 * (q[0] + v.dims[0] * (q[1] + v.dims[1] * q[2]));
+    (zone === 2 ? app.truck : app.camper).worldToLocal(lp.copy(p)); const q = [lp.x, lp.y, lp.z].map((c, i) => Math.min(v.dims[i] - 1, Math.max(0, Math.round((c - v.min[i]) / v.cell)))), i = 12 * (q[0] + v.dims[0] * (q[1] + v.dims[1] * q[2]));
     return 0.2126 * v.acc[i] + 0.7152 * v.acc[i + 4] + 0.0722 * v.acc[i + 8];
   };
   const level = (zone) => vols.find((q) => q.zone === zone)?.meter ?? 0;   // what a camera would meter in that room

@@ -5,7 +5,7 @@ import { CAMPER, OPENINGS } from '../../layout.js';
 import { mat } from '../../core/materials.js';
 import { rbox, lathe } from '../../core/geom.js';
 import { Actuator, Smoother, ease } from '../../core/anim.js';
-import { registerInteractable, flash } from '../../core/interact.js';
+import { activate, registerInteractable, flash } from '../../core/interact.js';
 import { noiseLoop, toneLoop, playSfx } from '../../core/audio.js';
 import { sys } from '../../core/systems.js';
 import { buildHatch } from './hatch.js';
@@ -119,7 +119,7 @@ function generator(app, group) {
   gen.g.position.copy(inPos);
   H.tub.add(gen.g);
   // ground spot (beside the rear bumper, like photo 8330)
-  const groundWorld = new THREE.Vector3(CAMPER.rearWallX - 0.9, 0.0, 1.7);
+  const groundWorld = new THREE.Vector3(CAMPER.rearWallX - 0.9, 0.0, 1.7), spot = new THREE.Vector3();
   let running = false, ecoOn = true;
   const knobTurn = new Smoother(0, 10), rpm = new Smoother(0, 1.6);
   let engine = null, roar = null;
@@ -132,13 +132,14 @@ function generator(app, group) {
     duration: 2.2, ease: ease.inOut,
     apply: (t) => {
       // arc from cubby to ground
-      app.root.updateMatrixWorld();
+      app.camper.updateMatrixWorld();
       const inW = H.tub.localToWorld(inPos.clone());
-      const p = inW.clone().lerp(groundWorld, t);
+      const land = app.site || app.camper; land.updateMatrixWorld(); if (gen.g.parent !== land && t > 0.001) spot.copy(app.camper.localToWorld(groundWorld.clone())), spot.y = app.drive?.on ? app.drive.floor(spot.x, 0, spot.z) : 0;      // it stands on the ground there is, and stays there
+      const p = inW.clone().lerp(spot, t);
       p.y += Math.sin(t * Math.PI) * 0.45;
       if (t < 0.001) { if (gen.g.parent !== H.tub) { H.tub.add(gen.g); } gen.g.position.copy(inPos); gen.g.rotation.set(0, 0, 0); return; }
-      if (gen.g.parent !== app.root) app.root.add(gen.g);
-      gen.g.position.copy(app.root.worldToLocal(p));
+      if (gen.g.parent !== land) land.add(gen.g);
+      gen.g.position.copy(land.worldToLocal(p));
       gen.g.rotation.set(0, t * 0.6, 0);
     },
   });
@@ -146,6 +147,14 @@ function generator(app, group) {
     ensureAudio(); running = true; sys.generatorRunning = true; playSfx('whoosh', gen.g, { zone: 'outside' });
   };
   const stop = () => { running = false; sys.generatorRunning = false; };
+  /** for the cord (utilities.js) and for setting off (drive/drive.js) */
+  app.devices.honda = {
+    onGround: () => outside.target > 0.5 && outside.raw > 0.999, away: () => outside.target > 0.5 || outside.raw > 0.001, running: () => running,
+    async out() { if (H.act.target < 0.5) { activate('hatch.generator'); await new Promise((r) => setTimeout(r, 900)); } if (H.act.target < 0.5) return false; outside.open(); for (let i = 0; i < 80 && !this.onGround(); i++) await new Promise((r) => setTimeout(r, 60)); return this.onGround(); },
+    async in() { stop(); if (H.act.target < 0.5) { activate('hatch.generator'); await new Promise((r) => setTimeout(r, 900)); } outside.close(); await new Promise((r) => setTimeout(r, 2400)); if (outside.target < 0.5 && H.act.target > 0.5) activate('hatch.generator'); }, home() { stop(); outside.set(0, { instant: true }); },
+    /** where the plug goes in, and which way it faces, in the world */
+    outlet(at, dir) { gen.jig.updateWorldMatrix(true, false); at.copy(gen.outlet).applyMatrix4(gen.jig.matrixWorld); dir.set(0, 0, 1).transformDirection(gen.jig.matrixWorld); },
+  };
   app.onUpdate((dt, t) => {
     rpm.target = running ? 1 : 0;
     const r = rpm.tick(dt);

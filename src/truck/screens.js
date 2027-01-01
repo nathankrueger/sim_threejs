@@ -244,7 +244,7 @@ export function buildScreens(app) {
       const c = app.camera.position, near = Math.hypot(c.x - 3, c.y - 1.6, c.z) < 4.5, moving = running || state.boot < 1.6;
       state.acc2 = (state.acc2 || 0) + dt;
       if (state.acc > (near ? (moving ? 0.1 : 0.5) : 3)) { state.acc = 0; once('cluster', clusterShows(), drawCluster); if (running) once('hud', `${Math.round(t?.speed?.() ?? 0)} ${minute()} ${sys.outsideF}`, drawHud); }
-      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${air()} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); if (state.boot >= 1.6) app.cabLook = `${state.page}${app.isNight}`; }          // cabLook: what glass and gloss mirror (lightzones.js)
+      if (state.acc2 > (near ? (state.boot < 1.6 ? 0.1 : (t?.speed?.() ?? 0) > 1 ? 2.5 : 1) : 5)) { state.acc2 = 0; once('sync', `${state.page} ${air()} ${minute()} ${Math.round(sys.outsideF ?? 58)} ${app.isNight} ${Math.round(t?.speed?.() ?? 0)} ${Math.min(1.6, state.boot)}`, drawSync); if (state.boot >= 1.6) app.cabLook = `${state.page}${app.isNight}`; }          // cabLook: what glass and gloss mirror (lightzones.js)
     },
   };
 }

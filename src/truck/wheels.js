@@ -184,18 +184,15 @@ export function spareTire(M) {
   return g;
 }
 
-/** Place all six wheels. Returns { group, wheels: [...], frontSteer: [...] }. */
-export function buildWheels(root) {
-  const g = new THREE.Group(); g.name = 'wheels'; root.add(g);
-  const wheels = [], frontSteer = [];
+/** Place all six wheels on their axles (gear: running-gear.js). */
+export function buildWheels(gear) {
+  const wheels = [];
   for (const s of [1, -1]) {
     // front (steerable)
-    const steer = new THREE.Group(); steer.position.set(D.frontAxleX, D.wheelY, s * D.frontTrackHalf); g.add(steer);
-    const wf = buildWheel('front'); if (s < 0) wf.rotation.y = Math.PI; steer.add(wf);
-    frontSteer.push(steer); wheels.push(wf);
+    const wf = buildWheel('front'); wf.position.set(D.frontAxleX, D.wheelY, s * D.frontTrackHalf); if (s < 0) wf.rotation.y = Math.PI; gear.knuckles[s > 0 ? 0 : 1].inner.add(wf); wheels.push(wf); gear.wheel(wf.userData.spin, s > 0 ? 1 : 0, s);
     // rear duals
-    const wo = buildWheel('rearOuter'); wo.position.set(0, D.wheelY, s * D.rearDualOuterZ); if (s < 0) wo.rotation.y = Math.PI; g.add(wo); wheels.push(wo);
-    const wi = buildWheel('rearInner'); wi.position.set(0, D.wheelY, s * D.rearDualInnerZ); if (s > 0) wi.rotation.y = Math.PI; g.add(wi); wheels.push(wi);
+    const wo = buildWheel('rearOuter'); wo.position.set(0, D.wheelY, s * D.rearDualOuterZ); if (s < 0) wo.rotation.y = Math.PI; gear.rear.add(wo); wheels.push(wo); gear.wheel(wo.userData.spin, s > 0 ? 3 : 2, s);
+    const wi = buildWheel('rearInner'); wi.position.set(0, D.wheelY, s * D.rearDualInnerZ); if (s > 0) wi.rotation.y = Math.PI; gear.rear.add(wi); wheels.push(wi); gear.wheel(wi.userData.spin, s > 0 ? 3 : 2, -s);
   }
-  return { group: g, wheels, frontSteer };
+  gear.wheels = wheels; return gear;
 }

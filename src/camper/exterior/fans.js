@@ -282,7 +282,11 @@ function buildBathVent({ root, put, s, H, yMould, white, black, uni, lit }) {
   bedded(put(frameGeometry(s + 0.036, s + 0.020, 0.028, 0.008, { r: 0.012, rIn: 0.004 }).rotateX(-Math.PI / 2).translate(0, 0.001, 0), white, 'fanFlange.bath'), H); roofSeal(root, s, H, 6, 0.012, 0.027, { z: -0.018, r: 0.012, wave: 0.004 });
   const L = lidOn(root, s, H + 0.039, [[0, 0], [0, 0.012], [0.0025, 0.0175], [0.0060, 0.0215], [0.0570, 0.0655], [0.0640, 0.0700], [0.0760, 0.0722]], new THREE.MeshStandardMaterial({ name: 'bathFanLid', color: 0x111214, roughness: 0.16 }), [0.50, 0.55, 0.66], uni, { crown: 0.0015, wedge: 0.20 }); L.hinge.scale.set(0.86, 1, 0.86); L.hinge.position.x *= 0.86; hingeBlocks(put, 0.1760, H + 0.0230, 0.10);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), mat('plasticGrey')); markDynamic(arm); arm.name = 'fanLidArm.bath'; root.add(arm);
+  // The sun's shadow is asked for 2.5 cm in front of a surface. For the wheel's thin ring that is a place inside the curb's wall already, and with the lid shut a sliver of it shone white at the mouth's edge
+  // (owner, 2026-12-31): the wheel gets sun only through an open lid
+  const wheel = [body, edge, dark, blurMat, rotor.mats.wheel, rotor.mats.lines]; for (const m of wheel) m.userData.noSun = true;
   const pose = (t) => {
+    for (const m of wheel) if (m.userData.sunOff) m.userData.sunOff.value = t > 0.12 ? 0 : 1;
     L.hinge.rotation.z = -t * 0.95;
     // the arm: from the curb's edge up to the inside of the lid
     const back = new THREE.Vector3(-0.180, 0.0480, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), L.hinge.rotation.z).add(L.hinge.position), base = new THREE.Vector3(-0.060, H + 0.0290, 0.165), d = back.clone().sub(base).setZ(0);

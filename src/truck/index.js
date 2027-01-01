@@ -7,6 +7,7 @@ import { buildCab, updateGlassClips } from './body-cab.js';
 import { buildCowl } from './cowl.js';
 import { buildBed } from './body-bed.js';
 import { buildWheels } from './wheels.js';
+import { runningGear } from './running-gear.js';
 import { buildChassis } from './chassis.js';
 import { buildEngineBay } from './engine-bay.js';
 import { buildEngineInternals } from './engine-internals.js';
@@ -26,15 +27,15 @@ export async function buildTruck(app) {
   if (VIEWS.driverSeat) VIEWS.driverSeat.target = [e.x + 3.4, e.y - 0.85, e.z];
   if (VIEWS.passengerSeat) VIEWS.passengerSeat.target = [e.x + 3.0, e.y - 0.7, 0.1];
   const g = new THREE.Group(); g.name = 'truck';
-  app.root.add(g);
+  app.root.add(g); app.truck = g;
 
   const sub = (name) => { const o = new THREE.Group(); o.name = name; g.add(o); return o; };
   const front = await buildFront(sub('frontClip'));
   await pause(); const cab = buildCab(sub('cab')); await pause();
   buildCowl(sub('cowlPanel'), cab.wsPoint);
   const bed = buildBed(sub('bed'), cab);
-  await pause(); const wheels = buildWheels(g); await pause();
-  const chassis = buildChassis(g);
+  await pause(); const gear = runningGear(g), wheels = buildWheels(gear); await pause();
+  const chassis = buildChassis(g, gear, app);
   await pause(); const engineBay = buildEngineBay(g, front); await pause();
   const engineInternals = buildEngineInternals(g, { lite: app.quality === 'mobile' });              // crank, pistons, cam …: hidden and not even built until Explode opens
   await pause(); const interior = await buildInterior(app, g, { cab });
@@ -47,11 +48,11 @@ export async function buildTruck(app) {
 
   // Walk-mode colliders: cab, front clip, bed (+ walkable running boards)
   const box = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));
-  app.addCollider(box([D.cabBackX, 0, -D.cabHalfW], [D.windshield.bx, D.roofY, D.cabHalfW]), { walkable: false, object: app.root, name: 'truck.cab' });
-  app.addCollider(box([D.windshield.bx, 0, -1.0], [D.bumperFrontX, 1.42, 1.0]), { walkable: false, object: app.root, name: 'truck.front' });
-  app.addCollider(box([D.rearBumper.backX, 0, -D.flareHalfW], [D.cabBackX, D.bed.railY, D.flareHalfW]), { walkable: false, object: app.root, name: 'truck.bed' });
+  app.addCollider(box([D.cabBackX, 0, -D.cabHalfW], [D.windshield.bx, D.roofY, D.cabHalfW]), { walkable: false, object: g, name: 'truck.cab' });
+  app.addCollider(box([D.windshield.bx, 0, -1.0], [D.bumperFrontX, 1.42, 1.0]), { walkable: false, object: g, name: 'truck.front' });
+  app.addCollider(box([D.rearBumper.backX, 0, -D.flareHalfW], [D.cabBackX, D.bed.railY, D.flareHalfW]), { walkable: false, object: g, name: 'truck.bed' });
   for (const s of [1, -1]) {
-    app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 0.90 : -1.04], [D.boardX[1], 0.41, s > 0 ? 1.04 : -0.90]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: app.root, name: 'truck.board' });
+    app.addCollider(box([D.boardX[0], 0.0, s > 0 ? 0.90 : -1.04], [D.boardX[1], 0.41, s > 0 ? 1.04 : -0.90]), { walkable: true, solid: false, enabled: () => controls.boardsOut(s), object: g, name: 'truck.board' });
   }
 
   await pause(); // Draw-call reduction: bake static parts sharing a material (moving parts keep their own domain)
@@ -59,7 +60,8 @@ export async function buildTruck(app) {
   for (const d of Object.values(cab.doors)) dynamic.push(d.hinge, d.glass);
   for (const m of Object.values(cab.mirrors)) dynamic.push(m.fold, m.tele);
   for (const b of Object.values(chassis.boards)) dynamic.push(b.board, ...b.links.map((l) => l.link));
-  dynamic.push(...(cab.rearPanes || []));
+  dynamic.push(...(cab.rearPanes || []), ...gear.moving, ...chassis.tiedowns.tabs.children, ...chassis.tiedowns.guns.flatMap((q) => [q.gun, q.pin, q.handle]));
+  g.traverse((o) => { if (/^(grille|frontBumper|rearBumper|tailLamp|headlamp[LR])$/.test(o.name)) dynamic.push(o); });      // what can be torn off (drive/damage.js)
   // ?nomerge keeps every part separate (seam/z-fight diagnostics raycast far faster on small meshes)
   const mergeStats = new URLSearchParams(location.search).has('nomerge') ? { before: 0, after: 0, absorbed: 0, mergedMeshes: 0 } : mergeStatic(g, dynamic);
   console.info(`[truck] meshes ${mergeStats.before} → ${mergeStats.after} (merged ${mergeStats.absorbed} into ${mergeStats.mergedMeshes})`);

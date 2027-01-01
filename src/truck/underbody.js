@@ -135,21 +135,25 @@ function diff(x, y, z, k, dir, parent) {
 }
 const taper = (a, b, r0, r1, name, parent) => rod(a, b, r0, UM.cast(), name, parent, { rTop: r1, radialSegments: 22 });
 
-function rearAxle(root) {
-  const zd = 0.05;
-  diff(0, WY, zd, 1.0, 1, root);
+function rearAxle(root, gear) {      // what is written into `gear.rear` or `x` rides on the axle, the rest hangs on the frame
+  const zd = 0.05, axle = gear.rear;
+  diff(0, WY, zd, 1.0, 1, axle);
   for (const s of [1, -1]) {
-    taper([0, WY, zd + s * 0.10], [0, WY, zd + s * 0.24], 0.105, 0.056, 'axleNeck', root); rod([0, WY, zd + s * 0.20], [0, WY, s * 0.735], 0.052, UM.cast(), 'axleTube', root, { radialSegments: 22 });
+    taper([0, WY, zd + s * 0.10], [0, WY, zd + s * 0.24], 0.105, 0.056, 'axleNeck', axle); rod([0, WY, zd + s * 0.20], [0, WY, s * 0.735], 0.052, UM.cast(), 'axleTube', axle, { radialSegments: 22 });
   }
+  const onAxle = {}; sides(axle, 'rearAxleSide', (x, s) => { onAxle[s] = x; });
   sides(root, 'rearSuspension', (g, s) => {
+    const x = onAxle[s];
     const zs = 0.576, hw = 0.038, sp = (x) => 0.525 + 0.050 * (x / 0.72) ** 2;                      // almost flat under the camper's weight
-    const leaf = (x0, x1, dy, t, name = 'leafSpring', q = sp) => beam(Array.from({ length: 13 }, (_, i) => { const x = x0 + (x1 - x0) * i / 12, y = q(x) + dy; return { x, y0: y, y1: y + t, z0: zs - hw, z1: zs + hw }; }), UM.spring(), name, g);
-    leaf(-0.72, 0.68, 0, 0.012); leaf(-0.60, 0.58, -0.0135, 0.012); leaf(-0.44, 0.44, -0.027, 0.012);
+    const leaf = (x0, x1, dy, t, name = 'leafSpring', q = sp, to = x, n = 12) => beam(Array.from({ length: n + 1 }, (_, i) => { const x = x0 + (x1 - x0) * i / n, y = q(x) + dy; return { x, y0: y, y1: y + t, z0: zs - hw, z1: zs + hw }; }), UM.spring(), name, to);
+    // the three leaves that spring, in two halves: each hinges at its eye, and the axle carries the ends in the middle
+    const ahead = gear.leaf(g, 'leafFront', [0.690, 0.575, zs], zs, 1, s), behind = gear.leaf(g, 'leafRear', [-0.730, 0.575, zs], zs, 1, s);
+    for (const [a, b, dy] of [[-0.72, 0.68, 0], [-0.60, 0.58, -0.0135], [-0.44, 0.44, -0.027]]) { leaf(0, b, dy, 0.012, 'leafSpring', sp, ahead, 6); leaf(a, 0, dy, 0.012, 'leafSpring', sp, behind, 6); }
     leaf(-0.36, 0.36, -0.052, 0.022, 'overloadLeaf', (x) => 0.525);                                    // thick flat helper at the bottom
     leaf(-0.50, 0.50, 0.030, 0.014, 'overloadLeaf', (x) => 0.525 + 0.34 * x * x);                      // the upper one works against pads on the frame
     for (const x of [-0.50, 0.50]) box(x - 0.045, x + 0.045, 0.630, 0.740, ZF, zs + hw + 0.0012, UM.frame(), 'overloadPad', g);
-    box(-0.065, 0.065, WY + 0.040, 0.474, zs - 0.045, zs + 0.045, UM.cast(), 'springSeat', g); box(-0.075, 0.075, 0.570, 0.590, zs - 0.050, zs + 0.050, UM.cast(), 'springPlate', g);
-    for (const x of [-0.055, 0.055]) for (const z of [zs - 0.0455, zs + 0.0455]) rod([x, WY - 0.07, z], [x, 0.605, z], 0.0075, UM.spring(), 'uBolt', g, { radialSegments: 8 });
+    box(-0.065, 0.065, WY + 0.040, 0.474, zs - 0.045, zs + 0.045, UM.cast(), 'springSeat', x); box(-0.075, 0.075, 0.570, 0.590, zs - 0.050, zs + 0.050, UM.cast(), 'springPlate', x);
+    for (const u of [-0.055, 0.055]) for (const z of [zs - 0.0455, zs + 0.0455]) rod([u, WY - 0.07, z], [u, 0.605, z], 0.0075, UM.spring(), 'uBolt', x, { radialSegments: 8 });
     // eyes: hanger in front, shackle behind
     for (const x of [0.690, -0.730]) rod([x, 0.575, zs - 0.044], [x, 0.575, zs + 0.044], 0.029, UM.spring(), 'springEye', g);
     box(0.645, 0.735, 0.545, 0.760, ZF, ZF + 0.022, UM.frame(), 'springHanger', g); box(0.660, 0.720, 0.545, 0.720, zs + 0.045, zs + 0.053, UM.frame(), 'springHanger', g); box(0.645, 0.735, 0.690, 0.760, ZF, zs + 0.053, UM.frame(), 'springHanger', g);
@@ -158,18 +162,19 @@ function rearAxle(root) {
     box(-0.045, 0.045, 0.672, 0.702, ZF - 0.060, zs + 0.030, UM.frame(), 'bumpStopSeat', g); taper([0, 0.674, zs], [0, 0.622, zs], 0.034, 0.020, 'bumpStop', g).material = UM.rubber();
     // shocks, staggered: one ahead of the axle, one behind it
     const d = s < 0 ? 1 : -1, A = [d * 0.10, WY - 0.035, 0.646], B = [d * 0.33, 0.800, 0.640], m = [A[0] + (B[0] - A[0]) * 0.52, A[1] + (B[1] - A[1]) * 0.52, 0.643];
-    rod(A, m, 0.026, UM.spring(), 'shockBody', g); rod(m, B, 0.031, UM.frame(), 'shockShield', g); for (const q of [A, B]) rod([q[0], q[1], q[2] - 0.040], [q[0], q[1], q[2] + 0.022], 0.015, UM.cast(), 'shockEye', g);
-    box(B[0] - 0.035, B[0] + 0.035, 0.760, 0.850, ZF, 0.612, UM.frame(), 'shockMount', g); box(Math.min(0, A[0]) - 0.01, Math.max(0, A[0]) + 0.01, WY - 0.060, WY - 0.020, 0.590, 0.640, UM.cast(), 'shockMount', g);
+    shock(gear, g, x, A, B, m, 1, s, 0.026, 0.031); for (const [q, to] of [[A, x], [B, g]]) rod([q[0], q[1], q[2] - 0.040], [q[0], q[1], q[2] + 0.022], 0.015, UM.cast(), 'shockEye', to);
+    box(B[0] - 0.035, B[0] + 0.035, 0.760, 0.850, ZF, 0.612, UM.frame(), 'shockMount', g); box(Math.min(0, A[0]) - 0.01, Math.max(0, A[0]) + 0.01, WY - 0.060, WY - 0.020, 0.590, 0.640, UM.cast(), 'shockMount', x);
     // disc, its splash shield and the calliper, inside the inner wheel
-    rod([0, WY, 0.722], [0, WY, 0.758], 0.182, UM.brake(), 'rearRotor', g, { radialSegments: 40 }); rod([0, WY, 0.704], [0, WY, 0.709], 0.194, UM.frame(), 'splashShield', g, { radialSegments: 40 }); rod([0, WY, 0.690], [0, WY, 0.80], 0.078, UM.cast(), 'axleEnd', g);
-    box(0.105, 0.190, WY - 0.075, WY + 0.095, 0.690, 0.775, UM.cast(), 'rearCalliper', g);
-    hose([[0.12, WY + 0.11, 0.690], [0.10, WY + 0.21, 0.665], [0.05, WY + 0.17, 0.52], [0.06, WY + 0.062, 0.36], [0.06, WY + 0.062, 0.22]], 0.006, 'brakeLine', g);
+    rod([0, WY, 0.722], [0, WY, 0.758], 0.182, UM.brake(), 'rearRotor', x, { radialSegments: 40 }); rod([0, WY, 0.704], [0, WY, 0.709], 0.194, UM.frame(), 'splashShield', x, { radialSegments: 40 }); rod([0, WY, 0.690], [0, WY, 0.80], 0.078, UM.cast(), 'axleEnd', x);
+    box(0.105, 0.190, WY - 0.075, WY + 0.095, 0.690, 0.775, UM.cast(), 'rearCalliper', x);
+    hose([[0.12, WY + 0.11, 0.690], [0.10, WY + 0.21, 0.665], [0.05, WY + 0.17, 0.52], [0.06, WY + 0.062, 0.36], [0.06, WY + 0.062, 0.22]], 0.006, 'brakeLine', x);
   });
   hose([[0.03, WY + 0.17, 0.05], [0.10, 0.66, 0.02], [0.30, 0.76, 0.10], [0.42, 0.79, 0.30]], 0.008, 'axleVent', root);
   // driveshaft in two pieces with a carrier bearing on the cross member
   const T = [2.40, 0.560, 0.05], C = [1.46, 0.545, 0.05], R = [0.30, WY + 0.004, 0.05];
-  rod(T, C, 0.045, UM.shaft(), 'driveshaft', root); rod([C[0] - 0.10, C[1] - 0.012, 0.05], [R[0] + 0.06, R[1] + 0.008, 0.05], 0.050, UM.shaft(), 'driveshaft', root);
-  for (const [p, r] of [[[C[0] - 0.075, C[1] - 0.008, 0.05], 0.040], [[R[0] + 0.03, R[1] + 0.004, 0.05], 0.044], [T, 0.050]]) { rod([p[0], p[1], p[2] - r], [p[0], p[1], p[2] + r], 0.017, UM.cast(), 'uJoint', root); rod([p[0], p[1] - r, p[2]], [p[0], p[1] + r, p[2]], 0.017, UM.cast(), 'uJoint', root); rod([p[0] - 0.045, p[1], p[2]], [p[0] + 0.045, p[1], p[2]], 0.030, UM.cast(), 'uJointYoke', root); }
+  const JC = [C[0] - 0.075, C[1] - 0.008, 0.05], swing = gear.link(root, 'rearShaft', JC, [R[0] + 0.03, R[1] + 0.004, 0.05], 1, { spin: true });      // it swings with the axle and turns with the wheels
+  rod(T, C, 0.045, UM.shaft(), 'driveshaft', root); rod([C[0] - 0.10, C[1] - 0.012, 0.05], [R[0] + 0.06, R[1] + 0.008, 0.05], 0.050, UM.shaft(), 'driveshaft', swing);
+  for (const [p, r, to] of [[[C[0] - 0.075, C[1] - 0.008, 0.05], 0.040, swing], [[R[0] + 0.03, R[1] + 0.004, 0.05], 0.044, swing], [T, 0.050, root]]) { rod([p[0], p[1], p[2] - r], [p[0], p[1], p[2] + r], 0.017, UM.cast(), 'uJoint', to); rod([p[0], p[1] - r, p[2]], [p[0], p[1] + r, p[2]], 0.017, UM.cast(), 'uJoint', to); rod([p[0] - 0.045, p[1], p[2]], [p[0] + 0.045, p[1], p[2]], 0.030, UM.cast(), 'uJointYoke', to); }
   rod([C[0] - 0.022, C[1], 0.05], [C[0] + 0.022, C[1], 0.05], 0.070, UM.rubber(), 'carrierBearing', root);
 }
 
@@ -185,26 +190,29 @@ function tankAndSpare(root) {
   rod([-0.735, 0.62, 0], [-0.735, 0.905, 0], 0.010, UM.cast(), 'spareWinchCable', root); box(-0.80, -0.67, 0.850, 0.905, -0.080, 0.080, UM.frame(), 'spareWinch', root); box(-0.775, -0.695, 0.860, 0.900, -ZF + 0.012, ZF - 0.012, UM.frame(), 'spareCrossMember', root);
 }
 
-function frontAxle(root) {
+function frontAxle(root, gear) {
+  const axle = gear.front, onAxle = {}, onHub = {}; sides(axle, 'frontAxleSide', (x, s) => { onAxle[s] = x; }); for (const s of [1, -1]) { const h = new THREE.Group(); h.name = 'knuckleSide'; if (s < 0) h.scale.z = -1; gear.knuckles[s > 0 ? 0 : 1].inner.add(h); onHub[s] = h; }
   const zd = -0.27;                                                                                     // the front differential sits on the driver's side
-  diff(FX, WY, zd, 0.86, -1, root);
-  taper([FX, WY, zd - 0.08], [FX, WY, zd - 0.20], 0.085, 0.048, 'axleNeck', root); taper([FX, WY, zd + 0.08], [FX, WY, zd + 0.24], 0.085, 0.048, 'axleNeck', root); rod([FX, WY, -0.70], [FX, WY, 0.70], 0.046, UM.cast(), 'axleTube', root, { radialSegments: 22 });
-  rod([2.62, 0.545, -0.225], [FX - 0.27, WY + 0.006, zd], 0.032, UM.shaft(), 'frontDriveshaft', root); for (const [x, y, z] of [[2.66, 0.543, -0.226], [FX - 0.275, WY + 0.006, zd]]) rod([x - 0.03, y, z], [x + 0.04, y, z], 0.040, UM.cast(), 'uJointYoke', root);
-  sides(root, 'frontSuspension', (g) => {
+  diff(FX, WY, zd, 0.86, -1, axle);
+  taper([FX, WY, zd - 0.08], [FX, WY, zd - 0.20], 0.085, 0.048, 'axleNeck', axle); taper([FX, WY, zd + 0.08], [FX, WY, zd + 0.24], 0.085, 0.048, 'axleNeck', axle); rod([FX, WY, -0.70], [FX, WY, 0.70], 0.046, UM.cast(), 'axleTube', axle, { radialSegments: 22 });
+  const swing = gear.link(root, 'frontShaft', [2.62, 0.545, -0.225], [FX - 0.27, WY + 0.006, zd], 0, { spin: true });
+  rod([2.62, 0.545, -0.225], [FX - 0.27, WY + 0.006, zd], 0.032, UM.shaft(), 'frontDriveshaft', swing); for (const [x, y, z] of [[2.66, 0.543, -0.226], [FX - 0.275, WY + 0.006, zd]]) rod([x - 0.03, y, z], [x + 0.04, y, z], 0.040, UM.cast(), 'uJointYoke', swing);
+  sides(root, 'frontSuspension', (g, s) => {
+    const on = onAxle[s], hub = onHub[s];
     const zc = 0.590, xc = FX - 0.015, y0 = 0.485, y1 = 0.905;
     // the coil: five and a half open turns of 19 mm wire, black (0230)
-    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 177 }, (_, i) => { const t = i / 176, a = t * Math.PI * 11; return new THREE.Vector3(xc + Math.cos(a) * 0.072, y0 + 0.012 + (y1 - y0 - 0.024) * t, zc + Math.sin(a) * 0.072); })), 260, 0.0095, 9, false), UM.spring(), 'coilSpring', g);
-    rod([xc, WY + 0.02, zc], [xc, y0, zc], 0.050, UM.cast(), 'coilSeat', g); rod([xc, y0 - 0.010, zc], [xc, y0, zc], 0.088, UM.cast(), 'coilSeat', g, { radialSegments: 28 }); rod([xc, 0.52, zc], [xc, y1, zc], 0.030, UM.rubber(), 'bumpStop', g);
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 177 }, (_, i) => { const t = i / 176, a = t * Math.PI * 11; return new THREE.Vector3(xc + Math.cos(a) * 0.072, y0 + 0.012 + (y1 - y0 - 0.024) * t, zc + Math.sin(a) * 0.072); })), 260, 0.0095, 9, false), UM.spring(), 'coilSpring', gear.coil(g, 'coil', y1, y0, zc, 0, s));
+    rod([xc, WY + 0.02, zc], [xc, y0, zc], 0.050, UM.cast(), 'coilSeat', on); rod([xc, y0 - 0.010, zc], [xc, y0, zc], 0.088, UM.cast(), 'coilSeat', on, { radialSegments: 28 }); rod([xc, 0.60, zc], [xc, y1, zc], 0.030, UM.rubber(), 'bumpStop', g);
     // tower: cup over the coil, and the pressed plate with its two bolts ahead of it (0230)
     rod([xc, y1, zc], [xc, y1 + 0.060, zc], 0.094, UM.frame(), 'springTower', g, { radialSegments: 28, rTop: 0.082 }); box(xc - 0.10, xc + 0.10, 0.700, y1 + 0.060, 0.488, 0.500, UM.frame(), 'springTowerBack', g);
     box(xc + 0.098, xc + 0.106, 0.600, 0.985, 0.500, 0.690, UM.frame(), 'springTowerPlate', g); for (const [y, z] of [[0.930, 0.600], [0.790, 0.655]]) rod([xc + 0.106, y, z], [xc + 0.116, y, z], 0.013, UM.cast(), 'towerBolt', g, { radialSegments: 6 });
     // shock behind the spring, its lower eye on the axle's bracket (0230)
     const A = [FX - 0.150, WY - 0.015, 0.640], B = [FX - 0.235, 0.955, 0.600], m = A.map((v, k) => v + (B[k] - v) * 0.55);
-    rod(A, m, 0.027, UM.spring(), 'shockBody', g); rod(m, B, 0.032, UM.frame(), 'shockShield', g); rod([A[0], A[1], 0.600], [A[0], A[1], 0.672], 0.017, UM.cast(), 'shockEye', g); box(FX - 0.165, FX, WY - 0.045, WY + 0.010, 0.585, 0.612, UM.cast(), 'shockBracket', g); box(FX - 0.290, FX - 0.180, 0.945, 0.965, ZF, 0.650, UM.frame(), 'shockTower', g);
+    shock(gear, g, on, A, B, m, 0, s, 0.027, 0.032); rod([A[0], A[1], 0.600], [A[0], A[1], 0.672], 0.017, UM.cast(), 'shockEye', on); box(FX - 0.165, FX, WY - 0.045, WY + 0.010, 0.585, 0.612, UM.cast(), 'shockBracket', on); box(FX - 0.290, FX - 0.180, 0.945, 0.965, ZF, 0.650, UM.frame(), 'shockTower', g);
     // radius arm back to the frame
-    beam([{ x: 3.40, y0: 0.440, y1: 0.500, z0: 0.440, z1: 0.480 }, { x: FX - 0.10, y0: WY - 0.060, y1: WY + 0.050, z0: 0.500, z1: 0.545 }, { x: FX + 0.09, y0: WY - 0.045, y1: WY + 0.045, z0: 0.500, z1: 0.545 }], UM.cast(), 'radiusArm', g); box(3.34, 3.46, 0.425, 0.530, 0.425, 0.500, UM.frame(), 'radiusArmBracket', g);
+    beam([{ x: 3.40, y0: 0.440, y1: 0.500, z0: 0.440, z1: 0.480 }, { x: FX - 0.10, y0: WY - 0.060, y1: WY + 0.050, z0: 0.500, z1: 0.545 }, { x: FX + 0.09, y0: WY - 0.045, y1: WY + 0.045, z0: 0.500, z1: 0.545 }], UM.cast(), 'radiusArm', gear.link(g, 'radiusArm', [3.40, 0.470, 0.460], [FX, WY, 0.522], 0, { side: s })); box(3.34, 3.46, 0.425, 0.530, 0.425, 0.500, UM.frame(), 'radiusArmBracket', g);
     // steering knuckle, ball joints, splash shield behind the disc
-    rod([FX, WY - 0.150, 0.700], [FX, WY + 0.150, 0.690], 0.034, UM.cast(), 'knuckle', g); rod([FX, WY, 0.690], [FX, WY, 0.800], 0.085, UM.cast(), 'knuckle', g, { radialSegments: 24 }); rod([FX, WY, 0.796], [FX, WY, 0.801], 0.196, UM.frame(), 'splashShield', g, { radialSegments: 40 });
+    rod([FX, WY - 0.150, 0.700], [FX, WY + 0.150, 0.690], 0.034, UM.cast(), 'knuckle', hub); rod([FX, WY, 0.690], [FX, WY, 0.800], 0.085, UM.cast(), 'knuckle', hub, { radialSegments: 24 }); rod([FX, WY, 0.796], [FX, WY, 0.801], 0.196, UM.frame(), 'splashShield', hub, { radialSegments: 40 });
     hose([[FX - 0.13, WY + 0.08, 0.798], [FX - 0.17, WY + 0.24, 0.720], [FX - 0.14, 0.78, 0.640], [FX - 0.12, 0.80, 0.470]], 0.007, 'brakeHose', g);
     // ahead of the coil the liner turns down from the arch into the housing's inner side in one soft bend and ends at the tower plate (0230): rows run along the arch, columns from the
     // liner's edge over the bend toward the axle
@@ -221,12 +229,19 @@ function frontAxle(root) {
   });
   // tie rod, drag link, track bar, steering damper
   const y = WY + 0.055, x = FX + 0.175;
-  rod([x, y, -0.68], [x, y, 0.68], 0.019, UM.cast(), 'tieRod', root); for (const s of [1, -1]) { rod([x, y, s * 0.68], [FX, y, s * 0.71], 0.024, UM.cast(), 'steeringArm', root); }
-  rod([x + 0.045, y + 0.055, 0.600], [x + 0.060, 0.600, -0.400], 0.018, UM.cast(), 'dragLink', root); rod([FX + 0.115, WY + 0.080, 0.480], [FX + 0.130, 0.640, -0.440], 0.022, UM.cast(), 'trackBar', root); rod([x + 0.026, y - 0.033, 0.02], [x + 0.026, y - 0.033, 0.44], 0.024, UM.spring(), 'steeringDamper', root);
+  rod([x, y, -0.68], [x, y, 0.68], 0.019, UM.cast(), 'tieRod', gear.tieRod); for (const s of [1, -1]) rod([x, y, 0.68], [FX, y, 0.71], 0.024, UM.cast(), 'steeringArm', onHub[s]);
+  rod([x + 0.045, y + 0.055, 0.600], [x + 0.060, 0.600, -0.400], 0.018, UM.cast(), 'dragLink', gear.link(root, 'dragLink', [x + 0.060, 0.600, -0.400], [x + 0.045, y + 0.055, 0.600], 0, { spin: 'tie' })); rod([FX + 0.115, WY + 0.080, 0.480], [FX + 0.130, 0.640, -0.440], 0.022, UM.cast(), 'trackBar', gear.link(root, 'trackBar', [FX + 0.130, 0.640, -0.440], [FX + 0.115, WY + 0.080, 0.480], 0)); rod([x + 0.026, y - 0.033, 0.02], [x + 0.026, y - 0.033, 0.44], 0.024, UM.spring(), 'steeringDamper', axle);
 }
 
-export function buildUnderbody(root) {
+/** a shock absorber in two halves that slide into each other: the lower one on the axle's bracket, the upper one on the frame, each aiming at the other's eye */
+function shock(gear, frame, axle, A, B, m, which, side, r0, r1) {
+  const low = m.map((v, k) => v + (B[k] - v) * 0.30);      // the inner tube goes on inside the shield
+  rod(A, low, r0, UM.spring(), 'shockBody', gear.link(frame, 'shockLower', A, B, which, { side, ends: 'from' })); rod(m, B, r1, UM.frame(), 'shockShield', gear.link(frame, 'shockUpper', B, A, which, { side }));
+}
+
+/** gear: running-gear.js, whose groups carry what moves */
+export function buildUnderbody(root, gear) {
   const g = new THREE.Group(); g.name = 'underbody'; root.add(g);
-  wheelHousings(g); frame(g); gearbox(g); rearAxle(g); tankAndSpare(g); frontAxle(g);
+  wheelHousings(g); frame(g); gearbox(g); rearAxle(g, gear); tankAndSpare(g); frontAxle(g, gear);
   return g;
 }

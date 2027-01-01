@@ -18,6 +18,7 @@ export const sys = {
   battery: { soc: 0.91, capacityAh: CAPACITY.batteryAh, volts: 13.3, amps: 0 },
   shorePower: false,
   generatorRunning: false,
+  onRoad: false, cordToGenerator: false,      // out on Skyland there is no hookup: the cord goes to the Honda, and without it the Honda feeds nothing (owner, 2026-12-31)
   batteryDisconnect: false,      // red key switch by the door (5603): true = disconnected
   solarWatts: 0,
   // Propane (fraction full per 20 lb cylinder)
@@ -35,7 +36,7 @@ export function onSystems(fn) { listeners.add(fn); return () => listeners.delete
 /** Is 12V house power available (battery connected and not dead)? */
 export function has12V() { return !sys.batteryDisconnect && sys.battery.soc > 0.02; }
 /** Is 120V available (shore or generator)? */
-export function has120V() { return sys.shorePower || sys.generatorRunning; }
+export function has120V() { return sys.shorePower || (sys.generatorRunning && (!sys.onRoad || sys.cordToGenerator)); }
 export function hasPropane() {
   const p = sys.propane;
   return (p.valveA && p.a > 0.001) || (p.valveB && p.b > 0.001);

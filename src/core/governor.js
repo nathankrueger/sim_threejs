@@ -11,8 +11,9 @@
 // computer, 2026-12-24). Pure arithmetic, no graphics: tests/governor.test.mjs plays it against made-up chips.
 export class Governor {
   /** max: the most pixels; base: what counts as full (a phone's 1.5, though its screen has 3). Above it only while pictures stay really quick: more than 43 a second, also with the added pixels.
+   *  least: never below this share of it (else the rules below).
    *  The full pixel ratio. set({ pr, light }) carries a decision out. able: it has kept up before; proven(): it just showed that it can */
-  constructor({ max, base = max, set, light = false, goal = 1 / 30, able = false, proven = () => {} }) { Object.assign(this, { max, base, set, goal, able, proven, good: 0, pr: base, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, wait: 20, raised: -99, back: false, late: 0, excused: 0 }); }
+  constructor({ max, base = max, set, light = false, goal = 1 / 30, able = false, proven = () => {}, least = null }) { Object.assign(this, { least, max, base, set, goal, able, proven, good: 0, pr: base, light, ft: 0, n: 0, since: 0, slow: 0, now: 0, trial: null, noDrop: 0, noRaise: 0, noLight: 0, noFull: 0, vain: 45, wait: 20, raised: -99, back: false, late: 0, excused: 0 }); }
   /** dt: how long the last picture took, in seconds. own: the page is still busy with something of its own that it does only once (reflections of the rooms, late shaders). Such pictures say nothing about the chip: right
    *  after opening they cost the owner's M4 its smoothed edges for half a minute (2026-12-29). Nothing is judged then, for fifteen seconds at most. true: something was changed */
   step(dt, own = false) {
@@ -28,9 +29,9 @@ export class Governor {
   decide() {
     const { ft, max, now, goal } = this, most = this.able ? 120 : 600;
     if (!this.able && !this.light && this.pr >= this.base - 0.01 && ft < goal * 1.2 && ++this.good >= 4) { this.able = true; this.proven(); }      // twelve seconds of full pictures at more than 25 a second
-    if (this.trial) { const t = this.trial; this.trial = null; if (ft > t.ft * t.want) { if (t.light !== this.light) this.noLight = now + most; else this.noDrop = now + 45; return this.go(t.pr, t.light); } }
+    if (this.trial) { const t = this.trial; this.trial = null; if (ft > t.ft * t.want) { if (t.light !== this.light) this.noLight = now + most; else { this.noDrop = now + this.vain; this.vain = Math.min(600, this.vain * 2); } return this.go(t.pr, t.light); } this.vain = 45; }      // (a browser that saves power gives thirty pictures a second whatever they cost: no use trying every minute)
     if (this.back) { this.back = false; if (ft > goal * 1.2) { this.noFull = now + most; return this.go(max, true); } }      // full again was too much after all
-    const { base } = this, floor = base * (this.able ? 0.8 : this.light ? 0.45 : 0.72), low = this.pr <= floor + 0.01;
+    const { base } = this, floor = base * (this.least ?? (this.able ? 0.8 : this.light ? 0.45 : 0.72)), low = this.pr <= floor + 0.01;
     if (this.pr > base + 0.01 && ft > 1 / 40) { this.wait = Math.min(most, this.wait * 2); this.noRaise = now + this.wait; return this.go(base, this.light); }                  // more than full was too much
     if (ft > goal * 1.2) {
       if (now - this.raised < 12) { this.wait = Math.min(most, this.wait * 3); this.raised = -99; }

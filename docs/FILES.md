@@ -57,7 +57,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [heki.js](../src/camper/exterior/heki.js): Dometic Midi Heki (lever version) skylight over the bed: a lid with a bowed pane, hinged at the FRONT edge (heki-lid.js), opened by a bow handle in the shaft, above the blinds: it rests on an oval knob.
 - [index.js](../src/camper/exterior/index.js): Camper shell + everything on it or through it (Northern Lite 10-2EXCD LE wet bath). See docs/ARCHITECTURE.md (ownership) and docs/FEATURE_MAP.md (photo mapping).
 - [jack-rear.js](../src/camper/exterior/jack-rear.js): What holds a rear jack and drives it (5813, 5911, 5597, 8489, 8330; every size through their solved cameras).
-- [jacks.js](../src/camper/exterior/jacks.js): HappiJac electric jacks (4): white square outer tubes on corner brackets, inner legs drive down to the ground (foot pads), motor whine while moving.
+- [jacks.js](../src/camper/exterior/jacks.js): HappiJac electric jacks (4): white square outer tubes on corner brackets, inner legs that drive down to the ground on round feet, motor whine while they run.
 - [lights.js](../src/camper/exterior/lights.js): Exterior lighting: clearance/marker lamps (5 amber cabover, 3 red rear ID, corner + side markers) as one 'ext.markers' fixture wired to the truck's running lights; oval LED stop/tail/turn lamps reading …
 - [lp-rack.js](../src/camper/exterior/lp-rack.js): What carries and connects the two cylinders in photo 5965: white steel pan on ball-bearing slides, retaining tabs, threaded rod with hold-down bar and wing nut, two-stage auto-changeover regulator (Fairview) with its …
 - [lp-tank.js](../src/camper/exterior/lp-tank.js): 20 lb Manchester grill cylinder as it stands in the owner's propane closet. Photo 5965, measured with a camera solved from the vinyl swoosh, the door frame and the cylinders themselves (heights above the foot).
@@ -183,6 +183,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [audio.js](../src/core/audio.js): Audio engine: everything is synthesized (no sample files). Provides positional sources tied to Object3Ds, looping noise/oscillator beds and one-shot effects. Sources declare a `zone` ('outside' | 'camper' | 'cab').
 - [batch.js](../src/core/batch.js): Many small parts, one draw. The rig has some 1,500 parts painted in one plain colour (knobs, brackets, hinges, trim), nearly each with a material of its own, and three.js hands every one of them to the graphics chip …
 - [bench.js](../src/core/bench.js): ?bench: how fast is this very device, and what holds it up? Four views, each drawn in several ways; the table on the screen is meant to be photographed.
+- [bend.js](../src/core/bend.js): Bent metal in every shader of the rig: each corner looks up in a small picture with depth (32 × 12 × 24 points, drive/crush.js.
 - [clash.js](../src/core/clash.js): Doors, lids and drawers never go through each other (user, 2026-12-23).
 - [colliders.js](../src/core/colliders.js): The boxes that stop or carry you when you walk (app.colliders). Parts of the rig register theirs with app.addCollider(); onfoot.js walks on and against them, mirrors.js asks what hides a mirror.
 - [daylight.js](../src/core/daylight.js): The light of the hour: sun, moon, stars, fog and the evening sky, and the blurred picture of the sky that lights and is mirrored by everything (`scene.environment`).
@@ -269,10 +270,42 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [weld.js](../src/core/weld.js): Shared corners. Most shapes arrive as loose triangles: every corner is stored, sent and worked out again for each triangle that touches it, up to six times.
 - [zones.js](../src/core/zones.js): Where is a place: outdoors (0), in the camper (1) or in the truck's cab (2)? The rooms are boxes in the rig's own axes, cut to the camper's leaning, stepped and rounded shell, and everything that asks gets the answer …
 
+### src/drive/
+
+- [autopilot.js](../src/drive/autopilot.js): Lets the truck follow the road by itself: for riding along, and for the tests, which drive for miles this way.
+- [crush.js](../src/drive/crush.js): How metal gives way. A cage of points runs through a body (truck, camper).
+- [damage.js](../src/drive/damage.js): What a crash does to the rig. Every blow (a trunk: felling.js; the ground, when it lies over: vehicle.js) has a place, a direction and a strength. Near it the metal is bent for good, folds and all.
+- [debris.js](../src/drive/debris.js): A part that has come off: a stiff box with a weight that falls, bounces, slides and comes to rest on the ground, and is pushed about by the truck. Plain arithmetic, no page.
+- [drive.js](../src/drive/drive.js): Driving, as far as the page is concerned: takes what hands and feet do (keys, fingers, gamepad, the cab's own switches), lets the physics (vehicle.js) work it out, and puts truck, axles, wheels, steering wheel, …
+- [felling.js](../src/drive/felling.js): Trees that are run into. A trunk holds up to the force its thickness can bear at the height of the bumper; beyond that it gives way.
+- [ground.js](../src/drive/ground.js): What the tyres stand on, as vehicle.js asks for it: the drawn surface of road or land at a place, how it slopes, its grip, and the small unevenness nobody sees but everybody feels (which is not drawn.
+- [loading.js](../src/drive/loading.js): Taking the camper off the truck and putting it back on, as one does it.
+- [powertrain.js](../src/drive/powertrain.js): Engine, converter, ten gears, transfer case, differentials and brakes: from the pedals to a torque on each wheel. No page, no three. vehicle.js calls `step` a few hundred times a second.
+- [spec.js](../src/drive/spec.js): The truck and the camper as numbers for the physics (vehicle.js, powertrain.js). Pure data, in the rig's own axes: +x forward, +y up, +z to the passenger's side, origin on the ground under the rear axle.
+- [tyre.js](../src/drive/tyre.js): One tyre's grip: how hard it pushes along and across the road for how it slips (Pacejka's magic formula, both directions shared out by the slip's direction), and how long it takes to build that up. No page, no three.
+- [vehicle.js](../src/drive/vehicle.js): The truck as a machine that moves: a body on springs, two solid axles under it that rise and tilt, six tyres with their own grip, and the powertrain. The camper is part of the body while it is tied down.
+
+### src/drive/world/
+
+- [beams.js](../src/drive/world/beams.js): After dark: every lamp that burns on the outside of the rig lights the road, the trees and the dust (light.js, wLamps). The rig's own lamps are three's lights and reach only what the rig is made of.
+- [bits.js](../src/drive/world/bits.js): Small broken stuff of a crash: glass, lamp and paint chips. They fly, tumble, and lie where they fall for a while.
+- [cover.js](../src/drive/world/cover.js): What grows and lies beside the road close by: bunch grass, green grass, low brush, weeds in flower, and stones that the grader has pushed aside.
+- [forest.js](../src/drive/world/forest.js): The woods: every tree stands where the aerial photo shows a crown. Far off it is a picture that turns toward the eye and shows the side one would see; within 45 m a real one with boughs takes its place.
+- [land.js](../src/drive/world/land.js): The shape of the land: squares of heights in four sizes, unpacked (scripts/world/build.mjs packs them), asked for heights, and turned into triangles without a gap where a fine square meets a coarse one. Numbers only.
+- [light.js](../src/drive/world/light.js): The light out on the road, one text for all of its shaders (land, roads, trees, grass): sun with the rig's own shadow and the trees', sky from above and ground from below, the dark under the rig, haze with the distance.
+- [roadmesh.js](../src/drive/world/roadmesh.js): The roads as one sees them: a strip along each, a little higher than the land, that frays out into its verge.
+- [roads.js](../src/drive/world/roads.js): The roads as lines of points 2 m apart, and what lies on them. Numbers only: used by the page, by the physics and by tests.
+- [stars.js](../src/drive/world/stars.js): The night over Skyland Road: the real stars (scripts/world/stars.mjs), each in its place, brightness and colour as one sees them from 48° north on a night in the middle of July, and the Milky Way.
+- [terrain.js](../src/drive/world/terrain.js): Draws the land (land.js): one mesh a square, all with the same flat grid of corners and their own heights. Its colour from afar is the aerial photo.
+- [trail.js](../src/drive/world/trail.js): What the truck leaves behind: dust that boils up behind the wheels on gravel and earth, hangs in the air, drifts and thins out; and the tracks of its six tyres in loose ground, with skid marks on asphalt.
+- [treeshape.js](../src/drive/world/treeshape.js): The trees along the road, as shapes: a trunk and boughs hung round it, each a bent card that carries the picture of a whole bough (scripts/world/trees.page.js lays it out of hundreds of twigs).
+- [world.js](../src/drive/world/world.js): The world one drives through: Skyland Road and US 2 at Marias Pass, as scripts/world makes it. It is loaded when somebody sets off, not before.
+
 ### src/truck/
 
 - [aperture.js](../src/truck/aperture.js): Door openings: what you see of the body with a door open (photos 5490, 5491, 7874).
 - [badges.js](../src/truck/badges.js): Badges and trim with lettering, all real relief traced from photos: fender vent with F-350 and LARIAT (9458 square-on, 0230, 2772, 1957, 6271), 6.7L POWER STROKE TURBO DIESEL on the front doors (5484 rectified, …
+- [bed-inside.js](../src/truck/bed-inside.js): The inside of the 8' bed, which only shows when the camper is off. No photo of this truck shows it.
 - [bedside.js](../src/truck/bedside.js): The DRW bed side as ONE sculpted skin (6810, 9458, 7811, 9575, 6070, 0232). The plain side carries the doors' lines at the same height: a hairline crease, a facet under it, a second crease near the bottom (dims.bedS).
 - [bins.js](../src/truck/bins.js): Storage you can actually look into: centre console (photos 5488, 5490, 7874, 7875, 5806) and glovebox. Console: tan box with a hollow, lined bin under a hinged armrest (tan top and nose, black cheeks).
 - [body-bed.js](../src/truck/body-bed.js): 8' bed with DRW fender flares and tail lamps; the rear bumper is in rear-bumper.js, the fuel door in fuel-door.js. Tailgate is off (camper installed); the camper basement occupies the bed.
@@ -333,6 +366,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [overhead.js](../src/truck/overhead.js): Everything above the front seats: headliner with the visors let into it, overhead console, sensor cover behind the glass and the mirror on its foot.
 - [rear-bumper.js](../src/truck/rear-bumper.js): Rear bumper of the 2025 Super Duty dually, traced on 5911 (square on from behind), 6070 (passenger corner) and 6810 (side), checked on 0232, 2824, 5683 and 9458.
 - [rear-wall.js](../src/truck/rear-wall.js): The cab's rear wall from inside: trim over the sheet metal, drawn in round the rear window by a soft lip that ends on the glass's black border, whose two bars stand between the panes.
+- [running-gear.js](../src/truck/running-gear.js): What moves under the truck: both axles, the wheels on them, the springs, shocks, shafts and steering links between axle and frame. The parts themselves are built in underbody.js and wheels.js, in the rig's own …
 - [screens.js](../src/truck/screens.js): Live canvas screens: 12" digital cluster, 12" SYNC 4 touchscreen and the head-up display. They read engine state from app.devices.truck.
 - [sculpt.js](../src/truck/sculpt.js): Sculpting tools for moulded interior parts. Everything is authored as (x, y, n): x forward, y up, n = how far the surface stands off its base plane toward the cabin.
 - [seat-kit.js](../src/truck/seat-kit.js): Sewn leather for the seats (seats.js): a base body, the panels that lie on it, threads along the seams, the shell behind.
@@ -350,6 +384,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 ### src/ui/
 
 - [drag-scroll.js](../src/ui/drag-scroll.js): Drag a sideways strip with the mouse as you would with a finger: grab anywhere, also on its buttons, pull, and let it glide. A press that moves less than 6 px is still a click.
+- [drive-panel.js](../src/ui/drive-panel.js): What a driver needs over the picture: speed, gear, engine, how far the rig leans and dips; buttons for gears, view, autopilot and the way back; on touch screens a steering strip and two pedals.
 - [hud.js](../src/ui/hud.js): The buttons and lists over the picture. buildHUD(app) is called once, by main.js (?nohud: not at all); every function below it looks after one of them.
 - [new-build.js](../src/ui/new-build.js): Keeps an open page honest about builds: when a newer one is on the server, the build line turns into a "reload" button.
 - [scroll-fades.js](../src/ui/scroll-fades.js): Scroll-edge fades, the same rule as pycatalog's webapp (js/scroll-fades.js + css/fades.css): a mask dissolves the content itself at an edge, only while there is more past that edge.
@@ -426,6 +461,17 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [sheet.mjs](../scripts/touch/sheet.mjs): Pictures of findings, each from where a visitor would see it best, on one sheet (scripts/touch.mjs look): judging is done with the eyes, the numbers only say where to look.
 - [turned.mjs](../scripts/touch/turned.mjs): Parts turned inside out: a surface that is drawn from one side only, whose back somebody sees while nobody can see its front. Such a part is simply missing in the picture.
 
+### scripts/world/
+
+- [build.mjs](../scripts/world/build.mjs): Makes the road's world out of the fetched maps (fetch.mjs): public/world, which the page loads when somebody drives off.
+- [fetch.mjs](../scripts/world/fetch.mjs): Downloads what the road's world is made from: the road itself (OpenStreetMap, ODbL), heights (USGS 3DEP) and aerial photos with their infrared band (USGS NAIP), both public domain.
+- [geo.mjs](../scripts/world/geo.mjs): The road's map: latitude and longitude to metres (UTM, GRS80), the road from OpenStreetMap as one line, and how its pictures and heights are cut into tiles. Used by fetch.mjs and build.mjs.
+- [sky.mjs](../scripts/world/sky.mjs): The day's sky over the road (Poly Haven "kloofendal_48d_partly_cloudy_puresky", CC0): public/world/sky.webp (an 8-bit picture over 0…6, as the forest's), sky.hi (the exact pixels brighter than that, from the 2K …
+- [stars.mjs](../scripts/world/stars.mjs): The stars one sees with the naked eye, for the nights on Skyland Road: from the Bright Star Catalogue, 5th edition (Hoffleit and Warren, 1991; free of rights), as Harvard's observatory hands it out.
+- [surfaces.sh](../scripts/world/surfaces.sh): The close-up surfaces of the road's world (Poly Haven, CC0): asphalt, gravel, grass, rock, forest floor, 1K each, colour and relief side by side as .webp in public/world.
+- [trees.mjs](../scripts/world/trees.mjs): Pictures for the plants along the road, made once: the twigs near trees carry, and every kind of tree photographed from eight sides for those further off (colour with outline, and which way each spot faces), all with …
+- [trees.page.js](../scripts/world/trees.page.js): The part of trees.mjs that runs in Chrome. Lays whole boughs out of hundreds of photographed twigs, draws every kind of tree from eight sides with them, and paints the plants of the ground.
+
 ## Tests (`tests/`)
 
 - [attempt.test.mjs](../tests/attempt.test.mjs): Which version a device gets when the page opens, dies or is given up on (core/attempt.js), played through without a browser.
@@ -437,6 +483,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [comments.test.mjs](../tests/comments.test.mjs): Lines here are long and end in a comment. Three times a statement was added behind that comment, or the comment into the middle of the line, and silently stopped existing.
 - [doorseams.mjs](../tests/doorseams.mjs): The seams of the truck's door panels, by numbers (tests/doorseams.test.mjs). Everything happens in plain node.
 - [doorseams.test.mjs](../tests/doorseams.test.mjs): Borders between the parts of the door panels are clean: no part comes through its neighbour at a flat angle (it shows as a row of small triangles and teeth), nothing can be looked through, no surface is bent more …
+- [driving.test.mjs](../tests/driving.test.mjs): The physics of driving, crashing and taking the camper off, as plain numbers (no browser). What is held to.
 - [engine.test.mjs](../tests/engine.test.mjs): The inside of the engine that Explode shows (src/truck/engine-internals*.js): it must move like the real one, cost nothing while Explode is shut, and leave no trace when it closes.
 - [evening.test.mjs](../tests/evening.test.mjs): Every hour of the evening must give usable light. A NaN in the sky shader once turned the ambient light, the exposure and then the whole picture black at one particular sun angle, until reload.
 - [exposure.test.mjs](../tests/exposure.test.mjs): Walking in from outside must not go through a black picture: the exposure has to open up as the dark doorway fills the view, not at an invisible line inside the door. Ordinary outdoor views keep their exposure.
@@ -466,6 +513,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [preheat.test.mjs](../tests/preheat.test.mjs): The build's list of shader programs (core/preheat.js), handed to a graphics driver that only counts. No browser.
 - [rest.test.mjs](../tests/rest.test.mjs): While nobody moves and nothing runs, the page keeps its picture and draws nothing (core/still.js): a laptop without a fan stays cool.
 - [rig.mjs](../tests/rig.mjs): Shared helper: the real rig (all three parts, real colliders) in headless Chrome, no rendering loop.
+- [road.test.mjs](../tests/road.test.mjs): Out on Skyland Road, in the real page: one sets off, the land comes and goes, dust and tracks; gets out while it rolls and out of a truck that lies on its side.
 - [roof.test.mjs](../tests/roof.test.mjs): Everything on the camper's roof must lie on it. The roof is bent: a low gable, a step, shoulders that fall outward, a rounded edge.
 - [rooms.test.mjs](../tests/rooms.test.mjs): What the rooms mirror and how the eye adapts (core/roomprobes.js, exposure.js), and whether everybody who asks these services gets an answer.
 - [serve.test.mjs](../tests/serve.test.mjs): The server of the finished page (scripts/serve.py), asked over one connection that stays open, as browsers and the way in from the internet do it. No browser.

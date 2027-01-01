@@ -3,7 +3,7 @@
 //   walk(app, dt)              every frame, by app.js: looks where walk.yaw and walk.pitch point, and on foot moves the camera
 //   headSpaceBeside(app)       main.js, behind the loading screen: works out the map while the page only waits
 import * as THREE from 'three';
-import { CAMPER, OPENINGS, ZONES, ceilingYAt } from '../layout.js';
+import { CAMPER, OPENINGS, TRUCK, ZONES, ceilingYAt } from '../layout.js';
 import { colliderBox } from './colliders.js';
 import { HeadSpace } from './headspace.js';
 import { pause } from './pace.js';
@@ -22,7 +22,7 @@ function addWalkAids(app) {
   if (app._walkAids) return;
   app._walkAids = true;
   const I = CAMPER.interior, C = CAMPER, V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const add = (min, max, opts) => app.addCollider(new THREE.Box3(V(...min), V(...max)), { object: app.root, ...opts });
+  const add = (min, max, opts) => app.addCollider(new THREE.Box3(V(...min), V(...max)), { object: app.camper, ...opts });
   add([I.xRear, C.floorY - 0.06, I.zLeft], [I.xFront, C.floorY, I.zRight], { walkable: true, solid: false, name: 'camperFloorSafety' });
   // cabover: bed platform across the full width, mattress on top (ZONES.mattress), both climbable
   const M = ZONES.mattress, bx = Math.min(M.x[0], I.xFront - 0.02) /* overlaps the floor: no gap to fall into */, mTop = C.bedPlatformY + M.thickness, noseIn = C.noseProfile.tip.x - 0.12;
@@ -50,13 +50,23 @@ function headTopAt(x, z = 0) {
   return Math.min(y, 2.5 + (3.315 - x) / 0.92 - 0.17);               // the felt slope (bed.js noseX): 11 cm square to it, more than the 7 cm near plane
 }
 
-/** The head-room map of the camper and of the ground round the rig (headspace.js), empty until it is asked for or main.js has it worked out behind the loading screen. */
-function headsOf(app) {
-  if (app._heads) return app._heads; const I = CAMPER.interior, V = (x, y, z) => new THREE.Vector3(x, y, z);
-  // walls that always stand and reach the ground keep the walker's middle 18 cm away: up to 5 cm in front of them no head can be, and nothing there needs to be marked
-  const columns = app.colliders.filter((c) => c.solid && !c.walkable && !c.enabled && c.object === app.root && c.box.min.y < 1 && c.box.max.y > 1 && Math.min(c.box.max.x - c.box.min.x, c.box.max.z - c.box.min.z) > 0.5).map(({ box: { min, max } }) => ({ min: V(min.x - 0.05, 0, min.z - 0.05), max: V(max.x + 0.05, 0, max.z + 0.05) }));
-  return (app._heads = new HeadSpace(app.root, { min: V(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: V(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02), below: { x: CAMPER.frontWallX, y: CAMPER.caboverUndersideY } }, app.pointInCut, { min: V(-4.2, 0.25, -2.1), max: V(6, 3.3, 2.1) }, columns));
+/** The head-room maps (headspace.js): one of the camper, one of the truck, each with the ground round it and in its own axes, so that both hold when the camper stands by itself or lies somewhere. Empty until
+ *  asked for, or worked out behind the loading screen by main.js. */
+class Heads {
+  constructor(app) {
+    const I = CAMPER.interior, V = (x, y, z) => new THREE.Vector3(x, y, z), T = TRUCK;
+    // walls that always stand and reach the ground keep the walker's middle 18 cm away: up to 5 cm in front of them no head can be, and nothing there needs to be marked. (Both bodies' for both maps: together they stand where they keep people out)
+    const columns = (o) => app.colliders.filter((c) => c.solid && !c.walkable && !c.enabled && c.object === o && c.box.min.y < 1 && c.box.max.y > 1 && Math.min(c.box.max.x - c.box.min.x, c.box.max.z - c.box.min.z) > 0.5).map(({ box: { min, max } }) => ({ min: V(min.x - 0.05, 0, min.z - 0.05), max: V(max.x + 0.05, 0, max.z + 0.05) }));
+    this.camper = new HeadSpace(app.camper, { min: V(I.xRear - 0.02, CAMPER.floorY + 0.25, -I.zRight - 0.02), max: V(CAMPER.noseTipX, CAMPER.ceilingY + 0.02, I.zRight + 0.02), below: { x: CAMPER.frontWallX, y: CAMPER.caboverUndersideY } }, app.pointInCut, { min: V(-4.2, 0.25, -2.1), max: V(3.9, 3.3, 2.1) }, columns(app.camper));
+    this.truck = new HeadSpace(app.truck, { min: V(0, -9, 0), max: V(0.01, -8.99, 0.01) }, null, { min: V(-1.8, 0.25, -1.9), max: V(T.bumperFrontX ? T.bumperFrontX + 0.4 : 5.9, 2.4, 1.9) }, columns(app.truck)); this.both = [this.camper, this.truck];
+  }
+  get ready() { return this.both.every((h) => h.ready); }
+  get movers() { return this.both.flatMap((h) => h.movers); }
+  get ms() { return this.both.reduce((s, h) => s + (h.ms || 0), 0); }
+  build() { for (const h of this.both) if (!h.ready) h.build(); return this; }
+  async buildBeside(wait) { for (const h of this.both) if (!h.ready) await h.buildBeside(wait); return this; }
 }
+const headsOf = (app) => (app._heads ||= new Heads(app));
 export async function headSpaceBeside(app) {
   const hs = headsOf(app); if (!hs.ready) { await hs.buildBeside(pause); console.info(`[headspace] ${hs.ms.toFixed(0)} ms beside other work, ${hs.movers.length} moving parts`); }
 }
@@ -66,12 +76,15 @@ function prepareHeadSpace(app) {
   return hs;
 }
 
+const _truckInv = new THREE.Matrix4();
 /** Walker rules 6 to 8 in the walker's own (world) coordinates. `body` only outside: in the camper's narrow aisle an open drawer would lock you in. */
 function headSpace(app, p, inv, inside, fresh) {
-  const q = new THREE.Vector3(), L = (x, y, z) => q.set(x, y, z).applyMatrix4(inv), c = L(p.x, p.y, p.z); if (!inside && (c.x < -7 || c.x > 8 || Math.abs(c.z) > 5)) return null;      // out in the forest
-  const hs = prepareHeadSpace(app); hs.aim(c.x, c.y, c.z, fresh ? 3.6 : 1.9);
-  const H = { near: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r); }, nearFixed: (x, y, z, r) => { const v = L(x, y, z); return hs.near(v.x, v.y, v.z, r, true); }, clear: (x, y, z, r, lo, hi) => { const v = L(x, y, z), k = v.y - y, f = hs.clear(v.x, v.y, v.z, r, lo + k, hi + k); return f === null ? null : f - k; } };
-  if (!inside) H.body = (x, y0, y1, z, r) => { const v = L(x, y0, z); return hs.body(v.x, v.y, v.y + y1 - y0, v.z, r); }; return H;
+  const q = new THREE.Vector3(), hs = headsOf(app), maps = []; _truckInv.copy(app.truck.matrixWorld).invert();
+  for (const [h, m, x0, x1] of [[hs.camper, inv, -7, 7], [hs.truck, _truckInv, -5, 8]]) { if (inside && h === hs.truck) continue; q.copy(p).applyMatrix4(m); if (inside || (q.x > x0 && q.x < x1 && Math.abs(q.z) < 5)) maps.push([h, m, q.x, q.y, q.z]); } if (!maps.length) return null;      // out in the forest
+  prepareHeadSpace(app); for (const [h, , x, y, z] of maps) h.aim(x, y, z, fresh ? 3.6 : 1.9);
+  const any = (fixed) => (x, y, z, r) => { for (const [h, m] of maps) { q.set(x, y, z).applyMatrix4(m); if (h.near(q.x, q.y, q.z, r, fixed)) return true; } return false; };
+  const H = { near: any(false), nearFixed: any(true), clear: (x, y, z, r, lo, hi) => HeadSpace.prototype.clear.call(H, x, y, z, r, lo, hi) };
+  if (!inside) H.body = (x, y0, y1, z, r) => maps.some(([h, m]) => { q.set(x, y0, z).applyMatrix4(m); return h.body(q.x, q.y, q.y + y1 - y0, q.z, r); }); return H;
 }
 
 export function walk(app, dt) {
@@ -97,7 +110,7 @@ export function walk(app, dt) {
 
   addWalkAids(app);
   if ((w.eyeNow ?? w.eye) < 1.2) move.multiplyScalar(0.45);            // crouching, or crawling on the cabover mattress
-  const I = CAMPER.interior, C = CAMPER, inv = _rigInv.copy(app.root.matrixWorld).invert(), local = (x, y, z) => _rigP.set(x, y, z).applyMatrix4(inv);
+  const I = CAMPER.interior, C = CAMPER, inv = _rigInv.copy(app.camper.matrixWorld).invert(), local = (x, y, z) => _rigP.set(x, y, z).applyMatrix4(inv);
   const inCabin = (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < I.xFront && Math.abs(p.z) < I.zRight; }, cabinNow = inCabin(cam.position.x, cam.position.z);
   const boxes = [];
   for (const c of app.colliders) {
@@ -107,7 +120,7 @@ export function walk(app, dt) {
   }
   const s = stepWalker({ x: cam.position.x, y: w.feet ?? cam.position.y - w.eye, z: cam.position.z, vy: w.vy, eyeNow: w.eyeNow, lag: w.lag, aside: w.aside, turn: w.turn, trail: w.trail }, move.x, move.z, {
     boxes, fresh: w.fresh, head: headSpace(app, cam.position, inv, cabinNow || w.feet > C.wingFloorY, w.fresh),
-    floorAt: (x, z) => (inCabin(x, z) ? C.floorY : -Infinity),
+    floorAt: (x, z) => (inCabin(x, z) ? C.floorY : app.drive?.on ? app.drive.floor(x, w.feet ?? 0, z) : 0),
     topAt: (x, z) => { const p = local(x, 0, z); return p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && w.feet > C.floorY - 0.1 ? headTopAt(p.x, p.z) : Infinity; },
     // headroom: kneel under the cabover ceiling; crouching goes lower everywhere, on the bed down to lying flat
     eyeAt: (x, z, y) => { const p = local(x, y, z), up = p.x > I.xRear && p.x < C.noseTipX && Math.abs(p.z) < I.zRight && y > C.floorY - 0.1 ? THREE.MathUtils.clamp(headTopAt(p.x, p.z) - y, WALK.low, w.eye) : w.eye; return w.crouch ? Math.max(WALK.low, Math.min(WALK.crouch, up * 0.6)) : up; },

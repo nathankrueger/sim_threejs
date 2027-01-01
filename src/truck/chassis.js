@@ -11,17 +11,17 @@ import { buildUnderbody } from './underbody.js';
 import { buildTiedowns } from './tiedowns.js';
 import { fillet, relief, wrapOn } from './sculpt.js';
 
-export function buildChassis(root) {
+export function buildChassis(root, gear, app) {
   const out = {};
   const g = new THREE.Group(); g.name = 'chassis'; root.add(g);
-  buildUnderbody(g);                                     // housings, frame, gearbox, axles, springs, shocks, driveline, tanks, spare
+  buildUnderbody(g, gear);                                     // housings, frame, gearbox, axles, springs, shocks, driveline, tanks, spare
   // ------------------------------------------------------- exhaust (exhaust.js)
   out.tailpipe = buildExhaust(g).tip;
   out.boards = buildBoards(g);                           // power running boards
   // --------------------------------------------------- mud flaps (mudflaps.js)
   buildMudflaps(g);
 
-  buildTiedowns(g);                                      // Torklift tie-downs + FastGun turnbuckles
+  out.tiedowns = buildTiedowns(g, app);                                      // Torklift tie-downs + FastGun turnbuckles
   return out;
 }
 

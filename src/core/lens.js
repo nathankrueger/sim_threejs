@@ -38,7 +38,7 @@ export function fisheyePass() {
 export function fitLens(app) {
   const a = app.camera.aspect, R = THREE.MathUtils.degToRad, D = THREE.MathUtils.radToDeg;
   const base = a >= 1 ? R(55) : Math.min(R(105), 2 * Math.atan(Math.tan(R(35)) / a));
-  const v = Math.min(R(150), 2 * Math.atan(Math.tan(base / 2) / app.zoom));
+  const v = Math.min(R(150), 2 * Math.atan(Math.tan(base / 2) / (app.mode === 'chase' ? 1 : app.zoom)));      // behind the truck the wheel changes the distance (drive/drive.js)
   // the nearest thing drawn lies 7 cm ahead of the eye, but in the corners of a wide picture that is 12 cm away, more than the walker keeps clear of things (10.5 cm): bring it nearer there, so that no surface is ever cut open
   app.camera.near = Math.min(0.07, 0.1025 / Math.hypot(1, Math.tan(v / 2), Math.tan(v / 2) * a));
   app.camera.fov = D(v); app.camera.updateProjectionMatrix();

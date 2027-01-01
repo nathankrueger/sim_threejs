@@ -15,13 +15,13 @@ export const bayOpen = { value: 0 };
 const LIGHT = `
 uniform float bayOpen;
 float bayLid( vec3 w, vec3 d, float rough ) { // how much of what w mirrors in direction d is the raised hood, which is dark underneath; a rough skin mirrors it blurred, the more so the further away
-	vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, r = mat3( lzWorldToRig ) * d; float a = bayOpen * 0.98; vec2 t = vec2( cos( a ), sin( a ) ), n = vec2( - t.y, t.x ), q = vec2( 3.95, 1.51 ) - p.xy;
+	vec3 p = ( lzWorldToCab * vec4( w, 1.0 ) ).xyz, r = mat3( lzWorldToCab ) * d; float a = bayOpen * 0.98; vec2 t = vec2( cos( a ), sin( a ) ), n = vec2( - t.y, t.x ), q = vec2( 3.95, 1.51 ) - p.xy;
 	float f = dot( r.xy, n ); if ( f <= 0.0 ) return 0.0; float l = max( dot( q, n ), 0.0 ) / max( f, 0.02 ), s = dot( r.xy * l - q, t ), b = 0.1 + 0.9 * rough * l;
 	return smoothstep( 0.0, 0.25, f ) * smoothstep( - b, b, s ) * ( 1.0 - smoothstep( 1.4 - b, 1.4 + b, s ) ) * ( 1.0 - smoothstep( 0.88 - b, 0.88 + b, abs( p.z + r.z * l ) ) );
 }
 vec3 bayGI( vec3 w, vec3 n, int zone ) {
 	vec3 shut = giIrradiance( w, n, zone ); float k = max( bayOpen, lzExplode ); if ( zone != 0 || k <= 0.0 ) return shut;
-	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, q = vec3( 5.05 + 0.25 * ( p.x - 4.5 ), 1.95, p.z * 1.15 );
+	mat3 m = mat3( lzWorldToCab ); vec3 p = ( lzWorldToCab * vec4( w, 1.0 ) ).xyz, q = vec3( 5.05 + 0.25 * ( p.x - 4.5 ), 1.95, p.z * 1.15 );
 	vec3 open = giIrradiance( w + ( q - p ) * m, normalize( n + vec3( 0.30, 0.45, 0.0 ) * m ), 0 );
 	open = mix( vec3( dot( open, vec3( 0.2126, 0.7152, 0.0722 ) ) ), open, 0.35 ) * 2.4;      // white balance and exposure of a phone held into the bay
 	return mix( shut, open, k ) * mix( 1.0, max( vColor.a, 0.0 ), k );      // (at a rounded edge the smoothing reads a little past the end: below zero, and the root of it is no number)

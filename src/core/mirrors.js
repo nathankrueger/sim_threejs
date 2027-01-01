@@ -10,6 +10,13 @@ import { likeScene } from './sceneformat.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export const mirrorState = { frozen: false, depth: 0, list: [] };
+/** On the road what a mirror shows changes with every picture though eye and glass stand still: there the ones in sight take turns, one a picture (each draws the whole landscape once more). null: not on the road */
+const turns = { frame: -1, now: new Map(), before: new Map(), next: null };
+function myTurn(app, mirror, last, eye, seen) {
+  if (!app.drive?.on || app.mode === 'walk' || app.mode === 'orbit') return null; const f = app._frames || 0;
+  if (f !== turns.frame) { turns.frame = f; [turns.before, turns.now] = [turns.now, turns.before]; turns.now.clear(); turns.next = null; let old = Infinity; for (const [m, l] of turns.before) if (l < old) { old = l; turns.next = m; } }
+  turns.now.set(mirror, last); if (last < 0 || f - last > 30 || Math.hypot(eye[12] - seen[12], eye[13] - seen[13], eye[14] - seen[14]) > 0.03) return true; return turns.next === mirror;
+}
 
 /**
  * A planar mirror w × h (local XY plane, reflective side toward +Z).
@@ -44,7 +51,7 @@ function makeMirror(app, w, h, { tint = 0x7a8080, maxDist = 6, shader = undefine
     const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, lens = camera.projectionMatrix.elements, now = performance.now(); let same = !app.moving && now - drawn < 700;
     for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false;
     for (let i = 0; i < 3; i++) if (lens[LENS[i]] !== seen[32 + i]) same = false;
-    if (same) return;
+    { const mine = myTurn(app, this, lastFrame, e, seen); if (mine !== null) same = !mine; } if (same) return;
     seen.set(e); seen.set(g, 16); for (let i = 0; i < 3; i++) seen[32 + i] = lens[LENS[i]]; drawn = now;
     lastFrame = f;
     const buf = app.composer.readBuffer, W = buf.width, H = buf.height;
@@ -78,7 +85,7 @@ export function convexMirror(app, mesh, w, h, { R = 0.55, maxDist = 6, size = 76
     if (d < 0.01 || C.distanceTo(E) > maxDist || app.zoneOf?.(camera.position) === 1) { pic.value = plain; return; }
     pic.value = rt.texture; const e = camera.matrixWorld.elements, g = this.matrixWorld.elements, now = performance.now(); let same = !app.moving && now - drawn < 700;
     for (let i = 0; i < 16 && same; i++) if (Math.abs(e[i] - seen[i]) > 1e-5 || Math.abs(g[i] - seen[i + 16]) > 1e-5) same = false;
-    if (same) return; seen.set(e); seen.set(g, 16); drawn = now; lastFrame = f;
+    { const mine = myTurn(app, this, lastFrame, e, seen); if (mine !== null) same = !mine; } if (same) return; seen.set(e); seen.set(g, 16); drawn = now; lastFrame = f;
     // the eye behind the glass: as far to the side of its middle and behind it as yours, times k
     const k = R / (R + 2 * d); cam.position.copy(v).addScaledVector(n, -2 * d).multiplyScalar(k).add(C); Y.set(0, 1, 0).transformDirection(this.matrixWorld); X.crossVectors(Y, n);      // not the glass's own x: the driver's mirror is the other one turned inside out
    

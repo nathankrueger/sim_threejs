@@ -32,14 +32,14 @@ async function sendInStrips(r, t, rows = 256) {
 }
 
 /** the bright pixels, as an RGBE picture that is empty (exponent 0) everywhere else */
-function brightPixels({ width: W, height: H, bright: n, runs: m }, bytes) {
+export function brightPixels({ width: W, height: H, bright: n, runs: m }, bytes) {
   const runs = new Uint16Array(bytes.buffer, bytes.byteOffset, m), px = new Uint8Array(W * H * 4), P = [0, 1, 2, 3].map((c) => bytes.subarray(m * 2 + c * n, m * 2 + (c + 1) * n));
   for (let y = 0, r = 0, k = 0; y < H; y++, r++) for (let x = 0; runs[r] !== 0xffff; r += 2) { x += runs[r]; for (let e = runs[r + 1]; e--; x++, k++) { const o = (y * W + x) * 4; for (let c = 0; c < 4; c++) px[o + c] = P[c][k]; } }
   const t = new THREE.DataTexture(px, W, H); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
 
 /** photo → the light it gives (three's blurred cube map), the same size whichever copy it is made from, so no shader has to be rebuilt */
-async function lightFrom(app, map, hi, width) {
+export async function lightFrom(app, map, hi, width) {
   const rt = new THREE.WebGLRenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false }), r = app.renderer, prev = r.getRenderTarget();
   const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, hi: { value: hi } }, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',

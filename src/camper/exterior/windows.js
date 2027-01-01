@@ -219,7 +219,9 @@ function buildS4(app, group, id, label, spec) {
   const maxAng = spec.exit ? 0.95 : 0.62;
   const stayMat = cabin(new THREE.MeshStandardMaterial({ color: 0x3f3d3a, roughness: 0.34 }), { name: 'windowStay' }), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AX = V(1, 0, 0), ONE = V(1, 1, 1), dir = V(0, 0, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), inn = 0.0380;      // inn: how far the struts stand inside the trim's opening
   // over the bed they are read in 3079 and 3089: elbow at y 2.920, tube 12 mm thick and 17.2 cm long, down to the black corner latch: shut, no rod shows
-  const zs = -0.0225, lowY = sill + 0.0620 + (bed ? 0.0500 : 0.0270), stays = [-1, 1].map((s) => { const x = off[0] + s * (w / 2 - inn); return { s, a: V(x, off[1] + (bed ? 0.1150 : h * 0.36), zs), b: V(0, 0, 0), q: V(x, lowY, -0.0232) }; });      // zs: between the pane and the pulled-up shade
+  const ROSE = 0.0078, zs = -0.0225, lowY = sill + 0.0620 + (bed ? 0.0500 : 0.0270), stays = [-1, 1].map((s) => { const x = off[0] + s * (w / 2 - inn); return { s, a: V(x, off[1] + (bed ? 0.1150 : h * 0.36), zs), b: V(0, 0, 0), q: V(x, lowY, -0.0232) }; });      // zs: between the pane and the pulled-up shade
+  // the wall leans, the shade hangs upright: high up on a tall window the two come so close that the elbows stood out through the cloth (owner). There they move toward the pane, as far as it takes
+  for (const s of stays) { const free = s.a.clone().sub(inner.position).applyQuaternion(inner.quaternion.clone().invert()).z - ROSE + 0.0014; s.a.z += Math.min(0.0022, Math.max(0, 0.0006 - free)); }
   const span = (s, ang) => dir.copy(s.b.copy(s.q).applyAxisAngle(AX, -ang).add(hinge.position)).sub(s.a).length();
   let short = 9, long = 0; for (let i = 0; i <= 12; i++) { const L = span(stays[0], maxAng * i / 12); short = Math.min(short, L); long = Math.max(long, L); }
   const tubeL = bed ? 0.1720 : Math.min(0.2, short * 0.55), thick = bed ? 0.0060 : 0.0070, rodL = long - tubeL + 0.012;
@@ -227,7 +229,7 @@ function buildS4(app, group, id, label, spec) {
   const strutBody = new THREE.InstancedMesh(cyl(thick, 0, tubeL, 18), stayMat, 2), strutRod = new THREE.InstancedMesh(cyl(0.0030, -rodL, 0, 12), stayMat, 2), strutRing = new THREE.InstancedMesh(cyl(thick + 0.0004, tubeL - 0.0070, tubeL + 0.0004, 18), blackIn, 2);
   for (const im of [strutBody, strutRod, strutRing]) { im.castShadow = true; im.frustumCulled = false; root.add(im); }
   { // the elbows on the jamb, and a lug on each corner latch's plate that the rod ends in
-    const up = []; for (const s of stays) { const foot = off[0] + s.s * jambX, len = Math.abs(foot - s.a.x) + 0.0080, tube = new THREE.CylinderGeometry(0.0078, 0.0078, len, 18).rotateZ(Math.PI / 2).translate(foot - s.s * len / 2, s.a.y, s.a.z), rose = new THREE.CylinderGeometry(0.0095, 0.0095, 0.0040, 20).rotateZ(Math.PI / 2).translate(foot - s.s * 0.0020, s.a.y, s.a.z); up.push(plain(tube), plain(rose)); onGlass(rbox(0.0110, 0.0100, 0.0100, null, { r: 0.0020 }).geometry.clone(), s.q.x, s.q.y - 0.0020, -0.0205); }
+    const up = []; for (const s of stays) { const foot = off[0] + s.s * jambX, len = Math.abs(foot - s.a.x) + 0.0080, tube = new THREE.CylinderGeometry(0.0070, 0.0070, len, 18).rotateZ(Math.PI / 2).translate(foot - s.s * len / 2, s.a.y, s.a.z), rose = new THREE.CylinderGeometry(ROSE, ROSE, 0.0040, 20).rotateZ(Math.PI / 2).translate(foot - s.s * 0.0020, s.a.y, s.a.z); up.push(plain(tube), plain(rose)); onGlass(rbox(0.0110, 0.0100, 0.0100, null, { r: 0.0020 }).geometry.clone(), s.q.x, s.q.y - 0.0020, -0.0205); }
     const p = new THREE.Mesh(mergeGeometries(up), blackIn), q = new THREE.Mesh(mergeGeometries(black), blackIn); p.name = 'windowStayBlocks'; q.name = 'windowLatchPlates'; p.castShadow = q.castShadow = q.receiveShadow = true; root.add(p); sash.add(q); }
 
   // --- actuators ---

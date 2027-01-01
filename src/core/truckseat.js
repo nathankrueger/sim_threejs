@@ -15,8 +15,8 @@ function truckDoors() {
 }
 /** the door you could get in by from where you stand, or null: { seat, door, x, z } */
 export function nearestTruckDoor(app, maxDist = 1.8) {
-  const p = app.camera.position;
-  if (app.zoneOf?.(p) === 1 || (app.walk.feet ?? 0) > 0.9) return null;      // in the camper: its bed lies right above the truck's doors (user)
+  const p = app.truck.worldToLocal(app.camera.position.clone());      // it may have rolled on since you got out
+  if (app.zoneOf?.(app.camera.position) === 1 || (app.walk.feet ?? 0) > 0.9) return null;      // in the camper: its bed lies right above the truck's doors (user)
   let best = null, bd = maxDist;
   for (const d of truckDoors()) { const dist = Math.hypot(p.x - d.x, p.z - d.z); if (dist < bd) { bd = dist; best = d; } }
   return best;

@@ -35,7 +35,11 @@ What it took in time, tokens and money is on the [effort page](EFFORT.md).
 | C | the tracer that works out the indirect light, using all processor cores |
 | Python | the web server, the logs and saving the surface images |
 | Playwright with Chrome | opens the simulator without a window, for test pictures and automatic tests |
-| Poly Haven | the free forest and ground photos |
+| Poly Haven | the free forest and ground photos, and the sky and close-up surfaces of the road |
+| U.S. Geological Survey | the heights and aerial photos of the land along the road (3DEP, NAIP; public domain) |
+| OpenStreetMap | the course of the roads, © OpenStreetMap contributors, ODbL |
+| ez-tree | the twigs the trees by the road are made of (MIT) |
+| Bright Star Catalogue | the 8,404 stars of the night on the road |
 
 ## How a part gets made
 
@@ -115,6 +119,16 @@ Some things run faster than real life so that you can see them happen: the batte
 
 **Walking** is a separate piece of physics. It keeps you out of walls, never lets you fall through a floor, lowers your head under the cabover ceiling and steps you aside when a door swings your way.
 
+## Driving
+
+The **Drive** button puts the rig on Skyland Road, off US 2 at Marias Pass in Montana. The land is the real one: its heights and colours come from government maps and aerial photos, and a tree stands wherever the photo shows a crown.
+
+- **The rig stands still and the world moves.** That way everything worked out for the standing rig, from its light to what the mirrors show, stays valid.
+- **The physics** works in steps of two thousandths of a second: a body on springs, two solid axles, six tyres, engine, converter, ten gears and brakes. Leaning in bends, diving under the brakes and rolling over all follow from the weights and the springs; none of it is acted.
+- **Taking the camper off** goes as in real life: four turnbuckles off, front jacks swung out, legs down, up, and drive out from under it.
+- **Crashes** bend metal for good. A cage of points runs through truck and camper, whatever is hit pushes the points, and every part follows the points round it. Mounts that are pulled too hard let go.
+- **At night** every lamp that burns on the rig lights the road, and the stars stand where they do over Montana in July.
+
 ## Speed
 
 Most of the speed comes from not doing things:
@@ -141,4 +155,5 @@ Ten automatic test suites look for faults that have happened before. Nine of the
 
 - **Inferred parts:** where no photo shows a detail, it was worked out from the parts around it. Examples are the depth of the shower floor and what is behind the air conditioner's flaps.
 - **The rear of the truck** sits about 10 cm too high. The loaded truck squats more than the model does.
-- **Driving** is not in yet. It is the next phase.
+- **Driving:** power, weights and tyre size are the real ones. Spring rates, the height of the centre of gravity, the axle ratio (3.55) and what it takes to break a mount or a tree are inferred.
+- **The inside of the truck's bed** has never been photographed on this rig. It follows public photos of the same bed.

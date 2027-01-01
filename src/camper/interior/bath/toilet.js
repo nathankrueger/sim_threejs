@@ -39,7 +39,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
     bowl(0.665, 0.1425, { dz: -0.012 }), bowl(0.715, 0.1480, { dz: -0.010 }), bowl(0.780, 0.1720, { dz: -0.007 }), bowl(0.838, 0.2080, { dz: -0.004 }), bowl(0.872, 0.2400, { dz: -0.002 }), bowl(0.882, 0.2565, { dz: -0.002 }), bowl(0.883, 0.2592, { dz: -0.002 }),    // lower tier
     bowl(0.905, 0.2622), bowl(0.916, 0.2665), bowl(0.950, 0.3000),                                                                                                               // upper tier, up to the rim
     plan(0.976, 0.3250), plan(0.986, 0.3380), plan(0.980, 0.3440), plan(0.962, 0.3465),
-    oval(0.126, 0.158, 0.3465, 0.040), oval(0.119, 0.151, 0.3440, 0.040), oval(0.116, 0.148, 0.338, 0.040), oval(0.112, 0.143, 0.300, 0.036), oval(0.098, 0.124, 0.250, 0.026), oval(0.072, 0.090, 0.205, 0.008), oval(0.050, 0.054, 0.1815, -0.010), oval(0.0435, 0.0440, 0.1762, -0.012), oval(0.0425, 0.0425, 0.1735, -0.012), oval(0.0425, 0.0425, 0.1640, -0.012),
+    oval(0.134, 0.153, 0.3465, 0.015), oval(0.127, 0.146, 0.3440, 0.015), oval(0.124, 0.143, 0.338, 0.015), oval(0.119, 0.138, 0.300, 0.013), oval(0.103, 0.121, 0.250, 0.008), oval(0.074, 0.088, 0.205, -0.002), oval(0.050, 0.054, 0.1815, -0.010), oval(0.0435, 0.0440, 0.1762, -0.012), oval(0.0425, 0.0425, 0.1735, -0.012), oval(0.0425, 0.0425, 0.1640, -0.012),
   ]), porcelain);
   ped.castShadow = ped.receiveShadow = true;
   g.add(ped);
@@ -57,7 +57,7 @@ export function buildToilet(ctx, { x, z, floorY }) {
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.0375, 48).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xc8dde6, roughness: 0.02, transparent: true, opacity: 0.35, depthWrite: false })); water.position.set(0, OY - 0.0008, OZ); water.userData.noPick = true; water.userData.noMerge = true; g.add(water);
   // rinse: a sheet of water circling down the bowl from under the rim
   const film = (() => {
-    const rows = [[0.1145, 0.1460, 0.334, 0.040], [0.1125, 0.1435, 0.312, 0.038], [0.1100, 0.1400, 0.292, 0.035], [0.1030, 0.1305, 0.266, 0.030], [0.0945, 0.1195, 0.244, 0.024], [0.0820, 0.1030, 0.220, 0.014], [0.0690, 0.0860, 0.2035, 0.006], [0.0560, 0.0660, 0.1885, -0.004], [0.0470, 0.0500, 0.1800, -0.010], [0.0425, 0.0425, 0.1745, -0.012]], M = 72, pos = [], uv = [], idx = [];
+    const rows = [[0.1228, 0.1418, 0.334, 0.015], [0.1203, 0.1393, 0.312, 0.014], [0.1168, 0.1357, 0.292, 0.0125], [0.1082, 0.1267, 0.266, 0.0097], [0.0990, 0.1170, 0.244, 0.0067], [0.0840, 0.1000, 0.220, 0.0014], [0.0705, 0.0840, 0.2035, -0.0026], [0.0565, 0.0650, 0.1885, -0.0075], [0.0470, 0.0500, 0.1800, -0.010], [0.0425, 0.0425, 0.1745, -0.012]], M = 72, pos = [], uv = [], idx = [];
     rows.forEach(([rx, rz, y, dz], r) => { for (let i = 0; i <= M; i++) { const a = i / M * Math.PI * 2, k = 0.985; pos.push(rx * k * Math.sin(a), y + 0.0012, rz * k * Math.cos(a) + dz); uv.push(i / M * 3, r / (rows.length - 1)); if (r && i) { const c = r * (M + 1) + i, d = c - M - 1; idx.push(d - 1, c - 1, d, d, c - 1, c); } } });
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx); fg.computeVertexNormals();
     const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x2 = c.getContext('2d'); x2.fillStyle = '#000'; x2.fillRect(0, 0, 256, 256);
@@ -69,7 +69,8 @@ export function buildToilet(ctx, { x, z, floorY }) {
 
   // seat + lid (hinged at the back)
   const HZ = -0.230, sh = (r) => r.map(([a, b, c]) => [a, b, c - HZ]);
-  const seatGeo = loft([oval(0.116, 0.147, 0.0015, 0.042), oval(0.1125, 0.1435, 0.006, 0.042), oval(0.1125, 0.1435, 0.013, 0.042), oval(0.117, 0.148, 0.0185, 0.042), oval(0.124, 0.156, 0.0205, 0.041), plan(0.965, 0.0205), plan(0.990, 0.0185), plan(1.002, 0.0135), plan(1.002, 0.005), plan(0.990, 0.0008), oval(0.116, 0.147, 0.0015, 0.042)].map(sh));
+  // the opening as 3074 shows it, solved together with the seat's outline and the plate (6 px): 25 by 29 cm, its middle 1.5 cm ahead of the origin, so the ring is 57 mm wide in front and 64 at the sides (owner)
+  const seatGeo = loft([oval(0.125, 0.143, 0.0015, 0.015), oval(0.1215, 0.1395, 0.006, 0.015), oval(0.1215, 0.1395, 0.013, 0.015), oval(0.126, 0.144, 0.0185, 0.015), oval(0.133, 0.152, 0.0205, 0.0148), plan(0.965, 0.0205), plan(0.990, 0.0185), plan(1.002, 0.0135), plan(1.002, 0.005), plan(0.990, 0.0008), oval(0.125, 0.143, 0.0015, 0.015)].map(sh));
   const lidGeo = loft([plan(0.90, 0.0045), plan(0.965, 0.0035), plan(0.985, 0.0002), plan(1.000, 0.0012), plan(1.007, 0.006), plan(1.006, 0.013), plan(0.994, 0.0185), plan(0.965, 0.0212), plan(0.80, 0.0232), plan(0.45, 0.0248), plan(0.12, 0.0252)].map(sh), { capStart: true, capEnd: true });
   const seatPivot = new THREE.Group(); seatPivot.position.set(0, 0.3465, HZ); g.add(seatPivot);
   const seat = new THREE.Mesh(seatGeo, plastic); seat.castShadow = seat.receiveShadow = true; seatPivot.add(seat);

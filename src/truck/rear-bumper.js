@@ -73,7 +73,8 @@ function sideParts() {
   return out;
 }
 
-export function buildRearBumper(root, out) {
+export function buildRearBumper(body, out) {
+  const root = new THREE.Group(); root.name = 'rearBumper'; body.add(root);
   const blk = TM.texBlack(), put = (g, m, n, p = root) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   const parts = sideParts(); for (const s of [1, -1]) { const g = new THREE.Group(); g.name = 'rearBumper_' + (s > 0 ? 'R' : 'L'); if (s < 0) g.scale.z = -1; root.add(g); for (const [q, m, n] of parts) put(q, m, n, g); }
   // black middle: flush with the chrome, the plate in a shallow recess with soft sides, a hump over the receiver

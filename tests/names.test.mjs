@@ -38,7 +38,7 @@ const PAGE = new Set(`undefined NaN Infinity globalThis window self document loc
   setTimeout clearTimeout setInterval clearInterval requestAnimationFrame cancelAnimationFrame requestIdleCallback queueMicrotask addEventListener removeEventListener dispatchEvent postMessage onmessage scrollTo getComputedStyle innerWidth innerHeight
   isSecureContext Event CustomEvent KeyboardEvent MessageChannel Worker Blob URL URLSearchParams fetch Response Request Headers AbortController Image ImageData ImageBitmap createImageBitmap OffscreenCanvas Path2D DOMMatrix DOMException FontFace
   Element HTMLElement HTMLCanvasElement HTMLImageElement CanvasRenderingContext2D WebGL2RenderingContext MutationObserver ResizeObserver IntersectionObserver AudioContext AudioWorkletNode AudioWorkletProcessor registerProcessor sampleRate currentTime
-  __BUILD_STAMP__ __FILES__ arguments`.split(/\s+/)), NODE = new Set(['process', 'Buffer', 'setImmediate', 'PerformanceObserver', 'Document']);      // NODE: scripts and tests only
+  __BUILD_STAMP__ __FILES__ arguments`.split(/\s+/)), NODE = new Set(['process', 'Buffer', 'setImmediate', 'PerformanceObserver', 'Document', 'AbortSignal']);      // NODE: scripts and tests only
 test('no name is used that is declared nowhere', async () => {
   const { parseAst } = await import('vite'), wrong = [], mjs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? mjs(path.join(d, e.name)) : /\.mjs$/.test(e.name) ? [path.join(d, e.name)] : [])), tools = ['scripts', 'tests', 'src'].flatMap(mjs).map((f) => ({ f, s: fs.readFileSync(f, 'utf8') }));
   for (const { f, s } of [...code, ...tools]) {

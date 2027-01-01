@@ -8,6 +8,9 @@ import { D } from './dims.js';
 import { TM, decalMat, outdoors } from './mats.js';
 import { cylinderBetween, tube, rbox } from '../core/geom.js';
 import { CAMPER } from '../layout.js';
+import { registerInteractable } from '../core/interact.js';
+// Each FastGun comes off as on the rig: pin out, handle open, both ends unhooked, laid on the ground. What is where is moved by drive/loading.js; `guns` hands it the parts, `tabs` the steel tabs, which
+// belong to the camper and go up with it.
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // top: where the hook hangs in the camper's tab · at: middle of the Torklift plate · end: which of its two slots the rod uses (-1 rear, +1 front)
@@ -17,8 +20,8 @@ const CORNERS = [
 ];
 const SLOT = 0.064, TAB = 0.028;                                                                                   // TAB: half the width of the camper's tab (2824: 56 mm, 5683: 57, 3061: 54)
 
-export function buildTiedowns(root) {
-  const td = new THREE.Group(); td.name = 'tiedowns'; root.add(td);
+export function buildTiedowns(root, app) {
+  const td = new THREE.Group(); td.name = 'tiedowns'; root.add(td); const tabs = new THREE.Group(), guns = []; tabs.name = 'tiedownTabs'; root.add(tabs);
   const powder = outdoors(new THREE.MeshStandardMaterial({ name: 'torkliftBlack', color: 0x333332, metalness: 0.1, roughness: 0.60 })), steel = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownStainless', color: 0xc6c6c2, metalness: 0.85, roughness: 0.32 }));
   const white = outdoors(new THREE.MeshStandardMaterial({ name: 'tiedownTab', color: 0xd9d7cf, roughness: 0.5 })), dark = TM.blackOut();      // painted white like the camper (2824, 5683)
   // silver-vein powder coat of the FastGun: black with a fine silver mottle (6070)
@@ -37,6 +40,7 @@ export function buildTiedowns(root) {
   for (const s of [1, -1]) for (const a of CORNERS) {
     const grp = new THREE.Group(); grp.name = 'torklift_' + a.name; if (s < 0) grp.scale.z = -1; td.add(grp);
     const put = (m, n, p = grp) => { m.name = n; m.castShadow = m.receiveShadow = true; p.add(m); return m; }, geo = (g, m, n, p) => put(new THREE.Mesh(g, m), n, p);
+    const tab = new THREE.Group(); tab.name = 'torklift_' + a.name; if (s < 0) tab.scale.z = -1; tabs.add(tab);
     const [px, py, pz] = a.at, yW = CAMPER.wingBottomY, zf = D.frameHalfW + 0.035;
 
     // ---- truck: receiver on the frame, sliding tube, folded end plate
@@ -58,10 +62,10 @@ export function buildTiedowns(root) {
     // ---- camper: tab under the wing, screwed on through its flange
     const [tx, tz] = a.top, yT = a.end < 0 ? yW - (s < 0 ? 0.0006 : 0.0030) : yW, edge = a.end < 0 ? -0.0002 : 0.004, yH = yT - 0.024;      // at the passenger's rear a white backing plate lies between wing and tab (6070; utilities.js); the driver's side is on no photo and has none
     { const r = 0.0115, sh = new THREE.Shape([[-TAB, edge], [-TAB, -0.030], [-0.0165, -0.0440], [0.0165, -0.0440], [TAB, -0.030], [TAB, edge]].map(([x, y]) => new THREE.Vector2(x, y))), h = new THREE.Path(); h.absarc(0, yH - yT, r, 0, Math.PI * 2, true); sh.holes.push(h);
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, white, 'tiedownTab').position.set(tx, yT, tz);
-      const fl = rbox(2 * TAB, 0.005, 0.050, white, { r: 0.0015 }); fl.position.set(tx, yT - 0.0026, tz - 0.026); put(fl, 'tiedownTabFlange');
-      for (const dx of [-0.0175, 0.0175]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt').position.set(tx + dx, yT - 0.0076, tz - 0.030);
-      geo(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6).rotateX(Math.PI / 2), steel, 'tiedownBolt').position.set(tx + 0.027, yT - 0.016, tz + 0.004); }
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0040, bevelEnabled: true, bevelThickness: 0.0009, bevelSize: 0.0009, bevelOffset: -0.0009, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -0.0020); geo(g, white, 'tiedownTab', tab).position.set(tx, yT, tz);
+      const fl = rbox(2 * TAB, 0.005, 0.050, white, { r: 0.0015 }); fl.position.set(tx, yT - 0.0026, tz - 0.026); put(fl, 'tiedownTabFlange', tab);
+      for (const dx of [-0.0175, 0.0175]) geo(new THREE.CylinderGeometry(0.0075, 0.0075, 0.006, 6), steel, 'tiedownBolt', tab).position.set(tx + dx, yT - 0.0076, tz - 0.030);
+      geo(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6).rotateX(Math.PI / 2), steel, 'tiedownBolt', tab).position.set(tx + 0.027, yT - 0.016, tz + 0.004); }
 
     // ---- FastGun, in its own frame: origin where the hook bears in the tab, y up along the rod, z outboard, x along the truck
     const top = V(tx, yH - 0.0055, tz), foot = V(px + a.end * SLOT, py + 0.020, pz + 0.004), up = top.clone().sub(foot), L = up.length(); up.normalize();
@@ -72,17 +76,20 @@ export function buildTiedowns(root) {
     for (const e of [-1, 1]) { const sh = new THREE.Shape([[-0.010, 0], [-0.010, -0.082], [0.012, -0.082], [0.012, -0.050], [0.0165, -0.044], [0.0165, -0.036], [0.012, -0.032], [0.0165, -0.026], [0.0165, -0.018], [0.012, -0.014], [0.016, -0.008], [0.010, 0.002]].map(([z, y]) => new THREE.Vector2(z, y)));
       const g = new THREE.ExtrudeGeometry(sh, { depth: 0.0032, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0006, bevelOffset: -0.0006, bevelSegments: 1 }).rotateY(-Math.PI / 2); g.translate(e * 0.0122 + 0.0021, -0.066, 0); geo(g, dark, 'fastgunCheek', F); }
     inF(cylinderBetween([0, -0.094, 0.001], [0, -0.106, 0.001], 0.0068, steel), 'fastgunHookEye');
-    inF(cylinderBetween([-0.021, -0.098, 0.004], [0.024, -0.098, 0.004], 0.0036, steel), 'fastgunPin');
-    inF(tube([[-0.019, -0.098, 0.004], [-0.022, -0.100, 0.012], [-0.0235, -0.116, 0.022], [-0.021, -0.132, 0.024], [-0.011, -0.142, 0.024], [0, -0.144, 0.024], [0.011, -0.142, 0.024], [0.021, -0.132, 0.024], [0.0235, -0.116, 0.022], [0.022, -0.100, 0.010]], 0.0013, steel, { segments: 40, radial: 5 }), 'fastgunBail');
+    const pin = new THREE.Group(), handle = new THREE.Group(), HY = -0.274, HZ = 0.0125; pin.name = 'fastgunPinSet'; handle.name = 'fastgunLever'; handle.position.set(0, HY, HZ); F.add(pin, handle);      // the lever turns about its lower end (guess: the pin holds its upper one)
+    put(cylinderBetween([-0.021, -0.098, 0.004], [0.024, -0.098, 0.004], 0.0036, steel), 'fastgunPin', pin);
+    put(tube([[-0.019, -0.098, 0.004], [-0.022, -0.100, 0.012], [-0.0235, -0.116, 0.022], [-0.021, -0.132, 0.024], [-0.011, -0.142, 0.024], [0, -0.144, 0.024], [0.011, -0.142, 0.024], [0.021, -0.132, 0.024], [0.0235, -0.116, 0.022], [0.022, -0.100, 0.010]], 0.0013, steel, { segments: 40, radial: 5 }), 'fastgunBail', pin);
     bx(0.0205, 0.320, 0.0205, 0, -0.282, 0, vein, 0.0025, 'fastgunTube');
-    bx(0.0245, 0.140, 0.0150, 0.0035, -0.208, 0.0190, vein, 0.0030, 'fastgunHandle');
+    { const b = rbox(0.0245, 0.140, 0.0150, vein, { r: 0.0030, uvTile: 0.05 }); b.position.set(0.0035, -0.208 - HY, 0.0190 - HZ); put(b, 'fastgunHandle', handle); }
     { const l = geo(new THREE.PlaneGeometry(0.0180, 0.144), gun, 'fastgunLabel', F); l.position.set(0, -0.358, 0.01085); if (s < 0) l.scale.x = -1; l.castShadow = false; }
     bx(0.0245, 0.140, 0.0245, 0, -0.507, 0, vein, 0.0030, 'fastgunSleeve');
     // rod: threaded for its upper part, plain below, then bent in through the slot
     const y1 = -0.575, y2 = -L + 0.150, rod = new THREE.CylinderGeometry(0.0064, 0.0064, y1 - y2, 16, 1, true), uv = rod.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * Math.round((y1 - y2) / 0.0021)); geo(rod.translate(0, (y1 + y2) / 2, 0), thread, 'fastgunRod', F);
     // from the plain part on in truck coordinates: straight down, a round bend, the tip through the slot toward the truck
     const p = (y) => top.clone().addScaledVector(up, y), bend = foot.clone().addScaledVector(up, 0.012), tip = V(foot.x - a.end * 0.030, py - 0.006, pz - 0.034), hole = V(px + a.end * (0.0355 + 0.031 * Math.cos(0.42)), py - 0.006, pz - 0.0145);
-    { const m = tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, thread, { segments: 28, radial: 10, tension: 0.35 }), uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.27); put(m, 'fastgunRodEnd'); }     // the same worn steel without the thread
+    { const m = tube([p(y2 + 0.004).toArray(), p(y2 - 0.060).toArray(), bend.toArray(), foot.clone().lerp(hole, 0.55).add(V(0, -0.002, 0.004)).toArray(), hole.toArray(), tip.toArray()], 0.0062, thread, { segments: 28, radial: 10, tension: 0.35 }), uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.27); m.name = 'fastgunRodEnd'; m.castShadow = m.receiveShadow = true; F.updateMatrix(); m.applyMatrix4(F.matrix.clone().invert()); F.add(m); }     // the same worn steel without the thread
+    const id = (a.end < 0 ? 'R' : 'F') + (s < 0 ? 'L' : 'R'), who = `${a.end < 0 ? 'Rear' : 'Front'} ${s < 0 ? 'left' : 'right'} turnbuckle (FastGun)`, G = { id, who, s, end: a.end, gun: F, pin, handle, home: grp, length: L }; guns.push(G); const T2 = () => app?.drive?.tie, targets = []; F.traverse((o) => { if (o.isMesh) targets.push(o); });
+    if (app) registerInteractable(targets, { id: 'tiedown.' + id, label: who, group: 'Tie-downs', enabled: () => (T2() ? T2().may(G) : 'Not ready yet.'), action: () => T2()?.next(G), state: () => T2()?.state(G) ?? 'Tight, pin in', verb: () => T2()?.verb(G) ?? 'Pull the pin', extra: [{ label: 'All four off', action: () => T2()?.all(true) }, { label: 'All four on', action: () => T2()?.all(false) }] });
   }
-  return td;
+  return { group: td, tabs, guns };
 }

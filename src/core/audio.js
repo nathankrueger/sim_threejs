@@ -217,6 +217,14 @@ export function playSfx(kind, object = null, { zone = 'any', volume = 1 } = {}) 
       const o = c.createOscillator(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.12); o.start(t); o.stop(t + 0.2); env(o, 0.002, 0.12, 0.35);
       break;
     }
+    case 'crack': { // a trunk that snaps: a few sharp cracks close together over a dull one, then splinters
+      for (let i = 0; i < 6; i++) { const w = i * 0.028 + Math.random() * 0.02, n = c.createBufferSource(); n.buffer = noiseBuffer('white'); n.start(t + w, Math.random() * 3, 0.09); const g = c.createGain(); g.gain.setValueAtTime(0, t + w); g.gain.linearRampToValueAtTime(1.1 - i * 0.12, t + w + 0.001); g.gain.exponentialRampToValueAtTime(0.0008, t + w + 0.05 + 0.03 * Math.random()); bp(n, 700 + 1900 * Math.random(), 1.1).connect(g); g.connect(src.input); }
+      env(lp(noise(0.4), 260), 0.002, 0.32, 1.5); env(bp(noise(1.2), 2600, 0.8), 0.12, 0.9, 0.22); break; }
+    case 'creak': { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(58, t + 1.3); const w = c.createOscillator(), wg = c.createGain(); w.frequency.value = 17; wg.gain.value = 26; w.connect(wg).connect(o.frequency); w.start(t); w.stop(t + 1.5); o.start(t); o.stop(t + 1.5); env(bp(o, 620, 3), 0.12, 1.2, 0.5); env(lp(noise(1.6), 500), 0.5, 1.0, 0.7); break; }
+    case 'crash': { // sheet metal and frame: a deep blow, crushed metal over it, things that ring
+      env(lp(noise(0.5), 190), 0.002, 0.42, 2.2); env(bp(noise(0.7), 950, 0.7), 0.002, 0.45, 1.1); env(bp(noise(0.5), 3100, 1.2), 0.004, 0.30, 0.5); for (const f of [313, 587, 941, 1480]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f * (0.93 + 0.14 * Math.random()); o.start(t); o.stop(t + 0.7); env(o, 0.002, 0.25 + 0.3 * Math.random(), 0.10); } break; }
+    case 'glass': for (let i = 0; i < 14; i++) { const w = Math.random() ** 2 * 0.7, o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 2300 + 5200 * Math.random(); o.start(t + w); o.stop(t + w + 0.2); const g = c.createGain(); g.gain.setValueAtTime(0, t + w); g.gain.linearRampToValueAtTime(0.16, t + w + 0.001); g.gain.exponentialRampToValueAtTime(0.0005, t + w + 0.05 + 0.1 * Math.random()); o.connect(g).connect(src.input); } env(bp(noise(0.25), 5200, 0.8), 0.001, 0.2, 0.8); break;
+    case 'clank': for (const f of [740, 1130, 1890]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f * (0.8 + 0.4 * Math.random()); o.start(t); o.stop(t + 0.5); env(o, 0.001, 0.18 + 0.2 * Math.random(), 0.22); } env(bp(noise(0.08), 1700, 1.5), 0.001, 0.06, 0.6); break;
     case 'drawer': env(bp(noise(0.35), 700, 0.8), 0.05, 0.28, 0.35); break;
     case 'igniter': for (let i = 0; i < 5; i++) setTimeout(() => playSfx('spark', object, { zone, volume }), i * 140); break;
     case 'spark': env(bp(noise(0.02), 5200, 4), 0.0005, 0.012, 0.9); break;

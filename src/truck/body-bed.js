@@ -9,6 +9,7 @@ import { BS, STEP, bedSideGeometry, bedZ, lampParts, railCap, tailPiece } from '
 import { UM } from './underbody.js';
 import { slab, shapeFrom } from './body-cab.js';
 import { buildRearBumper } from './rear-bumper.js';
+import { buildBedInside } from './bed-inside.js';
 import { buildFuelDoor, withOpening } from './fuel-door.js';
 import { roundedRectShape } from '../core/geom.js';
 import { mergeGeometries } from '../core/geomfast.js';
@@ -74,17 +75,7 @@ export function buildBed(root, cab) {
   { const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), xs = D.bedSillX, put = (g, m, n) => { const o = new THREE.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; root.add(o); };
     put(mergeGeometries([box(xs, xs + 0.030, 0.762, D.bed.floorY - 0.018, -0.985, 0.985), box(-1.168, -1.010, 0.866, 0.930, 0.829, 0.975), box(-1.168, -1.010, 0.866, 0.930, -0.975, -0.829)]), bl, 'rearSill');
     put(mergeGeometries([[-0.215, 0.862, 0.088, 0.060, 0.028], [0.392, 0.845, 0.100, 0.020, 0.004]].map(([z, y, w, h, r]) => new THREE.ShapeGeometry(roundedRectShape(w, h, r), 6).rotateY(-Math.PI / 2).translate(xs - 0.0008, y, z))), TM.linerBlack(), 'rearSillHole'); }
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(D.bed.frontX - D.bed.rearX, 0.03, 2 * D.bed.innerHalfWidth), bl);
-  floor.position.set((D.bed.frontX + D.bed.rearX) / 2, D.bed.floorY - 0.015, 0); floor.receiveShadow = true; bedIn.add(floor);
-  for (const s of [1, -1]) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(D.bed.frontX - D.bed.rearX, yr - D.bed.floorY, 0.03), bl);
-    wall.position.set((D.bed.frontX + D.bed.rearX) / 2, (yr + D.bed.floorY) / 2, s * (D.bed.innerHalfWidth + 0.015)); bedIn.add(wall);
-    const ww = new THREE.Mesh(new THREE.BoxGeometry(D.bed.wheelWellX[1] - D.bed.wheelWellX[0], D.bed.wheelWellTopY - D.bed.floorY, D.bed.innerHalfWidth - D.bed.wheelWellHalfGap), bl);
-    ww.position.set((D.bed.wheelWellX[0] + D.bed.wheelWellX[1]) / 2, (D.bed.wheelWellTopY + D.bed.floorY) / 2, s * (D.bed.innerHalfWidth + D.bed.wheelWellHalfGap) / 2); bedIn.add(ww);
-    // tail-lamp pillar inner face
-  }
-  const fw = new THREE.Mesh(new THREE.BoxGeometry(0.03, yr - D.bed.floorY - 0.003, 2 * D.bed.innerHalfWidth), bl);   // top tucked 3 mm under the front cap
-  fw.name = 'bedFrontWall'; fw.position.set(D.bed.frontX + 0.0162, (yr - 0.003 + D.bed.floorY) / 2, 0); bedIn.add(fw);
+  buildBedInside(bedIn);
   // bed front cap (body colour, top of front wall) + CHMSL on cab
   const fcap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.026, 2 * D.bedOuterHalfW), paint);
   fcap.position.set(D.bed.frontX + 0.02, yr - 0.008, 0); root.add(fcap);

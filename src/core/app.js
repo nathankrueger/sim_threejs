@@ -62,6 +62,9 @@ export class App {
     this.root = new THREE.Group(); // rig root (truck + camper) — physics will move this later
     this.root.name = 'rig';
     this.scene.add(this.root);
+    // Truck and camper each have a frame of their own under it. Both stand at the origin as long as the camper rides on the truck; on its jacks the camper goes its own way (drive/loading.js)
+    this.camper = new THREE.Group(); this.camper.name = 'camperFrame'; this.root.add(this.camper);
+    this.truck = this.root;                                              // truck/index.js puts the truck's own group here
 
     this.addCollider(new THREE.Box3(new THREE.Vector3(-1000, -1, -1000), new THREE.Vector3(1000, 0, 1000)), { walkable: true, solid: false, name: 'ground' });      // the ground you walk on, whatever is seen there
     buildDaylight(this);
@@ -82,6 +85,9 @@ export class App {
   setTimeOfDay(f) { setHour(this, f); }
   onTimeOfDay(fn) { (this._todListeners ||= []).push(fn); }
   onUpdate(fn) { this.updaters.push(fn); }
+  /** fn(): truck or camper stands somewhere else than before, against each other (drive/loading.js calls framesMoved) */
+  onFrames(fn) { (this._frameListeners ||= []).push(fn); }
+  framesMoved() { for (const fn of this._frameListeners || []) fn(); }
   setLight(on) { setLight(this, on); }
 
   // ======================================================================
@@ -224,7 +230,8 @@ export class App {
       this.time += dt;
       const moving = this.moving = tickActuators(dt); if (moving) this._stirred = true;
       this._shadowClock += dt;
-      if (moving || this._shadowDirty || this._shadowClock > 5) { this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
+      if (((moving || this._shadowDirty) && !(this.drive?.on && this._shadowClock < 0.05)) || this._shadowClock > 5) {      // on the road twenty times a second is enough: it is the whole rig once more
+        this.renderer.shadowMap.needsUpdate = true; this._shadowDirty = false; this._shadowClock = 0; }
       for (let i = 0; i < this.updaters.length; i++) {
         // one part that fails must not stop the picture for all the others: it is reported as any error is, and not asked again
         try { this.updaters[i](dt, this.time); } catch (e) { this.updaters.splice(i--, 1); (globalThis.reportError || console.error)(e); }
@@ -232,14 +239,18 @@ export class App {
       tickSignals();
       tickSystems(dt, { sunElevation: this.sunElevation });
       if (this.mode === 'orbit') this._stepOrbit(); else this._updateWalk(dt);
+      this.drive?.look(dt);                                  // drive/drive.js: the view from behind the truck, and the world's place under the standing rig
       setListenerZone(this._listenerZone());
       updateAudio(this.camera);
       updateHover(this);
       refreshEnvironment(this);
       this.mainDepth = this.composer.readBuffer.depthTexture;             // the RenderPass draws into this buffer in this frame; the passes after it read its depth
       if (this.gtao && this.gtao.depthTexture !== this.mainDepth) this.gtao.depth = this.mainDepth;
+      // a picture that cannot be drawn is reported and left out; the next one is asked for in any case. (One such fault, a list with an old length, once froze the whole page)
+      try {
       this.beforeFrame?.();                                  // fastpath.js
-      const rests = this.still?.rest(); if (!this.sharp?.step(rests) && !rests) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays; sharp.js: it is drawn once more in the screen's full resolution
+      const rests = this.still?.rest(); if (this.holding) { /* precompile.js, armBend: the last picture stays */ } else if (!this.sharp?.step(rests) && !rests) { this.composer.render(dt); this.still?.after(); }      // still.js: nothing has changed, the last picture stays; sharp.js: it is drawn once more in the screen's full resolution
+      } catch (e) { this.faults = (this.faults || 0) + 1; this.renderer.setRenderTarget(null); if (this.faults < 6) (globalThis.reportError || console.error)(e); }
       this._governRes(rawDt);
       this._frames = (this._frames || 0) + 1;
       requestAnimationFrame(loop);

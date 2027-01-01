@@ -10,8 +10,9 @@ import { VIEWS } from '../layout.js';
 import { buildTouch } from './touch.js';
 import { watchFades } from './scroll-fades.js';
 import { dragScroll } from './drag-scroll.js';
+import { buildDrivePanel } from './drive-panel.js';
 
-const GROUP_ORDER = ['Truck', 'Truck Dash', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Jacks', 'Misc'];
+const GROUP_ORDER = ['Truck', 'Truck Dash', 'Truck Lights', 'Entry', 'Kitchen', 'Dinette', 'Bed', 'Bath', 'Windows', 'Climate', 'Water', 'Power', 'Lights', 'Media', 'Roof', 'Awnings', 'Compartments', 'Exterior', 'Tie-downs', 'Jacks', 'Misc'];
 
 const onMode = new Set();      // what has to know that you walk, sit or go round it from outside
 
@@ -68,6 +69,7 @@ export function buildHUD(app) {
   root.addEventListener('change', (e) => { if (e.target.type === 'range') e.target.blur(); });
   root.addEventListener('click', (e) => { e.target.closest?.('button')?.blur(); });
   if (app.isTouch) buildTouch(app, root);
+  buildDrivePanel(app, root);
   return root;
 }
 

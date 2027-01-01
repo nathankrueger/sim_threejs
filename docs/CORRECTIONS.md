@@ -1,8 +1,8 @@
 # Corrections: the running log
 
-**Fixes suggested by human: 547** · screenshots sent: **376** · videos sent: **4** · as of message 874, 2026-12-29 11:42
+**Fixes suggested by human: 572** · screenshots sent: **385** · videos sent: **4** · as of message 914, 2026-12-31 14:37
 
-That is 547 corrections in 874 messages over 10 days (19, 20, 22, 23, 24, 25, 26, 27, 28 and 29 December 2026). 494 of the 874 messages, or 57%, contain at least one.
+That is 572 corrections in 914 messages over 11 days (19, 20, 22, 23, 24, 25, 26, 27, 28, 29 and 31 December 2026). 518 of the 914 messages, or 57%, contain at least one.
 
 How things are counted:
 - **Correction:** one fault reported as wrong, missing, invented, ugly or broken. A message with three faults counts three times. Several messages in a row about one fault count once, but the same fault reported again later counts again. New ideas, questions and answers do not count.
@@ -14,11 +14,11 @@ How things are counted:
 
 | Status | Corrections |
 |---|---:|
-| fixed: the code, the notes or a commit shows it | 530 |
-| fixed?: probably, but nothing on record proves it | 16 |
+| fixed: the code, the notes or a commit shows it | 550 |
+| fixed?: probably, but nothing on record proves it | 21 |
 | in progress: being worked on, or not yet committed | 1 |
 | open: not started | 0 |
-| **Total** | **547** |
+| **Total** | **572** |
 
 ## By day
 
@@ -33,33 +33,35 @@ How things are counted:
 | Sat 26 Dec | 50 | 33 | 36 |
 | Sun 27 Dec | 22 | 14 | 15 |
 | Mon 28 Dec | 15 | 16 | 13 |
-| Tue 29 Dec (until 11:42) | 48 | 14 | 14 |
-| **Total** | **874** | **376** | **547** |
+| Tue 29 Dec | 48 | 14 | 14 |
+| Thu 31 Dec (until 14:37) | 40 | 9 | 25 |
+| **Total** | **914** | **385** | **572** |
 
 ## By area
 
 | Area | Corrections | Still in progress or open |
 |---|---:|---:|
-| Truck body | 54 | – |
-| Camper shell, roof and trim | 53 | – |
+| Truck body | 55 | – |
+| Camper shell, roof and trim | 54 | – |
 | Cabinets and drawers | 50 | – |
-| Camera, walking, performance | 43 | 1 |
+| Camera, walking, performance | 44 | 1 |
 | Bed and cabover | 42 | – |
 | Lights and lighting | 39 | – |
+| Bath | 35 | – |
 | Kitchen | 35 | – |
-| Bath | 34 | – |
 | Dinette | 29 | – |
 | Truck cab | 28 | – |
-| Windows and skylight | 27 | – |
+| Windows and skylight | 28 | – |
+| Buttons and controls (UI) | 26 | – |
 | Entry and screen door | 26 | – |
-| Buttons and controls (UI) | 25 | – |
+| Dots, dashes and shimmer | 16 | – |
 | Propane and outside hatches | 16 | – |
-| Dots, dashes and shimmer | 14 | – |
 | Build and hosting | 13 | – |
+| Driving and crashes | 13 | – |
 | Engine and sound | 9 | – |
-| Scenery | 5 | – |
+| Scenery | 9 | – |
 | Steps | 5 | – |
-| **Total** | **547** | **1** |
+| **Total** | **572** | **1** |
 
 ## Repeat offenders
 
@@ -67,7 +69,7 @@ Faults reported three times or more.
 
 | Fault | Times | Messages |
 |---|---:|---|
-| Dots, dashes and shimmer where nothing should be | 14 | 91, 102, 127, 147, 297, 312, 332, 338, 347, 384, 385, 391, 398, 413 |
+| Dots, dashes and shimmer where nothing should be | 16 | 91, 102, 127, 147, 297, 312, 332, 338, 347, 384, 385, 391, 398, 413, 893, 894 |
 | The camper's outside seam running straight through the door, the hatches and the speaker | 6 | 94, 96, 111, 121, 131, 134 |
 | Truck side windows with a shape Ford never drew | 5 | 83, 118, 153, 237, 281 |
 | Light or shadow in a photo built as a part: the tray in the bath's ledge, the slot beside the bed's closet, the panel on the entry door's inside | 5 | 806, 809, 814, 821, 823 |
@@ -87,7 +89,7 @@ Faults reported three times or more.
 
 ## Things Claude made up
 
-46 of the 547 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
+46 of the 572 corrections (8%) are about things that do not exist on the rig: you called them fake or hallucinated, or said there is no such thing. In the log they carry the mark "invented". Some form of the word "hallucinated" appears in 10 messages.
 
 One of them is under appeal: photo 3103 seems to show the floor vent from message 266. You said there is no vent, so there is no vent.
 
@@ -116,6 +118,9 @@ One of them is under appeal: photo 3103 seems to show the floor vent from messag
 - "it was sharp and now it looks like ass" (26 December, message 755)
 - "fix this looks all fuct up" (29 December, message 863)
 - "what is this, it needs to go LOL" (29 December, message 864: the furnace's warm air, drawn as two peach-coloured sheets)
+- "lets see it break apart :P" (31 December, message 903: a wish, granted)
+- "also when i leave the car after a crash i often get teleported up into the sky" (31 December, message 907)
+- "don't stop until it's perfect" … "you have unlimited tokens" … "for now" … ";)" (31 December, messages 911 to 914)
 
 ## The log
 
@@ -670,9 +675,34 @@ The first number counts corrections; the number in "Message" is what `scripts/me
 | 545 | 12-29 10:23 | 869 | it noticed it start to look jagged and shitty on my macbook which is usually very sharp | Camera, walking, performance | fixed |
 | 546 | 12-29 10:36 | 872 | this cubby is about twice as deep | Cabinets and drawers | fixed |
 | 547 | 12-29 11:42 | 874 | light sits next to fan not on top of it | Bath | fixed |
+| 548 | 12-31 12:27 | 876 | with window open, looks wrong | Windows and skylight | fixed |
+| 549 | 12-31 12:29 | 878 | front edge of toilet isn't so thin | Bath | fixed |
+| 550 | 12-31 12:52 | 883 | There is no power hookups on Skyland, FYI | Driving and crashes | fixed |
+| 551 | 12-31 12:55 | 885 | seems wrong with the lid closed | Camper shell, roof and trim | fixed |
+| 552 | 12-31 13:00 | 886 | it hung here | Driving and crashes | fixed |
+| 553 | 12-31 13:00 | 887 | the trees should stop the truck | Driving and crashes | fixed |
+| 554 | 12-31 13:00 | 888 | everything looks really fake | Scenery | fixed? |
+| 555 | 12-31 13:03 | 890 | it wont roll when it should | Driving and crashes | fixed |
+| 556 | 12-31 13:03 | 891 | also there shold be dust and tire tracks | Driving and crashes | fixed |
+| 557 | 12-31 13:07 | 892 | (picture only: a sliver of coarse land stuck out of the road) | Scenery | fixed |
+| 558 | 12-31 13:09 | 893 | weird pixelated shimmering | Dots, dashes and shimmer | fixed |
+| 559 | 12-31 13:29 | 894 | shimmering strangeness | Dots, dashes and shimmer | fixed |
+| 560 | 12-31 13:30 | 895 | after driving i pressed Leave and this happened | Driving and crashes | fixed |
+| 561 | 12-31 13:31 | 896 | the graphics are laggy | Camera, walking, performance | fixed? |
+| 562 | 12-31 13:31 | 896 | the details noticably load as i drive forward | Scenery | fixed? |
+| 563 | 12-31 13:31 | 897 | also if i leave the rig when i driving mode i'm anchored to it / following it as it rolls along | Driving and crashes | fixed |
+| 564 | 12-31 13:31 | 899 | also tree crashing is super fake | Driving and crashes | fixed? |
+| 565 | 12-31 13:32 | 900 | and trees get into the cabin | Driving and crashes | fixed |
+| 566 | 12-31 14:06 | 904 | not just random body pieces disappearing | Driving and crashes | fixed |
+| 567 | 12-31 14:07 | 905 | it says shift to P or N. i go to shift it says turn on the engine... | Driving and crashes | fixed |
+| 568 | 12-31 14:35 | 906 | The little plants popping out as i drive is bothersome | Scenery | fixed |
+| 569 | 12-31 14:35 | 907 | also when i leave the car after a crash i often get teleported up into the sky | Driving and crashes | fixed |
+| 570 | 12-31 14:35 | 908 | the dust from the truck while driving should not get into the cab if the windows are down | Driving and crashes | fixed |
+| 571 | 12-31 14:35 | 909 | also the truck bed and lower part of the camper when separated look really fake | Truck body | fixed? |
+| 572 | 12-31 14:36 | 910 | also the jacks should be able to be swung away by highlighting the correct portion | Buttons and controls (UI) | fixed |
 
 ## For later sessions
 
-To append: `python3 scripts/messages.py --since=874` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
+To append: `python3 scripts/messages.py --since=914` lists the new messages; write one line per correction to a file and run `python3 scripts/corrections.py FILE` (format in the script). It recounts every number except the repeat offenders.
 
-Last message covered: **874** (2026-12-29 11:42).
+Last message covered: **914** (2026-12-31 14:37).

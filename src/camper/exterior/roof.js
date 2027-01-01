@@ -46,7 +46,7 @@ function solarTexture() {
 
 /** feet: [[across, along], …] in panel coordinates, on the edges where the photos show them; each gets its sealant blob */
 function solarPanel(longAlongX, at, feet, tilt = 0, pitch = 0) {
-  const g = new THREE.Group(), L = PL, W = PW, T = PT;
+  const g = new THREE.Group(), L = PL, W = PW, T = PT; g.name = 'solarPanel';
   const cells = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, L - 0.02), hwMat('solarGlass', () => new THREE.MeshPhysicalMaterial({ map: solarTexture(), roughness: 0.45, specularIntensity: 0.4, clearcoat: 1, clearcoatRoughness: 0.03 })));
   cells.rotation.x = -Math.PI / 2; cells.position.y = T / 2 - 0.0006;      // all but flush: the frame's inner edge, any deeper, was a dashed white line from the ground
   g.add(cells);

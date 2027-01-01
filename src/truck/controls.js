@@ -58,7 +58,7 @@ export function buildControls(app, root, parts) {
       enabled: () => !app.devices.cab?.locked || act['door.' + k].isOpen || inCab() || 'Locked. The keys are on the front doors\' panels, inside.',
     });
   }
-  const inCab = () => { const c = app.root.worldToLocal(_eye.copy(app.camera.position)); return Math.abs(c.z) < 0.95 && c.x > D.cabBackX && c.x < D.windshield.bx && c.y > 0.9; };
+  const inCab = () => { const c = app.truck.worldToLocal(_eye.copy(app.camera.position)); return Math.abs(c.z) < 0.95 && c.x > D.cabBackX && c.x < D.windshield.bx && c.y > 0.9; };
   const doorOpen = (k) => act['door.' + k].isOpen || act['door.' + k].value > 0.02;
   const anyDoorOpen = () => Object.keys(cab.doors).some(doorOpen);
   // the light that falls in through open doors (gi.js), in five steps while they swing
@@ -185,8 +185,8 @@ export function buildControls(app, root, parts) {
     E.state = 'stopping'; E.t = 0; E.thrTarget = 0;
   }
   function setGear(g) {
-    if (!ignitionOn()) { flash('Turn the ignition on first (ENGINE START/STOP).'); return; }
-    if (E.gear === g) return;
+    if (E.gear === g) return; if (!ignitionOn() && g !== 'P' && g !== 'N') { flash('Turn the ignition on first (ENGINE START/STOP).'); return; }      // P and N always go in: an engine that died in D could neither be started nor shifted (owner, 2026-12-31)
+    const no = app.drive?.mayShift(g) ?? true; if (no !== true) { flash(no); return; }
     E.gear = g; playSfx('click', interior.controls.shifter, { zone: 'cab', volume: 0.8 });
   }
   app.devices.truck = {
@@ -195,9 +195,9 @@ export function buildControls(app, root, parts) {
     ignitionOn,
     rpm: () => E.rpm,
     gear: () => E.gear,
-    currentGear: () => E.currentGear,
+    currentGear: () => (app.drive?.on ? app.drive.power.gear : E.currentGear),
     throttle: () => E.throttle,
-    speed: () => 0,
+    speed: () => (app.drive?.on ? Math.abs(app.drive.mph) : 0),
     boost: () => E.boost * 33,
     engineBrake: () => E.brakeEB * 100,
     setThrottle: (v) => { E.thrTarget = Math.max(0, Math.min(1, v)); },
@@ -300,7 +300,7 @@ export function buildControls(app, root, parts) {
         if (E.t > 1.25) { E.state = 'running'; E.catchT = 0; E.rpm = 520; }
         break;
       case 'running': {
-        E.catchT += dt;
+        E.catchT += dt; if (app.drive?.live && app.drive.power.running) { const P = app.drive.power; E.rpm = P.w * 30 / Math.PI; E.boost = P.boost; E.load += (Math.min(1, P.fuel) - E.load) * (1 - Math.exp(-dt * 9)); E.brakeEB = P.exhaust; break; }      // the physics turns the engine (drive/powertrain.js)
         const inGear = E.gear === 'D' || E.gear === 'R';
         const idle = 690 + Math.sin(E.t * 2.1) * 6 + Math.sin(E.t * 0.7) * 4;
         const flare = E.catchT < 2.0 ? 480 * Math.exp(-E.catchT * 2.2) * Math.min(1, E.catchT * 6) : 0;
@@ -315,9 +315,11 @@ export function buildControls(app, root, parts) {
         if (E.rpm < 40) { E.rpm = 0; E.state = 'off'; }
         break;
     }
+    if (!(running() && app.drive?.live && app.drive.power.running)) {
     const boostTarget = running() ? Math.pow(E.throttle, 0.8) * Math.min(1, Math.max(0, (E.rpm - 850) / 1900)) : 0;
     E.boost += (boostTarget - E.boost) * (1 - Math.exp(-dt * (boostTarget > E.boost ? 1.1 : 1.8)));
     E.load += ((running() ? E.throttle : 0) - E.load) * (1 - Math.exp(-dt * 6));
+    }
     diesel.set({ rpm: E.rpm, load: E.load, boost: E.boost, crank: E.state === 'cranking' ? 1 : 0, running: running() ? 1 : 0, brake: E.brakeEB });
 
     // visuals: radiator fan, gas pedal, start-button backlight, engine shake

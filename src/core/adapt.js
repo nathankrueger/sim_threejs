@@ -16,6 +16,11 @@ export function adapt(app, rawDt) {
     if (light !== !!app._light) app.setLight(light); else app.composer.setPixelRatio(pr * (app._boost || 1));
   };
   app._governor ||= new Governor({ max: app._prMax, base: app._prBase, light: !!app._light, set, able: knows('able', 90, app.quality), proven: () => remember('able', [Date.now(), app.quality]) });
+  // At the wheel everything moves, and what counts is that it moves smoothly: sixty pictures a second are the aim there, for up to three tenths fewer pixels each way (owner, 2026-12-31: "laggy"). It has a judge of its
+  // own, so that nothing of it stays when one stops; and a step that does not make it quicker is taken back, as always (a laptop on battery may be held at thirty)
+  const road = !!app.drive?.on && Math.abs(app.drive.mph) > 1 && app.quality !== 'mobile';
+  if (road !== !!app._onRoad) { app._onRoad = road; if (road) app._roadGovernor ||= new Governor({ max: app._prBase, base: app._prBase, set, goal: 1 / 58, able: true, least: 0.70 }); const G = road ? app._roadGovernor : app._governor; Object.assign(G, { ft: 0, n: 0, since: 0, slow: 0, trial: null }); if (Math.abs(app._pr - G.pr) > 0.01) set({ pr: G.pr, light: G.light }); }
+  if (road) { app._roadGovernor.step(rawDt, own(app)); return; }
   app._governor.max = app._prMax; app._governor.step(rawDt, own(app));
 }
 

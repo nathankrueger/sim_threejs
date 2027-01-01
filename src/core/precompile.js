@@ -1,6 +1,7 @@
 // Every shader the scene needs is made behind the loading screen, for the very kind of picture it will be drawn into. Called by main.js as app.precompile(), when the rig stands and preheat.js has
 // handed over the programs of the build's list: what is ready already costs nothing here. What the graphics chip refuses is reported in app.refused, with the chip's own reason.
 import { withoutParts } from './batch.js';
+import { bend } from './bend.js';
 import { refreshEnvironment } from './daylight.js';
 import { pacer, pause } from './pace.js';
 import { preheatFailed } from './preheat.js';
@@ -14,6 +15,18 @@ function onePerShader(app) {
     if (!seen.has(key)) { seen.add(key); first.push(o); }
   }));
   return first;
+}
+
+/** Somebody drives off: from now on the rig can be bent (bend.js), and every lit surface needs a shader that knows how. They are made behind the card that says what is being loaded; the picture stands still
+ *  meanwhile, for drawing with a shader that is not ready would stop the page. The old ones are let go: two sets are more than an iPhone gives a page */
+export async function armBend(app) {
+  if (bend.armed) return; bend.armed = true; app.holding = true; const r = app.renderer, P = r.properties, all = r.info.programs, mine = new Set();
+  try {
+    for (const o of onePerShader(app)) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && !mine.has(m)) { mine.add(m); m.needsUpdate = true; }
+    for (const b of app.batch?.batches || []) for (const p of b.parts) if (mine.has(p.m)) p.ver = p.m.version;      // else a part thinks its material was changed, and leaves the batch
+    await precompile(app);
+    for (const m of mine) { const own = P.get(m).programs; if (own) for (const [k, p] of own) if (!p.cacheKey.includes('bent|')) { own.delete(k); if (--p.usedTimes === 0) { all.splice(all.indexOf(p), 1); p.destroy(); } } }
+  } finally { app.holding = false; if (app.still) app.still.why = 'new shaders'; app._stirred = true; }
 }
 
 export async function precompile(app) {

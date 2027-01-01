@@ -129,7 +129,7 @@ if ( trick > 3.5 && trick < 4.5 ) { float pk = max( outgoingLight.r, max( outgoi
 const GI = `#ifndef USE_CLEARCOAT
 vec3 trickGI( vec3 w, vec3 n, int zone ) {
 	if ( trick < 4.5 || trick > 7.5 || zone != 0 ) return giIrradiance( trick > 3.5 && trick < 4.5 && zone == 0 ? w + n * 1.0 : w, n, zone );
-	mat3 m = mat3( lzWorldToRig ); vec3 p = ( lzWorldToRig * vec4( w, 1.0 ) ).xyz, nr = m * n, add = vec3( 0.0 );
+	mat3 m = mat3( lzWorldToCab ); vec3 p = ( lzWorldToCab * vec4( w, 1.0 ) ).xyz, nr = m * n, add = vec3( 0.0 );
 	for ( int i = 0; i < 2; i ++ ) {
 		float s = i == 0 ? 1.0 : - 1.0; vec3 q = vec3( p.x, 0.45, s * 1.50 ), f = vec3( 0.0, - 0.25, s * 0.97 );
 		add += giIrradiance( w + ( q - p ) * m, normalize( vec3( 0.0, 0.1, s ) ) * m, 0 ) * exp( - max( 0.0, 1.15 - s * p.z ) / 0.50 ) * ( 0.22 + 0.78 * max( 0.0, dot( nr, f ) ) );

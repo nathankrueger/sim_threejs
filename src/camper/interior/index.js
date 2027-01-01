@@ -28,7 +28,7 @@ import { playSfx } from '../../core/audio.js';
 export async function buildCamperInterior(app) {
   const root = new THREE.Group();
   root.name = 'camperInterior';
-  app.root.add(root);
+  app.camper.add(root);
   const ctx = { app, root, mods: {} };
   window.__interior = ctx; // debug/test handle
   const steps = [

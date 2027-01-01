@@ -30,7 +30,7 @@ export function buildUtilities(app, group) {
 
   // ---- 30 A shore power inlet with chrome flip lid (photo 3060) + cord to the campsite pedestal ----
   const { g: si, act: lidAct, targets: siParts } = shoreInlet(group);
-  const pedestal = new THREE.Group();
+  const pedestal = new THREE.Group(); pedestal.name = 'sitePedestal';
   const post = rbox(0.28, 0.9, 0.22, new THREE.MeshStandardMaterial({ color: 0x5d6b52, roughness: 0.7 }), { r: 0.02 }); post.position.y = 0.45; pedestal.add(post);
   const pcap = rbox(0.32, 0.06, 0.26, new THREE.MeshStandardMaterial({ color: 0x4b5743, roughness: 0.6 }), { r: 0.02 }); pcap.position.y = 0.93; pedestal.add(pcap);
   const pbox = rbox(0.18, 0.2, 0.03, mat('plasticGrey'), { r: 0.01 }); pbox.position.set(0, 0.68, 0.12); pedestal.add(pbox);
@@ -39,7 +39,7 @@ export function buildUtilities(app, group) {
   const pedX = U.shoreInlet.x - 0.6, pedZ = -1.22 - 2.6;
   pedestal.position.set(pedX, 0, pedZ); // receptacle + site label face the camper (+Z)
   pedestal.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  group.add(pedestal); app.addCollider(new THREE.Box3(new THREE.Vector3(pedX - 0.16, 0, pedZ - 0.13), new THREE.Vector3(pedX + 0.16, 0.96, pedZ + 0.135)), { object: app.root, walkable: false, name: 'pedestal' });
+  group.add(pedestal); app.addCollider(new THREE.Box3(new THREE.Vector3(pedX - 0.16, 0, pedZ - 0.13), new THREE.Vector3(pedX + 0.16, 0.96, pedZ + 0.135)), { object: app.camper, walkable: false, name: 'pedestal' });
   const cordMat = new THREE.MeshStandardMaterial({ color: 0xd8b21a, roughness: 0.55 });
   const plugMat = new THREE.MeshStandardMaterial({ name: 'plugRed', color: 0xb23a1c, roughness: 0.5 });      // the red adapter on the yellow cord in 3060
   const CORD_R = 0.011, GROUND = 0.006, REST = GROUND + CORD_R + 0.002; // campsite pad top + radius + 2 mm
@@ -74,16 +74,32 @@ export function buildUtilities(app, group) {
   { const low = cordCurve.getPoints(400).reduce((m, p) => Math.min(m, p.y), Infinity);
     if (low < GROUND + CORD_R) console.error(`[exterior] shore cord dips below the ground: min y ${low.toFixed(4)}`); }
   group.add(pedPlug);
-  markDynamic(cord, plugEnd, pedPlug);
+  markDynamic(cord, plugEnd, pedPlug, pedestal);      // the post belongs to the campsite, not to the rig: it stays behind when one drives off
   cord.visible = plugEnd.visible = pedPlug.visible = sys.shorePower;
   group.add(cord, plugEnd);
-  registerInteractable([...siParts, cord, ...plugEnd.children, ...pedPlug.children, post, pbox], {
+  // out on the road: the same yellow cord from the Honda round behind the steps to the inlet (owner, 2026-12-31). How it lies is worked out when it is plugged in, on the ground there is. Its end at the generator is inferred
+  const genCord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0, 0.11, 0)), 1, 0.001, 3) /* until it is laid: a shape without corners needed a shader of its own, 0.3 s of loading */, cordMat), genPlug = plugEnd.clone(); genCord.name = 'generatorCord'; genPlug.name = 'generatorCordPlug'; genPlug.scale.setScalar(0.72); genCord.castShadow = genCord.receiveShadow = true; genCord.visible = genPlug.visible = false; markDynamic(genCord, genPlug); group.add(genCord, genPlug);
+  const lay = () => {
+    const at = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), inv = group.matrixWorld.clone().invert(); app.devices.honda.outlet(at, d); at.applyMatrix4(inv); d.transformDirection(inv); const h = (x, z) => { const p = group.localToWorld(new THREE.Vector3(x, 0, z)); p.y = app.drive.floor(p.x, p.y, p.z); return p.applyMatrix4(inv).y + REST; };
+    genPlug.position.copy(at); genPlug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), d); const P = (x, z, y = 0) => new THREE.Vector3(x, h(x, z) + y, z), e = at.clone().addScaledVector(d, 0.079), out = (k, y) => { const p = e.clone().addScaledVector(d, k); p.y = Math.max(h(p.x, p.z), y); return p; };
+    const L = [e, out(0.03, e.y - 0.008), out(0.07, e.y - 0.05), out(0.11, h(e.x, e.z) + 0.03), out(0.19, 0), P(-2.55, 2.36), P(-2.86, 2.66), P(-3.34, 2.52), P(-3.74, 1.96), P(-3.92, 1.10), P(-3.80, 0.30), P(-3.94, -0.52), P(-3.72, -1.24), P(-3.10, -1.64), P(-2.36, -1.60), P(-1.70, -1.74), P(-1.10, -1.62), P(xi - 0.07, zi - 0.32), P(xi - 0.05, zi - 0.2, 0.02), P(xi - 0.04, zi - 0.13, 0.12)];
+    for (const [x, y, z] of [[xi - 0.03, 0.4, zi - 0.11], [xi - 0.02, 0.95, zi - 0.1], [xi - 0.01, y0 - 0.22, zi - 0.085], [xi - 0.004, y0 - 0.07, zi - 0.065], [xi, y0 - 0.012, zi - 0.03], [xi, y0, zi]]) L.push(new THREE.Vector3(x, y, z)); void up;
+    const c = new THREE.CatmullRomCurve3(L, false, 'centripetal').getPoints(520); for (let i = 40; i < 470; i++) if (c[i].y < y0 - 1.2) c[i].y = Math.max(c[i].y, h(c[i].x, c[i].z)); genCord.geometry.dispose(); genCord.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c, false, 'centripetal'), 900, CORD_R, 8, false);
+  };
+  const plugGen = (on) => { if (on) lay(); sys.cordToGenerator = on; genCord.visible = genPlug.visible = plugEnd.visible = on; app._shadowDirty = true; playSfx('latch', si, { zone: 'outside' }); if (!on) setTimeout(() => lidAct.close(), 400); }; let busy = false;
+  app.devices.shoreCord = { unplugged: () => { if (sys.cordToGenerator) plugGen(false); } };
+  const onRoad = async () => {
+    if (busy) return; if (sys.cordToGenerator) { plugGen(false); return; } const H = app.devices.honda; busy = true; try { if (Math.abs(app.drive.mph) > 0.1) { flash('Stop first.'); return; } if (!H.onGround()) { flash('No hookups on Skyland: the Honda goes on the ground first.', 5); if (!await H.out()) { flash('Open the generator cubby and move the Honda out first.'); return; } }
+      lidAct.open(); playSfx('click', si, { zone: 'outside' }); await new Promise((r) => setTimeout(r, 550)); plugGen(true); if (!H.running()) flash('The cord goes to the Honda. Pull-start it for 120 V.', 6); } finally { busy = false; }
+  };
+  registerInteractable([...siParts, genCord, ...genPlug.children, cord, ...plugEnd.children, ...pedPlug.children, post, pbox], {
     id: 'power.shore', label: 'Shore power (30 A inlet)', group: 'Power',
     action: () => {
+      if (app.drive?.on) { onRoad(); return; }
       if (!sys.shorePower) { lidAct.open(); playSfx('click', si, { zone: 'outside' }); setTimeout(() => { sys.shorePower = true; cord.visible = plugEnd.visible = pedPlug.visible = true; playSfx('latch', si, { zone: 'outside' }); }, 550); return; }
       sys.shorePower = false; cord.visible = plugEnd.visible = pedPlug.visible = false; playSfx('latch', si, { zone: 'outside' }); setTimeout(() => lidAct.close(), 400);
     },
-    state: () => (sys.shorePower ? 'Plugged in (30 A)' : 'Unplugged'), verb: () => (sys.shorePower ? 'Unplug & close lid' : 'Flip lid & plug in'),
+    state: () => (sys.shorePower ? 'Plugged in (30 A)' : sys.cordToGenerator ? `Plugged into the Honda${sys.generatorRunning ? '' : ', which is off'}` : 'Unplugged'), verb: () => (app.drive?.on ? (sys.cordToGenerator ? 'Unplug & close lid' : 'Run the cord to the Honda') : sys.shorePower ? 'Unplug & close lid' : 'Flip lid & plug in'),
   });
 
   buildDriverFittings(app, group);

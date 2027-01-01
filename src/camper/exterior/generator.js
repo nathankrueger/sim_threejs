@@ -136,5 +136,5 @@ export function hondaEU2200i() {
   const ck = label(0.030, 0.0075, (c, W, H) => { c.fillStyle = '#0d0d0e'; c.fillRect(0, 0, W, H); text(c, 'CHOKE  |⁄|', W * 0.06, H * 0.76, H * 0.68, { weight: 800, max: W * 0.88 }); }, -HW + 0.0269, 0.3175, -0.112, { ry: -Math.PI / 2, px: 5000, name: 'generatorChokeLabel' }); ck.rotation.order = 'YXZ'; ck.rotation.x = -0.604;      // on the shell's rounded shoulder
   // exhaust end (not in the photo): slotted cover and the tail pipe
   { const s = []; for (let i = 0; i < 8; i++) s.push(box(0.120, 0.0060, 0.002, 0.0008).translate(0, 0.120 + i * 0.0140, -0.2500)); add(join(s), pit, 'generatorRearSlots'); add(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 26, 1, true).rotateX(Math.PI / 2).translate(0.062, 0.095, -0.254), steel, 'generatorExhaust'); }
-  return { g, jig, body, panel, knob: sw, recoil, eco, lamps };
+  return { g, jig, body, panel, knob: sw, recoil, eco, lamps, outlet: V(X(0.745) - 0.0165, Y(0.385), ZP + 0.012) };
 }

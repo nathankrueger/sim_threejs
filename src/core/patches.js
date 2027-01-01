@@ -67,7 +67,7 @@ class Singles {
   use(o, g, sorted, list) {
     const q = o._patches = new Patches(list, 0), I = g.index, pos = g.attributes.position, pv = pos.version, before = o.onBeforeRender, after = o.onAfterRender, me = this; this.known.add(o);
     o.onBeforeRender = function (r, scene, cam, geo, mat, group) {
-      before.call(this, r, scene, cam, geo, mat, group); const B = me.app.batch; if (geo !== g || me.app.explode?.active ) return;
+      before.call(this, r, scene, cam, geo, mat, group); const B = me.app.batch; if (geo !== g || me.app.explode?.active || B?.bent) return;
       if (sorted.ix) { const old = I.array, up = I.onUploadCallback; I.array = I.array.constructor === sorted.ix.constructor ? sorted.ix : new I.array.constructor(sorted.ix); sorted.ix = null; I.onUpload(function () { this.array = old; I.onUpload(up); }); I.needsUpdate = true; }
       if (B.fine && !me.app.detailCull?.exact && !scene.overrideMaterial && pos.version === pv && !mat.transparent) me.arm(q, o, cam, mat);
     };

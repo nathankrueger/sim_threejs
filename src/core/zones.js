@@ -11,7 +11,7 @@ import { lzExplode } from './explode.js';
 
 const V3 = (...p) => new THREE.Vector3(...p), three = () => ({ value: [V3(), V3(), V3()] });
 export const zoneUniforms = {
-  lzWorldToRig: { value: new THREE.Matrix4() },
+  lzWorldToRig: { value: new THREE.Matrix4() }, lzWorldToCab: { value: new THREE.Matrix4() },            // into the camper's own axes, and into the truck's: the same as long as the one rides on the other
   lzBoxMin: three(), lzBoxMax: three(),                                                       // camper below the cabover, cabover, cab
   lzWing: { value: new THREE.Vector2(-1e3, 1e3) }, lzWallOut: { value: new THREE.Vector2(1e3, 0) },
   lzPlanes: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
@@ -28,6 +28,7 @@ const SHELL = { y: (CAMPER.ceilingY + 0.0095).toFixed(4), x: (CAMPER.interior.xF
 export const ZONE_VALUES = /* glsl */`
 #define LZ_RIG
 uniform mat4 lzWorldToRig;
+uniform mat4 lzWorldToCab;
 uniform float lzReflCap;                   // brightest thing a surface indoors can mirror
 uniform float lzExplode;                   // the rig is taken apart (explode.js): every part is outdoors
 uniform vec3 lzBoxMin[ 3 ];
@@ -69,7 +70,7 @@ int lzZoneW( vec3 w ) {
   if ( lzIn( p, 0 ) && lzShell( p ) ) return p.y < lzWing.x && abs( p.z ) > lzWing.y && ! ( all( greaterThan( p, lzWellMin ) ) && all( lessThan( p, lzWellMax ) ) || all( greaterThan( p, lzPanMin ) ) && all( lessThan( p, lzPanMax ) ) ) ? 0 : 1;                                   // camper, below the cabover
   if ( lzIn( p, 1 ) && lzShell( p ) && dot( lzPlanes[ 0 ].xyz, lzNose( p ) ) + 4.4 * lzRim( p.z ) < lzPlanes[ 0 ].w   // cabover, clipped by the roof, the sloping nose
        && dot( lzPlanes[ 1 ].xyz, p ) + 0.40 * max( 0.0, abs( p.z ) - 1.10 ) < lzPlanes[ 1 ].w ) return 1;                             // and the chamfer under its tip
-  if ( lzIn( p, 2 ) ) return 2;                                   // truck cab
+  if ( lzIn( ( lzWorldToCab * vec4( w, 1.0 ) ).xyz, 2 ) ) return 2;                                   // truck cab
   return 0;
 }
 // Things let into the walls (entry door, its shades and screen, window frames, stays and latches) have a side toward the room, and that
@@ -119,8 +120,8 @@ export function placeZones(app) {
   Z.lzBoxMin.value[2].set(TRUCK.cabBackX + 0.04, TRUCK.rideHeight.cabFloor - 0.05, -zc);
   Z.lzBoxMax.value[2].set(TRUCK.windshieldBase.x - 0.02, TRUCK.roofY - 0.025, zc);
 
-  const p = new THREE.Vector3();
-  app.zoneOf = (w) => { app.root.worldToLocal(p.copy(w)); return zoneAt(p); };
+  const p = new THREE.Vector3(), c = new THREE.Vector3();
+  app.zoneOf = (w) => { app.camper.worldToLocal(p.copy(w)); return zoneAt(p, app.truck.worldToLocal(c.copy(w))); };
 }
 
 // ---- the same test for the page (see lzShell, lzNose and lzZoneW above, line by line), in the rig's axes
@@ -135,11 +136,12 @@ const underNose = (p) => {
   const [roof, chamfer] = zoneUniforms.lzPlanes.value, rim = Math.max(0, Math.abs(p.z) - 1.10);
   return roof.x * p.x + roof.y * noseY(p) + roof.z * p.z + 4.4 * rim ** 2 < roof.w && chamfer.x * p.x + chamfer.y * p.y + chamfer.z * p.z + 0.40 * rim < chamfer.w;
 };
-export function zoneAt(p) {
+/** p: in the camper's axes, c: in the truck's */
+export function zoneAt(p, c = p) {
   const { lzBoxMin: { value: lo }, lzBoxMax: { value: hi }, lzWing: { value: wing }, lzWellMin, lzWellMax, lzPanMin, lzPanMax } = zoneUniforms;
   if (between(p, lo[0], hi[0]) && inShell(p)) return p.y < wing.x && Math.abs(p.z) > wing.y && !between(p, lzWellMin.value, lzWellMax.value) && !between(p, lzPanMin.value, lzPanMax.value) ? 0 : 1;
   if (between(p, lo[1], hi[1]) && inShell(p) && underNose(p)) return 1;
-  return between(p, lo[2], hi[2]) ? 2 : 0;
+  return between(c, lo[2], hi[2]) ? 2 : 0;
 }
 const _lamp = new THREE.Vector3();
-export function lampZone(app, w) { return lzExplode.value > 0.5 || between(app.root.worldToLocal(_lamp.copy(w)), zoneUniforms.lzNicheMin.value, zoneUniforms.lzNicheMax.value) ? 0 : app.zoneOf(w); }
+export function lampZone(app, w) { return lzExplode.value > 0.5 || between(app.camper.worldToLocal(_lamp.copy(w)), zoneUniforms.lzNicheMin.value, zoneUniforms.lzNicheMax.value) ? 0 : app.zoneOf(w); }

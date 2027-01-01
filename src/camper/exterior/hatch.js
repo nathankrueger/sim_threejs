@@ -39,8 +39,8 @@ export function buildHatch(app, group, spec, opts) {
   else addCut('hatch.' + opts.id, [outer, yc, a], [opts.cutDepth ?? 0.03, ch / 2, cw / 2], cr, 0);
 
   if (!own) { // vinyl stripes that run across the opening end at its edge, like the wall under them
-    app.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(app.root.matrixWorld).invert(), hole = new THREE.Box3().setFromCenterAndSize(root.position, W === 'right' || W === 'left' ? new THREE.Vector3(w, h, 0.06) : new THREE.Vector3(0.06, h, w)), bb = new THREE.Box3();
-    group.traverse((o) => { if (!o.isMesh || !/^vinyl(Black|Carbon)$/.test(o.material?.name) || o.material.userData.cutMat) return; o.geometry.computeBoundingBox(); if (bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv).intersectsBox(hole)) makeCutMesh(o, app.root, true); });
+    app.camper.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(app.camper.matrixWorld).invert(), hole = new THREE.Box3().setFromCenterAndSize(root.position, W === 'right' || W === 'left' ? new THREE.Vector3(w, h, 0.06) : new THREE.Vector3(0.06, h, w)), bb = new THREE.Box3();
+    group.traverse((o) => { if (!o.isMesh || !/^vinyl(Black|Carbon)$/.test(o.material?.name) || o.material.userData.cutMat) return; o.geometry.computeBoundingBox(); if (bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv).intersectsBox(hole)) makeCutMesh(o, app.camper, true); });
   }
 
   const box = (parent, part) => { const g = markDynamic(new THREE.Group()); g.name = 'hatchBox.' + opts.id + part; parent.add(g); return g; }, rooms = [];   // of its own when the static parts are merged, so that it can be left out

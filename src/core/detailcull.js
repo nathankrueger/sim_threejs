@@ -81,16 +81,16 @@ export function installDetailCulling(app, { minPx = 0.75 } = {}) {
     const c = app.camera, h = app.renderer.domElement.height, H = cull.hidden, T = cull.through;      // drawing-buffer pixels
     cull.k = (h / 2) / Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
     c.updateMatrixWorld(); cull.cam.setFromMatrixPosition(c.matrixWorld);                                 // where the camera is now, not where it was in the last picture
-    if (!boxes) { app.root.updateMatrixWorld(true); boxes = assignRooms(app); holes = openings(); bathDoor = app.root.getObjectByName('camperInterior')?.userData.bathDoor; } H.fill(0); T.fill(0); cull.shut = false; if (app.explode?.active) return;                         // taken apart, everything shows
-    if (!ajar(app.parts.truck?.controls?.hoodAct)) { H[ROOM.engine] = 1; if (app.root.worldToLocal(p.copy(cull.cam)).y > 1.5) H[ROOM.hood] = 1; }      // the hood's inside looks down: from above it nobody sees it; from below, through a wheel arch, one does
+    if (!boxes) { app.root.updateMatrixWorld(true); boxes = assignRooms(app); holes = openings(); bathDoor = app.root.getObjectByName('camperInterior')?.userData.bathDoor; } H.fill(0); T.fill(0); cull.shut = false; if (app.explode?.active || app.wrecked) return;                         // taken apart, everything shows
+    if (!ajar(app.parts.truck?.controls?.hoodAct)) { H[ROOM.engine] = 1; if (app.truck.worldToLocal(p.copy(cull.cam)).y > 1.5) H[ROOM.hood] = 1; }      // the hood's inside looks down: from above it nobody sees it; from below, through a wheel arch, one does
     boxes.forEach((b, i) => { const a = b.userData.hatch; if (a && !ajar(a)) H[FIRST + i] = 1; });
-    const inside = (app.zoneOf ? app.zoneOf(c.position) : 0) === 1; app.root.worldToLocal(p.copy(cull.cam)); cull.cones.length = 0;
+    const inside = (app.zoneOf ? app.zoneOf(c.position) : 0) === 1; app.camper.worldToLocal(p.copy(cull.cam)); cull.cones.length = 0;
     cull.shut = inside && !!bathDoor && !ajar(bathDoor) && !(p.x < ZONES.wetBath.x[1] + 0.02 && p.z < BATH_DOOR);
     for (const o of holes) { // pyramids from the eye through every hole that faces it
       const d = v.copy(p).sub(o.mid).dot(o.out); if (inside ? d > 0.02 : d < -0.02) continue;                                                // you are on its other side
       const q = v.toArray(); if (Math.abs(d) < 0.45 && Math.abs(q[o.a]) < o.half[o.a] + 0.5 && Math.abs(q[o.b]) < o.half[o.b] + 0.5) return;       // standing in it or right at it: everything counts
-      const cone = pool[cull.cones.length]; for (let i = 0; i < 4; i++) cone[i].copy(o.corners[i]).applyMatrix4(app.root.matrixWorld).sub(cull.cam);
-      e.copy(o.mid).applyMatrix4(app.root.matrixWorld).sub(cull.cam); const first = cone[0].clone(); for (let i = 0; i < 4; i++) { cone[i].cross(i < 3 ? cone[i + 1] : first).normalize(); if (cone[i].dot(e) < 0) cone[i].negate(); }
+      const cone = pool[cull.cones.length]; for (let i = 0; i < 4; i++) cone[i].copy(o.corners[i]).applyMatrix4(app.camper.matrixWorld).sub(cull.cam);
+      e.copy(o.mid).applyMatrix4(app.camper.matrixWorld).sub(cull.cam); const first = cone[0].clone(); for (let i = 0; i < 4; i++) { cone[i].cross(i < 3 ? cone[i + 1] : first).normalize(); if (cone[i].dot(e) < 0) cone[i].negate(); }
       cull.cones.push(cone);
     }
     if (inside) T[ROOM.truck] = T[ROOM.cab] = T[ROOM.engine] = T[ROOM.hood] = T[ROOM.outer] = T[ROOM.louvred] = 1; else T[ROOM.camper] = T[ROOM.bath] = 1;

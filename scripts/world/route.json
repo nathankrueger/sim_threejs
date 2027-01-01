@@ -1,0 +1,103 @@
+{
+  "slug": "skyland",
+  "name": "Skyland Road and US 2, Marias Pass, Montana",
+  "box": [
+    48.14,
+    -113.6,
+    48.45,
+    -113.18
+  ],
+  "zone": 12,
+  "roads": [
+    {
+      "name": "US 2",
+      "ways": {
+        "ref": "US 2"
+      },
+      "from": [
+        48.333,
+        -113.326
+      ],
+      "to": [
+        48.269,
+        -113.435
+      ],
+      "half": 5.4,
+      "lane": 3.65,
+      "surface": "asphalt",
+      "mph": 70
+    },
+    {
+      "name": "Skyland Road",
+      "ways": {
+        "ref": "FR 569"
+      },
+      "from": [
+        48.3002,
+        -113.3801
+      ],
+      "to": [
+        48.2058,
+        -113.3002
+      ],
+      "half": 3.1,
+      "surface": "gravel",
+      "mph": 25,
+      "joins": 0
+    }
+  ],
+  "near": 300,
+  "photo": 270,
+  "mid": 1300,
+  "far": 13000,
+  "treeline": [
+    2120,
+    2320
+  ],
+  "sites": [
+    {
+      "name": "Skyland camp",
+      "road": 1,
+      "point": 3172,
+      "side": 1,
+      "half": 17,
+      "to": 13.5
+    },
+    {
+      "name": "Marias Pass",
+      "road": 0,
+      "km": [
+        0.6,
+        4.2
+      ],
+      "wood": 0
+    },
+    {
+      "name": "Highway end",
+      "road": 0,
+      "km": [
+        9.6,
+        11.4
+      ],
+      "wood": 0.2
+    },
+    {
+      "name": "Skyland meadow",
+      "road": 1,
+      "km": [
+        0.8,
+        4.5
+      ],
+      "wood": 0.4
+    },
+    {
+      "name": "End of Skyland Road",
+      "road": 1,
+      "km": [
+        13.0,
+        14.8
+      ],
+      "wood": 0.6
+    }
+  ]
+}

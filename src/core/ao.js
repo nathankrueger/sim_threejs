@@ -108,7 +108,8 @@ ${CLEAN}
 vec3 seenAt( ivec2 p ) { vec3 c = texelFetch( tDiffuse, p, 0 ).rgb; return vec3( fixv( c.r ), fixv( c.g ), fixv( c.b ) ); }
 void main() {
 	ivec2 p = ivec2( gl_FragCoord.xy ), size = textureSize( tNormal, 0 ) - 1; vec3 c = seenAt( p ); float ao = 1.0;
-	if ( intensity > 0.0 ) {
+	float away0 = abs( texelFetch( tNormal, p, 0 ).w );      // on the road the picture reaches to the mountains: past a hundred metres depth is too coarse for this, and dark specks swam over them (owner, 2026-12-31)
+	if ( intensity > 0.0 && away0 < 110.0 ) {
 		ao = texelFetch( tAO, p, 0 ).r;
 		if ( ao < 0.0 ) { // an edge
 			ao = - ao; float z = - texelFetch( tNormal, p, 0 ).w;
@@ -124,6 +125,7 @@ void main() {
 			}
 		}
 	}
+	if ( away0 > 60.0 ) ao = mix( abs( ao ), 1.0, smoothstep( 60.0, 110.0, away0 ) );
 	gl_FragColor = vec4( develop( c, wb ) * mix( 1.0, ao, intensity ), 1.0 );
 }`;
 

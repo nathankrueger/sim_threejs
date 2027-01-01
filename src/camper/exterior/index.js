@@ -16,16 +16,16 @@ import { buildFans } from './fans.js';
 import { buildHeki } from './heki.js';
 import { buildAC } from './ac.js';
 import { buildUtilities } from './utilities.js';
-import { mergeStatic } from './merge.js';
+import { markDynamic, mergeStatic } from './merge.js';
 import { pause } from '../../core/pace.js';
 
 export async function buildCamperExterior(app) {
   const group = new THREE.Group();
   group.name = 'camperExterior';
-  app.root.add(group);
-  app.root.updateMatrixWorld(true);
-  updateCutMatrix(app.root);
-  app.onUpdate(() => updateCutMatrix(app.root));
+  app.camper.add(group);
+  app.camper.updateMatrixWorld(true);
+  updateCutMatrix(app.camper);
+  app.onUpdate(() => updateCutMatrix(app.camper));
 
   const out = { group };
   const steps = [
@@ -39,6 +39,7 @@ export async function buildCamperExterior(app) {
     catch (err) { console.error(`[camperExterior] ${name} failed:`, err); }
   }
   group.traverse((o) => { if (o.isMesh && o.castShadow === false && !o.material?.transparent && !o.userData.noCast) o.castShadow = true; });
+  group.traverse((o) => { if (/^(jack\.|awning\.|ac$|heki$|fan\.|ladder$|fridgeRoofVent$|tvAntenna$|bumper$|solarPanel$)/.test(o.name)) markDynamic(o); });      // what can be torn off (drive/damage.js)
   // draw-call reduction: static meshes merged per material under their nearest
   // moving ancestor (?nomerge keeps the raw build for the dynamic-node checker)
   if (!/[?&]nomerge\b/.test(globalThis.location?.search || '')) {

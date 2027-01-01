@@ -30,7 +30,7 @@ vec3 exOff = vec3( 0.0 );
 for (const k of Object.keys(THREE.ShaderLib)) THREE.ShaderLib[k].uniforms.exK = { value: K };
 
 /** connected pieces of a geometry: piece number per vertex */
-function pieces(geo) {
+export function pieces(geo) {
   const p = geo.attributes.position, n = p.count, ix = geo.index, size = 1 << Math.ceil(Math.log2(n * 2 + 8)), mask = size - 1;
   const table = new Int32Array(size).fill(-1), q = new Int32Array(n * 3), up = new Int32Array(n);
   for (let i = 0; i < n; i++) {                                      // join vertices closer than 0.05 mm

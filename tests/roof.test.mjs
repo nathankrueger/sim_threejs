@@ -37,6 +37,7 @@ test('nothing on the roof hovers over it', { timeout: 100000 }, async () => {
     const height = (x, z) => { let y = -Infinity; over(roof, x, z, (h) => { if (h > y) y = h; }); return y; };
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry?.attributes?.position || !shown(o) || /^(camperShell|shellLining|camperBasement|basementSkin|inner|ceiling|nose|bed|wing|aisle)/.test(o.name)) return;
+      if ([o.material].flat()[0]?.colorWrite === false) return;      // throws a shadow and is never seen
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); if (bb.max.y < 3.2 || bb.min.x > X1) return;
       const P = points(o), I = corners(o), id = new Map(), key = P.map((p) => { const k = p.map((q) => Math.round(q * 2e4)).join(); if (!id.has(k)) id.set(k, id.size); return id.get(k); }), up = [...id.keys()].map((_, i) => i), find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
       for (let i = 0; i < I.length; i += 3) { up[find(key[I[i]])] = find(key[I[i + 1]]); up[find(key[I[i + 1]])] = find(key[I[i + 2]]); }

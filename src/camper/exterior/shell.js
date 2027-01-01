@@ -95,7 +95,7 @@ export function buildShell(app, group) {
   const shell = new THREE.Mesh(bodyGeo, gel);
   shell.name = 'camperShell'; shell.userData.exHalves = (x, y) => y - seamYAt(x);     // explode.js: moulded in two halves, bonded at the seam (user)
   shell.castShadow = shell.receiveShadow = true;
-  makeCutMesh(shell, app.root, true);
+  makeCutMesh(shell, app.camper, true);
   group.add(shell);
 
   // ---------------- basement (49" lower body in the bed) ----------------
@@ -138,12 +138,12 @@ export function buildShell(app, group) {
   const basement = new THREE.Mesh(baseGeo, gel);
   basement.name = 'camperBasement'; basement.userData.exPart = 'shellLower';      // one moulding with the lower half
   basement.castShadow = basement.receiveShadow = true;
-  makeCutMesh(basement, app.root, true);
+  makeCutMesh(basement, app.camper, true);
   group.add(basement);
   // Dark lining on the inside of the shell: where two panels of the cabin meet, a pixel now and then falls between their triangles and used
   // to show the bright forest (white dots along the joints). With it that pixel is as dark as the joint itself.
   const lining = new THREE.MeshBasicMaterial({ name: 'shellLining', color: 0x1b1916, side: THREE.BackSide });
-  for (const m of [shell, basement]) { const l = new THREE.Mesh(m.geometry, lining); l.name = 'shellLining'; Object.assign(l.userData, m.userData); l.position.copy(m.position); l.rotation.copy(m.rotation); l.scale.copy(m.scale); makeCutMesh(l, app.root); l.castShadow = l.receiveShadow = false; l.userData.noPick = l.userData.qaIgnore = true; group.add(l); }
+  for (const m of [shell, basement]) { const l = new THREE.Mesh(m.geometry, lining); l.name = 'shellLining'; Object.assign(l.userData, m.userData); l.position.copy(m.position); l.rotation.copy(m.rotation); l.scale.copy(m.scale); makeCutMesh(l, app.camper); l.castShadow = l.receiveShadow = false; l.userData.noPick = l.userData.qaIgnore = true; group.add(l); }
 
   // cabover underside gets a slightly flatter, less glossy look (it's the bottom shell)
   // (handled by shared gelcoat; underside sits in shadow anyway)
@@ -188,7 +188,7 @@ function buildInnerSkin(app, group) {
     if (uvTile) boxProjectUV(geo, uvTile, { grainAxis: grain });
     const m = new THREE.Mesh(geo, material);
     m.name = name; m.receiveShadow = true; m.castShadow = true;
-    makeCutMesh(m, app.root);
+    makeCutMesh(m, app.camper);
     group.add(m);
     return m;
   };
@@ -393,10 +393,10 @@ function seamInterruptions() {
 }
 
 // ---------------------------------------------------------------------------
-// Walk colliders (rig space, follow app.root)
+// Walk colliders (rig space, follow app.camper)
 // ---------------------------------------------------------------------------
 function buildColliders(app) {
-  const B = (a, b, o) => app.addCollider(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), { object: app.root, ...o });
+  const B = (a, b, o) => app.addCollider(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), { object: app.camper, ...o });
   const yF = C.floorY, hw = C.halfWidth;
   // interior aisle floor (walkable) and wing floors
   B([I.xRear, yF - 0.06, -I.basementInnerHalf], [I.xFront, yF, I.basementInnerHalf], { walkable: true, solid: false, name: 'aisleFloor' });

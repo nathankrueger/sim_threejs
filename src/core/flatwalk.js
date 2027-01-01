@@ -17,6 +17,7 @@ export function installFlatWalk(app) {
   let list = [], up = null, keep = [], par = null, shown = new Uint8Array(0), draw = [], at = null, own = null, room = null, mask = null, stay = null, part = [], where = null, seenAt = -1, ball = new Float64Array(0), kids = [], fine = false, frame = -1;
   // what can matter for a picture: things to draw, lamps, and what they hang on
   const gather = () => {
+    open.length = 0;      // places in the old list: when parts are taken away while others move (squares of land on the road) they pointed past the end of the new one, and the picture stopped for good (owner, 2026-12-31)
     ({ list, up, version } = fast.nodes()); const n = list.length, need = new Uint8Array(n); fine = true;
     const paints = (o) => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && !(o.isMesh && !o.geometry?.attributes.position?.count && o.material?.visible === false && !o.isBatchedMesh);
     for (let i = n - 1; i >= 0; i--) { const o = list[i]; if (i && (paints(o) || o.isLight)) need[i] = 2; if (o.isLOD || (o.isGroup && o.renderOrder)) fine = false; if (need[i] && up[i] >= 0) need[up[i]] ||= 1; }

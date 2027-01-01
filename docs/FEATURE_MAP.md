@@ -187,12 +187,24 @@ Wet bath, TV arm, dinette bed, the wall panels and the cabover are now covered b
 - Backsplash (5576, 7879): 26 by 6 metal tiles of an inch, black, taupe and brushed; the order repeats every nine tiles.
 - Dinette, front bench (`frontbay.js`, 3115 to 3117): the control takes both cushions off (they lie on the table meanwhile) and pushes the loose birch panel back onto the fixed deck; below it the water heater's back in its foam, pipes with the red and the blue lever, junction box, converter's back, foil ducts, hoses. Drawn only while open. Where pipes, ducts and cables run out of the pictures is inferred.
 - Converter panel (`converter.js`, 3104 to 3106): 29.5 x 21 cm, its door flush and hinged beside the louvres (user); breakers, fuses and label stand in a bay 3 cm deep and are drawn only while the door is open. The label's finest print cannot be read and stays grey lines.
-- Windows (3079, 3110 to 3114, 6178): three latches at every window, red ones at the exit, the corner levers upright and the middle one flat; clear strut tubes on black elbows; flyscreen of real 1.4 mm mesh.
+- Windows (3079, 3110 to 3114, 6178): three latches at every window, red ones at the exit, the corner levers upright and the middle one flat; clear strut tubes (14 mm) on black elbows, which stay behind the pulled-up shade also at the top of a tall window; flyscreen of real 1.4 mm mesh.
 - Cab window (3105, 3107): its pane mirrors the step (`darkGlass`, only from within 1.7 m, not on the light version).
 - Dinette's upper cabinet, front door (3109): two big cream bowls in each other, two stacks of shallow bowls, a white cup lying down. The rear door is shut in 2340, 1488, 3077 and 3103: nothing is modelled behind it.
 - Range hood: light painted underside, hexagon of slots, one long strip light behind the front lip, warm-white like a fluorescent tube (6178, 2338; user).
 - Fridge and freezer handles: small angular loops, 19 cm tall, close to the split between the doors (5576, 3076, 6518).
 - Keys: V only frees or takes the mouse; orbit is on its button (user).
+
+## Driving and taking the camper off
+
+What one can do is described here, how it works in `docs/ARCHITECTURE.md` (Driving).
+
+- **Drive** (top bar): closes what is open, seats you, loads Skyland Road and US 2 at Marias Pass, starts the engine. Keys: W/S or arrows, A/D steer, 1 to 4 for P R N D, C view, L headlights, U high beams, H horn, B parking brake, I engine, Backspace back onto the road and whole again. Gamepad and touch work too. **Auto** follows the road by itself. **Leave** goes home and puts everything out again that was closed up for the trip.
+- **The road** is the real one: heights and aerial photos of the U.S. Geological Survey, course from OpenStreetMap, trees where the photo shows crowns. The lay-bys are the flattest places beside it, levelled a little. No hookups out there: 120 V comes from the red Honda, which is lifted out of its compartment and plugged in (owner).
+- **Weights** (owner): truck and camper 13,000 lbs, of which the camper 4,750; 500 hp, 1,200 lb-ft. Inferred: axle ratio 3.55, spring and damper rates, height of the centre of gravity, tyre curves.
+- **Camper** (button on the panel): the steps in order, each with its button: 4 turnbuckles off (pin out, handle open, unhooked, laid on the ground), front jacks swung out, legs down, lift, drive out. And back.
+- **Front jacks:** panel, hinge and plates swing it out; tube, head and leg run it up and down (owner).
+- **The bed's inside** (`truck/bed-inside.js`): no photo shows it. After public photos of the same bed with the 2024 cleat plates; inferred that it has a sprayed liner.
+- **Crash damage** is for fun: how much each mount holds is a guess. Where the camper bursts follows the brochure (p. 14): two shells, joined on a plywood lip.
 
 ## Demo and view controls
 

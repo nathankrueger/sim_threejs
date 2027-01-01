@@ -62,8 +62,8 @@ vec3 hbRadiance( const in vec3 v, const in vec3 n, const in float rough ) {
 /** Tell the shader about a compartment: `root` = frame at the centre of the opening, box = its inside in that frame. */
 export function registerBox(app, root, w, h, box, bounce = 0.05, ownGloss = false) {
   const i = U.hbN.value; if (i >= N) { console.warn('hatch light: too many boxes'); return -1; }
-  app.root.updateMatrixWorld(true);
-  const m = new THREE.Matrix4().copy(app.root.matrixWorld).invert().multiply(root.matrixWorld);
+  app.camper.updateMatrixWorld(true);
+  const m = new THREE.Matrix4().copy(app.camper.matrixWorld).invert().multiply(root.matrixWorld);
   const e = m.clone().invert().elements, at = new THREE.Vector3(0, 0, 0.12).applyMatrix4(m), r = BOX + i; for (let k = 0; k < 3; k++) put(r, k, e[k], e[k + 4], e[k + 8], e[k + 12]);
   put(r, 3, box.x0 - 0.03, box.y0 - 0.03, -box.depth - 0.03); put(r, 4, box.x1 + 0.03, box.y1 + 0.03, 0.09); put(r, 5, w / 2, h / 2, bounce); put(r, 6, at.x, at.y, at.z);
   lampOf[i].w = ownGloss ? 1 : 0; put(r, 7, 0, 0, 0, lampOf[i].w); U.hbN.value = i + 1;      // 7: light of the box's own lamp thrown back by its walls; w: 1 = gloss only mirrors the outdoors where the opening is, and the bounce counts most at the back

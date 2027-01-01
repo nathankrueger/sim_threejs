@@ -17,7 +17,7 @@ import { simplest } from './lodpick.js';
 import { attempt } from './attempt.js';
 import { recall } from './remember.js';
 
-const ROW = 128, TEXELS = 6;                                               // parts per row of the table
+const ROW = 128, TEXELS = 10;                                               // parts per row of the table
 // three's own batching finds the part by the number of the draw; ours by a number stored with every corner, so neighbouring parts can go out as one piece
 THREE.ShaderChunk.batching_pars_vertex = `#ifdef USE_BATCHING
 attribute float partId;
@@ -125,7 +125,9 @@ function inject(sh, own) {
 
 /** six texels per part */
 class Table {
-  constructor(n) { const h = Math.ceil(n / ROW); this.data = new Float32Array(ROW * TEXELS * h * 4); this.tex = new THREE.DataTexture(this.data, ROW * TEXELS, h, THREE.RGBAFormat, THREE.FloatType); this.n = 0; this.changed = true; }
+  constructor(n) { const h = Math.ceil(n / ROW); this.room = h * ROW; this.data = new Float32Array(ROW * TEXELS * h * 4); this.tex = new THREE.DataTexture(this.data, ROW * TEXELS, h, THREE.RGBAFormat, THREE.FloatType); this.n = 0; this.changed = true; }
+  /** where a part was when all was whole, in its body's own axes (bend.js): three columns and the place; 1 = of the camper */
+  home(r, m, camper) { const e = m.elements, d = this.data, k = r * TEXELS * 4 + 24; for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) d[k + c * 4 + i] = e[c * 4 + i]; d[k + 15] = camper ? 1 : 0; this.changed = true; }
   add(o) { const r = this.n++; this.place(r, o.matrixWorld); this.paint(r, o.material); return r; }
   place(r, m) { this.data.set(m.elements, r * TEXELS * 4); this.changed = true; }
   paint(r, m) {
@@ -140,7 +142,7 @@ export function installBatches(app, { least = 2 } = {}) {
   const groups = new Map(), scene = app.scene; app.root.updateMatrixWorld(true);
   app.root.traverse((o) => { const k = kind(o); if (!k) return; const g = groups.get(k.key); if (g) g.parts.push(o); else groups.set(k.key, { use: k.use, own: k.own, parts: [o] }); });
   const list = [...groups.values()].filter((g) => g.parts.length >= (/^gelGloss/.test(g.own?.key()) ? 1 : least)), total = list.reduce((s, g) => s + g.parts.length, 0); if (!total) return null;      // glossy gelcoat even when there is only one part: drawn by itself it would need a shader of its own
-  const table = new Table(total), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
+  const table = new Table(total + 420 /* pieces of parts that break, fragment() */), home = new THREE.Group(); home.name = 'batches'; home.matrixAutoUpdate = false; let verts = 0;
   app.renderer.getContext().bindVertexArray(null);
   const batches = list.map((g) => { const b = new Batch(g.parts, g.use, table, g.own, app.renderer.getContext()); for (const p of b.parts) { p.o._part = p; verts += p.n; } home.add(b); return b; }); app.renderer.resetState(); if (!new URLSearchParams(location.search).has('keep') && !import.meta.env?.DEV) letGo(scene, batches); scene.add(home); app.lightSweep?.();      // last in the scene: by then every part has been asked
   const eyes = Array.from({ length: 4 }, () => ({ cam: null, known: false, cone: false, pos: new THREE.Vector3(), fr: new THREE.Frustum(), planes: null, framed: false })), M = new THREE.Matrix4();
@@ -153,7 +155,7 @@ export function installBatches(app, { least = 2 } = {}) {
   let one = true;
   /** lod.js: from here a simpler list of triangles will do. false: the full one */
   const less = (p, z, L, fr, holes, from, e) => {
-    if (!st.lod || !e.cone) return false; const E = p.o.matrixWorld.elements, l = simplest(p.lod, E, e.pos, app.detailCull?.k || 1000); if (!l) return false; const q = l.patches;
+    if (!st.lod || !e.cone) return false; const E = p.o.matrixWorld.elements, l = simplest(p.lod, E, e.pos, app.detailCull?.k || 1000); if (!l) return false; const q = st.bent ? null : l.patches;
     if (q) { if (!q.fresh) q.place(E); if (!q.whole) { q.pick(L, fr.planes, p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
     if (l.piece.count) { l.piece.z = z; L.push(l.piece); } return true;
   };
@@ -169,14 +171,14 @@ export function installBatches(app, { least = 2 } = {}) {
       const was = one, swapped = new Map(); one = false; for (const o of list) o.traverse((q) => { if (q._part && !q._part.off && !swapped.has(q)) { swapped.set(q, q.geometry); q.geometry = outlineOf(q.geometry); } });      // (a part and the group it stands in may both be in the list)
       try { draw(); } finally { one = was; for (const [q, g] of swapped) q.geometry = g; }
     },
-    fine: true, sorted: false, lod: true, batches, table, parts: total, left: 0, order,
+    bent: false /* damage.js: the metal is not where it was: patches that faced away may face the eye now */, fine: true, sorted: false, lod: true, batches, table, wide: TEXELS * 4 /* numbers a part has in the table */, parts: total, left: 0, order,
     /** detailcull.js: this part can be seen. true: drawn with its batch, false: it has to be drawn by itself. fr: the picture's edges, to pick a big part's
      *  patches (patches.js); without it the part is drawn whole. holes: only through these openings, seen from `from` */
     take(p, z, fr, holes, from) {
       const o = p.o; if (!st.on || p.off || !p.batch.visible) return false;
       if (o.material !== p.m || p.m.version !== p.ver || o.geometry !== p.g || p.g.attributes.position !== p.pos || p.pos.version !== p.pv || p.m.transparent || !p.m.visible) { leave(p); return false; }
       table.paint(p.row, p.m); const d = depth < 0 ? 0 : depth, L = inSun ? p.batch.sun : p.batch.lists[d], q = p.patches, e = eyes[d];
-      if (q && fr && st.fine && !inSun && e) {
+      if (q && fr && st.fine && !st.bent && !inSun && e) {
         if (!q.fresh) q.place(o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); }
         if (p.lod && less(p, z, L, fr, holes, from, e)) return true;
         if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; }
@@ -194,7 +196,7 @@ export function installBatches(app, { least = 2 } = {}) {
     quick(p, z, fr, holes, from) {
       if (p.off || !st.on || !p.batch.visible) return false; const L = p.batch.lists[depth], q = p.patches, e = eyes[depth];
       if (p.lod && st.fine && e) { if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (less(p, z, L, fr, holes, from, e)) return true; }
-      if (q && st.fine) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
+      if (q && st.fine && !st.bent) { if (!q.fresh) q.place(p.o.matrixWorld.elements); if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(e.cam.matrixWorld); } if (!q.whole) { q.pick(L, fr.planes, e.cone && p.m.side !== THREE.DoubleSide ? e.pos : null, p.m.side === THREE.BackSide, holes, from || e.pos); return true; } }
       p.z = z; L.push(p); return true;
     },
     /** flatwalk.js knows the edges already (a mirror's are narrower than its camera's) */
@@ -202,6 +204,18 @@ export function installBatches(app, { least = 2 } = {}) {
     /** the eye of the picture being drawn and the edges of what it sees */
     eye(cam) { const e = eyes[Math.max(0, depth)]; if (!e || e.cam !== cam || !e.cone) return null; if (!e.known) { e.known = true; e.pos.setFromMatrixPosition(cam.matrixWorld); }
       if (!e.framed) { e.framed = true; e.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); e.planes = e.fr.planes; } return e; },
+    /** notes the places of all parts as they are now; frames: [truck, camper] */
+    homes(truck, camper) { const a = truck.matrixWorld.clone().invert(), b = camper.matrixWorld.clone().invert(), M = truck.matrixWorld.clone(); for (const q of batches) for (const p of q.parts) { let f = p.o; while (f && f !== truck && f !== camper) f = f.parent; table.home(p.row, M.multiplyMatrices(f === camper ? b : a, p.o.matrixWorld), f === camper); } },
+    /** damage.js: this part is drawn by itself from now on, and its lists are in the page again */
+    free(p) { if (!p.off) leave(p); },
+    /** damage.js: some corners of a part go their own way from here on. take[corner]: 0 stays, 1… number of the piece; → the pieces' rows in the table (placeRow moves them), or null if there is no more room */
+    fragment(p, take, count) {
+      if (p.off || table.n + count > table.room) return null; const gl = app.renderer.getContext(), T = TEXELS * 4, d = table.data, rows = []; for (let k = 0; k < count; k++) { const r = table.n++; d.copyWithin(r * T, p.row * T, p.row * T + T); rows.push(r); } table.changed = true;
+      const ids = new Float32Array(p.n), swap = p.flip && !p.batch.geometry.index; for (let i = 0; i < p.n; i++) { const j = swap ? (i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i) : i; ids[j] = take[i] ? rows[take[i] - 1] : p.row; } gl.bindBuffer(gl.COPY_WRITE_BUFFER, p.batch.geometry.attributes.partId.buffer); gl.bufferSubData(gl.COPY_WRITE_BUFFER, p.v0 * 4, ids); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); p.lodWas = p.lod; p.lod = null; p.broken = true; return rows;
+    },
+    placeRow(r, m) { table.place(r, m); },
+    /** all pieces belong to their parts again */
+    mend() { const gl = app.renderer.getContext(); for (const b of batches) for (const p of b.parts) if (p.broken) { p.broken = false; p.lod = p.lodWas; gl.bindBuffer(gl.COPY_WRITE_BUFFER, b.geometry.attributes.partId.buffer); gl.bufferSubData(gl.COPY_WRITE_BUFFER, p.v0 * 4, new Float32Array(p.n).fill(p.row)); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); } table.n = total; },
     moved(p) { table.place(p.row, p.o.matrixWorld); if (p.patches) p.patches.fresh = false; if (p.lod) { p.lod.fresh = false; for (const l of p.lod.levels) if (l.patches) l.patches.fresh = false; } }, kind,
     /** explode.js: which way every corner of this part goes, in the part's own axes (4 numbers per corner) */
     scatter(p, a) {

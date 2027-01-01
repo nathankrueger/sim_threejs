@@ -343,6 +343,6 @@ export function buildDoor(app, group) {
 
   // colliders: door blocks the opening unless both door and screen are open
   const box = new THREE.Box3(new THREE.Vector3(xW - 0.02, y0, z0), new THREE.Vector3(xW + C.wallThickness, y0 + h, z1));
-  app.addCollider(box, { object: app.root, walkable: false, solid: true, enabled: () => !(doorAct.target > 0.5 && api.screenOpen()), name: 'entryDoor' });
+  app.addCollider(box, { object: app.camper, walkable: false, solid: true, enabled: () => !(doorAct.target > 0.5 && api.screenOpen()), name: 'entryDoor' });
   return { api, doorAct, screenAct, root };
 }

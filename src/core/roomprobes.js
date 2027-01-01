@@ -59,8 +59,8 @@ vec3 lzProbe( vec3 d, float lod, bool parallax ) {
 export function installProbes(app) {
   const r = app.renderer;
   const I = CAMPER.interior, C = CAMPER, T = TRUCK;
-  const toW = (x, y, z) => app.root.localToWorld(new THREE.Vector3(x, y, z));
-  const aabbW = (mn, mx) => { const b = new THREE.Box3().setFromPoints([toW(...mn), toW(...mx)]); return [b.min, b.max]; };
+  const toW = (x, y, z, frame = app.camper) => frame.localToWorld(new THREE.Vector3(x, y, z));
+  const aabbW = (mn, mx, frame) => { const b = new THREE.Box3().setFromPoints([toW(...mn, frame), toW(...mx, frame)]); return [b.min, b.max]; };
   const pmrem = new THREE.PMREMGenerator(r);
   // Apple's chips finish a shader once more for every kind of picture it is drawn into (number formats, samples per pixel), 80 ms each at its first use. The reflections went straight into
   // a plain cube, the main picture has four samples: right after opening all 66 shaders were finished a second time, and the desktop stood still for 5.5 s (time log of the owner's MacBook,
@@ -80,17 +80,17 @@ export function installProbes(app) {
     p.pmremRT = null; p.face = -1; p.todo = 0; p.lum = 0;
   }
   const placeBoxes = () => {
-    probes[0].pos = toW(...probes[0].local); probes[1].pos = toW(...probes[1].local);
+    probes[0].pos = toW(...probes[0].local); probes[1].pos = toW(...probes[1].local, app.truck);
     probeUniforms.lzProbePos.value[0].copy(probes[0].pos); probeUniforms.lzProbePos.value[1].copy(probes[1].pos);
     let b = aabbW([I.xRear, C.floorY, I.zLeft], [I.xFront, C.ceilingY, I.zRight]);
     probeUniforms.lzParMin.value[0].copy(b[0]); probeUniforms.lzParMax.value[0].copy(b[1]);
     b = aabbW([I.xRear, C.floorY, I.zLeft], [C.noseProfile.tip.x - 0.08, C.ceilingY, I.zRight]);
     probeUniforms.lzParMin.value[1].copy(b[0]); probeUniforms.lzParMax.value[1].copy(b[1]);
-    b = aabbW([T.cabBackX + 0.05, T.rideHeight.cabFloor, -0.95], [T.windshieldBase.x - 0.15, T.roofY - 0.06, 0.95]);
+    b = aabbW([T.cabBackX + 0.05, T.rideHeight.cabFloor, -0.95], [T.windshieldBase.x - 0.15, T.roofY - 0.06, 0.95], app.truck);
     probeUniforms.lzParMin.value[2].copy(b[0]); probeUniforms.lzParMax.value[2].copy(b[1]);
     probeUniforms.lzParSplitX.value = toW(I.xFront, 0, 0).x;
   };
-  placeBoxes();
+  placeBoxes(); app.onFrames(placeBoxes);
 
   // ---- brightness meter: average luminance of a cube map (1×1 float readback)
   const meterRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType });
