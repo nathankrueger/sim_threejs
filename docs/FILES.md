@@ -398,6 +398,7 @@ Written by `node scripts/files.mjs` from the first comment of each file: change 
 - [alias.mjs](../scripts/alias.mjs): Finds dotted, dashed and sparkling lines whatever causes them: every view is drawn as the app draws it and once more 16 times finer.
 - [aocheck.mjs](../scripts/aocheck.mjs): Are the corner shadows right, and what do they cost? For changes to core/ao.js. The search looks along a few directions, others from pixel to pixel, so it has a grain, which the smoothing has to take out.
 - [bayclash.mjs](../scripts/bayclash.mjs): Which parts of the engine bay run through each other, and which hoses end in the air. Every part is filled with columns of 3 mm and the columns are compared.
+- [bentmetal.mjs](../scripts/bentmetal.mjs): Does a crash show? Draws the same moment twice, with the chip bending the metal and without, from ahead of the truck, and counts the pixels that differ. Runs in the page, after a crash: tests/road.test.mjs and …
 - [buildprof.mjs](../scripts/buildprof.mjs): Where does the time go that the page itself spends before it opens? Compares builds that are being served, taking turns, so that a busy or slow computer hurts all alike.
 - [corrections.py](../scripts/corrections.py): Keep docs/CORRECTIONS.md up to date: add rows, change statuses, recount every number from the rows.
 - [diagrams.mjs](../scripts/diagrams.mjs): Block diagrams for docs/OVERVIEW.md → docs/diagrams/*.svg (committed; the about page shows them too). node scripts/diagrams.mjs

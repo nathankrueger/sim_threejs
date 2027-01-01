@@ -10,7 +10,7 @@ import { CAMPER, TRUCK } from '../layout.js';
 import { Loose } from './debris.js';
 import { HULL } from './felling.js';
 import { camperCage, truckCage } from './crush.js';
-import { setCages, updateBend } from '../core/bend.js';
+import { bend, setCages, updateBend } from '../core/bend.js';
 import { lzExplode, pieces } from '../core/explode.js';
 import { cutMaterial } from '../camper/exterior/util.js';
 import { seamYAt } from '../camper/exterior/contour.js';
@@ -35,7 +35,7 @@ const BED = [[-1.2, 1.38, 0.64, 0.4, CAMPER.yB], [-1.25, 1.36, 1.02, 0.4, 1.43, 
 export function installDamage(app, D) {
   const v = D.vehicle, truck = app.truck, camper = app.camper, tp = app.parts.truck.parts, m1 = M(), m2 = M(), m3 = M(), p1 = V(), box = new THREE.Box3(); let kit = null, late = [], steam = 0, bits = null;
   const find = (root) => (name, k = 0) => { const L = []; root.traverse((o) => { if (o.name === name) L.push(o); }); return L[k]; };
-  const W = D.wreck = { loose: [], names: [], camper: null, on: true, load: new Float64Array(6), get any() { return !!(W.loose.length || W.names.length || W.camper || cages.truck.any || cages.camper.any); } };
+  const W = D.wreck = { bent: bend.on /* [0]: 1 while the chip bends (tests switch it off and compare) */, loose: [], names: [], camper: null, on: true, load: new Float64Array(6), get any() { return !!(W.loose.length || W.names.length || W.camper || cages.truck.any || cages.camper.any); } };
   /** what can be seen of it (an awning's legs that are folded away and hidden made it four metres tall) */
   const measure = (node) => { const see = (o) => { if (!o.visible && o !== node) return; if (o.isMesh && o.geometry?.attributes?.position?.count && !o.userData.twin && !(o.material?.transparent && o.material.opacity < 0.05)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(new THREE.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } for (const c of o.children) see(c); }; see(node); };
   const parts = () => (kit ||= PARTS.map(([name, get, near, far, kg]) => { let node = null; try { node = get(find(truck), tp, find(camper)); } catch { /* not on this rig */ } if (!node) { console.warn('[damage] not found:', name); return null; } let f = node; while (f && f !== truck && f !== camper) f = f.parent; box.makeEmpty(); node.updateWorldMatrix(true, true); measure(node); m1.copy(f.matrixWorld).invert(); const c = box.getCenter(V()).applyMatrix4(m1), h = box.getSize(V()).multiplyScalar(0.5); return { name, node, near, far, kg, frame: f, c, h, loose: null }; }).filter(Boolean));

@@ -63,6 +63,7 @@ export async function preheat(app) {
   if (list.build !== stamp || heat.compiling) return;      // compiling: on a slow line the list can come after the rig stands, and three compiles everything by itself already. Twice would take an old computer minutes
   const text = (ids) => { let s = ''; for (let i = 0; i < ids.length; i += 2) for (let k = 0; k < ids[i + 1]; k++) s += (s || k ? '\n' : '') + list.lines[ids[i] + k]; return s; };
   const make = (type, s) => { const q = gl.createShader(type); gl.shaderSource(q, s); gl.compileShader(q); return q; };
+  if (list.bent?.length) heat.more = second(gl, list.bent, text, make);
   heat.listed = list.programs.length; if (attempt.level) for (const q of list.states || []) for (const T of q[0] || []) T[2] = 0;      // no smoothed edges there: other surfaces than those written down
   const clock = performance.now(), queue = list.programs.slice(), out = [], busy = [], linked = [], par = gl.getExtension('KHR_parallel_shader_compile');
   const drawing = par && list.states && !new URLSearchParams(location.search).has('nodraw'), first = drawing ? firstDrawings(gl, list.states, app.renderer) : null, way = [], took = []; let handed, drawn, worst = 0, n = 0, free = 0; heat.done = new Promise((r) => { handed = r; }); if (drawing) heat.drawn = new Promise((r) => { drawn = r; });
@@ -83,6 +84,17 @@ export async function preheat(app) {
     console.info(`[preheat] ${n} programs drawn once after ${((performance.now() - clock) / 1000).toFixed(1)} s, the longest took ${worst.toFixed(0)} ms`); drawn(); } } })();
 }
 
+/** The list's second set, for a rig that can be bent (precompile.js): (most, calm) hands it to the driver, no more than `most` at a time, and waits with calm() in between; until all are ready. May be called again
+ *  while it runs: then both go on together.*/
+const mine = new Set();
+function second(gl, queue, text, make) {
+  const busy = [], par = gl.getExtension('KHR_parallel_shader_compile'); for (const [k] of queue) mine.add(k);
+  return async (most, calm) => { while (queue.length || busy.length) {
+    for (let i = busy.length; i--;) if (!par || gl.getProgramParameter(busy[i], par.COMPLETION_STATUS_KHR)) busy.splice(i, 1);
+    while (queue.length && busy.length < most) { const [k, v, f, a] = queue.shift(), program = gl.createProgram(), vertexShader = make(gl.VERTEX_SHADER, text(v)), fragmentShader = make(gl.FRAGMENT_SHADER, text(f)); gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); if (a) gl.bindAttribLocation(program, 0, a); gl.linkProgram(program); ready.set(k, { program, vertexShader, fragmentShader }); busy.push(program); }
+    gl.flush(); await calm(); } };
+}
+
 /** A device refused programs of the list: never again with this build, and load the page once more, now compiling the normal way. */
 export function preheatFailed(app, bad) {
   if (!bad.some((p) => heat.used.has(p.program))) return false; console.warn('[preheat] refused by this device: loading again without the list');
@@ -93,7 +105,7 @@ export function preheatFailed(app, bad) {
  *  compiled a second time, and an iPhone stood still for 9 s): tidy up, and remember a device for which the list is no use (its programs differ), so the next visit does not compile twice */
 export function preheatDone(app) {
   if (!heat.listed) return; const gl = app.renderer.getContext();
-  for (const p of ready.values()) { gl.deleteProgram(p.program); gl.deleteShader(p.vertexShader); gl.deleteShader(p.fragmentShader); } ready.clear();
+  for (const [k, p] of ready) if (!mine.has(k)) { gl.deleteProgram(p.program); gl.deleteShader(p.vertexShader); gl.deleteShader(p.fragmentShader); ready.delete(k); }
   console.info(`[preheat] ${heat.had} of ${heat.asked} shader programs were ready`);
   if (heat.had < heat.asked / 2) try { localStorage.setItem('noPreheat', __BUILD_STAMP__); } catch { /* private window */ }
 }

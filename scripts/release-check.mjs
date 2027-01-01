@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { chromium, webkit, devices } from 'playwright-core';
+import { bentMetal } from './bentmetal.mjs';
 import { invalidPixels } from './invalid.mjs';
 
 process.chdir(new URL('..', import.meta.url).pathname);
@@ -78,7 +79,7 @@ async function road(page, run, slow) {
   if (!slow) {
     await page.evaluate(() => { const a = window.__app; a.setTimeOfDay(0.5); a.drive.reset(); a.drive.chase(); }); await until(() => window.__app.drive.wreck.prepared, 'the plan for the burst does not get done');
     await page.evaluate(() => { const D = window.__app.drive, v = D.vehicle; D.wood.from = null; D.wood.list.push({ x: v.p[0] + v.R[0] * 13, y: v.p[1] - 0.3, z: v.p[2] + v.R[6] * 13, r: 0.224, H: 18, scale: 1.18, kind: 0, turn: 1, hue: 0.5, tile: { key: 'none', a: new Float32Array(4) }, i: 0, state: 'stand', cap: 5.2e5, mass: 900, lean: 0, vl: 0, dx: 1, dz: 0, give: 0, bend: 0, vb: 0 }); for (let i = 0; i < 3; i++) v.v[i] = v.R[i * 3] * 17; v.wheels.spin.fill(17 / 0.39); v.asleep = false; });
-    await until(() => window.__app.drive.wreck.names.length > 2, 'a tree does nothing to the truck', 20000); await page.evaluate(() => { const W = window.__app.drive.wreck; W.throw(20); W.camper.v[1] += 5; }); await page.waitForTimeout(900); await page.evaluate(() => window.__app.drive.wreck.burst()); await page.waitForTimeout(1500); await shot('burst');
+    await until(() => window.__app.drive.wreck.names.length > 2, 'a tree does nothing to the truck', 20000); await page.waitForTimeout(700); { const m = await page.evaluate(bentMetal); seen.push(`bent ${m.share}%`); if (!m.on || m.share < 1) bad(run, `on the road: the crash does not show, only ${m.share} % of the picture differs from unbent metal`); await page.evaluate(() => window.__app.drive.chase()); } await page.evaluate(() => { const W = window.__app.drive.wreck; W.throw(20); W.camper.v[1] += 5; }); await page.waitForTimeout(900); await page.evaluate(() => window.__app.drive.wreck.burst()); await page.waitForTimeout(1500); await shot('burst');
     if (await page.evaluate(() => window.__app.drive.wreck.loose.length) < 15) bad(run, 'on the road: the camper does not burst'); await page.evaluate(() => window.__app.drive.reset()); await page.waitForTimeout(1500); if (await page.evaluate(() => window.__app.drive.wreck.any)) bad(run, 'on the road: Reset leaves something broken');
   }
   const end = await page.evaluate(() => { const a = window.__app, gl = a.renderer.getContext(), P = a.renderer.info.programs.filter((p) => gl.isProgram(p.program)); return { refused: P.filter((p) => !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => `${p.name}: ${(gl.getProgramInfoLog(p.program) || '').slice(0, 160)}`), error: gl.getError(), faults: a.faults || 0, n: P.length }; });

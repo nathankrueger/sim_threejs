@@ -61,10 +61,10 @@ export function installDrive(app) {
   D.enter = async (site = 0) => {
     if (D.on || D.busy) return; app._stood = null; if (!v.camper.tied || !D.tie.tight) D.together(); D.busy = true; tell();
     try {
-      const armed = armBend(app);      // takes a few seconds, like the land: side by side
+      D.say?.('Loading the road'); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r)); const armed = armBend(app);      // the card first: both take a few seconds, side by side
       if (!D.world) { const { openWorld } = await import('./world/world.js'); D.world = await openWorld(app, (t) => D.say?.(t)); await D.world.lit; }
       const W = D.world, C = W.sites[site], x = C.x + C.n[0] * (C.from + 5.0), z = C.z + C.n[1] * (C.from + 5.0); D.say?.('Loading the land'); for (let i = 0; i < 2000 && (W.stream(x, z) > 0 || i < 5); i++) await wait(16);
-      D.say?.('Loading the road'); await armed; v.ground = W.ground; v.place(x, z, Math.atan2(C.t[1], C.t[0])); D.settle(); if (pedestal) pedestal.visible = false; W.show(true); D.on = D.live = true; D.anchor.copy(where()); D.wreck.ready(); D.jumped(); D.siteAnchor.copy(D.anchor); for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r)); D.say?.('');      // the first pictures of the road take the chip a second or two: the card stays until they are there
+      D.say?.('Getting the truck ready (only the first time)'); await armed; D.say?.('Loading the road'); v.ground = W.ground; v.place(x, z, Math.atan2(C.t[1], C.t[0])); D.settle(); if (pedestal) pedestal.visible = false; W.show(true); D.on = D.live = true; D.anchor.copy(where()); D.wreck.ready(); D.jumped(); D.siteAnchor.copy(D.anchor); for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r)); D.say?.('');      // the first pictures of the road take the chip a second or two: the card stays until they are there
     } catch (e) { console.error('[drive]', e); flash('The road could not be loaded. Is the server still there?', 8); D.say?.(''); } finally { D.busy = false; tell(); }
   };
   D.settle = () => { const was = inp.gear; for (let i = 0; i < 150; i++) v.step(1 / 60, { ...inp, gear: 'P', throttle: 0 }); inp.gear = was; };

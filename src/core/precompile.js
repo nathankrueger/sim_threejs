@@ -4,7 +4,7 @@ import { withoutParts } from './batch.js';
 import { bend } from './bendstate.js';
 import { refreshEnvironment } from './daylight.js';
 import { pacer, pause } from './pace.js';
-import { preheatFailed } from './preheat.js';
+import { heat, preheatFailed } from './preheat.js';
 
 /** one object for every combination of material and kind of shape: three.js looks a program up for each it is asked about, and there are thousands */
 function onePerShader(app) {
@@ -29,14 +29,16 @@ function maker(app) {
 }
 const bends = (o) => [].concat(o.material).some((m) => m.isMeshStandardMaterial);
 
-/** The shaders that know how to bend (bend.js) are made while nobody moves, one at a time, and the page goes on drawing with the others. Whoever drives off later finds them ready: made only then, they kept one
- *  waiting five seconds longer. Not on a device that has run out of memory before (main.js). hurry: also while something moves (scripts) */
+/** The shaders that know how to bend (bend.js), made ahead for whoever drives off later: made only then, they kept one waiting seven seconds longer. One at a time and only while nobody moves: many drivers make them
+ *  on the thread they draw with, and with three at a time looking about took 130 ms a picture instead of 20 (2026-12-31). Not on a device that has run out of memory before (main.js). With the build's list
+ *  (preheat.js) they lie ready for armBend(); without one (development, scripts/shaders.mjs, which writes it) three makes them. hurry: as fast as it goes (scripts) */
 export async function bendAhead(app, { hurry = false } = {}) {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), list = onePerShader(app).filter(bends);
-  for (const o of list) {
-    while (!hurry && !bend.armed && (document.hidden || !(app.still?.resting ?? true))) await wait(400); if (bend.armed) return;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = async () => { while (!hurry && !bend.armed && (document.hidden || !(app.still?.resting ?? true))) await wait(400); }; if (bend.armed) return;
+  if (heat.more) { const t = performance.now(); await quiet(); await heat.more(hurry ? 8 : 1, async () => { await wait(hurry ? 8 : 60); await quiet(); }); console.info(`[compile] ready for driving after ${((performance.now() - t) / 1000).toFixed(1)} s`); return; }
+  for (const o of onePerShader(app).filter(bends)) {
+    await quiet(); if (bend.armed) return;
     let made; const make = maker(app); bend.text = true; try { made = make(o); } finally { bend.text = false; bend.ahead += made?.length || 0; make(o); }      // the second time: back to the one it is drawn with
-    for (const p of made) while (!p.isReady()) await wait(30); if (made.length && !hurry) await wait(60);
+    for (const p of made) while (!p.isReady()) await wait(30); if (!hurry) await wait(made.length ? 60 : 0);
   }
   console.info(`[compile] ${bend.ahead} programs made ahead, for driving`);
 }
@@ -48,7 +50,7 @@ export async function armBend(app) {
   try {
     for (const o of onePerShader(app)) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && !mine.has(m)) { mine.add(m); m.needsUpdate = true; }
     for (const b of app.batch?.batches || []) for (const p of b.parts) if (mine.has(p.m)) p.ver = p.m.version;      // else a part thinks its material was changed, and leaves the batch
-    bend.ahead = 0; await precompile(app); for (const p of [...all]) while (!p.isReady()) await new Promise((r) => setTimeout(r, 8));      // also one that bendAhead() had just begun
+    bend.ahead = 0; await heat.more?.(Math.max(4, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), () => new Promise((r) => setTimeout(r, 8))); await precompile(app); for (const p of [...all]) while (!p.isReady()) await new Promise((r) => setTimeout(r, 8));      // also one that bendAhead() had just begun
     for (const m of mine) { const own = P.get(m).programs; if (own) for (const [k, p] of own) if (!p.cacheKey.includes('bent|')) { own.delete(k); if (--p.usedTimes === 0) { all.splice(all.indexOf(p), 1); p.destroy(); } } }
   } finally { app.holding = false; if (app.still) app.still.why = 'new shaders'; app._stirred = true; }
 }
